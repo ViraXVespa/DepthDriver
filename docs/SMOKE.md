@@ -152,8 +152,9 @@ dd smoke --watch --idle-seconds 300 # a longer quiet window before starting
 
 The watch is the long-running form: it stays resident on the machine that
 hosts ComfyUI and works through what is owed — the cases awaiting a run
-(never run, out of date, interrupted — and, at the very back of the
-queue, cases owed a redo because their last run recorded no prompt), the
+(never run, out of date, interrupted, timed out — and, at the very back
+of the queue, cases owed a redo because their last run recorded no
+prompt), the
 failed verdicts it re-runs once a session, and last the reviews awaiting
 judgement — whenever nothing else is using the card, so coverage fills
 in on its own while the machine would otherwise sit idle.
@@ -365,6 +366,11 @@ Each case ends in one of these verdicts:
 - **interrupted** — the watch stopped the run on purpose (other work
   arrived, or the watch itself was stopped). Nothing was proven; the case
   goes back to owed. Only a watch run can end this way.
+- **timeout** — the run's job passed its time limit (1800 s by default)
+  and the runner cancelled it at the deadline. Nothing was proven; the
+  case goes back to owed. The cancel is what keeps the abandoned job
+  from holding its model and the card against the cases behind it
+  (issue #1872).
 
 Picture checks reuse what exists: the output decodes, its dimensions are what
 was asked for, it is not blank, it is not one flat colour (a field a model
@@ -539,17 +545,17 @@ One more state: **prompt not recorded — redo queued**. A run also records
 what was asked (see "Kept outputs"), and a fresh entry without that record
 — every entry from before recording landed — is owed a redo even when it
 passed, so its result can be judged against its prompt. The redo sits at
-the back of the queue by design: the scheduler ranks never-run and
-interrupted cases first, then failed and stale, and prompt-redos last, in
-both a plain sweep and the watch. Once the redo runs, the new entry
-carries its prompt and the state clears on its own. (A failing or
-interrupted run keeps its own state — it is already owed a re-run, and
-that re-run records the prompt too.)
+the back of the queue by design: the scheduler ranks never-run,
+interrupted and timed-out cases first, then failed and stale, and
+prompt-redos last, in both a plain sweep and the watch. Once the redo
+runs, the new entry carries its prompt and the state clears on its own.
+(A failing, interrupted or timed-out run keeps its own state — it is
+already owed a re-run, and that re-run records the prompt too.)
 
 The accounting itself has one vocabulary, shared by the coverage read,
 the watch's log and the studio Smoke page (issue #811): a case that
 still needs a run is **awaiting a run**, with its parts always named
-(never run, out of date, interrupted, prompt not recorded); a case whose
+(never run, out of date, interrupted, timed out, prompt not recorded); a case whose
 current run failed carries a **failed verdict** — the verdict stands,
 and the watch re-running it once a session is the watch's work list, not
 the case's state; and a current judged run that takes a VL review
@@ -685,7 +691,7 @@ ledger — its Smoke page lists the cases with nothing run.
 
 The same ledger also annotates the Build page's model picker: each setup
 carries a smoke badge (passed, with when; failed; stale; never run; ran,
-unjudged; interrupted; skipped — and "No smoke case" for a setup whose
+unjudged; interrupted; timed out; skipped — and "No smoke case" for a setup whose
 workflow is not saved yet). The badge is read from the ledger every time
 the picker loads; nothing about testing is stored on the setup or in the
 catalog, so the ledger stays the one record and the picker is never out

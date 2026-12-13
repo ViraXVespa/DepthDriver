@@ -8002,6 +8002,148 @@ class SetupBlockedTests(TempDirCase):
         self.assertEqual(cases["workflow:sd3"]["verdict"], "fail")
 
 
+class _FakeStudioApi:
+    """The studio's job routes in miniature, under the server's own
+    rules: one model job at a time (a second start is refused while
+    one is active, in start_job's words), and a cancel that lands —
+    the job leaves queued/running for `cancelled`. Each job is born
+    with a plan: "never" runs until cancelled, "done" finishes on the
+    first read, "stubborn" runs on even after its cancel."""
+
+    def __init__(self, plans):
+        self.plans = list(plans)
+        self.jobs: dict = {}
+        self.calls: list = []
+        self._seq = 0
+
+    def handle(self, method, path, body=None):
+        self.calls.append((method, path))
+        parts = path.strip("/").split("/")
+        if method == "POST" and parts == ["api", "studio", "jobs"]:
+            active = [j for j in self.jobs.values() if j["status"] in ("queued", "running")]
+            if active:
+                return 409, {"error": f"{active[0]['id']} is running. "
+                                      "One model job runs at a time"}
+            self._seq += 1
+            jid = f"job-{self._seq}"
+            plan = self.plans.pop(0) if self.plans else "done"
+            self.jobs[jid] = {"id": jid, "status": "running", "plan": plan}
+            return 200, {"id": jid, "status": "running"}
+        job = self.jobs[parts[3]]
+        if method == "POST" and len(parts) == 5 and parts[4] == "cancel":
+            if job["status"] in ("queued", "running") and job["plan"] != "stubborn":
+                job["status"] = "cancelled"
+            return 200, dict(job)
+        if method == "GET":
+            if job["status"] == "running" and job["plan"] == "done":
+                job["status"] = "done"
+            return 200, dict(job)
+        raise AssertionError(f"unhandled {method} {path}")
+
+    def cancels(self):
+        return [p for m, p in self.calls if m == "POST" and p.endswith("/cancel")]
+
+
+def _studio_over(api):
+    """A _Studio riding a fake API — run_job's own surface, without a
+    game or a server behind it."""
+    studio = runner_mod._Studio.__new__(runner_mod._Studio)
+    studio.api = api
+    studio.cancelled = None
+    return studio
+
+
+class TimeoutCancelTests(TempDirCase):
+    """Issue #1872: a job that hit its timeout was abandoned, never
+    cancelled — it kept its model family and the one-job slot, refused
+    the next case's job with a 409 that recorded as that case's fail,
+    and could write late output into a rebuilt scratch game. The
+    runner now cancels at the deadline and records the case `timeout`,
+    never a failure."""
+
+    def setUp(self):
+        super().setUp()
+        self.base = Path(self.td.name)
+        self.made = fixtures.build(self.base / "fx")
+        self.ledger_file = self.base / "smoke.json"
+        self.cases = {c.id: c for c in cases_mod.derive_cases()}
+
+    def test_a_job_that_never_finishes_is_cancelled_at_its_timeout(self):
+        """The issue's repro shape: the fake job never leaves running.
+        At the timeout the runner sends exactly one cancel, waits for
+        it to land, and raises the timeout — and the next job is not
+        refused, because the cancelled job freed the one-job slot."""
+        api = _FakeStudioApi(["never", "done"])
+        studio = _studio_over(api)
+        with self.assertRaises(runner_mod.JobTimedOut) as caught:
+            studio.run_job("subject", "generate", "step", {}, timeout=0.2)
+        self.assertIn("did not finish", str(caught.exception))
+        self.assertEqual(len(api.cancels()), 1, api.calls)
+        self.assertEqual(api.jobs["job-1"]["status"], "cancelled")
+        job = studio.run_job("subject", "generate", "step", {}, timeout=5)
+        self.assertEqual(job["status"], "done")
+
+    def test_a_cancel_that_never_lands_is_named_on_the_timeout(self):
+        """A cancel the server cannot land does not mask the timeout
+        and is not hidden behind it: the raise still comes, carrying
+        the words that the job was still running when the wait ended."""
+        api = _FakeStudioApi(["stubborn"])
+        studio = _studio_over(api)
+        real = runner_mod.CANCEL_TIMEOUT
+        runner_mod.CANCEL_TIMEOUT = 0.3
+        try:
+            with self.assertRaises(runner_mod.JobTimedOut) as caught:
+                studio.run_job("subject", "generate", "step", {}, timeout=0.2)
+        finally:
+            runner_mod.CANCEL_TIMEOUT = real
+        self.assertIn("did not finish", str(caught.exception))
+        self.assertIn("still running", str(caught.exception))
+        self.assertEqual(len(api.cancels()), 1, api.calls)
+
+    def test_the_watchs_yield_still_interrupts_instead(self):
+        """The asymmetry's other direction, unchanged: the watch's
+        cancelled() hook firing mid-job sends the same one cancel and
+        the run ends interrupted, not timed out."""
+        api = _FakeStudioApi(["never"])
+        studio = _studio_over(api)
+        studio.cancelled = lambda: True
+        with self.assertRaises(runner_mod.CaseInterrupted):
+            studio.run_job("subject", "generate", "step", {}, timeout=60)
+        self.assertEqual(len(api.cancels()), 1, api.calls)
+        self.assertEqual(api.jobs["job-1"]["status"], "cancelled")
+
+    def test_a_timed_out_case_records_timeout_not_fail(self):
+        """Through run_cases, with the timeout planted at the action
+        runner in the exception's own shape (the classifier is what
+        run_cases owns): the ledger entry and the result carry the
+        `timeout` verdict, the problem names the deadline, and
+        coverage reads the case as timed out — owed again, in the
+        awaiting-a-run group, never failed."""
+        real = runner_mod._run_action_case
+
+        def timed_out(case, studio, fixture_paths):
+            raise runner_mod.JobTimedOut("the generate job did not finish in 1800 s")
+
+        runner_mod._run_action_case = timed_out
+        try:
+            outcome = runner_mod.run_cases(
+                [self.cases["action:generate"]],
+                client=SetupFakeComfy(self.made["mesh"]),
+                ledger_file=self.ledger_file, wait_s=0,
+                progress=lambda s: None, scratch_base=self.base / "run")
+        finally:
+            runner_mod._run_action_case = real
+        row = outcome["results"][0]
+        self.assertEqual(row["verdict"], "timeout", row)
+        entry = ledger_mod.load(self.ledger_file)["cases"]["action:generate"]
+        self.assertEqual(entry["verdict"], "timeout")
+        self.assertIn("did not finish in 1800 s", entry["problems"][0])
+        state = coverage_mod.case_state(self.cases["action:generate"],
+                                        ledger_mod.load(self.ledger_file))
+        self.assertEqual(state, "timeout")
+        self.assertIn("timeout", coverage_mod.AWAITING_RUN)
+
+
 class RunnerFakeTests(TempDirCase):
     """Whole cases through the runner against the fake: the ledger gains real
     entries, VRAM is recorded from the poll, and the founding path — the tile

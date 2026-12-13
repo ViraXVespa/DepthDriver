@@ -10,6 +10,9 @@ ComfyUI queue and waits while someone else's work is in it. It never
 interrupts, never frees the card, and never queues over a studio session.
 The one exception is the watch (watch.py): it passes a `cancelled` hook,
 and a case it interrupts is recorded as `interrupted`, never as a failure.
+A job that reaches its own timeout is likewise cancelled at the deadline
+— the runner never walks away from a job it started — and its case is
+recorded as `timeout`, never as a failure either.
 """
 from __future__ import annotations
 
@@ -28,6 +31,13 @@ from . import coverage as coverage_mod
 from . import fixtures, ledger as ledger_mod, schedule as schedule_mod, verdicts
 
 JOB_TIMEOUT = 1800
+
+# How long run_job waits, after asking for a timed-out job to be
+# cancelled, for the job's status to leave queued/running before it
+# reports the timeout: the cancel interrupts the job's prompt at the
+# server, which takes a moment to land, and the status leaving is what
+# frees the job's model family and the one-GPU-job slot.
+CANCEL_TIMEOUT = 30
 
 
 class SmokeError(ValueError):
@@ -52,6 +62,18 @@ class JobFailed(SmokeError):
     def __init__(self, message: str, job: dict) -> None:
         super().__init__(message)
         self.job = job
+
+
+class JobTimedOut(SmokeError):
+    """A studio job that did not finish inside its timeout. The runner
+    cancelled the job at the deadline before raising this (issue
+    #1872), so the job no longer holds its model family or the card,
+    and its late output can no longer land in a later case's record.
+    Nothing about the case was proven either way: run_cases records
+    the case `timeout`, a verdict distinct from fail, and the case
+    goes back to owed. When the cancel itself did not land, the
+    message says so — the timeout is the finding either way, and a
+    failed cancel is named on it rather than hidden behind it."""
 
 
 # ---- scratch game -------------------------------------------------------------------
@@ -614,7 +636,15 @@ class _Studio:
         cancel_sent = False
         while job.get("status") in ("queued", "running"):
             if time.time() >= deadline:
-                raise SmokeError(f"the {cmd} job did not finish in {int(timeout)} s")
+                # The deadline is the runner's own stop, and a stop it
+                # owns: cancel the job before raising, the way the
+                # watch's yield path below cancels — a job left running
+                # holds its model family and the one-job slot against
+                # every case behind it, and its late output can land
+                # in a scratch game being rebuilt (issue #1872).
+                note = self._cancel_on_timeout(job)
+                raise JobTimedOut(f"the {cmd} job did not finish in {int(timeout)} s"
+                                  + (f"; {note}" if note else ""))
             if self.cancelled is not None and not cancel_sent and self.cancelled():
                 # The watch is yielding (or stopping): cancel our own job.
                 # The job's cancel flag rides into the driver's wait, which
@@ -628,6 +658,32 @@ class _Studio:
         if job.get("status") != "done":
             raise JobFailed(f"the {cmd} job ended {job.get('status')}: {job.get('error') or 'no reason given'}", job)
         return job
+
+    def _cancel_on_timeout(self, job: dict) -> str | None:
+        """Cancel a job that reached its timeout, and wait briefly for
+        the cancel to land: the job's status leaving queued/running is
+        what frees its model family and the one-GPU-job slot, so the
+        next case is not refused for this one's overrun (issue #1872).
+        The cancel is the studio's own (the same POST the watch's
+        yield path sends), which interrupts the job's prompt at the
+        server. Returns None when the cancel landed; otherwise plain
+        words saying it did not, which ride the timeout's message — a
+        cancel that failed is named, never hidden."""
+        try:
+            self.call("POST", f"/jobs/{job['id']}/cancel", {})
+        except SmokeError as exc:
+            return f"its cancel was refused: {exc}"
+        deadline = time.time() + CANCEL_TIMEOUT
+        while True:
+            try:
+                job = self.call("GET", f"/jobs/{job['id']}")
+            except SmokeError as exc:
+                return f"its state could not be read after the cancel: {exc}"
+            if job.get("status") not in ("queued", "running"):
+                return None
+            if time.time() >= deadline:
+                return "it was still running when the wait for its cancel ended"
+            time.sleep(0.5)
 
     def approve(self, sid: str, path: str, view: str | None = None) -> None:
         body = {"path": path, "state": "approved"}
@@ -1410,6 +1466,10 @@ def run_cases(selected: list, *, client=None, ledger_file: Path | None = None,
     `interrupted` — not a failure; the case goes back to owed. A plain sweep
     passes nothing and no case can be interrupted.
 
+    A case whose job passes its timeout is recorded `timeout`: the
+    runner cancelled the job at the deadline, nothing was judged, and
+    the case goes back to owed — never a failure (issue #1872).
+
     A case the environment cannot run — its setup missing, the server
     gone — is reported `blocked` with the plain reason and never
     recorded (issue #1753): the ledger's `fail` is a judged graph's
@@ -1508,6 +1568,15 @@ def run_cases(selected: list, *, client=None, ledger_file: Path | None = None,
             verdict = {"verdict": "interrupted", "measurements": {}, "notProven": [],
                        "problems": ["the run was interrupted before it finished; "
                                     "nothing was judged and the case stays owed"]}
+        except JobTimedOut as exc:
+            # The job passed its timeout and the runner cancelled it at
+            # the deadline (run_job): nothing was judged, and the case
+            # is owed again — recorded `timeout`, never a failure, and
+            # never one of the misleading fails the abandoned job used
+            # to cascade into the cases behind it (issue #1872).
+            inputs = None
+            verdict = {"verdict": "timeout", "measurements": {}, "notProven": [],
+                       "problems": [f"{exc}; nothing was judged and the case stays owed"]}
         except Exception as exc:  # a broken case is a finding; it must not sink the sweep
             setup = _setup_block(exc)
             if setup is None:
@@ -1552,7 +1621,7 @@ def run_cases(selected: list, *, client=None, ledger_file: Path | None = None,
         ledger_mod.record(case.id, entry, ledger_file)
         results.append({"case": case.id, **entry})
         words = {"pass": "PASS", "fail": "FAIL", "unjudged": "RAN (unjudged)",
-                 "interrupted": "STOPPED"}.get(entry["verdict"], entry["verdict"])
+                 "interrupted": "STOPPED", "timeout": "TIMED OUT"}.get(entry["verdict"], entry["verdict"])
         detail = f" — {entry['problems'][0]}" if entry["problems"] else ""
         progress(f"{words} {case.id} ({entry['seconds']} s){detail}")
     if studio is not None:
