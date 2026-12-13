@@ -201,6 +201,24 @@ def _robe(pinch=True, skin=True, height=380, size=720):
     return im
 
 
+def _robe_arm(side="left"):
+    """The pinch robe with one arm extended sideways at the waist's
+    own rows: a bar of coat running out of the column across the
+    pinch rows, on the named side. The arm is not part of the torso
+    band the pinch reads — the question issue #1707 asks is whether
+    the band's edges agree that it isn't."""
+    im = _robe()
+    d = ImageDraw.Draw(im)
+    sole = 720 - 60
+    crown = sole - 380
+    cx = 720 // 2
+    if side == "left":
+        d.rectangle([cx - 230, crown + 244, cx - 91, crown + 264], fill=COAT)
+    else:
+        d.rectangle([cx + 91, crown + 244, cx + 230, crown + 264], fill=COAT)
+    return im
+
+
 class FeatureLandmarks(unittest.TestCase):
     """Issue #1105: landmarks read from caller-supplied features, and
     every fallible line labelled with how it was read."""
@@ -212,6 +230,24 @@ class FeatureLandmarks(unittest.TestCase):
 
     def test_the_waist_pinch_reads_the_hip(self):
         row = keyreg.landmarks(_robe())
+        self.assertEqual(row["hip_src"], "profile-pinch")
+        self.assertAlmostEqual(row["hip"], row["crown"] + 250, delta=6)
+
+    def test_a_left_extended_arm_cannot_hold_the_pinch_up(self):
+        # Issue #1707: the pinch band's left edge was the
+        # silhouette's global leftmost pixel, so an arm extended
+        # to the left set the edge and its pixels were summed into
+        # the pinch widths — the pinch read as no narrower than the
+        # torso and the hip fell back. The band is the shoulder
+        # rows' extent on BOTH sides, so the arm is outside it.
+        row = keyreg.landmarks(_robe_arm("left"))
+        self.assertEqual(row["hip_src"], "profile-pinch")
+        self.assertAlmostEqual(row["hip"], row["crown"] + 250, delta=6)
+
+    def test_a_right_extended_arm_cannot_hold_the_pinch_up(self):
+        # The control the old code already passed: the right edge
+        # always came from the shoulder rows.
+        row = keyreg.landmarks(_robe_arm("right"))
         self.assertEqual(row["hip_src"], "profile-pinch")
         self.assertAlmostEqual(row["hip"], row["crown"] + 250, delta=6)
 

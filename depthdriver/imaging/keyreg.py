@@ -680,7 +680,13 @@ def _pinch_hip(mask: np.ndarray, crown: int, shoulder: int, sole: int,
     xs = np.flatnonzero(at_shoulder.any(axis=0))
     if not len(xs):
         return None
-    x0 = int(np.flatnonzero(mask.any(axis=0)).min())
+    # Both edges of the band come from the shoulder rows (issue
+    # #1707): the left edge used to be the silhouette's global
+    # leftmost pixel, so a left-extended arm set the band's edge
+    # and its pixels were summed into the pinch widths — the
+    # protection the docstring claims held only for right-side
+    # arms, because the right edge already came from the shoulder.
+    x0 = int(xs.min())
     x1 = int(xs.max())
     widths = mask[:, x0:x1 + 1].sum(axis=1).astype(np.float64)
     sm = _smooth(widths, max(1, round(0.01 * height)))
