@@ -559,9 +559,11 @@ def audio_account(auds: list) -> dict:
 def join_plan(srcs: list, infos: list, fade: float, auds: list | None = None) -> dict:
     """The interval map of a join: each part's [start, end] in the output and the output's total. Part i starts
     where part i-1 ends, less the crossfade the two share; with no fade the parts simply abut. When `auds`
-    (each part's audio_info) is given, each part also records its audio disposition — 'present-copied' when
-    its soundtrack is in the output, 'absent' when it has none — and the plan carries the join's audio
-    account (see audio_account)."""
+    (each part's audio_info) is given, each part also records its audio disposition — 'present-reencoded'
+    when its soundtrack is in the output (the join resamples and mixes its parts' audio and re-encodes
+    it — never a stream copy; see join), 'absent' when it has none — and the plan carries the join's
+    audio account (see audio_account). Manifests written before issue #1723 say 'present-copied' for
+    the same disposition; verify_join still reads that word."""
     parts, at = [], 0.0
     for i, inf in enumerate(infos):
         start, end = at, at + inf["sec"]
@@ -569,7 +571,7 @@ def join_plan(srcs: list, infos: list, fade: float, auds: list | None = None) ->
                 "start": round(start, 3), "end": round(end, 3),
                 "fade_in": fade if i else 0.0, "fade_out": fade if i < len(infos) - 1 else 0.0}
         if auds is not None:
-            part["audio"] = "present-copied" if auds[i]["present"] else "absent"
+            part["audio"] = "present-reencoded" if auds[i]["present"] else "absent"
         parts.append(part)
         at = end - fade
     plan = {"total": round(parts[-1]["end"], 3), "parts": parts}
@@ -987,10 +989,10 @@ def verify_join(path, manifest=None, tol: float = VERIFY_TOL, exit_frame=None, w
             ssec = info(src)["sec"]
             if abs(ssec - sec) > tol:
                 errs.append(f"its source is {ssec} s long now, not the {sec} s the manifest recorded")
-            if part.get("audio") in ("present-copied", "absent"):
+            if part.get("audio") in ("present-reencoded", "present-copied", "absent"):
                 snow = audio_info(src)["present"]
-                if part["audio"] == "present-copied" and not snow:
-                    errs.append("the manifest recorded its audio as present-copied but its source has no audio stream now")
+                if part["audio"] in ("present-reencoded", "present-copied") and not snow:
+                    errs.append(f"the manifest recorded its audio as {part['audio']} but its source has no audio stream now")
                 elif part["audio"] == "absent" and snow:
                     errs.append("the manifest recorded it as silent but its source carries audio now")
         else:
