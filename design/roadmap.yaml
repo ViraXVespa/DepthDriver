@@ -1518,3 +1518,16 @@ items:
     title: "e2e-starter fails on main: steps editor 'More' click never stabilises"
     issue: 788
     status: done
+  - id: triage-dashboard
+    title: Publish the rendered triage dashboard
+    milestone: M15
+    issue: 1876
+    status: planned
+    group: gameright-adoption
+    want: >-
+      The board's derived state — rows, states, gates, markers, claims —
+      published as one generated page on the project's Pages site, rendered by
+      the roadmap machinery's own triage derivation and regenerated on the
+      board's cadence, so a person or an arriving contributor opens one page
+      and sees the board's true state; issues and labels stay the source of
+      truth and the page names its provenance, including any degraded read.
