@@ -202,5 +202,67 @@ class AskExit(unittest.TestCase):
         self.assertNotIn("Traceback", err)
 
 
+class SubjectAccounting(unittest.TestCase):
+    def test_the_named_subject_lands_in_the_ledger_and_measures(self):
+        # Issue #1709: the pose-variant loop recorded its attempts with
+        # no subject, so genacct's per-subject report — which the store
+        # already supported — could never measure anything the route
+        # produced. The run now names its subject (--subject) and the
+        # records carry it: the subject's window measures the run, and
+        # another subject's window is honestly empty. A run that names
+        # no subject still records, with no subject — the window
+        # excludes it rather than guessing.
+        import os
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import patch
+
+        from depthdriver.smoke import genacct, ledger
+        from tests.unit.test_filters_wang import cli
+
+        image = Image.new("RGB", (8, 8), (0, 0, 0))
+        result = {"ok": True, "image": image, "chosen": 2,
+                  "attempts": [
+                      {"attempt": 1, "check": {"ok": False,
+                                               "problems": ["the figure's head is too wide"]}},
+                      {"attempt": 2, "check": {"ok": True, "problems": []}}],
+                  "notProven": "unproven"}
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "master.png"
+            image.save(src)
+            book = Path(tmp) / "ledger.json"
+            real_spread = genacct.record_spread
+
+            def spread(route, ask, rows, **kw):
+                return real_spread(route, ask, rows, path=book, **kw)
+
+            old = os.getcwd()
+            os.chdir(tmp)
+            try:
+                with patch("depthdriver.config.find.find_game", return_value=(Path(tmp), "test")), \
+                        patch("depthdriver.config.load.load_game", return_value=object()), \
+                        patch("depthdriver.imaging.posevar.edit_generator", return_value=lambda *_a, **_k: None), \
+                        patch("depthdriver.imaging.posevar.edit_plan", return_value={"workflow": "edit"}), \
+                        patch("depthdriver.imaging.posevar.pose_variant", return_value=result), \
+                        patch("depthdriver.smoke.genacct.record_spread", side_effect=spread):
+                    cli("pose-variant", str(src), "--ask", "a pose", "--game", str(tmp),
+                        "--subject", "hero/hero", "--json", expect=0)
+                    cli("pose-variant", str(src), "--ask", "a pose", "--game", str(tmp),
+                        "--json", expect=0)
+            finally:
+                os.chdir(old)
+            records = ledger.load_generations(path=book)
+        named = [r for r in records if r.get("subject") == "hero/hero"]
+        unnamed = [r for r in records if r.get("subject") is None]
+        self.assertEqual(len(named), 2)
+        self.assertEqual(len(unnamed), 2)
+        rep = genacct.report(records, subject="hero/hero")
+        self.assertEqual(rep["attempts"], 2)
+        self.assertEqual(rep["judged"], 2)
+        self.assertEqual(rep["passed"], 1)
+        self.assertEqual(rep["attempt_pass_rate"], 0.5)
+        self.assertEqual(genacct.report(records, subject="other/hero")["attempts"], 0)
+
+
 if __name__ == "__main__":
     unittest.main()
