@@ -75,6 +75,38 @@ class FakeResp(io.BytesIO):
         return False
 
 
+def _http_400(url: str, body: dict):
+    import urllib.error
+
+    return urllib.error.HTTPError(url, 400, "Bad Request", hdrs=None,
+                                  fp=io.BytesIO(json.dumps(body).encode()))
+
+
+def _value_not_in_list(input_name: str, value: str) -> dict:
+    return {"type": "value_not_in_list", "message": "Value not in list",
+            "details": f"{input_name}: '{value}' not in []",
+            "extra_info": {"input_name": input_name,
+                           "input_config": [[], {"tooltip": "The name of the file to load"}]}}
+
+
+# The rejection ComfyUI v0.48.0 answers for the sd3 workflow with no
+# models installed (issue #1748): HTTP 400, four missing files over two
+# nodes. Recorded in that shape, not the 200-with-node_errors shape the
+# old mock invented.
+SD3_REJECTION = {
+    "error": {"type": "prompt_outputs_failed_validation",
+              "message": "Prompt outputs failed validation", "details": "", "extra_info": {}},
+    "node_errors": {
+        "1": {"errors": [_value_not_in_list("ckpt_name", "sd3.5_medium.safetensors")],
+              "class_type": "CheckpointLoaderSimple", "dependent_outputs": ["7"]},
+        "2": {"errors": [_value_not_in_list("clip_name1", "clip_l.safetensors"),
+                         _value_not_in_list("clip_name2", "clip_g.safetensors"),
+                         _value_not_in_list("clip_name3", "t5xxl_fp8_e4m3fn.safetensors")],
+              "class_type": "TripleCLIPLoader", "dependent_outputs": ["7"]},
+    },
+}
+
+
 class ClientNoServer(unittest.TestCase):
     def test_queue_rejected_and_ok(self):
         calls = []
@@ -88,8 +120,8 @@ class ClientNoServer(unittest.TestCase):
                 return FakeResp(b'{"models": []}')
             if url.endswith("/prompt"):
                 body = json.loads(req.data)
-                if "bad" in json.dumps(body):
-                    return FakeResp(b'{"error": "x", "node_errors": {"1": "bad"}}')
+                if "sd3.5_medium" in json.dumps(body):
+                    raise _http_400(url, SD3_REJECTION)
                 return FakeResp(b'{"prompt_id": "p1"}')
             if "/history/p1" in url:
                 return FakeResp(json.dumps({"p1": {"status": {"completed": True},
@@ -103,8 +135,40 @@ class ClientNoServer(unittest.TestCase):
             dest = c.run(graph, Path(tmp) / "out.png", timeout=5)
             self.assertEqual(dest.read_bytes(), b"PNG")
             self.assertEqual(c.notes.read()[0], QWEN)
-            with self.assertRaises(C.ComfyError):
-                c.queue({"1": {"class_type": "UNETLoader", "inputs": {"unet_name": "bad.safetensors"}}})
+            sd3 = {"1": {"class_type": "CheckpointLoaderSimple",
+                         "inputs": {"ckpt_name": "sd3.5_medium.safetensors"}}}
+            with self.assertRaises(C.ComfyError) as caught:
+                c.queue(sd3)
+            message = str(caught.exception)
+            # Every missing file is named, with its folder — not the first
+            # file only, in raw JSON cut at 400 characters.
+            for name, folder in (("sd3.5_medium.safetensors", "checkpoints"),
+                                 ("clip_l.safetensors", "text_encoders"),
+                                 ("clip_g.safetensors", "text_encoders"),
+                                 ("t5xxl_fp8_e4m3fn.safetensors", "text_encoders")):
+                self.assertIn(f"Missing model file: {name} (ComfyUI folder: {folder})", message)
+            self.assertNotIn('"node_errors"', message)
+            self.assertEqual(len(message.splitlines()), 5)  # the header and all four files
+
+    def test_a_missing_node_class_is_named_as_a_pack_problem(self):
+        body = {"error": {"type": "prompt_outputs_failed_validation",
+                          "message": "Prompt outputs failed validation", "details": "", "extra_info": {}},
+                "node_errors": {"5": {"errors": [{
+                    "type": "missing_node_type",
+                    "message": "Node 'IPAdapterAdvanced' not found. The custom node may not be installed.",
+                    "details": "IPAdapterAdvanced", "extra_info": {}}],
+                    "class_type": "IPAdapterAdvanced", "dependent_outputs": ["7"]}}}
+
+        def opener(req, timeout=0):
+            url = req if isinstance(req, str) else req.full_url
+            if url.endswith("/prompt"):
+                raise _http_400(url, body)
+            raise AssertionError(url)
+        c = C.Client("http://stub", opener=opener)
+        with self.assertRaises(C.ComfyError) as caught:
+            c.queue({"5": {"class_type": "IPAdapterAdvanced", "inputs": {}}})
+        self.assertIn("Node IPAdapterAdvanced is not installed (custom node pack)",
+                      str(caught.exception))
 
     def test_not_answering_is_plain_words(self):
         import urllib.error
