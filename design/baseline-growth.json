@@ -614,5 +614,29 @@
     "to": 11150,
     "reason": "the node-pack guard lands in the check composition: every non-core class in a saved workflow must be declared in its catalog nodes:, and the module crosses the file cap with the guard in it",
     "issue": "#1747"
+  },
+  {
+      "baseline": "design/file-cap-baseline.json",
+      "path": "depthdriver/core/jobs.py",
+      "from": null,
+      "to": 16895,
+      "reason": "the jobs registry becomes a live record: the owning process republishes progress and a heartbeat while a job runs, readers refresh other processes' jobs from the file, and a cancel asked elsewhere relays through the request file the owner absorbs",
+      "issue": "#1966"
+  },
+  {
+      "baseline": "design/file-cap-baseline.json",
+      "path": "depthdriver/studio/api.py",
+      "from": 23419,
+      "to": 23790,
+      "reason": "cancel_job routes a cancel for a job owned by another process through the registry's cross-process relay instead of only setting the flag on this process's copy",
+      "issue": "#1966"
+  },
+  {
+      "baseline": "design/docs-baseline.json",
+      "path": "design/mcp-server.md",
+      "from": 96786,
+      "to": 98060,
+      "reason": "the jobs section records the live-record shape: cross-process watching, the heartbeat staleness bound and the within-picture granularity limit, so the design an agent reads names the surface it actually gets",
+      "issue": "#1966"
   }
 ]

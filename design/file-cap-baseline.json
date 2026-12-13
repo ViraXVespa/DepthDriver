@@ -72,6 +72,10 @@
     "bytes": 13763
   },
   {
+    "path": "depthdriver/core/jobs.py",
+    "bytes": 16895
+  },
+  {
     "path": "depthdriver/core/notproven.py",
     "bytes": 21162
   },
@@ -390,7 +394,7 @@
   },
   {
     "path": "depthdriver/studio/api.py",
-    "bytes": 23419
+    "bytes": 23790
   },
   {
     "path": "depthdriver/studio/fakes.py",
