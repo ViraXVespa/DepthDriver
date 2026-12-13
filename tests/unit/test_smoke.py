@@ -4880,6 +4880,9 @@ class TerritoryCaseTests(unittest.TestCase):
     PRE_1766_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1766_ACTION_FINGERPRINTS"]
     PRE_1766_TERRITORY_FINGERPRINTS = _PRE_PINS["PRE_1766_TERRITORY_FINGERPRINTS"]
     PRE_1886_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1886_ACTION_FINGERPRINTS"]
+    PRE_1874_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1874_ACTION_FINGERPRINTS"]
+    PRE_1874_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_1874_WORKFLOW_FINGERPRINTS"]
+    PRE_1874_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1874_TERRITORY_ACTION_FINGERPRINTS"]
 
     # The fingerprint action:variant carried until the card judge
     # learned to read each region's colour as a number beside the
@@ -5181,6 +5184,53 @@ class TerritoryCaseTests(unittest.TestCase):
         baseline, kept only by record 054. The skipped case reads
         skipped, ahead of any entry's freshness."""
         old = self.PRE_CLIENT_TERRITORY_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
+
+    def test_entries_recorded_before_the_1874_uploads_read_stale(self):
+        """Entries for the twenty-four baseline action cases from
+        before the content-addressed uploads change (issue #1874)
+        read stale: the change rewrote the client's upload — run
+        inputs now go up under names minted from their own bytes —
+        and every case's fingerprint carries that code, so the code
+        those cases ran under is not the code that runs now, and
+        the old values are owed a re-run under it. The change merged
+        with no record of its move (issue #1974); this record is
+        that move, written after the fact."""
+        old = self.PRE_1874_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_workflow_entries_recorded_before_the_1874_uploads_read_stale(self):
+        """The thirty-seven workflow entries from before the
+        content-addressed uploads change read stale: a workflow
+        case's run travels the same rewritten client, so the old
+        values are owed a re-run under it."""
+        old = self.PRE_1874_WORKFLOW_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_territory_entries_recorded_before_the_1874_uploads_read_stale(self):
+        """The thirty-four untracked action entries from before the
+        content-addressed uploads change read stale, the same read
+        as the client batch's territory set: the studio walk travels
+        the rewritten client too, and the old values stand outside
+        the tracked baseline, kept only by record 055. The skipped
+        case reads skipped, ahead of any entry's freshness."""
+        old = self.PRE_1874_TERRITORY_ACTION_FINGERPRINTS
         doc = {"schema": ledger_mod.SCHEMA, "cases": {
             case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
         self.assertEqual(ledger_mod.validate_doc(doc), [])
