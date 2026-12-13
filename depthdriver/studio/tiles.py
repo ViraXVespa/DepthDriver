@@ -50,34 +50,38 @@ class TilesMixin:
         """The material words a generate run's ask carries, from the step's
         tiles data — or "" when the step declares no materials.
 
-        The tiles data comes in two shapes: a table whose rows name a
-        material per piece (the area art step, the biome rooms step), and
-        a pick of pieces (the biome art step's floor / wall / path /
-        roof). Both declare what the step's materials ARE, and a run that
-        makes one of them names them in its ask — the tile action's rule
-        for its one material ("a floor and a path generated from one
-        nameless ask could come out indistinguishable"), owed to generate
-        too: the biome art step's fields carry no words of their own (no
-        look, nothing compose speaks), so its generate ask was the style
-        lock, the type line and "one seamless material" — framing with
-        nothing named to draw — and the model returned a flat grey-green
-        field at the correct size, run after run (issue #683). A step
-        whose tiles data names nothing, and a step with no tiles data at
-        all, gets no words here: their asks carry their content another
-        way (a look, a view's own words, a panel's words). The fill
-        recipes carry the other half of the #683 fix — the surface
-        words that make the model draw a texture at all; the name
-        alone only changed the flat field's colour on the live rig."""
+        The tiles data is the shared tiles table: rows that name a
+        material per piece (the area art step, the biome art and rooms
+        steps). A run that makes one of them names them in its ask —
+        the tile action's rule for its one material ("a floor and a
+        path generated from one nameless ask could come out
+        indistinguishable"), owed to generate too: the biome art step's
+        fields carry no words of their own (no look, nothing compose
+        speaks), so its generate ask was the style lock, the type line
+        and "one seamless material" — framing with nothing named to
+        draw — and the model returned a flat grey-green field at the
+        correct size, run after run (issue #683).
+
+        Only a row's name speaks. A piece id is a station in the set,
+        never a material: the biome art step once picked pieces from a
+        list (floor / wall / path / roof) and this helper spoke the
+        pick itself, so a run announced "The material is floor." —
+        framing wearing a material's clothes (issue #1766). A row with
+        no name, a bare pick, a step whose tiles data names nothing,
+        and a step with no tiles data at all get no words here: their
+        asks carry their content another way (a look, a view's own
+        words, a panel's words). The fill recipes carry the other half
+        of the #683 fix — the surface words that make the model draw a
+        texture at all; the name alone only changed the flat field's
+        colour on the live rig."""
         tiles = (fields or {}).get("tiles")
         names: list[str] = []
         if isinstance(tiles, list):
             for entry in tiles:
                 if isinstance(entry, dict):
-                    name = str(entry.get("name") or entry.get("piece") or "").strip()
-                else:
-                    name = str(entry or "").strip()
-                if name and name not in names:
-                    names.append(name)
+                    name = str(entry.get("name") or "").strip()
+                    if name and name not in names:
+                        names.append(name)
         if not names:
             return ""
         if len(names) == 1:

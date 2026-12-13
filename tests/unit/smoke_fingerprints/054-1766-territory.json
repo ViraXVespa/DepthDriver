@@ -1,0 +1,15 @@
+{
+  "issues": [
+    "#1766"
+  ],
+  "note": "The fingerprints three untracked cases carried until issue #1766. action:body@npc/body and action:turnaround pin the body step's shape, as action:body's case does (see the PRE_1766_ACTION_FINGERPRINTS record). action:generate@biome/art pins a named tiles-table row \u2014 cracked earth \u2014 where it pinned the bare piece pick [floor] and its ask announced \"The material is floor.\"; the biome art step takes the shared tiles table now, and only a row's name speaks as a material. These cases stand outside the tracked baseline \u2014 their fingerprints are derived live, never pinned \u2014 so this record is the only home their old values have. Entries the laptop recorded under the old values read stale and are owed one re-run.",
+  "pin": "PRE_1766_TERRITORY_FINGERPRINTS",
+  "seq": 54,
+  "supersedes": {
+    "action:body@npc/body": "19d1b6281430d785",
+    "action:generate@biome/art": "00b5bc2a0f5ed8dc",
+    "action:turnaround": "768b5c3d8a6b47c6"
+  },
+  "values": {},
+  "values_unrecorded": true
+}

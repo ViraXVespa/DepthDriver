@@ -462,10 +462,25 @@ def run_workflow_case(*args, **kwargs):
 # ---- action cases (through the studio API, the way a person drives it) ---------------
 
 def _sample(fd: dict):
-    """A value that satisfies one step field (the test suites' walk, in shipped form)."""
+    """A value that satisfies one step field (the test suites' walk, in shipped form).
+
+    Prose fields get real words, never a "{label} sample" placeholder:
+    the studio speaks a step's prose fields into the asks of the
+    generations that step feeds — a body step's shape into its still's
+    ask, an overview's light and music into its picture's — so a
+    placeholder here is not scaffolding the machinery reads, it is
+    words a model is asked to draw (issue #1766: "Body shape sample"
+    rode in the body cases' asks, "Light sample" and "Music sample"
+    in the biome overview's). The words are deliberately plain: they
+    describe nothing a case could be judged on. A case that proves a
+    field's words pins real data for it (the generate case's Look, the
+    body cases' shape); this fill is the floor under the steps a walk
+    merely passes through."""
     kind, opts = fd.get("kind"), fd.get("options") or []
-    if kind in ("text", "long"):
-        return f"{fd.get('label', 'Field')} sample"
+    if kind == "long":
+        return "Plain and ordinary, with nothing unusual about it."
+    if kind == "text":
+        return "plain and ordinary"
     if kind == "number":
         for k in ("default", "min"):
             if fd.get(k) is not None:

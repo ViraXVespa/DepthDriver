@@ -21,12 +21,12 @@ _ACTION_PURPOSE_A = {
                 "mechanism, and nothing else on the card changes. It is wrong "
                 "when any other region of the card moves or changes colour."),
     "tile": ("This case proves the tile action generates a step's materials "
-             "and makes them seamless: the smoke grass floor and the smoke "
-             "stone path, each declared seamless. It is wrong when a seam "
+             "and makes them seamless: the short green grass floor and the grey "
+             "flagstone path, each declared seamless. It is wrong when a seam "
              "shows in either material, or a material is not what its tile "
              "names."),
     "wang": ("This case proves the wang action builds a corner tileset "
-             "joining two materials — the smoke grass and the smoke stone "
+             "joining two materials — the short green grass and the grey flagstone "
              "the setup's tile runs made and approved first. It is wrong "
              "when the transitions where the materials meet blur, mix the "
              "patches up, or break a tile."),
