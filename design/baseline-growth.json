@@ -46,5 +46,13 @@
     "to": 17889,
     "reason": "the station span follows the assembly's own axis in _stations; the conditional expression is longer than the width-first expression it replaces",
     "issue": "#1706"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/imaging/anchors.py",
+    "from": 13315,
+    "to": 13607,
+    "reason": "the module docstring's statement that sprite_anchors' grip/contact colour reads stand on the silhouette; the code change itself (the two colour masks intersected with the silhouette, the opaque read removed) is shorter than what it replaces",
+    "issue": "#1705"
   }
 ]
