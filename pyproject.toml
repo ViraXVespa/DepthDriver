@@ -52,6 +52,7 @@ packages = [
 depthdriver = ["catalog/*.yaml", "templates/**/*", "templates/**/.gitignore", "templates/**/.gitkeep", "studio/web/*", "studio/web/js/*", "studio/app/dist/*", "studio/app/dist/assets/*"]
 "depthdriver.schemas" = ["*.json"]
 "depthdriver.mcp" = ["*.yaml"]
+"depthdriver.comfy" = ["*.json"]
 "depthdriver.godot" = ["testbed/*", "testbed/**/*"]
 "depthdriver.workflows" = ["*.yaml", "*.json", "*/*.json"]
 "depthdriver.profiles" = ["*.toml"]
