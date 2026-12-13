@@ -119,6 +119,8 @@ prompts:
 - {prompt: "Attribute this audio's speaker turns to the subjects in the scene: land each turn as a claim with its basis and confidence, against their confirmed voice profiles only", type: should, expect: [audio_attribute]}
 - {prompt: "Assemble these cited line spans into one dialog track: normalise each line to the target loudness, lay the gaps in as silence, and write the dialog manifest beside the render", type: should, expect: [audio_assemble]}
 - {prompt: "Read this rendered dialog track for smoothness: each line's loudness against the target and the track median, the level jump and clicks at every join, and every gap measured off the render against its manifest", type: should, expect: [audio_dialogcheck]}
+- {prompt: "Run the voice pipeline over all the ingested audio sources as one batch — transcribe, embed, diarize and attribute where the cast is named — and give me the disposition of every leg for every source", type: should, expect: [audio_batch]}
+- {prompt: "Backfill the ingested video records: promote each video's soundtrack to an audio source, run its transcript leg, and run the voice legs over the promoted sources, reporting a disposition per leg per record", type: should, expect: [audio_backfill]}
 # ---- should: a subject's voice block --------------------------------------
 - {prompt: "Show me this subject's voice block: its voice references and their seats, the ones predating a design change, and its voice profile", type: should, expect: [voice]}
 - {prompt: "Seat this cited span of ingested audio as a voice reference on the subject, in its enrolment anchor slot", type: should, expect: [voice_add]}
