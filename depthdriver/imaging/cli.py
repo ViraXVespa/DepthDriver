@@ -7,9 +7,11 @@ contrast, a visible seam), 2 a bad argument or unreadable picture, 3 the tool ne
 from __future__ import annotations
 
 import argparse
+import json
 from pathlib import Path
 
 from depthdriver.cli.runner import run_tool
+from depthdriver.clip import NeedsFFmpeg
 
 from . import NeedsOpenCV, NeedsTesseract
 from . import imgio
@@ -683,7 +685,10 @@ def t_pose_variant(a):
 def _record_pose_variant(a, plan, res):
     """Generation accounting (issue #1111): every attempt of the loop
     lands in the ledger against the gates that judged it, so the route's
-    true success rate exists. Returns (recorded, problem): a recording
+    true success rate exists — and against the subject the run names
+    (--subject, issue #1709), so the per-subject rate exists too; a run
+    that names no subject records none, and the report's subject window
+    honestly excludes it. Returns (recorded, problem): a recording
     failure never eats a finished generation — the count is 0 and the
     problem is named in the result instead."""
     from depthdriver.smoke import genacct
@@ -694,7 +699,8 @@ def _record_pose_variant(a, plan, res):
              "picked": att["attempt"] == res["chosen"]}
             for att in res["attempts"]]
     try:
-        genacct.record_spread(route, a.ask, rows)
+        genacct.record_spread(route, a.ask, rows,
+                              subject=getattr(a, "subject", None))
     except Exception as exc:  # the ledger refused; the generation stands
         return 0, f"the run's attempts could not be recorded: {exc}"
     return len(rows), None
@@ -705,6 +711,8 @@ def _setup_pose_variant(p):
                    help="the master key, then the variant to check (or only the master, with --ask)")
     _a(p, "--ask", help="generate the variant: the pose ask for the edit route (needs --game)")
     _a(p, "--game", help="the game store the edit route runs against (with --ask)")
+    _a(p, "--subject", help="the subject the variant belongs to (type/id), recorded in the "
+                            "generation accounting so its success rate can be measured")
     _a(p, "--workflow", help="catalog id of the edit workflow (default: the game's pick)")
     _a(p, "--seed", type=int, help="first attempt's seed; later attempts count up from it")
     _a(p, "--tries", type=int, default=3, help="attempts before the loop returns its closest (default 3)")
@@ -1186,6 +1194,52 @@ def t_tween(a):
     d = Path(a.out_dir) if a.out_dir else Path(OUT_DIR) / f"{Path(a.layer).stem}-tween"
     outs = [_save(im, d / f"{Path(a.layer).stem}-tween-{f:02d}.png") for f, im in frames]
     return {"frames": len(frames), "from": first, "to": last, **report, "outputs": outs}
+
+
+def _assemble_layers(spec_path, entries):
+    """The spec's layer entries with their pictures loaded: the paths
+    a spec names are read from the spec file's own folder."""
+    base = Path(spec_path).parent
+    layers = []
+    for entry in entries:
+        if not isinstance(entry, dict):
+            raise ValueError("every layer in the spec must be an object")
+        layer = dict(entry)
+        if "images" in layer:
+            layer["image"] = [imgio.load(base / p) for p in layer.pop("images")]
+        elif "image" in layer:
+            layer["image"] = imgio.load(base / layer["image"])
+        layers.append(layer)
+    return layers
+
+
+def t_assemble(a):
+    from . import assemble
+    try:
+        spec = json.loads(Path(a.spec).read_text(encoding="utf-8"))
+    except OSError as e:
+        raise ValueError(f"cannot read the assembly spec {a.spec}: {e}") from None
+    except json.JSONDecodeError as e:
+        raise ValueError(f"the assembly spec {a.spec} is not JSON: {e}") from None
+    if not isinstance(spec, dict) or not isinstance(spec.get("layers"), list):
+        raise ValueError("the assembly spec must be a JSON object with a layers list")
+    layers = _assemble_layers(a.spec, spec["layers"])
+    frames_n = a.frames if a.frames is not None else spec.get("frames")
+    if frames_n is None:
+        raise ValueError("give --frames, or a frames count in the spec")
+    size = parse_size(a.size) if a.size else (tuple(spec["size"]) if spec.get("size") else None)
+    fps = a.fps if a.fps is not None else int(spec.get("fps", 12))
+    frames, report = assemble.assemble_frames(layers, int(frames_n), size=size,
+                                              fit=a.fit, tolerance=a.tolerance)
+    stem = Path(a.spec).stem
+    d = Path(a.out_dir) if a.out_dir else Path(OUT_DIR) / f"{stem}-assemble"
+    outs = [_save(f, d / f"{stem}-assemble-{k:02d}.png") for k, f in enumerate(frames)]
+    result = {**report, "outputs": outs, "fail": not report["ok"]}
+    if not a.frames_only:
+        clip_path = Path(a.out) if a.out else Path(OUT_DIR) / f"{stem}-assemble.mp4"
+        result["clip"] = assemble.encode_clip(frames, clip_path, fps=fps)
+        result["outputs"] = outs + [str(clip_path)]
+    return result
 
 
 # ------------------------------------------------------------------ key, tiles
@@ -1811,6 +1865,18 @@ def _setup_tween(p):
     _a(p, "--out-dir", help="with a run of frames: the folder frames land in"); _out_flag(p)
 
 
+def _setup_assemble(p):
+    p.add_argument("spec", help="the assembly spec (JSON): size, frames, fps and the layer stack — each layer names its picture or pictures (paths read from the spec's own folder), its place (one point, or a table keyed by frame), the anchors it declares, and the attachment it makes")
+    _a(p, "--frames", type=int, help="how many frames to assemble (default: the spec's frames)")
+    _a(p, "--fps", type=int, help="the clip's frame rate (default: the spec's fps, or 12)")
+    _a(p, "--size", metavar="WxH", help="the canvas size (default: the spec's size, or the bottom layer's size)")
+    _a(p, "--fit", choices=["clip", "strict"], default="clip", help="clip: a layer may reach past the canvas and is cut at its edge; strict: a layer that does not fit the canvas refuses the assembly (default clip)")
+    _a(p, "--tolerance", type=float, default=1.0, help="how far apart an attachment's two anchors may sit, in pixels, before the report names it (default 1)")
+    _a(p, "--frames-only", action="store_true", help="write the frames only, no clip (the clip encode needs ffmpeg)")
+    _a(p, "--out-dir", help="the folder the frames land in")
+    _a(p, "--out", help=f"where to write the clip (default {OUT_DIR}/SPEC-assemble.mp4)")
+
+
 def _setup_key(p):
     _image(p); _a(p, "--colour", "--color", dest="colour", metavar="COLOR", help="the background colour to remove (default: found on the border)")
     _a(p, "--method", choices=["auto", "simple", "staged"], default="auto", help="staged needs OpenCV; auto uses it when installed")
@@ -1893,6 +1959,7 @@ tool("Stack and frames", "align", "line frames up on a baseline or centre so a l
 tool("Stack and frames", "smear", "a motion smear for a sprite travelling an elliptical path: a filled band trailing it, graduated in alpha and thickness toward the sprite, in the sprite's own dominant colour, plus ghost copies of the sprite at earlier phases. Not for blending two frames, use onion; not for measuring frame-to-frame change, use motion", t_smear, _setup_smear)
 tool("Stack and frames", "grow", "a growth moment for a sprite: a new structure swells in from its seam over a run of frames, or is revealed by a front sweeping out from the seam, under a glow in the structure's own dominant colour that peaks mid-growth and settles as the growth completes. Not for a trail behind a moving sprite, use smear; not for joining finished frames, use stack", t_grow, _setup_grow)
 tool("Stack and frames", "tween", "the in-between frames of one sprite layer travelling between keyframes: its position, size and lean each follow their own keys on their own named easing curve, turning about the layer's anchor, and a bob move arcs it up between keyed positions and lands it on each. Not for a growth moment, use grow; not for a trail behind a moving sprite, use smear; not for joining finished frames, use stack", t_tween, _setup_tween)
+tool("Stack and frames", "assemble", "assemble drawn layers into an animation and encode it to a clip: a stack of layers (background plate, character pose, held pieces, effects) composited frame by frame, each layer placed once or by a table of places keyed by frame, and a piece may attach to another layer's named anchor point — placed by the attachment, or measured against it when it states its own place, with every disagreement named. The stack is data, read from a spec file. Not for one layer's in-between frames, use tween; not for stacking layers into one still picture, use stack; not for joining finished clips, use dd clip join", t_assemble, _setup_assemble)
 tool("Key and tiles", "key", "remove a flat coloured background (chroma key, any colour)", t_key, _setup_key)
 tool("Key and tiles", "key-figure", "key a figure off a ground by the figure's own protected colours: colours the caller declares are figure even where they match the ground exactly (a black coat on a near-black ground; clothing within the ground's distance of a plum plate), the silhouette closed and the exterior flooded from the border, every dropped mass reported, and a completeness read (protected coverage, kept-mass composition, extent, landmarks) that fails a fragment in plain words. Not for a flat saturated plate the figure shares no colour with, use key", t_key_figure, _setup_key_figure)
 tool("Key and tiles", "paint-out", "paint set dressing out of a raw generated frame by colour class and grounding, under a keep list: masses the keep colours cover are never painted, and with the tabletop rule a prop resting on the removed piece is restored above its widest row instead of being swallowed with it. Every mass found is reported with what was done and why. Not for keying the figure itself, use key-figure", t_paint_out, _setup_paint_out)
@@ -1958,4 +2025,4 @@ def _main(args) -> int:
     if run is None:
         print(_epilog())
         return 0
-    return run_tool(args, run, missing={NeedsOpenCV: "needs_opencv", NeedsTesseract: "needs_tesseract"}, bad_kinds=("PIL",), render=_render)
+    return run_tool(args, run, missing={NeedsOpenCV: "needs_opencv", NeedsTesseract: "needs_tesseract", NeedsFFmpeg: "needs_ffmpeg"}, bad_kinds=("PIL",), render=_render)

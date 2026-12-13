@@ -5,11 +5,11 @@
   },
   {
     "path": "README.md",
-    "bytes": 27170
+    "bytes": 27433
   },
   {
     "path": "ROADMAP.md",
-    "bytes": 38453
+    "bytes": 44599
   },
   {
     "path": "design/README.md",
@@ -21,7 +21,7 @@
   },
   {
     "path": "design/code-map.md",
-    "bytes": 12046
+    "bytes": 12083
   },
   {
     "path": "design/dialogue-choices.md",
@@ -33,7 +33,7 @@
   },
   {
     "path": "design/mcp-server.md",
-    "bytes": 94204
+    "bytes": 94622
   },
   {
     "path": "design/scenarios.md",
@@ -69,11 +69,11 @@
   },
   {
     "path": "docs/GAMERIGHT.md",
-    "bytes": 28965
+    "bytes": 28953
   },
   {
     "path": "docs/INDEX.md",
-    "bytes": 43502
+    "bytes": 43920
   },
   {
     "path": "docs/ROADMAP-0.2.0.md",
@@ -81,11 +81,11 @@
   },
   {
     "path": "docs/SIZES.md",
-    "bytes": 8388
+    "bytes": 8478
   },
   {
     "path": "docs/SMOKE.md",
-    "bytes": 48199
+    "bytes": 50864
   },
   {
     "path": "docs/TOOLS.md",
@@ -97,11 +97,11 @@
   },
   {
     "path": "docs/decisions.md",
-    "bytes": 13616
+    "bytes": 13706
   },
   {
     "path": "docs/design/design-questions.md",
-    "bytes": 18558
+    "bytes": 18648
   },
   {
     "path": "docs/field-notes/practice/generated-files.md",

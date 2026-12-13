@@ -20052,7 +20052,7 @@
           "pictures": [
             "card"
           ],
-          "prompt": "Fill the masked centre with the plain green background, matching the rest of the picture. Keep the red square, the blue circle, the yellow triangle and the purple rectangle exactly as they are, and add nothing new."
+          "prompt": "Remove everything inside the masked circle and fill it with the plain green background, matching the rest of the picture. Leave everything outside the masked circle exactly as it is, and add nothing new."
         },
         "case": "workflow:proportion-fix",
         "entry": null,
@@ -20088,7 +20088,7 @@
           ]
         },
         "proof_failed": false,
-        "purpose": "This case proves the proportion-fix workflow fills a masked centre with the plain background around it and nothing else. It takes in the test card with its centre masked out; the result is right when the card is whole again \u2014 the centre plain green, the four shapes untouched \u2014 and wrong when the fill invents content or disturbs a shape.",
+        "purpose": "This case proves the proportion-fix workflow fills a masked region with the plain background around it and nothing else. It takes in the test card with a disc masked over its centre \u2014 the disc overlaps the shapes around the centre, so what it covers has to go. The result is right when everything inside the mask is replaced by the plain green background and everything outside it is untouched, and wrong when covered content survives the fill, the fill invents content, or anything outside the mask changes.",
         "review": null,
         "review_state": null,
         "skip": null,
@@ -20666,7 +20666,7 @@
           "pictures": [
             "guide"
           ],
-          "prompt": null
+          "prompt": "A standing figure facing the camera, full body, one arm raised and one arm lowered, plain light grey background."
         },
         "case": "workflow:guide-redraw-img2img",
         "entry": null,
