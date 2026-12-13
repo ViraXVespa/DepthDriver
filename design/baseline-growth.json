@@ -110,5 +110,45 @@
     "to": 19671,
     "reason": "the presence floor's derivation and its absolute pixel leg land in the colour gate (issue #1717)",
     "issue": "#1717"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/smoke/cases.py",
+    "from": null,
+    "to": 12783,
+    "reason": "the #1756 server-need derivation lands here: needs_server reads the catalog specs, the declarations' setup steps and the type templates' step walks so the CLI can tell which cases need ComfyUI",
+    "issue": "#1756"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/smoke/cli.py",
+    "from": 15264,
+    "to": 18182,
+    "reason": "the smoke runner/CLI batch's CLI work: the probe gated on the picked cases' server need (#1756, with the --cpu selection), the generations refusal paths (#1758), and the ambiguous-name refusal (#1759)",
+    "issue": "#1756"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/smoke/runner.py",
+    "from": 67392,
+    "to": 67782,
+    "reason": "the command case builds its own scratch game under base/command (#1755), so its dataset accounting is no longer charged for the shared sweep store",
+    "issue": "#1755"
+  },
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "README.md",
+    "from": 27166,
+    "to": 27432,
+    "reason": "the smoke suite counts reworded as measured (#1760): 80 against ComfyUI, 41 CPU-only, 1 declared skipped, in both places the README states them",
+    "issue": "#1760"
+  },
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "docs/SMOKE.md",
+    "from": 48199,
+    "to": 50864,
+    "reason": "Running it now documents the full dd smoke flag set and the exit codes (#1760)",
+    "issue": "#1760"
   }
 ]
