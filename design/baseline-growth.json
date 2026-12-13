@@ -206,5 +206,21 @@
     "to": 50864,
     "reason": "Running it now documents the full dd smoke flag set and the exit codes (#1760)",
     "issue": "#1760"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/smoke/runner.py",
+    "from": 67782,
+    "to": 68310,
+    "reason": "run_cases reads the server build once and records it on every entry beside the machine (issue #1754)",
+    "issue": "#1754"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/smoke/why.py",
+    "from": 13027,
+    "to": 14460,
+    "reason": "--why names the driver part and reads the recorded server build beside the run (issue #1754)",
+    "issue": "#1754"
   }
 ]

@@ -251,6 +251,12 @@ class FakeComfy:
     def device_vram(self):
         return (16 * 1024 ** 3, 8 * 1024 ** 3)
 
+    def server_version(self):
+        return "0.48.0"
+
+    def node_packs(self):
+        return ["nodes"]
+
 
 class DerivationTests(unittest.TestCase):
     @classmethod
@@ -7568,6 +7574,15 @@ class RunnerFakeTests(TempDirCase):
         entry = ledger_mod.load(self.ledger_file)["cases"]["workflow:qwen-int8"]
         self.assertEqual(entry["parts"],
                          cases_mod.fingerprint_parts(self.cases["workflow:qwen-int8"]))
+
+    def test_a_run_records_the_server_build(self):
+        """The entry records the server build the run ran against
+        (issue #1754) — the ComfyUI version and the node packs the
+        client states — beside the machine, so a pass stands as a
+        fact about a named server, not the tool alone."""
+        self._run("workflow:qwen-int8")
+        entry = ledger_mod.load(self.ledger_file)["cases"]["workflow:qwen-int8"]
+        self.assertEqual(entry["server"], {"comfyui": "0.48.0", "packs": ["nodes"]})
 
     def test_tile_action_case_passes(self):
         outcome = self._run("action:tile")
