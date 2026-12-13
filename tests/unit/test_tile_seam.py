@@ -285,9 +285,10 @@ class WorkflowWiring(unittest.TestCase):
 
     def test_catalog_declares_the_nodes_the_file_uses(self):
         types = {n["type"] for n in self.ui["nodes"]}
-        for name in self.entry.get("nodes") or []:
+        declared = catalog.declared_node_classes(self.entry)
+        for name in declared:
             self.assertIn(name, types)
-        self.assertEqual(sorted(self.entry.get("nodes") or []),
+        self.assertEqual(sorted(declared),
                          ["DDSeamlessTileModel", "DDSeamlessVAEDecode"])
 
     def test_the_pack_defines_both_node_classes(self):

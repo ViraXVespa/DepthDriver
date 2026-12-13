@@ -25,7 +25,7 @@
   },
   {
     "path": "depthdriver/cli/main.py",
-    "bytes": 49250
+    "bytes": 51536
   },
   {
     "path": "depthdriver/clip/cli.py",
@@ -37,11 +37,11 @@
   },
   {
     "path": "depthdriver/comfy/client.py",
-    "bytes": 21897
+    "bytes": 28107
   },
   {
     "path": "depthdriver/comfy/workflows.py",
-    "bytes": 34510
+    "bytes": 38374
   },
   {
     "path": "depthdriver/config/host.py",
@@ -62,6 +62,10 @@
   {
     "path": "depthdriver/core/chain.py",
     "bytes": 26280
+  },
+  {
+    "path": "depthdriver/core/check.py",
+    "bytes": 11150
   },
   {
     "path": "depthdriver/core/flow.py",

@@ -163,8 +163,49 @@
           },
           "nodes": {
             "type": "array",
+            "description": "The custom node packs this workflow needs: each pack's name, source repo, pinned revision, license and the node classes it provides. A pack DepthDriver itself ships names its folder in the repo under path, with rev null. platform names the one platform a pack's runtime needs, when it needs one.",
             "items": {
-              "type": "string"
+              "type": "object",
+              "required": [
+                "pack",
+                "classes"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "pack": {
+                  "type": "string"
+                },
+                "repo": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "rev": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "license": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "classes": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "platform": {
+                  "type": "string"
+                },
+                "path": {
+                  "type": "string"
+                }
+              }
             }
           },
           "family": {

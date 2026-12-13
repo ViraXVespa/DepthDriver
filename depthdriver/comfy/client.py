@@ -12,6 +12,7 @@ from the server replaces them.
 from __future__ import annotations
 
 import json
+import re
 import time
 import urllib.error
 import urllib.parse
@@ -35,7 +36,93 @@ class ComfyError(ValueError):
 
 
 class ComfyCancelled(ComfyError):
-    """A run's `cancelled` callback said stop: `wait` already sent /interrupt before raising this."""
+    """A run's `cancelled` callback said stop: `wait` already removed the
+    queued prompt, or interrupted that prompt alone, before raising this."""
+
+
+# ---- prompt rejections -----------------------------------------------------------------------------
+
+# The ComfyUI models subfolder each loader input reads its file from, for
+# naming where a missing file belongs. An input not listed here that names
+# a model file is reported with the plain "models" folder rather than a
+# guessed one.
+_INPUT_FOLDERS = {"ckpt_name": "checkpoints", "unet_name": "diffusion_models",
+                  "clip_name": "text_encoders", "clip_name1": "text_encoders",
+                  "clip_name2": "text_encoders", "clip_name3": "text_encoders",
+                  "vae_name": "vae",
+                  "lora_name": "loras", "model_name": "upscale_models",
+                  "control_net_name": "controlnet"}
+_MODEL_SUFFIXES = (".safetensors", ".ckpt", ".pt", ".pth", ".bin", ".gguf", ".sft")
+_NOT_IN_LIST = re.compile(r"^(?P<input>[^:]+): '(?P<value>.*)' not in ")
+
+
+def _node_error_lines(node_id: str, node_error: object) -> list[str]:
+    """One rejected node's errors as plain-words lines, every one of them."""
+    class_type = node_error.get("class_type") if isinstance(node_error, dict) else None
+    errors: list = []
+    if isinstance(node_error, dict):
+        raw = node_error.get("errors")
+        errors = raw if isinstance(raw, list) else ([raw] if raw else [])
+    elif node_error:
+        errors = [node_error]
+    where = f"node {node_id} ({class_type})" if class_type else f"node {node_id}"
+    lines: list[str] = []
+    for err in errors:
+        if not isinstance(err, dict):
+            lines.append(f"{where}: {err}")
+            continue
+        etype = str(err.get("type") or "")
+        message = str(err.get("message") or "")
+        details = str(err.get("details") or "")
+        extra = err.get("extra_info") if isinstance(err.get("extra_info"), dict) else {}
+        if etype == "value_not_in_list":
+            match = _NOT_IN_LIST.match(details)
+            input_name = str(extra.get("input_name") or (match.group("input") if match else ""))
+            value = match.group("value") if match else ""
+            if value.endswith(_MODEL_SUFFIXES) or input_name in _INPUT_FOLDERS:
+                folder = _INPUT_FOLDERS.get(input_name, "models")
+                lines.append(f"Missing model file: {value} (ComfyUI folder: {folder})")
+            elif value:
+                lines.append(f"{where}: {input_name} is set to {value!r}, which is not one of the available choices")
+            else:
+                lines.append(f"{where}: {message or 'a value is not available'} ({details})" if details else f"{where}: {message}")
+        elif etype == "missing_node_type":
+            cls = details if details and " " not in details else (class_type or message)
+            lines.append(f"Node {cls} is not installed (custom node pack)")
+        else:
+            text = message or etype or "the prompt was rejected"
+            if details and details not in text:
+                text = f"{text}: {details}"
+            lines.append(f"{where}: {text}")
+    return lines
+
+
+def format_prompt_rejection(body: dict) -> str:
+    """A prompt rejection body (the HTTP 400 ComfyUI answers, or the same
+    shape on a 200) as plain words: every node's every error, in node
+    order, with nothing cut at a character count. A missing model file
+    names the file and the folder it belongs in; a missing node class
+    names the class and says a custom node pack provides it."""
+    lines: list[str] = []
+    node_errors = body.get("node_errors")
+    if isinstance(node_errors, dict):
+        def order(key: object) -> tuple:
+            text = str(key)
+            return (0, int(text), "") if text.isdigit() else (1, 0, text)
+
+        for node_id in sorted(node_errors, key=order):
+            lines += _node_error_lines(str(node_id), node_errors[node_id])
+    if not lines:
+        error = body.get("error")
+        if isinstance(error, dict):
+            text = str(error.get("message") or error.get("type") or "")
+            details = str(error.get("details") or "")
+            lines.append(f"{text}: {details}" if details and details not in text else (text or "ComfyUI rejected the workflow"))
+        elif error:
+            lines.append(str(error))
+        else:
+            lines.append("ComfyUI rejected the workflow")
+    return "ComfyUI rejected the workflow:\n" + "\n".join(f"- {line}" for line in lines)
 
 
 # ---- weights ---------------------------------------------------------------------------------------
@@ -168,7 +255,18 @@ class Client:
             with self._open(req, timeout=timeout) as resp:
                 raw = resp.read()
         except urllib.error.HTTPError as exc:
-            raise ComfyError(f"ComfyUI {path} failed: {exc.read().decode('utf-8', 'replace')[:400]}") from exc
+            text = exc.read().decode("utf-8", "replace")
+            if path == "/prompt":
+                # A rejected prompt is answered with HTTP 400 and a JSON
+                # body naming every problem; that body is the message, in
+                # plain words and in full — never raw JSON cut short.
+                try:
+                    parsed = json.loads(text)
+                except json.JSONDecodeError:
+                    parsed = None
+                if isinstance(parsed, dict):
+                    raise ComfyError(format_prompt_rejection(parsed)) from exc
+            raise ComfyError(f"ComfyUI {path} failed: {text[:400]}") from exc
         except urllib.error.URLError as exc:
             raise ComfyError(f"ComfyUI is not answering at {self.url} ({exc.reason})") from exc
         if not raw:
@@ -357,8 +455,7 @@ class Client:
             self.prepare(family, "comfy")
         body = self._request("/prompt", {"prompt": graph})
         if body.get("node_errors") or body.get("error"):
-            detail = json.dumps({"error": body.get("error"), "node_errors": body.get("node_errors")}, ensure_ascii=True)[:500]
-            raise ComfyError(f"ComfyUI rejected the workflow: {detail}")
+            raise ComfyError(format_prompt_rejection(body))
         prompt_id = body.get("prompt_id")
         if not isinstance(prompt_id, str) or not prompt_id:
             raise ComfyError("ComfyUI did not return a prompt id")
@@ -371,7 +468,7 @@ class Client:
         deadline = time.time() + timeout
         while time.time() < deadline:
             if cancelled and cancelled():
-                self.interrupt()
+                self.cancel(prompt_id)
                 raise ComfyCancelled("Cancelled")
             item = self._request(f"/history/{prompt_id}", timeout=60).get(prompt_id)
             if isinstance(item, dict):
@@ -382,7 +479,7 @@ class Client:
                     # A cancel that landed while this poll was in flight still wins:
                     # the run is interrupted and its output is never handed back.
                     if cancelled and cancelled():
-                        self.interrupt()
+                        self.cancel(prompt_id)
                         raise ComfyCancelled("Cancelled")
                     return item
             time.sleep(poll)
@@ -456,10 +553,37 @@ class Client:
                 raise
         self.notes.write("", self.notes.read()[1])
 
-    def interrupt(self) -> None:
-        """Interrupt the running prompt, then unload. A stopped server is a no-op; no process is killed."""
+    def cancel(self, prompt_id: str) -> None:
+        """Stop one prompt, and only that prompt.
+
+        A prompt still waiting in the queue is deleted from the queue: it
+        never runs, and whatever is running — this client's later work or
+        someone else's — is left alone. A prompt that is running is
+        interrupted by id, and the card is freed because its weights are
+        the ones being unloaded. A prompt the queue no longer names has
+        already finished or gone, so there is nothing to stop. When the
+        queue cannot be read, both stop requests still name this prompt
+        alone; neither is ever the server-wide interrupt."""
+        state = self.queue_ids()
+        if state is None:
+            for path, payload in (("/queue", {"delete": [prompt_id]}),
+                                  ("/interrupt", {"prompt_id": prompt_id})):
+                try:
+                    self._request(path, payload, timeout=30)
+                except ComfyError as exc:
+                    if "not answering" not in str(exc):
+                        raise
+            return
+        running, pending = state
+        if prompt_id in pending:
+            self._request("/queue", {"delete": [prompt_id]}, timeout=30)
+        elif prompt_id in running:
+            self.interrupt(prompt_id)
+
+    def interrupt(self, prompt_id: str) -> None:
+        """Interrupt one running prompt by id, then unload. A stopped server is a no-op; no process is killed."""
         try:
-            self._request("/interrupt", {}, timeout=30)
+            self._request("/interrupt", {"prompt_id": prompt_id}, timeout=30)
         except ComfyError as exc:
             if "not answering" in str(exc):
                 return
