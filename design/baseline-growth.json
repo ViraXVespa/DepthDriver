@@ -843,6 +843,50 @@
       "to": 85086,
       "reason": "the #1988 video verdict path for action cases: the shared _video_verdict the workflow bench's inline construction became, and _action_verdict's video branch reading a film an action keeps (re-measured on the merged tree: this step stands on #1987's 82593 -> 83980, and the two changes' growth is exactly additive)",
       "issue": "#1988"
+  },
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "docs/SMOKE.md",
+    "from": 53383,
+    "to": 53412,
+    "reason": "the skip paragraph now records the suite standing with no declared skip — preview-run's case runs on every sweep since the un-skip — where it named the case and its deferral before (issue #1804)",
+    "issue": "#1804"
+  }
+  ,
+  {
+      "baseline": "design/file-cap-baseline.json",
+      "path": "depthdriver/smoke/watch.py",
+      "from": 67925,
+      "to": 75540,
+      "reason": "the checkout probes answer only for DepthDriver's own checkout (an installed copy inside an unrelated repo no longer lends that repo's HEAD as this code's stamp), and the watch lock records the holder's process start token beside its pid, judges liveness on both, and takes a stale lock over atomically (issues #1868 and #1875)",
+      "issue": "#1868"
+  }
+  ,
+  {
+      "baseline": "design/file-cap-baseline.json",
+      "path": "depthdriver/smoke/watch.py",
+      "from": 75540,
+      "to": 90009,
+      "reason": "the could-not-run and timeout set-asides \u2014 consecutive outcomes counted per case toward the blocked bound, the unrunnable and timeout set-aside state and seams on the Watcher, the sweep-setup signature line, and the two new lock records (issues #1981 and #1982, PR 2 of the B1 watcher bundle, stacked on the #1868/#1875 step)",
+      "issue": "#1981"
+  }
+  ,
+  {
+      "baseline": "design/file-cap-baseline.json",
+      "path": "depthdriver/studio/smoke.py",
+      "from": 33684,
+      "to": 35527,
+      "reason": "the Smoke page's owed_next applies the watch's unrunnable and timeout set-aside exclusions from the same lock record as the fail and blocked ones, so the page's list stays the watch's list (issues #1981 and #1982)",
+      "issue": "#1981"
+  }
+  ,
+  {
+      "baseline": "design/file-cap-baseline.json",
+      "path": "depthdriver/smoke/coverage.py",
+      "from": 39688,
+      "to": 42065,
+      "reason": "the coverage read gains person_flag beside person_fail: the person's unresolved flag standing on a case, the fact the review queue's new Flagged pool parks on (issue #1691)",
+      "issue": "#1691"
   }
   ,
   {
@@ -856,19 +900,35 @@
   ,
   {
       "baseline": "design/file-cap-baseline.json",
-      "path": "depthdriver/cli/main.py",
-      "from": 53262,
-      "to": 57959,
-      "reason": "dd init trims the starter relations/streams to a --types subset so the scaffolded game passes dd check, and dd doctor detects the machine's GPU and judges fit against the card actually present (issues #1776, #1849)",
-      "issue": "#1849"
+      "path": "depthdriver/smoke/cli.py",
+      "from": 18364,
+      "to": 18542,
+      "reason": "the watch command wires the two new set-aside record seams (the lock's note_unrunnable_set_asides and note_timeout_set_asides) into the Watcher it builds (issues #1981 and #1982)",
+      "issue": "#1981"
   }
   ,
   {
       "baseline": "design/file-cap-baseline.json",
-      "path": "depthdriver/config/host.py",
-      "from": 12180,
-      "to": 12431,
-      "reason": "the host gpu defaults drop the invented vram_gb = 16 (issues #1776, #1849)",
-      "issue": "#1849"
+      "path": "depthdriver/studio/smoke.py",
+      "from": 35527,
+      "to": 42632,
+      "reason": "the smoke derivation's freshness clock (issue #1978): the loaded stamp's probe, the derivation's three routes (in-process while the checkout stands where the process loaded, fresh from the moved checkout, the lag named when the fresh read fails), and the payload's derivation stamp and code_lag — the page's figures are computed with the checkout's current code, named as such (re-measured on the merged tree: this step stands on the #1981 step's 33684 -> 35527)",
+      "issue": "#1978"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/cli/main.py",
+    "from": 53262,
+    "to": 57959,
+    "reason": "dd init trims the starter relations/streams to a --types subset so the scaffolded game passes dd check, and dd doctor detects the machine's GPU and judges fit against the card actually present (issues #1776, #1849)",
+    "issue": "#1849"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/config/host.py",
+    "from": 12180,
+    "to": 12431,
+    "reason": "the host gpu defaults drop the invented vram_gb = 16 (issues #1776, #1849)",
+    "issue": "#1849"
   }
 ]

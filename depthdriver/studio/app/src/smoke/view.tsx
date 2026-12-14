@@ -5,12 +5,12 @@
 // category selection filters it; its cases group by method or by
 // model behind the one toggle (C3), and its items carry the same
 // review surface as the review node (C4). The pools — the bands'
-// resting places (reviewed, known, dispositioned, out of date),
-// folded away — close the page below it.
+// resting places (reviewed, known, flagged, dispositioned, out of
+// date), folded away — close the page below it.
 
 import { useState } from "react";
 import {
-  CATEGORIES, categoryOf, inDispositioned, inKnown, inReviewed, knownResurfaced, smokeCounts,
+  CATEGORIES, categoryOf, inDispositioned, inFlagged, inKnown, inReviewed, knownResurfaced, smokeCounts,
 } from "./categories";
 import { inputView } from "./media";
 import {
@@ -176,6 +176,18 @@ export function SmokeView({
           {checkout
             ? ` Counted by the studio's code at checkout ${checkout} — the exact version of the studio that counted these.`
             : ""}
+          {/* The figures' freshness (issue #1978): the stamp above
+              names the code that counted these, kept truthful by
+              the freshness clock — a checkout that moved past the
+              studio's loaded code is re-derived fresh, so the
+              stamp is that checkout's. When the fresh read cannot
+              be made, the lag stands here in plain words instead:
+              these are the older code's figures, and verdicts a
+              changed judge would mark out of date may still show
+              as current until the studio restarts. */}
+          {data.code_lag
+            ? ` The checkout has since moved to ${data.code_lag.checkout.slice(0, 7)}, and a fresh read of its code could not be made, so some of these figures may be out of date. Restart the studio to serve the new code.`
+            : ""}
         </p>
         {selection ? (
           <p style={{ margin: "6px 0 0" }}>
@@ -269,6 +281,7 @@ export function SmokePools({ data }: { data: SmokePayload }) {
   const bands: Band[] = [
     { key: "reviewed", label: "Reviewed", rows: rows.filter(inReviewed) },
     { key: "known", label: "Known issues", rows: rows.filter((r) => inKnown(r) || knownResurfaced(r)) },
+    { key: "flagged", label: "Flagged", rows: rows.filter(inFlagged) },
     { key: "dispositioned", label: "Dispositioned", rows: rows.filter(inDispositioned) },
     { key: "stale", label: "Out of date", rows: rows.filter((r) => categoryOf(r) === "stale") },
   ].filter((b) => b.rows.length);
