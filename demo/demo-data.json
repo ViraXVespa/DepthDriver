@@ -16106,11 +16106,11 @@
           ]
         },
         "proof_failed": false,
-        "purpose": "This declaration names a hole on purpose: preview-run's live proof \u2014 filming a change inside a copy of the game \u2014 is deferred until after the game's content checklist, by Vira's decision, and a smoke case would run exactly that proof on every sweep. The declaration exists so coverage shows the deferral and its reason, instead of the action reading uncovered forever.",
+        "purpose": "This case proves preview-run films the changed thing in the game: the subject walked to its export step, what it carries packed into a copy of the game, the copy run and filmed on stage, and the film kept for the video judge. It is wrong when no film comes back, or the film is not the copy running.",
         "review": null,
         "review_state": null,
         "skip": null,
-        "state": "skipped",
+        "state": "never",
         "vl_flagged": 0
       },
       {
@@ -16627,7 +16627,7 @@
       "action:palette-snap": "never",
       "action:pixel": "never",
       "action:preview": "never",
-      "action:preview-run": "skipped",
+      "action:preview-run": "never",
       "action:proportion": "never",
       "action:reference": "never",
       "action:review": "never",
@@ -16716,9 +16716,8 @@
       "checkout": null
     },
     "counts": {
-      "never": 75,
-      "setup_blocked": 0,
-      "skipped": 1
+      "never": 76,
+      "setup_blocked": 0
     },
     "covered": 0,
     "flagged": 0,
@@ -17948,6 +17947,10 @@
         "label": "Preview in the game (studio action)"
       },
       {
+        "case": "action:preview-run",
+        "label": "Preview run in the game (studio action)"
+      },
+      {
         "case": "action:proportion",
         "label": "Measure proportions (studio action)"
       },
@@ -18377,9 +18380,7 @@
       "total": 0
     },
     "simulated": true,
-    "skip_reasons": {
-      "action:preview-run": "Its live proof \u2014 filming a change inside a copy of the game \u2014 is deferred until after the game's content checklist (Vira's decision); a case would run that proof on every sweep."
-    },
+    "skip_reasons": {},
     "territory": [
       {
         "action": "generate",
