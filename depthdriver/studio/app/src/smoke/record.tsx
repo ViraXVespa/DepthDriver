@@ -210,6 +210,32 @@ function CorroborationKids({ corr }: { corr: NonNullable<NonNullable<SmokeEntry[
   return <>{kids}</>;
 }
 
+// The packet fold, inside the review fold: what the reviewer was
+// actually sent — the picture (the composed sheet, or the single
+// panel) and the exact prompt text — so the person judging the
+// judgement can eyeball the review in the same shape the model
+// received it (#1693). A review recorded before packet keeping has
+// no packet to show, and says so instead of going quiet.
+function PacketBlock({ r }: { r: NonNullable<SmokeEntry["review"]> }) {
+  if (!r.packet_prompt && !r.packet_sheet) {
+    return (
+      <p className="small muted">
+        This review was recorded before reviews kept their packet, so what the reviewer was sent —
+        the picture and the exact words — was not kept.
+      </p>
+    );
+  }
+  return (
+    <details className="details">
+      <summary>What the reviewer was sent</summary>
+      {r.packet_sheet ? artifactView(r.packet_sheet) : null}
+      {r.packet_prompt ? (
+        <pre className="small" style={{ whiteSpace: "pre-wrap" }}>{r.packet_prompt}</pre>
+      ) : null}
+    </details>
+  );
+}
+
 // The review fold: a model's second opinion on a result — its three
 // answers, its explanation, and (for a mesh review) the corroboration
 // block that settles its suspicions.
@@ -252,6 +278,7 @@ export function ReviewBlock({ entry }: { entry: SmokeEntry }) {
         </p>
       )}
       {r.explanation ? <p className="small">{r.explanation}</p> : null}
+      <PacketBlock r={r} />
       {corr ? <CorroborationKids corr={corr} /> : null}
       {meta.length ? <p className="small muted">{meta.join(" · ")}</p> : null}
     </details>

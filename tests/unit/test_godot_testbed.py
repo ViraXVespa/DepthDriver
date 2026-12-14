@@ -94,6 +94,60 @@ class DeliverTests(unittest.TestCase):
         self.assertIn("no longer part of the testbed", report["refused"][0])
         self.assertTrue(self.dest("a.gd").exists())
 
+    def test_a_source_project_file_is_never_placed(self):
+        # Issue #1995: the step places its folder inside a host
+        # project, where any project.godot under the host's root is
+        # a nested project — Godot's import scan ignores the folder
+        # holding it, so the folder's classes never register. A
+        # source's project file (the testbed's is the repo-side
+        # warnscan scan project) never travels, at any depth.
+        (self.source / "project.godot").write_text("config_version=5\n", encoding="utf-8")
+        (self.source / "sub/project.godot").write_text("config_version=5\n", encoding="utf-8")
+        report = self.run_step()
+        self.assertTrue(report["ok"])
+        self.assertEqual(sorted(report["placed"]), ["a.gd", "sub/b.tscn"])
+        self.assertFalse(self.dest("project.godot").exists())
+        self.assertFalse(self.dest("sub/project.godot").exists())
+        import json
+        manifest = json.loads((self.dest(dv.MANIFEST_NAME)).read_text(encoding="utf-8"))
+        self.assertNotIn("project.godot", manifest["files"])
+        self.assertNotIn("sub/project.godot", manifest["files"])
+
+    def test_a_previously_placed_project_file_is_removed_on_refresh(self):
+        # The migration the fix owes every project an older run of
+        # the step already delivered into (issue #1995): the nested
+        # project file the old step placed is recorded in its
+        # manifest, so refresh removes it like any file the testbed
+        # no longer ships — unless a hand changed it, which the
+        # usual refusal protects.
+        import hashlib
+        import json
+        self.run_step()
+        placed = self.dest("project.godot")
+        placed.write_text("config_version=5\n", encoding="utf-8")
+        manifest_path = self.dest(dv.MANIFEST_NAME)
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        manifest["files"]["project.godot"] = hashlib.sha256(
+            placed.read_bytes()).hexdigest()
+        manifest_path.write_text(json.dumps(manifest, indent=1, sort_keys=True) + "\n",
+                                 encoding="utf-8")
+        report = self.run_step()
+        self.assertTrue(report["ok"])
+        self.assertEqual(report["removed"], ["project.godot"])
+        self.assertFalse(placed.exists())
+        # the hand-edited variant of the same story
+        placed.write_text("config_version=5\n", encoding="utf-8")
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        manifest["files"]["project.godot"] = hashlib.sha256(
+            placed.read_bytes()).hexdigest()
+        manifest_path.write_text(json.dumps(manifest, indent=1, sort_keys=True) + "\n",
+                                 encoding="utf-8")
+        placed.write_text("mine\n", encoding="utf-8")
+        report = self.run_step()
+        self.assertFalse(report["ok"])
+        self.assertIn("no longer part of the testbed", report["refused"][0])
+        self.assertTrue(placed.exists())
+
     def test_extra_files_are_kept_and_companions_ignored(self):
         self.run_step()
         (self.dest("my-notes.txt")).write_text("hello", encoding="utf-8")
@@ -242,6 +296,10 @@ class ShippedTestbedTests(unittest.TestCase):
             report = dv.deliver(into)
             self.assertTrue(report["ok"], report["refused"])
             self.assertTrue((into / "dd_testbed/dd_self_check.gd").is_file())
+            # Issue #1995: the testbed's own scan project stays in
+            # this repo — a placed copy would read as a nested
+            # project and Godot would ignore the whole folder.
+            self.assertFalse((into / "dd_testbed/project.godot").exists())
             art = into / "dd_testbed/sample/art/character/sample-hero/front.png"
             self.assertTrue(art.is_file())
             self.assertEqual(art.read_bytes()[:8], b"\x89PNG\r\n\x1a\n")

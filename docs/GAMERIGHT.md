@@ -529,10 +529,13 @@ Issue #914's third leg waited on a real Godot project for the
 .gd testbed; issue #1622 is that project. The testbed now
 carries a minimal `project.godot` of its own
 (`depthdriver/godot/testbed/project.godot`): no main scene, no
-autoloads — warnscan's import sweep is the scan. A placed copy
-(`dd godot testbed`) carries the file along inert; a host
-project reads only its own root project.godot. The editor's
-generated `.godot/` import cache is gitignored at the root.
+autoloads — warnscan's import sweep is the scan. The file never
+leaves this repo: the delivery step (`dd godot testbed`) does
+not place it, because a placed copy is not inert — Godot's
+import scan reads any `project.godot` inside a host project as
+a nested project and ignores the folder holding it, testbed
+classes and all (issue #1995). The editor's generated `.godot/`
+import cache is gitignored at the root.
 
 With a project standing, the scan returns a real verdict
 instead of the INFO it answered before:

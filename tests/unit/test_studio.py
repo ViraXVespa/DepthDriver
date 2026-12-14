@@ -6091,6 +6091,38 @@ class SmokePage(unittest.TestCase):
         self.assertEqual(row["entry"]["machine"], "testbox")
         self.assertEqual(row["entry"]["measurements"]["saturation"], 0.882)
 
+    def test_review_packet_rides_the_payload_enriched(self):
+        """Issue #1693: the packet a review judged rides the payload on
+        the entry's review — the exact prompt verbatim, and the kept
+        packet picture enriched with its serving URL and on-disk
+        state, like any other kept file — so the page can show the
+        packet in the shape the model received it."""
+        from depthdriver.smoke import artifacts as artifacts_mod
+        from depthdriver.smoke import ledger as ledger_mod
+        from PIL import Image
+
+        sheet = Path(self.td) / "packet-sheet.png"
+        Image.new("RGB", (32, 32), (40, 40, 200)).save(sheet)
+        ref = artifacts_mod.keep_review_sheet(self.CASE, sheet, ledger_file=self.ledger_file)
+        entry = dict(ledger_mod.load(self.ledger_file)["cases"][self.CASE])
+        entry["review"] = {"at": "2026-12-07T05:30:00-06:00",
+                           "fingerprint": entry["fingerprint"],
+                           "workflow": "qwen3-vl-int8", "model": "qwen3vl-int8.gguf",
+                           "outcome": "fail",
+                           "answers": {"performed": True, "looks_correct": False, "clear": True},
+                           "explanation": "The bottle is black, not red glass.",
+                           "packet_prompt": "the exact words the reviewer was sent",
+                           "packet_sheet": ref}
+        ledger_mod.record(self.CASE, entry, self.ledger_file)
+        status, data = self.api.handle("GET", "/api/studio/smoke", {})
+        self.assertEqual(status, 200)
+        review = self._row(data)["entry"]["review"]
+        self.assertEqual(review["packet_prompt"], "the exact words the reviewer was sent")
+        sheet_ref = review["packet_sheet"]
+        self.assertTrue(sheet_ref["exists"], sheet_ref)
+        self.assertIn("smoke-file", sheet_ref["url"])
+        self.assertIn("slot=review", sheet_ref["url"])
+
     def test_changed_case_reads_stale(self):
         self._record("pass", "some older fingerprint")
         status, data = self.api.handle("GET", "/api/studio/smoke", {})
@@ -6719,6 +6751,39 @@ class SmokeWatcherState(unittest.TestCase):
         self.assertEqual(data["watcher"]["activity"]["kind"], "running")
         self.assertEqual(data["watcher"]["activity"]["case"], "workflow:klein-base-4b")
         self.assertEqual(data["watcher"]["activity"]["since"], "2026-12-08T10:00:00-06:00")
+
+    def test_payload_counts_the_watchs_setup_blocked_set_asides(self):
+        """Issue #1979: a blocked verdict records nothing in the
+        ledger, so a watch stalled behind a setup-blocked case used
+        to present as frozen counts. The headline counts now carry
+        the live watch's setup-blocked set-asides — read from its
+        lock, setup records only — and the blocked cases leave
+        owed_next, the list the watch itself would run."""
+        case = "workflow:klein-base-4b"
+        status, data = self.api.handle("GET", "/api/studio/smoke", {})
+        self.assertEqual(status, 200)
+        self.assertEqual(data["counts"]["setup_blocked"], 0)
+        self.assertIn(case, [item["case"] for item in data["owed_next"]])
+        self._lock({"pid": os.getpid(), "started": "2026-12-13T09:00:00-06:00",
+                    "blocked_set_asides": [{"case": case, "setup": True},
+                                           {"case": "op:ocr", "setup": True},
+                                           {"case": "action:tile", "setup": False}]})
+        status, data = self.api.handle("GET", "/api/studio/smoke", {})
+        self.assertEqual(status, 200)
+        self.assertEqual(data["counts"]["setup_blocked"], 2)
+        owed = [item["case"] for item in data["owed_next"]]
+        self.assertNotIn(case, owed)
+        self.assertNotIn("action:tile", owed)
+        self.assertTrue(owed)
+
+    def test_payload_counts_no_setup_blocked_without_a_watch(self):
+        """The field stands in the counts either way — with no live
+        watch there is no session and no set-asides in force, and
+        the count says so."""
+        status, data = self.api.handle("GET", "/api/studio/smoke", {})
+        self.assertEqual(status, 200)
+        self.assertIn("setup_blocked", data["counts"])
+        self.assertEqual(data["counts"]["setup_blocked"], 0)
 
     def test_payload_carries_the_waiting_reason(self):
         """Issue #1039: a waiting record's blocker — the watch's own

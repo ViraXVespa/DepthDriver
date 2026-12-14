@@ -464,6 +464,25 @@ class SmokeMixin:
         return {"started": doc.get("started"), "activity": doc.get("activity"),
                 "code": doc.get("code")}
 
+    def _blocked_set_asides(self) -> list:
+        """The live watch's blocked set-asides (issue #1979), read
+        from the same status() record _watcher_state reads:
+        [{"case": the id, "setup": whether its block was a setup
+        block}, ...]. Empty when no watch is running, in practice
+        mode, or when the watch predates blocked set-aside
+        recording — an old watch's set-asides stay invisible rather
+        than guessed, the rule the fail set-asides already follow."""
+        if self.simulated:
+            return []
+        from depthdriver.smoke import watch as smoke_watch
+
+        live = smoke_watch.status()
+        recorded = live.get("blocked_set_asides") if live else None
+        if not isinstance(recorded, list):
+            return []
+        return [r for r in recorded
+                if isinstance(r, dict) and isinstance(r.get("case"), str)]
+
     def _smoke_payload(self, doc: dict) -> dict:
         from depthdriver.smoke import coverage as smoke_coverage
         from depthdriver.smoke import ledger as smoke_ledger
@@ -495,7 +514,18 @@ class SmokeMixin:
                 out.append(row)
             return out
 
-        counts = cov["counts"]
+        # The headline counts gain one field the ledger cannot
+        # carry (issue #1979): how many cases the live watch has set
+        # aside this session because their setup blocked them. A
+        # blocked verdict records nothing in the ledger, so the count
+        # is read from the watch's own record — the same status() the
+        # watcher line reads — and a stall of that species announces
+        # itself here instead of presenting as frozen counts. No live
+        # watch (or one from before blocked set-aside recording)
+        # reads as zero: no session, no set-asides in force.
+        counts = {**cov["counts"],
+                  "setup_blocked": sum(1 for r in self._blocked_set_asides()
+                                       if r.get("setup"))}
         return {"simulated": self.simulated, "watcher": self._watcher_state(),
                 # Ledger sections this build's schema does not know —
                 # a newer build (the watcher) wrote them and this
@@ -528,7 +558,12 @@ class SmokeMixin:
         not owed. A watch from before set-aside recording holds a
         lock with no such record; then the list is the selection
         without the exclusion, and that absence is the truth — an old
-        watch's set-asides stay invisible rather than guessed."""
+        watch's set-asides stay invisible rather than guessed. The
+        blocked set-asides (issue #1979) ride the same record: the
+        lock is the watch's present word for them, so a listed case
+        is not owed here either — the watch will not run it this
+        session, and a list that named it next would be a list the
+        watch itself would not run."""
         from depthdriver.smoke import cli as smoke_cli
         from depthdriver.smoke import coverage as smoke_coverage
         from depthdriver.smoke import schedule as smoke_schedule
@@ -542,8 +577,10 @@ class SmokeMixin:
             recorded = live.get("set_asides") if live else None
             if isinstance(recorded, list):
                 set_asides = {str(c) for c in recorded}
+        blocked = {r["case"] for r in self._blocked_set_asides()}
         runnable = [c for c in picked
-                    if not (c.id in set_asides and states[c.id] == "fail")]
+                    if not (c.id in set_asides and states[c.id] == "fail")
+                    and c.id not in blocked]
         ordered = smoke_schedule.schedule(runnable, states=states)
         return [{"case": c.id, "label": c.label} for c in ordered]
 
@@ -553,6 +590,15 @@ class SmokeMixin:
         out = dict(entry)
         for key in ("artifacts", "fail_artifacts"):
             out[key] = [self._smoke_artifact(r) for r in entry.get(key) or []]
+        # The review's kept packet picture (issue #1693) is enriched
+        # like any other kept file, so the page can show the sheet
+        # the reviewer was sent — or word its absence when the file
+        # is gone. Reviews recorded before packet keeping carry no
+        # reference and pass through untouched.
+        review = entry.get("review")
+        if isinstance(review, dict) and isinstance(review.get("packet_sheet"), dict):
+            out["review"] = {**review,
+                             "packet_sheet": self._smoke_artifact(review["packet_sheet"])}
         # The input records stay absent when the ledger entry has none:
         # absence is the signal that the run predates input recording,
         # and the page words it as such — an empty list would claim the

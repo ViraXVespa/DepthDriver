@@ -138,17 +138,54 @@ def _clear_scratch(dest: Path) -> None:
                      "finish, or stop it, and run this again.")
 
 
+# The minimal Godot project the scratch game lives in. The starter
+# template is DepthDriver's side of a game — `dd init` copies it into a
+# Godot project that already has its own project file — so the template
+# ships none, and a scratch game built from it alone is a folder Godot
+# cannot run. Cases whose driver runs the game (preview-run films inside
+# a copy of it) refused at that first gate on every run (issue #1987).
+# The harness supplies the project file for its own scratch copy, the
+# golden capture game's shape (golden/suite.py PROJECT_GODOT): a fixed
+# window, so a film's frame size is the same on every machine. A
+# template that ever ships a project file of its own wins — the write
+# below only fills an absence.
+PROJECT_GODOT = """; Engine configuration file.
+; It's best edited using the editor UI and not directly.
+
+config_version=5
+
+[application]
+
+config/name="Smoke test"
+config/features=PackedStringArray("4.4", "GL Compatibility")
+
+[display]
+
+window/size/viewport_width=1152
+window/size/viewport_height=648
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+"""
+
+
 def scratch_game(base: Path):
     """A fresh game built from the shipped starter template, so a smoke run
-    never touches a real game's subjects. Rebuilt every sweep. A scratch
-    game another DepthDriver process still holds is a SmokeError in plain
-    words (see _clear_scratch), not a traceback."""
+    never touches a real game's subjects. Rebuilt every sweep. The scratch
+    copy also carries the minimal Godot project above, so a case whose
+    driver runs the game can run it; the shipped template is unchanged.
+    A scratch game another DepthDriver process still holds is a SmokeError
+    in plain words (see _clear_scratch), not a traceback."""
     dest = base / "game"
     if dest.exists():
         _clear_scratch(dest)
     shutil.copytree(PKG_DIR / "templates" / "game", dest)
     cfg = dest / "depthdriver.toml"
     cfg.write_text(cfg.read_text(encoding="utf-8").replace("{name}", "Smoke test"), encoding="utf-8")
+    project = dest / "project.godot"
+    if not project.is_file():
+        project.write_text(PROJECT_GODOT, encoding="utf-8")
     game = load_game(dest)
     if game.problems:
         raise SmokeError("the starter template does not load: " + "; ".join(game.problems))
@@ -470,8 +507,7 @@ def _run_workflow_case(case, game, client, fixture_paths: dict, out_root: Path,
     if case.judge == "video":
         made = sorted(p for p in folder.iterdir() if p.is_file()) if folder.is_dir() else []
         if made:
-            return done({"verdict": "unjudged", "measurements": {"bytes": made[0].stat().st_size},
-                         "problems": [], "notProven": ["Whether the clip's motion is smooth, well timed or holds together between sampled moments — no machine check judges video; the VL review that follows sees still frames sampled to span the movement, never the motion itself, and hears no sound."]}, made)
+            return done(_video_verdict(made[0].stat().st_size), made)
         return done(_fail("the run saved no video file"), [])
     return done(verdicts.judge_picture(out, expect_size=spec["size"], color=case.color), [out])
 
@@ -739,6 +775,16 @@ def _fail(problem: str) -> dict:
             "notProven": []}
 
 
+def _video_verdict(size: int) -> dict:
+    """The video judge's verdict, one shape for both benches that
+    reach it (a workflow case's saved clip, an action's kept film):
+    existence is all the machine side certifies — the verdict is
+    unjudged, the clip's size is the measurement, and the motion
+    between the review's sampled frames is named unproven."""
+    return {"verdict": "unjudged", "measurements": {"bytes": size},
+            "problems": [], "notProven": ["Whether the clip's motion is smooth, well timed or holds together between sampled moments — no machine check judges video; the VL review that follows sees still frames sampled to span the movement, never the motion itself, and hears no sound."]}
+
+
 def _action_verdict(case, studio: _Studio, result: dict,
                     seeded: dict | None = None) -> tuple[dict, list[Path]]:
     """Judge an action case's result; returns the verdict and the output
@@ -797,6 +843,20 @@ def _action_verdict(case, studio: _Studio, result: dict,
         if not out:
             return _fail("the action wrote no export"), []
         return verdicts.judge_export(root / out), [root / out]
+    if case.judge == "video":
+        # Preview-run's kept product is the film the handler made,
+        # named on the result as its video: the video judge's
+        # division, the workflow video cases' own shape — existence
+        # certified, content to the review's sampled frames (issue
+        # #1988; without this branch the case fell through to the
+        # picture judge, which cannot decode a film).
+        video = result.get("video")
+        if not video:
+            return _fail("the action saved no video file"), []
+        film = root / video
+        if not film.is_file():
+            return _fail("the action saved no video file"), []
+        return _video_verdict(film.stat().st_size), [film]
     if case.judge == "mesh":
         glb = result.get("glb")
         if not glb:

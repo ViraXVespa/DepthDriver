@@ -16120,20 +16120,14 @@
         "person_flag": null,
         "proof": {
           "machine": [
-            "the picture exists and decodes",
-            "its size is the size the case asked for",
-            "it is not blank",
-            "it is not one flat colour",
-            "it carries colour, not grayscale"
+            "the clip exists"
           ],
           "review": [
-            "the object the prompt names",
-            "its colour and material",
-            "the count",
-            "the setting"
+            "what the sampled frames show \u2014 the clip's content as the frames present it"
           ],
           "unproven": [
-            "whether the model made it well \u2014 quality, not sanity"
+            "what happens between the sampled frames",
+            "the clip's sound, if it has any"
           ]
         },
         "proof_failed": false,
@@ -16762,6 +16756,7 @@
     },
     "counts": {
       "never": 75,
+      "setup_blocked": 0,
       "skipped": 1
     },
     "covered": 0,
