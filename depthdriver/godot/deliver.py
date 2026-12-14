@@ -37,6 +37,19 @@ bundled sample's art is drawn by the step (sample_art.py), because
 the repo keeps no picture files outside docs/media/ and
 demo/files/. Drawn files are copied even in link mode, and are
 hashed into the manifest like everything else.
+
+And one shipped file is never copied: a folder's project.godot.
+The step always places its folder inside a host Godot project,
+where any project.godot under the host's root reads as a nested
+project — Godot's import scan ignores the whole folder holding it,
+so none of its classes register (issue #1995, measured: the
+testbed's own scan project, placed at dd_testbed/project.godot,
+kept every testbed class out of the host's class cache and the
+preview stage could not parse). The testbed's project.godot is
+DepthDriver's repo-side scan project for the warnscan prove
+(issue #1622); it stays in this repo, and a copy an older run of
+the step placed is removed on refresh like any file the testbed
+no longer ships.
 """
 from __future__ import annotations
 
@@ -55,6 +68,12 @@ DEFAULT_DEST = "dd_testbed"
 # engine's companions to a testbed file, not testbed files and not
 # hand edits, so the step neither tracks nor reports them.
 _COMPANIONS = (".import", ".uid")
+# A delivered folder always lands inside a host Godot project, and
+# a project.godot inside a host project is a nested project: the
+# host's import scan ignores the folder holding it (issue #1995).
+# So a source's project file — the testbed's is DepthDriver's own
+# scan project for the warnscan prove — never travels, at any depth.
+_PROJECT_FILE = "project.godot"
 
 
 def _hash(data: bytes) -> str:
@@ -64,7 +83,8 @@ def _hash(data: bytes) -> str:
 def _source_files(source: Path) -> dict[str, Path]:
     out: dict[str, Path] = {}
     for path in sorted(source.rglob("*")):
-        if path.is_file() and "__pycache__" not in path.parts and path.name != MANIFEST_NAME:
+        if path.is_file() and "__pycache__" not in path.parts and path.name != MANIFEST_NAME \
+                and path.name != _PROJECT_FILE:
             out[path.relative_to(source).as_posix()] = path
     return out
 

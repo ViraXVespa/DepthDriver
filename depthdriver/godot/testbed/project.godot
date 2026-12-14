@@ -10,9 +10,12 @@
 ; (issue #1622): it lets `gameright prove warnscan` run the
 ; testbed headless in this repo, against the baseline at
 ; design/warnscan-baseline.json. It declares no main scene and
-; no autoloads — the import sweep is the scan. A placed copy
-; (`dd godot testbed`) carries it along inert: a host project
-; reads only its own root project.godot.
+; no autoloads — the import sweep is the scan. It never leaves
+; this repo: the delivery step does not place it, because a
+; placed copy is not inert — Godot's import scan reads any
+; project.godot inside a host project as a nested project and
+; ignores the folder holding it, testbed classes and all
+; (issue #1995).
 
 config_version=5
 
