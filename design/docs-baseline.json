@@ -29,7 +29,15 @@
   },
   {
     "path": "design/dialogue-choices.md",
-    "bytes": 31695
+    "bytes": 31700,
+    "raises": [
+      {
+        "from": 31695,
+        "to": 31700,
+        "reason": "the dialogue-choices design doc's export link now points at ../docs/EXPORT.md (issue #1865)",
+        "issue": "#1865"
+      }
+    ]
   },
   {
     "path": "design/game-data.md",
