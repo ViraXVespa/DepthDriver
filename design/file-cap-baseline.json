@@ -125,7 +125,15 @@
   },
   {
     "path": "depthdriver/drivers/cutout.py",
-    "bytes": 14122
+    "bytes": 16820,
+    "raises": [
+      {
+        "from": 14122,
+        "to": 16820,
+        "reason": "the #1920 whole-canvas stack check: the stacking measurement, attribution and extension accounting in build_rig",
+        "issue": "#1920"
+      }
+    ]
   },
   {
     "path": "depthdriver/drivers/keyset.py",
@@ -166,6 +174,10 @@
   {
     "path": "depthdriver/glyphs.py",
     "bytes": 25580
+  },
+  {
+    "path": "depthdriver/godot/deliver.py",
+    "bytes": 10622
   },
   {
     "path": "depthdriver/godot/trial.py",
@@ -386,7 +398,7 @@
   },
   {
     "path": "depthdriver/smoke/runner.py",
-    "bytes": 82593
+    "bytes": 85086
   },
   {
     "path": "depthdriver/smoke/verdicts.py",

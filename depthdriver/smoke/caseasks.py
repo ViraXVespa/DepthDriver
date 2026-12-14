@@ -151,4 +151,11 @@ _ACTION_JUDGE = {"tile": "tile", "wang": "wang", "body": "mesh", "smooth": "mesh
              # flatanim's strip, and the two actions' cases stay
              # distinct in every judge-keyed surface (issue #1074).
              "sheet": "sheet",
-             "sound": "audio"}
+             "sound": "audio",
+             # Preview-run's kept product is the film itself — an MP4
+             # registered on the subject — so the video judge reads
+             # it: existence on the machine side, the sampled frames
+             # to the VL review. The default picture judge cannot
+             # decode a film at all, so a successful filming would
+             # have verdicted fail (issue #1988).
+             "preview-run": "video"}
