@@ -930,5 +930,13 @@
     "to": 12431,
     "reason": "the host gpu defaults drop the invented vram_gb = 16 (issues #1776, #1849)",
     "issue": "#1849"
+  },
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "docs/CONFIG.md",
+    "from": 16811,
+    "to": 16885,
+    "reason": "the CONFIG.md example is re-based to the host defaults without the invented vram_gb = 16 (issues #1776, #1849)",
+    "issue": "#1849"
   }
 ]
