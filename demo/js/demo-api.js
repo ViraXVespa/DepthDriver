@@ -1091,19 +1091,32 @@
     var view = hasView ? normalizeView(body.view) : null;
     if (hasView && !view) return err("view is front, side, back or other", 400);
     var doc = show.subject;
-    doc.studio = doc.studio || {};
-    var approvals = doc.studio.approvals || (doc.studio.approvals = {});
     var key = still.kept_from || rel;
-    var old = approvals[key] || {};
-    var entry = { state: state, at: FIXED_AT };
+    // The registry is the record's own `pictures` block (#1951): the
+    // entry holding this file, created on the spot when judging a file
+    // the scan only ever listed — the way the backend registers it.
+    var pics = doc.pictures || (doc.pictures = {});
+    var entry = null;
+    Object.keys(pics).forEach(function (id) {
+      var e = pics[id];
+      if (e && (e.file === key || e.kept === key)) entry = e;
+    });
+    if (!entry) {
+      entry = { id: "demo-" + key, subject: sid, file: key, at: FIXED_AT };
+      pics[entry.id] = entry;
+    }
+    var old = entry;
+    entry.state = state;
+    entry.state_at = FIXED_AT;
     if (view || old.view) entry.view = view || old.view;
     if (body.step || old.step) entry.step = body.step || old.step;
     if (state === "approved") {
       // The backend copies the file beside the subject's record; the
       // demo names the place it would land.
       entry.kept = old.kept || ("subjects/" + doc.type + "/" + sid + "/" + key.split("/").pop());
+    } else if (old.kept) {
+      entry.kept = null;
     }
-    approvals[key] = entry;
     still.state = state;
     if (entry.view) still.view = entry.view;
     if (entry.step) still.step = entry.step;
@@ -1253,7 +1266,8 @@
     doc.links = [];
     doc.dirty = { hard: [], soft: [] };
     doc.exported_at = null;
-    doc.studio = { schema: "dd.studio/1", stills: [], approvals: {}, history: [], steps: {}, overrides: {} };
+    doc.studio = { schema: "dd.studio/1", history: [], steps: {}, overrides: {} };
+    doc.pictures = {};
     show.links = [];
     show.stills = [];
     show.reviews = [];

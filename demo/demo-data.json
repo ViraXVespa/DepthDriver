@@ -10208,6 +10208,7 @@
           "args": {},
           "at": "2026-12-06T00:00",
           "cmd": "generate",
+          "id": "pic000000001",
           "job": "seed",
           "kept": null,
           "kind": "still",
@@ -10239,6 +10240,20 @@
         "links": [],
         "name": "Sim Coin",
         "pair_records": [],
+        "pictures": {
+          "pic000000001": {
+            "args": {},
+            "at": "2026-12-06T00:00",
+            "cmd": "generate",
+            "file": "files/sim-coin-sim-seed-front-seed01.png",
+            "id": "pic000000001",
+            "job": "seed",
+            "simulated": true,
+            "state": "pending",
+            "step": null,
+            "subject": "sim-coin"
+          }
+        },
         "project": "Minigame",
         "prompts": {
           "detail": "",
@@ -10261,24 +10276,6 @@
           "stats": {
             "data": {}
           }
-        },
-        "studio": {
-          "approvals": {},
-          "history": [],
-          "overrides": {},
-          "schema": "dd.studio/1",
-          "steps": {},
-          "stills": [
-            {
-              "args": {},
-              "at": "2026-12-06T00:00",
-              "cmd": "generate",
-              "job": "seed",
-              "path": "files/sim-coin-sim-seed-front-seed01.png",
-              "simulated": true,
-              "step": null
-            }
-          ]
         },
         "template_of": null,
         "type": "coin",
@@ -11987,6 +11984,7 @@
           "args": {},
           "at": "2026-12-06T00:00",
           "cmd": "generate",
+          "id": "pic000000003",
           "job": "dead00000001",
           "kept": null,
           "kind": "still",
@@ -12005,6 +12003,7 @@
           "args": {},
           "at": "2026-12-06T00:00",
           "cmd": "generate",
+          "id": "pic000000002",
           "job": "seed",
           "kept": null,
           "kind": "still",
@@ -12046,6 +12045,34 @@
         ],
         "name": "Sim Hero",
         "pair_records": [],
+        "pictures": {
+          "pic000000002": {
+            "args": {},
+            "at": "2026-12-06T00:00",
+            "cmd": "generate",
+            "file": "files/sim-hero-sim-seed-front-seed01.png",
+            "id": "pic000000002",
+            "job": "seed",
+            "simulated": true,
+            "state": "pending",
+            "step": null,
+            "subject": "sim-hero"
+          },
+          "pic000000003": {
+            "args": {},
+            "at": "2026-12-06T00:00",
+            "cmd": "generate",
+            "file": "files/sim-hero-sim-front.png",
+            "id": "pic000000003",
+            "job": "dead00000001",
+            "seed": 11,
+            "settings": {},
+            "simulated": true,
+            "state": "pending",
+            "step": "body",
+            "subject": "sim-hero"
+          }
+        },
         "project": "Minigame",
         "prompts": {
           "detail": "",
@@ -12073,7 +12100,6 @@
           }
         },
         "studio": {
-          "approvals": {},
           "history": [
             {
               "at": "2026-12-06T00:00",
@@ -12084,29 +12110,7 @@
           ],
           "overrides": {},
           "schema": "dd.studio/1",
-          "steps": {},
-          "stills": [
-            {
-              "args": {},
-              "at": "2026-12-06T00:00",
-              "cmd": "generate",
-              "job": "seed",
-              "path": "files/sim-hero-sim-seed-front-seed01.png",
-              "simulated": true,
-              "step": null
-            },
-            {
-              "args": {},
-              "at": "2026-12-06T00:00",
-              "cmd": "generate",
-              "job": "dead00000001",
-              "path": "files/sim-hero-sim-front.png",
-              "seed": 11,
-              "settings": {},
-              "simulated": true,
-              "step": "body"
-            }
-          ]
+          "steps": {}
         },
         "template_of": null,
         "type": "hero",
@@ -13504,6 +13508,7 @@
         "links": [],
         "name": "Demo Lore",
         "pair_records": [],
+        "pictures": {},
         "project": "Minigame",
         "prompts": {
           "detail": "",
@@ -15161,6 +15166,7 @@
           "args": {},
           "at": "2026-12-06T00:00",
           "cmd": "generate",
+          "id": "pic000000004",
           "job": "seed",
           "kept": null,
           "kind": "still",
@@ -15192,6 +15198,20 @@
         "links": [],
         "name": "Sim Slime",
         "pair_records": [],
+        "pictures": {
+          "pic000000004": {
+            "args": {},
+            "at": "2026-12-06T00:00",
+            "cmd": "generate",
+            "file": "files/sim-slime-sim-seed-front-seed01.png",
+            "id": "pic000000004",
+            "job": "seed",
+            "simulated": true,
+            "state": "pending",
+            "step": null,
+            "subject": "sim-slime"
+          }
+        },
         "project": "Minigame",
         "prompts": {
           "detail": "",
@@ -15220,24 +15240,6 @@
           "small": {
             "data": {}
           }
-        },
-        "studio": {
-          "approvals": {},
-          "history": [],
-          "overrides": {},
-          "schema": "dd.studio/1",
-          "steps": {},
-          "stills": [
-            {
-              "args": {},
-              "at": "2026-12-06T00:00",
-              "cmd": "generate",
-              "job": "seed",
-              "path": "files/sim-slime-sim-seed-front-seed01.png",
-              "simulated": true,
-              "step": null
-            }
-          ]
         },
         "template_of": null,
         "type": "slime",
