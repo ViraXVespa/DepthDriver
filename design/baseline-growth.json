@@ -976,6 +976,51 @@
   ,
   {
       "baseline": "design/file-cap-baseline.json",
+      "path": "tools/check_pr.py",
+      "from": 29729,
+      "to": 30585,
+      "reason": "check_pr's scratch moves under a named root (TMPDIR or ~/.cache/depthdriver) with a pid-stamped run folder, and its wheel smoke resolves venv layouts per platform (issues #1741, #1838)",
+      "issue": "#1741"
+  }
+  ,
+  {
+      "baseline": "design/file-cap-baseline.json",
+      "path": "tools/env_check.py",
+      "from": 16667,
+      "to": 17039,
+      "reason": "env_check gains the sys.path bootstrap and names the reader's platform python in its remedies (issue #1851)",
+      "issue": "#1851"
+  }
+  ,
+  {
+      "baseline": "design/file-cap-baseline.json",
+      "path": "tools/roadmap_check.py",
+      "from": 17451,
+      "to": 17554,
+      "reason": "roadmap_check gains the sys.path bootstrap so find_gameright resolves venv layouts per platform (issue #1851)",
+      "issue": "#1851"
+  }
+  ,
+  {
+      "baseline": "design/docs-baseline.json",
+      "path": "design/code-map.md",
+      "from": 12272,
+      "to": 12289,
+      "reason": "the code-map's Repo tooling row names the new tools/venv_paths.py helper (issues #1741, #1838, #1851)",
+      "issue": "#1851"
+  }
+  ,
+  {
+      "baseline": "design/docs-baseline.json",
+      "path": "docs/GAMERIGHT.md",
+      "from": 29126,
+      "to": 29366,
+      "reason": "the install block rewritten to create + activate + python -m pip on both platforms, so the Windows legs stop tripping readers (issue #1851)",
+      "issue": "#1851"
+  }
+  ,
+  {
+      "baseline": "design/file-cap-baseline.json",
       "path": "tools/pre_pr_gate.py",
       "from": null,
       "to": 14734,
