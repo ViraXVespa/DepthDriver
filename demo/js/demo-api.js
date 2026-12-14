@@ -303,6 +303,7 @@
       doc.sections[k] = { data: {} };
     });
     doc.links = [];
+    doc.pictures = {};
     doc.dirty = { hard: [], soft: [] };
     doc.exported_at = null;
     doc.updated = FIXED_AT;
