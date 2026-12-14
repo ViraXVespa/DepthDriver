@@ -138,17 +138,54 @@ def _clear_scratch(dest: Path) -> None:
                      "finish, or stop it, and run this again.")
 
 
+# The minimal Godot project the scratch game lives in. The starter
+# template is DepthDriver's side of a game — `dd init` copies it into a
+# Godot project that already has its own project file — so the template
+# ships none, and a scratch game built from it alone is a folder Godot
+# cannot run. Cases whose driver runs the game (preview-run films inside
+# a copy of it) refused at that first gate on every run (issue #1987).
+# The harness supplies the project file for its own scratch copy, the
+# golden capture game's shape (golden/suite.py PROJECT_GODOT): a fixed
+# window, so a film's frame size is the same on every machine. A
+# template that ever ships a project file of its own wins — the write
+# below only fills an absence.
+PROJECT_GODOT = """; Engine configuration file.
+; It's best edited using the editor UI and not directly.
+
+config_version=5
+
+[application]
+
+config/name="Smoke test"
+config/features=PackedStringArray("4.4", "GL Compatibility")
+
+[display]
+
+window/size/viewport_width=1152
+window/size/viewport_height=648
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+"""
+
+
 def scratch_game(base: Path):
     """A fresh game built from the shipped starter template, so a smoke run
-    never touches a real game's subjects. Rebuilt every sweep. A scratch
-    game another DepthDriver process still holds is a SmokeError in plain
-    words (see _clear_scratch), not a traceback."""
+    never touches a real game's subjects. Rebuilt every sweep. The scratch
+    copy also carries the minimal Godot project above, so a case whose
+    driver runs the game can run it; the shipped template is unchanged.
+    A scratch game another DepthDriver process still holds is a SmokeError
+    in plain words (see _clear_scratch), not a traceback."""
     dest = base / "game"
     if dest.exists():
         _clear_scratch(dest)
     shutil.copytree(PKG_DIR / "templates" / "game", dest)
     cfg = dest / "depthdriver.toml"
     cfg.write_text(cfg.read_text(encoding="utf-8").replace("{name}", "Smoke test"), encoding="utf-8")
+    project = dest / "project.godot"
+    if not project.is_file():
+        project.write_text(PROJECT_GODOT, encoding="utf-8")
     game = load_game(dest)
     if game.problems:
         raise SmokeError("the starter template does not load: " + "; ".join(game.problems))
