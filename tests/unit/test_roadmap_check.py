@@ -49,6 +49,19 @@ class RoadmapCheck(unittest.TestCase):
         with mock.patch.dict(os.environ, {"GAMERIGHT_BIN": "/somewhere/gameright"}):
             self.assertEqual(gate.find_gameright(), "/somewhere/gameright")
 
+    def test_the_prescribed_venv_is_found_in_its_windows_layout(self):
+        # Issue #1851: the documented install on Windows lands in
+        # Scripts\gameright.exe; the locator looks there too.
+        with tempfile.TemporaryDirectory() as tmp, \
+                mock.patch.dict(os.environ, {}, clear=True), \
+                mock.patch.object(gate.shutil, "which", return_value=None), \
+                mock.patch.object(gate.Path, "home", return_value=Path(tmp)), \
+                mock.patch.object(gate.venv_paths, "_is_nt", return_value=True):
+            exe = Path(tmp) / ".venvs" / "gameright" / "Scripts" / "gameright.exe"
+            exe.parent.mkdir(parents=True)
+            exe.touch()
+            self.assertEqual(gate.find_gameright(), str(exe))
+
     def test_no_install_locates_nothing(self):
         with tempfile.TemporaryDirectory() as tmp, \
                 mock.patch.dict(os.environ, {}, clear=True), \

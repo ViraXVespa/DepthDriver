@@ -75,6 +75,10 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import venv_paths  # noqa: E402
+
 REPO = Path(__file__).resolve().parents[1]
 REQUIRED_ENV = "ROADMAP_CHECK_REQUIRED"
 SOURCE_REL = "design/roadmap.yaml"
@@ -97,7 +101,7 @@ def find_gameright() -> str | None:
     on_path = shutil.which("gameright")
     if on_path:
         return on_path
-    venv = Path.home() / ".venvs" / "gameright" / "bin" / "gameright"
+    venv = venv_paths.venv_bin(Path.home() / ".venvs" / "gameright", "gameright")
     if venv.is_file():
         return str(venv)
     return None

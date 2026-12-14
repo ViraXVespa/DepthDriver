@@ -36,11 +36,15 @@ GameRight checks), and the roadmap gate names the version it judges
 with on every run — and an install whose version cannot be named
 fails plainly instead of silently judging with old tooling.
 
-Install into its **own** environment — never the repo venv:
+Install into its **own** environment — never the repo venv. Create it,
+activate it, then install with the activated environment's own pip —
+the same commands on every platform:
 
 ```
-python3 -m venv ~/.venvs/gameright
-~/.venvs/gameright/bin/pip install -r tools/requirements-gameright.txt
+python -m venv ~/.venvs/gameright
+# activate:  POSIX shells:  source ~/.venvs/gameright/bin/activate
+#            PowerShell:    ~/.venvs/gameright/Scripts/Activate.ps1
+python -m pip install -r tools/requirements-gameright.txt
 ```
 
 ## Where the roadmap lives in the tooling split
