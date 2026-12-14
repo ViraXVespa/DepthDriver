@@ -1703,7 +1703,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         pg.keyboard.type(" — edited while updates land")
         st, out = r.api("/smoke/notes", {"case": case, "text": "A third note, posted while a note was being edited.", "flagged": False})
         assert st == 200, out
-        item.wait_for_selector("text=A third note, posted while a note was being edited.", timeout=60000)
+        item.locator("text=A third note, posted while a note was being edited.").first.wait_for(timeout=60000)
         assert ebox.input_value().endswith(" — edited while updates land"), \
             "an update overwrote words being edited in a note"
         assert ebox.evaluate("el => document.activeElement === el"), "the update stole focus from the note editor"
