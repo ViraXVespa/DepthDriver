@@ -553,6 +553,15 @@ class SmokeMixin:
         out = dict(entry)
         for key in ("artifacts", "fail_artifacts"):
             out[key] = [self._smoke_artifact(r) for r in entry.get(key) or []]
+        # The review's kept packet picture (issue #1693) is enriched
+        # like any other kept file, so the page can show the sheet
+        # the reviewer was sent — or word its absence when the file
+        # is gone. Reviews recorded before packet keeping carry no
+        # reference and pass through untouched.
+        review = entry.get("review")
+        if isinstance(review, dict) and isinstance(review.get("packet_sheet"), dict):
+            out["review"] = {**review,
+                             "packet_sheet": self._smoke_artifact(review["packet_sheet"])}
         # The input records stay absent when the ledger entry has none:
         # absence is the signal that the run predates input recording,
         # and the page words it as such — an empty list would claim the
