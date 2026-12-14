@@ -1,6 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/ViraXVespa/DepthDriver/schemas/subject.schema.json",
+  "$comment": "Unknown top-level keys are not refused here: additionalProperties stays unset until #1948's versioned migration path exists to carry records written carrying keys this schema predates (#1958). The drift guard until then is the key test in tests/unit/test_subject_schema.py — every key Store.blank writes must be declared below.",
   "title": "Subject record (depthdriver/subjects/<type>/<id>.json)",
   "type": "object",
   "required": [
@@ -55,6 +56,60 @@
       "type": "object",
       "description": "Stored on the record and shown by dd data get (detail and steps). Not a facet, and not read by a run: the words a run sends are the style lock and the step recipe. dd data set and the MCP set tool refuse a path that starts with prompts and write nothing. A stream may name prompts as a home to leave out of a read."
     },
+    "chain": {
+      "type": "object",
+      "description": "The subject's own chain edits (S5): the changes this record makes to its type's step chain, committed with the record and applied by depthdriver/core/chain.py. Written as one object holding `edits`; each edit names its change (`op`: bypass, remove, move, insert, params, link or unlink) and the step it names, and may carry where a moved or inserted step sits (`to`, a step id or null for the end), an inserted step's `kind`, `stage` and `label`, a step's own settings (`params`, plain values) or the step its settings are linked from (`with`). Whether the edits make sense against the type's chain is Store.validate()'s to judge through chain.apply_edits; this floor is their shape.",
+      "properties": {
+        "edits": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "op",
+              "step"
+            ],
+            "properties": {
+              "op": {
+                "type": "string",
+                "enum": [
+                  "bypass",
+                  "remove",
+                  "move",
+                  "insert",
+                  "params",
+                  "link",
+                  "unlink"
+                ]
+              },
+              "step": {
+                "type": "string"
+              },
+              "to": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "kind": {
+                "type": "string"
+              },
+              "stage": {
+                "type": "string"
+              },
+              "label": {
+                "type": "string"
+              },
+              "params": {
+                "type": "object"
+              },
+              "with": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
     "links": {
       "type": "array",
       "description": "Typed links this subject stores. rel and id are strings, the same as the exported link. Qualifiers and declared props may sit beside them.",
@@ -69,6 +124,33 @@
             "type": "string"
           },
           "id": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "pair_records": {
+      "type": "array",
+      "description": "Checked pairs beside the links (#838): this record's own statements that a pair of subjects was checked and what the check found, written by the data layer's pair-record path and riding the record the way links do. A stored row names the other subject (`with`, as type/id) and its claim, and may carry the relation the check was about (about_rel) and its scope, note and source, all as words; the claim's vocabulary (absent, unattested, distinct, co-present) is the write path's and dd check's pair pass's to enforce. The store's floor here is a list of objects, deliberately — a record whose claim sits outside the vocabulary stays loadable so the sweep can name it, the way a stranded link stays loadable.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "with": {
+            "type": "string"
+          },
+          "claim": {
+            "type": "string"
+          },
+          "about_rel": {
+            "type": "string"
+          },
+          "scope": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "source": {
             "type": "string"
           }
         }
@@ -612,6 +694,10 @@
           }
         }
       }
+    },
+    "review": {
+      "type": "object",
+      "description": "The record's review block: Store.blank writes it empty, and the store legislates no interior shape for it — what a review leaves here is the review surface's own record, carried with the subject the way the studio block is."
     },
     "updated_by": {
       "type": "string"
