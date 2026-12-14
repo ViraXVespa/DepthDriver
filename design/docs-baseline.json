@@ -117,7 +117,15 @@
   },
   {
     "path": "docs/SMOKE.md",
-    "bytes": 53412
+    "bytes": 53477,
+    "raises": [
+      {
+        "from": 53412,
+        "to": 53477,
+        "reason": "the clay panel description updated for the five-side set drawn in one shared frame (issues #2009, #2012)",
+        "issue": "#2012"
+      }
+    ]
   },
   {
     "path": "docs/TOOLS.md",

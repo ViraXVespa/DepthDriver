@@ -331,7 +331,15 @@
   },
   {
     "path": "depthdriver/mesh/corroborate.py",
-    "bytes": 38074
+    "bytes": 38545,
+    "raises": [
+      {
+        "from": 38074,
+        "to": 38545,
+        "reason": "the mesh prompt floors (issues #2008-#2012): the part-inventory charge in review.py, the occupancy-leg decoupling in corroborate.py, the shared clay frame and right view in media.py",
+        "issue": "#2008"
+      }
+    ]
   },
   {
     "path": "depthdriver/mesh/glb.py",
@@ -401,7 +409,19 @@
     "path": "depthdriver/smoke/ledger.py",
     "bytes": 10645
   },
-  {"path": "depthdriver/smoke/media.py", "bytes": 17885, "note": "release-check: allow"},
+  {
+    "path": "depthdriver/smoke/media.py",
+    "bytes": 19558,
+    "note": "release-check: allow",
+    "raises": [
+      {
+        "from": 17885,
+        "to": 19558,
+        "reason": "the mesh prompt floors (issues #2008-#2012): the part-inventory charge in review.py, the occupancy-leg decoupling in corroborate.py, the shared clay frame and right view in media.py",
+        "issue": "#2008"
+      }
+    ]
+  },
   {
     "path": "depthdriver/smoke/notes.py",
     "bytes": 17115
@@ -416,7 +436,15 @@
   },
   {
     "path": "depthdriver/smoke/review.py",
-    "bytes": 87525
+    "bytes": 90501,
+    "raises": [
+      {
+        "from": 87525,
+        "to": 90501,
+        "reason": "the mesh prompt floors (issues #2008-#2012): the part-inventory charge in review.py, the occupancy-leg decoupling in corroborate.py, the shared clay frame and right view in media.py",
+        "issue": "#2008"
+      }
+    ]
   },
   {
     "path": "depthdriver/smoke/runner.py",
