@@ -528,7 +528,15 @@
   },
   {
     "path": "tools/check_pr.py",
-    "bytes": 29729
+    "bytes": 30585,
+    "raises": [
+      {
+        "from": 29729,
+        "to": 30585,
+        "reason": "check_pr's scratch moves under a named root and its wheel smoke resolves venv layouts per platform; roadmap_check and env_check gain the sys.path bootstrap and platform-named remedies (issues #1741, #1838, #1851)",
+        "issue": "#1741"
+      }
+    ]
   },
   {
     "path": "tools/claims.py",
@@ -548,7 +556,15 @@
   },
   {
     "path": "tools/env_check.py",
-    "bytes": 16667
+    "bytes": 17039,
+    "raises": [
+      {
+        "from": 16667,
+        "to": 17039,
+        "reason": "check_pr's scratch moves under a named root and its wheel smoke resolves venv layouts per platform; roadmap_check and env_check gain the sys.path bootstrap and platform-named remedies (issues #1741, #1838, #1851)",
+        "issue": "#1741"
+      }
+    ]
   },
   {
     "path": "tools/front_door_check.py",
@@ -576,7 +592,15 @@
   },
   {
     "path": "tools/roadmap_check.py",
-    "bytes": 17451
+    "bytes": 17554,
+    "raises": [
+      {
+        "from": 17451,
+        "to": 17554,
+        "reason": "check_pr's scratch moves under a named root and its wheel smoke resolves venv layouts per platform; roadmap_check and env_check gain the sys.path bootstrap and platform-named remedies (issues #1741, #1838, #1851)",
+        "issue": "#1741"
+      }
+    ]
   },
   {
     "path": "tools/verb_registration.py",
