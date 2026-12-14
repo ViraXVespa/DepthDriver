@@ -235,6 +235,17 @@ class ReportShape(unittest.TestCase):
         self.assertEqual(env_check.parse_worktrees(text),
                          [(Path("/a"), "main"), (Path("/b"), None)])
 
+    def test_the_venv_remedy_names_this_platforms_python(self):
+        # Issue #1851: the remedy text follows the platform the check
+        # runs on — Scripts\python.exe on Windows, bin/python elsewhere.
+        import tempfile as _tempfile
+
+        with _tempfile.TemporaryDirectory() as tmp, \
+                mock.patch.object(env_check.venv_paths, "_is_nt", return_value=True):
+            item, _venv = env_check.check_venv(Path(tmp), None, lambda cmd: (0, ""))
+        self.assertIn("Scripts", item.fix)
+        self.assertIn("python.exe", item.fix)
+
     def test_main_returns_zero_when_ready_and_one_when_not(self):
         good = [env_check.Item("Repo venv", "ok", "fine")]
         bad = [env_check.Item("Repo venv", "fail", "gone", fix="make one")]
