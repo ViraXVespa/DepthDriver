@@ -53,17 +53,14 @@ def filled_store(root, backend_doc: bool = True) -> Store:
     store.create("building", "Guild Hall", "guild-hall")
     doc = store.load("guild-hall")
     doc["sections"]["views"]["data"] = {"views": VIEWS, "entries": ENTRIES}
-    kept = {}
-    stills = []
+    from depthdriver.core import pictures as picreg
     for view_id, fname in (("outside", "guild-hall-outside.png"), ("hall", "guild-hall-hall.png")):
         rel = f"depthdriver/wip/gen/{fname}"
-        kept[rel] = f"depthdriver/subjects/building/guild-hall/{fname}"
-        stills.append({"path": rel, "cmd": "generate", "job": "j1", "step": "views",
-                       "view_for": view_id, "args": {}, "simulated": False})
-    doc["studio"] = {"stills": stills,
-                     "approvals": {rel: {"state": "approved", "step": "views", "kept": k}
-                                   for rel, k in kept.items()},
-                     "steps": {}, "history": []}
+        picreg.add_picture(doc, {"file": rel, "cmd": "generate", "job": "j1", "step": "views",
+                                 "view_for": view_id, "args": {}, "simulated": False,
+                                 "state": "approved",
+                                 "kept": f"depthdriver/subjects/building/guild-hall/{fname}"})
+    doc["studio"] = {"steps": {}, "history": []}
     store.save(doc)
     return store
 

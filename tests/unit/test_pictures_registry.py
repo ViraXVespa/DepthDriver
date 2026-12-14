@@ -139,6 +139,58 @@ class PictureRegistry(unittest.TestCase):
         merged = pictures.find_by_file(loaded, "wip/gen/mara-b.png")
         self.assertEqual(merged["state"], "rejected")
 
+    def test_agent_and_studio_approvals_are_one_standing(self):
+        """The issue's evidence standard: a picture approved from the
+        agent surface and a picture approved from the Studio carry the
+        same standing in the export and in the Studio's stills list —
+        there is one registry, and both surfaces write it."""
+        from PIL import Image
+
+        from depthdriver.data import get as data_get
+        from depthdriver.data import set_field
+        from depthdriver.studio.server import make_api
+
+        doc = self.store.create("npc", "Mara", "mara")
+        doc["sections"]["views"] = {"data": {
+            "views": [{"id": "outside", "role": "exterior"},
+                      {"id": "hall", "role": "interior"}],
+            "entries": []}}
+        self.store.save(doc, propagate=False)
+        wip = self.root / "depthdriver" / "wip" / "gen"
+        wip.mkdir(parents=True, exist_ok=True)
+        for name in ("mara-outside.png", "mara-hall.png"):
+            Image.new("RGB", (8, 8), (200, 60, 60)).save(wip / name)
+        # The agent surface approves the outside picture.
+        set_field(self.store, "npc", "mara", "pictures",
+                  [{"file": "depthdriver/wip/gen/mara-outside.png",
+                    "state": "approved", "view_for": "outside"}])
+        # The Studio approves the hall picture (registered first, the
+        # way the job that made it registers through the same module).
+        doc = self.store.load("mara")
+        pictures.record_picture(doc, {"file": "depthdriver/wip/gen/mara-hall.png",
+                                      "view_for": "hall"})
+        self.store.save(doc, propagate=False)
+        api = make_api(self.game, False)
+        code, out = api.handle("POST", "/api/studio/subjects/mara/stills",
+                               {"path": "depthdriver/wip/gen/mara-hall.png",
+                                "state": "approved"})
+        self.assertEqual(code, 200, out)
+        # The export reads both approvals.
+        exported = self.store.export("mara")
+        by_view = {v["id"]: v.get("picture") for v in exported["views"]["views"]}
+        self.assertEqual(by_view, {"outside": "mara-outside.png", "hall": "mara-hall.png"})
+        # The Studio's stills list reads both approvals.
+        code, show = api.handle("GET", "/api/studio/subjects/mara", {})
+        self.assertEqual(code, 200, show)
+        states = {s["path"]: s["state"] for s in show["stills"]}
+        self.assertEqual(states["depthdriver/wip/gen/mara-outside.png"], "approved")
+        self.assertEqual(states["depthdriver/wip/gen/mara-hall.png"], "approved")
+        # And the agent surface reads the Studio's approval back.
+        back = data_get(self.store, "npc", "mara")
+        standings = {e["file"]: e["state"] for e in back["pictures"].values()}
+        self.assertEqual(standings, {"depthdriver/wip/gen/mara-outside.png": "approved",
+                                     "depthdriver/wip/gen/mara-hall.png": "approved"})
+
     def test_template_copy_starts_with_no_pictures(self):
         doc = self.store.create("npc", "Mara", "mara")
         pictures.record_picture(doc, {"file": "wip/gen/mara-a.png"})
