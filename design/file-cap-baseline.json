@@ -111,7 +111,7 @@
   },
   {
     "path": "depthdriver/data/__init__.py",
-    "bytes": 161403
+    "bytes": 161972
   },
   {
     "path": "depthdriver/data/cli.py",
@@ -119,7 +119,7 @@
   },
   {
     "path": "depthdriver/data/dataset.py",
-    "bytes": 24915
+    "bytes": 24820
   },
   {
     "path": "depthdriver/data/progression.py",
@@ -131,7 +131,7 @@
   },
   {
     "path": "depthdriver/data/sheet.py",
-    "bytes": 14180
+    "bytes": 14160
   },
   {
     "path": "depthdriver/data/voice.py",
@@ -211,7 +211,7 @@
   },
   {
     "path": "depthdriver/imaging/anchors.py",
-    "bytes": 13607
+    "bytes": 13617
   },
   {
     "path": "depthdriver/imaging/animqa.py",
@@ -327,7 +327,7 @@
   },
   {
     "path": "depthdriver/mcp/server.py",
-    "bytes": 177597
+    "bytes": 177543
   },
   {
     "path": "depthdriver/mesh/corroborate.py",
@@ -409,7 +409,19 @@
     "path": "depthdriver/smoke/ledger.py",
     "bytes": 10645
   },
-  {"path": "depthdriver/smoke/media.py", "bytes": 19558, "note": "release-check: allow", "raises": [{"from": 17885, "to": 19558, "reason": "the mesh prompt floors (issues #2008-#2012): the part-inventory charge in review.py, the occupancy-leg decoupling in corroborate.py, the shared clay frame and right view in the smoke media module", "issue": "#2008"}]},
+  {
+    "path": "depthdriver/smoke/media.py",
+    "bytes": 19558,
+    "note": "release-check: allow",
+    "raises": [
+      {
+        "from": 17885,
+        "to": 19558,
+        "reason": "the mesh prompt floors (issues #2008-#2012): the part-inventory charge in review.py, the occupancy-leg decoupling in corroborate.py, the shared clay frame and right view in the smoke media module",
+        "issue": "#2008"
+      }
+    ]
+  },
   {
     "path": "depthdriver/smoke/notes.py",
     "bytes": 17115
@@ -496,11 +508,11 @@
   },
   {
     "path": "depthdriver/studio/stills.py",
-    "bytes": 15854
+    "bytes": 17201
   },
   {
     "path": "depthdriver/studio/subjects.py",
-    "bytes": 12046
+    "bytes": 12011
   },
   {
     "path": "depthdriver/studio/tiles.py",
