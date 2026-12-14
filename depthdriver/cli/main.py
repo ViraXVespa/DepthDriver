@@ -181,11 +181,13 @@ def cmd_init(args) -> int:
         out.parent.mkdir(parents=True, exist_ok=True)
         text = src.read_text(encoding="utf-8")
         if rel.as_posix() == CONFIG_NAME:
-            # The name lands inside a TOML string, so it is substituted
-            # already quoted: json.dumps is a valid TOML basic string, and
-            # a name carrying a quote, a backslash or a newline can no
-            # longer break the file it names (issue #1869).
-            text = text.replace("{name}", json.dumps(name))
+            # The name lands inside a TOML string, so the quoted
+            # placeholder is what gets replaced: json.dumps is a valid
+            # TOML basic string, and a name carrying a quote, a backslash
+            # or a newline can no longer break the file it names (issue
+            # #1869). The placeholder stays quoted in the template, which
+            # is itself read as a game and must parse as it ships.
+            text = text.replace('"{name}"', json.dumps(name))
             if args.types:
                 import re
                 text = re.sub(r"^order = .*$", "order = " + json.dumps(list(args.types)), text, count=1, flags=re.M)
