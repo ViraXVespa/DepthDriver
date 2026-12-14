@@ -737,4 +737,13 @@
       "reason": "the runner's workflow-case dispatch gains the frames branch beside the anim branch: a frames case is judged by judge_frames against its guide (issue #1767's held line, landed once its gate cleared)",
       "issue": "#1767"
   }
+  ,
+  {
+      "baseline": "design/file-cap-baseline.json",
+      "path": "depthdriver/drivers/keyset.py",
+      "from": 69133,
+      "to": 71172,
+      "reason": "the #1879 pose-name validation: _validate_pose_names, its docstring, and the generate_keyset docstring paragraph \u2014 names validated up front before generation",
+      "issue": "#1879"
+  }
 ]
