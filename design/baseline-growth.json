@@ -871,4 +871,13 @@
       "reason": "the Smoke page's owed_next applies the watch's unrunnable and timeout set-aside exclusions from the same lock record as the fail and blocked ones, so the page's list stays the watch's list (issues #1981 and #1982)",
       "issue": "#1981"
   }
+  ,
+  {
+      "baseline": "design/file-cap-baseline.json",
+      "path": "depthdriver/cli/main.py",
+      "from": 51536,
+      "to": 53262,
+      "reason": "cmd_init learns TOML-safe name quoting with a parse-back check, and cmd_run learns to refuse unknown types and steps before building a plan (issues #1869, #1871)",
+      "issue": "#1869"
+  }
 ]
