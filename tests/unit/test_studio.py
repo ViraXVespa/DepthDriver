@@ -6716,6 +6716,144 @@ class SmokeDerivationCache(unittest.TestCase):
                          "a run recorded between reads did not show — the ledger was cached")
 
 
+class SmokeFreshnessClock(unittest.TestCase):
+    """The Smoke payload's freshness clock (issue #1978): the figures
+    are computed from a derivation, and a derivation is a fact about
+    the code that ran it. A studio whose checkout has moved past the
+    code it loaded re-derives fresh from the checkout as it stands —
+    a verdict the superseded judge gave then reads stale and owed,
+    with no restart — and the payload names the code its figures
+    were computed with. A fresh read that fails leaves the loaded
+    code's figures standing, with the lag named on the payload
+    beside both checkouts, and earns a retry once its window passes.
+
+    The clock's hands are the backend's seams: the loaded stamp is
+    set on the instance, the checkout's head is the mixin's probe,
+    and the fresh derivation is the freshderive module's route —
+    each test moves exactly the hand it is about."""
+
+    CASE = "workflow:klein-base-4b"
+    LOADED = "a" * 40
+    MOVED = "b" * 40
+
+    def setUp(self):
+        self.root = fresh_game()
+        self.td = tempfile.mkdtemp(prefix="dd-smoke-fresh-")
+        self.ledger_file = Path(self.td) / "smoke.json"
+        self.env = mock.patch.dict(os.environ, {"DD_SMOKE_FILE": str(self.ledger_file)})
+        self.env.start()
+        self.api = make_api(load_game(self.root), False)
+        self.backend = self.api.b
+        from depthdriver.smoke import cases as cases_mod
+        from depthdriver.smoke import ledger as ledger_mod
+
+        self.cases = cases_mod.derive_cases()
+        self.case = next(c for c in self.cases if c.id == self.CASE)
+        entry = {"at": "2026-12-12T05:00:00-06:00", "by": None, "machine": "testbox",
+                 "profile": "rtx3080-16gb", "verdict": "pass", "seconds": 33.9,
+                 "vram_mib": 9059, "fingerprint": self.case.fingerprint,
+                 "measurements": {}, "problems": [], "notProven": [],
+                 "request": {"prompt": "a brass compass", "negative": None,
+                             "seed": 4242, "size": [512, 512],
+                             "workflow": "klein-base-4b", "models": [], "settings": {}}}
+        ledger_mod.record(self.CASE, entry, self.ledger_file)
+        # The standing studio: built on LOADED, its checkout unmoved.
+        self.backend._smoke_loaded_stamp = self.LOADED
+        self.backend._smoke_checkout_head = lambda: self.LOADED
+
+    def tearDown(self):
+        self.env.stop()
+        shutil.rmtree(self.td, ignore_errors=True)
+        cleanup(self.root)
+
+    def _payload(self):
+        status, data = self.api.handle("GET", "/api/studio/smoke", {})
+        self.assertEqual(status, 200)
+        return data
+
+    def _row(self, data):
+        return next(r for r in data["workflows"] if r["id"] == "klein-base-4b")
+
+    def _moved_cases(self):
+        """The case list a moved checkout derives: the same cases,
+        but klein's judge moved under it — its fingerprint is a
+        different string, so the standing pass is a superseded
+        judge's verdict."""
+        import dataclasses
+
+        return [dataclasses.replace(c, fingerprint="f" * 16)
+                if c.id == self.CASE else c for c in self.cases]
+
+    def test_unmoved_checkout_derives_in_process_and_names_its_code(self):
+        from depthdriver.smoke import freshderive
+
+        with mock.patch.object(freshderive, "derive_fresh",
+                               side_effect=AssertionError("derived fresh")) as fresh:
+            data = self._payload()
+        self.assertEqual(fresh.call_count, 0)
+        self.assertEqual(self._row(data)["state"], "pass")
+        self.assertEqual(data["code"]["checkout"], self.LOADED)
+        self.assertIsNone(data["code_lag"])
+
+    def test_moved_checkout_rederives_fresh_and_stales_the_verdict(self):
+        from depthdriver.smoke import freshderive
+
+        self.backend._smoke_checkout_head = lambda: self.MOVED
+        with mock.patch.object(freshderive, "derive_fresh",
+                               return_value=self._moved_cases()) as fresh:
+            data = self._payload()
+        self.assertEqual(fresh.call_count, 1)
+        self.assertEqual(self._row(data)["state"], "stale",
+                         "the superseded judge's pass still reads current")
+        self.assertIn(self.CASE, [item["case"] for item in data["owed_next"]],
+                      "the staled case never entered the page's owed list")
+        self.assertEqual(data["code"]["checkout"], self.MOVED,
+                         "the payload does not name the code that computed it")
+        self.assertIsNone(data["code_lag"])
+        # The fresh derivation is cached under the moved head: the
+        # next payload does not pay for it again.
+        with mock.patch.object(freshderive, "derive_fresh",
+                               side_effect=AssertionError("derived fresh")):
+            self.assertEqual(self._payload()["code"]["checkout"], self.MOVED)
+
+    def test_a_failed_fresh_read_stands_the_loaded_code_and_names_the_lag(self):
+        from depthdriver.smoke import freshderive
+
+        self.backend._smoke_checkout_head = lambda: self.MOVED
+        with mock.patch.object(
+                freshderive, "derive_fresh",
+                side_effect=freshderive.FreshDerivationError("no read")):
+            data = self._payload()
+        self.assertEqual(self._row(data)["state"], "pass",
+                         "the fallback is the loaded code's own read")
+        self.assertEqual(data["code"]["checkout"], self.LOADED,
+                         "the payload names a code its figures were not computed with")
+        self.assertEqual(data["code_lag"],
+                         {"computed_with": self.LOADED, "checkout": self.MOVED})
+
+    def test_the_lag_retries_once_its_window_passes(self):
+        from depthdriver.smoke import freshderive
+
+        self.backend._smoke_checkout_head = lambda: self.MOVED
+        with mock.patch.object(
+                freshderive, "derive_fresh",
+                side_effect=freshderive.FreshDerivationError("no read")):
+            self.assertIsNotNone(self._payload()["code_lag"])
+        # Inside the window the failure stands — no retry per beat.
+        with mock.patch.object(freshderive, "derive_fresh",
+                               side_effect=AssertionError("retried early")):
+            self.assertIsNotNone(self._payload()["code_lag"])
+        # Past it, the next read retries, and a read that lands
+        # clears the lag and stales the verdict.
+        self.backend._smoke_fresh_failed_at = 0.0
+        with mock.patch.object(freshderive, "derive_fresh",
+                               return_value=self._moved_cases()):
+            data = self._payload()
+        self.assertIsNone(data["code_lag"])
+        self.assertEqual(data["code"]["checkout"], self.MOVED)
+        self.assertEqual(self._row(data)["state"], "stale")
+
+
 class SmokeWatcherState(unittest.TestCase):
     """The Smoke page's watcher line reads the watch's own record, served
     on the payload as `watcher`: a live watch's activity (the case it is

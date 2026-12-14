@@ -20,6 +20,15 @@ names come from their true homes — the package's shared paths — and
 the smoke packages it reads are imported inside the methods, as
 they were. The kept-picture brightness helper travels with the
 move: its only caller is this family's artifact builder.
+
+The derivation the payload is computed from carries a freshness
+clock (issue #1978): the cases are derived with the code of the
+checkout they are stamped with — this process's own code while the
+checkout stands where the process loaded it, and a fresh derivation
+read from the checkout as it now stands (smoke/freshderive.py) once
+the checkout has moved past it — so the page's figures are
+current-code figures without a redeploy, and the payload names the
+code they were computed with.
 """
 
 from __future__ import annotations
@@ -32,6 +41,26 @@ from depthdriver import shared
 
 
 _BRIGHTNESS_MEAN_CACHE: dict[tuple[str, int, int], float] = {}
+
+_UNSET = object()  # the loaded stamp's "not captured yet" marker
+
+# How long a failed fresh derivation stands before the next smoke
+# read retries it: a checkout caught mid-move is the common failure,
+# and the move settles in seconds; a page that retried on every
+# build would pay the derivation's cost on every beat until then.
+_FRESH_RETRY_SECONDS = 60.0
+
+
+def loaded_stamp() -> str | None:
+    """The checkout stamp of the code this process loaded, through
+    the smoke watch's probe (#833) — captured by the Backend when
+    it is built, the moment the serving process's code is fixed
+    (the substrate's rule, studio/substrate.py). None when the
+    code did not come from a readable checkout: honest ignorance,
+    the probe's rule."""
+    from depthdriver.smoke.watch import checkout_head
+
+    return checkout_head()
 
 
 def _kept_picture_brightness_mean(path: Path) -> float | None:
@@ -104,6 +133,28 @@ class SmokeMixin:
     # notes are NOT cached — other processes write them (the watcher,
     # the CLI) and they are re-read on every payload, so the numbers
     # a page shows stay live-true (issue #647).
+    #
+    # The cache's other key is the checkout's head, and it is the
+    # derivation's freshness clock (issue #1978). A derivation is a
+    # fact about code as much as about files: the judge identities
+    # it computes come from the code that runs it, and this process's
+    # code was fixed when it loaded. While the checkout stands at
+    # the head this process loaded (its loaded stamp, captured when
+    # the backend was built), an in-process derivation IS a
+    # current-code derivation. Once the checkout moves past it — a
+    # deploy fast-forwards the tree under the serving process — the
+    # in-process derivation would keep the superseded judges'
+    # identities, and verdicts those judges gave would go on reading
+    # as current passes in every figure built on it. So a moved head
+    # re-derives fresh: the cases are read from the checkout as it
+    # now stands, in a fresh process running its code (see
+    # smoke/freshderive.py), and the figures become current-code
+    # figures on the next read — no redeploy, no restart. The
+    # derivation records the code it was computed with (its stamp);
+    # the payload names that code, and when the fresh read cannot
+    # be made the payload carries the lag instead — the process's
+    # older code named beside the checkout it lags — so a surface
+    # computing with old code says so on its face.
     def _smoke_case_signature(self) -> tuple:
         from depthdriver.smoke import cases as smoke_cases
 
@@ -120,15 +171,84 @@ class SmokeMixin:
             files += [stamp(p) for p in sorted(wf_dir.rglob("*")) if p.is_file()]
         return tuple(files)
 
-    def _smoke_cases(self) -> list:
-        from depthdriver.smoke import cases as smoke_cases
+    def _smoke_checkout_head(self) -> str | None:
+        """The checkout's head as it stands now, through the watch's
+        probe — the freshness clock's moving hand. The tests patch
+        this seam to move a checkout under a standing backend."""
+        from depthdriver.smoke import watch as smoke_watch
 
+        return smoke_watch.checkout_head()
+
+    def _smoke_process_stamp(self) -> str | None:
+        """The checkout stamp of the code this process loaded,
+        captured when the backend was built (see loaded_stamp). A
+        backend built without the capture — a test's partial double —
+        captures lazily here; a serving backend never takes that
+        path, its stamp is its build moment's."""
+        stamp = getattr(self, "_smoke_loaded_stamp", _UNSET)
+        if stamp is _UNSET:
+            stamp = loaded_stamp()
+            self._smoke_loaded_stamp = stamp
+        return stamp
+
+    def _derive_smoke_cases(self, head: str | None) -> list:
+        """Derive the cases for one payload generation, setting the
+        derivation stamp (the code the cases were computed with)
+        and the lag (named when that code lags the checkout) as
+        side state the payload reads. `head` is the checkout's head
+        as it stands now; the routes are the clock's three:
+
+        - the checkout stands where this process loaded (head ==
+          the loaded stamp), or cannot be read at all: derive
+          in-process — that derivation is the checkout's code at
+          that head, or the only derivation there is;
+        - the checkout has moved: derive fresh from the checkout
+          as it now stands, and the stamp is the head moved to;
+        - the fresh read fails: derive in-process and record the
+          lag — the figures are the loaded code's, and the payload
+          will say so beside the head they lag."""
+        from depthdriver import REPO_DIR
+        from depthdriver.smoke import cases as smoke_cases
+        from depthdriver.smoke import freshderive
+
+        if self.simulated:
+            # Practice claims no checkout stamp (#833): its figures
+            # are computed in-process and stamped as unreadable.
+            self._smoke_derivation_stamp = None
+            self._smoke_derivation_lag = None
+            return smoke_cases.derive_cases()
+        process = self._smoke_process_stamp()
+        if head is None or head == process:
+            self._smoke_derivation_stamp = head
+            self._smoke_derivation_lag = None
+            return smoke_cases.derive_cases()
+        try:
+            derived = freshderive.derive_fresh(REPO_DIR)
+        except freshderive.FreshDerivationError:
+            self._smoke_derivation_stamp = process
+            self._smoke_derivation_lag = {"computed_with": process,
+                                          "checkout": head}
+            self._smoke_fresh_failed_at = time.monotonic()
+            return smoke_cases.derive_cases()
+        self._smoke_derivation_stamp = head
+        self._smoke_derivation_lag = None
+        return derived
+
+    def _smoke_cases(self) -> list:
         signature = self._smoke_case_signature()
+        head = None if self.simulated else self._smoke_checkout_head()
         cached = self._smoke_cases_cache
-        if cached is not None and cached[0] == signature:
-            return cached[1]
-        derived = smoke_cases.derive_cases()
-        self._smoke_cases_cache = (signature, derived)
+        if cached is not None and cached[0] == signature and cached[1] == head:
+            # A cached lag is a failed fresh read standing in for
+            # the derivation; it earns a retry once its window
+            # passes, so a checkout caught mid-move is re-read
+            # rather than lagging until it moves again.
+            if self._smoke_derivation_lag is None or (
+                    time.monotonic() - self._smoke_fresh_failed_at
+                    < _FRESH_RETRY_SECONDS):
+                return cached[2]
+        derived = self._derive_smoke_cases(head)
+        self._smoke_cases_cache = (signature, head, derived)
         return derived
 
     def _smoke_case(self, case_id: str) -> None:
@@ -488,9 +608,16 @@ class SmokeMixin:
         from depthdriver.smoke import ledger as smoke_ledger
 
         cases = self._smoke_cases()
-        # Practice claims no checkout stamp (#833): snapshots rebuild identically.
-        cov = smoke_coverage.coverage(doc, self._smoke_notes_doc(), cases=cases,
-                                      stamp=(lambda: None) if self.simulated else None)
+        # Practice claims no checkout stamp (#833): snapshots rebuild
+        # identically. A serving payload is stamped with the code its
+        # own figures were computed with — the derivation's stamp,
+        # which the freshness clock keeps truthful: the checkout the
+        # derivation ran under, not whatever head the checkout has
+        # since moved to (issue #1978).
+        cov = smoke_coverage.coverage(
+            doc, self._smoke_notes_doc(), cases=cases,
+            stamp=(lambda: None) if self.simulated
+            else (lambda: self._smoke_derivation_stamp))
         # Which cases are fed media at all — a workflow case's fixture
         # pictures/mask/mesh, an action case's setup jobs — so the page can
         # tell a run that was fed nothing (recorded, empty) from a run
@@ -532,7 +659,16 @@ class SmokeMixin:
                 # studio predates them (issue #1517). The page names
                 # them rather than refusing the whole ledger.
                 "unknown_sections": smoke_ledger.unknown_sections(doc),
-                "code": cov["code"], "counts": counts, "reviews": cov["reviews"],
+                "code": cov["code"],
+                # The derivation's lag, when it stands (issue #1978):
+                # the code these figures were computed with, named
+                # beside the checkout it lags, so the page words the
+                # figures as the older code's rather than presenting
+                # them as current. None when the figures are the
+                # checkout's current code's — the standing case.
+                "code_lag": (None if self.simulated
+                             else self._smoke_derivation_lag),
+                "counts": counts, "reviews": cov["reviews"],
                 "flagged": cov["flagged"],
                 "vl_flagged": cov["vl_flagged"],
                 "reviewers": smoke_coverage.reviewer_reliability(doc),
