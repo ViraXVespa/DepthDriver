@@ -164,6 +164,79 @@ exactly that case.
   pictures anywhere but `docs/media/` (each under 400 KB). DepthDriver is generic: no game's names, lists or
   prompts belong here.
 
+## Test principles
+
+The suite exists to prove the system works, not to keep a record of
+everything ever checked. These 23 principles govern what gets tested,
+what a guard has to earn, and how verdicts are read. They were adopted
+by the Author's ruling on issue #1846 (2026-12-14): "Adopt the 23
+principles as written." The short form lives in
+[tests/README.md](tests/README.md); this is the full text.
+
+### What a test proves
+
+1. A test proves behaviour a user or agent depends on: a command's result, a file written, an API response field a client reads, a refusal that protects data, a state change.
+   *Answers: the suite's drift into checking everything ever done — 4,087 unit test functions at filing — instead of the system working. (Proposed rule 1.)*
+2. A test proves contracts other code consumes: export formats, schemas, CLI and MCP arguments, file layouts on disk.
+   *Answers: breakage discovered by consumers instead of by the suite. (Proposed rule 2.)*
+3. A bug that shipped returns as a test of the behaviour that broke, never as a test of the shape of the fix.
+   *Answers: regression tests that pin the patch and forbid the next, better fix. (Proposed rule 3.)*
+4. Each behaviour is tested once, at the layer closest to the user.
+   *Answers: the same behaviour asserted at several layers, so one design change breaks it in several places. (Proposed rule 8.)*
+5. Every claim is judged at the cheapest layer that can judge it exactly: a deterministic check wherever the fixture gives a known answer; the VL review only for the content claims no deterministic check can carry.
+   *Answers: the division of proof (#1069) applied in reverse — geometric claims about suite-drawn fixtures left to sanity checks and an unreproducible reviewer. (#1767.)*
+6. A test must be able to fail. A check that returns "pass" on a known-wrong input proves nothing, and a judge that cannot discriminate is a rubber stamp with a verdict's authority.
+   *Answers: sam3-segment's judge passing both the whole-figure mask (15.2% coverage) and its inverse (84.8%) against a purpose that names the head box exactly. (#1767.)*
+
+### What a test may assume — and must not reach for
+
+7. Exact wording, copy, headings and tooltips are not tested unless the text itself is the contract (a machine-parsed format). Assert that the message appears and carries the key fact — the id, the count, the path.
+   *Answers: copy edits breaking suites that never cared about the behaviour. (Proposed rule 4.)*
+8. CSS, layout, DOM structure, class names, element order and pixel positions are not tested. The e2e README already states the form: assert behaviour — what can be done and seen on the surface — not the surface's shape.
+   *Answers: ~75 of 116 e2e steps and ~4,500 lines covering one page's shape at filing. (Proposed rule 5.)*
+9. Private functions, internal call order, and mock call counts on internals are not tested; they are how the behaviour is produced, not the behaviour.
+   *Answers: refactors with no behaviour change breaking suites wholesale. (Proposed rule 6.)*
+10. Doc phrasing, "this string must appear in this file" rules, and pinned file, line, test or item counts are not tested.
+    *Answers: counts that must be hand-stepped on every ordinary change and teach the suite to lie about what it protects. (Proposed rule 7.)*
+
+### When a guard tool is justified
+
+11. A guard is justified only when the drift it catches has actually reached users, and only when the second copy cannot simply be generated. Prefer generating the copy, or deleting it, over hand-keeping it plus a checker.
+    *Answers: guards written against hypothetical drift, maintained forever against a harm that never occurred. (Proposed rule 9.)*
+12. A guard that needs a hand edit — a registry entry, an allowlist line, a ledger record, a count — for an ordinary change pays that cost on every change; it justifies the cost in its own text or it is removed. The standing exemplar of a justified one is the pawl: its ledger record is not ceremony, it is the authority for the move itself.
+    *Answers: 33 of 58 baseline-touching landings raising an entry while the design text said the baseline only moves down — the drift reached users of the record before a guard priced it. (#1730; proposed rule 10.)*
+
+### Verdict integrity
+
+13. A verdict names its cause class. A setup failure — a missing model, a missing node pack, a dead server — is never recorded as `fail`; blocked and set-aside are verdicts of their own, and a failure the environment caused does not mark the artefact failed.
+    *Answers: a half-set-up machine filling the ledger with false failures indistinguishable from regressions, and the coverage page blaming the model files. (#1753.)*
+14. A verdict is only as good as its fingerprint. Everything a result depends on — the code the case runs through, the judge's code, the config, and the environment's versions — is inside the fingerprint; anything outside it leaves old passes reading fresh after the ground moved.
+    *Answers: editing drivers/run.py, comfy/workflows.py or comfy/client.py staling 0 of 122 cases, with no ComfyUI or node-pack version on the ledger entry. (#1754; the judge's code entered the fingerprint under #717.)*
+15. Every outcome traces to a record, a set-aside, or an alarm. A verdict class that records without consequence, an exception that escapes the runner, or a case retried forever at the head of the queue is a defect in the suite, not weather.
+    *Answers: 309 identical blocked attempts on one case over two days while the queue behind it starved. (#1979, with #1981 and #1982.)*
+16. A VL verdict is evidence of a stated denomination, not ground truth. It carries its substrate — model, prompt assembly, fingerprint — on its face, and it can be refuted on its face; the ledger of its misses is kept so its reliability is measured, not assumed.
+    *Answers: the VL-miss ledger (#1008) — 58 entries at this drafting — and the unreliable-judge flags the geometric cases were leaning on. (#876, #879, #1693, via #1767.)*
+
+### Failures, flakes, and upkeep
+
+17. Genuine test failures are signal, not discipline. The preventable set — changelog, baselines, derivation, claim — is discipline and is gated locally before a PR opens; a test-red PR is a normal working state, and no procedure treats a red test as a conduct failure.
+    *Answers: the open → red → fix → green loop on preventable checks (eight PRs in one wave) that the landing gate was built to close — and the equal and opposite error of gating on tests. (#1994, PR #2007; the gate's scope limit as written in tools/pre_pr_gate.py.)*
+18. A re-run pass is evidence about the flake, not about the code. A flake is named where it flaked, with its scope relative to the diff, and is never silently re-run into a green claim; a suite that flakes teaches its readers to disbelieve its real failures.
+    *Answers: e2e-minigame failing once on a step outside PR #2001's diff and passing on the same tree's re-run — recorded as a flake, not as the PR's green. (PR #2001.)*
+19. If a design change breaks a test without breaking behaviour, the test was wrong. Loosen or delete it in the same PR; no separate issue is needed.
+    *Answers: design improvements locked behind tests that were checking the old design's shape. (Proposed rule 11.)*
+20. Every test file and guard opens with one line naming the user-visible break it prevents. If nobody can name one, it goes.
+    *Answers: tests whose protective purpose no living reader can state. (Proposed rule 12.)*
+21. Fewer, wider scenario tests beat many single-detail ones. Suite growth is not a goal, and a PR that only removes tests is a good PR.
+    *Answers: the suite as a living, growing pool of every test ever done — the Author's words at this issue's head. (Proposed rule 13.)*
+
+### Where the principles bind
+
+22. CI is the judge of record. A local run is the same checks consumed early — the landing gate runs CI's own entry points, exactly as CI invokes them — never a competing verdict; a local green does not certify what CI has not run, and a local red on a preventable check is fixed before the PR exists, not after.
+    *Answers: local and CI verdicts diverging until "green" meant whichever machine was asked last. (CI-first verification; #1994.)*
+23. Coverage must reach the floor the project promises. A check that only runs on the newest interpreter leaves the floor surface unproved, so the floor leg runs at PR time and the nightly runs as the wider net behind it; a failure that only the floor produces is a suite gap, not an environment quirk.
+    *Answers: Path.read_text(newline=) in a tool passing every PR gate and surfacing a day later in the nightly's 3.11 matrix, after presenting as a local quirk on every machine that hit it. (#1684; the floor leg, #1687.)*
+
 ## The workflow-first rule
 
 Anything that makes **pixels, meshes, audio or video** is a saved ComfyUI workflow in UI format, stored under

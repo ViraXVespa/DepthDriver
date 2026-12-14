@@ -1052,4 +1052,13 @@
     "reason": "the clay panel description updated for the five-side set drawn in one shared frame (issues #2009, #2012)",
     "issue": "#2012"
   }
+  ,
+  {
+      "baseline": "design/docs-baseline.json",
+      "path": "CONTRIBUTING.md",
+      "from": 24467,
+      "to": 33345,
+      "reason": "the 23 adopted test-suite principles land as CONTRIBUTING.md's Test principles section (issue #1846, the Author's ruling: adopt the 23 principles as written)",
+      "issue": "#1846"
+  }
 ]
