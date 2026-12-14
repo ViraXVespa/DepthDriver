@@ -9,7 +9,7 @@ _TERRITORY_SCENARIO_B = {
         "body action built a three-dimensional body for an enemy subject "
         "from its approved picture, the attached reference. The attached "
         "results are that body drawn in plain grey clay from the front "
-        "three-quarter and from four sides — front, left, back and above — "
+        "three-quarter and from five sides — front, left, right, back and above — "
         "with no colour or texture, because what is being judged is the "
         "body's shape. "
         + _CLAY_VIEWS_NOTE +
@@ -23,7 +23,7 @@ _TERRITORY_SCENARIO_B = {
         "the body action built a three-dimensional body for a sub-boss "
         "subject from its approved picture, the attached reference. The "
         "attached results are that body drawn in plain grey clay from the "
-        "front three-quarter and from four sides — front, left, back and "
+        "front three-quarter and from five sides — front, left, right, back and "
         "above — with no colour or texture, because what is being judged "
         "is the body's shape. "
         + _CLAY_VIEWS_NOTE +
@@ -37,7 +37,7 @@ _TERRITORY_SCENARIO_B = {
         "body action built a three-dimensional body for a boss subject "
         "from its approved picture, the attached reference. The attached "
         "results are that body drawn in plain grey clay from the front "
-        "three-quarter and from four sides — front, left, back and above — "
+        "three-quarter and from five sides — front, left, right, back and above — "
         "with no colour or texture, because what is being judged is the "
         "body's shape. "
         + _CLAY_VIEWS_NOTE +
@@ -53,8 +53,8 @@ _TERRITORY_SCENARIO_B = {
         "left, back and right, the attached references — wired into the "
         "multi-view workflow, where every other body case builds from the "
         "single front picture. The attached results are that body drawn "
-        "in plain grey clay from the front three-quarter and from four "
-        "sides — front, left, back and above — with no colour or texture, "
+        "in plain grey clay from the front three-quarter and from five "
+        "sides — front, left, right, back and above — with no colour or texture, "
         "because what is being judged is the body's shape. "
         + _CLAY_VIEWS_NOTE +
         " A successful result is one coherent solid body matching the "
@@ -67,7 +67,7 @@ _TERRITORY_SCENARIO_B = {
         "declared proportion gates and smoothed the subject's existing "
         "three-dimensional body. The attached results are the smoothed "
         "body drawn in plain grey clay from the front three-quarter and "
-        "from four sides — front, left, back and above — with no colour or "
+        "from five sides — front, left, right, back and above — with no colour or "
         "texture, because what is being judged is the body's shape. "
         + _CLAY_VIEWS_NOTE +
         " A successful result is the same body with a cleaner, more even "
@@ -80,7 +80,7 @@ _TERRITORY_SCENARIO_B = {
         "declared proportion gates and smoothed the subject's existing "
         "three-dimensional body. The attached results are the smoothed "
         "body drawn in plain grey clay from the front three-quarter and "
-        "from four sides — front, left, back and above — with no colour or "
+        "from five sides — front, left, right, back and above — with no colour or "
         "texture, because what is being judged is the body's shape. "
         + _CLAY_VIEWS_NOTE +
         " A successful result is the same body with a cleaner, more even "
@@ -93,7 +93,7 @@ _TERRITORY_SCENARIO_B = {
         "declared proportion gates and smoothed the subject's existing "
         "three-dimensional body. The attached results are the smoothed "
         "body drawn in plain grey clay from the front three-quarter and "
-        "from four sides — front, left, back and above — with no colour or "
+        "from five sides — front, left, right, back and above — with no colour or "
         "texture, because what is being judged is the body's shape. "
         + _CLAY_VIEWS_NOTE +
         " A successful result is the same body with a cleaner, more even "
@@ -107,7 +107,7 @@ _TERRITORY_SCENARIO_B = {
         "declared proportion gates and smoothed the subject's existing "
         "three-dimensional body. The attached results are the smoothed "
         "body drawn in plain grey clay from the front three-quarter and "
-        "from four sides — front, left, back and above — with no colour or "
+        "from five sides — front, left, right, back and above — with no colour or "
         "texture, because what is being judged is the body's shape. "
         + _CLAY_VIEWS_NOTE +
         " A successful result is the same body with a cleaner, more even "
