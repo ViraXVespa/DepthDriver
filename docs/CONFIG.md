@@ -196,8 +196,7 @@ command = ""     # optional: the speaker-embedding command for the voice steps; 
 command = ""     # optional: the diarization command for the voice steps; {audio} and {out} are replaced (the command writes the speaker turns and its diarizer's identity)
 
 [gpu]
-vram_gb = 16
-profile = "16gb"   # profiles/16gb.toml; see "Hardware profiles" below
+profile = "16gb"   # profiles/16gb.toml; see "Hardware profiles" below. `dd setup` adds vram_gb here, from its GPU poll — no figure is assumed before then.
 
 [studio]
 host = "0.0.0.0" # LAN; 127.0.0.1 for this PC only
