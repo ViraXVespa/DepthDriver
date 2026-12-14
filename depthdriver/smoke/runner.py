@@ -507,8 +507,7 @@ def _run_workflow_case(case, game, client, fixture_paths: dict, out_root: Path,
     if case.judge == "video":
         made = sorted(p for p in folder.iterdir() if p.is_file()) if folder.is_dir() else []
         if made:
-            return done({"verdict": "unjudged", "measurements": {"bytes": made[0].stat().st_size},
-                         "problems": [], "notProven": ["Whether the clip's motion is smooth, well timed or holds together between sampled moments — no machine check judges video; the VL review that follows sees still frames sampled to span the movement, never the motion itself, and hears no sound."]}, made)
+            return done(_video_verdict(made[0].stat().st_size), made)
         return done(_fail("the run saved no video file"), [])
     return done(verdicts.judge_picture(out, expect_size=spec["size"], color=case.color), [out])
 
@@ -776,6 +775,16 @@ def _fail(problem: str) -> dict:
             "notProven": []}
 
 
+def _video_verdict(size: int) -> dict:
+    """The video judge's verdict, one shape for both benches that
+    reach it (a workflow case's saved clip, an action's kept film):
+    existence is all the machine side certifies — the verdict is
+    unjudged, the clip's size is the measurement, and the motion
+    between the review's sampled frames is named unproven."""
+    return {"verdict": "unjudged", "measurements": {"bytes": size},
+            "problems": [], "notProven": ["Whether the clip's motion is smooth, well timed or holds together between sampled moments — no machine check judges video; the VL review that follows sees still frames sampled to span the movement, never the motion itself, and hears no sound."]}
+
+
 def _action_verdict(case, studio: _Studio, result: dict,
                     seeded: dict | None = None) -> tuple[dict, list[Path]]:
     """Judge an action case's result; returns the verdict and the output
@@ -834,6 +843,20 @@ def _action_verdict(case, studio: _Studio, result: dict,
         if not out:
             return _fail("the action wrote no export"), []
         return verdicts.judge_export(root / out), [root / out]
+    if case.judge == "video":
+        # Preview-run's kept product is the film the handler made,
+        # named on the result as its video: the video judge's
+        # division, the workflow video cases' own shape — existence
+        # certified, content to the review's sampled frames (issue
+        # #1988; without this branch the case fell through to the
+        # picture judge, which cannot decode a film).
+        video = result.get("video")
+        if not video:
+            return _fail("the action saved no video file"), []
+        film = root / video
+        if not film.is_file():
+            return _fail("the action saved no video file"), []
+        return _video_verdict(film.stat().st_size), [film]
     if case.judge == "mesh":
         glb = result.get("glb")
         if not glb:
