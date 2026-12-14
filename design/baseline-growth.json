@@ -857,8 +857,17 @@
       "baseline": "design/file-cap-baseline.json",
       "path": "depthdriver/smoke/watch.py",
       "from": 67925,
+      "to": 75540,
+      "reason": "the checkout probes answer only for DepthDriver's own checkout (an installed copy inside an unrelated repo no longer lends that repo's HEAD as this code's stamp), and the watch lock records the holder's process start token beside its pid, judges liveness on both, and takes a stale lock over atomically (issues #1868 and #1875)",
+      "issue": "#1868"
+  }
+  ,
+  {
+      "baseline": "design/file-cap-baseline.json",
+      "path": "depthdriver/smoke/watch.py",
+      "from": 75540,
       "to": 90009,
-      "reason": "the whole B1 watcher bundle as this stacked change stands against main: the checkout probes answer only for DepthDriver's own checkout and the lock records the holder's process start token (issues #1868 and #1875, PR 1 of the bundle), and the could-not-run and timeout set-asides — consecutive outcomes counted per case toward the blocked bound, the unrunnable and timeout set-aside state and seams on the Watcher, the sweep-setup signature line, and the two new lock records (issues #1981 and #1982, this PR). The pawl judges a stacked PR against main, so the move stands here as one record; when PR 1 lands and main merges back in, it splits into its two per-PR records (67925 -> 75540, then 75540 -> 90009)",
+      "reason": "the could-not-run and timeout set-asides \u2014 consecutive outcomes counted per case toward the blocked bound, the unrunnable and timeout set-aside state and seams on the Watcher, the sweep-setup signature line, and the two new lock records (issues #1981 and #1982, PR 2 of the B1 watcher bundle, stacked on the #1868/#1875 step)",
       "issue": "#1981"
   }
   ,
