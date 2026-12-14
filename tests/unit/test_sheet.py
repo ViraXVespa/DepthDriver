@@ -33,10 +33,10 @@ class Sheets(GameCase):
         self.front = _picture(self.game.content, "pictures/hero-front.png", (200, 60, 60))
         self.side = _picture(self.game.content, "pictures/hero-side.png", (60, 200, 60))
         self.detail = _picture(self.game.content, "pictures/hero-sword.png", (60, 60, 200))
-        set_field(self.store, "hero", "hero", "sections.pictures.pictures", [
-            {"file": self.front, "status": "approved", "pose": "front"},
-            {"file": self.side, "status": "approved", "pose": "side"},
-            {"file": self.detail, "status": "pending", "pose": "sword detail"},
+        set_field(self.store, "hero", "hero", "pictures", [
+            {"file": self.front, "state": "approved", "pose": "front"},
+            {"file": self.side, "state": "approved", "pose": "side"},
+            {"file": self.detail, "state": "pending", "pose": "sword detail"},
         ])
 
     def test_compose_registers_a_sheet_with_its_provenance(self):
@@ -52,7 +52,7 @@ class Sheets(GameCase):
         self.assertEqual(roles, {"view:front", "view:side", "detail"})
         self.assertEqual(verify_sheet(self.store, "hero", "hero"), [])
         doc = self.store.load("hero")
-        registered = [r for r in doc["sections"]["pictures"]["data"]["pictures"]
+        registered = [r for r in doc["pictures"].values()
                       if r.get("file") == row["file"]]
         self.assertEqual(len(registered), 1, "the sheet is a first-class registry entry")
 
@@ -68,7 +68,7 @@ class Sheets(GameCase):
         self.assertEqual(second["sheet"]["version"], 2)
         self.assertNotEqual(first["file"], second["file"])
         doc = self.store.load("hero")
-        sheets = [r for r in doc["sections"]["pictures"]["data"]["pictures"] if r.get("sheet")]
+        sheets = [r for r in doc["pictures"].values() if r.get("sheet")]
         self.assertEqual(len(sheets), 2, "the locked v1 stands beside the new v2")
         locked = [r for r in sheets if r["sheet"]["locked"]]
         self.assertEqual(len(locked), 1)

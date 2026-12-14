@@ -625,36 +625,44 @@ def set_chain_edits(store: Store, type_id: str, subject_id: str, edits: object,
     return store.save(doc, propagate=False)
 
 
-def set_pictures(store: Store, doc: dict, field_key: str, value: object,
+def set_pictures(store: Store, doc: dict, value: object,
                  by: str | None = None) -> dict:
-    """Set the pictures section's entries (`sections.pictures.pictures`).
+    """Set the subject's picture registry — the whole list of its pictures.
 
-    The pictures section is the registry of the pictures a subject has had
-    made: each entry names its file and carries the standing the run left
-    it in — its status, its provenance, a pose or a note — in the entry's
-    own keys. No type declares it as a step: it rides beside the steps'
-    sections on any subject, the registry a production writes as its
-    pictures land, so this is the one `sections.` path whose field is
-    built in rather than read from the type file. (A type that does
-    declare a `pictures` step keeps its own declared fields; this path
-    serves the types that don't.) The value is the whole entries list,
-    checked the way the store checks its own picture lists — a list of
-    entries, each naming its file in words, the ref pool's rule — checked
-    here directly rather than through `check_value`: a declared table's
-    rows must fit its columns, while a registry entry's keys are the
-    record's own and pass as they stand. Anything else is refused in
-    plain words and nothing is written.
+    The registry is the record's own top-level `pictures` block (#1951):
+    store-owned, and the same one the Studio judges in, so a standing set
+    here is the standing the export reads. Each row names its file and
+    carries its standing (its `state` — pending, approved, rejected or
+    hidden; pending when the row states none) and whatever else the
+    caller keeps beside it — its provenance, a pose, anchors, a note —
+    in the row's own keys. The value is the whole list: a row naming a
+    file the registry already holds keeps that picture's id and any
+    field the row does not name (a kept copy, a judgement's view), and
+    a picture the list does not name leaves the registry. A row naming
+    its standing `status` is refused in plain words — the standing's
+    one name is `state` now. Anything else malformed is refused the
+    same way and nothing is written.
     """
-    if field_key != "pictures":
-        raise ValueError(f"the pictures section holds only its pictures: "
-                         f"there is no field {field_key!r} to set")
+    from depthdriver.core import pictures as picreg
+
     if not isinstance(value, list) or any(not isinstance(e, dict) for e in value):
-        raise ValueError("pictures.pictures: want a list of rows")
+        raise ValueError("pictures: want a list of rows")
     for i, entry in enumerate(value):
         if not isinstance(entry.get("file"), str) or not entry["file"].strip():
-            raise ValueError(f"pictures.pictures row {i + 1}: each picture needs its file, in words")
-    section = doc.setdefault("sections", {}).setdefault("pictures", {"data": {}})
-    section.setdefault("data", {})["pictures"] = value
+            raise ValueError(f"pictures row {i + 1}: each picture needs its file, in words")
+        if "status" in entry:
+            raise ValueError(f"pictures row {i + 1}: a picture's standing is its state now "
+                             f"(pending, approved, rejected or hidden), not status")
+        if "state" in entry and entry["state"] not in picreg.STATES:
+            raise ValueError(f"pictures row {i + 1}: state is pending, approved, "
+                             f"rejected or hidden, not {entry['state']!r}")
+    scratch = {"id": doc.get("id"), "pictures": {}}
+    for entry in value:
+        existing = picreg.find_by_file(doc, entry["file"])
+        merged = dict(existing) if existing else {}
+        merged.update(entry)
+        picreg.add_picture(scratch, merged)
+    doc["pictures"] = scratch["pictures"]
     _sign(doc, by)
     return store.save(doc, propagate=False)
 
@@ -668,13 +676,15 @@ def set_section_field(store: Store, type_id: str, subject_id: str, step: str,
     value must fit the field the step declares, checked with the same
     `check_value` a facet field goes through; anything else is refused in
     plain words and nothing is written. The section's other fields are left
-    as they are. The one section no type declares — the pictures registry —
-    goes through `set_pictures` instead.
+    as they are. The pictures are no section at all — they are the
+    record's own registry, set through the `pictures` path instead
+    (see `set_pictures`).
     """
     doc = get(store, type_id, subject_id)
     if step not in store.game.steps(type_id):
         if step == "pictures":
-            return set_pictures(store, doc, field_key, value, by=by)
+            raise ValueError("the pictures are the record's own registry now, "
+                             "not a section: set them with the path `pictures`")
         raise ValueError(f"{type_id} has no step {step!r}")
     spec = store.game.step_spec(type_id, step)
     fields = {f["key"]: f for f in spec.get("fields") or [] if f.get("key")}
@@ -708,8 +718,8 @@ def set_field(store: Store, type_id: str, subject_id: str, path: str,
     instead (a list of changes; see `set_chain_edits`), the path `project`
     sets the project the record's design belongs to (see `set_project`),
     `sections.<step>.<field>` sets one field of a step's section (see
-    `set_section_field`), and `sections.pictures.pictures` sets the
-    subject's picture registry (see `set_pictures`). The record's
+    `set_section_field`), and `pictures` sets the subject's picture
+    registry — the whole list of its pictures (see `set_pictures`). The record's
     `prompts` block (`prompts`, `prompts.detail`, `prompts.steps`) is
     stored and shown by `dd data get`, and a stream may name it as a
     home. It is not a facet, and a run does not read it — the words a
@@ -718,6 +728,8 @@ def set_field(store: Store, type_id: str, subject_id: str, path: str,
     """
     if path and path.strip() == "chain.edits":
         return set_chain_edits(store, type_id, subject_id, value, by=by)
+    if path and path.strip() == "pictures":
+        return set_pictures(store, get(store, type_id, subject_id), value, by=by)
     if path and path.strip() == "project":
         return set_project(store, type_id, subject_id, value, by=by)
     if not path or not path.strip():

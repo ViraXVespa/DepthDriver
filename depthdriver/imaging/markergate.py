@@ -300,8 +300,7 @@ def validate_markers(markers) -> list[dict]:
 def markers_from_subject(doc) -> list[dict] | None:
     """The locked marker list a subject record carries, or None. The
     list's canonical home is the record's `markers` section —
-    `sections.markers.data.markers`, a built-in section beside
-    `sections.pictures` (issue #1123; the subject schema and
+    `sections.markers.data.markers`, a built-in section (issue #1123; the subject schema and
     design/game-data.md name it there) — and that home is read
     first, so a record carrying both the section and an older home
     is gated on the section's list. The older homes still read when
