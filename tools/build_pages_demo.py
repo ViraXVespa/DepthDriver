@@ -258,6 +258,28 @@ def build(out: Path, game_dir: Path) -> dict:
         # Fixed report ids (the backend picks random ones); the demo must rebuild identically.
         for i, report in enumerate(data["feedback"]["reports"]):
             report["id"] = f"dead000{i + 1}"
+        # Fixed picture ids (#1951): the registry mints a random id at
+        # registration, and a subject's seed picture lands in the snapshot
+        # (the registry on the doc, and the stills rows that copy its id) —
+        # pin them in registry order, the report ids' way.
+        pic_n = 0
+        for show in data["shows"].values():
+            doc = show.get("subject") or {}
+            pics = doc.get("pictures")
+            if not isinstance(pics, dict) or not pics:
+                continue
+            pinned = {}
+            rebuilt = {}
+            for old_id, entry in pics.items():
+                pic_n += 1
+                new_id = f"pic{pic_n:09d}"
+                entry["id"] = new_id
+                pinned[old_id] = new_id
+                rebuilt[new_id] = entry
+            doc["pictures"] = rebuilt
+            for row in show.get("stills") or []:
+                if row.get("id") in pinned:
+                    row["id"] = pinned[row["id"]]
 
         if out.exists():
             shutil.rmtree(out)
