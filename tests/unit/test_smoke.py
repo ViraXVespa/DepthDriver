@@ -10920,6 +10920,121 @@ class WatchTests(TempDirCase):
                          "nothing is blocking — the quiet window is "
                          "counting down")
 
+    def test_the_post_yield_gate_confirms_over_the_short_window(self):
+        """Issue #2020: a post-yield re-entry does not re-prove the
+        startup gate's full window. Called as a re-entry, the gate
+        opens after the short confirmation of continuous quiet —
+        the configured confirm_seconds, not idle_seconds — while the
+        same call as the startup gate still waits the full window."""
+        watcher = self._make_watcher(idle_seconds=300, confirm_seconds=10)
+        start = self.clock.now
+        self.assertTrue(watcher._wait_for_idle_window("2 owed a run",
+                                                      post_yield=True))
+        self.assertEqual(self.clock.now - start, 10)
+        start = self.clock.now
+        self.assertTrue(watcher._wait_for_idle_window("2 owed a run"))
+        self.assertEqual(self.clock.now - start, 300)
+
+    def test_the_post_yield_gate_records_its_own_waiting_reason(self):
+        """Issue #2020, with #1057's discipline: the confirmation wait
+        names itself on the waiting record — confirming the other work
+        has cleared — distinct from the startup gate's countdown, so
+        the studio's line can tell a watcher confirming a cleared
+        card from one counting down its startup window."""
+        records: list[dict] = []
+        watcher = self._make_watcher(activity=records.append,
+                                     idle_seconds=300, confirm_seconds=10)
+        self.assertTrue(watcher._wait_for_idle_window("2 owed a run",
+                                                      post_yield=True))
+        waiting = [r for r in records if r["kind"] == "waiting"]
+        self.assertTrue(waiting)
+        self.assertEqual(waiting[-1].get("reason"),
+                         "nothing is blocking — confirming the other "
+                         "work has cleared")
+
+    def test_the_post_yield_gate_names_its_blocker_and_its_confirmation(self):
+        """While the foreign work is still on the card, the post-yield
+        wait names the blocker as any gate does — and its spoken wait
+        is for the short confirmation, not the startup window."""
+        watcher = self._make_watcher(idle_seconds=300, confirm_seconds=10)
+
+        class BusyGuard:
+            def _queue_ids(self):
+                return ([], ["foreign-1"])
+
+            def _history_ids(self):
+                return set()
+
+        watcher.guard = BusyGuard()
+        self.clock.at(3, watcher.stop)
+        self.assertFalse(watcher._wait_for_idle_window("2 owed a run",
+                                                       post_yield=True))
+        self.assertTrue(any("confirmation of quiet" in line
+                            for line in self.lines), self.lines)
+
+    def test_the_startup_gate_ignores_the_short_confirmation(self):
+        """The split is deliberate (issue #2020): however short the
+        post-yield confirmation is set, the process's first gate is
+        still the full idle window — foreign history landing inside
+        it restarts it whole, exactly as before the split."""
+        watcher = self._make_watcher(idle_seconds=30, confirm_seconds=5)
+        self._only(watcher, "workflow:qwen-int8")
+        self.clock.at(18, lambda: self.fake.history.add("foreign-quick"))
+
+        def progress(line):
+            self._progress(line)
+            if line.startswith("PASS"):
+                watcher.stop()
+
+        watcher.progress = progress
+        watcher.run()
+        self.assertIsNotNone(self.fake.first_queue_at)
+        self.assertGreaterEqual(self.fake.first_queue_at, 48)
+
+    def test_a_yielded_case_resumes_after_the_confirmation_not_the_window(self):
+        """End to end (issue #2020): a case the watch yields from
+        resumes once the foreign work has cleared and the short
+        confirmation has passed — it does not wait out a second full
+        idle window with the card free and the case owed."""
+        watcher = self._make_watcher(idle_seconds=120, confirm_seconds=10)
+        self._only(watcher, "workflow:qwen-int8")
+        injected = []
+
+        def script(fake, prompt_id, n):
+            if not injected:
+                injected.append(prompt_id)
+                fake.foreign_pending.append("foreign-1")
+
+        self.fake.on_wait_poll = script
+        queued_at: list[float] = []
+        real_queue = self.fake.queue
+
+        def queue(graph):
+            pid = real_queue(graph)
+            queued_at.append(self.clock.now)
+            return pid
+
+        self.fake.queue = queue
+        seen: dict[str, float] = {}
+
+        def progress(line):
+            self._progress(line)
+            if "yielded during" in line:
+                seen["yielded"] = self.clock.now
+            if line.startswith("PASS"):
+                watcher.stop()
+
+        watcher.progress = progress
+        watcher.run()
+        # The startup gate took the full window before the first run.
+        self.assertGreaterEqual(queued_at[0], 120)
+        # The yielded case was queued again — after the confirmation,
+        # nowhere near a second full window after the yield.
+        self.assertEqual(len(queued_at), 2)
+        gap = queued_at[1] - seen["yielded"]
+        self.assertGreaterEqual(gap, 10)
+        self.assertLess(gap, 60)
+
     def test_activity_names_the_case_while_it_runs(self):
         """End to end: the gate's wait is recorded first, then the case
         itself, named, while it runs — the record the studio's Smoke

@@ -17,9 +17,17 @@ The rules it lives by:
 
 - **Idle-gated starts.** A case starts only after ComfyUI has been
   continuously quiet — empty queue, no new foreign prompts in history —
-  for a whole idle window (150 s by default, `--idle-seconds`). The gate
-  applies at startup and after every yield; between two of its own cases,
-  when nothing foreign was seen, it goes straight on.
+  for a whole idle window (150 s by default, `--idle-seconds`). That
+  full window is the *startup* gate: a fresh process proves the machine
+  quiet before its first case. After a yield the re-entry is shorter
+  (issue #2020, the Author's ruling of 2026-12-14): the yield already
+  freed the card the moment the other work arrived, so re-entry only
+  confirms the foreign work has cleared — an empty queue and no new
+  foreign prompts across a short confirmation (15 s by default,
+  `--confirm-seconds`) — and the case resumes. The split is deliberate:
+  her ruling named the post-yield window, not the startup gate. Between
+  two of its own cases, when nothing foreign was seen, it goes straight
+  on.
 - **Yield, never fight.** While a case runs, the guard watches the queue
   and the history. Foreign work — any prompt id the watch did not submit —
   means yield: the case's own prompt is interrupted (the drivers' own
@@ -140,6 +148,17 @@ from . import schedule as schedule_mod
 from .cli import _encode_safe_streams, select
 
 DEFAULT_IDLE_SECONDS = 150.0
+# The post-yield re-entry confirmation (issue #2020): after a yield the
+# card is already free — the yield freed it the moment the foreign work
+# arrived — so re-entry does not re-prove the startup gate's whole
+# window. It confirms the foreign work has cleared: this many seconds
+# of continuous quiet (an empty queue, no new foreign prompts in
+# history) across the watch's ordinary polls. At the default 5 s poll
+# that is three consecutive quiet polls — long enough for a prompt
+# still landing in the queue or the history to show itself, short
+# enough that the channel's unrecoverable seconds are not spent
+# re-proving a quiet the yield already established.
+DEFAULT_CONFIRM_SECONDS = 15.0
 DEFAULT_POLL_SECONDS = 5.0
 DEFAULT_RECHECK_SECONDS = 60.0
 
@@ -825,6 +844,7 @@ class Watcher:
     real waiting."""
 
     def __init__(self, client, *, idle_seconds: float = DEFAULT_IDLE_SECONDS,
+                 confirm_seconds: float = DEFAULT_CONFIRM_SECONDS,
                  poll_seconds: float = DEFAULT_POLL_SECONDS,
                  recheck_seconds: float = DEFAULT_RECHECK_SECONDS,
                  clock=time.monotonic, sleep=time.sleep, progress=print,
@@ -836,6 +856,7 @@ class Watcher:
                  timeout_set_asides_note=None) -> None:
         self.tracked = TrackedClient(client)
         self.idle_seconds = float(idle_seconds)
+        self.confirm_seconds = float(confirm_seconds)
         self.poll_seconds = float(poll_seconds)
         self.recheck_seconds = float(recheck_seconds)
         self.clock = clock
@@ -1383,10 +1404,19 @@ class Watcher:
         return ", ".join(parts)
 
     # -- the idle gate
-    def _wait_for_idle_window(self, owed_phrase: str) -> bool:
-        """True once ComfyUI has been continuously quiet for the whole idle
-        window; False when a stop arrived first. Quiet means: empty queue,
-        and no foreign prompt appearing in history during the window."""
+    def _wait_for_idle_window(self, owed_phrase: str, *, post_yield: bool = False) -> bool:
+        """True once ComfyUI has been continuously quiet for the gate's
+        whole window; False when a stop arrived first. Quiet means: empty
+        queue, and no foreign prompt appearing in history during the
+        window.
+
+        The window is the caller's to name (issue #2020): the startup
+        gate proves the full idle window (`idle_seconds`); a post-yield
+        re-entry confirms only that the foreign work has cleared, over
+        the short confirmation (`confirm_seconds`). The mechanics are
+        one — a foreign prompt landing in the queue or the history
+        restarts either window — only the length and the wait's spoken
+        cause differ."""
         baseline = self.guard._history_ids()
         baseline = set(baseline) if baseline is not None else set()
         idle_since: float | None = None
@@ -1417,21 +1447,34 @@ class Watcher:
             # opening — said on the record, so the line can tell a
             # watcher counting down its quiet window (at start-up,
             # or after yielding to other work) from one stuck
-            # waiting for a cause it cannot name.
+            # waiting for a cause it cannot name. The post-yield
+            # confirmation names itself as its own posture (issue
+            # #2020): the watch is not counting down the startup
+            # window, it is confirming the work it yielded to has
+            # cleared — a reader of the line can tell the two apart.
+            window = self.confirm_seconds if post_yield else self.idle_seconds
+            quiet_reason = ("nothing is blocking — confirming the other "
+                            "work has cleared" if post_yield else
+                            "nothing is blocking — the quiet window is "
+                            "counting down")
             self._set_activity(
                 "waiting",
-                reason=busy_note or "nothing is blocking — the quiet "
-                                    "window is counting down")
+                reason=busy_note or quiet_reason)
             if busy_note:
                 idle_since = None
                 if busy_note != last_note:
-                    self.progress(f"smoke watch: waiting — {busy_note}; "
-                                  f"a case starts after {int(self.idle_seconds)} s of quiet")
+                    if post_yield:
+                        self.progress(f"smoke watch: waiting — {busy_note}; "
+                                      f"the case resumes after a {int(window)} s "
+                                      "confirmation of quiet")
+                    else:
+                        self.progress(f"smoke watch: waiting — {busy_note}; "
+                                      f"a case starts after {int(window)} s of quiet")
                     last_note = busy_note
             else:
                 if idle_since is None:
                     idle_since = now
-                remaining = self.idle_seconds - (now - idle_since)
+                remaining = window - (now - idle_since)
                 if remaining <= 0:
                     return True
                 note = f"quiet, {int(remaining // 30)}"  # announce in 30 s steps, not every poll
@@ -1488,6 +1531,13 @@ class Watcher:
             return stale
         ran = 0
         need_gate = True  # the startup gate: prove a full quiet window first
+        # Only the process's first gate is the startup gate (issue
+        # #2020): every later gate is a re-entry — after a yield, or
+        # foreign work seen around a finished case or review — and
+        # re-entry confirms over the short window instead of re-proving
+        # the full one. A re-exec (the reload path below) starts a new
+        # process, whose first gate is a startup gate again.
+        startup_gate = True
         while not self.stop_event.is_set():
             # Blocked reviews whose code has changed come back first
             # (issue #812): the return is keyed to the checkout stamp,
@@ -1555,9 +1605,11 @@ class Watcher:
                 continue
             if need_gate:
                 self._set_activity("waiting")
-                if not self._wait_for_idle_window(self._owed_phrase(owed, reviews)):
+                if not self._wait_for_idle_window(self._owed_phrase(owed, reviews),
+                                                  post_yield=not startup_gate):
                     break
                 need_gate = False
+                startup_gate = False
                 if self.stop_event.is_set():
                     break
                 # The window can take a long while; a checkout pull that
