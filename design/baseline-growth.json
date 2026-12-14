@@ -851,14 +851,6 @@
     "to": 53412,
     "reason": "the skip paragraph now records the suite standing with no declared skip — preview-run's case runs on every sweep since the un-skip — where it named the case and its deferral before (issue #1804)",
     "issue": "#1804"
-  },
-  {
-    "baseline": "design/docs-baseline.json",
-    "path": "README.md",
-    "from": 28446,
-    "to": 28383,
-    "reason": "the smoke-suite counts in the two claim lines now read 81 against a real ComfyUI and 41 on the CPU alone, with the declared-skip clause retired with the skip itself (issue #1804)",
-    "issue": "#1804"
   }
   ,
   {
