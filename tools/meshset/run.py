@@ -314,6 +314,10 @@ def turntable_panels(glb_path: Path, out_dir: Path) -> list[tuple[Path, str]]:
     if not len(points) or not len(faces):
         return []
     out_dir.mkdir(parents=True, exist_ok=True)
+    # The shared frame production's mesh_views draws in (issue #2010):
+    # every frame of the turntable is the same body at the same scale,
+    # centred the same way, so the turning reads as turning.
+    centre, scale = media_mod._clay_frame(points)
     elevation = _math.radians(25.0)
     out: list[tuple[Path, str]] = []
     for i, words in enumerate(SPRITE_DIRECTIONS):
@@ -322,7 +326,8 @@ def turntable_panels(glb_path: Path, out_dir: Path) -> list[tuple[Path, str]]:
                            _math.sin(elevation),
                            _math.cos(theta) * _math.cos(elevation)])
         target = out_dir / f"frame-{i + 1}-{words}.png"
-        media_mod._clay_render(points, faces, viewer, np.array([0.0, 1.0, 0.0])).save(target)
+        media_mod._clay_render(points, faces, viewer, np.array([0.0, 1.0, 0.0]),
+                               centre, scale).save(target)
         out.append((target, f"frame {i + 1} of the turntable — the body from the {words}"))
     return out
 

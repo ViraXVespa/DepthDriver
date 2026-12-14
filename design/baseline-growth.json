@@ -1167,4 +1167,13 @@
     "reason": "the watch's --confirm-seconds knob lands beside --idle-seconds (issue #2020), and the --idle-seconds help now names the startup gate it governs",
     "issue": "#2020"
   }
+  ,
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "tools/meshset/run.py",
+    "from": 30623,
+    "to": 30922,
+    "reason": "the meshset turntable takes the shared clay frame (issue #802): _clay_frame's centre and scale are computed once per body and passed to _clay_render, the arity the mesh-prompt floors (issue #2010) settled and the harness had not caught up with",
+    "issue": "#802"
+  }
 ]
