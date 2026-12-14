@@ -853,4 +853,22 @@
       "reason": "cmd_init learns TOML-safe name quoting with a parse-back check, and cmd_run learns to refuse unknown types and steps before building a plan (issues #1869, #1871)",
       "issue": "#1869"
   }
+  ,
+  {
+      "baseline": "design/file-cap-baseline.json",
+      "path": "depthdriver/cli/main.py",
+      "from": 53262,
+      "to": 57959,
+      "reason": "dd init trims the starter relations/streams to a --types subset so the scaffolded game passes dd check, and dd doctor detects the machine's GPU and judges fit against the card actually present (issues #1776, #1849)",
+      "issue": "#1849"
+  }
+  ,
+  {
+      "baseline": "design/file-cap-baseline.json",
+      "path": "depthdriver/config/host.py",
+      "from": 12180,
+      "to": 12431,
+      "reason": "the host gpu defaults drop the invented vram_gb = 16 (issues #1776, #1849)",
+      "issue": "#1849"
+  }
 ]
