@@ -811,4 +811,22 @@
       "reason": "the checkout probes answer only for DepthDriver's own checkout (an installed copy inside an unrelated repo no longer lends that repo's HEAD as this code's stamp), and the watch lock records the holder's process start token beside its pid, judges liveness on both, and takes a stale lock over atomically (issues #1868 and #1875)",
       "issue": "#1868"
   }
+  ,
+  {
+      "baseline": "design/file-cap-baseline.json",
+      "path": "depthdriver/smoke/watch.py",
+      "from": 75540,
+      "to": 90009,
+      "reason": "the could-not-run and timeout set-asides: consecutive outcomes counted per case toward the blocked bound, the unrunnable and timeout set-aside state and seams on the Watcher, the sweep-setup signature line, and the two new lock records (issues #1981 and #1982)",
+      "issue": "#1981"
+  }
+  ,
+  {
+      "baseline": "design/file-cap-baseline.json",
+      "path": "depthdriver/studio/smoke.py",
+      "from": 33684,
+      "to": 35527,
+      "reason": "the Smoke page's owed_next applies the watch's unrunnable and timeout set-aside exclusions from the same lock record as the fail and blocked ones, so the page's list stays the watch's list (issues #1981 and #1982)",
+      "issue": "#1981"
+  }
 ]
