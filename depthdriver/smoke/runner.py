@@ -447,6 +447,10 @@ def _run_workflow_case(case, game, client, fixture_paths: dict, out_root: Path,
     if case.judge == "anim":
         return done(verdicts.judge_anim(out, frames=int(spec.get("frames") or 4),
                                         expect_size=spec["size"]), [out])
+    if case.judge == "frames":
+        return done(verdicts.judge_frames(fixture_paths["guide"], out,
+                                          frames=int(spec.get("frames") or 4),
+                                          expect_size=spec["size"]), [out])
     if case.judge == "mesh":
         # A workflow mesh/refine case is judged on the one-body result
         # too — nothing else judges these routes' output. (The action

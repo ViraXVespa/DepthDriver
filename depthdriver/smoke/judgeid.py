@@ -333,6 +333,7 @@ def _verdict_fns() -> dict:
             "guide": verdicts.judge_guide,
             "denoise": verdicts.judge_denoise, "inpaint": verdicts.judge_inpaint,
             "wangmask": verdicts.judge_wangmask, "anim": verdicts.judge_anim,
+            "frames": verdicts.judge_frames,
             "mesh": verdicts.judge_mesh, "mask": verdicts.judge_mask,
             "audio": verdicts.judge_audio, "review": verdicts.judge_review,
             "check": verdicts.judge_check, "correct": verdicts.judge_correct,
@@ -436,6 +437,13 @@ _CERTIFIES = {
              "every frame still holds the figure",
              "the figure's accent colour survives across the frames",
              "the step between frames sits inside the declared band"],
+    "frames": ["the strip exists and decodes",
+               "it is not blank", "it is not one flat colour", COLOUR_AXIS,
+               "it slices into the frames the case asked for, and every "
+               "frame holds a figure",
+               "every frame's figure keeps the guide it was conditioned "
+               "on — its silhouette overlap, box agreement and centre sit "
+               "inside the guide checker's gates, frame by frame"],
     "mesh": ["the mesh file exists and parses",
              "its size matches the dimensions the case declared",
              "its faces are clean — no non-manifold edges, no degenerate "

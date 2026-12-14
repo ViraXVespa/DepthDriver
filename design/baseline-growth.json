@@ -703,4 +703,38 @@
       "reason": "the roadmap cure refresh renders the five milestone assignments for the issues filed since the cure (four to M15, one to M12) and the triage dashboard item's pulled-forward state",
       "issue": "#1310"
   }
+  ,
+  {
+      "baseline": "design/file-cap-baseline.json",
+      "path": "depthdriver/smoke/verdicts.py",
+      "from": 123864,
+      "to": 126749,
+      "reason": "the frames judge (judge_frames) and its FRAMES_NOT_PROVEN declaration land (issue #1767's held line)",
+      "issue": "#1767"
+  },
+  {
+      "baseline": "design/file-cap-baseline.json",
+      "path": "depthdriver/smoke/judgeid.py",
+      "from": 34002,
+      "to": 34503,
+      "reason": "the frames judge kind is registered with its certifies declaration (issue #1767's held line)",
+      "issue": "#1767"
+  },
+  {
+      "baseline": "design/file-cap-baseline.json",
+      "path": "depthdriver/smoke/review.py",
+      "from": 84834,
+      "to": 85376,
+      "reason": "the frames judge joins the reviewable judges, keeping the frames case in the review's reach (issue #1767's held line)",
+      "issue": "#1767"
+  }
+  ,
+  {
+      "baseline": "design/file-cap-baseline.json",
+      "path": "depthdriver/smoke/runner.py",
+      "from": 82336,
+      "to": 82593,
+      "reason": "the runner's workflow-case dispatch gains the frames branch beside the anim branch: a frames case is judged by judge_frames against its guide (issue #1767's held line, landed once its gate cleared)",
+      "issue": "#1767"
+  }
 ]
