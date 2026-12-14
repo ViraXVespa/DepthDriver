@@ -39,6 +39,10 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 MIN_PYTHON = (3, 11)
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import venv_paths  # noqa: E402
+
 
 @dataclass
 class Item:
@@ -120,12 +124,17 @@ def find_venv(repo: Path, main_root: Path | None) -> tuple[Path | None, list[Pat
 
 
 def check_venv(repo: Path, main_root: Path | None, runner) -> tuple[Item, Path | None]:
+    # The remedy names this platform's venv python (issue #1851): the
+    # check already detects both layouts, and a fix line that does not
+    # run on the reader's platform is a second failure stacked on the
+    # first.
+    venv_python = venv_paths.venv_bin(Path(".venv"), "python")
     venv, places = find_venv(repo, main_root)
     if venv is None:
         looked = " or ".join(str(p) for p in places)
         return Item("Repo venv", "fail", f"no venv found (looked for {looked})",
                     fix="create it in the shared checkout: python -m venv .venv, then "
-                        ".venv/bin/python -m pip install -e \".[e2e]\" "
+                        f"{venv_python} -m pip install -e \".[e2e]\" "
                         "(CONTRIBUTING's Dev setup)"), None
     python = _venv_python(venv)
     rc, out = runner([str(python), "-c",
@@ -133,7 +142,7 @@ def check_venv(repo: Path, main_root: Path | None, runner) -> tuple[Item, Path |
     if rc != 0:
         return Item("Repo venv", "fail", f"the venv Python at {python} does not run",
                     fix="recreate the venv: python -m venv .venv, then "
-                        ".venv/bin/python -m pip install -e \".[e2e]\""), venv
+                        f"{venv_python} -m pip install -e \".[e2e]\""), venv
     version = out.strip().splitlines()[-1] if out.strip() else "?"
     try:
         parsed = tuple(int(p) for p in version.split(".")[:2])
@@ -144,7 +153,7 @@ def check_venv(repo: Path, main_root: Path | None, runner) -> tuple[Item, Path |
                     f"the venv Python is {version}; DepthDriver needs "
                     f"{MIN_PYTHON[0]}.{MIN_PYTHON[1]} or newer",
                     fix="recreate the venv with a newer Python: python -m venv .venv, "
-                        "then .venv/bin/python -m pip install -e \".[e2e]\""), venv
+                        f"then {venv_python} -m pip install -e \".[e2e]\""), venv
     where = "this checkout's own venv" if venv.parent == repo else "the shared checkout's venv"
     return Item("Repo venv", "ok", f"Python {version} at {python} ({where})"), venv
 
