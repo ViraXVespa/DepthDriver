@@ -25,7 +25,15 @@
   },
   {
     "path": "depthdriver/cli/main.py",
-    "bytes": 51536
+    "bytes": 53262,
+    "raises": [
+      {
+        "from": 51536,
+        "to": 53262,
+        "reason": "cmd_init learns TOML-safe name quoting with a parse-back check, and cmd_run learns to refuse unknown types and steps before building a plan (issues #1869, #1871)",
+        "issue": "#1869"
+      }
+    ]
   },
   {
     "path": "depthdriver/clip/cli.py",
