@@ -9063,6 +9063,24 @@ class RunnerFakeTests(TempDirCase):
         second = self._run("action:tile")
         self.assertEqual(second["results"][0]["verdict"], "pass", second)
 
+    def test_scratch_game_is_a_godot_project(self):
+        """Issue #1987: the starter template ships no project.godot (it is
+        DepthDriver's side of a game, copied by `dd init` into a Godot
+        project that has its own), so the harness writes the minimal
+        project into its scratch copy — a case whose driver runs the game
+        (preview-run) otherwise refuses at the driver's first gate on
+        every run. The shipped template itself stays project-less."""
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            game = runner_mod.scratch_game(base)
+            self.assertEqual(game.problems, [])
+            project = base / "game" / "project.godot"
+            self.assertTrue(project.is_file())
+            self.assertIn("config_version=5", project.read_text(encoding="utf-8"))
+            template_project = (Path(runner_mod.PKG_DIR) / "templates" / "game"
+                                 / "project.godot")
+            self.assertFalse(template_project.is_file())
+
     def test_scratch_game_held_by_another_process_is_plain_words(self):
         """Issue #619: a second DepthDriver process (the resident watcher
         mid-pass) holds the scratch game's store, so the delete cannot
