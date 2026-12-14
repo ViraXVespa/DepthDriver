@@ -72,6 +72,19 @@ NOT RUN, and every check the gate does not run is named with its
 reason. The gate is part of DONE-before-open in every claim and
 build brief, the way a Critic pass is part of DONE for media.
 
+The two GameRight-grammar checks — prove and the changelog
+check — are consumed through the harness's own done-before-open
+command, `gameright status landing-check`, over this tree's
+declaration at `design/landing.yaml` (issue #2013): the
+declaration names each check's command and the fix its miss
+prints, and the gate renders landing-check's per-entry verdicts
+in its own PASS / MISS / NOT RUN surface. The rest of the set
+stays as direct steps in the gate, by shape: the claim check
+names the branch's own issue, demo freshness is a probe on the
+gate's own interpreter, and the scoped guards are computed from
+the change's own files — none is a static command a declaration
+can name, and the gate says so where each runs.
+
 The gate is not a substitute verdict — CI still judges the PR, and
 the unit suite is deliberately excluded: genuine test failures are
 signal, not discipline, and a test-red PR is a normal working
