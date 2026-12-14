@@ -736,6 +736,47 @@
       "to": 82593,
       "reason": "the runner's workflow-case dispatch gains the frames branch beside the anim branch: a frames case is judged by judge_frames against its guide (issue #1767's held line, landed once its gate cleared)",
       "issue": "#1767"
+  },
+  {
+      "baseline": "design/file-cap-baseline.json",
+      "path": "depthdriver/smoke/watch.py",
+      "from": 57011,
+      "to": 67925,
+      "reason": "the watch sets blocked cases aside instead of starving behind them: a setup block sets its case aside at once, a busy queue after a bounded run of blocks, and the set-asides are noted through the lock seams (issue #1979)",
+      "issue": "#1979"
+  },
+  {
+      "baseline": "design/file-cap-baseline.json",
+      "path": "depthdriver/studio/smoke.py",
+      "from": 31055,
+      "to": 33110,
+      "reason": "the smoke payload counts the live watch's setup-blocked set-asides in the headline counts and leaves blocked set-asides out of owed_next (issue #1979)",
+      "issue": "#1979"
+  },
+  {
+      "baseline": "design/file-cap-baseline.json",
+      "path": "depthdriver/smoke/cli.py",
+      "from": 18278,
+      "to": 18364,
+      "reason": "the watch command wires the lock's blocked set-aside note into the watcher (issue #1979)",
+      "issue": "#1979"
+  },
+  {
+      "baseline": "design/docs-baseline.json",
+      "path": "docs/SMOKE.md",
+      "from": 52324,
+      "to": 53383,
+      "reason": "the smoke doc names the blocked verdict's set-aside: a setup block sets its case aside at once, a busy queue after a bounded run of blocks, and the setup_blocked count in the studio payload (issue #1979)",
+      "issue": "#1979"
+  }
+  ,
+  {
+      "baseline": "design/file-cap-baseline.json",
+      "path": "depthdriver/drivers/keyset.py",
+      "from": 69133,
+      "to": 71172,
+      "reason": "the #1879 pose-name validation: _validate_pose_names, its docstring, and the generate_keyset docstring paragraph \u2014 names validated up front before generation",
+      "issue": "#1879"
   }
   ,
   {
