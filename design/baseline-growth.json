@@ -1100,5 +1100,53 @@
     "to": 12380,
     "reason": "core/pictures.py takes its row on the map (#1951)",
     "issue": "#1951"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/core/store.py",
+    "from": 46004,
+    "to": 46812,
+    "reason": "the store folds legacy picture registries into the one registry as a record loads and saves (#1951)",
+    "issue": "#1951"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/studio/sim.py",
+    "from": 46302,
+    "to": 46348,
+    "reason": "the practice backend registers its seed picture in the one registry (#1951)",
+    "issue": "#1951"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/glyphs.py",
+    "from": 25580,
+    "to": 25639,
+    "reason": "a glyph pack's adopted subject registers its picture in the one registry (#1951)",
+    "issue": "#1951"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/smoke/runner.py",
+    "from": 85086,
+    "to": 85088,
+    "reason": "the dataset case's approved and rejected pictures are registered in the one registry (#1951)",
+    "issue": "#1951"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/godot/trial.py",
+    "from": 17777,
+    "to": 17797,
+    "reason": "the trial's approved picture is registered in the one registry (#1951)",
+    "issue": "#1951"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "tools/build_pages_demo.py",
+    "from": 16917,
+    "to": 17889,
+    "reason": "the demo build pins the seed pictures' minted registry ids so the snapshot rebuilds byte for byte (#1951)",
+    "issue": "#1951"
   }
 ]
