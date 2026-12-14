@@ -200,6 +200,39 @@ def person_fail(row: dict) -> dict | None:
     return None
 
 
+def person_flag(row: dict) -> dict | None:
+    """The person's flag standing on a case (issue #1691) — the note
+    itself, or None. A flag a person left — "this needs a look" —
+    is her word that the case has had her look and is waiting on
+    someone else's: the disposition the burn-down owes it. Until
+    that disposition lands, the case is parked out of the active
+    review queue in the Flagged pool, so the queue stops presenting
+    it back to the person who flagged it, asking for a look she
+    already gave. The park is the flag itself — no record beside
+    it: it stands while the flag stands and lifts the moment the
+    flag is dispositioned (resolved), un-flagged, or removed.
+
+    A person-flag is an outstanding flagged note (the notes
+    layer's is_outstanding: flagged, never resolved) whose author
+    is a person: not the VL review's flag and not the mesh
+    corroboration's — the machines' flags are the review
+    follow-up's own work list and keep queueing as they always
+    have — and not an unattributed flag, which names nobody whose
+    look the queue would be repeating. Unlike a person's verdict
+    (person_fail), a flag is not about one run: flags are keyed to
+    the case and ride forward over its runs (issue #646), so the
+    park does not read the note's run snapshot — it stands on
+    every run the case makes until the flag is dispositioned."""
+    for note in row.get("notes") or []:
+        if not notes_mod.is_outstanding(note):
+            continue
+        by = note.get("by")
+        if not by or by in (review_mod.AUTHOR, review_mod.CORROBORATION_AUTHOR):
+            continue
+        return note
+    return None
+
+
 def case_state(case, doc: dict) -> str:
     if case.skip:
         return "skipped"
@@ -288,7 +321,10 @@ def coverage(doc: dict | None = None, notes_doc: dict | None = None,
     `proof_failed` — the coverage layer's own boundary (see
     proof_failed()): the row's failure is machine-proven and needs no
     eyes; and `person_fail` — the person's note standing as the fail
-    verdict on a passed case (see person_fail()), when one stands.
+    verdict on a passed case (see person_fail()), when one stands;
+    and `person_flag` — the person's flag standing on the case (see
+    person_flag()), when one stands: the flag that parks the case
+    out of the active review queue until it is dispositioned.
     Each row also carries `review_state` — the review standing
     of its current run in the accounting vocabulary (issue #811) —
     and the report carries the `reviews` counts those standings sum
@@ -445,6 +481,7 @@ def coverage(doc: dict | None = None, notes_doc: dict | None = None,
                         if row.get("case") else None)
         row["proof_failed"] = proof_failed(row)
         row["person_fail"] = person_fail(row)
+        row["person_flag"] = person_flag(row)
     # The outstanding flagged total splits by who flagged: a person's
     # flags and the VL review follow-up's are triaged the same way, but
     # they are not the same signal, and the counts say so. A resolved VL
@@ -478,6 +515,13 @@ def coverage(doc: dict | None = None, notes_doc: dict | None = None,
             # person_fail on the row, like their notes, but never move
             # this figure.
             "person_failed": sum(1 for r in workflows + actions if r["person_fail"]),
+            # The headline person-flag count, over the same
+            # population: how many cases stand parked out of the
+            # active review queue on a person's unresolved flag
+            # (issue #1691). Territory, op and command rows carry
+            # their own person_flag on the row, like their notes,
+            # but never move this figure.
+            "person_flagged": sum(1 for r in workflows + actions if r["person_flag"]),
             "cases": {c.id: case_state(c, doc) for c in all_cases},
             "thin_judges": thin_judges(all_cases)}
 
