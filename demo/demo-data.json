@@ -15267,6 +15267,7 @@
         "label": "Make the animation",
         "notes": [],
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the picture exists and decodes",
@@ -15304,6 +15305,7 @@
         "label": "Build the 3D body",
         "notes": [],
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the mesh file exists and parses",
@@ -15339,6 +15341,7 @@
         "label": "Correct",
         "notes": [],
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the missed check's fix reached the workflow's prompt and negative"
@@ -15368,6 +15371,7 @@
         "label": "Cut into a 2D rig",
         "notes": [],
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the picture exists and decodes",
@@ -15406,6 +15410,7 @@
         "label": "Change something",
         "notes": [],
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the mesh file exists and parses",
@@ -15441,6 +15446,7 @@
         "label": "Send to the game",
         "notes": [],
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the send wrote the subject's document in the export shape",
@@ -15471,6 +15477,7 @@
         "label": "Make flat frames",
         "notes": [],
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the sheet exists and decodes",
@@ -15511,6 +15518,7 @@
         "label": "Center and trim a picture",
         "notes": [],
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the picture sits centred on the canvas at canvas size",
@@ -15541,6 +15549,7 @@
         "label": "Make pictures",
         "notes": [],
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the picture exists and decodes",
@@ -15579,6 +15588,7 @@
         "label": "Redraw over a guide render",
         "notes": [],
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the redraw exists and decodes",
@@ -15618,6 +15628,7 @@
         "label": "Prepare a video seed",
         "notes": [],
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the picture exists and decodes",
@@ -15656,6 +15667,7 @@
         "label": "Make the inventory icon",
         "notes": [],
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the picture exists and decodes",
@@ -15694,6 +15706,7 @@
         "label": "Bring in outside art",
         "notes": [],
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the picture exists and decodes",
@@ -15733,6 +15746,7 @@
         "label": "Make reference frames",
         "notes": [],
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the picture exists and decodes",
@@ -15770,6 +15784,7 @@
         "label": "Clean lone pixels",
         "notes": [],
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the planted strays were repainted and none is left in the output",
@@ -15801,6 +15816,7 @@
         "label": "Downscale by majority vote",
         "notes": [],
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the result keeps the source's size",
@@ -15831,6 +15847,7 @@
         "label": "Make material maps",
         "notes": [],
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the set is complete \u2014 height, roughness, emissive and the lit preview",
@@ -15863,6 +15880,7 @@
         "label": "Check the 3D model",
         "notes": [],
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the check's numbers are recorded \u2014 vertices, largest piece's share, piece count",
@@ -15893,6 +15911,7 @@
         "label": "Make a normal map",
         "notes": [],
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the flat areas' interiors carry the flat normal",
@@ -15924,6 +15943,7 @@
         "label": "Add a derived outline",
         "notes": [],
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the ring was drawn in the derived outline colour",
@@ -15954,6 +15974,7 @@
         "label": "Make the worn pictures",
         "notes": [],
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the picture exists and decodes",
@@ -15992,6 +16013,7 @@
         "label": "Snap to a palette",
         "notes": [],
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "every colour in the output is one of the palette's"
@@ -16021,6 +16043,7 @@
         "label": "Turn into pixel art",
         "notes": [],
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the result exists and decodes",
@@ -16055,6 +16078,7 @@
         "label": "Preview in the game",
         "notes": [],
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the preview sheet exists and decodes",
@@ -16093,6 +16117,7 @@
         "label": "Preview run in the game",
         "notes": [],
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the picture exists and decodes",
@@ -16131,6 +16156,7 @@
         "label": "Measure proportions",
         "notes": [],
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the picture's measured proportions are the ones the check reported",
@@ -16161,6 +16187,7 @@
         "label": "Read the reference picture",
         "notes": [],
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "a description came back and was stored on the subject's record"
@@ -16190,6 +16217,7 @@
         "label": "Check a picture",
         "notes": [],
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the review's verdict is the pass its ok claims, with no failed check standing against it"
@@ -16219,6 +16247,7 @@
         "label": "Rig the 3D body",
         "notes": [],
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the report answers the probe \u2014 its status agrees with its own rigger facts",
@@ -16249,6 +16278,7 @@
         "label": "Shade steps",
         "notes": [],
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "each colour stepped to another colour already in the picture \u2014 none invented"
@@ -16278,6 +16308,7 @@
         "label": "Pack the frames for the game",
         "notes": [],
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the sheet exists and decodes",
@@ -16319,6 +16350,7 @@
         "label": "Make the four body pictures",
         "notes": [],
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the mesh file exists and parses",
@@ -16354,6 +16386,7 @@
         "label": "Make a sound",
         "notes": [],
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the sound exists and decodes",
@@ -16388,6 +16421,7 @@
         "label": "Make a seamless tile",
         "notes": [],
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the tile exists and decodes",
@@ -16429,6 +16463,7 @@
         "label": "Auto-tune a picture",
         "notes": [],
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the tune loop's report ends in the pass its ok claims, with its turns on record"
@@ -16458,6 +16493,7 @@
         "label": "Make the turnaround sheet",
         "notes": [],
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the picture exists and decodes",
@@ -16496,6 +16532,7 @@
         "label": "Recover the real pixel grid",
         "notes": [],
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the fake's grid was found",
@@ -16526,6 +16563,7 @@
         "label": "Make a variant",
         "notes": [],
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the card exists and decodes",
@@ -16567,6 +16605,7 @@
         "label": "Make Wang tileset",
         "notes": [],
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the picture exists and decodes",
@@ -17132,6 +17171,7 @@
         "notes": [],
         "op": "layout-rules",
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the layout answers the transformation the case declared, cell for cell"
@@ -17163,6 +17203,7 @@
         "notes": [],
         "op": "layout-rules",
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the layout answers the transformation the case declared, cell for cell"
@@ -17194,6 +17235,7 @@
         "notes": [],
         "op": "layout-rules",
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the layout answers the transformation the case declared, cell for cell"
@@ -17225,6 +17267,7 @@
         "notes": [],
         "op": "layout-rules",
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the layout answers the transformation the case declared, cell for cell"
@@ -17256,6 +17299,7 @@
         "notes": [],
         "op": "layout-rules",
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the layout answers the transformation the case declared, cell for cell"
@@ -17287,6 +17331,7 @@
         "notes": [],
         "op": "layout-rules",
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the layout answers the transformation the case declared, cell for cell"
@@ -17318,6 +17363,7 @@
         "notes": [],
         "op": "marching-squares",
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the layout answers the transformation the case declared, cell for cell"
@@ -17349,6 +17395,7 @@
         "notes": [],
         "op": "colour-lock",
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the op's outcome answers the case's planted material \u2014 the returned pictures pixel for pixel, the returned facts fact for fact"
@@ -17378,6 +17425,7 @@
         "notes": [],
         "op": "crop",
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the op's outcome answers the case's planted material \u2014 the returned pictures pixel for pixel, the returned facts fact for fact"
@@ -17407,6 +17455,7 @@
         "notes": [],
         "op": "diff",
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the op's outcome answers the case's planted material \u2014 the returned pictures pixel for pixel, the returned facts fact for fact"
@@ -17436,6 +17485,7 @@
         "notes": [],
         "op": "flip",
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the op's outcome answers the case's planted material \u2014 the returned pictures pixel for pixel, the returned facts fact for fact"
@@ -17465,6 +17515,7 @@
         "notes": [],
         "op": "group",
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the op's outcome answers the case's planted material \u2014 the returned pictures pixel for pixel, the returned facts fact for fact"
@@ -17494,6 +17545,7 @@
         "notes": [],
         "op": "info",
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the op's outcome answers the case's planted material \u2014 the returned pictures pixel for pixel, the returned facts fact for fact"
@@ -17523,6 +17575,7 @@
         "notes": [],
         "op": "key",
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the op's outcome answers the case's planted material \u2014 the returned pictures pixel for pixel, the returned facts fact for fact"
@@ -17552,6 +17605,7 @@
         "notes": [],
         "op": "montage",
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the op's outcome answers the case's planted material \u2014 the returned pictures pixel for pixel, the returned facts fact for fact"
@@ -17581,6 +17635,7 @@
         "notes": [],
         "op": "ocr",
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the op's outcome answers the case's planted material \u2014 the returned pictures pixel for pixel, the returned facts fact for fact"
@@ -17610,6 +17665,7 @@
         "notes": [],
         "op": "pad",
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the op's outcome answers the case's planted material \u2014 the returned pictures pixel for pixel, the returned facts fact for fact"
@@ -17639,6 +17695,7 @@
         "notes": [],
         "op": "palette",
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the op's outcome answers the case's planted material \u2014 the returned pictures pixel for pixel, the returned facts fact for fact"
@@ -17668,6 +17725,7 @@
         "notes": [],
         "op": "plate",
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the op's outcome answers the case's planted material \u2014 the returned pictures pixel for pixel, the returned facts fact for fact"
@@ -17697,6 +17755,7 @@
         "notes": [],
         "op": "rim",
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the op's outcome answers the case's planted material \u2014 the returned pictures pixel for pixel, the returned facts fact for fact"
@@ -17726,6 +17785,7 @@
         "notes": [],
         "op": "sharpness",
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the op's outcome answers the case's planted material \u2014 the returned pictures pixel for pixel, the returned facts fact for fact"
@@ -17755,6 +17815,7 @@
         "notes": [],
         "op": "snap-seq",
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the op's outcome answers the case's planted material \u2014 the returned pictures pixel for pixel, the returned facts fact for fact"
@@ -17784,6 +17845,7 @@
         "notes": [],
         "op": "split",
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the op's outcome answers the case's planted material \u2014 the returned pictures pixel for pixel, the returned facts fact for fact"
@@ -17813,6 +17875,7 @@
         "notes": [],
         "op": "wfc-sample",
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the op's outcome answers the case's planted material \u2014 the returned pictures pixel for pixel, the returned facts fact for fact"
@@ -17842,6 +17905,7 @@
         "notes": [],
         "op": "anim-qa",
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the op's outcome answers the case's planted material \u2014 the returned pictures pixel for pixel, the returned facts fact for fact"
@@ -17871,6 +17935,7 @@
         "notes": [],
         "op": "guide-check",
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the op's outcome answers the case's planted material \u2014 the returned pictures pixel for pixel, the returned facts fact for fact"
@@ -18399,6 +18464,7 @@
         "label": "Make pictures (studio action, customization / piece)",
         "notes": [],
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the picture exists and decodes",
@@ -18440,6 +18506,7 @@
         "label": "Rig the 3D body (studio action, character / animation)",
         "notes": [],
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the report answers the probe \u2014 its status agrees with its own rigger facts",
@@ -18473,6 +18540,7 @@
         "label": "Build the 3D body (studio action, npc / body)",
         "notes": [],
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the mesh file exists and parses",
@@ -18511,6 +18579,7 @@
         "label": "Build the 3D body (studio action, enemy / model)",
         "notes": [],
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the mesh file exists and parses",
@@ -18549,6 +18618,7 @@
         "label": "Build the 3D body (studio action, sub-boss / model)",
         "notes": [],
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the mesh file exists and parses",
@@ -18587,6 +18657,7 @@
         "label": "Build the 3D body (studio action, boss / model)",
         "notes": [],
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the mesh file exists and parses",
@@ -18625,6 +18696,7 @@
         "label": "Make the four body pictures (studio action, npc / body)",
         "notes": [],
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the mesh file exists and parses",
@@ -18663,6 +18735,7 @@
         "label": "Make the four body pictures (studio action, enemy / model)",
         "notes": [],
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the mesh file exists and parses",
@@ -18701,6 +18774,7 @@
         "label": "Make the four body pictures (studio action, sub-boss / model)",
         "notes": [],
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the mesh file exists and parses",
@@ -18739,6 +18813,7 @@
         "label": "Make the four body pictures (studio action, boss / model)",
         "notes": [],
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the mesh file exists and parses",
@@ -18777,6 +18852,7 @@
         "label": "Make pictures (studio action, building / views)",
         "notes": [],
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the picture exists and decodes",
@@ -18818,6 +18894,7 @@
         "label": "Make pictures (studio action, story-scene / panels)",
         "notes": [],
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the picture exists and decodes",
@@ -18859,6 +18936,7 @@
         "label": "Make pictures (studio action, decoration / art)",
         "notes": [],
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the picture exists and decodes",
@@ -18900,6 +18978,7 @@
         "label": "Make pictures (studio action, projectile / art)",
         "notes": [],
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the picture exists and decodes",
@@ -18941,6 +19020,7 @@
         "label": "Make pictures (studio action, resource / art)",
         "notes": [],
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the picture exists and decodes",
@@ -18982,6 +19062,7 @@
         "label": "Make pictures (studio action, ui / art)",
         "notes": [],
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the picture exists and decodes",
@@ -19023,6 +19104,7 @@
         "label": "Make pictures (studio action, biome / art)",
         "notes": [],
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the picture exists and decodes",
@@ -19064,6 +19146,7 @@
         "label": "Build the 3D body (studio action, character / model)",
         "notes": [],
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the mesh file exists and parses",
@@ -19102,6 +19185,7 @@
         "label": "Change something (studio action, character / model)",
         "notes": [],
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the mesh file exists and parses",
@@ -19152,6 +19236,7 @@
         "label": "Picture from a description (Qwen Image)",
         "notes": [],
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the picture exists and decodes",
@@ -19199,6 +19284,7 @@
         "label": "Change a picture (Qwen Image)",
         "notes": [],
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the card exists and decodes",
@@ -19247,6 +19333,7 @@
         "label": "Picture from a description (Qwen Image, full size)",
         "notes": [],
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the picture exists and decodes",
@@ -19294,6 +19381,7 @@
         "label": "Change a picture (Qwen Image, full size)",
         "notes": [],
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the card exists and decodes",
@@ -19346,6 +19434,7 @@
         "label": "Picture from a description (Flux 2 Klein)",
         "notes": [],
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the redraw exists and decodes",
@@ -19394,6 +19483,7 @@
         "label": "Change a picture (Flux 2 Klein)",
         "notes": [],
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the card exists and decodes",
@@ -19442,6 +19532,7 @@
         "label": "Picture from a description (Flux 3 Klein)",
         "notes": [],
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the picture exists and decodes",
@@ -19492,6 +19583,7 @@
         "label": "Change a picture (Flux 3 Klein)",
         "notes": [],
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the card exists and decodes",
@@ -19542,6 +19634,7 @@
         "label": "Picture from a description (Z-Image Turbo)",
         "notes": [],
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the redraw exists and decodes",
@@ -19590,6 +19683,7 @@
         "label": "Change a picture (Z-Image Turbo)",
         "notes": [],
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the card exists and decodes",
@@ -19642,6 +19736,7 @@
         "label": "Picture from a description (Krea 2 Turbo)",
         "notes": [],
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the redraw exists and decodes",
@@ -19690,6 +19785,7 @@
         "label": "Change a picture (Krea 2 Turbo)",
         "notes": [],
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the picture exists and decodes",
@@ -19740,6 +19836,7 @@
         "label": "Picture from a description (Stable Diffusion XL)",
         "notes": [],
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the picture exists and decodes",
@@ -19789,6 +19886,7 @@
         "label": "Change a picture (Stable Diffusion XL)",
         "notes": [],
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the card exists and decodes",
@@ -19839,6 +19937,7 @@
         "label": "Picture from a description (Stable Diffusion XL Turbo)",
         "notes": [],
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the picture exists and decodes",
@@ -19887,6 +19986,7 @@
         "label": "Picture from a description (Stable Diffusion 1.5)",
         "notes": [],
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the picture exists and decodes",
@@ -19936,6 +20036,7 @@
         "label": "Change a picture (Stable Diffusion 1.5)",
         "notes": [],
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the card exists and decodes",
@@ -19984,6 +20085,7 @@
         "label": "Picture from a description (Stable Diffusion 3.5)",
         "notes": [],
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the picture exists and decodes",
@@ -20031,6 +20133,7 @@
         "label": "Change a picture (Stable Diffusion 3.5)",
         "notes": [],
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the card exists and decodes",
@@ -20081,6 +20184,7 @@
         "label": "Fix proportions with a masked change",
         "notes": [],
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the repaint exists and decodes",
@@ -20132,6 +20236,7 @@
         "label": "Check a picture (Qwen3-VL)",
         "notes": [],
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the review answered the checklist it was asked",
@@ -20177,6 +20282,7 @@
         "label": "3D model from a front picture (Hunyuan3D 2.1)",
         "notes": [],
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the mesh file exists and parses",
@@ -20224,6 +20330,7 @@
         "label": "3D model from four pictures (Hunyuan3D 2.0)",
         "notes": [],
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the mesh file exists and parses",
@@ -20271,6 +20378,7 @@
         "label": "Faster 3D model from four pictures (Hunyuan3D 2.0 turbo)",
         "notes": [],
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the mesh file exists and parses",
@@ -20318,6 +20426,7 @@
         "label": "3D model from four pictures (Pixal3D)",
         "notes": [],
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the mesh file exists and parses",
@@ -20362,6 +20471,7 @@
         "label": "Refine a 3D model from a picture (Hi3D)",
         "notes": [],
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the mesh file exists and parses",
@@ -20406,6 +20516,7 @@
         "label": "Refine a 3D model from a picture (Direct3D-V3)",
         "notes": [],
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the mesh file exists and parses",
@@ -20450,6 +20561,7 @@
         "label": "Clean noise and grain from a picture (SCUNet)",
         "notes": [],
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the cleaned picture exists and decodes",
@@ -20496,6 +20608,7 @@
         "label": "Seamless tile",
         "notes": [],
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the tile exists and decodes",
@@ -20547,6 +20660,7 @@
         "label": "One Wang tile from two seamless materials and a mask",
         "notes": [],
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the blend exists and decodes",
@@ -20596,6 +20710,7 @@
         "label": "Frames for a flat effect or object",
         "notes": [],
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the strip exists and decodes",
@@ -20637,6 +20752,7 @@
         "label": "Redraw a frame over its guide render",
         "notes": [],
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the redraw exists and decodes",
@@ -20685,6 +20801,7 @@
         "label": "Redraw a frame starting from its guide render",
         "notes": [],
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the redraw exists and decodes",
@@ -20734,6 +20851,7 @@
         "label": "Short video from a picture (Wan 2.2 5B)",
         "notes": [],
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the clip exists"
@@ -20773,6 +20891,7 @@
         "label": "Sound effect (Stable Audio)",
         "notes": [],
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the sound exists and decodes",
@@ -20814,6 +20933,7 @@
         "label": "Music and ambience (ACE-Step 1.5 Turbo)",
         "notes": [],
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the sound exists and decodes",
@@ -20857,6 +20977,7 @@
         "label": "Find a named part (SAM 3)",
         "notes": [],
         "person_fail": null,
+        "person_flag": null,
         "proof": {
           "machine": [
             "the mask exists and decodes",
