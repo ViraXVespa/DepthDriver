@@ -16723,6 +16723,7 @@
     },
     "counts": {
       "never": 75,
+      "setup_blocked": 0,
       "skipped": 1
     },
     "covered": 0,
