@@ -31,14 +31,14 @@ own derivation — its area row, its derived state, and the desk that
 holds it — with gates and markers as the derivation reports them.
 Issues and labels are the source of truth; this page is a window onto
 them, regenerated on the board's cadence and never edited by hand.</p>
-<p id="generated-at">Generated 2026-12-13 23:21 UTC by
+<p id="generated-at">Generated 2026-12-14 00:05 UTC by
 tools/build_triage_page.py from <code>gameright doc roadmap list
---triage</code> (gameright-doc 0.2.5, gameright-core 0.2.5; installed from GameRight main @6a8383f0fc799c0d21f40f3ed1d7f641ab78f499 (the triage surface is not in a published release yet — see this workflow&#x27;s header)).</p>
-<div class="provenance">state derived live from GitHub issues: 4 item(s) differ from the source&#x27;s stored status (closing-step-3-second-clear, usage-doc-structure-decision, vl-mesh-model-evaluation, triage-dashboard); 6 item(s) carry disputed label families (session-6-walk, session-6-smoke-case-faces, session-6-verify-rescoped, session-6-subject-lobby, session-6-migration-sequence, session-6-placeholder-routes) — `issues` names the disagreements</div>
+--triage</code> (gameright-doc 0.3.0, gameright-core 0.3.0; installed from GameRight main @dd60af8f01f2d408dd23b0e88e37437ba8b730aa (the triage surface is not in a published release yet — see this workflow&#x27;s header)).</p>
+<div class="provenance">state derived live from GitHub issues: 2 item(s) differ from the source&#x27;s stored status (closing-step-3-second-clear, vl-mesh-model-evaluation); 6 item(s) carry disputed label families (session-6-walk, session-6-smoke-case-faces, session-6-verify-rescoped, session-6-subject-lobby, session-6-migration-sequence, session-6-placeholder-routes) — `issues` names the disagreements</div>
 <nav><a href="#by-row">by row</a> <a href="#by-state">by state</a> <a href="#by-desk">by desk</a></nav>
 <section id="by-row">
 <h2>By row</h2>
-<p class="counts">127 items, 89 done</p>
+<p class="counts">133 items, 93 done</p>
 <div class="group">
 <h3>cli <span class="n">(3)</span> <span class="extra">door: scenarios (join)</span></h3>
 <ul>
@@ -65,12 +65,13 @@ tools/build_triage_page.py from <code>gameright doc roadmap list
 </ul>
 </div>
 <div class="group">
-<h3>drivers <span class="n">(4)</span> <span class="extra">door: cutout-rig, guide-redraw (join) — GPU-serial (a member carries needs:gpu)</span></h3>
+<h3>drivers <span class="n">(5)</span> <span class="extra">door: cutout-rig, guide-redraw (join) — GPU-serial (a member carries needs:gpu)</span></h3>
 <ul>
 <li><span class="id">fault-keyframes-identical-pick</span> — Smoke: keyframes case&#x27;s third &#x27;most different frame&#x27; pick is byte-identical to the whole source sheet (done) — <a href="https://github.com/ViraXVespa/DepthDriver/issues/465">#465</a> — measured — door: cutout-rig, guide-redraw (join)</li>
 <li><span class="id">animate-lit-clay-legibility</span> — Animate in practice: lit-clay legibility on production characters (gated) — <a href="https://github.com/ViraXVespa/DepthDriver/issues/551">#551</a> — gate: gpu — predicted — door: cutout-rig, guide-redraw (join) — needs:gpu</li>
 <li><span class="id">piece-variant-spreads-in-practice</span> — Pieces in practice: variant spreads with a pick on production content (gated) — <a href="https://github.com/ViraXVespa/DepthDriver/issues/552">#552</a> — gate: gpu — predicted — door: cutout-rig, guide-redraw (join) — needs:gpu</li>
 <li><span class="id">locked-palette-shading-gain</span> — Locked palette vs lit-render shading gain, measured on production content (gated) — <a href="https://github.com/ViraXVespa/DepthDriver/issues/553">#553</a> — gate: gpu — predicted — door: cutout-rig, guide-redraw (join) — needs:gpu</li>
+<li><span class="id">sprite-stacking-design-and-build-the-stacked-sprite-look-spr</span> — Sprite stacking: design and build the stacked sprite look (`sprite_look = &quot;stacked&quot;`) (buildable) — <a href="https://github.com/ViraXVespa/DepthDriver/issues/1944">#1944</a> — predicted — door: cutout-rig, guide-redraw (join)</li>
 </ul>
 </div>
 <div class="group">
@@ -88,7 +89,7 @@ tools/build_triage_page.py from <code>gameright doc roadmap list
 </ul>
 </div>
 <div class="group">
-<h3>repo-tooling <span class="n">(6)</span> <span class="extra">no door governs this row (declared doorless in design/routes.yaml)</span></h3>
+<h3>repo-tooling <span class="n">(7)</span> <span class="extra">no door governs this row (declared doorless in design/routes.yaml)</span></h3>
 <ul>
 <li><span class="id">studio-slice-1-tokens-chrome</span> — Studio rebuild slice 1: tokens + chrome shell (Forge design §12.1) (done) — <a href="https://github.com/ViraXVespa/DepthDriver/issues/427">#427</a> — measured</li>
 <li><span class="id">readme-refresh</span> — README refresh: the front door brought current (done) — <a href="https://github.com/ViraXVespa/DepthDriver/issues/499">#499</a> — measured</li>
@@ -96,6 +97,7 @@ tools/build_triage_page.py from <code>gameright doc roadmap list
 <li><span class="id">design-doc-surfaces</span> — Adoption step 4: design-doc surfaces — routes.yaml, promoted design docs (done) — <a href="https://github.com/ViraXVespa/DepthDriver/issues/589">#589</a> — measured — door: benchmarks (measured)</li>
 <li><span class="id">spa-shell</span> — SPA rebuild step 0: the application shell (React 19 + Vite + TypeScript) (done) — <a href="https://github.com/ViraXVespa/DepthDriver/issues/757">#757</a> — measured — door: code-map (measured)</li>
 <li><span class="id">triage-dashboard</span> — Publish the rendered triage dashboard (done) — <a href="https://github.com/ViraXVespa/DepthDriver/issues/1876">#1876</a> — measured — door: code-map (measured)</li>
+<li><span class="id">code-map-check-red-on-main-tools-front-door-check-py-landed</span> — Code-map check red on main: tools/front_door_check.py (landed by PR <a href="https://github.com/ViraXVespa/DepthDriver/issues/1700">#1700</a>) has no code-map row (done) — <a href="https://github.com/ViraXVespa/DepthDriver/issues/1762">#1762</a> — predicted</li>
 </ul>
 </div>
 <div class="group">
@@ -152,7 +154,7 @@ tools/build_triage_page.py from <code>gameright doc roadmap list
 </ul>
 </div>
 <div class="group">
-<h3>(none) <span class="n">(68)</span></h3>
+<h3>(none) <span class="n">(71)</span></h3>
 <ul>
 <li><span class="id">closing-step-1-burn-down</span> — Closing sequence step 1: burn-down round 2 verdicts on the full backlog run (done) — <a href="https://github.com/ViraXVespa/DepthDriver/issues/429">#429</a></li>
 <li><span class="id">closing-step-2-gap-audit</span> — Closing sequence step 2: fresh smoke gap audit — all bricks, all generation scenarios (done) — <a href="https://github.com/ViraXVespa/DepthDriver/issues/430">#430</a></li>
@@ -222,12 +224,15 @@ tools/build_triage_page.py from <code>gameright doc roadmap list
 <li><span class="id">test-set-generation</span> — MT test set: the game&#x27;s own characters in the game&#x27;s art style, generated through DD (planned)</li>
 <li><span class="id">test-set-engine-implementation</span> — Focused test set: the generated characters standing in the game engine (done) — <a href="https://github.com/ViraXVespa/DepthDriver/issues/778">#778</a></li>
 <li><span class="id">e2e-starter-fails-on-main-steps-editor-more-click-never-stab</span> — e2e-starter fails on main: steps editor &#x27;More&#x27; click never stabilises (done) — <a href="https://github.com/ViraXVespa/DepthDriver/issues/788">#788</a></li>
+<li><span class="id">migration-door-row-triage-adoption-derivation-pass-over-the</span> — Migration: door/row triage adoption — derivation pass over the open board (in-progress) — <a href="https://github.com/ViraXVespa/DepthDriver/issues/1769">#1769</a> — area: none — programme</li>
+<li><span class="id">contributor-protocol-the-house-s-working-rules-in-the-repo-f</span> — Contributor protocol: the house&#x27;s working rules in the repo, for house and external agents (done) — <a href="https://github.com/ViraXVespa/DepthDriver/issues/1773">#1773</a> — door: contributor-protocol (measured)</li>
+<li><span class="id">declare-the-door-row-join-in-design-routes-yaml-systems-per</span> — Declare the door↔row join in design/routes.yaml (systems: per door, doorless_systems:) (done) — <a href="https://github.com/ViraXVespa/DepthDriver/issues/1800">#1800</a> — door: index (predicted)</li>
 </ul>
 </div>
 </section>
 <section id="by-state">
 <h2>By state</h2>
-<p class="counts">127 items, 89 done</p>
+<p class="counts">133 items, 93 done</p>
 <div class="group">
 <h3>gated <span class="n">(20)</span> <span class="extra">GPU-serial (a member carries needs:gpu)</span></h3>
 <ul>
@@ -254,18 +259,20 @@ tools/build_triage_page.py from <code>gameright doc roadmap list
 </ul>
 </div>
 <div class="group">
-<h3>buildable <span class="n">(2)</span></h3>
+<h3>buildable <span class="n">(3)</span></h3>
 <ul>
 <li><span class="id">phone-approval-proof-clip</span> — Phone approval flow: a ~20s proof clip for the headline pitch (buildable) — <a href="https://github.com/ViraXVespa/DepthDriver/issues/565">#565</a> — row: (none) — area: none — programme</li>
 <li><span class="id">session-6-defaults-audit</span> — Session 6 plan Item 10: the defaults audit (the defaults law as a standing gate) (buildable) — <a href="https://github.com/ViraXVespa/DepthDriver/issues/1830">#1830</a> — row: studio (predicted) — door: studio-rebuild (join)</li>
+<li><span class="id">sprite-stacking-design-and-build-the-stacked-sprite-look-spr</span> — Sprite stacking: design and build the stacked sprite look (`sprite_look = &quot;stacked&quot;`) (buildable) — <a href="https://github.com/ViraXVespa/DepthDriver/issues/1944">#1944</a> — row: drivers (predicted) — door: cutout-rig, guide-redraw (join)</li>
 </ul>
 </div>
 <div class="group">
-<h3>in-progress <span class="n">(3)</span></h3>
+<h3>in-progress <span class="n">(4)</span></h3>
 <ul>
 <li><span class="id">session-6-edition-stamp</span> — Session 6 plan Item 8: the edition stamp surfaced (interim; never repair) (in-progress) — <a href="https://github.com/ViraXVespa/DepthDriver/issues/1827">#1827</a> — row: cli (measured+predicted) — door: code-map (measured)</li>
 <li><span class="id">refs-vision-design</span> — The refs system: Vira&#x27;s vision and the v2 design (pools, planned trees, rules) (in-progress)</li>
 <li><span class="id">stream-exclusion-design</span> — Stream exclusion: the design (streams.yaml, read-time projection) (in-progress)</li>
+<li><span class="id">migration-door-row-triage-adoption-derivation-pass-over-the</span> — Migration: door/row triage adoption — derivation pass over the open board (in-progress) — <a href="https://github.com/ViraXVespa/DepthDriver/issues/1769">#1769</a> — row: (none) — area: none — programme</li>
 </ul>
 </div>
 <div class="group">
@@ -289,7 +296,7 @@ tools/build_triage_page.py from <code>gameright doc roadmap list
 </ul>
 </div>
 <div class="group">
-<h3>done <span class="n">(95)</span></h3>
+<h3>done <span class="n">(98)</span></h3>
 <ul>
 <li><span class="id">closing-step-1-burn-down</span> — Closing sequence step 1: burn-down round 2 verdicts on the full backlog run (done) — <a href="https://github.com/ViraXVespa/DepthDriver/issues/429">#429</a> — row: (none)</li>
 <li><span class="id">closing-step-2-gap-audit</span> — Closing sequence step 2: fresh smoke gap audit — all bricks, all generation scenarios (done) — <a href="https://github.com/ViraXVespa/DepthDriver/issues/430">#430</a> — row: (none)</li>
@@ -386,6 +393,9 @@ tools/build_triage_page.py from <code>gameright doc roadmap list
 <li><span class="id">test-set-engine-implementation</span> — Focused test set: the generated characters standing in the game engine (done) — <a href="https://github.com/ViraXVespa/DepthDriver/issues/778">#778</a> — row: (none)</li>
 <li><span class="id">e2e-starter-fails-on-main-steps-editor-more-click-never-stab</span> — e2e-starter fails on main: steps editor &#x27;More&#x27; click never stabilises (done) — <a href="https://github.com/ViraXVespa/DepthDriver/issues/788">#788</a> — row: (none)</li>
 <li><span class="id">triage-dashboard</span> — Publish the rendered triage dashboard (done) — <a href="https://github.com/ViraXVespa/DepthDriver/issues/1876">#1876</a> — row: repo-tooling (measured) — door: code-map (measured)</li>
+<li><span class="id">code-map-check-red-on-main-tools-front-door-check-py-landed</span> — Code-map check red on main: tools/front_door_check.py (landed by PR <a href="https://github.com/ViraXVespa/DepthDriver/issues/1700">#1700</a>) has no code-map row (done) — <a href="https://github.com/ViraXVespa/DepthDriver/issues/1762">#1762</a> — row: repo-tooling (predicted)</li>
+<li><span class="id">contributor-protocol-the-house-s-working-rules-in-the-repo-f</span> — Contributor protocol: the house&#x27;s working rules in the repo, for house and external agents (done) — <a href="https://github.com/ViraXVespa/DepthDriver/issues/1773">#1773</a> — row: (none) — door: contributor-protocol (measured)</li>
+<li><span class="id">declare-the-door-row-join-in-design-routes-yaml-systems-per</span> — Declare the door↔row join in design/routes.yaml (systems: per door, doorless_systems:) (done) — <a href="https://github.com/ViraXVespa/DepthDriver/issues/1800">#1800</a> — row: (none) — door: index (predicted)</li>
 </ul>
 </div>
 <div class="group">
@@ -401,14 +411,18 @@ tools/build_triage_page.py from <code>gameright doc roadmap list
 </section>
 <section id="by-desk">
 <h2>By desk</h2>
-<p class="counts">127 items, 89 done</p>
+<p class="counts">133 items, 93 done</p>
 <div class="group">
-<h3>hq <span class="n">(4)</span></h3>
+<h3>hq <span class="n">(8)</span></h3>
 <ul>
 <li><span class="id">closing-step-3-second-clear</span> — Closing sequence step 3: second full smoke clear, then readiness declaration (standing) — <a href="https://github.com/ViraXVespa/DepthDriver/issues/431">#431</a> — row: (none) — area: none — programme</li>
 <li><span class="id">session-6-walk</span> — Session 6 plan Item 1: the walk — whole-Studio conformance, the time split, the glance questions (in-progress) — <a href="https://github.com/ViraXVespa/DepthDriver/issues/1823">#1823</a> — row: studio (predicted) — door: studio-rebuild (join)</li>
 <li><span class="id">session-6-count-beneath-glance</span> — Session 6 plan Item 5: the count beneath the glance (verdict integrity) (standing) — <a href="https://github.com/ViraXVespa/DepthDriver/issues/1332">#1332</a> — row: studio (measured+predicted) — door: studio-rebuild (join)</li>
 <li><span class="id">triage-dashboard</span> — Publish the rendered triage dashboard (done) — <a href="https://github.com/ViraXVespa/DepthDriver/issues/1876">#1876</a> — row: repo-tooling (measured) — door: code-map (measured)</li>
+<li><span class="id">code-map-check-red-on-main-tools-front-door-check-py-landed</span> — Code-map check red on main: tools/front_door_check.py (landed by PR <a href="https://github.com/ViraXVespa/DepthDriver/issues/1700">#1700</a>) has no code-map row (done) — <a href="https://github.com/ViraXVespa/DepthDriver/issues/1762">#1762</a> — row: repo-tooling (predicted)</li>
+<li><span class="id">migration-door-row-triage-adoption-derivation-pass-over-the</span> — Migration: door/row triage adoption — derivation pass over the open board (in-progress) — <a href="https://github.com/ViraXVespa/DepthDriver/issues/1769">#1769</a> — row: (none) — area: none — programme</li>
+<li><span class="id">contributor-protocol-the-house-s-working-rules-in-the-repo-f</span> — Contributor protocol: the house&#x27;s working rules in the repo, for house and external agents (done) — <a href="https://github.com/ViraXVespa/DepthDriver/issues/1773">#1773</a> — row: (none) — door: contributor-protocol (measured)</li>
+<li><span class="id">declare-the-door-row-join-in-design-routes-yaml-systems-per</span> — Declare the door↔row join in design/routes.yaml (systems: per door, doorless_systems:) (done) — <a href="https://github.com/ViraXVespa/DepthDriver/issues/1800">#1800</a> — row: (none) — door: index (predicted)</li>
 </ul>
 </div>
 <div class="group">
@@ -419,7 +433,7 @@ tools/build_triage_page.py from <code>gameright doc roadmap list
 </ul>
 </div>
 <div class="group">
-<h3>pool <span class="n">(23)</span> <span class="extra">GPU-serial (a member carries needs:gpu)</span></h3>
+<h3>pool <span class="n">(24)</span> <span class="extra">GPU-serial (a member carries needs:gpu)</span></h3>
 <ul>
 <li><span class="id">real-store-export-first-run</span> — Real-store export: first end-to-end run on the game&#x27;s actual store (gated) — <a href="https://github.com/ViraXVespa/DepthDriver/issues/546">#546</a> — gate: (unnamed) — row: core-store (predicted)</li>
 <li><span class="id">real-store-export-findings</span> — Real-store export: resolve or record the first run&#x27;s findings (gated) — <a href="https://github.com/ViraXVespa/DepthDriver/issues/547">#547</a> — gate: (unnamed) — row: core-store (predicted)</li>
@@ -444,6 +458,7 @@ tools/build_triage_page.py from <code>gameright doc roadmap list
 <li><span class="id">session-6-header-residue</span> — Session 6 plan Item 11: the header residue — Filters and Settings, priced, in interrogative form (gated) — <a href="https://github.com/ViraXVespa/DepthDriver/issues/1831">#1831</a> — gate: (unnamed) — row: studio (measured+predicted) — door: studio-rebuild (join)</li>
 <li><span class="id">session-6-retirement-act</span> — Session 6 plan Item 12: the retirement act (gated on Items 6 and 7) (gated) — <a href="https://github.com/ViraXVespa/DepthDriver/issues/1832">#1832</a> — gate: (unnamed) — row: studio (predicted) — door: studio-rebuild (join)</li>
 <li><span class="id">vl-mesh-model-evaluation</span> — VL reviewer for meshes: a larger/different model, proven on the pinned case (gated) — <a href="https://github.com/ViraXVespa/DepthDriver/issues/718">#718</a> — gate: (unnamed) — row: mesh (predicted)</li>
+<li><span class="id">sprite-stacking-design-and-build-the-stacked-sprite-look-spr</span> — Sprite stacking: design and build the stacked sprite look (`sprite_look = &quot;stacked&quot;`) (buildable) — <a href="https://github.com/ViraXVespa/DepthDriver/issues/1944">#1944</a> — row: drivers (predicted) — door: cutout-rig, guide-redraw (join)</li>
 </ul>
 </div>
 <div class="group">
@@ -565,9 +580,9 @@ tools/build_triage_page.py from <code>gameright doc roadmap list
 </section>
 <footer>
 <p>The derivation as the tool reported it:</p>
-<div class="provenance">row: RESULT PASS action=list items=127 done=89 pen=0 pen_done=0
-state: RESULT PASS action=list items=127 done=89 pen=0 pen_done=0
-desk: RESULT PASS action=list items=127 done=89 pen=0 pen_done=0</div>
+<div class="provenance">row: RESULT PASS action=list items=133 done=93 pen=0 pen_done=0
+state: RESULT PASS action=list items=133 done=93 pen=0 pen_done=0
+desk: RESULT PASS action=list items=133 done=93 pen=0 pen_done=0</div>
 </footer>
 </body>
 </html>
