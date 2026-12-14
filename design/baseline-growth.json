@@ -1026,5 +1026,37 @@
       "to": 14734,
       "reason": "the landing gate's seam swap (issue #2013): the status landing-check consumption — the one invocation, the declaration handling for a non-default base, and the verdict mapping back into the gate's Results — carries the module over the file cap for the first time (it landed inside the cap at 9,991 bytes in PR #2007, unbaselined)",
       "issue": "#2013"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/smoke/review.py",
+    "from": 87525,
+    "to": 90501,
+    "reason": "the mesh part-inventory charge (issue #2008): MESH_INVENTORY_CHARGE built from the corroboration vocabulary and appended to a mesh-judged case's assembled prompt, the contract-version-5 note, and the #2010 expectations wording",
+    "issue": "#2008"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/mesh/corroborate.py",
+    "from": 38074,
+    "to": 38545,
+    "reason": "the occupancy-break leg decoupled from the declaration gate (issue #2010): structural_suspicions runs it whenever a reference profile exists, the part legs keeping the opt-in rule, with the docstring stating the two bindings",
+    "issue": "#2010"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/smoke/media.py",
+    "from": 17885,
+    "to": 19558,
+    "reason": "one shared clay frame and the right-side view (issues #2009, #2012): _clay_frame computes the set's one centre and scale, _view_axes factors the projection, and _VIEWS gains the right profile",
+    "issue": "#2009"
+  },
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "docs/SMOKE.md",
+    "from": 53412,
+    "to": 53477,
+    "reason": "the clay panel description updated for the five-side set drawn in one shared frame (issues #2009, #2012)",
+    "issue": "#2012"
   }
 ]
