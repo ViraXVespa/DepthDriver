@@ -1,0 +1,207 @@
+"""The GPU channel feeder (tools/gpu_feeder.py, issue #2025).
+
+The starvation shape these tests exist to keep impossible: staged,
+buildable needs:gpu work standing while the queue sits idle and the
+card's only tenant is background verification. The feeder's decision
+logic is exercised here on fake queue state in temp dirs — no
+laptop, no GPU: dispatch into a genuinely idle queue in the plan's
+order, hold behind any running or pending job, skip-and-name
+malformed entries without letting them block the rest, and never
+dispatch the same entry twice.
+"""
+import importlib.util
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from tests.helpers import REPO
+
+spec = importlib.util.spec_from_file_location(
+    "gpu_feeder", REPO / "tools" / "gpu_feeder.py")
+gf = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(gf)
+
+
+def entry(entry_id="e1", **over):
+    base = {
+        "id": entry_id, "title": f"job {entry_id}", "issue": "DepthDriver#797",
+        "submitted_by": "hq", "staged_at": "2026-12-14T10:00:00-06:00",
+        "priority": 5, "timeout_minutes": 240, "checkout": {"mode": "as-is"},
+        "kind": "command", "command": "Get-Date", "status": "staged",
+    }
+    base.update(over)
+    return base
+
+
+class FeederCase(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name) / "queue"
+        for folder in ("pending", "running", "done"):
+            (self.root / folder).mkdir(parents=True)
+        self.feeder = self.root / "feeder"
+        self.feeder.mkdir()
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def stage(self, entries):
+        (self.feeder / "staged.json").write_text(
+            json.dumps({"entries": entries}), encoding="utf-8")
+
+    def registry(self):
+        return json.loads((self.feeder / "staged.json").read_text(
+            encoding="utf-8"))["entries"]
+
+    def pending_jobs(self):
+        return [json.loads(p.read_text(encoding="utf-8"))
+                for p in sorted((self.root / "pending").glob("*.json"))]
+
+    def cycle(self, **kw):
+        kw.setdefault("script_exists", lambda p: True)
+        return gf.run_cycle(self.root, **kw)
+
+
+class DispatchTests(FeederCase):
+    def test_idle_queue_dispatches_in_plan_order(self):
+        low = entry("low", priority=1, staged_at="2026-12-14T09:00:00-06:00")
+        high = entry("high", priority=9, staged_at="2026-12-14T11:00:00-06:00")
+        self.stage([low, high])
+        state = self.cycle()
+        jobs = self.pending_jobs()
+        self.assertEqual(len(jobs), 1)
+        self.assertEqual(jobs[0]["feeder_entry"], "high")
+        self.assertEqual(jobs[0]["submitted_by"], "gpu-feeder")
+        self.assertEqual(jobs[0]["staged_by"], "hq")
+        self.assertEqual(jobs[0]["issue"], "DepthDriver#797")
+        self.assertEqual(jobs[0]["kind"], "command")
+        self.assertEqual(jobs[0]["command"], "Get-Date")
+        by_id = {e["id"]: e for e in self.registry()}
+        self.assertEqual(by_id["high"]["status"], "dispatched")
+        self.assertEqual(by_id["high"]["dispatched_job_id"], jobs[0]["id"])
+        self.assertEqual(by_id["low"]["status"], "staged")
+        self.assertEqual(state["last_dispatch"]["entry"], "high")
+        self.assertEqual(state["staged"], ["low"])
+
+    def test_priority_tie_breaks_by_staging_time(self):
+        later = entry("later", staged_at="2026-12-14T12:00:00-06:00")
+        sooner = entry("sooner", staged_at="2026-12-14T08:00:00-06:00")
+        self.stage([later, sooner])
+        self.cycle()
+        self.assertEqual(self.pending_jobs()[0]["feeder_entry"], "sooner")
+
+    def test_dd_entry_builds_a_dd_job(self):
+        self.stage([entry(kind="dd", args=["smoke", "--coverage"],
+                          command=None)])
+        self.cycle()
+        job = self.pending_jobs()[0]
+        self.assertEqual(job["kind"], "dd")
+        self.assertEqual(job["args"], ["smoke", "--coverage"])
+        self.assertNotIn("command", job)
+
+    def test_dispatched_entry_is_never_redispatched(self):
+        self.stage([entry()])
+        self.cycle()
+        # The runner has taken the job: pending drains, the job is done.
+        for p in (self.root / "pending").glob("*.json"):
+            p.unlink()
+        state = self.cycle()
+        self.assertEqual(self.pending_jobs(), [])
+        self.assertEqual(state["staged_count"], 0)
+        self.assertIn("no staged work", state["last_action"])
+
+
+class HoldTests(FeederCase):
+    def test_running_job_holds_the_feed(self):
+        (self.root / "running" / "some-job.json").write_text("{}")
+        self.stage([entry()])
+        state = self.cycle()
+        self.assertEqual(self.pending_jobs(), [])
+        self.assertEqual(self.registry()[0]["status"], "staged")
+        self.assertIn("some-job", state["last_action"])
+
+    def test_pending_job_holds_the_feed(self):
+        (self.root / "pending" / "queued-job.json").write_text("{}")
+        self.stage([entry()])
+        state = self.cycle()
+        self.assertEqual(len(list((self.root / "pending").glob("*.json"))), 1)
+        self.assertIn("queued-job", state["last_action"])
+
+    def test_empty_registry_is_a_no_op(self):
+        state = self.cycle()
+        self.assertEqual(state["staged_count"], 0)
+        self.assertEqual(self.pending_jobs(), [])
+        # The state file still lands: a stale one is how a dead
+        # feeder would name itself.
+        on_disk = json.loads((self.feeder / "gpu-feeder-state.json")
+                             .read_text(encoding="utf-8"))
+        self.assertEqual(on_disk["staged_count"], 0)
+
+
+class MalformedTests(FeederCase):
+    def test_malformed_entry_is_skipped_named_and_never_blocks(self):
+        bad = entry("bad", kind="teleport")
+        good = entry("good", priority=1)
+        self.stage([bad, good])
+        self.cycle()
+        by_id = {e["id"]: e for e in self.registry()}
+        self.assertEqual(by_id["bad"]["status"], "skipped")
+        self.assertIn("bad kind", by_id["bad"]["skip_reason"])
+        self.assertEqual(by_id["good"]["status"], "dispatched")
+        log = (self.feeder / "gpu-feeder.log").read_text(encoding="utf-8")
+        self.assertIn("skip bad", log)
+        self.assertIn("dispatch good", log)
+
+    def test_missing_script_file_skips_the_entry(self):
+        gone = entry("gone", kind="script", script=r"C:\nope\gone.ps1",
+                     command=None)
+        self.stage([gone])
+        state = gf.run_cycle(self.root, script_exists=lambda p: False)
+        self.assertEqual(self.pending_jobs(), [])
+        self.assertEqual(self.registry()[0]["status"], "skipped")
+        self.assertIn("not on the laptop", self.registry()[0]["skip_reason"])
+        self.assertIn("malformed", state["last_action"])
+
+    def test_unreadable_registry_is_a_no_op_not_an_invention(self):
+        (self.feeder / "staged.json").write_text("{not json", encoding="utf-8")
+        state = self.cycle()
+        self.assertIn("unreadable", state["last_action"])
+        # The unreadable registry is left exactly as found.
+        self.assertEqual((self.feeder / "staged.json").read_text(
+            encoding="utf-8"), "{not json")
+        self.assertEqual(self.pending_jobs(), [])
+
+    def test_dry_run_writes_nothing(self):
+        self.stage([entry()])
+        state = self.cycle(dry_run=True)
+        self.assertEqual(state["last_dispatch"]["entry"], "e1")
+        self.assertEqual(self.pending_jobs(), [])
+        self.assertEqual(self.registry()[0]["status"], "staged")
+        self.assertFalse((self.feeder / "gpu-feeder-state.json").exists())
+
+
+class MergeTests(FeederCase):
+    def test_mutations_preserve_entries_staged_mid_cycle(self):
+        # script_exists is consulted after the feeder's first
+        # registry read and before its write-back: staging a second
+        # entry from inside it lands the write squarely in the gap
+        # the merge exists to survive.
+        self.stage([entry("first", kind="script", script=r"C:\x\a.ps1",
+                          command=None)])
+
+        def stage_mid_cycle(_path):
+            entries = self.registry()
+            entries.append(entry("second"))
+            (self.feeder / "staged.json").write_text(
+                json.dumps({"entries": entries}), encoding="utf-8")
+            return True
+
+        gf.run_cycle(self.root, script_exists=stage_mid_cycle)
+        by_id = {e["id"]: e for e in self.registry()}
+        self.assertEqual(by_id["first"]["status"], "dispatched")
+        self.assertEqual(by_id["second"]["status"], "staged")
+
+
+if __name__ == "__main__":
+    unittest.main()

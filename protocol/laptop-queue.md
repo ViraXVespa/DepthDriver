@@ -112,6 +112,64 @@ variable; the runner-level set that covers the other kinds is the
 #1146 runner update, made in `run-laptop-queue.ps1` in the agent
 workspace and installed on the laptop from there.
 
+## The GPU feeder (#2025)
+
+The queue moves what it is handed; until #2025 nothing handed it
+the productive work. Desks hand-submitted GPU jobs when someone
+remembered, and when nobody did, the channel's only tenant was the
+smoke watcher's background verification — the starvation shape of
+2026-12-13→14, when #797 and #802 (buildable, `needs:gpu`, filed on
+the Author's ruling) sat unfed for 36h17m while the watcher
+saturated the card. The corrected standard (the Author, 2026-12-14):
+the pipeline is used for productive work at all times; background
+verification fills gaps between productive jobs and never
+substitutes for them. The feeder is that standard as a mechanism,
+not a check.
+
+- **Staging is a registry, not a note.** A desk stages buildable
+  `needs:gpu` work with `laptop-queue.py stage` (same payload shapes
+  as `submit`: `--command` / `--dd` / `--script`, plus `--issue`
+  and `--priority`). The entry lands in `queue\feeder\staged.json`
+  on the laptop; a `--script` payload is uploaded at stage time to
+  `queue\feeder\scripts\`. The priority number is the triage plan's
+  staging order, set by the staging desk — the feeder executes that
+  order and never re-decides it. `laptop-queue.py staged` reads the
+  registry and the feeder's state back; `unstage <entry-id>` marks
+  an undispatched entry withdrawn.
+- **The feeder dispatches causally.** `tools/gpu_feeder.py` (in the
+  repo; stdlib-only) runs on the laptop as the `Muse\GpuFeeder`
+  scheduled task — a sibling cadence task in the substrate family
+  (windowless via `run-hidden.vbs`, installed copy hash-verified,
+  five-minute cycle), never a queue job (the queue is serial; a
+  cadence cannot ride it) and never the runner itself (the runner's
+  contract stays untouched). Each cycle, when the queue stands
+  genuinely idle — nothing in `running\`, nothing in `pending\` —
+  and staged work stands waiting, it writes the plan-ordered next
+  entry into `pending\` as a job file in the runner's own shape
+  (beside-then-move, like the client's staging), and marks the
+  entry dispatched with the job id. The runner picks the job up on
+  its poll; the watcher yields to it by design. At most one
+  dispatch per cycle, only into an idle queue: the feeder can never
+  jump the FIFO, never double-feed, and never touches the watcher.
+  Starvation is therefore bounded by one cycle plus the runner's
+  pickup — the >1h shape is impossible by construction, not
+  detected after the fact.
+- **Failures name themselves.** A malformed entry (bad kind,
+  missing payload, a script file not on the laptop) is marked
+  `skipped` with its reason in the registry and named in
+  `queue\feeder\gpu-feeder.log`; it never blocks the entries behind
+  it. An unreadable registry is a no-op cycle — the feeder never
+  invents a registry it could not read. A refused or failed
+  dispatched job is the queue's own record (`done\<id>.result.json`);
+  the feeder does not retry it.
+- **State is read from the queue's records.** The registry (what is
+  staged, dispatched, skipped, withdrawn — with job ids),
+  `gpu-feeder.log` (append-only; a clean cycle logs nothing), and
+  `gpu-feeder-state.json` (rewritten every cycle: staged entries,
+  the last dispatch, what the channel holds) — the same
+  state-file discipline as the substrate cadence, so a stale state
+  file is how a dead feeder names itself.
+
 ## The studio has its own checkout
 
 Since 2026-12-07 the studio no longer serves from the shared laptop
@@ -226,3 +284,9 @@ hidden consoles and were verified windowless by the same sampling.
   the windowless launcher (`run-hidden.vbs`); a direct
   `powershell.exe` task action is a defect. Verified by window
   sampling on the laptop, not by configuration inspection.
+- 2026-12-14 (#2025): the GPU channel has a feeder. Staged,
+  buildable `needs:gpu` work is a registry in the queue's feeder
+  folder, and the `Muse\GpuFeeder` cadence dispatches the
+  plan-ordered next entry whenever the queue stands idle —
+  productive work reaches the card causally, not by hand-staging,
+  and background verification fills only the gaps that remain.
