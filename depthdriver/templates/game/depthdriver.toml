@@ -1,6 +1,6 @@
 # DepthDriver game config. See docs/CONFIG.md in DepthDriver for every key.
 schema = "dd.config/1"
-name = "{name}"
+name = {name}
 depthdriver = ">=0.1"
 
 [paths]
