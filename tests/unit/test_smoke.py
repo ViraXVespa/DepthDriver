@@ -4893,6 +4893,9 @@ class TerritoryCaseTests(unittest.TestCase):
     PRE_1988_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1988_ACTION_FINGERPRINTS"]
     PRE_1874_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_1874_WORKFLOW_FINGERPRINTS"]
     PRE_1874_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1874_TERRITORY_ACTION_FINGERPRINTS"]
+    PRE_1849_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1849_ACTION_FINGERPRINTS"]
+    PRE_1849_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_1849_WORKFLOW_FINGERPRINTS"]
+    PRE_1849_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1849_TERRITORY_ACTION_FINGERPRINTS"]
 
     # The fingerprint action:variant carried until the card judge
     # learned to read each region's colour as a number beside the
@@ -5261,6 +5264,51 @@ class TerritoryCaseTests(unittest.TestCase):
         standing skipped reads skipped, ahead of any entry's
         freshness."""
         old = self.PRE_1874_TERRITORY_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
+
+    def test_entries_recorded_before_the_1849_host_defaults_read_stale(self):
+        """Entries for the twenty-four baseline action cases from
+        before the host-defaults fix (issue #1849) read stale:
+        config/host.py's DEFAULTS dropped the invented vram_gb = 16,
+        and a case's driver closure hashes the host config every run
+        resolves through, so the code those cases ran under is not
+        the code that runs now, and the old values are owed a re-run
+        under it."""
+        old = self.PRE_1849_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_workflow_entries_recorded_before_the_1849_host_defaults_read_stale(self):
+        """The thirty-seven workflow entries from before the
+        host-defaults fix read stale: a workflow case's run resolves
+        the same host config, so the old values are owed a re-run
+        under it."""
+        old = self.PRE_1849_WORKFLOW_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_territory_entries_recorded_before_the_1849_host_defaults_read_stale(self):
+        """The thirty-four untracked action entries from before the
+        host-defaults fix read stale, the same read as the baseline
+        set: the studio walk resolves the same host config too, and
+        the old values stand outside the tracked baseline, kept only
+        by record 057. The skipped case reads skipped, ahead of any
+        entry's freshness."""
+        old = self.PRE_1849_TERRITORY_ACTION_FINGERPRINTS
         doc = {"schema": ledger_mod.SCHEMA, "cases": {
             case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
         self.assertEqual(ledger_mod.validate_doc(doc), [])

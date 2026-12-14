@@ -54,8 +54,33 @@ class DocsCopiesAgree(unittest.TestCase):
     def test_the_shipped_checklist_matches_the_fixture(self):
         self.assertEqual(docs_check.check_checks_copy(), [])
 
+    def test_relative_links_resolve(self):
+        # Issue #1865: every relative Markdown link in the tree must
+        # land on a tracked file — the guard the one broken link (a
+        # design doc pointing at ../EXPORT.md) slipped past.
+        self.assertEqual(docs_check.check_links(), [])
+
 
 class DocsGuardCatchesDrift(unittest.TestCase):
+    def test_a_broken_relative_link_fails(self):
+        # Issue #1865: the filed shape — from design/, ../EXPORT.md
+        # resolves to a root EXPORT.md that does not exist.
+        tracked = {"design/dialogue-choices.md", "docs/EXPORT.md"}
+        problems = docs_check._link_problems(
+            "design/dialogue-choices.md",
+            "the export contract ([docs/EXPORT.md](../EXPORT.md)) rules",
+            tracked)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("EXPORT.md", problems[0])
+        # The corrected link, an anchor, an absolute URL and a folder
+        # link all pass.
+        ok = docs_check._link_problems(
+            "design/dialogue-choices.md",
+            "([docs/EXPORT.md](../docs/EXPORT.md)) [top](#delivery) "
+            "[site](https://example.com/x.md) [folder](../docs)",
+            tracked)
+        self.assertEqual(ok, [])
+
     def test_a_drifted_checklist_copy_fails(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
