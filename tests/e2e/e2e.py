@@ -1703,7 +1703,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         pg.keyboard.type(" — edited while updates land")
         st, out = r.api("/smoke/notes", {"case": case, "text": "A third note, posted while a note was being edited.", "flagged": False})
         assert st == 200, out
-        pg.wait_for_selector("text=A third note, posted while a note was being edited.", timeout=60000)
+        item.wait_for_selector("text=A third note, posted while a note was being edited.", timeout=60000)
         assert ebox.input_value().endswith(" — edited while updates land"), \
             "an update overwrote words being edited in a note"
         assert ebox.evaluate("el => document.activeElement === el"), "the update stole focus from the note editor"
@@ -4138,15 +4138,17 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
             f"the flagged group still stands in the queue: {cards()}"
         assert pg.locator("details.smoke-review-group").count() == 1, \
             "more than the head group stands after the flag parked the third"
-        label_of = {cid: lab for lab, cid in by_label.items()}
-        assert sorted(spa_pool_labels(pg, "Flagged")) == sorted(label_of[c] for c in m3), \
-            "the flagged group's members do not rest in the Flagged band"
 
         # Pass 4 — with the flagged group parked, the stand has
         # wrapped to the head on its own: the first group
-        # presents itself again.
+        # presents itself again. (Read before the band is opened
+        # below: presenting is the surface's own act, checked
+        # before the check itself scrolls anywhere.)
         assert presented(g1), \
             f"after the flag parked the third group, the head group does not present itself: {cards()}"
+        label_of = {cid: lab for lab, cid in by_label.items()}
+        assert sorted(spa_pool_labels(pg, "Flagged")) == sorted(label_of[c] for c in m3), \
+            "the flagged group's members do not rest in the Flagged band"
         pg.screenshot(path=str(shots / "59-smoke-review-group-advance.png"), full_page=True)
         # Leave the arrangement as the steps after this one
         # find it on the main run: one at a time.
