@@ -922,4 +922,13 @@
       "reason": "the watch command wires the two new set-aside record seams (the lock's note_unrunnable_set_asides and note_timeout_set_asides) into the Watcher it builds (issues #1981 and #1982)",
       "issue": "#1981"
   }
+  ,
+  {
+      "baseline": "design/file-cap-baseline.json",
+      "path": "depthdriver/studio/smoke.py",
+      "from": 35527,
+      "to": 42632,
+      "reason": "the smoke derivation's freshness clock (issue #1978): the loaded stamp's probe, the derivation's three routes (in-process while the checkout stands where the process loaded, fresh from the moved checkout, the lag named when the fresh read fails), and the payload's derivation stamp and code_lag — the page's figures are computed with the checkout's current code, named as such (re-measured on the merged tree: this step stands on the #1981 step's 33684 -> 35527)",
+      "issue": "#1978"
+  }
 ]
