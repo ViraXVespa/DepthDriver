@@ -44,8 +44,8 @@ _ACTION_SCENARIO_A = {
     "body": ("A studio body-building test: the body action built a three-dimensional "
              "body for a subject from its approved picture, the attached reference. "
              "The attached results are that body drawn in plain grey clay from the "
-             "front three-quarter and from four "
-             "sides — front, left, back and above — with no colour or texture, "
+             "front three-quarter and from five "
+             "sides — front, left, right, back and above — with no colour or texture, "
              "because what is being judged is the body's shape. "
              + _CLAY_VIEWS_NOTE +
              " A successful result "
@@ -55,8 +55,8 @@ _ACTION_SCENARIO_A = {
     "smooth": ("A studio mesh-smoothing test: the smooth action took a subject's "
                "existing three-dimensional body and smoothed it. The attached "
                "results are the smoothed body drawn in plain grey clay from the "
-               "front three-quarter and from four "
-               "sides — front, left, back and above — with no colour or texture, "
+               "front three-quarter and from five "
+               "sides — front, left, right, back and above — with no colour or texture, "
                "because what is being judged is the body's shape. "
                + _CLAY_VIEWS_NOTE +
                " A successful "

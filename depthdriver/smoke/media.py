@@ -5,8 +5,8 @@ medium reaches it as a picture this module draws of the result — never as
 a claim that the picture is the result:
 
 - A mesh becomes clay renders: the body drawn in plain grey clay from
-  the front three-quarter and from four sides (front, left, back,
-  above), flat-shaded from its own geometry. Shape is what they show;
+  the front three-quarter and from five sides (front, left, right,
+  back, above), flat-shaded from its own geometry. Shape is what they show;
   texture, colour and surface detail are not in them and the review is
   told so (the case scenarios in cases.py carry the words).
 - A video becomes sampled frames, picked by the frame-diff sampler
@@ -52,15 +52,20 @@ from PIL import Image, ImageDraw, ImageFont
 # The drawings a mesh is judged from: (caption words, direction from
 # the body to the viewer, world-up hint for that view). The front
 # three-quarter comes first — one drawing a reviewer can take in as a
-# whole body before the four flat sides corroborate it (issue #709:
+# whole body before the five flat sides corroborate it (issue #709:
 # judged from the flat sides alone, the reviewer read the four panels
 # as four separate results and faulted single views for what their
-# side cannot show). glTF bodies stand on Y and face +Z; the top
+# side cannot show). Both profiles are in the set (issue #2012): the
+# reference pose is asymmetric — one arm raised, one lowered — so the
+# left profile is not evidence for the right, and a defect only a
+# right profile shows was judged from angles the scenario itself says
+# cannot show it. glTF bodies stand on Y and face +Z; the top
 # view's hint keeps the body's front pointing up the picture.
 _VIEWS = (
     ("the mesh from the front three-quarter", (0.65, 0.5, 1.0), (0.0, 1.0, 0.0)),
     ("the mesh from the front", (0.0, 0.0, 1.0), (0.0, 1.0, 0.0)),
     ("the mesh from the left", (-1.0, 0.0, 0.0), (0.0, 1.0, 0.0)),
+    ("the mesh from the right", (1.0, 0.0, 0.0), (0.0, 1.0, 0.0)),
     ("the mesh from the back", (0.0, 0.0, -1.0), (0.0, 1.0, 0.0)),
     ("the mesh from above", (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)),
 )
@@ -81,25 +86,50 @@ def _font(size: int):
         return ImageFont.load_default()
 
 
-def _clay_render(points: np.ndarray, faces: np.ndarray, to_viewer: np.ndarray,
-                 up_hint: np.ndarray) -> Image.Image:
-    """One clay view: the faces flat-shaded and painted far-to-near.
-    A painter's sort misorders intersecting faces now and then; for a
-    shape read that is an acceptable price for a renderer with no
-    dependencies beyond numpy and Pillow."""
+def _view_axes(to_viewer: np.ndarray, up_hint: np.ndarray):
+    """One view's projection axes: (right, up), the picture's two
+    directions in world space for a viewer standing at to_viewer."""
     forward = -to_viewer
     right = np.cross(forward, up_hint)
     right /= np.linalg.norm(right)
     up = np.cross(right, forward)
-    centred = points - (points.min(axis=0) + points.max(axis=0)) / 2.0
+    return right, up
+
+
+def _clay_frame(points: np.ndarray) -> tuple[np.ndarray, float]:
+    """The frame every clay view of one body is drawn in (issue
+    #2009): the body's own centre, and the one scale that fits the
+    body's furthest reach from that centre in any view of the set.
+    Framed per view, each drawing was centred and scaled on its own
+    span — the front and the side of one body drawn at different
+    scales, a part's size in one panel no evidence about its size in
+    another. One centre and one scale make the set a single
+    comparable drawing, and the case scenarios say so."""
+    centre = (points.min(axis=0) + points.max(axis=0)) / 2.0
+    centred = points - centre
+    reach = 1e-9
+    for _words, viewer, hint in _VIEWS:
+        right, up = _view_axes(np.array(viewer, dtype=float), np.array(hint, dtype=float))
+        u = centred @ right
+        v = centred @ up
+        reach = max(reach, float(-u.min()), float(u.max()), float(-v.min()), float(v.max()))
+    return centre, (_CLAY_SIZE * 0.88) / (2.0 * reach)
+
+
+def _clay_render(points: np.ndarray, faces: np.ndarray, to_viewer: np.ndarray,
+                 up_hint: np.ndarray, centre: np.ndarray, scale: float) -> Image.Image:
+    """One clay view: the faces flat-shaded and painted far-to-near,
+    drawn in the set's shared frame (centre, scale — see _clay_frame).
+    A painter's sort misorders intersecting faces now and then; for a
+    shape read that is an acceptable price for a renderer with no
+    dependencies beyond numpy and Pillow."""
+    right, up = _view_axes(to_viewer, up_hint)
+    centred = points - centre
     u = centred @ right
     v = centred @ up
     depth = centred @ to_viewer
-    span = max(float(u.max() - u.min()), float(v.max() - v.min()), 1e-9)
-    scale = (_CLAY_SIZE * 0.88) / span
-    cu, cv = (u.min() + u.max()) / 2.0, (v.min() + v.max()) / 2.0
-    px = (u - cu) * scale + _CLAY_SIZE / 2.0
-    py = _CLAY_SIZE / 2.0 - (v - cv) * scale
+    px = u * scale + _CLAY_SIZE / 2.0
+    py = _CLAY_SIZE / 2.0 - v * scale
     tris = np.stack([px[faces], py[faces]], axis=-1)          # (n, 3, 2)
     tri_depth = depth[faces].mean(axis=1)
     a, b, c = points[faces[:, 0]], points[faces[:, 1]], points[faces[:, 2]]
@@ -123,7 +153,8 @@ def _clay_render(points: np.ndarray, faces: np.ndarray, to_viewer: np.ndarray,
 
 def mesh_views(path: Path, out_dir: Path) -> list[tuple[Path, str]]:
     """Draw a kept mesh (.glb) in clay — a front three-quarter first,
-    then the four sides; returns (file, caption words) pairs. A mesh
+    then the five sides, every view in the one shared frame of
+    _clay_frame; returns (file, caption words) pairs. A mesh
     that does not load renders nothing — its machine judge has already
     failed it on exactly that, so the review step simply has nothing
     to show."""
@@ -136,11 +167,13 @@ def mesh_views(path: Path, out_dir: Path) -> list[tuple[Path, str]]:
     if not len(points) or not len(faces):
         return []
     out_dir.mkdir(parents=True, exist_ok=True)
+    centre, scale = _clay_frame(points)
     out: list[tuple[Path, str]] = []
     for words, viewer, hint in _VIEWS:
         name = "view-" + words.rsplit(" ", 1)[-1] + ".png"
         target = out_dir / name
-        _clay_render(points, faces, np.array(viewer), np.array(hint)).save(target)
+        _clay_render(points, faces, np.array(viewer, dtype=float),
+                     np.array(hint, dtype=float), centre, scale).save(target)
         out.append((target, words))
     return out
 
