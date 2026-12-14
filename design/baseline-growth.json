@@ -802,4 +802,13 @@
       "reason": "the #1879 pose-name validation: _validate_pose_names, its docstring, and the generate_keyset docstring paragraph \u2014 names validated up front before generation",
       "issue": "#1879"
   }
+  ,
+  {
+      "baseline": "design/file-cap-baseline.json",
+      "path": "depthdriver/drivers/cutout.py",
+      "from": 14122,
+      "to": 16820,
+      "reason": "the #1920 whole-canvas stack check: the stacking measurement, per-part attribution and extension accounting in build_rig, with its docstring",
+      "issue": "#1920"
+  }
 ]
