@@ -7,7 +7,7 @@ its detail stills, a palette derived from those pictures, and typeset
 identity lines — into a single PNG in the game's pictures folder. Every
 word on it is typeset here; nothing is generated. The sheet registers as
 a first-class entry in the subject's picture registry
-(``sections.pictures.pictures``), and its registry row carries the whole
+(the record's top-level ``pictures`` block), and its registry row carries the whole
 provenance: which subject, which source files (with their hashes), the
 composed file's own hash, when it was composed, by whom, and its lock
 state. Portable means the file plus that row: the row alone can audit
@@ -39,7 +39,7 @@ MARGIN = 40
 VIEW_ORDER = ("front", "side", "back", "other")
 VIEW_LABELS = {"front": "FRONT VIEW", "side": "SIDE VIEW", "back": "BACK VIEW", "other": "OTHER VIEW"}
 PALETTE_LABELS = ("LIGHT", "MID", "SHADOW", "ACCENT")
-PICTURES_FIELD = "sections.pictures.pictures"
+PICTURES_FIELD = "pictures"
 
 
 def _font(size: int):
@@ -62,9 +62,9 @@ def _now() -> str:
 
 
 def _registry_rows(doc: dict) -> list[dict]:
-    section = ((doc.get("sections") or {}).get("pictures") or {}).get("data") or {}
-    rows = section.get("pictures")
-    return [row for row in rows if isinstance(row, dict)] if isinstance(rows, list) else []
+    entries = doc.get("pictures") if isinstance(doc.get("pictures"), dict) else {}
+    return [dict(entry) for entry in entries.values()
+            if isinstance(entry, dict) and entry.get("file")]
 
 
 def _sheet_rows(doc: dict) -> list[dict]:
@@ -243,7 +243,7 @@ def compose_sheet(store: Store, type_id: str, subject_id: str, spec: dict | None
 
     row = {
         "file": rel_out,
-        "status": "approved",
+        "state": "approved",
         "pose": "reference-sheet",
         "sheet": {
             "version": version,

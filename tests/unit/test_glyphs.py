@@ -263,10 +263,10 @@ class AdoptTests(unittest.TestCase):
                 self.assertEqual(art, {"set": "xbox", "set_version": "1.0.0",
                                        "identity": "face-bottom", "button": "A button",
                                        "position": "bottom"})
-                kept = root / doc["studio"]["stills"][0]["path"]
+                entry = next(iter(doc["pictures"].values()))
+                kept = root / entry["kept"]
                 self.assertTrue(kept.is_file())
-                self.assertEqual(doc["studio"]["approvals"][kept.relative_to(root).as_posix()]
-                                 ["state"], "approved")
+                self.assertEqual(entry["state"], "approved")
 
                 write_data_export(store)  # dd check wants a current data export
                 result = run_check(game, "test")

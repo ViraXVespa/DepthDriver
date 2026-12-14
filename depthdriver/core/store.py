@@ -233,7 +233,7 @@ class Store:
             "project": self.game.name,
             "draw_scale": declared_scale if declared_scale == "exempt" else int(declared_scale or 1),
             "prompts": {"detail": "", "steps": {}},
-            "links": [], "pair_records": [], "dirty": {"hard": [], "soft": []},
+            "links": [], "pair_records": [], "pictures": {}, "dirty": {"hard": [], "soft": []},
             "sections": {s: {"data": {}} for s in self.game.steps(type_name)},
             "facets": {f["id"]: ([] if f.get("kind") == "list" else {})
                        for f in spec.get("facets") or []},
@@ -327,6 +327,14 @@ class Store:
         if pair_records is not None and (not isinstance(pair_records, list)
                                          or any(not isinstance(r, dict) for r in pair_records)):
             raise ValueError("pair_records must be a list of objects")
+        # The picture registry (#1951): an object of entries keyed by
+        # picture id. What an entry claims is its writers' business —
+        # the registry module and the surfaces through it — the way a
+        # pair record's claim is the data layer's.
+        pictures = doc.get("pictures")
+        if pictures is not None and (not isinstance(pictures, dict)
+                                     or any(not isinstance(e, dict) for e in pictures.values())):
+            raise ValueError("pictures must be an object of picture entries")
         sections = doc.get("sections")
         if not isinstance(sections, dict):
             raise ValueError("sections must be an object")
@@ -458,6 +466,11 @@ class Store:
         doc = self.backend.read(subject_id)
         if doc is None:
             raise ValueError(f"no subject {subject_id}")
+        # A record written before the picture registry existed is folded
+        # into it as it loads (#1951); the fold persists on the next save.
+        from depthdriver.core import pictures
+
+        pictures.convert_legacy(doc)
         self.validate(doc)
         return doc
 
@@ -549,6 +562,9 @@ class Store:
             raise ValueError("this record is a projection — streams were left out when it was "
                              "read, and saving it would replace their data with empties. "
                              "Read the subject again without exclusions to change it")
+        from depthdriver.core import pictures
+
+        pictures.convert_legacy(doc)
         self.validate(doc)
         doc["name"] = doc["name"].strip()
         doc["updated"] = now()
@@ -573,7 +589,7 @@ class Store:
                 raise ValueError(f"template {template} is a {base['type']}, not a {type_name}")
             doc = json.loads(json.dumps(base))
             doc.update({"id": subject_id, "name": name.strip(), "template_of": template, "exported_at": None,
-                        "dirty": {"hard": [], "soft": []}, "review": {}})
+                        "dirty": {"hard": [], "soft": []}, "review": {}, "pictures": {}})
         else:
             doc = self.blank(type_name, subject_id, name.strip())
         return self.save(doc, propagate=False)
@@ -805,16 +821,16 @@ def _view_set(doc: dict, chosen: list[str]) -> dict | None:
         break
     if declared is None:
         return None
-    ui = doc.get("studio") or {}
-    approvals = ui.get("approvals") or {}
+    from depthdriver.core import pictures as picreg
+
     pictures: dict[str, str] = {}
-    for row in ui.get("stills") or []:
-        view_for = row.get("view_for") if isinstance(row, dict) else None
-        if not view_for or not row.get("path"):
+    for entry in picreg.registry(doc).values():
+        view_for = entry.get("view_for") if isinstance(entry, dict) else None
+        if not view_for or entry.get("state") != "approved":
             continue
-        appr = approvals.get(row["path"]) or {}
-        if appr.get("state") == "approved" and appr.get("kept"):
-            pictures[str(view_for)] = Path(str(appr["kept"])).name
+        standing = picreg.picture_file(entry)
+        if standing:
+            pictures[str(view_for)] = Path(str(standing)).name
     for row in declared:
         if row["id"] in pictures:
             row["picture"] = pictures[row["id"]]
@@ -853,21 +869,21 @@ def _panel_set(doc: dict, chosen: list[str]) -> list[dict] | None:
         break
     if declared is None:
         return None
-    ui = doc.get("studio") or {}
-    approvals = ui.get("approvals") or {}
+    from depthdriver.core import pictures as picreg
+
     pictures: dict[str, str] = {}
     layers: dict[tuple[str, str], str] = {}
-    for row in ui.get("stills") or []:
-        if not isinstance(row, dict):
+    for entry in picreg.registry(doc).values():
+        if not isinstance(entry, dict):
             continue
-        panel = row.get("panel")
-        if not panel or not row.get("path"):
+        panel = entry.get("panel")
+        if not panel or entry.get("state") != "approved":
             continue
-        appr = approvals.get(row["path"]) or {}
-        if appr.get("state") == "approved" and appr.get("kept"):
-            fname = Path(str(appr["kept"])).name
-            if row.get("layer"):
-                layers[(str(panel), str(row["layer"]))] = fname
+        standing = picreg.picture_file(entry)
+        if standing:
+            fname = Path(str(standing)).name
+            if entry.get("layer"):
+                layers[(str(panel), str(entry["layer"]))] = fname
             else:
                 pictures[str(panel)] = fname
     for entry in declared:

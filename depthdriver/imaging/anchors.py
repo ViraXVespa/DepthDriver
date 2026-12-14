@@ -50,8 +50,8 @@ model, no GPU, the points published as data with their basis.
   constant that might be either.
 * **The anchors land in the picture registry** — `picture_entry`
   and `with_anchors` build and extend the entries of the subject's
-  picture registry (the `sections.pictures.pictures` rows: a file,
-  and whatever the caller keeps beside it — status, provenance, a
+  picture registry (the record's top-level `pictures` entries: a file,
+  and whatever the caller keeps beside it — its state, provenance, a
   pose, a note). The entry gains an `anchors` object; no parallel
   store is created, and the registry's own validation already
   accepts the extra key, since an entry's fields beyond its file
@@ -249,7 +249,7 @@ def anchors_report(frames, *, skin=None, prop=None) -> dict:
 def picture_entry(file: str, im: Image.Image, *, skin=None, prop=None, **keep) -> dict:
     """A picture-registry entry for one sprite, carrying its anchors:
     {file, **keep, anchors} — the registry row's own shape (its file,
-    then whatever the caller keeps beside it: status, provenance, a
+    then whatever the caller keeps beside it: its state, provenance, a
     pose, a note), with the anchor read added under `anchors`."""
     entry = {"file": file, **keep}
     entry["anchors"] = sprite_anchors(im, skin=skin, prop=prop)["anchors"]

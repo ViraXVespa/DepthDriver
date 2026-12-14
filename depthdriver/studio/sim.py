@@ -179,8 +179,9 @@ class SimBackend(Backend):
             # like any fresh picture; nothing is approved on the user's behalf.
             pic = self._gen(f"{sid}-sim-seed-front-seed01.png")
             fakes.still_png(pic, label=f"Sim {label}", view="front", seed=1)
-            self._ui(doc)["stills"].append({"path": self.rel(pic), "cmd": "generate", "job": "seed",
-                                            "args": {}, "at": now(), "simulated": True, "step": None})
+            from depthdriver.core import pictures as picreg
+            picreg.add_picture(doc, {"file": self.rel(pic), "cmd": "generate", "job": "seed",
+                                     "args": {}, "at": now(), "simulated": True, "step": None})
             self.store.save(doc, propagate=False)
             made.append(sid)
         for other in made[1:]:

@@ -158,38 +158,49 @@ class DataLayer(GameCase):
             set_field(self.store, "hero", "hero", "sections.animation.clips.extra", ["idle"])
         self.assertEqual(self.store.load("hero")["sections"], before, "a refused set writes nothing")
 
-    def test_set_pictures_section_lands_and_reads_back(self):
-        entries = [{"file": "pictures/hero-idle.png", "status": "pending",
+    def test_set_pictures_registry_lands_and_reads_back(self):
+        entries = [{"file": "pictures/hero-idle.png", "state": "pending",
                     "provenance": {"source": "run 12", "note": "first pose"},
                     "pose": "idle"},
-                   {"file": "pictures/hero-jump.png", "status": "approved"}]
-        doc = set_field(self.store, "hero", "hero", "sections.pictures.pictures", entries)
-        self.assertEqual(doc["sections"]["pictures"]["data"]["pictures"], entries)
+                   {"file": "pictures/hero-jump.png", "state": "approved"}]
+        doc = set_field(self.store, "hero", "hero", "pictures", entries)
+        landed = list(doc["pictures"].values())
+        self.assertEqual([e["file"] for e in landed], [e["file"] for e in entries])
+        self.assertEqual([e["state"] for e in landed], ["pending", "approved"])
+        self.assertEqual(landed[0]["provenance"], entries[0]["provenance"])
+        self.assertTrue(all(e["id"] and e["subject"] == "hero" for e in landed))
         back = get(self.store, "hero", "hero")
-        self.assertEqual(back["sections"]["pictures"]["data"]["pictures"], entries)
+        self.assertEqual(back["pictures"], doc["pictures"])
         self.assertEqual(back["sections"]["animation"]["data"], {}, "the steps' sections are untouched")
+        self.assertNotIn("pictures", back["sections"])
         # The registry is no type's step: a type that declares no pictures
         # step still carries it, and setting the list replaces it whole.
-        doc = set_field(self.store, "slime", "green-slime", "sections.pictures.pictures",
-                        [{"file": "pictures/slime.png", "status": "pending"}])
-        self.assertEqual(doc["sections"]["pictures"]["data"]["pictures"],
-                         [{"file": "pictures/slime.png", "status": "pending"}])
+        doc = set_field(self.store, "slime", "green-slime", "pictures",
+                        [{"file": "pictures/slime.png", "state": "pending"}])
+        self.assertEqual([(e["file"], e["state"]) for e in doc["pictures"].values()],
+                         [("pictures/slime.png", "pending")])
 
     def test_set_pictures_refusals_write_nothing(self):
-        set_field(self.store, "hero", "hero", "sections.pictures.pictures",
-                  [{"file": "pictures/kept.png", "status": "approved"}])
-        before = self.store.load("hero")["sections"]
-        with self.assertRaisesRegex(ValueError, "there is no field 'notes'"):
-            set_field(self.store, "hero", "hero", "sections.pictures.notes", "x")
+        set_field(self.store, "hero", "hero", "pictures",
+                  [{"file": "pictures/kept.png", "state": "approved"}])
+        before = self.store.load("hero")
+        with self.assertRaisesRegex(ValueError, "the pictures are the record's own registry now"):
+            set_field(self.store, "hero", "hero", "sections.pictures.pictures", [])
         with self.assertRaisesRegex(ValueError, "want a list of rows"):
-            set_field(self.store, "hero", "hero", "sections.pictures.pictures", "pictures/kept.png")
+            set_field(self.store, "hero", "hero", "pictures", "pictures/kept.png")
         with self.assertRaisesRegex(ValueError, "want a list of rows"):
-            set_field(self.store, "hero", "hero", "sections.pictures.pictures", ["pictures/kept.png"])
+            set_field(self.store, "hero", "hero", "pictures", ["pictures/kept.png"])
         with self.assertRaisesRegex(ValueError, "each picture needs its file"):
-            set_field(self.store, "hero", "hero", "sections.pictures.pictures", [{"status": "pending"}])
+            set_field(self.store, "hero", "hero", "pictures", [{"state": "pending"}])
         with self.assertRaisesRegex(ValueError, "each picture needs its file"):
-            set_field(self.store, "hero", "hero", "sections.pictures.pictures", [{"file": "  "}])
-        self.assertEqual(self.store.load("hero")["sections"], before, "a refused set writes nothing")
+            set_field(self.store, "hero", "hero", "pictures", [{"file": "  "}])
+        with self.assertRaisesRegex(ValueError, "standing is its state now"):
+            set_field(self.store, "hero", "hero", "pictures",
+                      [{"file": "pictures/kept.png", "status": "approved"}])
+        with self.assertRaisesRegex(ValueError, "state is pending, approved"):
+            set_field(self.store, "hero", "hero", "pictures",
+                      [{"file": "pictures/kept.png", "state": "fine"}])
+        self.assertEqual(self.store.load("hero"), before, "a refused set writes nothing")
 
     def test_set_section_keeps_facet_and_chain_paths(self):
         doc = set_field(self.store, "hero", "hero", "lore.description", "A brave keeper.")

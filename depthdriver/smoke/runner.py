@@ -1148,11 +1148,11 @@ def _run_command_case(case, base: Path, out_root: Path) -> tuple[dict, list[Path
             image.paste(colour, (16, 16, 48, 48))
             image.save(path)
         doc = store.load(spec["subject"])
-        ui = doc.setdefault("studio", {})
-        ui["stills"] = [{"path": spec["approved"], "cmd": "generate"},
-                        {"path": spec["rejected"], "cmd": "generate"}]
-        ui["approvals"] = {spec["approved"]: {"state": "approved", "view": "front"},
-                           spec["rejected"]: {"state": "rejected"}}
+        from depthdriver.core import pictures as picreg
+        picreg.add_picture(doc, {"file": spec["approved"], "cmd": "generate",
+                                 "state": "approved", "view": "front"})
+        picreg.add_picture(doc, {"file": spec["rejected"], "cmd": "generate",
+                                 "state": "rejected"})
         store.save(doc, propagate=False)
         folder = out_root / artifacts_mod.case_key(case.id) / "dataset"
         _written, manifest = write_dataset(

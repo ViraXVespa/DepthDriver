@@ -21,7 +21,7 @@
   },
   {
     "path": "design/code-map.md",
-    "bytes": 12289,
+    "bytes": 12380,
     "raises": [
       {
         "from": 12272,
@@ -49,7 +49,7 @@
   },
   {
     "path": "design/game-data.md",
-    "bytes": 73748
+    "bytes": 73842
   },
   {
     "path": "design/issue-organization.md",
@@ -57,7 +57,7 @@
   },
   {
     "path": "design/mcp-server.md",
-    "bytes": 98060
+    "bytes": 98042
   },
   {
     "path": "design/scenarios.md",
@@ -105,7 +105,7 @@
   },
   {
     "path": "docs/INDEX.md",
-    "bytes": 44735
+    "bytes": 44717
   },
   {
     "path": "docs/ROADMAP-0.2.0.md",
