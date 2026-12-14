@@ -216,6 +216,14 @@ export interface SmokePayload {
   simulated: boolean;
   watcher: WatcherState | null;
   code: { checkout: string | null };
+  /** The derivation's lag (issue #1978): present when the figures
+   * were computed with code older than the checkout the studio's
+   * tree now stands on — the fresh derivation could not be read —
+   * naming the code that computed them beside the checkout it
+   * lags. Absent (or null) when the figures are the checkout's
+   * current code's. A payload from before the field reads as no
+   * lag, the standing case it cannot distinguish. */
+  code_lag?: { computed_with: string | null; checkout: string } | null;
   counts: Record<string, number>;
   flagged: number;
   vl_flagged: number;
