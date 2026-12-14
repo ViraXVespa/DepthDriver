@@ -7396,6 +7396,132 @@ class NotesTests(TempDirCase):
         self.assertEqual(row["flagged"], 1)
         self.assertEqual(row["vl_flagged"], 0)
 
+    def test_a_persons_flag_parks_its_case(self):
+        # Issue #1691: a person's unresolved flag is itself the park —
+        # the case stands out of the active review queue on her flag
+        # until the flag is dispositioned. The coverage read carries
+        # the standing flag on the row, beside the verdict read, and
+        # counts it in the headline figure.
+        from depthdriver.smoke import notes as notes_mod
+
+        notes_doc = {"schema": notes_mod.SCHEMA, "cases": {}}
+        notes_mod.add(notes_doc, self.case.id, "", flagged=True, by="Vira", entry=self.entry)
+        cov = coverage_mod.coverage(self._passed_doc(), notes_doc)
+        row = next(r for r in cov["workflows"] if r["id"] == "klein-base-4b")
+        self.assertIsNotNone(row["person_flag"])
+        self.assertEqual(row["person_flag"]["by"], "Vira")
+        self.assertEqual(coverage_mod.person_flag(row), row["person_flag"])
+        self.assertEqual(cov["person_flagged"], 1)
+
+    def test_a_persons_worded_flag_parks_and_verdicts(self):
+        # A worded flag on the current run is both standings at once:
+        # her verdict on the run (person_fail) and her flag on the
+        # case (person_flag). The coverage read carries both facts;
+        # which pool the case rests in is the surfaces' precedence.
+        from depthdriver.smoke import notes as notes_mod
+
+        notes_doc = {"schema": notes_mod.SCHEMA, "cases": {}}
+        notes_mod.add(notes_doc, self.case.id, "The corner is clipped.",
+                      flagged=True, by="Vira", entry=self.entry)
+        cov = coverage_mod.coverage(self._passed_doc(), notes_doc)
+        row = next(r for r in cov["workflows"] if r["id"] == "klein-base-4b")
+        self.assertIsNotNone(row["person_fail"])
+        self.assertIsNotNone(row["person_flag"])
+        self.assertEqual(cov["person_flagged"], 1)
+
+    def test_the_machines_flags_do_not_park(self):
+        # The VL review's and the mesh corroboration's flags are the
+        # review follow-up's own work list: they keep queueing for a
+        # person's look, as they always have — no park.
+        from depthdriver.smoke import notes as notes_mod
+
+        notes_doc = {"schema": notes_mod.SCHEMA, "cases": {}}
+        notes_mod.add(notes_doc, self.case.id,
+                      "VL review flagged this result — the reviewing model answered No.",
+                      flagged=True, by="VL review", entry=self.entry)
+        notes_mod.add(notes_doc, self.case.id,
+                      "Mesh corroboration flagged this result — a claim was backed.",
+                      flagged=True, by="Mesh corroboration", entry=self.entry)
+        cov = coverage_mod.coverage(self._passed_doc(), notes_doc)
+        row = next(r for r in cov["workflows"] if r["id"] == "klein-base-4b")
+        self.assertIsNone(row["person_flag"])
+        self.assertEqual(cov["person_flagged"], 0)
+
+    def test_an_unattributed_flag_does_not_park(self):
+        # A flag with no author names nobody whose look the queue
+        # would be repeating: it counts as a flag, and it does not
+        # park the case.
+        from depthdriver.smoke import notes as notes_mod
+
+        notes_doc = {"schema": notes_mod.SCHEMA, "cases": {}}
+        notes_mod.add(notes_doc, self.case.id, "", flagged=True, entry=self.entry)
+        cov = coverage_mod.coverage(self._passed_doc(), notes_doc)
+        row = next(r for r in cov["workflows"] if r["id"] == "klein-base-4b")
+        self.assertEqual(row["flagged"], 1)
+        self.assertIsNone(row["person_flag"])
+        self.assertEqual(cov["person_flagged"], 0)
+
+    def test_a_plain_comment_is_not_a_flag_park(self):
+        # Words without the flag are a comment (and, on the run they
+        # were written on, her verdict) — never a flag park: the park
+        # is entered through the flag act, not through writing.
+        from depthdriver.smoke import notes as notes_mod
+
+        notes_doc = {"schema": notes_mod.SCHEMA, "cases": {}}
+        notes_mod.add(notes_doc, self.case.id, "Passed, but the pose is wrong.",
+                      by="Vira", entry=self.entry)
+        cov = coverage_mod.coverage(self._passed_doc(), notes_doc)
+        row = next(r for r in cov["workflows"] if r["id"] == "klein-base-4b")
+        self.assertIsNone(row["person_flag"])
+        self.assertEqual(cov["person_flagged"], 0)
+
+    def test_resolving_the_flag_lifts_the_park(self):
+        # The disposition is the park's exit: resolving the flag —
+        # the Dec 7–9 standard, untouched — returns the case, and
+        # the resolved flag is history on the row, not a park.
+        from depthdriver.smoke import notes as notes_mod
+
+        notes_doc = {"schema": notes_mod.SCHEMA, "cases": {}}
+        note = notes_mod.add(notes_doc, self.case.id, "", flagged=True,
+                             by="Vira", entry=self.entry)
+        before = coverage_mod.coverage(self._passed_doc(), notes_doc)
+        self.assertEqual(before["person_flagged"], 1)
+        notes_mod.resolve(notes_doc, self.case.id, note["id"],
+                          resolution="Looked again with the fix in: it stands.",
+                          by="Muse")
+        cov = coverage_mod.coverage(self._passed_doc(), notes_doc)
+        row = next(r for r in cov["workflows"] if r["id"] == "klein-base-4b")
+        self.assertIsNone(row["person_flag"])
+        self.assertEqual(cov["person_flagged"], 0)
+
+    def test_unflagging_lifts_the_park(self):
+        from depthdriver.smoke import notes as notes_mod
+
+        notes_doc = {"schema": notes_mod.SCHEMA, "cases": {}}
+        note = notes_mod.add(notes_doc, self.case.id, "", flagged=True,
+                             by="Vira", entry=self.entry)
+        notes_mod.edit(notes_doc, self.case.id, note["id"], flagged=False)
+        cov = coverage_mod.coverage(self._passed_doc(), notes_doc)
+        row = next(r for r in cov["workflows"] if r["id"] == "klein-base-4b")
+        self.assertIsNone(row["person_flag"])
+        self.assertEqual(cov["person_flagged"], 0)
+
+    def test_the_flag_park_rides_forward_over_a_fresh_run(self):
+        # A verdict speaks only for its run, but a flag is keyed to
+        # the case and rides forward (issue #646): a flag left on an
+        # earlier run still parks the case on its fresh run, until
+        # the flag is dispositioned.
+        from depthdriver.smoke import notes as notes_mod
+
+        older = {**self.entry, "at": "2026-12-06T00:00:00-06:00"}
+        notes_doc = {"schema": notes_mod.SCHEMA, "cases": {}}
+        notes_mod.add(notes_doc, self.case.id, "", flagged=True, by="Vira", entry=older)
+        cov = coverage_mod.coverage(self._passed_doc(), notes_doc)
+        row = next(r for r in cov["workflows"] if r["id"] == "klein-base-4b")
+        self.assertIsNone(row["person_fail"])
+        self.assertIsNotNone(row["person_flag"])
+        self.assertEqual(cov["person_flagged"], 1)
+
     def test_a_machines_worded_note_on_a_pass_is_not_a_person_fail(self):
         # The VL review's flag is a model's opinion, however it is
         # worded: it asks for a look, it is not a person's verdict.
