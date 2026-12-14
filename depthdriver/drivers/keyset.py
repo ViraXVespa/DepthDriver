@@ -784,6 +784,37 @@ def _store_checkpoint(folder: Path, identity: dict, entries: list[dict]) -> None
     os.replace(tmp, folder / CHECKPOINT_NAME)
 
 
+_NAME_HOSTILE = set('/\\:*?"<>|')
+
+
+def _validate_pose_names(names: list[str]) -> None:
+    """Pose names become file names (issue #1879): the checkpoint's
+    `<name>.png`, the generator's `guide-<name>.png`, the CLI's saved
+    key. Validate once, up front, before any generation: a name with
+    a path separator or a character Windows refuses in a file name
+    crashes the run only after its pose is drawn, and a duplicated
+    name silently overwrites the earlier pose's key — the checkpoint
+    then resumes the first pose carrying the second's drawing.
+    Spaces stay legal (sets in the wild use them); what is refused
+    is what breaks a file name on any platform, an empty name, and
+    a repeat."""
+    seen: set[str] = set()
+    for name in names:
+        if not name.strip() or name in (".", ".."):
+            raise ValueError(f"pose name {name!r} is not a usable file name — "
+                             "a pose name must name its key file")
+        hostile = sorted({c for c in name if c in _NAME_HOSTILE or ord(c) < 32})
+        if hostile:
+            raise ValueError(f"pose name {name!r} cannot be a file name — it "
+                             f"carries {', '.join(repr(c) for c in hostile)}, which "
+                             "file names refuse; rename the pose without them")
+        if name in seen:
+            raise ValueError(f"pose name {name!r} is used twice — each pose's key "
+                             "is saved under its name, so a repeat overwrites the "
+                             "earlier pose's key; give every pose its own name")
+        seen.add(name)
+
+
 def generate_keyset(poses, *, master, generate, attempts: int = DEFAULT_ATTEMPTS,
                     max_spread: float | None = None, seed: int | None = None,
                     features=None, feedback: bool = True,
@@ -850,6 +881,13 @@ def generate_keyset(poses, *, master, generate, attempts: int = DEFAULT_ATTEMPTS
     warps a drawing — so no gate ever measures a distorted picture
     and no distorted picture is ever kept.
 
+    Pose names are validated before anything is generated (issue
+    #1879): they become file names, so a name carrying a path
+    separator or a character file names refuse, an empty name, and
+    a repeated name are all refused up front, with the name and the
+    reason — never after a pose is drawn, and never silently, the
+    way a duplicate used to overwrite the earlier pose's key.
+
     `checkpoint` (issue #1227): a folder the run persists its kept
     poses into as they land, and resumes from on a later call —
     the kept keys as `<name>.png`, the records in a manifest
@@ -896,6 +934,7 @@ def generate_keyset(poses, *, master, generate, attempts: int = DEFAULT_ATTEMPTS
     base_seed = random.randint(1, 2 ** 31 - 1) if seed is None else int(seed)
     names = [str(pose.get("name") or f"pose {i + 1}")
              for i, pose in enumerate(poses)]
+    _validate_pose_names(names)
 
     checkpoint_dir = Path(checkpoint) if checkpoint is not None else None
     identity = None
