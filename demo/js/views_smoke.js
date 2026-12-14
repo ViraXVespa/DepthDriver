@@ -763,11 +763,31 @@ function verdictLine(d, c) {
 // watcher on different code show both stamps on the one page. A
 // payload whose code did not come from a readable checkout names
 // that instead of staying silent.
+//
+// The stamp is the derivation's, kept truthful by the freshness
+// clock (issue #1978): when the checkout has moved past the code
+// this studio loaded, the figures are re-derived from the checkout
+// as it stands, and the stamp is that checkout's. When the fresh
+// read cannot be made, the payload carries the lag and the line
+// words it in full: these are the older code's figures, both
+// checkouts named, and verdicts a changed judge would stale may
+// still show as current until the studio restarts.
 function codeLine(d) {
   // Practice keeps its one clause in the verdict line and nowhere
   // else on the page; its payload claims no checkout stamp either.
   if (d.simulated) return null;
   const sha = d.code && d.code.checkout;
+  if (d.code_lag) {
+    const from = d.code_lag.computed_with
+      ? `code from checkout ${d.code_lag.computed_with.slice(0, 12)}`
+      : "code whose checkout could not be read";
+    return h("p", { class: "small muted smoke-code" },
+      `Figures computed with ${from}; the checkout has moved to ` +
+      `${d.code_lag.checkout.slice(0, 12)} and a fresh read of its code ` +
+      "could not be made, so verdicts a changed judge would mark out of " +
+      "date may still show as current here. Restart the studio to serve " +
+      "the new code.");
+  }
   const text = sha
     ? `Figures computed with code from checkout ${sha.slice(0, 12)}.`
     : "Figures computed with code that did not come from a readable git checkout, so no checkout is named for them.";
