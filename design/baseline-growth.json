@@ -853,4 +853,13 @@
       "reason": "the coverage read gains person_flag beside person_fail: the person's unresolved flag standing on a case, the fact the review queue's new Flagged pool parks on (issue #1691)",
       "issue": "#1691"
   }
+  ,
+  {
+      "baseline": "design/file-cap-baseline.json",
+      "path": "depthdriver/cli/main.py",
+      "from": 51536,
+      "to": 53262,
+      "reason": "cmd_init learns TOML-safe name quoting with a parse-back check, and cmd_run learns to refuse unknown types and steps before building a plan (issues #1869, #1871)",
+      "issue": "#1869"
+  }
 ]

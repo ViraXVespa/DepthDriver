@@ -63,6 +63,36 @@ class Cli(unittest.TestCase):
             self.assertEqual(run("check", "--game", str(game))[0], 0)
             self.assertEqual(run("init", str(game))[0], 1)  # never overwrites
 
+    def test_init_escapes_the_name_for_toml(self):
+        # Issue #1869: a name with a quote, a backslash or a newline is
+        # substituted already quoted, so the written config parses and
+        # the game loads under the name its owner gave it.
+        for name in ('A "quoted" \\ game', "two\nlines"):
+            with tempfile.TemporaryDirectory() as tmp:
+                game = Path(tmp) / "g"
+                code, out = run("init", str(game), "--name", name, "--no-host")
+                self.assertEqual(code, 0, out)
+                self.assertEqual(load_game(game).name, name)
+                self.assertEqual(run("check", "--game", str(game))[0], 0)
+
+    def test_run_refuses_an_unknown_type(self):
+        # Issue #1871: a typo'd --type is refused before any plan is
+        # built, in plain words, with the known types named.
+        code, out = run("run", "still", "--game", str(MINIGAME),
+                        "--type", "nosuch", "--step", "art", "--dry-run")
+        self.assertEqual(code, 1)
+        self.assertIn("no type called 'nosuch'", out)
+        self.assertIn("coin", out)
+
+    def test_run_refuses_an_unknown_step(self):
+        # Issue #1871: a typo'd --step is refused the same way, against
+        # the type's own plan.
+        code, out = run("run", "still", "--game", str(MINIGAME),
+                        "--type", "coin", "--step", "nosuch", "--dry-run")
+        self.assertEqual(code, 1)
+        self.assertIn("coin has no step called 'nosuch'", out)
+        self.assertIn("art", out)
+
     def test_init_leaves_models_to_the_profile(self):
         # Q37 (rec b): a new game pins no model picks; the hardware profile decides.
         # The [models] section is written commented out, so its shape is visible.
