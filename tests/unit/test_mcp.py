@@ -435,20 +435,22 @@ class McpCase(GameCase):
         self.assertEqual(self.store.load("hero")["sections"]["animation"]["data"]["clips"],
                          ["idle", "jump"], "a refused set writes nothing")
 
-    def test_set_pictures_section(self):
-        entries = [{"file": "pictures/hero-idle.png", "status": "pending",
+    def test_set_pictures_registry(self):
+        entries = [{"file": "pictures/hero-idle.png", "state": "pending",
                     "provenance": {"source": "run 12"}}]
-        doc = self.call("set", {"type": "hero", "id": "hero", "path": "sections.pictures.pictures",
+        doc = self.call("set", {"type": "hero", "id": "hero", "path": "pictures",
                                 "value": entries}, write=True)
-        self.assertEqual(doc["sections"]["pictures"]["data"]["pictures"], entries)
+        landed = list(doc["pictures"].values())
+        self.assertEqual([(e["file"], e["state"], e["provenance"]) for e in landed],
+                         [("pictures/hero-idle.png", "pending", {"source": "run 12"})])
         got = self.call("get", {"type": "hero", "id": "hero"})
-        self.assertEqual(got["sections"]["pictures"]["data"]["pictures"], entries)
-        got = self.call("set", {"type": "hero", "id": "hero", "path": "sections.pictures.pictures",
-                                "value": [{"status": "pending"}]}, write=True)
+        self.assertEqual(got["pictures"], doc["pictures"])
+        got = self.call("set", {"type": "hero", "id": "hero", "path": "pictures",
+                                "value": [{"state": "pending"}]}, write=True)
         self.assertTrue(got.get("isError"))
         self.assertIn("each picture needs its file", got["text"])
-        self.assertEqual(self.store.load("hero")["sections"]["pictures"]["data"]["pictures"],
-                         entries, "a refused set writes nothing")
+        self.assertEqual(self.store.load("hero")["pictures"], doc["pictures"],
+                         "a refused set writes nothing")
 
     def test_create_lands_a_readable_subject(self):
         doc = self.call("create", {"type": "hero", "name": "Brave Knight"}, write=True)
@@ -1077,9 +1079,9 @@ class McpCase(GameCase):
         pictures.mkdir(parents=True, exist_ok=True)
         _png(pictures / "hero-front.png", (200, 60, 60))
         _png(pictures / "hero-side.png", (60, 200, 60))
-        set_field(self.store, "hero", "hero", "sections.pictures.pictures", [
-            {"file": "pictures/hero-front.png", "status": "approved", "pose": "front"},
-            {"file": "pictures/hero-side.png", "status": "approved", "pose": "side"},
+        set_field(self.store, "hero", "hero", "pictures", [
+            {"file": "pictures/hero-front.png", "state": "approved", "pose": "front"},
+            {"file": "pictures/hero-side.png", "state": "approved", "pose": "side"},
         ])
         row = self.call("sheet_compose", {"type": "hero", "id": "hero"}, write=True)
         self.assertEqual(row["file"], "pictures/hero-sheet-v1.png")
