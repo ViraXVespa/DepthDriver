@@ -862,4 +862,13 @@
       "reason": "cmd_init learns TOML-safe name quoting with a parse-back check, and cmd_run learns to refuse unknown types and steps before building a plan (issues #1869, #1871)",
       "issue": "#1869"
   }
+  ,
+  {
+      "baseline": "design/file-cap-baseline.json",
+      "path": "depthdriver/studio/smoke.py",
+      "from": 33684,
+      "to": 40789,
+      "reason": "the smoke derivation's freshness clock (issue #1978): the loaded stamp's probe, the derivation's three routes (in-process while the checkout stands where the process loaded, fresh from the moved checkout, the lag named when the fresh read fails), and the payload's derivation stamp and code_lag — the page's figures are computed with the checkout's current code, named as such",
+      "issue": "#1978"
+  }
 ]
