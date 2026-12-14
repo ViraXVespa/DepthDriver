@@ -855,6 +855,15 @@
   ,
   {
       "baseline": "design/file-cap-baseline.json",
+      "path": "depthdriver/smoke/watch.py",
+      "from": 67925,
+      "to": 75540,
+      "reason": "the checkout probes answer only for DepthDriver's own checkout (an installed copy inside an unrelated repo no longer lends that repo's HEAD as this code's stamp), and the watch lock records the holder's process start token beside its pid, judges liveness on both, and takes a stale lock over atomically (issues #1868 and #1875)",
+      "issue": "#1868"
+  }
+  ,
+  {
+      "baseline": "design/file-cap-baseline.json",
       "path": "depthdriver/smoke/coverage.py",
       "from": 39688,
       "to": 42065,

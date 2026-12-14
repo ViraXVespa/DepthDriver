@@ -10830,6 +10830,69 @@ class CheckoutHeadTests(TempDirCase):
         self.assertIsNone(watch_mod.checkout_remote_head(self.base))
         self.assertIsNone(watch_mod.checkout_remote_head(self.base / "missing"))
 
+    def test_installed_code_answers_none_inside_an_unrelated_repo(self):
+        """Issue #1868: the probes derive the checkout from this file's
+        own path, so code INSTALLED into an unrelated project's repo —
+        a venv inside someone's working tree — read that project's
+        HEAD back as DepthDriver's own stamp. Installed code has no
+        checkout: the probes answer None, as their docstrings always
+        promised, whatever repo encloses the install."""
+        enclosing = self.base / "some-project"
+        smoke_dir = enclosing / "lib" / "site-packages" / "depthdriver" / "smoke"
+        smoke_dir.mkdir(parents=True)
+        (smoke_dir / "watch.py").write_text("# installed\n", encoding="utf-8")
+        self._git_in(enclosing, "init", "-q")
+        (enclosing / "code.py").write_text("one\n", encoding="utf-8")
+        self._git_in(enclosing, "add", ".")
+        self._git_in(enclosing, "-c", "user.email=t@t", "-c", "user.name=t",
+                     "commit", "-q", "-m", "one")
+        with mock.patch.object(watch_mod, "__file__", str(smoke_dir / "watch.py")):
+            self.assertIsNone(watch_mod.checkout_head())
+            self.assertIsNone(watch_mod.checkout_remote_head())
+            self.assertIsNone(watch_mod.checkout_state())
+
+    def test_a_vendored_copy_inside_another_project_answers_none(self):
+        """Issue #1868: a copy of the package vendored into another
+        project's tree has the checkout LAYOUT and a real enclosing
+        repo, but the repo is the host project's — its pyproject
+        names the host, not depthdriver — so the probes answer None
+        rather than the host project's HEAD."""
+        host = self.base / "host-project"
+        smoke_dir = host / "depthdriver" / "smoke"
+        smoke_dir.mkdir(parents=True)
+        (smoke_dir / "watch.py").write_text("# vendored\n", encoding="utf-8")
+        (host / "pyproject.toml").write_text(
+            "[project]\nname = \"host-project\"\n", encoding="utf-8")
+        self._git_in(host, "init", "-q")
+        self._git_in(host, "add", ".")
+        self._git_in(host, "-c", "user.email=t@t", "-c", "user.name=t",
+                     "commit", "-q", "-m", "one")
+        with mock.patch.object(watch_mod, "__file__", str(smoke_dir / "watch.py")):
+            self.assertIsNone(watch_mod.checkout_head())
+            self.assertIsNone(watch_mod.checkout_state())
+
+    def test_code_in_its_own_checkout_reads_its_head(self):
+        """Issue #1868: the guard refuses only what is not provably
+        this project's own checkout — code living in a real checkout
+        (a .git at the root, the project's own pyproject) still reads
+        its HEAD with no root named, exactly as before."""
+        checkout = self.base / "DepthDriver"
+        smoke_dir = checkout / "depthdriver" / "smoke"
+        smoke_dir.mkdir(parents=True)
+        (smoke_dir / "watch.py").write_text("# checked out\n", encoding="utf-8")
+        (checkout / "pyproject.toml").write_text(
+            "[project]\nname = \"depthdriver\"\n", encoding="utf-8")
+        self._git_in(checkout, "init", "-q")
+        self._git_in(checkout, "add", ".")
+        self._git_in(checkout, "-c", "user.email=t@t", "-c", "user.name=t",
+                     "commit", "-q", "-m", "one")
+        head = self._git_in(checkout, "rev-parse", "HEAD")
+        with mock.patch.object(watch_mod, "__file__", str(smoke_dir / "watch.py")):
+            self.assertEqual(watch_mod.checkout_head(), head)
+            state = watch_mod.checkout_state()
+            self.assertIsNotNone(state)
+            self.assertEqual(state["head"], head)
+
     def test_reexec_replays_the_same_command(self):
         with mock.patch.object(watch_mod.os, "execv") as execv:
             watch_mod.reexec()
@@ -11065,6 +11128,101 @@ class LockTests(TempDirCase):
         lock = watch_mod.WatchLock(self.path)
         self.assertIsNone(lock.acquire())
         lock.release()
+
+    def test_the_lock_records_the_holders_process_start(self):
+        """Issue #1875: the lock names the holder's pid AND the moment
+        its process started, so the number alone is never the whole
+        identity of the holder; the notes the holder writes afterwards
+        (activity, code, set-asides) keep the token."""
+        lock = watch_mod.WatchLock(self.path)
+        self.assertIsNone(lock.acquire())
+        doc = json.loads(self.path.read_text(encoding="utf-8"))
+        self.assertEqual(doc["pid"], os.getpid())
+        self.assertEqual(doc["proc_start"],
+                         watch_mod._process_start(os.getpid()))
+        lock.note_activity({"kind": "waiting",
+                            "since": "2026-12-08T10:05:00-06:00"})
+        doc = json.loads(self.path.read_text(encoding="utf-8"))
+        self.assertEqual(doc["proc_start"],
+                         watch_mod._process_start(os.getpid()))
+        lock.release()
+
+    def test_a_recycled_pid_does_not_make_a_stale_lock_live(self):
+        """Issue #1875: after a crash or a reboot, a dead watch's pid
+        can belong to an unrelated program. A lock naming that pid
+        with a start token the live process does not have is stale:
+        status() reads no watch, and a new watch takes the lock over
+        instead of refusing forever. The same pid with its TRUE start
+        token is the live holder it claims to be: refused, and
+        status() hands its record over."""
+        import subprocess
+        import sys
+
+        proc = subprocess.Popen(
+            [sys.executable, "-c", "import time; time.sleep(60)"])
+        try:
+            token = watch_mod._process_start(proc.pid)
+            self.assertIsNotNone(token)
+            ledger = Path(self.td.name) / "smoke.json"
+            self.path.write_text(json.dumps(
+                {"pid": proc.pid, "proc_start": token + 1,
+                 "started": "2026-12-01T00:00:00-06:00"}), encoding="utf-8")
+            self.assertIsNone(watch_mod.status(ledger))
+            lock = watch_mod.WatchLock(self.path)
+            self.assertIsNone(lock.acquire())
+            lock.release()
+            self.path.write_text(json.dumps(
+                {"pid": proc.pid, "proc_start": token,
+                 "started": "2026-12-01T00:00:00-06:00"}), encoding="utf-8")
+            doc = watch_mod.status(ledger)
+            self.assertIsNotNone(doc)
+            self.assertEqual(doc["pid"], proc.pid)
+            refusal = watch_mod.WatchLock(self.path).acquire()
+            self.assertIsNotNone(refusal)
+            self.assertIn("already running", refusal)
+        finally:
+            proc.terminate()
+            proc.wait()
+
+    def test_a_lock_from_before_start_tokens_is_judged_on_its_pid(self):
+        """Issue #1875: a lock written by a watch from before start
+        tokens were recorded carries none, and a live pid alone makes
+        it the live holder it claims to be — the start-token test
+        never refuses a watch that is actually running on older
+        code."""
+        import subprocess
+        import sys
+
+        proc = subprocess.Popen(
+            [sys.executable, "-c", "import time; time.sleep(60)"])
+        try:
+            self.path.write_text(json.dumps(
+                {"pid": proc.pid, "started": "earlier"}), encoding="utf-8")
+            self.assertIsNotNone(
+                watch_mod.status(Path(self.td.name) / "smoke.json"))
+            refusal = watch_mod.WatchLock(self.path).acquire()
+            self.assertIsNotNone(refusal)
+            self.assertIn("already running", refusal)
+        finally:
+            proc.terminate()
+            proc.wait()
+
+    def test_takeover_restores_a_lock_that_is_not_the_one_read(self):
+        """Issue #1875: the stale-takeover race — the old code unlinked
+        the lock and retried, so two starters could each unlink the
+        other's fresh lock and both run. The takeover now moves the
+        lock aside atomically and compares it against the text the
+        stale decision was read from: the stale text clears the way;
+        any other text is a fresh holder's lock, restored untouched,
+        and the starter goes back to reading."""
+        lock = watch_mod.WatchLock(self.path)
+        fresh = json.dumps({"pid": 4242, "started": "just now"})
+        self.path.write_text(fresh, encoding="utf-8")
+        self.assertFalse(
+            lock._take_over_stale('{"pid": 1, "started": "long ago"}'))
+        self.assertEqual(self.path.read_text(encoding="utf-8"), fresh)
+        self.assertTrue(lock._take_over_stale(fresh))
+        self.assertFalse(self.path.exists())
 
     def test_activity_is_recorded_in_the_lock(self):
         """The holder's activity rides in its own lock — what it is doing
