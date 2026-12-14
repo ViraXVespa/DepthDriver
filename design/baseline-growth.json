@@ -739,6 +739,22 @@
   },
   {
       "baseline": "design/file-cap-baseline.json",
+      "path": "depthdriver/smoke/artifacts.py",
+      "from": 12669,
+      "to": 14063,
+      "reason": "the artifacts store gains the review slot and keep_review_sheet: the picture a VL review was sent is kept per case so the packet survives the review phase's scratch (issue #1693)",
+      "issue": "#1693"
+  },
+  {
+      "baseline": "design/file-cap-baseline.json",
+      "path": "depthdriver/smoke/review.py",
+      "from": 85376,
+      "to": 87525,
+      "reason": "the review record keeps the packet it judged (the exact prompt text and the kept sheet) and the recorded explanation drops the reply contract's echoed tail from its head (issue #1693)",
+      "issue": "#1693"
+  },
+  {
+      "baseline": "design/file-cap-baseline.json",
       "path": "depthdriver/smoke/watch.py",
       "from": 57011,
       "to": 67925,
@@ -755,6 +771,14 @@
   },
   {
       "baseline": "design/file-cap-baseline.json",
+      "path": "depthdriver/studio/smoke.py",
+      "from": 33110,
+      "to": 33684,
+      "reason": "the smoke payload enriches the review's kept packet picture with its serving URL and on-disk state, like any other kept file (issue #1693)",
+      "issue": "#1693"
+  },
+  {
+      "baseline": "design/file-cap-baseline.json",
       "path": "depthdriver/smoke/cli.py",
       "from": 18278,
       "to": 18364,
@@ -768,5 +792,23 @@
       "to": 53383,
       "reason": "the smoke doc names the blocked verdict's set-aside: a setup block sets its case aside at once, a busy queue after a bounded run of blocks, and the setup_blocked count in the studio payload (issue #1979)",
       "issue": "#1979"
+  }
+  ,
+  {
+      "baseline": "design/file-cap-baseline.json",
+      "path": "depthdriver/drivers/keyset.py",
+      "from": 69133,
+      "to": 71172,
+      "reason": "the #1879 pose-name validation: _validate_pose_names, its docstring, and the generate_keyset docstring paragraph \u2014 names validated up front before generation",
+      "issue": "#1879"
+  }
+  ,
+  {
+      "baseline": "design/file-cap-baseline.json",
+      "path": "depthdriver/drivers/cutout.py",
+      "from": 14122,
+      "to": 16820,
+      "reason": "the #1920 whole-canvas stack check: the stacking measurement, per-part attribution and extension accounting in build_rig, with its docstring",
+      "issue": "#1920"
   }
 ]

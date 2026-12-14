@@ -61,6 +61,35 @@ def _poses(*guides):
     return [{"name": f"pose {i + 1}", "guide": g} for i, g in enumerate(guides)]
 
 
+class PoseNames(unittest.TestCase):
+    def test_hostile_and_duplicate_names_refused_before_generation(self):
+        # Issue #1879: names become file names — refuse up front,
+        # before the generator is ever called.
+        master = _figure()
+        guide = _figure()
+        calls = []
+
+        def gen(g, pose, seed):
+            calls.append(pose)
+            return g.copy()
+
+        for bad in ("walk/1", "run:left", "  "):
+            with self.assertRaises(ValueError, msg=bad):
+                keyset.generate_keyset([{"name": bad, "guide": guide}],
+                                       master=master, generate=gen)
+        with self.assertRaises(ValueError):
+            keyset.generate_keyset(
+                [{"name": "x", "guide": guide}, {"name": "x", "guide": guide}],
+                master=master, generate=gen)
+        self.assertEqual(calls, [])
+
+    def test_spaced_names_still_run(self):
+        master = _figure()
+        res = keyset.generate_keyset(_poses(_figure(), _figure()),
+                                     master=master, generate=_echo)
+        self.assertTrue(res["ok"], res["message"])
+
+
 class Conditioning(unittest.TestCase):
     def test_guides_land_on_the_master_skeleton(self):
         # The raw guides disagree with the master and with each other;

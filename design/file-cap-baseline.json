@@ -125,11 +125,27 @@
   },
   {
     "path": "depthdriver/drivers/cutout.py",
-    "bytes": 14122
+    "bytes": 16820,
+    "raises": [
+      {
+        "from": 14122,
+        "to": 16820,
+        "reason": "the #1920 whole-canvas stack check: the stacking measurement, attribution and extension accounting in build_rig",
+        "issue": "#1920"
+      }
+    ]
   },
   {
     "path": "depthdriver/drivers/keyset.py",
-    "bytes": 69133
+    "bytes": 71172,
+    "raises": [
+      {
+        "from": 69133,
+        "to": 71172,
+        "reason": "the #1879 pose-name validation: _validate_pose_names, its docstring, and the generate_keyset docstring paragraph",
+        "issue": "#1879"
+      }
+    ]
   },
   {
     "path": "depthdriver/drivers/mesh.py",
@@ -329,7 +345,7 @@
   },
   {
     "path": "depthdriver/smoke/artifacts.py",
-    "bytes": 12669
+    "bytes": 14063
   },
   {
     "path": "depthdriver/smoke/cases.py",
@@ -374,7 +390,7 @@
   },
   {
     "path": "depthdriver/smoke/review.py",
-    "bytes": 85376
+    "bytes": 87525
   },
   {
     "path": "depthdriver/smoke/runner.py",
@@ -430,7 +446,7 @@
   },
   {
     "path": "depthdriver/studio/smoke.py",
-    "bytes": 33110
+    "bytes": 33684
   },
   {
     "path": "depthdriver/studio/steps.py",

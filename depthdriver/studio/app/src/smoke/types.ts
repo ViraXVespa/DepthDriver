@@ -97,6 +97,12 @@ export interface EntryReview {
   at?: string;
   fingerprint?: string;
   corroboration?: Corroboration | null;
+  /** The packet this review judged, kept on the record (#1693): the
+   * exact prompt text of the ask the verdict stands on, and the kept
+   * picture that was sent with it — the composed sheet, or the
+   * single panel. Absent on reviews recorded before packet keeping. */
+  packet_prompt?: string;
+  packet_sheet?: ArtifactRef;
 }
 
 export interface SmokeRequest {
