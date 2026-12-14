@@ -931,4 +931,13 @@
       "reason": "the smoke derivation's freshness clock (issue #1978): the loaded stamp's probe, the derivation's three routes (in-process while the checkout stands where the process loaded, fresh from the moved checkout, the lag named when the fresh read fails), and the payload's derivation stamp and code_lag — the page's figures are computed with the checkout's current code, named as such (re-measured on the merged tree: this step stands on the #1981 step's 33684 -> 35527)",
       "issue": "#1978"
   }
+  ,
+  {
+      "baseline": "design/file-cap-baseline.json",
+      "path": "tools/pre_pr_gate.py",
+      "from": null,
+      "to": 14734,
+      "reason": "the landing gate's seam swap (issue #2013): the status landing-check consumption — the one invocation, the declaration handling for a non-default base, and the verdict mapping back into the gate's Results — carries the module over the file cap for the first time (it landed inside the cap at 9,991 bytes in PR #2007, unbaselined)",
+      "issue": "#2013"
+  }
 ]

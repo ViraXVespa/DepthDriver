@@ -545,6 +545,10 @@
     "bytes": 30623
   },
   {
+    "path": "tools/pre_pr_gate.py",
+    "bytes": 14734
+  },
+  {
     "path": "tools/release_check.py",
     "bytes": 23516
   },
