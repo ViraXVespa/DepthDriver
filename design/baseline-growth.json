@@ -737,4 +737,13 @@
       "reason": "the runner's workflow-case dispatch gains the frames branch beside the anim branch: a frames case is judged by judge_frames against its guide (issue #1767's held line, landed once its gate cleared)",
       "issue": "#1767"
   }
+  ,
+  {
+      "baseline": "design/file-cap-baseline.json",
+      "path": "depthdriver/drivers/cutout.py",
+      "from": 14122,
+      "to": 16820,
+      "reason": "the #1920 whole-canvas stack check: the stacking measurement, per-part attribution and extension accounting in build_rig, with its docstring",
+      "issue": "#1920"
+  }
 ]

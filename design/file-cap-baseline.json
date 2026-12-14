@@ -125,7 +125,15 @@
   },
   {
     "path": "depthdriver/drivers/cutout.py",
-    "bytes": 14122
+    "bytes": 16820,
+    "raises": [
+      {
+        "from": 14122,
+        "to": 16820,
+        "reason": "the #1920 whole-canvas stack check: the stacking measurement, attribution and extension accounting in build_rig",
+        "issue": "#1920"
+      }
+    ]
   },
   {
     "path": "depthdriver/drivers/keyset.py",
