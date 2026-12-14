@@ -75,7 +75,24 @@ The rules it lives by:
   the server may come back, so it is never counted and never sets
   anything aside. A blocked set-aside is keyed to the fingerprint
   it formed under, like the fail set-aside, and is recorded in the
-  lock so the studio can name it (see WatchLock).`
+  lock so the studio can name it (see WatchLock).
+- **Cases that cannot run, and cases that only time out, are set
+  aside too.** When the runner itself raises before recording
+  anything — the sweep's setup or the write side failing, not a
+  per-case exception, which already verdicts — the case stays owed
+  at the head with nothing recorded, so before issue #1981 it was
+  retried forever the same way. Could-not-run outcomes now count
+  toward the same bound, and at the bound the case is set aside,
+  named in the log and recorded in the lock with the error that
+  caused it; a run of them across different cases is the sweep's
+  own setup failing and is named as such when it forms. A recorded
+  `timeout` verdict is owed again at the head of the schedule, so
+  before issue #1982 a case that deterministically timed out
+  re-ran back-to-back forever; consecutive timeouts now count
+  toward the same bound before the set-aside forms, so a single
+  slow run keeps its retry. Both set-asides are keyed to the
+  fingerprint they formed under, like the blocked set-aside, and
+  lift on a fingerprint change or a restart.`
 - **Current code, or a loud restart.** A Python process cannot pick up
   changed code, so a long-lived watch is one checkout pull away from
   deriving its cases with yesterday's schemas and registries — and
@@ -529,12 +546,48 @@ class WatchLock:
         doc.update({"pid": os.getpid(), "blocked_set_asides": list(records)})
         self._store(doc)
 
+    def note_unrunnable_set_asides(self, records) -> None:
+        """Record the holder's unrunnable set-asides — the cases the
+        runner itself raised on before recording anything, set aside
+        at the bound (see Watcher) — in the lock itself, under the
+        same holder-only, atomic-write rules as
+        note_blocked_set_asides. Each record is {"case": the id,
+        "error": the error the runner raised}: the studio applies
+        the set to its owed_next the way it applies the other
+        set-asides (issue #1727), so the page's list stays the
+        watch's list, and the error names what is broken — a sweep
+        setup that fails for every case reads differently from one
+        case's own defect (issue #1981)."""
+        if not self.acquired:
+            return
+        doc = self._holder()
+        doc.update({"pid": os.getpid(),
+                    "unrunnable_set_asides": list(records)})
+        self._store(doc)
+
+    def note_timeout_set_asides(self, case_ids) -> None:
+        """Record the holder's timeout set-asides — the cases that
+        timed out consecutively to the bound and stand set aside
+        until their fingerprint changes or the watch restarts (see
+        Watcher) — in the lock itself, under the same holder-only,
+        atomic-write rules as note_set_asides. The studio applies
+        the exclusion to its owed_next the way it applies the fail
+        set-asides (issue #1727), so the page's list stays the
+        watch's list (issue #1982)."""
+        if not self.acquired:
+            return
+        doc = self._holder()
+        doc.update({"pid": os.getpid(),
+                    "timeout_set_asides": sorted(case_ids)})
+        self._store(doc)
+
 
 def status(ledger_file: Path | None = None) -> dict | None:
     """The live watch's own record, for surfaces that report on it (the
     studio's Smoke page): the lock document of a watch that is still
     running — {pid, proc_start?, started, activity?, code?,
-    set_asides?, blocked_set_asides?} — or None when no watch is
+    set_asides?, blocked_set_asides?, unrunnable_set_asides?,
+    timeout_set_asides?} — or None when no watch is
     running: no lock, an unreadable lock, or a stale lock whose holder
     is gone — including a lock whose pid an unrelated process has
     recycled, which the recorded process start token exposes (issue
@@ -550,7 +603,11 @@ def status(ledger_file: Path | None = None) -> dict | None:
     recording holds a lock without one, and that absence is the truth
     the same way. "blocked_set_asides" is the holder's blocked
     set-asides (see WatchLock.note_blocked_set_asides), under the
-    same rule."""
+    same rule. "unrunnable_set_asides" is the holder's set-asides
+    for cases the runner itself raised on (see
+    WatchLock.note_unrunnable_set_asides), and "timeout_set_asides"
+    its set-asides for consecutively timing-out cases (see
+    WatchLock.note_timeout_set_asides), under the same rule."""
     path = lock_path(ledger_file)
     try:
         doc = json.loads(path.read_text(encoding="utf-8"))
@@ -774,7 +831,9 @@ class Watcher:
                  ledger_file: Path | None = None, scratch_base: Path | None = None,
                  review_ask=None, stamp=None, activity=None,
                  remote_stamp, code_note=None, set_asides_note=None,
-                 blocked_set_asides_note=None) -> None:
+                 blocked_set_asides_note=None,
+                 unrunnable_set_asides_note=None,
+                 timeout_set_asides_note=None) -> None:
         self.tracked = TrackedClient(client)
         self.idle_seconds = float(idle_seconds)
         self.poll_seconds = float(poll_seconds)
@@ -830,6 +889,39 @@ class Watcher:
         self.session_blocked: dict[str, str] = {}
         self._blocked_setup: set[str] = set()
         self._blocked_attempts: dict[str, int] = {}
+        # Cases set aside this session because the runner itself
+        # raised before recording anything (issue #1981): a raise
+        # from run_cases is not a verdict — the case recorded
+        # nothing and stayed owed at the head of the queue, so
+        # without a set-aside one case whose run raises (a scratch
+        # build that will not build, a store that will not open) is
+        # retried forever and starves everything behind it. The map
+        # is case id -> the fingerprint it failed under, keyed like
+        # the blocked set-aside beside it; _unrunnable_attempts
+        # counts a case's consecutive could-not-run outcomes toward
+        # BLOCKED_SET_ASIDE_AFTER, any completed run clears the
+        # count, and _unrunnable_errors keeps the latest error per
+        # case for the set-aside's log line and the lock's record.
+        # _cnr_streak is the run of consecutive could-not-run
+        # outcomes across the whole sweep: when it spans different
+        # cases it is the sweep's own setup failing rather than any
+        # case, and it is named as such once, when it forms.
+        self.session_unrunnable: dict[str, str] = {}
+        self._unrunnable_attempts: dict[str, int] = {}
+        self._unrunnable_errors: dict[str, str] = {}
+        self._cnr_streak: list[str] = []
+        self._cnr_streak_named = False
+        # Cases set aside this session because they timed out
+        # consecutively to the bound (issue #1982): a recorded
+        # timeout is a verdict and the case stays owed at the head
+        # of the schedule, so a case that deterministically times
+        # out would re-run back-to-back forever. The bound leaves a
+        # single slow run its retry — only the consecutive run
+        # forms the set-aside. The map is keyed like the other
+        # set-asides, and _timeout_attempts counts a case's
+        # consecutive timeouts; any other verdict clears the count.
+        self.session_timed_out: dict[str, str] = {}
+        self._timeout_attempts: dict[str, int] = {}
         self.review_ask = review_ask
         # The activity seam: a callable the watch tells what it is doing
         # (see _set_activity). Production passes the lock's
@@ -868,6 +960,16 @@ class Watcher:
         # production, so the studio can count the setup-blocked ones
         # and apply the whole set to its owed_next); None silences it.
         self._blocked_set_asides_note = blocked_set_asides_note
+        # The unrunnable set-aside record seam: the same shape for
+        # the set-asides the runner's own raises earn (the lock's
+        # note_unrunnable_set_asides in production, so the studio
+        # can apply the exclusion to its owed_next and name the
+        # error); None silences it.
+        self._unrunnable_set_asides_note = unrunnable_set_asides_note
+        # The timeout set-aside record seam: the same shape again
+        # (the lock's note_timeout_set_asides in production); None
+        # silences it.
+        self._timeout_set_asides_note = timeout_set_asides_note
 
     def stop(self) -> None:
         self.stop_event.set()
@@ -960,6 +1062,74 @@ class Watcher:
                           "set aside for this session (it returns when its "
                           "fingerprint changes or the watch restarts)")
         self._note_blocked_set_asides()
+
+    def _note_unrunnable_set_asides(self) -> None:
+        """Tell the set-aside record (the lock, in production) the
+        unrunnable set-asides as they now stand, through the seam:
+        one {"case", "error"} record per case, sorted by case — the
+        error the runner raised, so a reader can tell a broken sweep
+        setup from a broken case. A failed write is said in the log
+        and never stops the watch, as with _note_set_asides."""
+        if self._unrunnable_set_asides_note is None:
+            return
+        records = [{"case": case_id,
+                    "error": self._unrunnable_errors.get(case_id, "")}
+                   for case_id in sorted(self.session_unrunnable)]
+        try:
+            self._unrunnable_set_asides_note(records)
+        except Exception as exc:
+            self.progress(f"smoke watch: I could not record my unrunnable "
+                          f"set-asides ({type(exc).__name__}: {exc}); the "
+                          "studio cannot see them until the record writes "
+                          "again")
+
+    def _set_aside_unrunnable(self, case) -> None:
+        """Set a case aside for the rest of this session because the
+        runner itself raised on it BLOCKED_SET_ASIDE_AFTER times in
+        a row (issue #1981), keyed to the fingerprint it failed
+        under, and name the set-aside in the log with the error that
+        caused it — a set-aside the machinery decided on is never
+        silent. The record the studio reads follows it at once."""
+        self.session_unrunnable[case.id] = case.fingerprint
+        self._unrunnable_attempts.pop(case.id, None)
+        error = self._unrunnable_errors.get(case.id, "the runner raised")
+        self.progress(f"smoke watch: {case.id} could not run "
+                      f"{BLOCKED_SET_ASIDE_AFTER} times in a row — {error}; "
+                      "set aside for this session (it returns when its "
+                      "fingerprint changes or the watch restarts)")
+        self._note_unrunnable_set_asides()
+
+    def _note_timeout_set_asides(self) -> None:
+        """Tell the set-aside record (the lock, in production) the
+        timeout set-asides as they now stand, through the seam: the
+        case ids, sorted, so the studio's owed_next can apply the
+        same exclusion owed_cases applies. A failed write is said in
+        the log and never stops the watch, as with _note_set_asides."""
+        if self._timeout_set_asides_note is None:
+            return
+        try:
+            self._timeout_set_asides_note(sorted(self.session_timed_out))
+        except Exception as exc:
+            self.progress(f"smoke watch: I could not record my timeout "
+                          f"set-asides ({type(exc).__name__}: {exc}); the "
+                          "studio cannot see them until the record writes "
+                          "again")
+
+    def _set_aside_timed_out(self, case) -> None:
+        """Set a case aside for the rest of this session because it
+        timed out BLOCKED_SET_ASIDE_AFTER times in a row (issue
+        #1982), keyed to the fingerprint it timed out under, and
+        name the set-aside in the log. A single slow run costs the
+        case nothing but time: only the consecutive run to the bound
+        forms the set-aside. The record the studio reads follows it
+        at once."""
+        self.session_timed_out[case.id] = case.fingerprint
+        self._timeout_attempts.pop(case.id, None)
+        self.progress(f"smoke watch: {case.id} has timed out "
+                      f"{BLOCKED_SET_ASIDE_AFTER} times in a row; "
+                      "set aside for this session (it returns when its "
+                      "fingerprint changes or the watch restarts)")
+        self._note_timeout_set_asides()
 
     # -- is the code this process is running still the checkout's code?
     def _moved_head(self) -> str | None:
@@ -1102,12 +1272,19 @@ class Watcher:
         # A blocked set-aside (issue #1979) excludes its case while
         # the case still carries the fingerprint it blocked under —
         # the same keying as the fail set-aside beside it, whose key
-        # is the recorded state.
+        # is the recorded state. The unrunnable and timeout
+        # set-asides (issues #1981, #1982) exclude theirs the same
+        # way: keyed to the fingerprint the case failed or timed
+        # out under.
         runnable = [c for c in picked
                     if not (c.id in self.session_failed
                             and coverage_mod.case_state(c, doc) == "fail")
                     and not (c.id in self.session_blocked
-                             and self.session_blocked[c.id] == c.fingerprint)]
+                             and self.session_blocked[c.id] == c.fingerprint)
+                    and not (c.id in self.session_unrunnable
+                             and self.session_unrunnable[c.id] == c.fingerprint)
+                    and not (c.id in self.session_timed_out
+                             and self.session_timed_out[c.id] == c.fingerprint)]
         # Same ordering as a sweep: owed-ness first (never-run cases ahead
         # of prompt-redos), model footprint inside each rank.
         states = {c.id: coverage_mod.case_state(c, doc) for c in runnable}
@@ -1304,6 +1481,8 @@ class Watcher:
         # from a watch too old to record them at all (issue #1727).
         self._note_set_asides()
         self._note_blocked_set_asides()
+        self._note_unrunnable_set_asides()
+        self._note_timeout_set_asides()
         stale = self._stale_start()
         if stale is not None:
             return stale
@@ -1336,7 +1515,8 @@ class Watcher:
             if not owed and not reviews:
                 self._set_activity("waiting")
                 if self.session_failed or self.session_review_failed \
-                        or self.session_blocked:
+                        or self.session_blocked or self.session_unrunnable \
+                        or self.session_timed_out:
                     # Nothing is awaiting a run or a review — but the
                     # set-asides are named for what they are (issue
                     # #811): a failed verdict is not "still owed", and
@@ -1350,6 +1530,14 @@ class Watcher:
                     if self.session_blocked:
                         held = len(self.session_blocked)
                         parts.append(f"{held} blocked case{'s' if held != 1 else ''} "
+                                     "set aside this session")
+                    if self.session_unrunnable:
+                        stuck = len(self.session_unrunnable)
+                        parts.append(f"{stuck} case{'s' if stuck != 1 else ''} "
+                                     "could not run this session and set aside")
+                    if self.session_timed_out:
+                        slow = len(self.session_timed_out)
+                        parts.append(f"{slow} timed-out case{'s' if slow != 1 else ''} "
                                      "set aside this session")
                     if self.session_review_failed:
                         blocked = len(self.session_review_failed)
@@ -1409,12 +1597,43 @@ class Watcher:
                 # A case whose setup itself failed (a scratch game that
                 # would not build, a store that would not open) must not
                 # kill the watch: report it, re-gate, and move on. The
-                # case recorded nothing, so it stays owed.
+                # case recorded nothing, so it stays owed — but not at
+                # the head forever (issue #1981): could-not-run
+                # outcomes count toward the bound the blocked path
+                # uses, and at the bound the case is set aside for the
+                # session, named in the log and recorded in the lock,
+                # so one case whose run raises cannot starve every
+                # case behind it. A run of them across different cases
+                # is the sweep's own setup failing, and is named as
+                # such when it forms.
+                error = f"{type(exc).__name__}: {exc}"
                 self.progress(f"smoke watch: {case.id} could not run "
-                              f"({type(exc).__name__}: {exc}); the watch goes on")
+                              f"({error}); the watch goes on")
+                attempts = self._unrunnable_attempts.get(case.id, 0) + 1
+                self._unrunnable_attempts[case.id] = attempts
+                self._unrunnable_errors[case.id] = error
+                self._cnr_streak.append(case.id)
+                if (len(self._cnr_streak) >= BLOCKED_SET_ASIDE_AFTER
+                        and len(set(self._cnr_streak)) > 1
+                        and not self._cnr_streak_named):
+                    self._cnr_streak_named = True
+                    distinct = list(dict.fromkeys(self._cnr_streak))
+                    self.progress(
+                        "smoke watch: " + ", ".join(distinct) + " could not "
+                        "run one after another — a run across different "
+                        "cases like that is the sweep's own setup failing, "
+                        "not the cases; each case is counted toward its "
+                        "own set-aside, and the watch goes on")
+                if attempts >= BLOCKED_SET_ASIDE_AFTER:
+                    self._set_aside_unrunnable(case)
                 need_gate = True
                 continue
             ran += 1
+            # The runner completed a sweep: the run of consecutive
+            # could-not-run outcomes is over, whatever this case's
+            # verdict is (issue #1981).
+            self._cnr_streak.clear()
+            self._cnr_streak_named = False
             rows = outcome["results"]
             row = rows[0] if rows else {}
             verdict = row.get("verdict")
@@ -1431,6 +1650,21 @@ class Watcher:
                 # A run that reached any other verdict ends the
                 # case's run of consecutive blocks.
                 self._blocked_attempts.pop(case.id, None)
+            # The same spent-pop for the unrunnable and timeout
+            # set-asides (issues #1981, #1982): a case that ran at
+            # all stood in the owed list for this attempt, so a
+            # set-aside it carried is spent — and a completed run
+            # ends its run of consecutive could-not-run outcomes.
+            if case.id in self.session_unrunnable:
+                self.session_unrunnable.pop(case.id)
+                self._unrunnable_errors.pop(case.id, None)
+            self._unrunnable_attempts.pop(case.id, None)
+            if case.id in self.session_timed_out:
+                self.session_timed_out.pop(case.id)
+            if verdict != "timeout":
+                # A run that reached any other verdict ends the
+                # case's run of consecutive timeouts.
+                self._timeout_attempts.pop(case.id, None)
             if verdict == "fail":
                 # Set aside for the rest of this session (see __init__):
                 # the ledger keeps it owed, the watch moves on.
@@ -1444,6 +1678,8 @@ class Watcher:
             # reads follows them (issue #1727).
             self._note_set_asides()
             self._note_blocked_set_asides()
+            self._note_unrunnable_set_asides()
+            self._note_timeout_set_asides()
             if verdict == "interrupted":
                 self._free_card()
                 if self.stop_event.is_set():
@@ -1486,6 +1722,20 @@ class Watcher:
                     self.progress(f"smoke watch: {case.id} could not start — "
                                   f"{reason}; back to waiting for quiet")
                     need_gate = True
+            elif verdict == "timeout":
+                # A recorded timeout is a verdict, and the case stays
+                # owed at the head of the schedule — so a case that
+                # deterministically times out would re-run
+                # back-to-back forever (issue #1982). Consecutive
+                # timeouts count toward the bound the blocked path
+                # uses; at the bound the case is set aside and the
+                # watch moves on. Below the bound the timeout costs
+                # the case nothing: a single slow run keeps its
+                # retry, and may pass.
+                attempts = self._timeout_attempts.get(case.id, 0) + 1
+                self._timeout_attempts[case.id] = attempts
+                if attempts >= BLOCKED_SET_ASIDE_AFTER:
+                    self._set_aside_timed_out(case)
             elif self.guard.yielded:
                 # The case finished, but foreign work was seen around it:
                 # the next case waits for a fresh quiet window.

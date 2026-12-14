@@ -105,7 +105,9 @@ def _cmd_watch(a) -> int:
                                 remote_stamp=watch_mod.checkout_remote_head,
                                 code_note=lock.note_code,
                                 set_asides_note=lock.note_set_asides,
-                                blocked_set_asides_note=lock.note_blocked_set_asides)
+                                blocked_set_asides_note=lock.note_blocked_set_asides,
+                                unrunnable_set_asides_note=lock.note_unrunnable_set_asides,
+                                timeout_set_asides_note=lock.note_timeout_set_asides)
     if client.queue_depth() is None:
         print("smoke watch: ComfyUI is not answering yet — the watch waits for it "
               "(the URL comes from the host file, or DD_COMFY_URL)")
