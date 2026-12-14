@@ -181,9 +181,14 @@ def cmd_init(args) -> int:
         out.parent.mkdir(parents=True, exist_ok=True)
         text = src.read_text(encoding="utf-8")
         if rel.as_posix() == CONFIG_NAME:
-            text = text.replace("{name}", name)
+            # The name lands inside a TOML string, so the quoted
+            # placeholder is what gets replaced: json.dumps is a valid
+            # TOML basic string, and a name carrying a quote, a backslash
+            # or a newline can no longer break the file it names (issue
+            # #1869). The placeholder stays quoted in the template, which
+            # is itself read as a game and must parse as it ships.
+            text = text.replace('"{name}"', json.dumps(name))
             if args.types:
-                import json
                 import re
                 text = re.sub(r"^order = .*$", "order = " + json.dumps(list(args.types)), text, count=1, flags=re.M)
                 # Drop the style sections of types this init did not pick,
@@ -193,6 +198,18 @@ def cmd_init(args) -> int:
                               lambda m: m.group(0) if m.group(1) in args.types else "", text)
         out.write_text(text, encoding="utf-8")
         made.append(rel.as_posix())
+    if CONFIG_NAME in made:
+        # The written config must parse before init calls itself done:
+        # a scaffold that only fails on the game's first `dd check`
+        # sends its owner hunting a syntax error init made (issue #1869).
+        import tomllib
+
+        try:
+            with open(dest / CONFIG_NAME, "rb") as fh:
+                tomllib.load(fh)
+        except (OSError, tomllib.TOMLDecodeError) as exc:
+            print(f"{dest / CONFIG_NAME} does not parse: {exc}")
+            return 1
     print(f"Set up {name} in {dest}: {len(made)} files.")
     for line in _add_missing_starter_checks(dest):
         print(line)
@@ -761,6 +778,21 @@ def cmd_run(args) -> int:
                          "give --subject to name the subject")
     if not args.type:
         raise SystemExit(f"{NAME}: say which type (--type) or which subject (--subject)")
+    # A typo'd type or step is refused here, before any plan is built:
+    # the runner used to take both on faith and quietly fall back to the
+    # game-wide base prompt, so a misspelt run spent real generation on
+    # the wrong picture and reported success (issue #1871). The wording
+    # follows Status.check_key's, the house's standing refusal shape.
+    if args.type not in game.types:
+        print(f"{NAME}: no type called {args.type!r}; known types: {', '.join(game.type_ids())}")
+        return 1
+    if args.step:
+        from depthdriver.core import flow
+
+        step_ids = [row["id"] for row in flow.plan(game, args.type)]
+        if args.step not in step_ids:
+            print(f"{NAME}: {args.type} has no step called {args.step!r}; its steps: {', '.join(step_ids)}")
+            return 1
     size = None
     if args.size:
         w, _, h = args.size.lower().partition("x")
