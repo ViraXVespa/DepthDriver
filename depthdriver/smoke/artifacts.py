@@ -34,6 +34,16 @@ consumed is copied here too (the fixtures live in the sweep's scratch area
 and an action's pictures in its scratch game; neither would survive).
 Each kept input carries its `role`: the plain words for what the file was
 to the run.
+
+The store also keeps, per case, the picture a VL review was SENT —
+the composed sheet or the single panel — under the `review` slot:
+
+    smoke-artifacts/<case-key>/review/   the freshest review's packet picture
+
+A judgement can only be judged against what the reviewer saw, and the
+sheet is composed in the review phase's scratch, which the phase
+deletes when it ends; without this the packet the model received
+would vanish the moment the review was recorded (issue #1693).
 """
 from __future__ import annotations
 
@@ -44,7 +54,7 @@ from urllib.parse import urlencode
 
 from . import ledger as ledger_mod
 
-SLOTS = ("latest", "failing", "inputs", "failing-inputs")
+SLOTS = ("latest", "failing", "inputs", "failing-inputs", "review")
 ROOT_NAME = "smoke-artifacts"
 
 _KINDS = {".png": "image", ".jpg": "image", ".jpeg": "image", ".webp": "image", ".gif": "image",
@@ -204,6 +214,23 @@ def keep_inputs(case_id: str, sources, verdict: str, prev_entry: dict | None, *,
         shutil.rmtree(base / key / "failing-inputs", ignore_errors=True)
         out["fail_inputs"] = []
     return out
+
+
+def keep_review_sheet(case_id: str, source, *, ledger_file: Path | None = None) -> dict | None:
+    """Keep the exact picture one VL review was sent — the composed
+    sheet, or the single panel when the packet was one picture — in
+    the case's `review` slot, and return its artifact reference. The
+    review phase composes the sheet in its own scratch and deletes
+    the scratch when it ends, so this copy is the only one that
+    survives for the person judging the judgement (issue #1693). One
+    picture per case: a fresh review replaces the last review's
+    sheet, the way the entry's review record is the freshest review.
+    Returns None when the picture is already gone."""
+    if not source or not Path(source).is_file():
+        return None
+    key = case_key(case_id)
+    names = _fill(root(ledger_file) / key / "review", [Path(source)])
+    return _refs(key, "review", names)[0]
 
 
 def locate(ref: dict, ledger_file: Path | None = None) -> Path | None:

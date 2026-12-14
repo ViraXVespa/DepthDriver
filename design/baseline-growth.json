@@ -739,6 +739,22 @@
   },
   {
       "baseline": "design/file-cap-baseline.json",
+      "path": "depthdriver/smoke/artifacts.py",
+      "from": 12669,
+      "to": 14063,
+      "reason": "the artifacts store gains the review slot and keep_review_sheet: the picture a VL review was sent is kept per case so the packet survives the review phase's scratch (issue #1693)",
+      "issue": "#1693"
+  },
+  {
+      "baseline": "design/file-cap-baseline.json",
+      "path": "depthdriver/smoke/review.py",
+      "from": 85376,
+      "to": 87525,
+      "reason": "the review record keeps the packet it judged (the exact prompt text and the kept sheet) and the recorded explanation drops the reply contract's echoed tail from its head (issue #1693)",
+      "issue": "#1693"
+  },
+  {
+      "baseline": "design/file-cap-baseline.json",
       "path": "depthdriver/smoke/watch.py",
       "from": 57011,
       "to": 67925,
@@ -752,6 +768,14 @@
       "to": 33110,
       "reason": "the smoke payload counts the live watch's setup-blocked set-asides in the headline counts and leaves blocked set-asides out of owed_next (issue #1979)",
       "issue": "#1979"
+  },
+  {
+      "baseline": "design/file-cap-baseline.json",
+      "path": "depthdriver/studio/smoke.py",
+      "from": 33110,
+      "to": 33684,
+      "reason": "the smoke payload enriches the review's kept packet picture with its serving URL and on-disk state, like any other kept file (issue #1693)",
+      "issue": "#1693"
   },
   {
       "baseline": "design/file-cap-baseline.json",
