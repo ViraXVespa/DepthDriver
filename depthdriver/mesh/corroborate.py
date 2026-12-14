@@ -724,15 +724,22 @@ def structural_suspicions(ctx: dict, *, declared_parts=None) -> list[dict]:
     invisible to the gates (their bands are cut over the mesh's own span)
     and was invisible to the best reviewer tried. Only the gross classes
     are raised here (Vira's ruling on #791): a declared part missing, a
-    part duplicated, a gross occupancy break. The opt-in rule binds: no
-    declared structure, no structural suspicions."""
-    if not declared_parts:
-        return []
+    part duplicated, a gross occupancy break.
+
+    The legs bind differently (issue #2010). The part legs name a part,
+    so the opt-in rule binds them: no declared structure, no part
+    verdict. The occupancy-break leg names no part at all — it compares
+    the two profiles band by band and needs only the reference profile
+    the context already loads — so it runs whenever a reference profile
+    exists, declared parts or not. Bundled behind the declaration gate,
+    it never ran on the workflow mesh routes, which declare no measures:
+    the structural source was silent on exactly the family it was
+    written for."""
     ref = (ctx.get("reference") or {}).get("profile")
     if not ref or not ref.get("bands"):
         return []
     out: list[dict] = []
-    for part in declared_parts:
+    for part in declared_parts or []:
         if part not in PARTS:
             continue
         claim = {"class": "missing_part", "part": part, "side": None, "direction": None,

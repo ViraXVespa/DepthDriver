@@ -26,7 +26,8 @@ from depthdriver.smoke import cases as cases_mod
 from depthdriver.smoke import ledger as ledger_mod
 from depthdriver.smoke import notes as notes_mod
 from depthdriver.smoke import review as review_mod
-from tests.unit.test_mesh_corroborate import figure, fragmented, headless
+from tests.unit.test_mesh_corroborate import _Builder, figure, fragmented, headless
+from tests.unit.test_mesh_corroborate import PARTS as FIGURE_BOXES
 
 ALL_YES = "1. Yes\n2. Yes\n3. Yes"
 
@@ -55,6 +56,15 @@ class MeshReview(TempDirCase):
         cls.headless = glb.write_glb(d / "headless.glb", hp, hf)
         fp, ff = fragmented(pts, faces)
         cls.fragmented = glb.write_glb(d / "fragmented.glb", fp, ff)
+        # The figure swamped by a base block: a gross occupancy break
+        # (the upper bands hold a fraction of the reference's mass
+        # there) that names no part — the #2010 construction.
+        b = _Builder()
+        for _name, box in FIGURE_BOXES.items():
+            b.box(*box)
+        b.box(-2.0, 2.0, 0.0, 1.0, -2.0, 2.0)
+        sp, sf = b.build()
+        cls.swamped = glb.write_glb(d / "swamped.glb", sp, sf)
         # The reference picture: the figure's own front silhouette, the
         # way the pinned case's reference matches its mesh.
         mask = proportion._raster([tuple(p) for p in pts.tolist()],
@@ -202,6 +212,39 @@ class MeshReview(TempDirCase):
         self.assertTrue(notes[0]["flagged"])
         self.assertIn("Structural check", notes[0]["text"])
         self.assertIn("mesh_head_step", notes[0]["text"])
+
+    def test_a_workflow_case_flags_an_occupancy_break_with_the_reviewer_silent(self):
+        # Issue #2010: the workflow routes declare no structure, so
+        # the structural source's part legs stay silent for them —
+        # but the occupancy-break leg names no part and reads only
+        # the reference profile, so a gross break flags even on this
+        # family, with the reviewer answering all Yes.
+        case_id = "workflow:hunyuan-2.0-mv"
+        _gates, declared = review_mod._mesh_expectations(self.cases[case_id])
+        self.assertEqual(declared, [])
+        self._record(case_id, self.swamped)
+        outcome = self._reviews(case_id, ask=lambda p, t: ALL_YES)
+        row = outcome["results"][0]
+        self.assertEqual(row["outcome"], "pass")
+        self.assertTrue(row["flagged"])
+        block = self._entry(case_id)["review"]["corroboration"]
+        self.assertEqual(block["state"], "flagged")
+        structural = [s for s in block["suspicions"] if s["source"] == "structural"]
+        self.assertTrue(any(s["class"] == "occupancy_break"
+                            and s["outcome"] == cor.CORROBORATED for s in structural),
+                        block["suspicions"])
+        self.assertEqual([s for s in structural if s["class"] != "occupancy_break"], [])
+        notes = self._notes(case_id)
+        self.assertEqual(len(notes), 1)
+        self.assertEqual(notes[0]["by"], review_mod.CORROBORATION_AUTHOR)
+        self.assertIn("occupancy_break", notes[0]["text"])
+
+    def test_the_inventory_charge_names_the_corroboration_vocabulary(self):
+        # Issue #2008: the prompt's inventory and the corroboration
+        # checks name the same parts — one vocabulary, two readers.
+        for part in review_mod._INVENTORY_PARTS + review_mod._INVENTORY_WHERE_SHOWN:
+            self.assertIn(part, cor.PARTS)
+        self.assertIn("exactly once", review_mod.MESH_INVENTORY_CHARGE)
 
     def test_a_whole_body_passes_clean_and_raises_nothing(self):
         case_id = "action:body"
