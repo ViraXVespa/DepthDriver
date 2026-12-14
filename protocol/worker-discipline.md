@@ -64,38 +64,37 @@ locally on it:
 The gate (issue #1994) runs the deterministic, locally-knowable
 discipline checks through the repo's own entry points, exactly as
 CI invokes them: the GameRight changelog check and prove umbrella
-(file-cap and docs-size growth, with their baseline records), the
-scoped guards of `tools/check_pr.py` (the release check and its
-demo freshness, the baseline pawl, the floor scan, the roadmap
-derivation, the generated-surface guards the change touches), and
-the claim's standing on the issue. Each check reports PASS / MISS
-with the failing tool's own remediation words; a check that cannot
-run here is reported NOT RUN, and every check the gate does not run
-is named with its reason. The gate is part of DONE-before-open in
-every claim and build brief, the way a Critic pass is part of DONE
-for media.
+(file-cap and docs-size growth, with their baseline records),
+`tools/check_pr.py`'s scoped guards, and the claim's standing on
+the issue. Each check reports PASS / MISS with the failing tool's
+own remediation words; a check that cannot run here is reported
+NOT RUN, and every check the gate does not run is named with its
+reason. The gate is part of DONE-before-open in every claim and
+build brief, the way a Critic pass is part of DONE for media.
 
 The gate is not a substitute verdict — CI still judges the PR, and
-the unit suite is deliberately not in the set: genuine test
-failures are signal, not discipline, and a test-red PR is a normal
-working state. What the gate removes is the open → red → fix →
-green loop on checks the branch could have run itself (PR #1980
-and the triage wave's first eight PRs are the measured pattern).
+the unit suite is deliberately excluded: genuine test failures are
+signal, not discipline, and a test-red PR is a normal working
+state. What the gate removes is the open → red → fix → green loop
+on checks the branch could have run itself (PR #1980 and the
+triage wave's first eight PRs are the measured pattern).
 
-The gate pins nothing: it judges with whatever GameRight install
-the environment resolves at run time, so the house's own repos
-always test on current builds. An install that cannot answer a
-command fails a capability probe — reported NOT RUN — never a
-version verdict. Pinning a tool version is an optional per-project
-choice, never a requirement of the gate.
+The gate pins nothing and installs nothing: it judges with the
+GameRight install the repo's finder resolves at run time —
+$GAMERIGHT_BIN, then PATH, then the dedicated ~/.venvs/gameright
+environment that tools/requirements-gameright.txt provides — never
+the repo venv (that install is the hub's general availability, not
+the gate's source), so the house's repos always test on current
+builds. An install that cannot answer a command fails a capability
+probe — reported NOT RUN — never a version verdict; pinning is an
+optional per-project choice, never a requirement of the gate.
 
 Sequencing with the claim flow (root `AGENTS.md` §§1–2): the
 `/claim` still comes first, and `/checkin` comments carry the
 claim's liveness while the branch matures locally; the draft PR
 opens once the gate passes. A worker who must stop early still
 pushes the branch and opens the draft as the handoff, gate or no
-gate — the draft exists for that exception, not as the default
-shape of new work.
+gate — the draft exists for that exception, not as the default.
 
 A PR that opens red on a check the gate covers is a **procedure
 miss**: the owning desk names it in its hourly batch, so the rate
@@ -156,7 +155,7 @@ replaces the flat stream caps of 2026-12-07/08):
   workers before dispatching; in-flight work drains — the pool
   gates new starts, never kills running work.
 - 2026-12-14 (Vira): the pre-PR landing gate — a branch does not
-  become a PR until the preventable discipline set passes locally
+  become a PR until the preventable set passes locally
   (`tools/pre_pr_gate.py`, issue #1994); a preventable red on an
   opened PR is a procedure miss, named in the owning desk's hourly
-  batch. Genuine test failures stay signal, never discipline.
+  batch. Test failures stay signal, never discipline.
