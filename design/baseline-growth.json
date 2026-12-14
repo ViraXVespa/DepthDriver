@@ -822,7 +822,7 @@
   {
     "baseline": "design/file-cap-baseline.json",
     "path": "depthdriver/godot/deliver.py",
-    "from": 9487,
+    "from": null,
     "to": 10622,
     "reason": "the delivery step learns that a project.godot never travels: the module docstring records the measured nested-project defect and the scan-project rule, and _source_files excludes the file (issue #1995)",
     "issue": "#1995"
