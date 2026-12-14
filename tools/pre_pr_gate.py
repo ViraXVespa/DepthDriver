@@ -1,27 +1,22 @@
 #!/usr/bin/env python3
-"""The pre-PR landing gate: the preventable set, run locally before a
-branch becomes a PR.
+"""The pre-PR landing gate: the preventable set, run locally before
+a branch becomes a PR.
 
     python tools/pre_pr_gate.py [--base REF] [--issue N]
 
 The discipline checks are deterministic and knowable before a PR
-opens, yet the loop ran open -> red -> fix -> green — PR #1980 on a
-stale demo and unrecorded growth, the triage wave's first eight PRs
-on the same family (issue #1994). This gate runs that set through
-the repo's own entry points exactly as CI invokes them (the
-GameRight changelog and prove commands, check_pr.py's scoped
-guards, the release check's demo-freshness form, the claim's
-standing on the issue) and reports PASS / MISS per check with the
-failing tool's own remediation words. The procedure lives in
-protocol/worker-discipline.md.
+opens, yet the loop ran open -> red -> fix -> green (PR #1980; the
+triage wave's first eight PRs — issue #1994). The gate runs that
+set through the repo's own entry points, exactly as CI invokes
+them, reporting PASS / MISS in the failing tool's own remediation
+words. The procedure lives in protocol/worker-discipline.md.
 
-Scope limit, by design: genuine test failures are signal, not
-discipline — no unit suite, e2e suites or wheel smoke here, and a
-test-red PR is a normal working state. Every check the gate does
-not run is named at the end with its reason. Verdicts: PASS; MISS
-(ran, failed); NOT RUN (applies, but could not run here). Exit 0
-only when every check passes; 1 on a MISS; 2 when a check could
-not run. The header names the GameRight install judging (#586).
+Scope limit: genuine test failures are signal, not discipline — no
+unit suite, e2e or wheel smoke here; a test-red PR is a normal working state.
+Checks not run are named at the end, with reasons. Verdicts: PASS /
+MISS (ran, failed) / NOT RUN (could not run here); exit 0 only when
+all pass, 1 on a MISS, 2 on a NOT RUN. The header names the
+GameRight install judging (#586).
 """
 from __future__ import annotations
 
@@ -52,14 +47,13 @@ DEMO_CMD = [sys.executable, "-c",
             "bad = release_check.stale_demo(); print('\\n'.join(bad)); "
             "sys.exit(1 if bad else 0)"]
 EXCLUDED = (
-    ("unit tests", "genuine failures are signal, not discipline — and the full suite "
-                   "is #859's >25-minute run; CI's shards judge it"),
-    ("e2e suites", "browser suites, opt-in locally; CI gates them on the change's "
-                   "inputs"),
-    ("wheel build + install smoke", "a packaging smoke, not a discipline check; "
-                                    "CI's guards job runs it"),
-    (APP_BUNDLE_STEP, "an npm ci + vite build (~1m44s here), no fast form; CI's "
-                      "guards job runs it when the app changes"),
+    ("unit tests", "signal, not discipline; the full suite is #859's "
+     ">25-minute run; CI's shards judge it"),
+    ("e2e suites", "browser suites, opt-in locally; CI gates them on the "
+     "change's inputs"),
+    ("wheel build + install smoke", "a packaging smoke; CI's guards job runs it"),
+    (APP_BUNDLE_STEP, "an npm ci + vite build (~1m44s), no fast form; CI runs "
+     "it when the app changes"),
 )
 
 
@@ -85,7 +79,7 @@ def issue_from_branch(name: str) -> int | None:
 
 
 def claim_verdict(payload: dict) -> tuple[bool, str]:
-    """A claim stands on the `claimed` label plus an assignee."""
+    """A claim: the `claimed` label plus an assignee."""
     labels = {lbl.get("name") for lbl in payload.get("labels") or []}
     if "claimed" in labels and payload.get("assignees"):
         return True, "the issue carries the claim (label + assignee)"
@@ -114,8 +108,7 @@ def _run(cmd, env=None, timeout=TIMEOUT):
 
 
 def timed(name, cmd, env=None, fix=None, gr_version=None) -> Result:
-    """Run one check. With gr_version set, a tooling incapacity (a
-    stale install without the subcommand) is NOT RUN, not a MISS."""
+    """Run one check; with gr_version, an unanswering install is NOT RUN."""
     rc, out, secs = _run(cmd, env)
     if rc is None:
         return Result(name, NOT_RUN, secs, [f"timed out after {TIMEOUT}s"])
@@ -123,10 +116,24 @@ def timed(name, cmd, env=None, fix=None, gr_version=None) -> Result:
         return Result(name, PASS, secs)
     if gr_version is not None and INCAPABLE.search(out):
         return Result(name, NOT_RUN, secs,
-                      [f"the found GameRight ({gr_version or 'unversioned'}) cannot "
-                       "run this check — install a current one (docs/GAMERIGHT.md)"])
+                      [f"GameRight ({gr_version or 'unversioned'}) cannot run "
+                       "this check — install a current one (docs/GAMERIGHT.md)"])
     tail = [ln for ln in out.strip().splitlines() if ln.strip()][-6:]
     return Result(name, MISS, secs, tail, fix)
+
+
+def gameright_argv(check: str, gr: str, base_ref: str, diff: Path) -> list[str]:
+    """The seam to GameRight: every GameRight command the gate runs
+    is built here, on the install's grammar (today prove +
+    changelog). When `status landing-check` reaches a release,
+    this function alone swaps to it. Nothing pins a version — `gr`
+    is whatever the finder resolves at run time; an install that
+    cannot answer is NOT RUN (timed()'s capability probe)."""
+    if check == "prove":
+        return [gr, "prove", "prove", "--root", ".", "--range",
+                f"{base_ref}...HEAD"]
+    return [gr, "doc", "changelog", "check", "--root", ".", "--diff",
+            str(diff), "--base-ref", base_ref]
 
 
 def check_claim(issue: int | None) -> Result:
@@ -153,7 +160,6 @@ def report(r: Result) -> None:
         print(f"        {ln}", flush=True)
     if r.verdict == MISS and r.fix:
         print(f"        fix: {r.fix}", flush=True)
-
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -188,15 +194,15 @@ def main(argv: list[str] | None = None) -> int:
     with tempfile.TemporaryDirectory(prefix="dd-pre-pr-gate-") as tmp:
         tmp_path = Path(tmp)
 
-        def gr_check(name, cmd, fix):
+        def gr_check(name, fix, diff=None):
             if gr:
-                collect(timed(name, cmd, fix=fix, gr_version=version))
+                collect(timed(name, gameright_argv(name, gr, base_ref, diff),
+                              fix=fix, gr_version=version))
             else:
                 collect(Result(name, NOT_RUN, 0.0, ["no GameRight install found"]))
 
-        gr_check("prove", [gr, "prove", "prove", "--root", ".", "--range",
-                           f"{base_ref}...HEAD"] if gr else [],
-                 "re-save grown baselines at the file's size and record each in "
+        gr_check("prove",
+                 "re-save grown baselines at size and record each in "
                  "design/baseline-growth.json")
         collect(timed("demo freshness", DEMO_CMD))  # stale_demo names its own fix
         steps = check_pr.guard_steps(files, tmp_path, scoped=True)
@@ -217,10 +223,8 @@ def main(argv: list[str] | None = None) -> int:
         diff.write_text(git("diff", "--name-status", f"{base_ref}...HEAD"),
                         encoding="utf-8")
         gr_check("changelog",
-                 [gr, "doc", "changelog", "check", "--root", ".", "--diff", str(diff),
-                  "--base-ref", base_ref] if gr else [],
                  "add one entry under changelog/unreleased/, named as the check "
-                 "directs (changelog/README.md)")
+                 "directs (changelog/README.md)", diff)
     for name, why in EXCLUDED:
         if name != APP_BUNDLE_STEP or dropped:
             print(f"EXCLUDED {name}: {why}")

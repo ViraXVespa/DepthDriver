@@ -6,8 +6,10 @@ is only what the gate itself decides."""
 import contextlib
 import importlib.util
 import io
+import re
 import sys
 import unittest
+from pathlib import Path
 
 from tests.helpers import REPO
 
@@ -96,6 +98,29 @@ class Timed(unittest.TestCase):
         r = pg.timed("changelog", py("print('no entry in the change set'); raise SystemExit(1)"),
                      gr_version="0.2.4")
         self.assertEqual(r.verdict, pg.MISS)
+
+
+class GamerightArgv(unittest.TestCase):
+    """The seam: both GameRight commands are built in the one place,
+    on the install the finder resolved — and no version is pinned
+    in either (Vira's ruling: pinning is optional, never required)."""
+
+    def test_prove_maps_to_the_prove_command(self):
+        argv = pg.gameright_argv("prove", "/x/gameright", "origin/main", Path("d"))
+        self.assertEqual(argv, ["/x/gameright", "prove", "prove", "--root", ".",
+                                "--range", "origin/main...HEAD"])
+
+    def test_changelog_maps_to_the_changelog_command(self):
+        argv = pg.gameright_argv("changelog", "/x/gameright", "origin/main",
+                                 Path("/tmp/change.diff"))
+        self.assertEqual(argv, ["/x/gameright", "doc", "changelog", "check",
+                                "--root", ".", "--diff", "/tmp/change.diff",
+                                "--base-ref", "origin/main"])
+
+    def test_no_version_is_pinned_in_either_command(self):
+        for check in ("prove", "changelog"):
+            argv = pg.gameright_argv(check, "/x/gameright", "main", Path("d"))
+            self.assertFalse(any(re.fullmatch(r"\d+\.\d+\.\d+", a) for a in argv))
 
 
 class Report(unittest.TestCase):
