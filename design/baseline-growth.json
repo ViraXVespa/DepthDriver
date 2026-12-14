@@ -736,6 +736,113 @@
       "to": 82593,
       "reason": "the runner's workflow-case dispatch gains the frames branch beside the anim branch: a frames case is judged by judge_frames against its guide (issue #1767's held line, landed once its gate cleared)",
       "issue": "#1767"
+  },
+  {
+      "baseline": "design/file-cap-baseline.json",
+      "path": "depthdriver/smoke/artifacts.py",
+      "from": 12669,
+      "to": 14063,
+      "reason": "the artifacts store gains the review slot and keep_review_sheet: the picture a VL review was sent is kept per case so the packet survives the review phase's scratch (issue #1693)",
+      "issue": "#1693"
+  },
+  {
+      "baseline": "design/file-cap-baseline.json",
+      "path": "depthdriver/smoke/review.py",
+      "from": 85376,
+      "to": 87525,
+      "reason": "the review record keeps the packet it judged (the exact prompt text and the kept sheet) and the recorded explanation drops the reply contract's echoed tail from its head (issue #1693)",
+      "issue": "#1693"
+  },
+  {
+      "baseline": "design/file-cap-baseline.json",
+      "path": "depthdriver/smoke/watch.py",
+      "from": 57011,
+      "to": 67925,
+      "reason": "the watch sets blocked cases aside instead of starving behind them: a setup block sets its case aside at once, a busy queue after a bounded run of blocks, and the set-asides are noted through the lock seams (issue #1979)",
+      "issue": "#1979"
+  },
+  {
+      "baseline": "design/file-cap-baseline.json",
+      "path": "depthdriver/studio/smoke.py",
+      "from": 31055,
+      "to": 33110,
+      "reason": "the smoke payload counts the live watch's setup-blocked set-asides in the headline counts and leaves blocked set-asides out of owed_next (issue #1979)",
+      "issue": "#1979"
+  },
+  {
+      "baseline": "design/file-cap-baseline.json",
+      "path": "depthdriver/studio/smoke.py",
+      "from": 33110,
+      "to": 33684,
+      "reason": "the smoke payload enriches the review's kept packet picture with its serving URL and on-disk state, like any other kept file (issue #1693)",
+      "issue": "#1693"
+  },
+  {
+      "baseline": "design/file-cap-baseline.json",
+      "path": "depthdriver/smoke/cli.py",
+      "from": 18278,
+      "to": 18364,
+      "reason": "the watch command wires the lock's blocked set-aside note into the watcher (issue #1979)",
+      "issue": "#1979"
+  },
+  {
+      "baseline": "design/docs-baseline.json",
+      "path": "docs/SMOKE.md",
+      "from": 52324,
+      "to": 53383,
+      "reason": "the smoke doc names the blocked verdict's set-aside: a setup block sets its case aside at once, a busy queue after a bounded run of blocks, and the setup_blocked count in the studio payload (issue #1979)",
+      "issue": "#1979"
+  }
+  ,
+  {
+      "baseline": "design/file-cap-baseline.json",
+      "path": "depthdriver/drivers/keyset.py",
+      "from": 69133,
+      "to": 71172,
+      "reason": "the #1879 pose-name validation: _validate_pose_names, its docstring, and the generate_keyset docstring paragraph \u2014 names validated up front before generation",
+      "issue": "#1879"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/smoke/runner.py",
+    "from": 82593,
+    "to": 83980,
+    "reason": "the scratch game gains the minimal Godot project (PROJECT_GODOT) the harness writes into its scratch copy, so game-running cases can run the game (issue #1987)",
+    "issue": "#1987"
+  }
+  ,
+  {
+      "baseline": "design/file-cap-baseline.json",
+      "path": "depthdriver/drivers/cutout.py",
+      "from": 14122,
+      "to": 16820,
+      "reason": "the #1920 whole-canvas stack check: the stacking measurement, per-part attribution and extension accounting in build_rig, with its docstring",
+      "issue": "#1920"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/godot/deliver.py",
+    "from": null,
+    "to": 10622,
+    "reason": "the delivery step learns that a project.godot never travels: the module docstring records the measured nested-project defect and the scan-project rule, and _source_files excludes the file (issue #1995)",
+    "issue": "#1995"
+  },
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "docs/GAMERIGHT.md",
+    "from": 28953,
+    "to": 29126,
+    "reason": "the testbed-project section's 'carries it along inert' claim is replaced with the measured truth: the delivery step does not place the scan project, because a placed copy reads as a nested project and Godot ignores the folder holding it (issue #1995)",
+    "issue": "#1995"
+  }
+  ,
+  {
+      "baseline": "design/file-cap-baseline.json",
+      "path": "depthdriver/smoke/runner.py",
+      "from": 83980,
+      "to": 85086,
+      "reason": "the #1988 video verdict path for action cases: the shared _video_verdict the workflow bench's inline construction became, and _action_verdict's video branch reading a film an action keeps (re-measured on the merged tree: this step stands on #1987's 82593 -> 83980, and the two changes' growth is exactly additive)",
+      "issue": "#1988"
   }
   ,
   {

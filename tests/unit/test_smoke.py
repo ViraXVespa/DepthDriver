@@ -4884,6 +4884,7 @@ class TerritoryCaseTests(unittest.TestCase):
     PRE_1766_TERRITORY_FINGERPRINTS = _PRE_PINS["PRE_1766_TERRITORY_FINGERPRINTS"]
     PRE_1886_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1886_ACTION_FINGERPRINTS"]
     PRE_1874_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1874_ACTION_FINGERPRINTS"]
+    PRE_1988_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1988_ACTION_FINGERPRINTS"]
     PRE_1874_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_1874_WORKFLOW_FINGERPRINTS"]
     PRE_1874_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1874_TERRITORY_ACTION_FINGERPRINTS"]
 
@@ -5258,6 +5259,23 @@ class TerritoryCaseTests(unittest.TestCase):
         for case_id in old:
             expected = "skipped" if self.by_id[case_id].skip else "stale"
             self.assertEqual(cov["cases"][case_id], expected, case_id)
+
+    def test_preview_run_entry_from_before_its_video_judge_reads_skipped(self):
+        """The preview-run case's fingerprint moved when it gained
+        the video judge (issue #1988): the case stands outside the
+        tracked baseline, so record 056 is the only home its old
+        value has. The case is skipped, as declared, so an entry
+        recorded under the old value reads skipped — the declared
+        disposition stands ahead of any entry's freshness — and the
+        live derivation no longer carries the old value."""
+        old = self.PRE_1988_ACTION_FINGERPRINTS
+        case = self.by_id["action:preview-run"]
+        self.assertNotEqual(case.fingerprint, old["action:preview-run"])
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            "action:preview-run": self._entry(old["action:preview-run"], "pass")}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        self.assertEqual(cov["cases"]["action:preview-run"], "skipped")
 
     def test_entries_recorded_before_the_1306_back_view_read_stale(self):
         """action:body, action:smooth and action:proportion entries
@@ -6409,6 +6427,16 @@ class CaselessWaveTests(unittest.TestCase):
         self.assertTrue(case.skip)
         self.assertIn("deferred", case.skip)
         self.assertEqual(coverage_mod.case_state(case, {}), "skipped")
+
+    def test_preview_run_is_read_by_the_video_judge(self):
+        """Preview-run's kept product is the film itself, so the video
+        judge reads its case (issue #1988): the picture judge it
+        defaulted to cannot decode an MP4, so a successful filming
+        would have verdicted fail. The skip stands — the judge is
+        what the case will be read by when #1804 un-skips it."""
+        case = self.by_id["action:preview-run"]
+        self.assertEqual(case.judge, "video")
+        self.assertEqual(judgeid.certifies(case.judge), ["the clip exists"])
 
     def test_reference_case_declares_its_fixture(self):
         case = self.by_id["action:reference"]
@@ -8506,6 +8534,60 @@ class RunnerFakeTests(TempDirCase):
         self.assertEqual(verdict["measurements"]["walk_sheet_cell"], [256, 256])
         self.assertEqual(len(kept), 2)
 
+    # -- the preview-run action's judge (issue #1988)
+
+    def _preview_run_verdict(self, result, film: Path | None = None):
+        """The preview-run case's verdict over a planted result in the
+        real handler's shape: a stub studio whose game root holds the
+        film the handler is made to have made, named on the result as
+        its video the way _preview_run names it."""
+        from types import SimpleNamespace
+        root = self.base / "preview-game"
+        root.mkdir(exist_ok=True)
+        if film is not None:
+            rel = "gen/subject-preview-run-abc123.mp4"
+            dest = root / rel
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes(film.read_bytes())
+            result = {**result, "video": rel,
+                      "added": [{"path": rel}]}
+        studio = SimpleNamespace(game=SimpleNamespace(root=root, export={}))
+        case = self.cases["action:preview-run"]
+        return runner_mod._action_verdict(case, studio, result)
+
+    def test_preview_run_case_reads_its_film_with_the_video_judge(self):
+        """A real MP4 in the handler's result shape reads unjudged —
+        existence is what the machine side certifies — with the film
+        itself kept. Before #1988 the case fell through to the
+        picture judge, which fails a film it cannot decode (the
+        contrast is asserted on the same file)."""
+        from depthdriver.studio import fakes
+        film = fakes.film_mp4(self.base / "planted.mp4", label="preview",
+                              seed=7, frames=12)
+        if film.suffix != ".mp4":
+            self.skipTest("no ffmpeg on this machine: the practice film "
+                          "is a poster, not an MP4")
+        verdict, kept = self._preview_run_verdict(
+            {"ok": True, "after": "stills/a.png", "view": "front",
+             "seconds": 0.4}, film)
+        self.assertEqual(verdict["verdict"], "unjudged", verdict)
+        self.assertEqual(verdict["measurements"]["bytes"], film.stat().st_size)
+        self.assertEqual(len(kept), 1)
+        self.assertEqual(verdicts.judge_picture(kept[0])["verdict"], "fail")
+
+    def test_preview_run_case_fails_when_no_film_was_saved(self):
+        """The video judge's other side: a handler result naming no
+        film — or naming one that is not on disk — fails in plain
+        words, the workflow video cases' own refusal."""
+        verdict, kept = self._preview_run_verdict({"ok": True})
+        self.assertEqual(verdict["verdict"], "fail", verdict)
+        self.assertIn("saved no video file", verdict["problems"][0])
+        self.assertEqual(kept, [])
+        verdict, kept = self._preview_run_verdict(
+            {"ok": True, "video": "gen/never-written.mp4"})
+        self.assertEqual(verdict["verdict"], "fail", verdict)
+        self.assertIn("saved no video file", verdict["problems"][0])
+
     def test_piece_territory_case_passes_and_ledgers(self):
         """The first territory case end to end (issue #353): generate on
         the customization type's piece step — the case PR #329 landed
@@ -9188,6 +9270,24 @@ class RunnerFakeTests(TempDirCase):
         self.assertEqual(first["results"][0]["verdict"], "pass", first)
         second = self._run("action:tile")
         self.assertEqual(second["results"][0]["verdict"], "pass", second)
+
+    def test_scratch_game_is_a_godot_project(self):
+        """Issue #1987: the starter template ships no project.godot (it is
+        DepthDriver's side of a game, copied by `dd init` into a Godot
+        project that has its own), so the harness writes the minimal
+        project into its scratch copy — a case whose driver runs the game
+        (preview-run) otherwise refuses at the driver's first gate on
+        every run. The shipped template itself stays project-less."""
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            game = runner_mod.scratch_game(base)
+            self.assertEqual(game.problems, [])
+            project = base / "game" / "project.godot"
+            self.assertTrue(project.is_file())
+            self.assertIn("config_version=5", project.read_text(encoding="utf-8"))
+            template_project = (Path(runner_mod.PKG_DIR) / "templates" / "game"
+                                 / "project.godot")
+            self.assertFalse(template_project.is_file())
 
     def test_scratch_game_held_by_another_process_is_plain_words(self):
         """Issue #619: a second DepthDriver process (the resident watcher
@@ -10049,6 +10149,244 @@ class WatchTests(TempDirCase):
         self.assertTrue(any("could not record my set-asides" in line
                             for line in self.lines), self.lines)
 
+    def test_a_setup_blocked_case_is_set_aside_and_the_watch_moves_on(self):
+        """Issue #1979: a blocked verdict records nothing, so a case
+        whose setup cannot run on this machine — the runner's reason
+        names the missing node pack — was retried at the head of the
+        queue forever, starving everything behind it (the live
+        incident: op:ocr, blocked on a Tesseract the laptop does not
+        have, attempted 309 times in a day). The first setup block
+        now sets the case aside, named in the log and on the blocked
+        set-aside record, and the watch runs the next owed case in
+        the same session."""
+        notes: list = []
+        watcher = self._make_watcher(blocked_set_asides_note=notes.append)
+        wanted = {"action:tile", "workflow:qwen-int8"}
+        real_select = watch_mod.select
+
+        def narrow(cases, doc, names=None):
+            picked = real_select(cases, doc) if names is None else real_select(cases, doc, names=names)
+            return [c for c in (picked or []) if c.id in wanted]
+
+        real_run = runner_mod.run_cases
+        calls = []
+
+        def stub(selected, **kw):
+            case = selected[0]
+            calls.append(case.id)
+            if case.id == "action:tile":
+                return {"results": [{"case": case.id, "verdict": "blocked",
+                                     "problems": ["setup: ComfyUI does not have the "
+                                                  "DDTestNode node(s) — a custom node "
+                                                  "pack is not installed; the case "
+                                                  "was not run"]}],
+                        "changes": 0, "changes_unscheduled": 0}
+            return real_run(selected, **kw)
+
+        def progress(line):
+            self._progress(line)
+            if "they wait for a change" in line:
+                watcher.stop()
+
+        watcher.progress = progress
+        try:
+            watch_mod.select = narrow
+            runner_mod.run_cases = stub
+            watcher.run()
+        finally:
+            watch_mod.select = real_select
+            runner_mod.run_cases = real_run
+        # tile was attempted once, not retried; qwen ran after it.
+        self.assertEqual(calls, ["action:tile", "workflow:qwen-int8"])
+        self.assertIn("action:tile", watcher.session_blocked)
+        self.assertIn("action:tile", watcher._blocked_setup)
+        self.assertEqual(watcher.session_failed, set())
+        named = [line for line in self.lines if "is blocked by its setup" in line]
+        self.assertEqual(len(named), 1, self.lines)
+        self.assertIn("action:tile", named[0])
+        self.assertIn("DDTestNode", named[0])
+        self.assertIn("set aside for this session", named[0])
+        # the record the studio reads carries it, marked a setup block
+        self.assertIn([{"case": "action:tile", "setup": True}], notes)
+        # and the idle accounting names it instead of claiming coverage
+        idle = [line for line in self.lines if "they wait for a change" in line]
+        self.assertEqual(len(idle), 1, self.lines)
+        self.assertIn("1 blocked case set aside this session", idle[0])
+
+    def test_a_busy_queue_sets_its_case_aside_after_the_bound(self):
+        """Issue #1979: a queue that stays busy is the transient
+        contention the blocked verdict was designed for — the watch
+        re-gates and retries it. But BLOCKED_SET_ASIDE_AFTER blocks
+        in a row is contention that never cleared: the case is set
+        aside (not as a setup block) and the watch moves on."""
+        watcher = self._make_watcher()
+        wanted = {"action:tile", "workflow:qwen-int8"}
+        real_select = watch_mod.select
+
+        def narrow(cases, doc, names=None):
+            picked = real_select(cases, doc) if names is None else real_select(cases, doc, names=names)
+            return [c for c in (picked or []) if c.id in wanted]
+
+        real_run = runner_mod.run_cases
+        calls = []
+
+        def stub(selected, **kw):
+            case = selected[0]
+            calls.append(case.id)
+            if case.id == "action:tile":
+                return {"results": [{"case": case.id, "verdict": "blocked",
+                                     "problems": ["ComfyUI stayed busy; the case "
+                                                  "was not run"]}],
+                        "changes": 0, "changes_unscheduled": 0}
+            return real_run(selected, **kw)
+
+        def progress(line):
+            self._progress(line)
+            if "they wait for a change" in line:
+                watcher.stop()
+
+        watcher.progress = progress
+        try:
+            watch_mod.select = narrow
+            runner_mod.run_cases = stub
+            watcher.run()
+        finally:
+            watch_mod.select = real_select
+            runner_mod.run_cases = real_run
+        bound = watch_mod.BLOCKED_SET_ASIDE_AFTER
+        self.assertEqual(calls, ["action:tile"] * bound + ["workflow:qwen-int8"])
+        self.assertIn("action:tile", watcher.session_blocked)
+        self.assertNotIn("action:tile", watcher._blocked_setup)
+        self.assertNotIn("action:tile", watcher._blocked_attempts)
+        retried = [line for line in self.lines if "the queue filled before" in line]
+        self.assertEqual(len(retried), bound - 1, self.lines)
+        named = [line for line in self.lines if "times in a row" in line]
+        self.assertEqual(len(named), 1, self.lines)
+        self.assertIn(f"blocked {bound} times in a row", named[0])
+        self.assertIn("set aside for this session", named[0])
+
+    def test_a_blocked_case_that_clears_runs(self):
+        """Issue #1979: blocks below the bound cost the case nothing
+        but time — when the queue clears it runs, its block count is
+        spent, and no set-aside stands against it."""
+        watcher = self._make_watcher()
+        self._only(watcher, "action:tile")
+        real_run = runner_mod.run_cases
+        calls = []
+
+        def stub(selected, **kw):
+            case = selected[0]
+            calls.append(case.id)
+            if len(calls) < 3:
+                return {"results": [{"case": case.id, "verdict": "blocked",
+                                     "problems": ["ComfyUI stayed busy; the case "
+                                                  "was not run"]}],
+                        "changes": 0, "changes_unscheduled": 0}
+            ledger_mod.record(case.id, {
+                "at": ledger_mod.now_iso(), "verdict": "pass",
+                "fingerprint": case.fingerprint, "seconds": 0.5,
+                "vram_mib": None, "measurements": {},
+                "problems": [], "notProven": [],
+                "request": {"prompt": cases_mod.STILL_PROMPT, "negative": None,
+                            "seed": cases_mod.SEED, "size": [512, 512],
+                            "workflow": "fake", "settings": {}, "models": []},
+            }, kw["ledger_file"])
+            return {"results": [{"case": case.id, "verdict": "pass"}],
+                    "changes": 0, "changes_unscheduled": 0}
+
+        def progress(line):
+            self._progress(line)
+            if "nothing owed" in line:
+                watcher.stop()
+
+        watcher.progress = progress
+        try:
+            runner_mod.run_cases = stub
+            outcome = watcher.run()
+        finally:
+            runner_mod.run_cases = real_run
+        self.assertEqual(calls, ["action:tile"] * 3)
+        self.assertEqual(outcome["ran"], 3)
+        self.assertNotIn("action:tile", watcher.session_blocked)
+        self.assertEqual(watcher._blocked_attempts, {})
+
+    def test_a_server_that_went_away_sets_nothing_aside(self):
+        """Issue #1979: the server going away is no case's fault —
+        its reason even carries the setup prefix, but every case
+        would meet it and the server may come back. It is never
+        counted toward the bound and never sets a case aside: after
+        more blocks than the bound, the case is still owed, and it
+        runs when the server answers again."""
+        watcher = self._make_watcher()
+        self._only(watcher, "action:tile")
+        real_run = runner_mod.run_cases
+        calls = []
+        bound = watch_mod.BLOCKED_SET_ASIDE_AFTER
+
+        def stub(selected, **kw):
+            case = selected[0]
+            calls.append(case.id)
+            if len(calls) <= bound + 1:
+                return {"results": [{"case": case.id, "verdict": "blocked",
+                                     "problems": ["setup: ComfyUI went away — it "
+                                                  "is not answering, so the case "
+                                                  "was not run"]}],
+                        "changes": 0, "changes_unscheduled": 0}
+            ledger_mod.record(case.id, {
+                "at": ledger_mod.now_iso(), "verdict": "pass",
+                "fingerprint": case.fingerprint, "seconds": 0.5,
+                "vram_mib": None, "measurements": {},
+                "problems": [], "notProven": [],
+                "request": {"prompt": cases_mod.STILL_PROMPT, "negative": None,
+                            "seed": cases_mod.SEED, "size": [512, 512],
+                            "workflow": "fake", "settings": {}, "models": []},
+            }, kw["ledger_file"])
+            return {"results": [{"case": case.id, "verdict": "pass"}],
+                    "changes": 0, "changes_unscheduled": 0}
+
+        def progress(line):
+            self._progress(line)
+            if "nothing owed" in line:
+                watcher.stop()
+
+        watcher.progress = progress
+        try:
+            runner_mod.run_cases = stub
+            watcher.run()
+        finally:
+            runner_mod.run_cases = real_run
+        self.assertEqual(calls, ["action:tile"] * (bound + 2))
+        self.assertEqual(watcher.session_blocked, {})
+        self.assertEqual(watcher._blocked_attempts, {})
+        self.assertFalse(any("set aside" in line and "action:tile" in line
+                             for line in self.lines), self.lines)
+
+    def test_the_watch_notes_its_blocked_set_asides_through_the_seam(self):
+        """Issue #1979: the watch tells its blocked set-aside record
+        (the lock, in production) the blocked set-asides as they
+        stand — one {"case", "setup"} record per case, sorted by
+        case — so the studio can count the setup-blocked ones and
+        apply the whole set to its owed list. A seam that raises is
+        logged, never fatal to the watch."""
+        notes: list = []
+        watcher = self._make_watcher(blocked_set_asides_note=notes.append)
+        tile = next(c for c in cases_mod.derive_cases() if c.id == "action:tile")
+        qwen = next(c for c in cases_mod.derive_cases() if c.id == "workflow:qwen-int8")
+        watcher._set_aside_blocked(qwen, "setup: ComfyUI does not have the "
+                                         "DDTestNode node(s)", setup=True)
+        watcher._set_aside_blocked(tile, "ComfyUI stayed busy; the case was "
+                                         "not run", setup=False)
+        self.assertEqual(notes[-1], [{"case": "action:tile", "setup": False},
+                                     {"case": "workflow:qwen-int8", "setup": True}])
+
+        def broken(_records):
+            raise OSError("the lock is not writable")
+
+        watcher = self._make_watcher(blocked_set_asides_note=broken)
+        watcher._note_blocked_set_asides()
+        self.assertTrue(any("could not record my blocked set-asides" in line
+                            for line in self.lines), self.lines)
+
     def test_a_code_change_returns_a_blocked_review_but_not_a_failed_verdict(self):
         """Issue #812: a review that could not run is set aside under the
         code that blocked it. While the code stands, the return check
@@ -10797,6 +11135,20 @@ class LockTests(TempDirCase):
         lock.release()
         self.assertIsNone(watch_mod.status(ledger))  # released: no watch
 
+    def test_status_reads_the_blocked_set_asides(self):
+        """Issue #1979: the holder's blocked set-asides ride the lock
+        the way its fail set-asides do, so status()'s readers — the
+        studio's counts and owed list — can name them."""
+        ledger = Path(self.td.name) / "smoke.json"
+        lock = watch_mod.WatchLock(self.path)
+        self.assertIsNone(lock.acquire())
+        lock.note_blocked_set_asides([{"case": "op:ocr", "setup": True}])
+        doc = watch_mod.status(ledger)
+        self.assertIsNotNone(doc)
+        self.assertEqual(doc["blocked_set_asides"],
+                         [{"case": "op:ocr", "setup": True}])
+        lock.release()
+
     def test_status_of_a_dead_holder_is_no_watch(self):
         """A stale lock's activity is not a live watch's work: a holder
         whose pid is gone reads as no watch, however fresh its record
@@ -11025,6 +11377,70 @@ class ReviewTests(TempDirCase):
         self.assertIsNone(answers)
         answers, _ = review_mod.parse_reply("It went fine.\n\nFinal Answer: see above.")
         self.assertIsNone(answers)
+
+    # -- the packet and the note's lead (issue #1693)
+    # A reply in the contract's shape whose Final Answer line carries
+    # the contract's own tail, as models echo it, ahead of the No's
+    # reasons.
+    PACKET_NO = ("Final Answer: Yes, No, Yes — your three answers, in the "
+                 "order the questions were asked.\n"
+                 "Panel 1: the circle is still blue; the edit was asked to make it yellow.")
+
+    def test_drop_contract_tail_only_touches_the_head(self):
+        drop = review_mod._drop_contract_tail
+        self.assertEqual(drop("your three answers, in the order the questions were asked."), "")
+        self.assertEqual(drop("your three answers, in the order the questions were asked. "
+                              "Panel 2 is smeared."), "Panel 2 is smeared.")
+        self.assertEqual(drop("The panel your three answers describe is fine."),
+                         "The panel your three answers describe is fine.")
+        self.assertEqual(drop(""), "")
+
+    def test_recorded_explanation_leads_with_the_models_observations(self):
+        """The flag's Why is the model's own first observation, not the
+        reply contract's tail the reply echoed ahead of it."""
+        case = self.cases["workflow:qwen-int8"]
+        self._record(case.id)
+        outcome = self._reviews(case.id, ask=lambda p, t: self.PACKET_NO)
+        self.assertEqual(outcome["results"][0]["outcome"], "fail")
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertEqual(entry["review"]["explanation"],
+                         "Panel 1: the circle is still blue; the edit was asked to make it yellow.")
+        notes = notes_mod.for_case(notes_mod.load(self.notes_file), case.id)
+        self.assertEqual(len(notes), 1)
+        self.assertIn("Why: Panel 1: the circle is still blue", notes[0]["text"])
+        self.assertNotIn("your three answers", notes[0]["text"])
+
+    def test_review_record_keeps_the_packet_it_judged(self):
+        """The record carries the exact prompt the verdict stands on
+        and the exact picture that was sent — here a composed sheet —
+        kept in the artifacts store past the phase's scratch cleanup,
+        so a person can eyeball the review in the model's shape."""
+        case = self.cases["workflow:qwen-int8"]
+        entry = self._record(case.id)
+        kept = self.base / "smoke-artifacts" / artifacts_mod.case_key(case.id) / "latest"
+        _checker(kept / "out2.png", size=(128, 128))
+        entry["artifacts"] = entry["artifacts"] + [
+            {"name": "out2.png", "kind": "image", "slot": "latest",
+             "path": f"smoke-artifacts/{artifacts_mod.case_key(case.id)}/latest/out2.png"}]
+        ledger_mod.record(case.id, entry, self.ledger_file)
+        seen = {}
+
+        def ask(picture, prompt):
+            seen["picture"] = Path(picture)
+            seen["bytes"] = Path(picture).read_bytes()
+            seen["prompt"] = prompt
+            return self.ONE_NO
+
+        outcome = self._reviews(case.id, ask=ask)
+        self.assertEqual(outcome["results"][0]["outcome"], "fail")
+        review = ledger_mod.load(self.ledger_file)["cases"][case.id]["review"]
+        self.assertEqual(review["packet_prompt"], seen["prompt"])
+        self.assertFalse(seen["picture"].exists())  # the phase's scratch is gone
+        ref = review["packet_sheet"]
+        self.assertEqual(ref["slot"], "review")
+        kept_sheet = artifacts_mod.locate(ref, self.ledger_file)
+        self.assertIsNotNone(kept_sheet)
+        self.assertEqual(kept_sheet.read_bytes(), seen["bytes"])
 
     # -- the contact sheet
     def test_sheet_composes_numbered_panels(self):
