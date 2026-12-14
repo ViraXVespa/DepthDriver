@@ -21,8 +21,8 @@ import { app } from "./state.js";
 import { errorBox, h, showError, toast, when } from "./ui.js";
 import { badge, stateWord } from "./states.js";
 import { CATEGORIES, COMPLETED_CATEGORIES, categoryOf, clearSelection, dispositionOf,
-  getSelection, inDispositioned, inKnown, inReviewed, isDispositioned, knownResurfaced, needsEyes,
-  personFailOf, reviewQueue, selectCategories, selectionMatches, smokeCounts,
+  getSelection, inDispositioned, inFlagged, inKnown, inReviewed, isDispositioned, knownResurfaced, needsEyes,
+  personFailOf, personFlagOf, reviewQueue, selectCategories, selectionMatches, smokeCounts,
   toggleCategory } from "./smoke_categories.js";
 import { viewer, present } from "./glb.js";
 import { KIND_WORD } from "./views_build.js";
@@ -710,7 +710,8 @@ function unknownSectionsNotice(d) {
 // page. Every clause is a count from the one partition, so the
 // numbers add back to the total the first clause names: passing, the
 // queue's split of the failed/needs-a-look categories (need your eyes
-// + reviewed + known issues), still to run (not run yet + out of date
+// + reviewed + known issues + flagged + dispositioned), still to run
+// (not run yet + out of date
 // — no current verdict either way), and the declared resting states,
 // each named only when it stands.
 function verdictText(d, c) {
@@ -724,6 +725,7 @@ function verdictText(d, c) {
   if (c.eyes) parts.push(`${c.eyes} need your eyes`);
   if (c.reviewed) parts.push(`${c.reviewed} reviewed`);
   if (c.known) parts.push(`${c.known} known issue${c.known === 1 ? "" : "s"}`);
+  if (c.flagged) parts.push(`${c.flagged} flagged`);
   if (c.dispositioned) parts.push(`${c.dispositioned} dispositioned`);
   if (still) parts.push(`${still} still to run`);
   if (c.skipped) parts.push(`${c.skipped} skipped`);
@@ -1002,6 +1004,16 @@ function faceNote(row, skipReasons) {
   if (inDispositioned(row))
     return h("p", { class: "small muted" },
       "Dispositioned — this run was already answered with a verdict, in its record below; it waits for its re-run, not for fresh eyes.");
+  // A case standing on a person's unresolved flag (issue #1691):
+  // out of the queue on her own word — she flagged it, and it waits
+  // in the Flagged pool for the flag's disposition, not for a look
+  // she already gave. Its face says so where it sits, with her
+  // flag's words where the flag carries them.
+  const pflag = inFlagged(row) ? personFlagOf(row) : null;
+  if (pflag)
+    return h("p", { class: "small muted" },
+      `Flagged by ${pflag.by} — parked out of the queue until the flag is dispositioned.` +
+      (pflag.text ? ` Her flag: “${pflag.text}”` : ""));
   return null;
 }
 
@@ -1233,6 +1245,19 @@ function recordKids(row, skipReasons, ui, inGroup = false, groupShared = false, 
   if (disposition)
     detail.push(h("p", { class: "small" },
       `Dispositioned ${when(disposition.at)}${disposition.by ? ` by ${disposition.by}` : ""} — ${disposition.text}`));
+  // The person's flag (issue #1691): the flag that parks this case
+  // out of the active review queue, said once, here — who flagged
+  // it, when, and her words where the flag carries them — so the
+  // stand-down is never a silent disappearance wherever the record
+  // opens. The line stands only while the flag is the reason the
+  // case rests: the same predicate the Flagged pool stands on. (A
+  // flagged case that has since been reviewed rests on the review;
+  // its flag still stands in the notes below, as it should.)
+  const pflag = inFlagged(row) ? personFlagOf(row) : null;
+  if (pflag)
+    detail.push(h("p", { class: "small" },
+      `Flagged ${when(pflag.at)} by ${pflag.by} — parked out of the review queue until the flag is dispositioned.` +
+      (pflag.text ? ` Her flag: “${pflag.text}”` : "")));
   // The known-issue block (issue #622): the attached issues and the
   // park, in the record wherever the case stands — in the queue, in
   // the Known issues pool, in the catalogue. On the judging surface
@@ -1697,8 +1722,10 @@ function fieldsBlock(d, rows, c) {
 // while the queue is non-empty and absent when it empties (issues
 // #582, #650) — then the Reviewed pool (what has had eyes, and
 // what never needed them because the checks proved the failure),
-// the Known issues pool, the Dispositioned pool (what a verdict on
-// record already answered, issue #695), and out of date, each band
+// the Known issues pool, the Flagged pool (what stands on a
+// person's unresolved flag, issue #1691), the Dispositioned pool
+// (what a verdict on record already answered, issue #695), and
+// out of date, each band
 // a fold whose summary carries its count. The bands wait folded,
 // all alike, so
 // a fresh page (nothing run, nothing owed a look) is the header
@@ -1727,6 +1754,7 @@ function queueBody(rows, skipReasons, ui) {
   const pools = h("div", { class: "smoke-pools" },
     queueBand("reviewed", "Reviewed", rows.filter(inReviewed), skipReasons, ui, false),
     queueBand("known", "Known issues", rows.filter(inKnown), skipReasons, ui, false),
+    queueBand("flagged", "Flagged", rows.filter(inFlagged), skipReasons, ui, false),
     queueBand("dispositioned", "Dispositioned", rows.filter(inDispositioned), skipReasons, ui, false),
     queueBand("stale", "Out of date", rows.filter((r) => inBand(r, ["stale"])), skipReasons, ui, false));
   return h("div", { class: "smoke-body" + (node ? " has-node" : "") }, node, pools);
