@@ -810,5 +810,21 @@
       "to": 16820,
       "reason": "the #1920 whole-canvas stack check: the stacking measurement, per-part attribution and extension accounting in build_rig, with its docstring",
       "issue": "#1920"
+  },
+  {
+      "baseline": "design/file-cap-baseline.json",
+      "path": "tools/claims.py",
+      "from": 26677,
+      "to": 26914,
+      "reason": "the claim comment names the pre-PR landing gate as the step before the draft PR (issue #1994)",
+      "issue": "#1994"
+  },
+  {
+      "baseline": "design/docs-baseline.json",
+      "path": "design/code-map.md",
+      "from": 12139,
+      "to": 12157,
+      "reason": "the repo-tooling row names tools/pre_pr_gate.py (issue #1994)",
+      "issue": "#1994"
   }
 ]
