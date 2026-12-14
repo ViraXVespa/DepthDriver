@@ -769,4 +769,13 @@
       "reason": "the smoke doc names the blocked verdict's set-aside: a setup block sets its case aside at once, a busy queue after a bounded run of blocks, and the setup_blocked count in the studio payload (issue #1979)",
       "issue": "#1979"
   }
+  ,
+  {
+      "baseline": "design/file-cap-baseline.json",
+      "path": "depthdriver/drivers/keyset.py",
+      "from": 69133,
+      "to": 71172,
+      "reason": "the #1879 pose-name validation: _validate_pose_names, its docstring, and the generate_keyset docstring paragraph \u2014 names validated up front before generation",
+      "issue": "#1879"
+  }
 ]
