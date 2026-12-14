@@ -10900,6 +10900,70 @@ class ReviewTests(TempDirCase):
         answers, _ = review_mod.parse_reply("It went fine.\n\nFinal Answer: see above.")
         self.assertIsNone(answers)
 
+    # -- the packet and the note's lead (issue #1693)
+    # A reply in the contract's shape whose Final Answer line carries
+    # the contract's own tail, as models echo it, ahead of the No's
+    # reasons.
+    PACKET_NO = ("Final Answer: Yes, No, Yes — your three answers, in the "
+                 "order the questions were asked.\n"
+                 "Panel 1: the circle is still blue; the edit was asked to make it yellow.")
+
+    def test_drop_contract_tail_only_touches_the_head(self):
+        drop = review_mod._drop_contract_tail
+        self.assertEqual(drop("your three answers, in the order the questions were asked."), "")
+        self.assertEqual(drop("your three answers, in the order the questions were asked. "
+                              "Panel 2 is smeared."), "Panel 2 is smeared.")
+        self.assertEqual(drop("The panel your three answers describe is fine."),
+                         "The panel your three answers describe is fine.")
+        self.assertEqual(drop(""), "")
+
+    def test_recorded_explanation_leads_with_the_models_observations(self):
+        """The flag's Why is the model's own first observation, not the
+        reply contract's tail the reply echoed ahead of it."""
+        case = self.cases["workflow:qwen-int8"]
+        self._record(case.id)
+        outcome = self._reviews(case.id, ask=lambda p, t: self.PACKET_NO)
+        self.assertEqual(outcome["results"][0]["outcome"], "fail")
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertEqual(entry["review"]["explanation"],
+                         "Panel 1: the circle is still blue; the edit was asked to make it yellow.")
+        notes = notes_mod.for_case(notes_mod.load(self.notes_file), case.id)
+        self.assertEqual(len(notes), 1)
+        self.assertIn("Why: Panel 1: the circle is still blue", notes[0]["text"])
+        self.assertNotIn("your three answers", notes[0]["text"])
+
+    def test_review_record_keeps_the_packet_it_judged(self):
+        """The record carries the exact prompt the verdict stands on
+        and the exact picture that was sent — here a composed sheet —
+        kept in the artifacts store past the phase's scratch cleanup,
+        so a person can eyeball the review in the model's shape."""
+        case = self.cases["workflow:qwen-int8"]
+        entry = self._record(case.id)
+        kept = self.base / "smoke-artifacts" / artifacts_mod.case_key(case.id) / "latest"
+        _checker(kept / "out2.png", size=(128, 128))
+        entry["artifacts"] = entry["artifacts"] + [
+            {"name": "out2.png", "kind": "image", "slot": "latest",
+             "path": f"smoke-artifacts/{artifacts_mod.case_key(case.id)}/latest/out2.png"}]
+        ledger_mod.record(case.id, entry, self.ledger_file)
+        seen = {}
+
+        def ask(picture, prompt):
+            seen["picture"] = Path(picture)
+            seen["bytes"] = Path(picture).read_bytes()
+            seen["prompt"] = prompt
+            return self.ONE_NO
+
+        outcome = self._reviews(case.id, ask=ask)
+        self.assertEqual(outcome["results"][0]["outcome"], "fail")
+        review = ledger_mod.load(self.ledger_file)["cases"][case.id]["review"]
+        self.assertEqual(review["packet_prompt"], seen["prompt"])
+        self.assertFalse(seen["picture"].exists())  # the phase's scratch is gone
+        ref = review["packet_sheet"]
+        self.assertEqual(ref["slot"], "review")
+        kept_sheet = artifacts_mod.locate(ref, self.ledger_file)
+        self.assertIsNotNone(kept_sheet)
+        self.assertEqual(kept_sheet.read_bytes(), seen["bytes"])
+
     # -- the contact sheet
     def test_sheet_composes_numbered_panels(self):
         panels = []
