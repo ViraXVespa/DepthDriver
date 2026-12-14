@@ -1061,4 +1061,22 @@
       "reason": "the 23 adopted test-suite principles land as CONTRIBUTING.md's Test principles section (issue #1846, the Author's ruling: adopt the 23 principles as written)",
       "issue": "#1846"
   }
+  ,
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/smoke/watch.py",
+    "from": 90009,
+    "to": 93191,
+    "reason": "the idle gate splits (issue #2020, the Author's ruling of 2026-12-14): _wait_for_idle_window takes the caller's gate kind — the startup gate keeps the full idle window, a post-yield re-entry confirms over the short window — the confirmation names itself on the waiting record, and the module's rules and the DEFAULT_CONFIRM_SECONDS note carry the split and its reasoning",
+    "issue": "#2020"
+  }
+  ,
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/smoke/cli.py",
+    "from": 18542,
+    "to": 18860,
+    "reason": "the watch's --confirm-seconds knob lands beside --idle-seconds (issue #2020), and the --idle-seconds help now names the startup gate it governs",
+    "issue": "#2020"
+  }
 ]
