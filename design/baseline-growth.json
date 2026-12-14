@@ -973,4 +973,13 @@
       "reason": "the export-contract link now points at ../docs/EXPORT.md (issue #1865)",
       "issue": "#1865"
   }
+  ,
+  {
+      "baseline": "design/docs-baseline.json",
+      "path": "design/dialogue-choices.md",
+      "from": 31695,
+      "to": 31700,
+      "reason": "the export-contract link now points at ../docs/EXPORT.md (issue #1865)",
+      "issue": "#1865"
+  }
 ]
