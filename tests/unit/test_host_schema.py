@@ -84,7 +84,10 @@ class Host(unittest.TestCase):
             path.write_text('gpu = 5\n[me]\nname = "Vira"\n')
             h = load_host({"DD_HOST_FILE": str(path)})
             self.assertTrue(any("gpu" in p and "not a table" in p for p in h["_problems"]))
-            self.assertEqual(h["gpu"]["vram_gb"], DEFAULTS["gpu"]["vram_gb"])
+            self.assertEqual(h["gpu"], DEFAULTS["gpu"])
+            # No vram_gb default (issue #1849): the figure is written by
+            # `dd setup` from its GPU poll, never assumed.
+            self.assertNotIn("vram_gb", h["gpu"])
             self.assertEqual(h["me"]["name"], "Vira")
 
     def test_update_host_keeps_a_header_comment_and_a_one_space_comment(self):
