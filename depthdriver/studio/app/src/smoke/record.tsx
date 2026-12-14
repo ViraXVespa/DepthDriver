@@ -16,11 +16,13 @@ import {
   categoryOf,
   dispositionOf,
   inDispositioned,
+  inFlagged,
   inKnown,
   isDispositioned,
   knownResurfaced,
   needsEyes,
   personFailNote,
+  personFlagNote,
   CORROBORATION_AUTHOR,
 } from "./categories";
 import { artifactView, inputView, itemPair, judgeKindOf, madeHead, outputView } from "./media";
@@ -928,6 +930,21 @@ export function RecordKids({
         {`Failed on a person's word: ${personFail.by || "a reader"} wrote “${personFail.text}” ` +
           "on a case the checks had passed. The note below carries the fail — close it out there " +
           "and the case's standing comes back."}
+      </p>,
+    );
+  // The person's flag (issue #1691): the flag that parks this case
+  // out of the active review queue, said once, here — who flagged
+  // it, when, and her words where the flag carries them — so the
+  // stand-down is never a silent disappearance wherever the record
+  // opens. The line stands only while the flag is the reason the
+  // case rests: the same predicate the Flagged pool stands on.
+  const personFlag = inFlagged(row) ? personFlagNote(row) : null;
+  if (personFlag)
+    kids.push(
+      <p className="small" key="person-flag">
+        {`Flagged by ${personFlag.by} ${when(personFlag.at)} — parked out of the review queue ` +
+          "until the flag is dispositioned." +
+          (personFlag.text ? ` Her flag: “${personFlag.text}”` : "")}
       </p>,
     );
   if (row.state === "stale" && e && e.verdict)
