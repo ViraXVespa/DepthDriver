@@ -363,11 +363,11 @@ Cases come from the catalogs, so coverage is automatic:
   the generate action's own `count` — and the case is judged on the best
   of them, picked and approved the way a person's pick is; see Verdicts)
   and `skip:` with its reason (the case is declared but not run,
-  and the coverage report shows it as skipped rather than owed). One
-  action is declared as a skip: preview-run films the running game on a
-  person's machine, and its live filming proof is deferred until after
-  the game's content checklist — its case records that disposition
-  instead of running.
+  and the coverage report shows it as skipped rather than owed). No
+  case stands declared as a skip today: preview-run's case — the
+  filming of the running game on a person's machine — stood as the
+  suite's one skip until the game's content checklist landed and the
+  filming path was made whole; it runs on every sweep now.
 
 ## Verdicts
 

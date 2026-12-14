@@ -312,7 +312,11 @@ class DerivationTests(unittest.TestCase):
         exactly these 41 runnable on the CPU alone: the 26 op cases,
         the command case, and 14 action cases. If a case's server need
         changes, this fails and the new split is re-measured, not
-        assumed."""
+        assumed. The runnable server set counts 81 since issue #1804
+        retired the suite's one declared skip: action:preview-run
+        needs the server, and the skip held it out of the runnable
+        set without changing that need, so its retirement adds
+        exactly it."""
         cpu = [c for c in self.cases if not cases_mod.needs_server(c)]
         self.assertEqual(len([c for c in cpu if c.kind == "op"]), 26)
         self.assertEqual([c.id for c in cpu if c.kind == "command"],
@@ -326,7 +330,9 @@ class DerivationTests(unittest.TestCase):
              "action:shade-steps", "action:unfake"])
         runnable_server = [c for c in self.cases
                            if cases_mod.needs_server(c) and not c.skip]
-        self.assertEqual(len(runnable_server), 80)
+        self.assertEqual(len(runnable_server), 81)
+        self.assertIn("action:preview-run", [c.id for c in runnable_server])
+        self.assertEqual([c.id for c in self.cases if c.skip], [])
 
     def test_a_shared_bare_name_resolves_to_neither_case(self):
         """Issue #1759: guide-redraw is the one bare name two cases
@@ -5138,10 +5144,12 @@ class TerritoryCaseTests(unittest.TestCase):
         the same run path, so their fingerprints carry its identity
         too, and the old values stand outside the tracked baseline,
         kept only by record 053. The one case the declaration
-        currently skips (action:preview-run) reads skipped instead:
-        a skip is the case's standing state, ahead of any entry's
-        freshness — its old value is recorded all the same, so an
-        un-skip owes the re-run like the rest."""
+        skipped when this record was written (action:preview-run)
+        read skipped while its skip stood: a skip is the case's
+        standing state, ahead of any entry's freshness — its old
+        value is recorded all the same, so an un-skip owes the
+        re-run like the rest, as it does since issue #1804 retired
+        the skip and the case reads stale here."""
         old = self.PRE_1754_TERRITORY_ACTION_FINGERPRINTS
         doc = {"schema": ledger_mod.SCHEMA, "cases": {
             case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
@@ -5202,8 +5210,8 @@ class TerritoryCaseTests(unittest.TestCase):
         comfyui-client batch read stale, the same read as the 1754
         territory set: the studio walk travels the rewritten run
         path too, and the old values stand outside the tracked
-        baseline, kept only by record 054. The skipped case reads
-        skipped, ahead of any entry's freshness."""
+        baseline, kept only by record 054. A case standing skipped
+        reads skipped, ahead of any entry's freshness."""
         old = self.PRE_CLIENT_TERRITORY_ACTION_FINGERPRINTS
         doc = {"schema": ledger_mod.SCHEMA, "cases": {
             case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
@@ -5249,8 +5257,9 @@ class TerritoryCaseTests(unittest.TestCase):
         content-addressed uploads change read stale, the same read
         as the client batch's territory set: the studio walk travels
         the rewritten client too, and the old values stand outside
-        the tracked baseline, kept only by record 055. The skipped
-        case reads skipped, ahead of any entry's freshness."""
+        the tracked baseline, kept only by record 055. A case
+        standing skipped reads skipped, ahead of any entry's
+        freshness."""
         old = self.PRE_1874_TERRITORY_ACTION_FINGERPRINTS
         doc = {"schema": ledger_mod.SCHEMA, "cases": {
             case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
@@ -5260,14 +5269,18 @@ class TerritoryCaseTests(unittest.TestCase):
             expected = "skipped" if self.by_id[case_id].skip else "stale"
             self.assertEqual(cov["cases"][case_id], expected, case_id)
 
-    def test_preview_run_entry_from_before_its_video_judge_reads_skipped(self):
+    def test_preview_run_entry_from_before_its_video_judge_reads_stale(self):
         """The preview-run case's fingerprint moved when it gained
         the video judge (issue #1988): the case stands outside the
         tracked baseline, so record 056 is the only home its old
-        value has. The case is skipped, as declared, so an entry
-        recorded under the old value reads skipped — the declared
-        disposition stands ahead of any entry's freshness — and the
-        live derivation no longer carries the old value."""
+        value has. While the case stood declared as a skip, an entry
+        recorded under the old value read skipped — the declared
+        disposition stood ahead of any entry's freshness. The skip
+        is retired (issue #1804), and a skip is scheduling state,
+        outside the fingerprint's payload, so the un-skip itself
+        moves nothing: the old entry now reads stale, owed the
+        re-run the un-skip always owed, and the live derivation no
+        longer carries the old value."""
         old = self.PRE_1988_ACTION_FINGERPRINTS
         case = self.by_id["action:preview-run"]
         self.assertNotEqual(case.fingerprint, old["action:preview-run"])
@@ -5275,7 +5288,7 @@ class TerritoryCaseTests(unittest.TestCase):
             "action:preview-run": self._entry(old["action:preview-run"], "pass")}}
         self.assertEqual(ledger_mod.validate_doc(doc), [])
         cov = coverage_mod.coverage(doc)
-        self.assertEqual(cov["cases"]["action:preview-run"], "skipped")
+        self.assertEqual(cov["cases"]["action:preview-run"], "stale")
 
     def test_entries_recorded_before_the_1306_back_view_read_stale(self):
         """action:body, action:smooth and action:proportion entries
@@ -6345,8 +6358,8 @@ class CaselessWaveTests(unittest.TestCase):
     """Issue #391: the coverage audit's gaps 2 and 4. Every catalog action
     now carries its own case — the fourteen that had none (animate,
     overlay, rig, keyframes, sheet, mesh, edit, guide-redraw, tune,
-    review, reference, export, ingest, and preview-run as a declared
-    disposition) — and the body pipelines of the other four body types,
+    review, reference, export, ingest, and preview-run) — and the
+    body pipelines of the other four body types,
     the building's linked views and the story-scene's panels carry
     territory cases. The derivations are pinned here; the runs are in
     RunnerFakeTests."""
@@ -6381,14 +6394,16 @@ class CaselessWaveTests(unittest.TestCase):
 
     def test_no_action_reads_uncovered_or_workflow_only(self):
         """With an empty ledger every action reads never-run (it has a
-        case now) or skipped (preview-run's declared disposition) —
-        the two states the audit's gap 2 table existed to name are
-        gone from the report's vocabulary for actions."""
+        case now) — the two states the audit's gap 2 table existed to
+        name are gone from the report's vocabulary for actions.
+        Preview-run read skipped here while its declared skip stood;
+        the skip is retired (issue #1804), so it reads never-run like
+        every other action."""
         cov = coverage_mod.coverage({})
         for row in cov["actions"]:
             self.assertIn(row["state"], ("never", "skipped"), row)
         states = {r["id"]: r["state"] for r in cov["actions"]}
-        self.assertEqual(states["preview-run"], "skipped")
+        self.assertEqual(states["preview-run"], "never")
 
     def test_report_actions_carry_report_judges(self):
         """The actions whose results are reports, not pictures, carry
@@ -6422,18 +6437,24 @@ class CaselessWaveTests(unittest.TestCase):
         self.assertFalse(self.by_id["action:guide-redraw"].color)
         self.assertTrue(self.by_id["workflow:frames-2d"].color)
 
-    def test_preview_run_is_a_declared_disposition(self):
+    def test_preview_run_carries_no_skip(self):
+        """The declared skip is retired (issue #1804): the case stood
+        declared — its live filming proof deferred until after the
+        game's content checklist — until the checklist landed and the
+        filming path was made whole (issues #1987, #1995, #1988). It
+        carries no skip now and reads never-run on an empty ledger,
+        owed its first run like any new case."""
         case = self.by_id["action:preview-run"]
-        self.assertTrue(case.skip)
-        self.assertIn("deferred", case.skip)
-        self.assertEqual(coverage_mod.case_state(case, {}), "skipped")
+        self.assertIsNone(case.skip)
+        self.assertEqual(coverage_mod.case_state(case, {}), "never")
 
     def test_preview_run_is_read_by_the_video_judge(self):
         """Preview-run's kept product is the film itself, so the video
         judge reads its case (issue #1988): the picture judge it
         defaulted to cannot decode an MP4, so a successful filming
-        would have verdicted fail. The skip stands — the judge is
-        what the case will be read by when #1804 un-skips it."""
+        would have verdicted fail. The case runs in the sweep since
+        issue #1804 retired its skip; this is the judge that reads
+        it."""
         case = self.by_id["action:preview-run"]
         self.assertEqual(case.judge, "video")
         self.assertEqual(judgeid.certifies(case.judge), ["the clip exists"])
