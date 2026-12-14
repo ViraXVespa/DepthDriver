@@ -5,12 +5,12 @@
 // category selection filters it; its cases group by method or by
 // model behind the one toggle (C3), and its items carry the same
 // review surface as the review node (C4). The pools — the bands'
-// resting places (reviewed, known, dispositioned, out of date),
-// folded away — close the page below it.
+// resting places (reviewed, known, flagged, dispositioned, out of
+// date), folded away — close the page below it.
 
 import { useState } from "react";
 import {
-  CATEGORIES, categoryOf, inDispositioned, inKnown, inReviewed, knownResurfaced, smokeCounts,
+  CATEGORIES, categoryOf, inDispositioned, inFlagged, inKnown, inReviewed, knownResurfaced, smokeCounts,
 } from "./categories";
 import { inputView } from "./media";
 import {
@@ -269,6 +269,7 @@ export function SmokePools({ data }: { data: SmokePayload }) {
   const bands: Band[] = [
     { key: "reviewed", label: "Reviewed", rows: rows.filter(inReviewed) },
     { key: "known", label: "Known issues", rows: rows.filter((r) => inKnown(r) || knownResurfaced(r)) },
+    { key: "flagged", label: "Flagged", rows: rows.filter(inFlagged) },
     { key: "dispositioned", label: "Dispositioned", rows: rows.filter(inDispositioned) },
     { key: "stale", label: "Out of date", rows: rows.filter((r) => categoryOf(r) === "stale") },
   ].filter((b) => b.rows.length);

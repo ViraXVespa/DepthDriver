@@ -77,6 +77,33 @@ export function personFailNote(row: SmokeRow): SmokeNote | null {
   return null;
 }
 
+// ---- person flags (issue #1691) ------------------------------------------------
+// A person's unresolved flag parks its case (the coverage layer's
+// person_flag, mirrored here over the same notes): the flag is her
+// word that the case has had her look and waits on the disposition
+// the burn-down owes it, so the queue stands it down into the
+// Flagged pool until the flag is dispositioned — resolving the
+// flag is what returns the case, and un-flagging or removing it
+// lifts the park the same way. A person-flag is an outstanding
+// flagged note (flagged, never resolved) whose author is a
+// person: not the VL review's and not the mesh corroboration's
+// (the machines' flags are the review follow-up's own work list
+// and keep queueing), and — stricter than the verdict's author
+// test above — not an unattributed flag, which names nobody
+// whose look the queue would be repeating. Unlike her verdict,
+// a flag is not about one run — flags are keyed to the case and
+// ride forward over its runs (issue #646) — so no run match is
+// read here: the park stands on every run the case makes until
+// the flag is dispositioned.
+export function personFlagNote(row: SmokeRow): SmokeNote | null {
+  for (const n of row.notes || []) {
+    if (!n.flagged || n.resolution) continue;
+    if (!n.by || !isPersonsNote(n)) continue;
+    return n;
+  }
+  return null;
+}
+
 // The one bucketing. A row lands in exactly one category, in this
 // order: a failure is a failure even when it is also flagged; then
 // out of date — staleness is decided before any flag is read,
@@ -136,7 +163,7 @@ export const COMPLETED_CATEGORIES: CategoryKey[] = ["passed", "failed", "look", 
 // ---- the review queue's two questions (issue #561) ---------------------------
 // A category says what a case IS; the queue asks what it still needs.
 // A case in the failed or needs-a-look categories still needs eyes
-// unless one of five records says otherwise, all carried on the row
+// unless one of six records says otherwise, all carried on the row
 // from the payload: a person's review of the current run (it has had
 // eyes — it belongs to the Reviewed pool), the coverage layer's
 // proof boundary (row.proof_failed: the failure is machine-proven and
@@ -144,7 +171,11 @@ export const COMPLETED_CATEGORIES: CategoryKey[] = ["passed", "failed", "look", 
 // a person's fail verdict on a passed run (#849: the note is the
 // review record), a known-issue park (issue #622: its problem is
 // understood and filed — it stands in the Known issues pool while
-// the attached issue tracks the fix), or a disposition (issue #695:
+// the attached issue tracks the fix), a person's unresolved flag
+// (issue #1691: she has already given the case her look and it
+// waits on the disposition the burn-down owes it — it stands in
+// the Flagged pool, out of the queue, until the flag is
+// dispositioned), or a disposition (issue #695:
 // the current run's objection was already answered with a verdict on
 // record — it stands in the Dispositioned pool until its re-run
 // lands). The counts and the verdict line read these same predicates,
@@ -164,7 +195,8 @@ export const needsEyes = (row: SmokeRow): boolean =>
   !row.proof_failed &&
   !personFailNote(row) &&
   !isParked(row) &&
-  !isDispositioned(row);
+  !isDispositioned(row) &&
+  !personFlagNote(row);
 export const inReviewed = (row: SmokeRow): boolean =>
   EYES_CATEGORIES.includes(categoryOf(row)) &&
   (!!row.review || !!row.proof_failed || !!personFailNote(row));
@@ -180,8 +212,9 @@ export const inReviewed = (row: SmokeRow): boolean =>
 // is a queue state, not a category — the partition above is untouched
 // (a parked case still counts in its category, Failed included); the
 // queue's split of the failed/look categories gains its third pool
-// here (and its fourth at dispositions, below): eyes + reviewed +
-// known + dispositioned = failed + look.
+// here (and its fourth at person flags, below, and its fifth at
+// dispositions): eyes + reviewed + known + flagged + dispositioned
+// = failed + look.
 export const knownResurfaced = (row: SmokeRow): boolean =>
   !!(row.known && row.known.parked && row.known.resurfaced);
 export const isParked = (row: SmokeRow): boolean =>
@@ -190,7 +223,26 @@ export const inKnown = (row: SmokeRow): boolean =>
   EYES_CATEGORIES.includes(categoryOf(row)) &&
   isParked(row) &&
   !row.review &&
-  !row.proof_failed;
+  !row.proof_failed &&
+  !personFlagNote(row);
+
+// ---- the Flagged pool (issue #1691) --------------------------------------------
+// The queue's split of the failed/look categories gains its fourth
+// pool here: a case standing on a person's unresolved flag. The
+// flag outranks the known-issue park beside it (inKnown above
+// stands down for it) — her standing word on the case is the
+// reason it rests, whichever fix is also tracked — and it stands
+// below the Reviewed pool's facts: a case that has had eyes, a
+// proven failure, or her worded verdict on this run rests there
+// instead, as it always has. A dispositioned case carries no
+// outstanding flag by construction (the disposition read requires
+// the queue's flags resolved), so the two pools never contend.
+export const inFlagged = (row: SmokeRow): boolean =>
+  EYES_CATEGORIES.includes(categoryOf(row)) &&
+  !!personFlagNote(row) &&
+  !row.review &&
+  !row.proof_failed &&
+  !personFailNote(row);
 
 // ---- dispositions (issue #695) ------------------------------------------------
 // A case whose current run is already dispositioned does not keep
@@ -250,17 +302,18 @@ export function reviewQueue(rows: SmokeRow[]): SmokeRow[] {
 
 // The header's counts, from the one bucketing: one count per category
 // (they sum to `total`), the queue's split of the failed/look
-// categories (eyes + reviewed + known + dispositioned = failed +
-// look), the watcher's owed count, and the Queued figure (issue
-// #604): the still-to-run subset of the partition — Not run yet + Out
-// of date — counted from the same bucketing, so it can never disagree
-// with the category counts it is drawn from, and a failed case is
-// never in it.
+// categories (eyes + reviewed + known + flagged + dispositioned =
+// failed + look), the watcher's owed count, and the Queued figure
+// (issue #604): the still-to-run subset of the partition — Not run
+// yet + Out of date — counted from the same bucketing, so it can
+// never disagree with the category counts it is drawn from, and a
+// failed case is never in it.
 export interface SmokeCounts {
   total: number;
   eyes: number;
   reviewed: number;
   known: number;
+  flagged: number;
   dispositioned: number;
   owed: number;
   queued: number;
@@ -279,6 +332,7 @@ export function smokeCounts(rows: SmokeRow[]): SmokeCounts {
     eyes: 0,
     reviewed: 0,
     known: 0,
+    flagged: 0,
     dispositioned: 0,
     owed: 0,
     queued: 0,
@@ -297,6 +351,7 @@ export function smokeCounts(rows: SmokeRow[]): SmokeCounts {
     if (needsEyes(r)) c.eyes += 1;
     if (inReviewed(r)) c.reviewed += 1;
     if (inKnown(r)) c.known += 1;
+    if (inFlagged(r)) c.flagged += 1;
     if (inDispositioned(r)) c.dispositioned += 1;
     if (OWED_STATES.includes(r.state)) c.owed += 1;
   }

@@ -860,4 +860,22 @@
       "reason": "the #1988 video verdict path for action cases: the shared _video_verdict the workflow bench's inline construction became, and _action_verdict's video branch reading a film an action keeps (re-measured on the merged tree: this step stands on #1987's 82593 -> 83980, and the two changes' growth is exactly additive)",
       "issue": "#1988"
   }
+  ,
+  {
+      "baseline": "design/file-cap-baseline.json",
+      "path": "depthdriver/smoke/coverage.py",
+      "from": 39688,
+      "to": 42065,
+      "reason": "the coverage read gains person_flag beside person_fail: the person's unresolved flag standing on a case, the fact the review queue's new Flagged pool parks on (issue #1691)",
+      "issue": "#1691"
+  }
+  ,
+  {
+      "baseline": "design/file-cap-baseline.json",
+      "path": "depthdriver/cli/main.py",
+      "from": 51536,
+      "to": 53262,
+      "reason": "cmd_init learns TOML-safe name quoting with a parse-back check, and cmd_run learns to refuse unknown types and steps before building a plan (issues #1869, #1871)",
+      "issue": "#1869"
+  }
 ]
