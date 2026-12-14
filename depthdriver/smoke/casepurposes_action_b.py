@@ -113,12 +113,11 @@ _ACTION_PURPOSE_B = {
                "case runs the real send. It is wrong when the written "
                "file is missing, or does not carry the subject's "
                "approved work."),
-    "preview-run": ("This declaration names a hole on purpose: "
-                    "preview-run's live proof — filming a change inside a "
-                    "copy of the game — is deferred until after the "
-                    "game's content checklist, by Vira's decision, and a "
-                    "smoke case would run exactly that proof on every "
-                    "sweep. The declaration exists so coverage shows the "
-                    "deferral and its reason, instead of the action "
-                    "reading uncovered forever."),
+    "preview-run": ("This case proves preview-run films the changed "
+                    "thing in the game: the subject walked to its export "
+                    "step, what it carries packed into a copy of the "
+                    "game, the copy run and filmed on stage, and the "
+                    "film kept for the video judge. It is wrong when no "
+                    "film comes back, or the film is not the copy "
+                    "running."),
 }
