@@ -10286,6 +10286,262 @@ class WatchTests(TempDirCase):
         self.assertIn(f"blocked {bound} times in a row", named[0])
         self.assertIn("set aside for this session", named[0])
 
+    def test_a_case_that_cannot_run_is_set_aside_after_the_bound(self):
+        """Issue #1981: when runner.run_cases itself raises — the
+        sweep's setup or the write side, not a per-case exception,
+        which already verdicts — the case recorded nothing and stayed
+        owed, and the watch retried it at the head forever: no
+        record, no set-aside, no bound. Could-not-run outcomes now
+        count toward BLOCKED_SET_ASIDE_AFTER; at the bound the case
+        is set aside, named in the log and on the lock's unrunnable
+        record with the error, and the watch runs the next owed case
+        in the same session."""
+        notes: list = []
+        watcher = self._make_watcher(unrunnable_set_asides_note=notes.append)
+        wanted = {"action:tile", "workflow:qwen-int8"}
+        real_select = watch_mod.select
+
+        def narrow(cases, doc, names=None):
+            picked = real_select(cases, doc) if names is None else real_select(cases, doc, names=names)
+            return [c for c in (picked or []) if c.id in wanted]
+
+        real_run = runner_mod.run_cases
+        calls = []
+
+        def stub(selected, **kw):
+            case = selected[0]
+            calls.append(case.id)
+            if case.id == "action:tile":
+                raise RuntimeError("the store would not open")
+            return real_run(selected, **kw)
+
+        def progress(line):
+            self._progress(line)
+            if "they wait for a change" in line:
+                watcher.stop()
+
+        watcher.progress = progress
+        try:
+            watch_mod.select = narrow
+            runner_mod.run_cases = stub
+            watcher.run()
+        finally:
+            watch_mod.select = real_select
+            runner_mod.run_cases = real_run
+        bound = watch_mod.BLOCKED_SET_ASIDE_AFTER
+        self.assertEqual(calls, ["action:tile"] * bound + ["workflow:qwen-int8"])
+        self.assertIn("action:tile", watcher.session_unrunnable)
+        self.assertEqual(watcher._unrunnable_attempts, {})
+        raised = [line for line in self.lines
+                  if "could not run (RuntimeError" in line]
+        self.assertEqual(len(raised), bound, self.lines)
+        named = [line for line in self.lines if "times in a row" in line]
+        self.assertEqual(len(named), 1, self.lines)
+        self.assertIn("action:tile", named[0])
+        self.assertIn("could not run 3 times in a row", named[0])
+        self.assertIn("set aside for this session", named[0])
+        # the record the studio reads carries it, with the error
+        self.assertIn([{"case": "action:tile",
+                        "error": "RuntimeError: the store would not open"}],
+                      notes)
+        idle = [line for line in self.lines if "they wait for a change" in line]
+        self.assertEqual(len(idle), 1, self.lines)
+        self.assertIn("1 case could not run this session and set aside",
+                      idle[0])
+
+    def test_a_case_that_cannot_run_below_the_bound_still_runs(self):
+        """Issue #1981: a could-not-run outcome below the bound costs
+        the case nothing but time — when the runner recovers it runs,
+        its count is spent, and no set-aside stands against it."""
+        watcher = self._make_watcher()
+        self._only(watcher, "action:tile")
+        real_run = runner_mod.run_cases
+        calls = []
+
+        def stub(selected, **kw):
+            case = selected[0]
+            calls.append(case.id)
+            if len(calls) < 3:
+                raise RuntimeError("the store would not open")
+            ledger_mod.record(case.id, {
+                "at": ledger_mod.now_iso(), "verdict": "pass",
+                "fingerprint": case.fingerprint, "seconds": 0.5,
+                "vram_mib": None, "measurements": {},
+                "problems": [], "notProven": [],
+                "request": {"prompt": cases_mod.STILL_PROMPT, "negative": None,
+                            "seed": cases_mod.SEED, "size": [512, 512],
+                            "workflow": "fake", "settings": {}, "models": []},
+            }, kw["ledger_file"])
+            return {"results": [{"case": case.id, "verdict": "pass"}],
+                    "changes": 0, "changes_unscheduled": 0}
+
+        def progress(line):
+            self._progress(line)
+            if "nothing owed" in line:
+                watcher.stop()
+
+        watcher.progress = progress
+        try:
+            runner_mod.run_cases = stub
+            outcome = watcher.run()
+        finally:
+            runner_mod.run_cases = real_run
+        self.assertEqual(calls, ["action:tile"] * 3)
+        self.assertEqual(outcome["ran"], 1)
+        self.assertEqual(watcher.session_unrunnable, {})
+        self.assertEqual(watcher._unrunnable_attempts, {})
+
+    def test_a_run_of_could_not_run_across_cases_names_the_sweep_setup(self):
+        """Issue #1981: could-not-run outcomes landing on DIFFERENT
+        cases one after another are not the cases failing — the
+        sweep's own setup is failing (a store no case can open, a
+        scratch build no case can build). When that run forms it is
+        named as such in the log, once, while each case still counts
+        toward its own set-aside."""
+        watcher = self._make_watcher()
+        wanted = {"action:tile", "workflow:qwen-int8"}
+        real_select = watch_mod.select
+
+        def narrow(cases, doc, names=None):
+            picked = real_select(cases, doc) if names is None else real_select(cases, doc, names=names)
+            return [c for c in (picked or []) if c.id in wanted]
+
+        real_run = runner_mod.run_cases
+        calls = []
+
+        def stub(selected, **kw):
+            case = selected[0]
+            calls.append(case.id)
+            raise RuntimeError(f"the store would not open for {case.id}")
+
+        def progress(line):
+            self._progress(line)
+            if "they wait for a change" in line:
+                watcher.stop()
+
+        watcher.progress = progress
+        try:
+            watch_mod.select = narrow
+            runner_mod.run_cases = stub
+            watcher.run()
+        finally:
+            watch_mod.select = real_select
+            runner_mod.run_cases = real_run
+        bound = watch_mod.BLOCKED_SET_ASIDE_AFTER
+        self.assertEqual(len(calls), bound * 2)
+        self.assertEqual(set(calls[:bound]), {calls[0]})
+        self.assertEqual(set(calls[bound:]), {calls[bound]})
+        self.assertNotEqual(calls[0], calls[bound])
+        self.assertEqual(set(watcher.session_unrunnable), wanted)
+        named = [line for line in self.lines
+                 if "the sweep's own setup failing" in line]
+        self.assertEqual(len(named), 1, self.lines)
+        self.assertIn("action:tile", named[0])
+        self.assertIn("workflow:qwen-int8", named[0])
+
+    def test_a_case_that_times_out_is_set_aside_after_the_bound(self):
+        """Issue #1982: a recorded timeout verdict never set aside —
+        the case stays owed at the head of the schedule (rank 0), so
+        a deterministically timing-out case re-ran back-to-back
+        forever. Consecutive timeouts now count toward
+        BLOCKED_SET_ASIDE_AFTER; at the bound the case is set aside,
+        named in the log and on the lock's timeout record, and the
+        watch runs the next owed case in the same session."""
+        notes: list = []
+        watcher = self._make_watcher(timeout_set_asides_note=notes.append)
+        wanted = {"action:tile", "workflow:qwen-int8"}
+        real_select = watch_mod.select
+
+        def narrow(cases, doc, names=None):
+            picked = real_select(cases, doc) if names is None else real_select(cases, doc, names=names)
+            return [c for c in (picked or []) if c.id in wanted]
+
+        real_run = runner_mod.run_cases
+        calls = []
+
+        def stub(selected, **kw):
+            case = selected[0]
+            calls.append(case.id)
+            if case.id == "action:tile":
+                return {"results": [{"case": case.id, "verdict": "timeout",
+                                     "problems": ["the run passed its "
+                                                  "time budget"]}],
+                        "changes": 0, "changes_unscheduled": 0}
+            return real_run(selected, **kw)
+
+        def progress(line):
+            self._progress(line)
+            if "they wait for a change" in line:
+                watcher.stop()
+
+        watcher.progress = progress
+        try:
+            watch_mod.select = narrow
+            runner_mod.run_cases = stub
+            watcher.run()
+        finally:
+            watch_mod.select = real_select
+            runner_mod.run_cases = real_run
+        bound = watch_mod.BLOCKED_SET_ASIDE_AFTER
+        self.assertEqual(calls, ["action:tile"] * bound + ["workflow:qwen-int8"])
+        self.assertIn("action:tile", watcher.session_timed_out)
+        self.assertEqual(watcher._timeout_attempts, {})
+        named = [line for line in self.lines if "times in a row" in line]
+        self.assertEqual(len(named), 1, self.lines)
+        self.assertIn("action:tile", named[0])
+        self.assertIn("has timed out 3 times in a row", named[0])
+        self.assertIn("set aside for this session", named[0])
+        self.assertIn(["action:tile"], notes)
+        idle = [line for line in self.lines if "they wait for a change" in line]
+        self.assertEqual(len(idle), 1, self.lines)
+        self.assertIn("1 timed-out case set aside this session", idle[0])
+
+    def test_a_case_that_times_out_once_then_passes_runs(self):
+        """Issue #1982: the set-aside is the bounded form on purpose —
+        a single slow run must still be able to retry and pass. One
+        timeout costs the case nothing but time: it runs again, its
+        count is spent, and no set-aside stands against it."""
+        watcher = self._make_watcher()
+        self._only(watcher, "action:tile")
+        real_run = runner_mod.run_cases
+        calls = []
+
+        def stub(selected, **kw):
+            case = selected[0]
+            calls.append(case.id)
+            if len(calls) == 1:
+                return {"results": [{"case": case.id, "verdict": "timeout",
+                                     "problems": ["the run passed its "
+                                                  "time budget"]}],
+                        "changes": 0, "changes_unscheduled": 0}
+            ledger_mod.record(case.id, {
+                "at": ledger_mod.now_iso(), "verdict": "pass",
+                "fingerprint": case.fingerprint, "seconds": 0.5,
+                "vram_mib": None, "measurements": {},
+                "problems": [], "notProven": [],
+                "request": {"prompt": cases_mod.STILL_PROMPT, "negative": None,
+                            "seed": cases_mod.SEED, "size": [512, 512],
+                            "workflow": "fake", "settings": {}, "models": []},
+            }, kw["ledger_file"])
+            return {"results": [{"case": case.id, "verdict": "pass"}],
+                    "changes": 0, "changes_unscheduled": 0}
+
+        def progress(line):
+            self._progress(line)
+            if "nothing owed" in line:
+                watcher.stop()
+
+        watcher.progress = progress
+        try:
+            runner_mod.run_cases = stub
+            outcome = watcher.run()
+        finally:
+            runner_mod.run_cases = real_run
+        self.assertEqual(calls, ["action:tile"] * 2)
+        self.assertEqual(outcome["ran"], 2)
+        self.assertEqual(watcher.session_timed_out, {})
+        self.assertEqual(watcher._timeout_attempts, {})
+
     def test_a_blocked_case_that_clears_runs(self):
         """Issue #1979: blocks below the bound cost the case nothing
         but time — when the queue clears it runs, its block count is
@@ -11327,6 +11583,32 @@ class LockTests(TempDirCase):
         self.assertEqual(doc["blocked_set_asides"],
                          [{"case": "op:ocr", "setup": True}])
         lock.release()
+
+    def test_status_reads_the_unrunnable_and_timeout_set_asides(self):
+        """Issues #1981 and #1982: the holder's unrunnable set-asides
+        (with the error the runner raised) and its timeout
+        set-asides ride the lock the way its blocked set-asides do,
+        so status()'s readers — the studio's owed list — can apply
+        them. A non-holder writes nothing, like every other note."""
+        ledger = Path(self.td.name) / "smoke.json"
+        lock = watch_mod.WatchLock(self.path)
+        self.assertIsNone(lock.acquire())
+        lock.note_unrunnable_set_asides(
+            [{"case": "action:tile",
+              "error": "RuntimeError: the store would not open"}])
+        lock.note_timeout_set_asides(["workflow:qwen-int8"])
+        doc = watch_mod.status(ledger)
+        self.assertIsNotNone(doc)
+        self.assertEqual(doc["unrunnable_set_asides"],
+                         [{"case": "action:tile",
+                           "error": "RuntimeError: the store would not open"}])
+        self.assertEqual(doc["timeout_set_asides"], ["workflow:qwen-int8"])
+        lock.release()
+        other = watch_mod.WatchLock(self.path)
+        other.note_unrunnable_set_asides([{"case": "action:tile",
+                                           "error": "RuntimeError: x"}])
+        other.note_timeout_set_asides(["workflow:qwen-int8"])
+        self.assertFalse(self.path.exists())
 
     def test_status_of_a_dead_holder_is_no_watch(self):
         """A stale lock's activity is not a live watch's work: a holder
