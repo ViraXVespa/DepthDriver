@@ -843,6 +843,14 @@
       "to": 85086,
       "reason": "the #1988 video verdict path for action cases: the shared _video_verdict the workflow bench's inline construction became, and _action_verdict's video branch reading a film an action keeps (re-measured on the merged tree: this step stands on #1987's 82593 -> 83980, and the two changes' growth is exactly additive)",
       "issue": "#1988"
+  },
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "docs/SMOKE.md",
+    "from": 53383,
+    "to": 53412,
+    "reason": "the skip paragraph now records the suite standing with no declared skip — preview-run's case runs on every sweep since the un-skip — where it named the case and its deferral before (issue #1804)",
+    "issue": "#1804"
   }
   ,
   {
@@ -861,6 +869,15 @@
       "to": 35527,
       "reason": "the Smoke page's owed_next applies the watch's unrunnable and timeout set-aside exclusions from the same lock record as the fail and blocked ones, so the page's list stays the watch's list (issues #1981 and #1982)",
       "issue": "#1981"
+  }
+  ,
+  {
+      "baseline": "design/file-cap-baseline.json",
+      "path": "depthdriver/smoke/coverage.py",
+      "from": 39688,
+      "to": 42065,
+      "reason": "the coverage read gains person_flag beside person_fail: the person's unresolved flag standing on a case, the fact the review queue's new Flagged pool parks on (issue #1691)",
+      "issue": "#1691"
   }
   ,
   {
