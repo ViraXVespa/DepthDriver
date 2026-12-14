@@ -49,7 +49,7 @@ _KIND_SCENARIO = {
     "mesh": ("A 3D mesh generation test: the setup was given the attached reference "
              "media and asked to build a three-dimensional body of the subject it "
              "shows. The attached results are that body drawn in plain grey clay "
-             "from the front three-quarter and from four sides — front, left, back and above — with no colour or "
+             "from the front three-quarter and from five sides — front, left, right, back and above — with no colour or "
              "texture, because what is being judged is the body's shape. "
              + _CLAY_VIEWS_NOTE +
              " A successful result is one coherent solid body whose shape matches the "
@@ -60,7 +60,7 @@ _KIND_SCENARIO = {
                "media and an existing three-dimensional body of its subject, and "
                "asked to refine that body. The attached results are the refined "
                "body drawn in plain grey clay from the front three-quarter and "
-               "from four sides — front, left, back "
+               "from five sides — front, left, right, back "
                "and above — with no colour or texture, because what is being "
                "judged is the body's shape. "
                + _CLAY_VIEWS_NOTE +
