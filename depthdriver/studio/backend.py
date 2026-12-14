@@ -46,7 +46,7 @@ from depthdriver.studio.info import InfoMixin
 from depthdriver.studio.recording import RecordingMixin
 from depthdriver.studio.coverage import CoverageMixin
 from depthdriver.studio.tag_suggestions import TagSuggestionsMixin
-from depthdriver.studio.smoke import SmokeMixin
+from depthdriver.studio.smoke import SmokeMixin, loaded_stamp
 
 UI_KEY = "studio"
 
@@ -145,7 +145,11 @@ class Backend(BenchmarksMixin, FeedbackMixin, RecipesMixin, ScenariosMixin, Subj
         self.comfy_client = None  # tests inject a fake ComfyUI client here; None runs against the real server
         self._comfy_cache: tuple[float, dict] | None = None  # (monotonic time, last queue read) for the header ticker
         self._issue_cache: dict[int, tuple[float, float, dict | None]] = {}  # issue number -> (read at, ttl, {state, title} or None)
-        self._smoke_cases_cache: tuple[tuple, list] | None = None  # (input signature, derived cases) — see _smoke_cases
+        self._smoke_cases_cache: tuple[tuple, str | None, list] | None = None  # (input signature, checkout head, derived cases) — see _smoke_cases
+        self._smoke_loaded_stamp: str | None = loaded_stamp()  # the checkout this process's code came from, captured at build — the smoke derivation's freshness clock reads it (issue #1978)
+        self._smoke_derivation_stamp: str | None = None  # the code the latest smoke derivation was computed with — see _derive_smoke_cases
+        self._smoke_derivation_lag: dict | None = None  # named when that code lags the checkout (issue #1978)
+        self._smoke_fresh_failed_at: float = 0.0  # when the last fresh derivation failed; its retry window is the clock's
 
     def _layout(self) -> Layout:
         return Layout.real(self.game)
