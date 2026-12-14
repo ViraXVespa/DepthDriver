@@ -82,6 +82,13 @@ working state. What the gate removes is the open → red → fix →
 green loop on checks the branch could have run itself (PR #1980
 and the triage wave's first eight PRs are the measured pattern).
 
+The gate pins nothing: it judges with whatever GameRight install
+the environment resolves at run time, so the house's own repos
+always test on current builds. An install that cannot answer a
+command fails a capability probe — reported NOT RUN — never a
+version verdict. Pinning a tool version is an optional per-project
+choice, never a requirement of the gate.
+
 Sequencing with the claim flow (root `AGENTS.md` §§1–2): the
 `/claim` still comes first, and `/checkin` comments carry the
 claim's liveness while the branch matures locally; the draft PR
