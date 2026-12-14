@@ -365,7 +365,7 @@
   },
   {
     "path": "depthdriver/smoke/cli.py",
-    "bytes": 18364
+    "bytes": 18542
   },
   {
     "path": "depthdriver/smoke/coverage.py",
