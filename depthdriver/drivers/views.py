@@ -82,8 +82,8 @@ def view_rows(recipe: dict, *, shared: str | None = None, negative: str | None =
     if not isinstance(views, dict) or not views:
         raise ValueError("this recipe has no views")
     name, slots = _view_slots(recipe)
-    body = " ".join(str(recipe.get("prompt") if shared is None else shared or "").split())
-    avoid = str(recipe.get("negative") if negative is None else negative or "")
+    body = " ".join(str((recipe.get("prompt") if shared is None else shared) or "").split())
+    avoid = str((recipe.get("negative") if negative is None else negative) or "")
     rows = []
     for slot in slots:
         view = views.get(slot)
@@ -94,8 +94,13 @@ def view_rows(recipe: dict, *, shared: str | None = None, negative: str | None =
         text = body
         for old, new in (view.get("replace") or {}).items():
             text = text.replace(str(old), str(new))
+        seed = (seeds or {}).get(slot)
+        if seed is None:
+            seed = view.get("seed")
+        if seed is None:
+            seed = _SEEDS[slot]
         rows.append({"slot": slot, "role": view.get("role") or recipe.get("role"),
-                     "seed": int((seeds or {}).get(slot) or view.get("seed") or _SEEDS[slot]),
+                     "seed": int(seed),
                      "prompt": " ".join((str(view["prompt"]).strip() + " " + text).split()),
                      "negative": view_negative(avoid, view)})
     unknown = sorted(set(views) - set(slots))

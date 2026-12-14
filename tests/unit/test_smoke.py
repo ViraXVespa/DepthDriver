@@ -9923,6 +9923,244 @@ class WatchTests(TempDirCase):
         self.assertTrue(any("could not record my set-asides" in line
                             for line in self.lines), self.lines)
 
+    def test_a_setup_blocked_case_is_set_aside_and_the_watch_moves_on(self):
+        """Issue #1979: a blocked verdict records nothing, so a case
+        whose setup cannot run on this machine — the runner's reason
+        names the missing node pack — was retried at the head of the
+        queue forever, starving everything behind it (the live
+        incident: op:ocr, blocked on a Tesseract the laptop does not
+        have, attempted 309 times in a day). The first setup block
+        now sets the case aside, named in the log and on the blocked
+        set-aside record, and the watch runs the next owed case in
+        the same session."""
+        notes: list = []
+        watcher = self._make_watcher(blocked_set_asides_note=notes.append)
+        wanted = {"action:tile", "workflow:qwen-int8"}
+        real_select = watch_mod.select
+
+        def narrow(cases, doc, names=None):
+            picked = real_select(cases, doc) if names is None else real_select(cases, doc, names=names)
+            return [c for c in (picked or []) if c.id in wanted]
+
+        real_run = runner_mod.run_cases
+        calls = []
+
+        def stub(selected, **kw):
+            case = selected[0]
+            calls.append(case.id)
+            if case.id == "action:tile":
+                return {"results": [{"case": case.id, "verdict": "blocked",
+                                     "problems": ["setup: ComfyUI does not have the "
+                                                  "DDTestNode node(s) — a custom node "
+                                                  "pack is not installed; the case "
+                                                  "was not run"]}],
+                        "changes": 0, "changes_unscheduled": 0}
+            return real_run(selected, **kw)
+
+        def progress(line):
+            self._progress(line)
+            if "they wait for a change" in line:
+                watcher.stop()
+
+        watcher.progress = progress
+        try:
+            watch_mod.select = narrow
+            runner_mod.run_cases = stub
+            watcher.run()
+        finally:
+            watch_mod.select = real_select
+            runner_mod.run_cases = real_run
+        # tile was attempted once, not retried; qwen ran after it.
+        self.assertEqual(calls, ["action:tile", "workflow:qwen-int8"])
+        self.assertIn("action:tile", watcher.session_blocked)
+        self.assertIn("action:tile", watcher._blocked_setup)
+        self.assertEqual(watcher.session_failed, set())
+        named = [line for line in self.lines if "is blocked by its setup" in line]
+        self.assertEqual(len(named), 1, self.lines)
+        self.assertIn("action:tile", named[0])
+        self.assertIn("DDTestNode", named[0])
+        self.assertIn("set aside for this session", named[0])
+        # the record the studio reads carries it, marked a setup block
+        self.assertIn([{"case": "action:tile", "setup": True}], notes)
+        # and the idle accounting names it instead of claiming coverage
+        idle = [line for line in self.lines if "they wait for a change" in line]
+        self.assertEqual(len(idle), 1, self.lines)
+        self.assertIn("1 blocked case set aside this session", idle[0])
+
+    def test_a_busy_queue_sets_its_case_aside_after_the_bound(self):
+        """Issue #1979: a queue that stays busy is the transient
+        contention the blocked verdict was designed for — the watch
+        re-gates and retries it. But BLOCKED_SET_ASIDE_AFTER blocks
+        in a row is contention that never cleared: the case is set
+        aside (not as a setup block) and the watch moves on."""
+        watcher = self._make_watcher()
+        wanted = {"action:tile", "workflow:qwen-int8"}
+        real_select = watch_mod.select
+
+        def narrow(cases, doc, names=None):
+            picked = real_select(cases, doc) if names is None else real_select(cases, doc, names=names)
+            return [c for c in (picked or []) if c.id in wanted]
+
+        real_run = runner_mod.run_cases
+        calls = []
+
+        def stub(selected, **kw):
+            case = selected[0]
+            calls.append(case.id)
+            if case.id == "action:tile":
+                return {"results": [{"case": case.id, "verdict": "blocked",
+                                     "problems": ["ComfyUI stayed busy; the case "
+                                                  "was not run"]}],
+                        "changes": 0, "changes_unscheduled": 0}
+            return real_run(selected, **kw)
+
+        def progress(line):
+            self._progress(line)
+            if "they wait for a change" in line:
+                watcher.stop()
+
+        watcher.progress = progress
+        try:
+            watch_mod.select = narrow
+            runner_mod.run_cases = stub
+            watcher.run()
+        finally:
+            watch_mod.select = real_select
+            runner_mod.run_cases = real_run
+        bound = watch_mod.BLOCKED_SET_ASIDE_AFTER
+        self.assertEqual(calls, ["action:tile"] * bound + ["workflow:qwen-int8"])
+        self.assertIn("action:tile", watcher.session_blocked)
+        self.assertNotIn("action:tile", watcher._blocked_setup)
+        self.assertNotIn("action:tile", watcher._blocked_attempts)
+        retried = [line for line in self.lines if "the queue filled before" in line]
+        self.assertEqual(len(retried), bound - 1, self.lines)
+        named = [line for line in self.lines if "times in a row" in line]
+        self.assertEqual(len(named), 1, self.lines)
+        self.assertIn(f"blocked {bound} times in a row", named[0])
+        self.assertIn("set aside for this session", named[0])
+
+    def test_a_blocked_case_that_clears_runs(self):
+        """Issue #1979: blocks below the bound cost the case nothing
+        but time — when the queue clears it runs, its block count is
+        spent, and no set-aside stands against it."""
+        watcher = self._make_watcher()
+        self._only(watcher, "action:tile")
+        real_run = runner_mod.run_cases
+        calls = []
+
+        def stub(selected, **kw):
+            case = selected[0]
+            calls.append(case.id)
+            if len(calls) < 3:
+                return {"results": [{"case": case.id, "verdict": "blocked",
+                                     "problems": ["ComfyUI stayed busy; the case "
+                                                  "was not run"]}],
+                        "changes": 0, "changes_unscheduled": 0}
+            ledger_mod.record(case.id, {
+                "at": ledger_mod.now_iso(), "verdict": "pass",
+                "fingerprint": case.fingerprint, "seconds": 0.5,
+                "vram_mib": None, "measurements": {},
+                "problems": [], "notProven": [],
+                "request": {"prompt": cases_mod.STILL_PROMPT, "negative": None,
+                            "seed": cases_mod.SEED, "size": [512, 512],
+                            "workflow": "fake", "settings": {}, "models": []},
+            }, kw["ledger_file"])
+            return {"results": [{"case": case.id, "verdict": "pass"}],
+                    "changes": 0, "changes_unscheduled": 0}
+
+        def progress(line):
+            self._progress(line)
+            if "nothing owed" in line:
+                watcher.stop()
+
+        watcher.progress = progress
+        try:
+            runner_mod.run_cases = stub
+            outcome = watcher.run()
+        finally:
+            runner_mod.run_cases = real_run
+        self.assertEqual(calls, ["action:tile"] * 3)
+        self.assertEqual(outcome["ran"], 3)
+        self.assertNotIn("action:tile", watcher.session_blocked)
+        self.assertEqual(watcher._blocked_attempts, {})
+
+    def test_a_server_that_went_away_sets_nothing_aside(self):
+        """Issue #1979: the server going away is no case's fault —
+        its reason even carries the setup prefix, but every case
+        would meet it and the server may come back. It is never
+        counted toward the bound and never sets a case aside: after
+        more blocks than the bound, the case is still owed, and it
+        runs when the server answers again."""
+        watcher = self._make_watcher()
+        self._only(watcher, "action:tile")
+        real_run = runner_mod.run_cases
+        calls = []
+        bound = watch_mod.BLOCKED_SET_ASIDE_AFTER
+
+        def stub(selected, **kw):
+            case = selected[0]
+            calls.append(case.id)
+            if len(calls) <= bound + 1:
+                return {"results": [{"case": case.id, "verdict": "blocked",
+                                     "problems": ["setup: ComfyUI went away — it "
+                                                  "is not answering, so the case "
+                                                  "was not run"]}],
+                        "changes": 0, "changes_unscheduled": 0}
+            ledger_mod.record(case.id, {
+                "at": ledger_mod.now_iso(), "verdict": "pass",
+                "fingerprint": case.fingerprint, "seconds": 0.5,
+                "vram_mib": None, "measurements": {},
+                "problems": [], "notProven": [],
+                "request": {"prompt": cases_mod.STILL_PROMPT, "negative": None,
+                            "seed": cases_mod.SEED, "size": [512, 512],
+                            "workflow": "fake", "settings": {}, "models": []},
+            }, kw["ledger_file"])
+            return {"results": [{"case": case.id, "verdict": "pass"}],
+                    "changes": 0, "changes_unscheduled": 0}
+
+        def progress(line):
+            self._progress(line)
+            if "nothing owed" in line:
+                watcher.stop()
+
+        watcher.progress = progress
+        try:
+            runner_mod.run_cases = stub
+            watcher.run()
+        finally:
+            runner_mod.run_cases = real_run
+        self.assertEqual(calls, ["action:tile"] * (bound + 2))
+        self.assertEqual(watcher.session_blocked, {})
+        self.assertEqual(watcher._blocked_attempts, {})
+        self.assertFalse(any("set aside" in line and "action:tile" in line
+                             for line in self.lines), self.lines)
+
+    def test_the_watch_notes_its_blocked_set_asides_through_the_seam(self):
+        """Issue #1979: the watch tells its blocked set-aside record
+        (the lock, in production) the blocked set-asides as they
+        stand — one {"case", "setup"} record per case, sorted by
+        case — so the studio can count the setup-blocked ones and
+        apply the whole set to its owed list. A seam that raises is
+        logged, never fatal to the watch."""
+        notes: list = []
+        watcher = self._make_watcher(blocked_set_asides_note=notes.append)
+        tile = next(c for c in cases_mod.derive_cases() if c.id == "action:tile")
+        qwen = next(c for c in cases_mod.derive_cases() if c.id == "workflow:qwen-int8")
+        watcher._set_aside_blocked(qwen, "setup: ComfyUI does not have the "
+                                         "DDTestNode node(s)", setup=True)
+        watcher._set_aside_blocked(tile, "ComfyUI stayed busy; the case was "
+                                         "not run", setup=False)
+        self.assertEqual(notes[-1], [{"case": "action:tile", "setup": False},
+                                     {"case": "workflow:qwen-int8", "setup": True}])
+
+        def broken(_records):
+            raise OSError("the lock is not writable")
+
+        watcher = self._make_watcher(blocked_set_asides_note=broken)
+        watcher._note_blocked_set_asides()
+        self.assertTrue(any("could not record my blocked set-asides" in line
+                            for line in self.lines), self.lines)
+
     def test_a_code_change_returns_a_blocked_review_but_not_a_failed_verdict(self):
         """Issue #812: a review that could not run is set aside under the
         code that blocked it. While the code stands, the return check
@@ -10670,6 +10908,20 @@ class LockTests(TempDirCase):
         self.assertEqual(doc["activity"]["kind"], "waiting")
         lock.release()
         self.assertIsNone(watch_mod.status(ledger))  # released: no watch
+
+    def test_status_reads_the_blocked_set_asides(self):
+        """Issue #1979: the holder's blocked set-asides ride the lock
+        the way its fail set-asides do, so status()'s readers — the
+        studio's counts and owed list — can name them."""
+        ledger = Path(self.td.name) / "smoke.json"
+        lock = watch_mod.WatchLock(self.path)
+        self.assertIsNone(lock.acquire())
+        lock.note_blocked_set_asides([{"case": "op:ocr", "setup": True}])
+        doc = watch_mod.status(ledger)
+        self.assertIsNotNone(doc)
+        self.assertEqual(doc["blocked_set_asides"],
+                         [{"case": "op:ocr", "setup": True}])
+        lock.release()
 
     def test_status_of_a_dead_holder_is_no_watch(self):
         """A stale lock's activity is not a live watch's work: a holder

@@ -6752,6 +6752,39 @@ class SmokeWatcherState(unittest.TestCase):
         self.assertEqual(data["watcher"]["activity"]["case"], "workflow:klein-base-4b")
         self.assertEqual(data["watcher"]["activity"]["since"], "2026-12-08T10:00:00-06:00")
 
+    def test_payload_counts_the_watchs_setup_blocked_set_asides(self):
+        """Issue #1979: a blocked verdict records nothing in the
+        ledger, so a watch stalled behind a setup-blocked case used
+        to present as frozen counts. The headline counts now carry
+        the live watch's setup-blocked set-asides — read from its
+        lock, setup records only — and the blocked cases leave
+        owed_next, the list the watch itself would run."""
+        case = "workflow:klein-base-4b"
+        status, data = self.api.handle("GET", "/api/studio/smoke", {})
+        self.assertEqual(status, 200)
+        self.assertEqual(data["counts"]["setup_blocked"], 0)
+        self.assertIn(case, [item["case"] for item in data["owed_next"]])
+        self._lock({"pid": os.getpid(), "started": "2026-12-13T09:00:00-06:00",
+                    "blocked_set_asides": [{"case": case, "setup": True},
+                                           {"case": "op:ocr", "setup": True},
+                                           {"case": "action:tile", "setup": False}]})
+        status, data = self.api.handle("GET", "/api/studio/smoke", {})
+        self.assertEqual(status, 200)
+        self.assertEqual(data["counts"]["setup_blocked"], 2)
+        owed = [item["case"] for item in data["owed_next"]]
+        self.assertNotIn(case, owed)
+        self.assertNotIn("action:tile", owed)
+        self.assertTrue(owed)
+
+    def test_payload_counts_no_setup_blocked_without_a_watch(self):
+        """The field stands in the counts either way — with no live
+        watch there is no session and no set-asides in force, and
+        the count says so."""
+        status, data = self.api.handle("GET", "/api/studio/smoke", {})
+        self.assertEqual(status, 200)
+        self.assertIn("setup_blocked", data["counts"])
+        self.assertEqual(data["counts"]["setup_blocked"], 0)
+
     def test_payload_carries_the_waiting_reason(self):
         """Issue #1039: a waiting record's blocker — the watch's own
         plain words for why no quiet moment has come — rides from
