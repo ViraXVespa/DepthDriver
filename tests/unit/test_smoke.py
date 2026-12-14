@@ -590,7 +590,7 @@ class DerivationTests(unittest.TestCase):
         result must show."""
         reviewable = {"picture", "tile", "wang", "guide", "anim", "card",
                       "mask", "preview", "denoise", "inpaint", "wangmask",
-                      "mesh", "video", "audio", "figure"}
+                      "mesh", "video", "audio", "figure", "frames"}
         report_family = {"report", "describe", "export", "tune",
                          "mesh-check", "reviewed", "review"}
         for case in self.cases:
@@ -629,7 +629,9 @@ class DerivationTests(unittest.TestCase):
     def test_frames_cases_ask_for_what_they_make(self):
         """Guide-redraw's ask describes the guide figure (the Batch 5
         pattern); frames-2d asks for a strip, runs at strip size, and is
-        judged as an animation strip — not as one picture against the guide."""
+        judged frame by frame against the guide (issue #1767) — not as
+        one picture against the guide, and not by the strip-motion judge
+        it carried before, which never read the guide at all."""
         redraw = self.by_id["workflow:guide-redraw"]
         self.assertEqual(redraw.run["prompt"], cases_mod.GUIDE_REDRAW_PROMPT)
         self.assertEqual(redraw.judge, "guide")
@@ -641,7 +643,7 @@ class DerivationTests(unittest.TestCase):
         # other source of colour for its saturation floor.
         self.assertIn("bright red tunic and blue trousers", strip.run["prompt"])
         self.assertIn("warm vivid colours", strip.run["prompt"])
-        self.assertEqual(strip.judge, "anim")
+        self.assertEqual(strip.judge, "frames")
         self.assertEqual(strip.run["frames"], cases_mod.FRAMES_COUNT)
         self.assertEqual(strip.run["size"], (256 * cases_mod.FRAMES_COUNT, 256))
 
@@ -4868,6 +4870,7 @@ class TerritoryCaseTests(unittest.TestCase):
     PRE_1074_SHEET_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1074_SHEET_ACTION_FINGERPRINTS"]
     PRE_1308_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1308_ACTION_FINGERPRINTS"]
     PRE_1767_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_1767_WORKFLOW_FINGERPRINTS"]
+    PRE_1767_FRAMES_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_1767_FRAMES_WORKFLOW_FINGERPRINTS"]
     PRE_GATE2A_ACTION_FINGERPRINTS = _PRE_PINS["PRE_GATE2A_ACTION_FINGERPRINTS"]
     PRE_1754_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1754_ACTION_FINGERPRINTS"]
     PRE_1754_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_1754_WORKFLOW_FINGERPRINTS"]
@@ -5057,6 +5060,23 @@ class TerritoryCaseTests(unittest.TestCase):
         code that named the head's numbers once — the code those
         cases' fingerprints carry moved under each of them."""
         old = self.PRE_1767_WORKFLOW_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_workflow_entries_recorded_before_the_frames_judge_read_stale(self):
+        """The frames-2d entry from before issue #1767's held line
+        landed reads stale: the strip case is judged by the frames
+        judge — the strip checks, then each frame read against the
+        guide the run was conditioned on — instead of the anim
+        judge, whose contract passes strips whose frames depart
+        from the guide. The case's judge part names the new kind,
+        so the entry the laptop recorded under the anim read is
+        owed one re-run under the judge as it now stands."""
+        old = self.PRE_1767_FRAMES_WORKFLOW_FINGERPRINTS
         doc = {"schema": ledger_mod.SCHEMA, "cases": {
             case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
         self.assertEqual(ledger_mod.validate_doc(doc), [])

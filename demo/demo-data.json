@@ -605,15 +605,13 @@
         "tasks": []
       },
       {
-        "excluded": null,
+        "excluded": "its output is judged as 'frames', not a single picture",
         "id": "frames-2d",
         "kind": "frames",
         "label": "Frames for a flat effect or object",
         "mark": "untested",
         "pick": true,
-        "tasks": [
-          "make"
-        ]
+        "tasks": []
       },
       {
         "excluded": null,
@@ -20604,21 +20602,11 @@
             "it is not blank",
             "it is not one flat colour",
             "it carries colour, not grayscale",
-            "every frame still holds the figure",
-            "the figure's accent colour survives across the frames",
-            "the step between frames sits inside the declared band"
+            "it slices into the frames the case asked for, and every frame holds a figure",
+            "every frame's figure keeps the guide it was conditioned on \u2014 its silhouette overlap, box agreement and centre sit inside the guide checker's gates, frame by frame"
           ],
-          "review": [
-            "the object the prompt names",
-            "its colour and material",
-            "the count",
-            "the setting",
-            "fidelity to the reference it was fed"
-          ],
-          "unproven": [
-            "whether the model made it well \u2014 quality, not sanity",
-            "whether each frame keeps the guide's pose \u2014 that is the guide-redraw case's proof"
-          ]
+          "review": [],
+          "unproven": []
         },
         "proof_failed": false,
         "purpose": "This case proves the frames-2d workflow draws an animation strip that holds together as one figure in motion. It takes in the guide and asks for one horizontal strip of four frames; the result is right when every frame shows the same figure at the same size and in the same position, evenly spaced. It is wrong when the figure changes size, drifts, or is a different figure in any frame.",

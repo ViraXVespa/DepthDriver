@@ -72,12 +72,16 @@ _WORKFLOW_ASK = {"guide-redraw": GUIDE_REDRAW_PROMPT,
 _WORKFLOW_SECONDS = {"ace-step-1.5-turbo": 30.0}
 
 # Per-workflow judges, where a kind's usual judge does not fit what the
-# workflow makes: frames-2d's product is a strip of frames, and a single
-# figure's silhouette check is a bar no correct strip can clear — the
-# anim judge checks the strip as a strip, then runs the deterministic
-# animation QA over its frames (foot-slide, drift, islands, collage,
-# gameplay-scale readability). Guide-keeping proof stays with
-# guide-redraw, whose case keeps the guide judge and its bars. A
+# workflow makes: frames-2d's product is a strip of frames, and its
+# promise is the same figure at the same size and in the same position
+# in every frame — the frames judge checks the strip as a strip, then
+# reads each frame against the guide the run was conditioned on, with
+# the guide checker's bars. Neither neighbour can make that read: a
+# single figure's silhouette check (the kind's guide judge, which
+# guide-redraw keeps for its one drawing) is a bar no correct strip
+# can clear, and the anim judge's contract lets a good strip move its
+# figure between frames on purpose, so its checks pass a strip whose
+# frames depart from the guide (issue #1767). A
 # repaint's product is the card repainted, so the card judge checks its
 # regions against the card's own colours. An instruction edit's product
 # is the same card with one named change, so the card judge checks it
@@ -93,7 +97,7 @@ _WORKFLOW_SECONDS = {"ace-step-1.5-turbo": 30.0}
 # outputs against the guide, the same figure both controls draw;
 # judged as plain pictures, a generation that ignored its control
 # passed (issue #1767).
-_WORKFLOW_JUDGE = {"frames-2d": "anim",
+_WORKFLOW_JUDGE = {"frames-2d": "frames",
                    **{wid: "card" for wid in REPAINT_EDITS},
                    **{wid: "card" for wid in CARD_SIZED_EDITS},
                    "krea2-turbo-edit": "figure",

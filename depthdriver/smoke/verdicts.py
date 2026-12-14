@@ -155,6 +155,10 @@ STRIP_NOT_PROVEN = PICTURE_NOT_PROVEN + [
     "Whether each frame keeps the guide's pose — guide-keeping is the guide-redraw case's proof, with the guide checker; this case proves the strip's shape: the asked-for frames, side by side, each holding a figure.",
 ]
 ANIM_NOT_PROVEN = STRIP_NOT_PROVEN + ANIM_QA_NOT_PROVEN
+FRAMES_NOT_PROVEN = PICTURE_NOT_PROVEN + [
+    "Whether each frame's drawing is right beyond where its silhouette sits against the guide's — the check reads silhouettes, not detail.",
+    "Whether the strip animates well — the check reads each frame against the guide, not the movement between frames: the animation QA's measures (foot-slide, loop seam, drift) are the anim judge's, and no frame here is read against its neighbours.",
+]
 AUDIO_NOT_PROVEN = [
     "Whether the sound matches what was asked, or sounds any good — the machine checks prove the file is a real, content-bearing sound: it decodes, runs a real length, sounds through most of its length, and is not one unvarying tone. That it is the asked sound they cannot prove, so the case is unjudged by design.",
     "Whether the VL review's drawn picture of the sound shows more than gross faults — a waveform over a spectrogram can show silence, clipping or a stub, but the model cannot listen, so the sound's content, tuning and quality stay unproven there too.",
@@ -1192,6 +1196,54 @@ def judge_anim(path: Path, *, frames: int, expect_size: tuple[int, int] | None =
     if result["problems"]:
         result["verdict"] = "fail"
     result["notProven"] = not_proven(ANIM_NOT_PROVEN)
+    return result
+
+
+def judge_frames(guide_path: Path, path: Path, *, frames: int,
+                 expect_size: tuple[int, int] | None = None) -> dict:
+    """A frames strip read against its guide, frame by frame: the strip
+    judge's shape checks first (the strip slices into the asked-for
+    frames, each holding a figure), then every frame fitted onto the
+    guide the run was given with the guide checker — the same
+    silhouette-overlap measure the guide judge applies to a single
+    drawing, applied per frame. The measure reads silhouettes, so
+    colour is waived inside it by construction; the picture checks'
+    colour floor stands as the case declares it, as it did under the
+    anim judge.
+
+    The case this judge exists for promises the same figure at the
+    same size and in the same position in every frame — a claim about
+    each frame's agreement with the guide the frames were conditioned
+    on. The anim judge cannot make that read: its contract is the
+    strip's shape and the animation QA, and a good strip under it
+    moves its figure between frames on purpose (its recorded good
+    strip swings its arm, dy 0/12/24/12, and passes). So the per-frame
+    read is a judge of its own (issue #1767), and it fails by name at
+    the first frame that departs — the frames after it are not read,
+    because the claim has already failed where it failed."""
+    result = judge_strip(path, frames=frames, expect_size=expect_size)
+    if result["verdict"] == "fail":
+        result["notProven"] = not_proven(FRAMES_NOT_PROVEN)
+        return result
+    from depthdriver.imaging.guidecheck import check_guide
+
+    with Image.open(guide_path) as g, Image.open(path) as im:
+        guide = g.convert("RGBA")
+        strip = im.convert("RGBA")
+    cell_w = strip.width // frames
+    for i in range(frames):
+        cell = strip.crop((i * cell_w, 0, (i + 1) * cell_w, strip.height))
+        check = check_guide(guide, cell)
+        result["measurements"].update({
+            f"frame_{i + 1}_iou": check.get("iou"),
+            f"frame_{i + 1}_box_iou": check.get("box_iou"),
+            f"frame_{i + 1}_centroid_shift": check.get("centroid_shift")})
+        if not check.get("ok"):
+            result["verdict"] = "fail"
+            result["problems"].append(
+                f"frame {i + 1} did not keep its guide: {check.get('message')}")
+            break
+    result["notProven"] = not_proven(FRAMES_NOT_PROVEN)
     return result
 
 
