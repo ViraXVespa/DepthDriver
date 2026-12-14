@@ -32,6 +32,19 @@ class Views(unittest.TestCase):
         with self.assertRaises(ValueError):
             V.view_rows({})
 
+    def test_missing_prompt_and_negative_stay_empty(self):
+        # Issue #1881: a recipe without the optional prompt/negative keys
+        # must not send the word "None" to the generator, and an explicit
+        # seed of 0 (the caller's or the view's own) is a real seed.
+        rows = V.view_rows({"views": {"front": {"prompt": "front view"}}})
+        self.assertEqual(rows[0]["prompt"], "front view")
+        self.assertEqual(rows[0]["negative"], "")
+        rows = V.view_rows({"prompt": "a hero", "views": {"front": {"prompt": "f", "seed": 0}}})
+        self.assertEqual(rows[0]["seed"], 0)
+        self.assertEqual(rows[0]["negative"], "")
+        rows = V.view_rows(RECIPE, seeds={"front": 0})
+        self.assertEqual({r["slot"]: r for r in rows}["front"]["seed"], 0)
+
     def test_five_set_rows(self):
         # Issue #925: the five-view set adds the three-quarter slot after
         # the front; it composes like any other view (own words first,
