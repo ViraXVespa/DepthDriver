@@ -819,4 +819,13 @@
       "reason": "the #1920 whole-canvas stack check: the stacking measurement, per-part attribution and extension accounting in build_rig, with its docstring",
       "issue": "#1920"
   }
+  ,
+  {
+      "baseline": "design/file-cap-baseline.json",
+      "path": "depthdriver/cli/main.py",
+      "from": 51536,
+      "to": 53262,
+      "reason": "cmd_init learns TOML-safe name quoting with a parse-back check, and cmd_run learns to refuse unknown types and steps before building a plan (issues #1869, #1871)",
+      "issue": "#1869"
+  }
 ]
