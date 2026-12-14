@@ -121,12 +121,23 @@ def completion_prompt(part: str) -> str:
 
 def build_rig(game, image_path: Path, parts: list[str], *, dest: Path, type_id: str = "character",
               step: str = "animation", subject: str | None = None, client=None, seed: int | None = None,
-              edit_workflow: str | None = None, cancelled=None, progress=None) -> dict:
+              edit_workflow: str | None = None, cancelled=None, progress=None,
+              allow_extension: bool = True) -> dict:
     """Run the whole recipe and write the rig under `dest`. Returns the report:
     {parts: [...parts data...], files, problems, runs: [(plan, path), ...]}.
 
     `progress` is an optional callable(stage_text, percent) the studio handler
-    wires to its job; the CLI and tests call without it."""
+    wires to its job; the CLI and tests call without it.
+
+    `allow_extension` is the rig setup's answer to whether a part's
+    completion may extend past the original silhouette (issue #1920,
+    the Author's ruling of 2026-12-13: it depends on the scenario, so
+    the allowance comes from the setup that produced the rig, never
+    from a hard-coded answer here). Extension is always measured and
+    named in the report either way; with the allowance off it is a
+    problem. A completion repainting pixels inside the silhouette
+    that are not its own is a problem in every scenario — stacked
+    back, the picture there is no longer the original."""
     def say(text: str, pct: int) -> None:
         if progress:
             progress(text, pct)
@@ -261,13 +272,48 @@ def build_rig(game, image_path: Path, parts: list[str], *, dest: Path, type_id: 
 
     say("Stacking the layers back together", 95)
     stack = Image.fromarray(rest.astype(np.uint8), "RGBA")
-    for entry in entries:
+    layers: list[tuple[str, np.ndarray]] = []
+    topmost = np.full(silhouette.shape, -1, dtype=np.int32)
+    for li, entry in enumerate(entries):
         with Image.open(dest / entry["file"]) as im:
-            stack.alpha_composite(im.convert("RGBA"))
+            layer_im = im.convert("RGBA")
+        stack.alpha_composite(layer_im)
+        layer_arr = np.asarray(layer_im).astype(np.int32)
+        layers.append((entry["name"], layer_arr))
+        topmost[layer_arr[:, :, 3] >= 128] = li
     stack_path = dest / "stack.png"
     stack.save(stack_path)
+    # The stack proof (issue #1920): measured over the whole canvas,
+    # alpha included — the layers' promise is that they stack back
+    # into the original picture, everywhere, not only inside the
+    # silhouette. Differences inside the silhouette are a problem in
+    # every scenario, named by the part whose layer paints pixels
+    # that are not the original's there. Differences outside are
+    # extension: always counted and named, and a problem when the
+    # setup's allowance is off.
     diff = np.abs(np.asarray(stack).astype(np.int32) - arr)
-    worst = int(diff[silhouette].max()) if silhouette.any() else 0
+    differs = diff.max(axis=2) > 0
+    worst = int(diff.max()) if differs.any() else 0
+    inside = differs & silhouette
+    outside = differs & ~silhouette
+    inside_px = int(inside.sum())
+    outside_px = int(outside.sum())
+    if inside_px:
+        for name, layer_arr in layers:
+            painted = (layer_arr[:, :, 3] >= 128) & inside & (np.abs(layer_arr - arr).max(axis=2) > 0)
+            if painted.any():
+                problems.append(f"the {name} repaints {int(painted.sum())} pixels inside the "
+                                f"character that are not the {name}'s — stacked back, the picture "
+                                "differs from the original there")
+    extension_parts: list[str] = []
+    for li, (name, layer_arr) in enumerate(layers):
+        if ((topmost == li) & outside).any():
+            extension_parts.append(name)
+    if outside_px and not allow_extension:
+        for name in extension_parts:
+            problems.append(f"the {name} extends past the character's outline, and this rig's "
+                            "setup does not allow extension — stacked back, those pixels are "
+                            "not in the original")
 
     doc = {"schema": "dd.cutout/1", "source": Path(image_path).name,
            "canvas": [original.width, original.height],
@@ -276,7 +322,10 @@ def build_rig(game, image_path: Path, parts: list[str], *, dest: Path, type_id: 
                     "visible_px": int(rest_mask.sum())}}
     (dest / "parts.json").write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8")
     return {"status": "pass" if not problems else "partial", "parts": entries, "rest": doc["rest"],
-            "canvas": doc["canvas"], "stack_max_diff": worst, "problems": problems, "runs": runs,
+            "canvas": doc["canvas"], "stack_max_diff": worst,
+            "stack_inside_px": inside_px, "stack_outside_px": outside_px,
+            "extension_parts": extension_parts,
+            "problems": problems, "runs": runs,
             "files": {"parts": [str(dest / e["file"]) for e in entries], "rest": str(rest_path),
                       "stack": str(stack_path), "data": str(dest / "parts.json")}}
 

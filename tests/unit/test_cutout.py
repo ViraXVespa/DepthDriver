@@ -91,6 +91,32 @@ class FakeRunner:
         raise AssertionError(kind)
 
 
+class SpillRunner(FakeRunner):
+    """A FakeRunner whose edit for one part also paints a rect in the
+    crop's own frame — the spill shapes issue #1920 was filed on."""
+
+    def __init__(self, target: str, rect: tuple[int, int, int, int]):
+        super().__init__()
+        self.target = target
+        self.rect = rect
+
+    def run(self, game, kind, **kw):
+        plan = super().run(game, kind, **kw)
+        if kind == "edit":
+            with Image.open(kw["images"][0]) as src:
+                canvas = np.asarray(src.convert("RGB")).astype(int)
+            flat = np.all(np.abs(canvas - np.array(MAGENTA)) <= 12, axis=2)
+            colours, counts = np.unique(canvas[~flat].reshape(-1, 3), axis=0, return_counts=True)
+            colour = tuple(int(v) for v in colours[counts.argmax()])
+            name = next(n for n, c in COLOUR.items() if c == colour)
+            if name == self.target:
+                with Image.open(plan.dest) as im:
+                    im = im.convert("RGB")
+                ImageDraw.Draw(im).rectangle(self.rect, fill=YELLOW)
+                im.save(plan.dest)
+        return plan
+
+
 class ParseParts(unittest.TestCase):
     def test_splits_trims_and_dedupes(self):
         self.assertEqual(cutout.parse_parts("back arm, torso\nhead; back arm, ,"), ["back arm", "torso", "head"])
@@ -115,7 +141,13 @@ class BuildRig(unittest.TestCase):
         fake = FakeRunner()
         report = self.build(fake)
         self.assertEqual(report["status"], "pass", report["problems"])
-        self.assertEqual(report["stack_max_diff"], 0)
+        # Issue #1920: the stack is measured over the whole canvas. Inside
+        # the character it reproduces the original exactly; the back arm's
+        # completed whole extent reaches past the outline, which the
+        # default allowance permits — measured and named, not a problem.
+        self.assertEqual(report["stack_inside_px"], 0)
+        self.assertGreater(report["stack_outside_px"], 0)
+        self.assertEqual(report["extension_parts"], ["back arm"])
         doc = json.loads((self.tmp / "rig" / "parts.json").read_text())
         self.assertEqual(doc["schema"], "dd.cutout/1")
         self.assertEqual([p["name"] for p in doc["parts"]], PARTS)
@@ -193,6 +225,37 @@ class BuildRig(unittest.TestCase):
         self.assertTrue(any("pixels of its own" in p and "mostly" in p for p in report["problems"]),
                         report["problems"])
         self.assertTrue(0 < report["parts"][0]["visible_px"] < 64)
+
+    def test_spill_outside_the_outline_is_measured_and_named(self):
+        # Issue #1920's repro shape: the torso's completion paints a blob
+        # on empty background at its crop's top-left. The old check
+        # reported pass with stack_max_diff 0; the whole-canvas check
+        # counts and names it. The default allowance permits extension,
+        # so it is reported, not a problem...
+        fake = SpillRunner("torso", (0, 0, 20, 15))
+        report = self.build(fake)
+        self.assertEqual(report["status"], "pass", report["problems"])
+        self.assertEqual(report["stack_outside_px"], 336 + 130)  # the blob (21x16, inclusive) + the arm's own extension
+        self.assertIn("torso", report["extension_parts"])
+        self.assertGreater(report["stack_max_diff"], 0)
+        # ...and with the setup's allowance off, the same spill fails.
+        dest = self.tmp / "rig-strict"
+        with mock.patch.object(cutout.runner, "run", SpillRunner("torso", (0, 0, 20, 15)).run):
+            strict = cutout.build_rig(None, self.src, PARTS, dest=dest, allow_extension=False)
+        self.assertEqual(strict["status"], "partial")
+        self.assertTrue(any("torso" in p and "does not allow extension" in p
+                            for p in strict["problems"]), strict["problems"])
+
+    def test_repainting_a_part_behind_fails_in_every_scenario(self):
+        # The head's completion paints over the torso's pixels: stacked
+        # back, the picture differs from the original inside the
+        # character — a problem whatever the extension allowance says.
+        fake = SpillRunner("head", (20, 40, 36, 50))
+        report = self.build(fake)
+        self.assertEqual(report["status"], "partial")
+        self.assertGreater(report["stack_inside_px"], 0)
+        self.assertTrue(any("head" in p and "repaints" in p for p in report["problems"]),
+                        report["problems"])
 
     def test_an_opaque_picture_with_no_key_ground_is_refused(self):
         flat = self.tmp / "flat.png"
