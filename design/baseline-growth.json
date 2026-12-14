@@ -847,8 +847,8 @@
       "baseline": "design/docs-baseline.json",
       "path": "design/code-map.md",
       "from": 12139,
-      "to": 12157,
-      "reason": "the repo-tooling row names tools/pre_pr_gate.py (issue #1994)",
+      "to": 12272,
+      "reason": "the repo-tooling row names tools/pre_pr_gate.py (issue #1994); the Smoke row also maps depthdriver/smoke/freshderive.py, landed unmapped by PR #2006 (issue #1978) and healed here because this PR's merge result carries the file",
       "issue": "#1994"
   }
   ,
