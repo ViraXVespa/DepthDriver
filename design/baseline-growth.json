@@ -962,8 +962,8 @@
   {
       "baseline": "design/docs-baseline.json",
       "path": "design/code-map.md",
-      "from": 12139,
-      "to": 12156,
+      "from": 12272,
+      "to": 12289,
       "reason": "the code-map's Repo tooling row names the new tools/venv_paths.py helper (issues #1741, #1838, #1851)",
       "issue": "#1851"
   }
