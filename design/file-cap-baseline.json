@@ -176,6 +176,10 @@
     "bytes": 25580
   },
   {
+    "path": "depthdriver/godot/deliver.py",
+    "bytes": 10622
+  },
+  {
     "path": "depthdriver/godot/trial.py",
     "bytes": 17777
   },
