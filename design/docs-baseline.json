@@ -21,7 +21,15 @@
   },
   {
     "path": "design/code-map.md",
-    "bytes": 12272
+    "bytes": 12289,
+    "raises": [
+      {
+        "from": 12272,
+        "to": 12289,
+        "reason": "the roadmap re-render for the current board, the GAMERIGHT.md install block rewritten for both platforms, and the code-map row naming tools/venv_paths.py (issues #1741, #1838, #1851)",
+        "issue": "#1851"
+      }
+    ]
   },
   {
     "path": "design/contributor-protocol.md",
@@ -77,7 +85,15 @@
   },
   {
     "path": "docs/GAMERIGHT.md",
-    "bytes": 29126
+    "bytes": 29366,
+    "raises": [
+      {
+        "from": 29126,
+        "to": 29366,
+        "reason": "the roadmap re-render for the current board, the GAMERIGHT.md install block rewritten for both platforms, and the code-map row naming tools/venv_paths.py (issues #1741, #1838, #1851)",
+        "issue": "#1851"
+      }
+    ]
   },
   {
     "path": "docs/INDEX.md",
