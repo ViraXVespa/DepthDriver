@@ -801,5 +801,13 @@
       "to": 71172,
       "reason": "the #1879 pose-name validation: _validate_pose_names, its docstring, and the generate_keyset docstring paragraph \u2014 names validated up front before generation",
       "issue": "#1879"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/smoke/runner.py",
+    "from": 82593,
+    "to": 83980,
+    "reason": "the scratch game gains the minimal Godot project (PROJECT_GODOT) the harness writes into its scratch copy, so game-running cases can run the game (issue #1987)",
+    "issue": "#1987"
   }
 ]
