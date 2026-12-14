@@ -185,6 +185,18 @@ class Corroborate(unittest.TestCase):
         pp, pf = b.build()
         cls.ctx_panel = cor.load_context(glb.write_glb(d / "panel.glb", pp, pf), cls.reference)
 
+        # A gross occupancy break that names no part: the figure's
+        # mass swamped by a base block, so the upper bands hold a
+        # fraction of the mass the reference's bands hold there.
+        b = _Builder()
+        for name, box in PARTS.items():
+            b.box(*box)
+        b.box(-2.0, 2.0, 0.0, 1.0, -2.0, 2.0)
+        sp, sf = b.build()
+        cls.swamped_path = glb.write_glb(d / "swamped.glb", sp, sf)
+        cls.ctx_swamped = cor.load_context(cls.swamped_path, cls.reference)
+        cls.ctx_swamped_bare = cor.load_context(cls.swamped_path)
+
     @classmethod
     def tearDownClass(cls):
         cls.dir.cleanup()
@@ -293,8 +305,30 @@ class Corroborate(unittest.TestCase):
                               declared_parts=["leg"])
         mine = [r for r in results if r["class"] == "missing_part"]
         self.assertEqual(mine[0]["outcome"], cor.INDETERMINATE, mine[0])
-        self.assertEqual(cor.structural_suspicions(self.ctx_headless, declared_parts=None), [])
-        self.assertEqual(cor.structural_suspicions(self.ctx_headless, declared_parts=[]), [])
+        # The structural source's part legs stay silent without a
+        # declaration. Its occupancy leg is not a part verdict — it
+        # runs on the reference alone (issue #2010) — and finds no
+        # break in this construction, whose bands re-cut over the
+        # shorter body.
+        for declared in (None, []):
+            fired = cor.structural_suspicions(self.ctx_headless, declared_parts=declared)
+            self.assertEqual([s for s in fired if s["class"] != "occupancy_break"], [])
+
+    # -- the occupancy leg: reference-relative, not declaration-relative (#2010)
+
+    def test_occupancy_break_runs_without_declared_parts(self):
+        for declared in (None, []):
+            with self.subTest(declared=declared):
+                fired = cor.structural_suspicions(self.ctx_swamped, declared_parts=declared)
+                self.assertTrue(fired)
+                for s in fired:
+                    self.assertEqual(s["class"], "occupancy_break")
+                    self.assertEqual(s["outcome"], cor.CORROBORATED)
+                    self.assertIsNone(s["part"])
+
+    def test_occupancy_break_needs_the_reference(self):
+        self.assertEqual(cor.structural_suspicions(self.ctx_swamped_bare, declared_parts=[]), [])
+        self.assertEqual(cor.structural_suspicions(self.ctx, declared_parts=[]), [])
 
     def test_no_reference_no_part_verdict(self):
         results = self.settle("The model is missing a head.", self.ctx_bare)

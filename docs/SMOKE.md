@@ -828,8 +828,9 @@ another medium is reviewed through a picture the step makes of it
 (the smoke media module) — the sheet's result panels, captioned as what
 they are, under a scenario that says what the picture shows:
 
-- **A mesh** is drawn in plain grey clay from four sides — front,
-  left, back and above — flat-shaded from its own geometry. The
+- **A mesh** is drawn in plain grey clay from five sides — front,
+  left, right, back and above — flat-shaded from its own geometry,
+  every view in one shared frame (one centre, one scale). The
   review can judge the body's shape against the reference: one
   coherent body, the right form and proportions, nothing missing,
   extra or melted. Clay has no colour, texture or fine surface, so

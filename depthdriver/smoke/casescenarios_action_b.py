@@ -22,8 +22,8 @@ _ACTION_SCENARIO_B = {
              "below names on a subject's whole-body picture, then refined a copy "
              "of its three-dimensional body to match. The attached results are "
              "that refined body drawn in plain grey clay from the front "
-             "three-quarter and from four sides — "
-             "front, left, back and above — with no colour or texture, because "
+             "three-quarter and from five sides — "
+             "front, left, right, back and above — with no colour or texture, because "
              "what is being judged is the body's shape. "
              + _CLAY_VIEWS_NOTE +
              " A successful result is "

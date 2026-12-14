@@ -89,7 +89,7 @@ _TERRITORY_SCENARIO_A = {
         "three-dimensional body with the direct3d refiner — the refiner "
         "this case names, not the default — to match. The attached results "
         "are that refined body drawn in plain grey clay from the front "
-        "three-quarter and from four sides — front, left, back and above "
+        "three-quarter and from five sides — front, left, right, back and above "
         "— with no colour or texture, because what is being judged is the "
         "body's shape. "
         + _CLAY_VIEWS_NOTE +
@@ -101,7 +101,7 @@ _TERRITORY_SCENARIO_A = {
         "action built a three-dimensional body for an npc subject from its "
         "approved picture, the attached reference. The attached results are "
         "that body drawn in plain grey clay from the front three-quarter "
-        "and from four sides — front, left, back and above — with no colour "
+        "and from five sides — front, left, right, back and above — with no colour "
         "or texture, because what is being judged is the body's shape. "
         + _CLAY_VIEWS_NOTE +
         " A successful result is one coherent solid body matching the "

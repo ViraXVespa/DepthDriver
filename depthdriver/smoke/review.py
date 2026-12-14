@@ -138,7 +138,7 @@ render, a packing — no prompt was sent and no model ran), where the
 no-prompt stand-in spoke of a workflow fed reference media.
 
 Results that are not pictures reach the model as pictures made of
-them (the smoke media module): a mesh as clay renders from four sides, a
+them (the smoke media module): a mesh as clay renders from five sides, a
 video as frames sampled by difference across the clip, a sound as a
 drawing of itself — waveform over spectrogram. Each medium's
 scenario says what the sheet shows and what success looks like in
@@ -215,7 +215,17 @@ OUTCOMES = ("pass", "fail", "unparseable")
 # question names its standard, and the explanation asks for each
 # distinct defect once. The reply contract's shape is unchanged —
 # a review that failed to judge under version 3 is owed a fresh ask.
-CONTRACT_VERSION = 4
+# Version 5 (issues #2008–#2012, the mesh prompt-assembly floors):
+# a mesh review's prompt carries the part-inventory charge below
+# (the second question's standard for mesh cases, an instruction
+# to enumerate rather than another prose adjective); the clay
+# note states the positive test for a missing part and the views'
+# shared framing; the clay panel set gains the right-side view and
+# is drawn in one shared frame; and corroboration's occupancy-break
+# leg runs on the workflow mesh cases that declare no structure.
+# A mesh review that failed to judge under version 4 is owed a
+# fresh ask under the new words and panels.
+CONTRACT_VERSION = 5
 
 # The review prompt. The scenario and the verbatim prompt are filled
 # per case; the reference section appears only when the run was given
@@ -257,6 +267,44 @@ TEMPLATE = "\n".join([
 # denoise workflow takes none): the honest fact, in the prompt's place.
 NO_PROMPT = ("No text prompt was sent for this run — the workflow takes no prompt. "
              "It was fed the attached reference media and its saved settings.")
+
+# ---- the mesh part inventory (issue #2008) ------------------------------------------
+#
+# The three questions never asked the reviewer to count parts:
+# completeness rode on the scenario's prose and one item in the third
+# question's artifact catalogue, so a reviewer could answer all three
+# Yes without ever looking for a head — and on the #718 record one
+# did, four times out of four, over a body with its head removed. For
+# a mesh-judged case the assembled prompt therefore carries this
+# charge after the scenario (assemble_prompt): the part inventory
+# the second question's standard names, as an instruction to
+# enumerate. The part words are the corroboration vocabulary
+# (mesh/corroborate.py's PARTS) — one list of parts for the prompt
+# that asks and the checks that settle.
+
+_INVENTORY_PARTS = ("head", "ear", "arm", "hand", "leg", "foot")
+_INVENTORY_WHERE_SHOWN = ("wing", "tail")
+
+
+def _part_plural(part: str) -> str:
+    words = corroborate_mod.PARTS[part]["words"]
+    return words[1] if len(words) > 1 else words[0] + "s"
+
+
+def _inventory_charge() -> str:
+    parts = [_part_plural(part) for part in _INVENTORY_PARTS]
+    listing = ", ".join(parts[:-1]) + f" and {parts[-1]}"
+    extra = " or ".join(_part_plural(part) for part in _INVENTORY_WHERE_SHOWN)
+    return (f"For this mesh result, the second question is answered by a part "
+            f"inventory. Before answering it, count the body's parts against the "
+            f"reference figure, one by one: {listing} — and {extra} where the "
+            f"reference figure has them. Each part the reference figure shows "
+            f"must be present on the body exactly once: a part that no panel "
+            f"shows is missing, a part present twice is duplicated, and either "
+            f"one makes the answer to the second question No.")
+
+
+MESH_INVENTORY_CHARGE = _inventory_charge()
 
 
 # ---- what a run made and what it was given -------------------------------------------
@@ -545,8 +593,13 @@ def assemble_prompt(case, entry: dict, references: list[tuple[Path, str]],
                     *, result_count: int, panel_words: list[str] | None = None) -> str:
     """The review template, filled for one run: the case's scenario, the
     run's recorded prompt verbatim, and — only when the run was given
-    reference media — the section naming each reference attachment."""
+    reference media — the section naming each reference attachment.
+    A mesh-judged case's scenario slot carries the part-inventory
+    charge after the scenario (issue #2008): the standard the second
+    question judges the body against, stated as an enumeration."""
     scenario = case.scenario or cases_mod.GENERIC_SCENARIO
+    if case.judge == "mesh":
+        scenario = scenario + "\n\n" + MESH_INVENTORY_CHARGE
     prompt = ((entry.get("request") or {}).get("prompt")
               or _promptless_words(case, entry, panel_words or [])
               or NO_PROMPT)
@@ -1348,8 +1401,11 @@ def _mesh_expectations(case) -> tuple[dict | None, list[str]]:
     ears→ear). A case that declares no measures — the workflow mesh
     routes — declares no structure: its gates are None and its part
     list empty, so part claims on it are indeterminate and the
-    structural source stays silent (the opt-in rule: no declared
-    structure, no part verdict)."""
+    structural source's part legs stay silent (the opt-in rule: no
+    declared structure, no part verdict). The occupancy-break leg is
+    not a part verdict — it names no part and reads only the
+    reference profile — so it runs for these cases too (issue
+    #2010)."""
     data = case.run.get("data")
     if not isinstance(data, dict) or not data.get("measures"):
         return None, []
