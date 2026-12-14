@@ -185,14 +185,16 @@ def _build_game(game_dir: Path) -> list[str]:
             rel = png.resolve().relative_to(game.root.resolve()).as_posix()
             doc["studio"] = {
                 "schema": "dd.studio/1",
-                "stills": [{"path": rel, "cmd": "trial", "job": "godot-trial", "at": stamp,
-                            "simulated": False, "step": spec["step"], "kind": "still",
-                            "state": "approved", "args": {"trial": True}}],
-                "approvals": {rel: {"state": "approved", "kept": rel}},
                 "history": [{"job": "godot-trial", "cmd": "trial", "at": stamp, "status": "done"}],
                 "steps": {s: {"done_at": stamp} for s in spec["steps_done"]},
                 "overrides": {},
             }
+            from depthdriver.core import pictures as picreg
+
+            picreg.add_picture(doc, {"file": rel, "cmd": "trial", "job": "godot-trial",
+                                     "at": stamp, "simulated": False, "step": spec["step"],
+                                     "kind": "still", "state": "approved", "kept": rel,
+                                     "args": {"trial": True}})
             store.save(doc, propagate=False)
         for spec in CAST:
             store.export(spec["id"])
@@ -246,15 +248,15 @@ def _game_state(game_dir: Path) -> tuple[str, str]:
 
 def _approved_picture(game, doc: dict) -> Path | None:
     """The file of a subject's newest approved picture, or None."""
-    ui = doc.get("studio") or {}
-    approvals = ui.get("approvals") or {}
+    from depthdriver.core import pictures as picreg
+
     best: tuple[str, Path] | None = None
-    for row in ui.get("stills") or []:
-        if not isinstance(row, dict) or not row.get("path"):
+    for entry in picreg.registry(doc).values():
+        if not isinstance(entry, dict):
             continue
-        appr = approvals.get(row["path"]) or {}
-        if appr.get("state") == "approved" and appr.get("kept"):
-            cand = (str(row.get("at") or ""), game.root / str(appr["kept"]))
+        standing = picreg.picture_file(entry)
+        if entry.get("state") == "approved" and standing:
+            cand = (str(entry.get("at") or ""), game.root / str(standing))
             if best is None or cand[0] >= best[0]:
                 best = cand
     return best[1] if best else None

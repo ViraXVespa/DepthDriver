@@ -93,21 +93,20 @@ def _view(appr: dict, row: dict, path: str) -> str | None:
 def picture_rows(doc: dict) -> list[dict]:
     """Every media row on a subject record, with its review state.
 
-    The candidates are the record's registered stills plus any approval the
-    record holds for a file that was never registered (a file found in the
-    scratch folder can be approved in the studio). Sorted by path, so the
-    dataset built from an unchanged store is identical every time.
+    The candidates are the record's picture registry (#1951): every
+    picture the subject has had made, with the standing the one
+    registry holds for it. Sorted by path, so the dataset built from
+    an unchanged store is identical every time.
     """
-    ui = doc.get("studio") or {}
-    registered = {row.get("path"): row for row in ui.get("stills") or [] if row.get("path")}
-    approvals = ui.get("approvals") or {}
+    from depthdriver.core import pictures as picreg
+
     out = []
-    for path in sorted(set(registered) | set(approvals)):
-        row = registered.get(path) or {}
-        appr = approvals.get(path) or {}
-        out.append({"path": path, "state": appr.get("state", "pending"),
-                    "kept": appr.get("kept"), "kind": _kind(row, path),
-                    "view": _view(appr, row, path)})
+    entries = [e for e in picreg.registry(doc).values() if isinstance(e, dict) and e.get("file")]
+    for entry in sorted(entries, key=lambda e: str(e["file"])):
+        path = str(entry["file"])
+        out.append({"path": path, "state": entry.get("state", "pending"),
+                    "kept": entry.get("kept"), "kind": _kind(entry, path),
+                    "view": _view(entry, entry, path)})
     return out
 
 

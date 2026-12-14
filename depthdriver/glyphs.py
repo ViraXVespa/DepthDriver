@@ -471,14 +471,15 @@ def adopt(game, store, pack: dict, size: int = 256) -> dict:
         png = folder / f"{glyph['id']}.png"
         render_glyph(glyph, size).save(png)
         rel = png.resolve().relative_to(game.root.resolve()).as_posix()
-        row = {"path": rel, "cmd": "glyphs", "job": "glyphs-add", "at": stamp, "simulated": False,
-               "step": "art", "kind": "still", "state": "approved",
-               "args": {"set": pack["id"], "glyph": glyph["id"]}}
-        doc["studio"] = {"schema": "dd.studio/1", "stills": [row],
-                         "approvals": {rel: {"state": "approved", "kept": rel}},
+        doc["studio"] = {"schema": "dd.studio/1",
                          "history": [{"job": "glyphs-add", "cmd": "glyphs", "at": stamp, "status": "done"}],
                          "steps": {"details": {"done_at": stamp}, "art": {"done_at": stamp}},
                          "overrides": {}}
+        from depthdriver.core import pictures as picreg
+        picreg.add_picture(doc, {"file": rel, "cmd": "glyphs", "job": "glyphs-add", "at": stamp,
+                                 "simulated": False, "step": "art", "kind": "still",
+                                 "state": "approved", "kept": rel,
+                                 "args": {"set": pack["id"], "glyph": glyph["id"]}})
         store.save(doc, propagate=False)
         created.append(sid)
     return {"created": created, "skipped": skipped,

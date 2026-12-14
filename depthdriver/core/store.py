@@ -821,16 +821,16 @@ def _view_set(doc: dict, chosen: list[str]) -> dict | None:
         break
     if declared is None:
         return None
-    ui = doc.get("studio") or {}
-    approvals = ui.get("approvals") or {}
+    from depthdriver.core import pictures as picreg
+
     pictures: dict[str, str] = {}
-    for row in ui.get("stills") or []:
-        view_for = row.get("view_for") if isinstance(row, dict) else None
-        if not view_for or not row.get("path"):
+    for entry in picreg.registry(doc).values():
+        view_for = entry.get("view_for") if isinstance(entry, dict) else None
+        if not view_for or entry.get("state") != "approved":
             continue
-        appr = approvals.get(row["path"]) or {}
-        if appr.get("state") == "approved" and appr.get("kept"):
-            pictures[str(view_for)] = Path(str(appr["kept"])).name
+        standing = picreg.picture_file(entry)
+        if standing:
+            pictures[str(view_for)] = Path(str(standing)).name
     for row in declared:
         if row["id"] in pictures:
             row["picture"] = pictures[row["id"]]
@@ -869,21 +869,21 @@ def _panel_set(doc: dict, chosen: list[str]) -> list[dict] | None:
         break
     if declared is None:
         return None
-    ui = doc.get("studio") or {}
-    approvals = ui.get("approvals") or {}
+    from depthdriver.core import pictures as picreg
+
     pictures: dict[str, str] = {}
     layers: dict[tuple[str, str], str] = {}
-    for row in ui.get("stills") or []:
-        if not isinstance(row, dict):
+    for entry in picreg.registry(doc).values():
+        if not isinstance(entry, dict):
             continue
-        panel = row.get("panel")
-        if not panel or not row.get("path"):
+        panel = entry.get("panel")
+        if not panel or entry.get("state") != "approved":
             continue
-        appr = approvals.get(row["path"]) or {}
-        if appr.get("state") == "approved" and appr.get("kept"):
-            fname = Path(str(appr["kept"])).name
-            if row.get("layer"):
-                layers[(str(panel), str(row["layer"]))] = fname
+        standing = picreg.picture_file(entry)
+        if standing:
+            fname = Path(str(standing)).name
+            if entry.get("layer"):
+                layers[(str(panel), str(entry["layer"]))] = fname
             else:
                 pictures[str(panel)] = fname
     for entry in declared:
