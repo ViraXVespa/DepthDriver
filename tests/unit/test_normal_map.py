@@ -175,9 +175,9 @@ class TestNormalMapWiring(TempDirCase):
         Image.new("RGBA", (16, 16), (100, 150, 200, 255)).save(src)
         nrm = gen / f"{doc['id']}-normal-b.png"
         Image.new("RGBA", (16, 16), (128, 128, 255, 255)).save(nrm)
-        ui = backend._ui(doc)
-        ui["stills"].append({"path": backend.rel(nrm), "cmd": "normal-map", "job": "j1",
-                             "args": {"image": backend.rel(src)}, "at": "", "simulated": False, "step": None})
+        from depthdriver.core import pictures as picreg
+        picreg.add_picture(doc, {"file": backend.rel(nrm), "cmd": "normal-map", "job": "j1",
+                                 "args": {"image": backend.rel(src)}, "at": "", "simulated": False, "step": None})
         backend.store.save(doc, propagate=False)
         rows = {r["path"]: r for r in backend.stills(doc)}
         self.assertEqual(rows[backend.rel(nrm)]["view"], "front")
