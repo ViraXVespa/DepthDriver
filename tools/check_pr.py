@@ -88,6 +88,7 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "tools"))
 
 import affected_tests  # noqa: E402
+import venv_paths  # noqa: E402
 
 VENV = sys.executable
 
@@ -98,6 +99,12 @@ def run(cmd: list[str], *, env: dict[str, str] | None = None) -> int:
     if env:
         full_env.update(env)
     return subprocess.run(cmd, cwd=REPO, env=full_env).returncode
+
+
+def scratch_root() -> Path:
+    """Where check_pr's scratch lives: TMPDIR when the run sets it,
+    else a folder under the user's home (issue #1741)."""
+    return Path(os.environ.get("TMPDIR") or Path.home() / ".cache" / "depthdriver")
 
 
 def wheel_smoke(tmp: Path) -> int:
@@ -111,8 +118,8 @@ def wheel_smoke(tmp: Path) -> int:
     venv = tmp / "venv"
     if run([VENV, "-m", "venv", str(venv)]):
         return 1
-    pip = str(venv / "bin" / "pip")
-    dd = str(venv / "bin" / "dd")
+    pip = str(venv_paths.venv_bin(venv, "pip"))
+    dd = str(venv_paths.venv_bin(venv, "dd"))
     whl = next(wheel.glob("*.whl"))
     if run([pip, "install", str(whl)]):
         return 1
@@ -492,7 +499,16 @@ def main(argv: list[str] | None = None) -> int:
     failures: list[str] = []
     chain_skipped: list[str] = []
     e2e_notice = None
-    with tempfile.TemporaryDirectory(prefix="dd-check-pr-") as tmp:
+    # The scratch lives under the user's home by default (issue #1741):
+    # /tmp on a shared VM is a small tmpfs every desk contends for, and
+    # a default that defeats the house rule for every run that forgets
+    # TMPDIR lands its failure on other desks' work. The run's directory
+    # is pid-stamped and printed, so a killed run's orphan is
+    # attributable, not a guess.
+    root = scratch_root()
+    root.mkdir(parents=True, exist_ok=True)
+    print(f"check_pr: scratch at {root} (this run: dd-check-pr-{os.getpid()}-*)")
+    with tempfile.TemporaryDirectory(prefix=f"dd-check-pr-{os.getpid()}-", dir=root) as tmp:
         tmp_path = Path(tmp)
         # Phase order is shortest-first (#867): the guards (~30s in all)
         # and the wheel smoke (15s) run before the unit phase (minutes),

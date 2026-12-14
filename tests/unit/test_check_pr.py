@@ -1,9 +1,11 @@
 import importlib.util
+import os
 import subprocess
 import sys
 import unittest
 import unittest.mock
 from pathlib import Path
+from unittest import mock
 
 from tests.helpers import REPO
 
@@ -296,6 +298,27 @@ class ShardPartition(unittest.TestCase):
                                 "--shard", spec],
                                capture_output=True, text=True)
             self.assertNotEqual(r.returncode, 0, spec)
+
+
+class VenvPathsAndScratch(unittest.TestCase):
+    def test_venv_bin_picks_the_platform_layout(self):
+        # Issues #1838/#1851: bin/<name> on POSIX, Scripts/<name>.exe
+        # on Windows — the one helper every tool now asks.
+        with mock.patch.object(cp.venv_paths, "_is_nt", return_value=False):
+            self.assertEqual(cp.venv_paths.venv_bin(Path("/v"), "dd"), Path("/v/bin/dd"))
+        with mock.patch.object(cp.venv_paths, "_is_nt", return_value=True):
+            self.assertEqual(cp.venv_paths.venv_bin(Path("/v"), "dd"),
+                             Path("/v") / "Scripts" / "dd.exe")
+
+    def test_scratch_root_honours_tmpdir_and_defaults_under_home(self):
+        # Issue #1741: TMPDIR wins when set; otherwise the scratch
+        # lives under the user's home, never the system temp dir.
+        with mock.patch.dict(os.environ, {"TMPDIR": "/somewhere/tmp"}):
+            self.assertEqual(cp.scratch_root(), Path("/somewhere/tmp"))
+        with mock.patch.dict(os.environ, {}, clear=True):
+            root = cp.scratch_root()
+            self.assertTrue(str(root).startswith(str(Path.home())))
+            self.assertNotEqual(root, Path("/tmp"))
 
 
 if __name__ == "__main__":
