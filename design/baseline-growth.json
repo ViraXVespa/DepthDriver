@@ -860,4 +860,13 @@
     "reason": "the smoke-suite counts in the two claim lines now read 81 against a real ComfyUI and 41 on the CPU alone, with the declared-skip clause retired with the skip itself (issue #1804)",
     "issue": "#1804"
   }
+  ,
+  {
+      "baseline": "design/file-cap-baseline.json",
+      "path": "depthdriver/cli/main.py",
+      "from": 51536,
+      "to": 53262,
+      "reason": "cmd_init learns TOML-safe name quoting with a parse-back check, and cmd_run learns to refuse unknown types and steps before building a plan (issues #1869, #1871)",
+      "issue": "#1869"
+  }
 ]
