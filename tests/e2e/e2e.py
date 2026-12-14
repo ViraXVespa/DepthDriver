@@ -1556,24 +1556,28 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         before = ctx["before"]
         label = ctx["label"]
         spa_goto(pg, base)
-        # The flagged case stands in the review node, the only case
-        # that needs eyes.
-        item = pg.locator(".smoke-review-item")
+        # The flagged case stands parked in the Flagged band, out
+        # of the review queue (issue #1691): her unresolved flag is
+        # itself the park, and the disposition is made where the
+        # case rests — on its own face in the band.
+        def parked():
+            band = spa_pool(pg, "Flagged")
+            assert band is not None, "the flagged case does not stand in the Flagged band"
+            if band.evaluate("d => d.open") is False:
+                spa_tap(band.locator(":scope > summary"))
+            return band.locator(".smoke-row",
+                                 has=pg.locator(f'b:text-is("{label}")')).first
+
+        item = parked()
         item.wait_for()
-        assert spa_current_label(pg) == label
         pg.wait_for_selector("text=A flag left by the resolve step, to be marked done.",
                              state="attached")
         words = "Looked again at game size: the pose reads fine — answered, not a fault."
 
         def exchange():
-            it = pg.locator(".smoke-review-item")
-            area = it.locator("details.smoke-actions-area")
-            if area.evaluate("d => d.open") is False:
-                spa_tap(area.locator(":scope > summary"))
+            it = parked()
+            spa_open_item(it)
             block = it.locator(".smoke-notes").first
-            history = block.locator("details.smoke-notes-history")
-            if history.count() and history.evaluate("d => d.open") is False:
-                spa_tap(history.locator(":scope > summary"))
             spa_tap(block.get_by_role("button", name="Mark done").first)
             box = block.locator("textarea").first
             box.wait_for()
@@ -1658,9 +1662,10 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
             spa_tap(area.locator(":scope > summary"))
         assert area.evaluate("d => d.open"), "the group's prompt fold would not open by hand"
         # The note about to arrive lands on the first workflow case
-        # and gives it a queue place: it stands in the review node
-        # when the update lands, its notes behind its actions area —
-        # opened below, the way a person reading that case has it.
+        # flagged, by the person: it parks the case in the Flagged
+        # band when the update lands (issue #1691), its notes on its
+        # face there — opened below, the way a person reading that
+        # case has it.
         st, out = r.api("/smoke/notes", {"case": case, "text": "A note from another window, arriving on its own.", "flagged": True})
         assert st == 200, out
         # Attached, not visible: the arriving note's words are on the
@@ -1682,16 +1687,15 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         # draft rides the same machinery and is exercised in real mode:
         # since the F1 fix a practice row has no result and so carries
         # no new-note box — the editor is the draft surface here.)
-        item = pg.locator(".smoke-review-item")
+        band = spa_pool(pg, "Flagged")
+        assert band is not None, "the flagged case does not stand in the Flagged band"
+        if band.evaluate("d => d.open") is False:
+            spa_tap(band.locator(":scope > summary"))
+        item = band.locator(".smoke-row",
+                            has=pg.locator(f'b:text-is("{label}")')).first
         item.wait_for()
-        assert spa_current_label(pg) == label
-        actions_area = item.locator("details.smoke-actions-area")
-        if actions_area.evaluate("d => d.open") is False:
-            spa_tap(actions_area.locator(":scope > summary"))
+        spa_open_item(item)
         block = item.locator(".smoke-notes").first
-        history = block.locator("details.smoke-notes-history")
-        if history.count() and history.evaluate("d => d.open") is False:
-            spa_tap(history.locator(":scope > summary"))
         spa_tap(block.get_by_role("button", name="Edit").first)
         ebox = block.locator("textarea.note-input")
         ebox.wait_for()
@@ -2289,8 +2293,9 @@ def spa_item(page, label):
 
 def spa_pool(page, word):
     """One band of the pools strip ("Reviewed", "Known issues",
-    "Dispositioned", "Out of date"), or None when the band does not
-    stand — the strip renders nothing while every band is empty."""
+    "Flagged", "Dispositioned", "Out of date"), or None when the
+    band does not stand — the strip renders nothing while every
+    band is empty."""
     bands = page.locator(".smoke-pools details.smoke-band")
     for i in range(bands.count()):
         summary = bands.nth(i).locator(":scope > summary").inner_text()
@@ -3904,22 +3909,19 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
         # group stands open at a time, so presenting itself is that
         # open state arriving with its summary in view. Two shape
         # differences from the legacy surface are named, not hidden:
-        # the seeds queue on UNJUDGED runs, because they are the one
-        # ticket a wordless group flag cannot eject — on a passed
-        # case the SPA misreads a wordless flag as a fail verdict and
-        # the case leaves the queue (issue #918); a flag-only group
-        # note does not advance the stand on the SPA — the surface
-        # advances on the acts that finish a group (skip, review, a
-        # worded note) and keeps a merely-flagged group standing
-        # open, which pass 3 asserts as its shape; and the passes
-        # walk the groups in presentation order (skip, then review,
-        # then flag where it stands, then skip again to wrap),
-        # because the stand's own advance is this scenario's
-        # subject: each pass works the group the previous pass
-        # presented. (The walk was once also the ONLY road
-        # between groups — a closed group's summary could not be
-        # tapped open, issue #994 — but that switch is fixed in
-        # this PR; the groups scenario above proves it.)
+        # the seeds queue on UNJUDGED runs, the plainest queue
+        # ticket; a flag-only group note parks the group out of the
+        # queue (issue #1691 — an unresolved person-flag is itself
+        # the park, until the flag is dispositioned), which pass 3
+        # asserts as the surface's shape; and the passes walk the
+        # groups in presentation order (skip, then review, then
+        # flag — the park wraps the stand to the head), because the
+        # stand's own advance is this scenario's subject: each pass
+        # works the group the previous pass presented. (The walk
+        # was once also the ONLY road between groups — a closed
+        # group's summary could not be tapped open, issue #994 —
+        # but that switch is fixed in this PR; the groups scenario
+        # above proves it.)
         from PIL import Image
 
         from depthdriver.smoke import artifacts as smoke_artifacts
@@ -4101,14 +4103,11 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
 
         # Pass 3 — flag the presented group, with no words:
         # the flag lands on every member and is not a verdict
-        # — no member is failed on it or reviewed by it — and
-        # the group stays in the queue. On the SPA a flag-only
-        # group note does not advance the stand (the surface's
-        # noteGroup advances only on a note with words, where
-        # the legacy surface advanced on the flag too): the
-        # acted group stands presented still, asserted here as
-        # the surface's shape, and pass 4 comes back to it
-        # where it stands.
+        # — no member is failed on it or reviewed by it. The
+        # flag is the person's own, though, and an unresolved
+        # person-flag parks its case (issue #1691): the group
+        # leaves the queue for the Flagged band until the flags
+        # are dispositioned, and the stand wraps to the head.
         third = card(g3)
         m3 = members_of(g3)
         assert m3, "the third group shows no members to act on"
@@ -4129,25 +4128,25 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
             "the group's flag alone stood as a member's fail verdict"
         assert all(got[c]["review"] is None for c in m3), \
             "the group's flag alone marked a member reviewed"
-        assert [c for c in cards() if c["label"] == g3][0]["open"], \
-            f"the flagged group does not stand open: {cards()}"
-        assert pg.locator("details.smoke-review-group").count() == 2, \
-            "the flagged group left the queue"
-
-        # Pass 4 — skip the flagged group where it stands: it
-        # sinks to the back of the queue, and the stand wraps
-        # to the head — the first group presents itself again.
-        spa_tap(third.get_by_role("button", name="Skip the group"))
+        assert all(got[c]["person_flag"] is not None for c in m3), \
+            "the group's flag does not stand on every member"
         for _ in range(24):
-            got = rows()
-            if all(got[c]["skip"] is not None for c in m3):
+            if all(c["label"] != g3 for c in cards()):
                 break
             pg.wait_for_timeout(250)
-        got = rows()
-        assert all(got[c]["skip"] is not None for c in m3), \
-            "the group's skips never landed on every member"
+        assert all(c["label"] != g3 for c in cards()), \
+            f"the flagged group still stands in the queue: {cards()}"
+        assert pg.locator("details.smoke-review-group").count() == 1, \
+            "more than the head group stands after the flag parked the third"
+        label_of = {cid: lab for lab, cid in by_label.items()}
+        assert sorted(spa_pool_labels(pg, "Flagged")) == sorted(label_of[c] for c in m3), \
+            "the flagged group's members do not rest in the Flagged band"
+
+        # Pass 4 — with the flagged group parked, the stand has
+        # wrapped to the head on its own: the first group
+        # presents itself again.
         assert presented(g1), \
-            f"after the group skip, the head group does not present itself: {cards()}"
+            f"after the flag parked the third group, the head group does not present itself: {cards()}"
         pg.screenshot(path=str(shots / "59-smoke-review-group-advance.png"), full_page=True)
         # Leave the arrangement as the steps after this one
         # find it on the main run: one at a time.
@@ -4158,7 +4157,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
         pg.wait_for_selector("a.start-row")
 
     r.step('smoke review group advance: after a group flag, review or skip, the next group presents itself open and in view', advance_landing)
-    r.step('smoke review group advance: skip presents the next group, review presents the next, a flag leaves its group standing, a final skip wraps to the head', advance_passes)
+    r.step('smoke review group advance: skip presents the next group, review presents the next, a flag parks its group out of the queue and the stand wraps to the head', advance_passes)
     def advance_cleanup():
         unstaged(_advance_holder)
     r.step('smoke review group advance: the ledger swap is restored', advance_cleanup)
