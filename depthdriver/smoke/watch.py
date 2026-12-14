@@ -57,6 +57,22 @@ The rules it lives by:
   case's recorded fail is a verdict, not a blockage, and earns no
   such return — it lifts on a fingerprint change or a restart, as
   before.
+- **Blocked cases are set aside too.** A `blocked` verdict records
+  nothing, so before issue #1979 a case whose block was permanent —
+  its setup missing on this machine, Tesseract not installed for
+  the OCR case — was retried at the head of the queue forever and
+  starved every case behind it (309 identical attempts in a day,
+  the counts frozen because a blocked verdict moves nothing). The
+  runner names its blocks: a setup block (its reason carries the
+  runner's `setup: ` prefix) is set aside on its first verdict —
+  retrying it under the same environment cannot change it — and a
+  queue that stays busy sets its case aside after
+  BLOCKED_SET_ASIDE_AFTER consecutive blocks. The server going away
+  is neither: it is no case's fault, every case would meet it, and
+  the server may come back, so it is never counted and never sets
+  anything aside. A blocked set-aside is keyed to the fingerprint
+  it formed under, like the fail set-aside, and is recorded in the
+  lock so the studio can name it (see WatchLock).`
 - **Current code, or a loud restart.** A Python process cannot pick up
   changed code, so a long-lived watch is one checkout pull away from
   deriving its cases with yesterday's schemas and registries — and
@@ -106,6 +122,18 @@ from .cli import _encode_safe_streams, select
 DEFAULT_IDLE_SECONDS = 150.0
 DEFAULT_POLL_SECONDS = 5.0
 DEFAULT_RECHECK_SECONDS = 60.0
+
+# How many times in a row a case may be blocked by a queue that
+# stays busy before the watch sets it aside for the session (issue
+# #1979). Every blocked verdict costs a whole idle window — the
+# watch re-gates before each retry — so three in a row is three
+# windows of contention that never cleared: past that, the case is
+# not about to run, it is standing in the queue's weather, and the
+# cases behind it should not wait on it. A setup block does not use
+# this bound at all — it is set aside on its first verdict, because
+# the environment it names cannot change under the same session
+# (see _blocked_class).
+BLOCKED_SET_ASIDE_AFTER = 3
 
 
 # ---- knowing our own prompts from everyone else's ------------------------------------
@@ -347,11 +375,31 @@ class WatchLock:
         doc.update({"pid": os.getpid(), "set_asides": sorted(case_ids)})
         self._store(doc)
 
+    def note_blocked_set_asides(self, records) -> None:
+        """Record the holder's blocked set-asides — the cases whose
+        runs were blocked and stand set aside until their fingerprint
+        changes or the watch restarts (see Watcher) — in the lock
+        itself, under the same holder-only, atomic-write rules as
+        note_set_asides. Each record is {"case": the id, "setup":
+        whether the block was a setup block}: the studio's Smoke
+        page counts the setup ones in its headline counts (issue
+        #1979), so the next stall of that species announces itself
+        instead of presenting as frozen counts, and applies the
+        whole set to its owed_next the way it applies the fail
+        set-asides (issue #1727), so the page's list stays the
+        watch's list."""
+        if not self.acquired:
+            return
+        doc = self._holder()
+        doc.update({"pid": os.getpid(), "blocked_set_asides": list(records)})
+        self._store(doc)
+
 
 def status(ledger_file: Path | None = None) -> dict | None:
     """The live watch's own record, for surfaces that report on it (the
     studio's Smoke page): the lock document of a watch whose pid is
-    alive — {pid, started, activity?, code?, set_asides?} — or None when no watch is
+    alive — {pid, started, activity?, code?, set_asides?,
+    blocked_set_asides?} — or None when no watch is
     running: no lock, an unreadable lock, or a stale lock whose holder
     is gone. A watch from before activity recording holds a lock with
     no "activity"; that absence is itself the truth (a watch is alive,
@@ -362,7 +410,9 @@ def status(ledger_file: Path | None = None) -> dict | None:
     way. "set_asides" is the holder's generation set-asides (see
     WatchLock.note_set_asides); a watch from before set-aside
     recording holds a lock without one, and that absence is the truth
-    the same way."""
+    the same way. "blocked_set_asides" is the holder's blocked
+    set-asides (see WatchLock.note_blocked_set_asides), under the
+    same rule."""
     path = lock_path(ledger_file)
     try:
         doc = json.loads(path.read_text(encoding="utf-8"))
@@ -513,6 +563,30 @@ def reexec() -> None:
 
 # ---- the watch itself --------------------------------------------------------------------
 
+def _blocked_class(reason: str) -> str:
+    """The runner's own classes for a blocked verdict, told apart by
+    the reason the runner itself recorded (runner.run_cases, issue
+    #1753): "setup", "busy" or "server".
+
+    A setup block names itself with the runner's `setup: ` prefix —
+    the environment cannot run the case: a node pack or a model the
+    server does not have, a local extra that is not installed (the
+    OCR case's Tesseract). Nothing about the machine changes while
+    the watch sits in one session, so retrying it cannot change the
+    answer. The server going away names itself in both its forms
+    ("setup: ComfyUI went away — it is not answering" and the sweep's
+    cascade line for the cases behind one that met it), and it is
+    kept apart from the setup class the prefix alone would put it
+    in: it is no case's fault, every case would meet it, and the
+    server may come back. Anything else is the queue staying busy —
+    the transient contention the blocked verdict was designed for."""
+    if "went away" in reason:
+        return "server"
+    if reason.startswith("setup:"):
+        return "setup"
+    return "busy"
+
+
 class Watcher:
     """The resident loop. Clock and sleep are injected so the tests can run
     the whole lifecycle — gates, yields, resumes — on a fake clock with no
@@ -524,7 +598,8 @@ class Watcher:
                  clock=time.monotonic, sleep=time.sleep, progress=print,
                  ledger_file: Path | None = None, scratch_base: Path | None = None,
                  review_ask=None, stamp=None, activity=None,
-                 remote_stamp, code_note=None, set_asides_note=None) -> None:
+                 remote_stamp, code_note=None, set_asides_note=None,
+                 blocked_set_asides_note=None) -> None:
         self.tracked = TrackedClient(client)
         self.idle_seconds = float(idle_seconds)
         self.poll_seconds = float(poll_seconds)
@@ -563,6 +638,23 @@ class Watcher:
         # named in the log this session (see _announce_contract_returns):
         # the naming happens once per case, not once per cycle.
         self._announced_returns: set[str] = set()
+        # Cases set aside this session because their runs were blocked
+        # (issue #1979): a blocked verdict records nothing, so without
+        # a set-aside a case whose block is permanent — its setup
+        # missing on this machine — is retried at the head of the
+        # queue forever and starves everything behind it. The map is
+        # case id -> the fingerprint the case blocked under: like the
+        # fail set-aside, it lifts when the case's fingerprint changes
+        # (a changed case is a new question) and when the watch
+        # restarts. _blocked_setup is the subset whose block was a
+        # setup block (see _blocked_class) — the class the studio
+        # counts, because a stall of that species must announce
+        # itself. _blocked_attempts counts a case's consecutive
+        # busy-queue blocks toward BLOCKED_SET_ASIDE_AFTER; any other
+        # verdict clears the count.
+        self.session_blocked: dict[str, str] = {}
+        self._blocked_setup: set[str] = set()
+        self._blocked_attempts: dict[str, int] = {}
         self.review_ask = review_ask
         # The activity seam: a callable the watch tells what it is doing
         # (see _set_activity). Production passes the lock's
@@ -596,6 +688,11 @@ class Watcher:
         # owed_next can apply the same exclusion this watch applies);
         # None silences it.
         self._set_asides_note = set_asides_note
+        # The blocked set-aside record seam: the same shape for the
+        # blocked set-asides (the lock's note_blocked_set_asides in
+        # production, so the studio can count the setup-blocked ones
+        # and apply the whole set to its owed_next); None silences it.
+        self._blocked_set_asides_note = blocked_set_asides_note
 
     def stop(self) -> None:
         self.stop_event.set()
@@ -649,6 +746,45 @@ class Watcher:
             self.progress(f"smoke watch: I could not record my set-asides "
                           f"({type(exc).__name__}: {exc}); the studio's owed "
                           "list cannot see them until the record writes again")
+
+    def _note_blocked_set_asides(self) -> None:
+        """Tell the set-aside record (the lock, in production) the
+        blocked set-asides as they now stand, through the seam: one
+        {"case", "setup"} record per case, sorted by case, so the
+        studio can count the setup-blocked ones and apply the whole
+        set to its owed list. A failed write is said in the log and
+        never stops the watch, as with _note_set_asides."""
+        if self._blocked_set_asides_note is None:
+            return
+        records = [{"case": case_id, "setup": case_id in self._blocked_setup}
+                   for case_id in sorted(self.session_blocked)]
+        try:
+            self._blocked_set_asides_note(records)
+        except Exception as exc:
+            self.progress(f"smoke watch: I could not record my blocked "
+                          f"set-asides ({type(exc).__name__}: {exc}); the "
+                          "studio cannot see them until the record writes again")
+
+    def _set_aside_blocked(self, case, reason: str, *, setup: bool) -> None:
+        """Set a blocked case aside for the rest of this session
+        (issue #1979), keyed to the fingerprint it blocked under, and
+        name the set-aside in the log with the runner's own reason —
+        a set-aside the machinery decided on is never silent. The
+        record the studio reads follows it at once."""
+        self.session_blocked[case.id] = case.fingerprint
+        if setup:
+            self._blocked_setup.add(case.id)
+        self._blocked_attempts.pop(case.id, None)
+        if setup:
+            self.progress(f"smoke watch: {case.id} is blocked by its setup — "
+                          f"{reason}; set aside for this session (it returns "
+                          "when its fingerprint changes or the watch restarts)")
+        else:
+            self.progress(f"smoke watch: {case.id} has been blocked "
+                          f"{BLOCKED_SET_ASIDE_AFTER} times in a row — {reason}; "
+                          "set aside for this session (it returns when its "
+                          "fingerprint changes or the watch restarts)")
+        self._note_blocked_set_asides()
 
     # -- is the code this process is running still the checkout's code?
     def _moved_head(self) -> str | None:
@@ -788,9 +924,15 @@ class Watcher:
         all_cases = cases_mod.derive_cases()
         doc = ledger_mod.load(self.ledger_file)
         picked = [c for c in (select(all_cases, doc) or []) if not c.skip]
+        # A blocked set-aside (issue #1979) excludes its case while
+        # the case still carries the fingerprint it blocked under —
+        # the same keying as the fail set-aside beside it, whose key
+        # is the recorded state.
         runnable = [c for c in picked
                     if not (c.id in self.session_failed
-                            and coverage_mod.case_state(c, doc) == "fail")]
+                            and coverage_mod.case_state(c, doc) == "fail")
+                    and not (c.id in self.session_blocked
+                             and self.session_blocked[c.id] == c.fingerprint)]
         # Same ordering as a sweep: owed-ness first (never-run cases ahead
         # of prompt-redos), model footprint inside each rank.
         states = {c.id: coverage_mod.case_state(c, doc) for c in runnable}
@@ -986,6 +1128,7 @@ class Watcher:
         # startup — so a reader can tell "nothing set aside" apart
         # from a watch too old to record them at all (issue #1727).
         self._note_set_asides()
+        self._note_blocked_set_asides()
         stale = self._stale_start()
         if stale is not None:
             return stale
@@ -1017,7 +1160,8 @@ class Watcher:
                 self._announce_contract_returns(reviews)
             if not owed and not reviews:
                 self._set_activity("waiting")
-                if self.session_failed or self.session_review_failed:
+                if self.session_failed or self.session_review_failed \
+                        or self.session_blocked:
                     # Nothing is awaiting a run or a review — but the
                     # set-asides are named for what they are (issue
                     # #811): a failed verdict is not "still owed", and
@@ -1028,6 +1172,10 @@ class Watcher:
                         tried = len(self.session_failed)
                         parts.append(f"{tried} failed verdict{'s' if tried != 1 else ''} "
                                      "tried this session and set aside")
+                    if self.session_blocked:
+                        held = len(self.session_blocked)
+                        parts.append(f"{held} blocked case{'s' if held != 1 else ''} "
+                                     "set aside this session")
                     if self.session_review_failed:
                         blocked = len(self.session_review_failed)
                         parts.append(f"{blocked} review{'s' if blocked != 1 else ''} "
@@ -1095,6 +1243,19 @@ class Watcher:
             rows = outcome["results"]
             row = rows[0] if rows else {}
             verdict = row.get("verdict")
+            # A case that ran at all stood in the owed list for this
+            # attempt, so a blocked set-aside it carried is spent —
+            # it never had one, or its fingerprint changed and
+            # owed_cases returned it (issue #1979). The blocked
+            # branch below forms a fresh one when this attempt
+            # earns it.
+            if case.id in self.session_blocked:
+                self.session_blocked.pop(case.id)
+                self._blocked_setup.discard(case.id)
+            if verdict != "blocked":
+                # A run that reached any other verdict ends the
+                # case's run of consecutive blocks.
+                self._blocked_attempts.pop(case.id, None)
             if verdict == "fail":
                 # Set aside for the rest of this session (see __init__):
                 # the ledger keeps it owed, the watch moves on.
@@ -1107,6 +1268,7 @@ class Watcher:
             # The set-asides changed (or lifted): the record the studio
             # reads follows them (issue #1727).
             self._note_set_asides()
+            self._note_blocked_set_asides()
             if verdict == "interrupted":
                 self._free_card()
                 if self.stop_event.is_set():
@@ -1117,9 +1279,38 @@ class Watcher:
                               "the card is free and the case stays owed")
                 need_gate = True
             elif verdict == "blocked":
-                self.progress(f"smoke watch: the queue filled before {case.id} could start; "
-                              "back to waiting for quiet")
-                need_gate = True
+                problems = row.get("problems") or []
+                reason = str(problems[0]) if problems else ""
+                kind = _blocked_class(reason)
+                if kind == "setup":
+                    # The environment cannot run this case and cannot
+                    # change under this session: set it aside on its
+                    # first block (issue #1979). It never reached the
+                    # queue, so no re-gate — the next owed case starts
+                    # under the gate this cycle already passed.
+                    self._set_aside_blocked(case, reason, setup=True)
+                elif kind == "busy":
+                    # The transient contention the blocked verdict was
+                    # designed for: re-gate and retry, until the blocks
+                    # run consecutively to the bound — then the case is
+                    # set aside like a setup block, and the cases
+                    # behind it stop waiting on the queue's weather.
+                    attempts = self._blocked_attempts.get(case.id, 0) + 1
+                    self._blocked_attempts[case.id] = attempts
+                    if attempts >= BLOCKED_SET_ASIDE_AFTER:
+                        self._set_aside_blocked(case, reason, setup=False)
+                    else:
+                        self.progress(f"smoke watch: the queue filled before "
+                                      f"{case.id} could start; back to waiting for quiet")
+                    need_gate = True
+                else:
+                    # The server went away: no case's fault, nothing
+                    # counted and nothing set aside — the server may
+                    # come back, and every case should still be owed
+                    # when it does. Re-gate and retry, as before.
+                    self.progress(f"smoke watch: {case.id} could not start — "
+                                  f"{reason}; back to waiting for quiet")
+                    need_gate = True
             elif self.guard.yielded:
                 # The case finished, but foreign work was seen around it:
                 # the next case waits for a fresh quiet window.
