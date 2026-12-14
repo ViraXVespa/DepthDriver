@@ -46,6 +46,12 @@ tools/vram_check.py, and the CLI table its generator, tools/cli_doc.py):
   into the minigame fixture so tests judge against what ships. The two
   files are one fact. A fixture that drifts teaches the tests a checklist
   the template no longer ships, so the bytes must stay identical.
+- **Relative links.** A Markdown link that points at another file in the
+  repo is a promise GitHub keeps or 404s. One design doc linked
+  `../EXPORT.md` for a file that lives at `docs/EXPORT.md`, and no guard
+  resolved relative links, so nothing stopped the next one (issue
+  #1865). Every relative `](...)` target in every tracked Markdown file
+  must resolve to a tracked file (or a folder holding tracked files).
 
 Run by tools/check_pr.py; run it by hand with `python tools/docs_check.py`.
 """
@@ -300,9 +306,62 @@ def check_checks_copy() -> list[str]:
     return []
 
 
+LINK_RE = re.compile(r"\]\(([^)]+)\)")
+_SCHEME_RE = re.compile(r"^[a-z][a-z0-9+.-]*:", re.IGNORECASE)
+
+
+def _tracked_files() -> set[str]:
+    """Every tracked path, repo-relative and posix — the set a link on
+    GitHub can actually land on. Falls back to the files on disk when
+    git cannot answer (an exported tree still gets guarded)."""
+    import subprocess
+
+    try:
+        out = subprocess.run(["git", "ls-files"], cwd=REPO, capture_output=True,
+                             text=True, timeout=30)
+        if out.returncode == 0:
+            return {line.strip() for line in out.stdout.splitlines() if line.strip()}
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return {p.relative_to(REPO).as_posix() for p in REPO.rglob("*") if p.is_file()}
+
+
+def _link_problems(source: str, text: str, tracked: set[str]) -> list[str]:
+    """The relative links in one Markdown file that resolve to nothing
+    tracked. Absolute URLs, anchors and mail links are not this guard's
+    business; a target naming a folder is kept when tracked files live
+    under it, as GitHub renders folder links."""
+    import posixpath
+    from urllib.parse import unquote
+
+    problems = []
+    for raw in LINK_RE.findall(text):
+        target = raw.strip().strip("<>").split(" ")[0].split("\t")[0]
+        target = target.split("#")[0].split("?")[0]
+        if not target or _SCHEME_RE.match(target) or target.startswith("//"):
+            continue
+        resolved = posixpath.normpath(posixpath.join(posixpath.dirname(source), unquote(target)))
+        if resolved in tracked or any(t.startswith(resolved + "/") for t in tracked):
+            continue
+        problems.append(f"{source}: link ({raw.strip()}) resolves to {resolved}, "
+                        "which is not a tracked file")
+    return problems
+
+
+def check_links() -> list[str]:
+    tracked = _tracked_files()
+    problems: list[str] = []
+    for rel in sorted(t for t in tracked if t.endswith(".md")):
+        path = REPO / rel
+        if path.is_file():
+            problems.extend(_link_problems(rel, path.read_text(encoding="utf-8"), tracked))
+    return problems
+
+
 def main() -> int:
     problems = (check_notes() + check_models() + check_starters() + check_field_notes()
-                + check_workflow_titles() + check_telemetry() + check_checks_copy())
+                + check_workflow_titles() + check_telemetry() + check_checks_copy()
+                + check_links())
     for problem in problems:
         print(f"docs_check: {problem}")
     if problems:
@@ -313,8 +372,9 @@ def main() -> int:
           f"license row, the starter-type counts agree with the templates "
           f"({total} types, pixel in {with_pixel}), the field-notes routes, index, "
           f"and folder agree, the WORKFLOWS.md title table matches the catalog's "
-          f"declared inputs, the TELEMETRY.md event list matches the code, and "
-          f"the shipped checks.yaml matches the minigame fixture's copy")
+          f"declared inputs, the TELEMETRY.md event list matches the code, "
+          f"the shipped checks.yaml matches the minigame fixture's copy, and "
+          f"every relative Markdown link resolves to a tracked file")
     return 0
 
 

@@ -955,4 +955,23 @@
     "reason": "the CONFIG.md example is re-based to the host defaults without the invented vram_gb = 16 (issues #1776, #1849)",
     "issue": "#1849"
   }
+  ,
+  {
+      "baseline": "design/file-cap-baseline.json",
+      "path": "tools/docs_check.py",
+      "from": 15793,
+      "to": 18454,
+      "reason": "docs_check learns to resolve every relative Markdown link against the tracked file set, so a broken cross-reference fails the docs check instead of shipping (issue #1865)",
+      "issue": "#1865"
+  }
+  ,
+  {
+      "baseline": "design/docs-baseline.json",
+      "path": "design/dialogue-choices.md",
+      "from": 31695,
+      "to": 31700,
+      "reason": "the export-contract link now points at ../docs/EXPORT.md (issue #1865)",
+      "issue": "#1865"
+  }
+
 ]
