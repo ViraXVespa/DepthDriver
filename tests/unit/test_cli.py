@@ -164,6 +164,66 @@ class Cli(unittest.TestCase):
             self.assertEqual(code, 0, out)
             self.assertEqual(load_game(game).type_ids(), ["enemy", "item"])
 
+    def test_init_a_single_type_still_passes_check(self):
+        # Issue #1776: a subset init trims the starter relations and
+        # streams to the picked types, so the smaller game starts green
+        # instead of failing its first check on types it never chose.
+        for type_id in ("item", "character", "biome", "lore", "story-scene"):
+            with self.subTest(type=type_id), tempfile.TemporaryDirectory() as tmp:
+                game = Path(tmp) / "g"
+                code, out = run("init", str(game), "--name", "T", "--types", type_id, "--no-host")
+                self.assertEqual(code, 0, out)
+                code, out = run("check", "--game", str(game))
+                self.assertEqual(code, 0, out)
+
+    def test_init_subset_trims_relations_and_streams(self):
+        # Issue #1776: kept relations name only picked types (trimmed,
+        # not dropped, when both sides survive), and streams keep only
+        # the picked types' homes.
+        with tempfile.TemporaryDirectory() as tmp:
+            game = Path(tmp) / "g"
+            code, out = run("init", str(game), "--types", "character", "npc", "--no-host")
+            self.assertEqual(code, 0, out)
+            relations = (game / "depthdriver" / "relations.yaml").read_text(encoding="utf-8")
+            self.assertIn("- id: counterpart", relations)
+            self.assertIn("from: [character, npc]", relations)
+            self.assertNotIn("lore", relations)
+            streams = (game / "depthdriver" / "streams.yaml").read_text(encoding="utf-8")
+            self.assertIn("character: [facets.lore]", streams)
+            self.assertNotIn("boss:", streams)
+
+    def test_init_writes_no_vram_default(self):
+        # Issue #1849: a new host file carries no assumed vram_gb; the
+        # figure is `dd setup`'s to write from its GPU poll.
+        with tempfile.TemporaryDirectory() as tmp:
+            host = Path(tmp) / "host.toml"
+            with mock.patch.dict("os.environ", {"DD_HOST_FILE": str(host)}):
+                code, out = run("init", str(Path(tmp) / "g"), "--name", "T")
+            self.assertEqual(code, 0, out)
+            self.assertNotIn("vram_gb", host.read_text(encoding="utf-8"))
+
+    def test_doctor_without_a_gpu_names_the_profile_not_this_pc(self):
+        # Issue #1849: with no card detected, fit lines are worded
+        # against the profile, not promised to "this PC".
+        env = {"DD_HOST_FILE": "/nonexistent/none.toml", "DD_COMFY_URL": "http://127.0.0.1:9"}
+        with mock.patch.dict("os.environ", env), mock.patch("shutil.which", return_value=None):
+            code, out = run("doctor", "--game", str(MINIGAME))
+        self.assertIn("the 16gb profile", out)
+        self.assertNotIn("Fits this PC", out)
+
+    def test_doctor_flags_a_profile_bigger_than_the_detected_card(self):
+        # Issue #1849: when nvidia-smi answers, its figure is compared:
+        # a 16 GB profile on an 8 GB card is a thing to fix, and the fit
+        # lines stop promising the card what it does not have.
+        env = {"DD_HOST_FILE": "/nonexistent/none.toml", "DD_COMFY_URL": "http://127.0.0.1:9"}
+        fake = mock.Mock(stdout="Fake Card, 8192 MiB")
+        with mock.patch.dict("os.environ", env), \
+                mock.patch("shutil.which", return_value="/fake/nvidia-smi"), \
+                mock.patch("subprocess.run", return_value=fake):
+            code, out = run("doctor", "--game", str(MINIGAME))
+        self.assertIn("profile 16gb is sized for 16 GB, but the detected card has 8 GB", out)
+        self.assertNotEqual(code, 0)
+
     def test_init_includes_the_settled_types(self):
         # The game's settled 15 types ship in the starter set (issue #247):
         # a fresh init carries every one of them, and --types can pick
