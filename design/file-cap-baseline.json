@@ -369,7 +369,7 @@
   },
   {
     "path": "depthdriver/smoke/coverage.py",
-    "bytes": 39688
+    "bytes": 42065
   },
   {
     "path": "depthdriver/smoke/fixtures.py",
