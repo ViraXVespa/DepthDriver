@@ -11774,6 +11774,28 @@ class ReviewTests(TempDirCase):
         text = review_mod.assemble_prompt(case, entry, [], result_count=1)
         self.assertIn(review_mod.NO_PROMPT, text)
 
+    def test_template_charges_a_mesh_review_with_the_part_inventory(self):
+        # Issue #2008: the three questions never asked the reviewer to
+        # count parts — completeness rode on prose, and a headless
+        # body passed 4/4. A mesh-judged case's prompt carries the
+        # inventory charge after its scenario (the second question's
+        # standard, as an instruction to enumerate); no other
+        # judge's prompt does. The scenario the charge rides with
+        # states the panels' shared framing (#2009), the positive
+        # test for a missing part (#2011) and the six views (#2012).
+        case = self.cases["workflow:hunyuan-2.0-mv"]
+        entry = self._record(case.id)
+        text = review_mod.assemble_prompt(case, entry, [], result_count=6)
+        self.assertIn(review_mod.MESH_INVENTORY_CHARGE, text)
+        self.assertIn("count the body's parts against the reference figure", text)
+        self.assertIn("heads, ears, arms, hands, legs and feet", text)
+        self.assertIn("at the same scale", text)
+        self.assertIn("it is missing, and a missing part is a defect", text)
+        self.assertIn("front, left, right, back and above", text)
+        still = self.cases["workflow:qwen-int8"]
+        other = review_mod.assemble_prompt(still, self._record(still.id), [], result_count=1)
+        self.assertNotIn(review_mod.MESH_INVENTORY_CHARGE, other)
+
     # -- the reply parsing
     def test_parse_clean_numbered(self):
         answers, explanation = review_mod.parse_reply(self.ALL_YES)
@@ -13530,6 +13552,7 @@ class MediaTests(TempDirCase):
         self.assertEqual([c for _p, c in views],
                          ["the mesh from the front three-quarter",
                           "the mesh from the front", "the mesh from the left",
+                          "the mesh from the right",
                           "the mesh from the back", "the mesh from above"])
         arrays = []
         for path, _c in views:
@@ -13539,6 +13562,48 @@ class MediaTests(TempDirCase):
             self.assertGreater(arrays[-1].std(), 1.0)  # a body, not a blank field
         # the asymmetric body reads differently from the front and the side
         self.assertGreater(float(np.abs(arrays[1] - arrays[2]).mean()), 1.0)
+        # and from its two sides (issue #2012): the block sits on the
+        # body's right, so the right profile — the view the set used
+        # not to draw — is not the left profile's evidence
+        self.assertGreater(float(np.abs(arrays[2] - arrays[3]).mean()), 1.0)
+
+    def test_clay_views_share_one_frame(self):
+        # Issue #2009: framed per view, each drawing was centred and
+        # scaled on its own span, so the top view of a tall body
+        # filled its frame just as the front view did and no size in
+        # one panel could be checked against another. In the shared
+        # frame the set is one comparable drawing: this box is twice
+        # as tall as it is deep, so its top view is drawn half as
+        # deep as its front view is tall — where per-view framing
+        # drew the two at the same height.
+        import numpy as np
+
+        from depthdriver.mesh import glb
+
+        def box(cx, cy, cz, sx, sy, sz):
+            x0, x1 = cx - sx / 2, cx + sx / 2
+            y0, y1 = cy - sy / 2, cy + sy / 2
+            z0, z1 = cz - sz / 2, cz + sz / 2
+            v = [(x0, y0, z0), (x1, y0, z0), (x1, y1, z0), (x0, y1, z0),
+                 (x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1)]
+            f = [(0, 1, 2), (0, 2, 3), (4, 6, 5), (4, 7, 6), (0, 4, 1), (1, 4, 5),
+                 (1, 5, 2), (2, 5, 6), (2, 6, 3), (3, 6, 7), (3, 7, 0), (0, 7, 4)]
+            return v, f
+
+        v, f = box(0, 1.0, 0, 1.0, 2.0, 1.0)
+        path = glb.write_glb(self.base / "box.glb",
+                             np.array(v, dtype=np.float64), np.array(f, dtype=np.int64))
+        views = {c: p for p, c in media_mod.mesh_views(path, self.base / "views")}
+
+        def body_height(panel: Path) -> int:
+            with Image.open(panel) as im:
+                arr = np.asarray(im.convert("L"), dtype=float)
+            rows = np.where((arr < 200).any(axis=1))[0]
+            return int(rows.max() - rows.min() + 1)
+
+        front = body_height(views["the mesh from the front"])
+        above = body_height(views["the mesh from above"])
+        self.assertAlmostEqual(above / front, 0.5, delta=0.08)
 
     def test_clay_views_of_an_unloadable_mesh_are_none(self):
         bad = self.base / "bad.glb"
