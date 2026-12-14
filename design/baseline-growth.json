@@ -919,7 +919,7 @@
     "baseline": "design/file-cap-baseline.json",
     "path": "depthdriver/cli/main.py",
     "from": 53262,
-    "to": 57959,
+    "to": 57943,
     "reason": "dd init trims the starter relations/streams to a --types subset so the scaffolded game passes dd check, and dd doctor detects the machine's GPU and judges fit against the card actually present (issues #1776, #1849)",
     "issue": "#1849"
   },
