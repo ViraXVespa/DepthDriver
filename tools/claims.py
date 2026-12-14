@@ -231,6 +231,7 @@ class Claims:
             f"@{user} is on it. Claimed {nice(self.now)}.\n\n"
             f"**Right now:** open a **draft pull request** with `Closes #{number}` in its description (from your branch or fork), and keep pushing your work in progress to it. "
             f"That PR is the handoff point if you have to stop.\n\n"
+            f"- **Before the draft PR:** run the pre-PR landing gate — `python tools/pre_pr_gate.py` — and let it pass on the branch (protocol/worker-discipline.md). A `/checkin` comment here keeps the claim alive while you work.\n"
             f"- **Check in at least every {self.cfg['warn_minutes']} minutes.** A push to the PR, a comment from you here or on the PR, or a `/checkin` comment all count.\n"
             f"- With no activity you get a reminder at {self.cfg['warn_minutes']} minutes, and the claim is released at {span(self.cfg['release_minutes'])} "
             f"(about **{nice(until)}**; GitHub's scheduler can run a little late). The next person then continues from your draft PR.\n"
