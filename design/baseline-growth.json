@@ -1018,4 +1018,13 @@
       "reason": "the install block rewritten to create + activate + python -m pip on both platforms, so the Windows legs stop tripping readers (issue #1851)",
       "issue": "#1851"
   }
+  ,
+  {
+      "baseline": "design/file-cap-baseline.json",
+      "path": "tools/pre_pr_gate.py",
+      "from": null,
+      "to": 14734,
+      "reason": "the landing gate's seam swap (issue #2013): the status landing-check consumption — the one invocation, the declaration handling for a non-default base, and the verdict mapping back into the gate's Results — carries the module over the file cap for the first time (it landed inside the cap at 9,991 bytes in PR #2007, unbaselined)",
+      "issue": "#2013"
+  }
 ]

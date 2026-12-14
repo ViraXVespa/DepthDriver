@@ -17,6 +17,14 @@ Checks not run are named at the end, with reasons. Verdicts: PASS /
 MISS (ran, failed) / NOT RUN (could not run here); exit 0 only when
 all pass, 1 on a MISS, 2 on a NOT RUN. The header names the
 GameRight install judging (#586).
+
+The GameRight-grammar checks (prove, changelog) are consumed
+through `gameright status landing-check` over the tree's own
+declaration, design/landing.yaml (issue #2013). The rest of the
+set — the claim, demo freshness, the scoped guards — a static
+declaration cannot name (each is computed from the branch, the
+interpreter, or the change's own files), so the gate runs those
+as direct steps and names them as such where they run.
 """
 from __future__ import annotations
 
@@ -41,6 +49,12 @@ import roadmap_check  # noqa: E402
 PASS, MISS, NOT_RUN = "PASS", "MISS", "NOT RUN"
 APP_BUNDLE_STEP = "studio app bundle is current"
 TIMEOUT = 900
+DECLARATION = REPO / "design" / "landing.yaml"
+DECLARED = ("prove", "changelog")  # the gate's checks the declaration covers
+LANDING_TIMEOUT = 2 * TIMEOUT + 120  # both entries' budgets, plus slack
+_ENTRY_OK = re.compile(r"^ok (\S+) — .* in ([\d.]+)s \(")
+_ENTRY_MISS = re.compile(r"^MISS (\S+) — .* in ([\d.]+)s \(")
+_ENTRY_UNRUNNABLE = re.compile(r"^UNRUNNABLE (\S+) — (.*); this entry did not run")
 INCAPABLE = re.compile(r"no such command|unknown command|invalid choice", re.I)
 DEMO_CMD = [sys.executable, "-c",
             "import sys; sys.path.insert(0, 'tools'); import release_check; "
@@ -107,6 +121,11 @@ def _run(cmd, env=None, timeout=TIMEOUT):
         return None, "", time.monotonic() - started
 
 
+def _incapable(gr_version: str | None) -> str:
+    return (f"GameRight ({gr_version or 'unversioned'}) cannot run "
+            "this check — install a current one (docs/GAMERIGHT.md)")
+
+
 def timed(name, cmd, env=None, fix=None, gr_version=None) -> Result:
     """Run one check; with gr_version, an unanswering install is NOT RUN."""
     rc, out, secs = _run(cmd, env)
@@ -115,25 +134,118 @@ def timed(name, cmd, env=None, fix=None, gr_version=None) -> Result:
     if rc == 0:
         return Result(name, PASS, secs)
     if gr_version is not None and INCAPABLE.search(out):
-        return Result(name, NOT_RUN, secs,
-                      [f"GameRight ({gr_version or 'unversioned'}) cannot run "
-                       "this check — install a current one (docs/GAMERIGHT.md)"])
+        return Result(name, NOT_RUN, secs, [_incapable(gr_version)])
     tail = [ln for ln in out.strip().splitlines() if ln.strip()][-6:]
     return Result(name, MISS, secs, tail, fix)
 
 
-def gameright_argv(check: str, gr: str, base_ref: str, diff: Path) -> list[str]:
-    """The seam to GameRight: every GameRight command the gate runs
-    is built here, on the install's grammar (today prove +
-    changelog). When `status landing-check` reaches a release,
-    this function alone swaps to it. Nothing pins a version — `gr`
-    is whatever the finder resolves at run time; an install that
-    cannot answer is NOT RUN (timed()'s capability probe)."""
-    if check == "prove":
-        return [gr, "prove", "prove", "--root", ".", "--range",
-                f"{base_ref}...HEAD"]
-    return [gr, "doc", "changelog", "check", "--root", ".", "--diff",
-            str(diff), "--base-ref", base_ref]
+def landing_argv(gr: str, config: Path) -> list[str]:
+    """The seam to GameRight, after the swap (issue #2013): the one
+    GameRight invocation the gate makes — `status landing-check`
+    over the tree's own declaration. The per-check grammar mapping
+    this seam used to build (prove + changelog argv) now lives in
+    design/landing.yaml as declared data. Nothing pins a version —
+    `gr` is whatever the finder resolves at run time; an install
+    that cannot answer is NOT RUN (check_declared's probe)."""
+    return [gr, "status", "landing-check", "--root", ".",
+            "--config", str(config)]
+
+
+def declaration_for(base_ref: str, tmp_path: Path) -> Path:
+    """The declaration landing-check runs: the committed file when
+    the base is the default origin/main; a copy with the base
+    substituted when --base names another, so the declared ranges
+    measure the same change set the gate's other checks measure."""
+    if base_ref == "origin/main":
+        return DECLARATION
+    text = DECLARATION.read_text(encoding="utf-8")
+    tmp = tmp_path / "landing.yaml"
+    tmp.write_text(text.replace("origin/main", base_ref), encoding="utf-8")
+    return tmp
+
+
+def parse_landing(out: str) -> dict[str, Result]:
+    """landing-check's rendered verdict -> the gate's Results, one
+    per entry it reported. A MISS carries the entry's fix (the
+    declaration's fix:, printed verbatim by landing-check) and its
+    bounded output tail; an UNRUNNABLE entry is the gate's NOT RUN.
+    An entry landing-check did not report is absent here — the
+    caller names it NOT RUN, never a pass."""
+    results: dict[str, Result] = {}
+    lines = out.splitlines()
+    i = 0
+    while i < len(lines):
+        line = lines[i]
+        m = _ENTRY_OK.match(line)
+        if m:
+            results[m.group(1)] = Result(m.group(1), PASS, float(m.group(2)))
+            i += 1
+            continue
+        m = _ENTRY_MISS.match(line)
+        if m:
+            name, secs = m.group(1), float(m.group(2))
+            fix: str | None = None
+            detail: list[str] = []
+            i += 1
+            while i < len(lines):
+                inner = lines[i]
+                if inner.startswith("Fix: "):
+                    fix = inner[len("Fix: "):]
+                    i += 1
+                elif inner.startswith("output"):
+                    i += 1
+                    while i < len(lines) and lines[i].startswith("  "):
+                        detail.append(lines[i][2:])
+                        i += 1
+                    break
+                else:
+                    break
+            results[name] = Result(name, MISS, secs, detail, fix)
+            continue
+        m = _ENTRY_UNRUNNABLE.match(line)
+        if m:
+            results[m.group(1)] = Result(m.group(1), NOT_RUN, 0.0,
+                                         [m.group(2).strip()])
+            i += 1
+            continue
+        i += 1
+    return results
+
+
+def check_declared(gr: str | None, gr_version: str | None, base_ref: str,
+                   tmp_path: Path) -> dict[str, Result]:
+    """The declaration-covered checks (DECLARED), run once through
+    `status landing-check`. Every covered check comes back with a
+    verdict: no install, an install that cannot answer the command,
+    an invocation that times out, a declaration landing-check
+    refuses, or an entry it never reports is a named NOT RUN for
+    each affected check — never a pass, never a version verdict.
+    The invocation's PATH leads with the found install's directory,
+    so the declaration's bare `gameright` resolves to that install."""
+    if gr is None:
+        return {name: Result(name, NOT_RUN, 0.0,
+                             ["no GameRight install found"])
+                for name in DECLARED}
+    config = declaration_for(base_ref, tmp_path)
+    env = {"PATH": str(Path(gr).parent) + os.pathsep
+           + os.environ.get("PATH", "")}
+    rc, out, secs = _run(landing_argv(gr, config), env,
+                         timeout=LANDING_TIMEOUT)
+    if rc is None:
+        return {name: Result(name, NOT_RUN, 0.0,
+                             [f"status landing-check timed out after "
+                              f"{LANDING_TIMEOUT}s"])
+                for name in DECLARED}
+    if INCAPABLE.search(out):
+        return {name: Result(name, NOT_RUN, 0.0, [_incapable(gr_version)])
+                for name in DECLARED}
+    parsed = parse_landing(out)
+    tail = [ln for ln in out.strip().splitlines() if ln.strip()][-6:]
+    return {name: parsed[name] if name in parsed else Result(
+                name, NOT_RUN, 0.0,
+                ["status landing-check reported no verdict for this "
+                 "check — its own words follow", *tail])
+            for name in DECLARED}
 
 
 def check_claim(issue: int | None) -> Result:
@@ -190,21 +302,20 @@ def main(argv: list[str] | None = None) -> int:
         results.append(r)
         report(r)
 
+    # A direct step: the claim names this branch's own issue, which
+    # no static declaration can know.
     collect(check_claim(issue))
     with tempfile.TemporaryDirectory(prefix="dd-pre-pr-gate-") as tmp:
         tmp_path = Path(tmp)
-
-        def gr_check(name, fix, diff=None):
-            if gr:
-                collect(timed(name, gameright_argv(name, gr, base_ref, diff),
-                              fix=fix, gr_version=version))
-            else:
-                collect(Result(name, NOT_RUN, 0.0, ["no GameRight install found"]))
-
-        gr_check("prove",
-                 "re-save grown baselines at size and record each in "
-                 "design/baseline-growth.json")
+        declared = check_declared(gr, version, base_ref, tmp_path)
+        collect(declared["prove"])
+        # A direct step: demo freshness is a probe on this gate's
+        # own interpreter (release_check.stale_demo), not a declared
+        # entry point a static argv can name.
         collect(timed("demo freshness", DEMO_CMD))  # stale_demo names its own fix
+        # Direct steps: the scoped guards are computed from this
+        # change's own files, with chain semantics a declaration
+        # has no form for.
         steps = check_pr.guard_steps(files, tmp_path, scoped=True)
         dropped = any(s[0] == APP_BUNDLE_STEP for s in steps)
         chain_failed = False
@@ -219,12 +330,7 @@ def main(argv: list[str] | None = None) -> int:
             collect(r)
             if name in check_pr.FRESH_INIT_CHAIN and r.verdict == MISS:
                 chain_failed = True
-        diff = tmp_path / "change.diff"
-        diff.write_text(git("diff", "--name-status", f"{base_ref}...HEAD"),
-                        encoding="utf-8")
-        gr_check("changelog",
-                 "add one entry under changelog/unreleased/, named as the check "
-                 "directs (changelog/README.md)", diff)
+        collect(declared["changelog"])
     for name, why in EXCLUDED:
         if name != APP_BUNDLE_STEP or dropped:
             print(f"EXCLUDED {name}: {why}")
