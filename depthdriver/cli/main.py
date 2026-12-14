@@ -154,6 +154,73 @@ def _add_missing_starter_checks(dest: Path) -> list[str]:
     return [line]
 
 
+def _blocks_of(text: str, marker: str) -> tuple[list[str], list[list[str]]]:
+    """Split a template file into its head (everything before the first
+    entry) and its entry blocks, each starting at a line with `marker`.
+    Comment and blank lines travel with the block they follow, so a
+    dropped block never eats the file's head or another entry's text."""
+    head: list[str] = []
+    blocks: list[list[str]] = []
+    cur: list[str] | None = None
+    for line in text.split("\n"):
+        if line.startswith(marker):
+            cur = [line]
+            blocks.append(cur)
+        elif cur is None:
+            head.append(line)
+        else:
+            cur.append(line)
+    return head, blocks
+
+
+def _filter_relations(text: str, keep: set[str]) -> str:
+    """Trim the starter relations to the types an init picked (issue
+    #1776): each relation's from/to lists keep only the picked types,
+    and a relation left with an empty side is dropped whole. Done as
+    text surgery so the file's teaching comments survive."""
+    head, blocks = _blocks_of(text, "- id: ")
+    out = list(head)
+    for block in blocks:
+        new_block, sides = [], []
+        for line in block:
+            if line.startswith(("  from: [", "  to: [")):
+                inner = line[line.index("[") + 1:line.rindex("]")]
+                names = [n.strip() for n in inner.split(",") if n.strip() in keep]
+                sides.append(names)
+                new_block.append(line[:line.index("[") + 1] + ", ".join(names) + "]")
+            else:
+                new_block.append(line)
+        if len(sides) == 2 and all(sides):
+            out.extend(new_block)
+    return "\n".join(out)
+
+
+def _filter_streams(text: str, keep: set[str]) -> str:
+    """Trim the starter streams to the types an init picked (issue
+    #1776): each stream's homes keep only the picked types (plus the
+    `all` homes, which name no type), and a stream left with no homes
+    is dropped whole. Text surgery, as in _filter_relations."""
+    import re
+
+    entry = re.compile(r"^      ([a-z0-9_-]+):")
+    head, blocks = _blocks_of(text, "  - id: ")
+    out = list(head)
+    for block in blocks:
+        new_block, had_entry, kept_entry = [], False, False
+        for line in block:
+            m = entry.match(line)
+            if m:
+                had_entry = True
+                if m.group(1) == "all" or m.group(1) in keep:
+                    kept_entry = True
+                    new_block.append(line)
+            else:
+                new_block.append(line)
+        if kept_entry or not had_entry:
+            out.extend(new_block)
+    return "\n".join(out)
+
+
 def cmd_init(args) -> int:
     dest = Path(args.path or ".").resolve()
     name = args.name or dest.name
@@ -180,6 +247,10 @@ def cmd_init(args) -> int:
             continue
         out.parent.mkdir(parents=True, exist_ok=True)
         text = src.read_text(encoding="utf-8")
+        if args.types and rel.as_posix() == "depthdriver/relations.yaml":
+            text = _filter_relations(text, set(args.types))
+        if args.types and rel.as_posix() == "depthdriver/streams.yaml":
+            text = _filter_streams(text, set(args.types))
         if rel.as_posix() == CONFIG_NAME:
             # The name lands inside a TOML string, so the quoted
             # placeholder is what gets replaced: json.dumps is a valid
@@ -376,10 +447,19 @@ def _doctor_machine(host) -> dict | None:
     _line(bool(blender), f"Blender: {blender or 'not found (needed from M5: rigging and animation)'}")
     _doctor_rig(host, bool(blender))
     smi = shutil.which("nvidia-smi")
+    detected_gb = None
     if smi:
         try:
             out = subprocess.run([smi, "--query-gpu=name,memory.total", "--format=csv,noheader"], capture_output=True, text=True, timeout=5).stdout.strip()
             _line(True, f"GPU: {out}")
+            # The detected card is a fact the fit checks below compare
+            # against (issue #1849): doctor used to print memory.total
+            # and never read it, so the profile's word was the only one.
+            import re
+
+            m = re.search(r"([\d,]+)\s*MiB", out)
+            if m:
+                detected_gb = int(m.group(1).replace(",", "")) / 1024
         except (OSError, subprocess.SubprocessError):
             _line(False, "GPU: nvidia-smi did not answer")
     else:
@@ -389,13 +469,13 @@ def _doctor_machine(host) -> dict | None:
         free = s.connect_ex(("127.0.0.1", port)) != 0
     _line(free, f"studio port {port} " + ("is free" if free else "is in use (a studio may already be running)"))
     _line(None, "studio PIN " + ("is set" if host["studio"].get("pin") else "is off (anyone on this network can open the studio)"))
-    prof = _doctor_profile(host)
+    prof = _doctor_profile(host, detected_gb)
     me = who(host)
     if me:
         _line(True, f"marks and notes will be signed as {me}")
     else:
         _line(None, "your name is not set in the host file ([me] name). Marks and notes will have no name until you add one.")
-    return prof
+    return prof, detected_gb
 
 
 def doctor_machine() -> int:
@@ -405,7 +485,7 @@ def doctor_machine() -> int:
     _FIX[0] = 0
     host = load_host()
     print(f"{NAME} {__version__} on Python {sys.version.split()[0]}")
-    prof = _doctor_machine(host)
+    prof, _detected = _doctor_machine(host)
     _doctor_nodes(host, None, prof)
     print("OK" if not _FIX[0] else f"{_FIX[0]} thing(s) to fix")
     return 1 if _FIX[0] else 0
@@ -416,7 +496,7 @@ def cmd_doctor(args) -> int:
     _FIX[0] = 0
     host = load_host()
     print(f"{NAME} {__version__} on Python {sys.version.split()[0]}")
-    prof = _doctor_machine(host)
+    prof, detected_gb = _doctor_machine(host)
     print("This game")
     try:
         root, how = find_game(args.game)
@@ -432,7 +512,7 @@ def cmd_doctor(args) -> int:
     from depthdriver.ops import plugins as ops_plugins
     if ops_plugins.game_folder_key(game):
         _line(None, ops_plugins.GAME_FOLDER_NOTE)
-    _doctor_picks(game, prof)
+    _doctor_picks(game, prof, detected_gb)
     _doctor_nodes(host, game, prof)
     missing = [w["label"] for w in catalog.workflows() if catalog.workflow_file_state(w) == "missing"]
     _line(None, f"{len(missing)} of {len(catalog.workflows())} saved workflows are not in {NAME} yet (they arrive with later milestones)")
@@ -474,7 +554,7 @@ def _doctor_optional() -> None:
     _line(None, "Tesseract (optional: dd img ocr): " + ("found" if have_tesseract() else "not found (install tesseract, or set DD_TESSERACT)"))
 
 
-def _doctor_profile(host: dict) -> dict | None:
+def _doctor_profile(host: dict, detected_gb: float | None = None) -> dict | None:
     """The hardware profile line: which profile the host file picks and whether it ships."""
     pid = profiles.active_id(host)
     prof = profiles.active(host)
@@ -488,26 +568,45 @@ def _doctor_profile(host: dict) -> dict | None:
     card = (host.get("gpu") or {}).get("vram_gb")
     if isinstance(card, int) and card < int(prof["vram_gb"]):
         _line(False, f"[gpu] vram_gb = {card} is smaller than profile {pid} ({prof['vram_gb']} GB). Pick a smaller profile.")
+    # The detected card outranks both written figures (issue #1849): a
+    # profile or a host-file number bigger than the card in the machine
+    # is a fix, named here, instead of fit lines that promise this PC
+    # what it does not have.
+    if detected_gb is not None:
+        shown = f"{detected_gb:g}"
+        if int(prof["vram_gb"]) > detected_gb:
+            _line(False, f"profile {pid} is sized for {prof['vram_gb']} GB, but the detected card has {shown} GB. Pick a smaller profile, or the first big run will run out of memory.")
+        if isinstance(card, int) and card > detected_gb:
+            _line(False, f"[gpu] vram_gb = {card} is bigger than the detected card ({shown} GB). `dd setup` writes the polled figure.")
     return prof
 
 
-def _doctor_picks(game, prof: dict | None) -> None:
+def _doctor_picks(game, prof: dict | None, detected_gb: float | None = None) -> None:
     """Which workflow each kind uses here (game pick over profile over catalog), and whether it fits."""
     if prof is None:
         return
     hint = (game.config.get("gpu") or {}).get("profile")
     if hint and hint != prof["id"]:
         _line(None, f"the game's [gpu] profile is {hint!r} (the size its [models] picks were tuned on); this machine uses {prof['id']!r}")
+    # The fit is judged against the card when one was detected (issue
+    # #1849): the smaller of the profile and the card is the truth the
+    # first run meets. The words stay the shared FIT_WORDS either way —
+    # the studio picker speaks them too, and the doctor's machine
+    # section above names the detected card on its own line.
+    fit_prof = prof
+    if detected_gb is not None and int(detected_gb) < int(prof["vram_gb"]):
+        fit_prof = {**prof, "vram_gb": int(detected_gb)}
     kinds = sorted({w["kind"] for w in catalog.workflows()}, key=profiles.KINDS.index)
     for kind in kinds:
         wid, by = profiles.pick(kind, game.models, prof)
         w = catalog.workflow(wid) if wid else None
         if w is None:
             continue
-        f = profiles.fit(prof, w)
+        f = profiles.fit(fit_prof, w)
         ok = True if f["state"] in ("fits", "tight") else None
         peak = f", {f['peak_mib']:,} MiB {f['source']}" if f["peak_mib"] else ""
-        _line(ok, f"{kind}: {w['id']} ({by} pick): {profiles.FIT_WORDS[f['state']]}{peak}")
+        words = profiles.FIT_WORDS[f["state"]]
+        _line(ok, f"{kind}: {w['id']} ({by} pick): {words}{peak}")
 
 
 def _doctor_nodes(host: dict, game, prof: dict | None) -> None:
