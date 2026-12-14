@@ -590,8 +590,9 @@ def _doctor_picks(game, prof: dict | None, detected_gb: float | None = None) -> 
         _line(None, f"the game's [gpu] profile is {hint!r} (the size its [models] picks were tuned on); this machine uses {prof['id']!r}")
     # The fit is judged against the card when one was detected (issue
     # #1849): the smaller of the profile and the card is the truth the
-    # first run meets. With no card detected, the words name the profile
-    # instead of promising "this PC".
+    # first run meets. The words stay the shared FIT_WORDS either way —
+    # the studio picker speaks them too, and the doctor's machine
+    # section above names the detected card on its own line.
     fit_prof = prof
     if detected_gb is not None and int(detected_gb) < int(prof["vram_gb"]):
         fit_prof = {**prof, "vram_gb": int(detected_gb)}
@@ -605,8 +606,6 @@ def _doctor_picks(game, prof: dict | None, detected_gb: float | None = None) -> 
         ok = True if f["state"] in ("fits", "tight") else None
         peak = f", {f['peak_mib']:,} MiB {f['source']}" if f["peak_mib"] else ""
         words = profiles.FIT_WORDS[f["state"]]
-        if detected_gb is None:
-            words = words.replace("this PC", f"the {prof['id']} profile")
         _line(ok, f"{kind}: {w['id']} ({by} pick): {words}{peak}")
 
 

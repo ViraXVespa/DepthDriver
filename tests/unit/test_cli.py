@@ -202,14 +202,16 @@ class Cli(unittest.TestCase):
             self.assertEqual(code, 0, out)
             self.assertNotIn("vram_gb", host.read_text(encoding="utf-8"))
 
-    def test_doctor_without_a_gpu_names_the_profile_not_this_pc(self):
-        # Issue #1849: with no card detected, fit lines are worded
-        # against the profile, not promised to "this PC".
+    def test_doctor_without_a_gpu_keeps_the_shared_fit_words(self):
+        # Issue #1849: with no card detected the profile is the
+        # machine's declared stand-in, and the fit lines keep the
+        # shared FIT_WORDS the studio picker also speaks — the
+        # detected-card judgement only bites when a card was detected.
         env = {"DD_HOST_FILE": "/nonexistent/none.toml", "DD_COMFY_URL": "http://127.0.0.1:9"}
         with mock.patch.dict("os.environ", env), mock.patch("shutil.which", return_value=None):
             code, out = run("doctor", "--game", str(MINIGAME))
-        self.assertIn("the 16gb profile", out)
-        self.assertNotIn("Fits this PC", out)
+        self.assertIn("this PC", out)
+        self.assertNotIn("the 16gb profile", out)
 
     def test_doctor_flags_a_profile_bigger_than_the_detected_card(self):
         # Issue #1849: when nvidia-smi answers, its figure is compared:
