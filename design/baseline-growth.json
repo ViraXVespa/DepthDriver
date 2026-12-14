@@ -843,5 +843,13 @@
       "to": 85086,
       "reason": "the #1988 video verdict path for action cases: the shared _video_verdict the workflow bench's inline construction became, and _action_verdict's video branch reading a film an action keeps (re-measured on the merged tree: this step stands on #1987's 82593 -> 83980, and the two changes' growth is exactly additive)",
       "issue": "#1988"
+  },
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "docs/SMOKE.md",
+    "from": 53383,
+    "to": 53412,
+    "reason": "the skip paragraph now records the suite standing with no declared skip — preview-run's case runs on every sweep since the un-skip — where it named the case and its deferral before (issue #1804)",
+    "issue": "#1804"
   }
 ]
