@@ -737,4 +737,13 @@
       "reason": "the runner's workflow-case dispatch gains the frames branch beside the anim branch: a frames case is judged by judge_frames against its guide (issue #1767's held line, landed once its gate cleared)",
       "issue": "#1767"
   }
+  ,
+  {
+      "baseline": "design/file-cap-baseline.json",
+      "path": "depthdriver/smoke/coverage.py",
+      "from": 39688,
+      "to": 42065,
+      "reason": "the coverage read gains person_flag beside person_fail: the person's unresolved flag standing on a case, the fact the review queue's new Flagged pool parks on (issue #1691)",
+      "issue": "#1691"
+  }
 ]
