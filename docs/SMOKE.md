@@ -207,6 +207,22 @@ in on its own while the machine would otherwise sit idle.
   failure at full speed. The set-aside lifts on its own when the case's
   fingerprint changes (a fix changes its inputs, so it reads `stale`)
   or when the watch restarts.
+- **No spinning on a block either.** A `blocked` verdict records
+  nothing, so a case whose block is permanent would otherwise be
+  retried at the head of the queue forever, starving every case
+  behind it (issue #1979: the OCR case, blocked on a missing
+  Tesseract, was attempted 309 times in a day while 95 cases waited).
+  A setup block — the runner's reason names the missing pack, model
+  or local extra — is set aside on its first verdict; a queue that
+  stays busy sets its case aside after three consecutive blocks.
+  The server going away is neither: nothing is counted and nothing
+  is set aside, so every case is still owed when the server comes
+  back. Blocked set-asides lift the same way fail set-asides do —
+  fingerprint change or restart — and the Smoke page counts the
+  setup-blocked ones in its headline counts, so the next stall of
+  that species announces itself instead of presenting as frozen
+  counts. Fixing the setup (installing the extra, setting the env
+  var the reason names) and restarting the watch returns the case.
 
 To run it in the background, start it detached with its output going to a
 log file — on Windows, a scheduled task running
