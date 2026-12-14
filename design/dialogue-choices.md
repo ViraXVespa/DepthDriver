@@ -455,7 +455,7 @@ machinery.
 ## Delivery
 
 Decision content reaches the game through the export contract
-([docs/EXPORT.md](../EXPORT.md)) under its compatible-change rules,
+([docs/EXPORT.md](../docs/EXPORT.md)) under its compatible-change rules,
 and this design asks the contract for **no version bump**:
 
 - **Decisions ride the subject documents as section data.** The

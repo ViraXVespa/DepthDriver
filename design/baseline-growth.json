@@ -930,6 +930,48 @@
       "to": 42632,
       "reason": "the smoke derivation's freshness clock (issue #1978): the loaded stamp's probe, the derivation's three routes (in-process while the checkout stands where the process loaded, fresh from the moved checkout, the lag named when the fresh read fails), and the payload's derivation stamp and code_lag — the page's figures are computed with the checkout's current code, named as such (re-measured on the merged tree: this step stands on the #1981 step's 33684 -> 35527)",
       "issue": "#1978"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/cli/main.py",
+    "from": 53262,
+    "to": 57943,
+    "reason": "dd init trims the starter relations/streams to a --types subset so the scaffolded game passes dd check, and dd doctor detects the machine's GPU and judges fit against the card actually present (issues #1776, #1849)",
+    "issue": "#1849"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/config/host.py",
+    "from": 12180,
+    "to": 12431,
+    "reason": "the host gpu defaults drop the invented vram_gb = 16 (issues #1776, #1849)",
+    "issue": "#1849"
+  },
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "docs/CONFIG.md",
+    "from": 16811,
+    "to": 16885,
+    "reason": "the CONFIG.md example is re-based to the host defaults without the invented vram_gb = 16 (issues #1776, #1849)",
+    "issue": "#1849"
+  }
+  ,
+  {
+      "baseline": "design/file-cap-baseline.json",
+      "path": "tools/docs_check.py",
+      "from": 15793,
+      "to": 18454,
+      "reason": "docs_check learns to resolve every relative Markdown link against the tracked file set, so a broken cross-reference fails the docs check instead of shipping (issue #1865)",
+      "issue": "#1865"
+  }
+  ,
+  {
+      "baseline": "design/docs-baseline.json",
+      "path": "design/dialogue-choices.md",
+      "from": 31695,
+      "to": 31700,
+      "reason": "the export-contract link now points at ../docs/EXPORT.md (issue #1865)",
+      "issue": "#1865"
   }
   ,
   {

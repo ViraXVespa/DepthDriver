@@ -22,7 +22,11 @@ DEFAULTS: dict = {
     "whisper": {"command": ""},
     "embedder": {"command": ""},
     "diarizer": {"command": ""},
-    "gpu": {"vram_gb": 16, "profile": "16gb"},
+    # No vram_gb default (issue #1849): a written 16 passed every fit
+    # check on any card, or none. `dd setup` fills it from its GPU poll;
+    # until then the doctor compares the profile with the card it can
+    # detect, and says so when it cannot detect one.
+    "gpu": {"profile": "16gb"},
     "studio": {"host": "0.0.0.0", "port": 8189, "pin": ""},
     "me": {"name": ""},
     "telemetry": {"enabled": False, "endpoint": "https://depthdriver-telemetry.viraxvespa.workers.dev"},
