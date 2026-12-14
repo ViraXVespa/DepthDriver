@@ -337,7 +337,7 @@
   },
   {
     "path": "depthdriver/smoke/artifacts.py",
-    "bytes": 12669
+    "bytes": 14063
   },
   {
     "path": "depthdriver/smoke/cases.py",
@@ -382,7 +382,7 @@
   },
   {
     "path": "depthdriver/smoke/review.py",
-    "bytes": 85376
+    "bytes": 87525
   },
   {
     "path": "depthdriver/smoke/runner.py",
@@ -438,7 +438,7 @@
   },
   {
     "path": "depthdriver/studio/smoke.py",
-    "bytes": 33110
+    "bytes": 33684
   },
   {
     "path": "depthdriver/studio/steps.py",

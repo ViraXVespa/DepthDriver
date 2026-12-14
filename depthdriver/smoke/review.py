@@ -600,6 +600,28 @@ _ANY_ANSWER = re.compile(r"\b(yes|no)\b", re.IGNORECASE)
 _FINAL_LABEL = re.compile(r"\bfinal\s+answers?\b", re.IGNORECASE)
 
 
+# The reply contract's own tail: the words the Final Answer line
+# carries after the third answer. A reply in the contract's shape
+# echoes the line whole, and the parse takes the explanation from
+# what follows the answers — so the tail landed at the head of the
+# recorded explanation, the review's own boilerplate standing where
+# the model's observations should lead (issue #1693: explanations
+# on current reviews open with "your three answers, in the order
+# the questions were asked."). It is the contract's words, never an
+# observation, so the record drops it from the explanation's head.
+_CONTRACT_TAIL = "your three answers, in the order the questions were asked"
+
+
+def _drop_contract_tail(explanation: str) -> str:
+    """An explanation with the reply contract's echoed tail removed
+    from its head, when that is how it opens. Only the head is
+    touched: the words anywhere else are the model's own."""
+    text = (explanation or "").strip()
+    if text.lower().startswith(_CONTRACT_TAIL):
+        text = text[len(_CONTRACT_TAIL):].lstrip("—–-:.) ").strip()
+    return text
+
+
 def _final_answer(text: str) -> tuple[list[bool] | None, int, int] | None:
     """The reply's own final-answer statement: (answers, start, end),
     where start/end span the statement in the text. A reasoning reply
@@ -1099,6 +1121,7 @@ def review_entry(case, entry: dict, *, ask, sheet_dir: Path,
     if problems:
         raise EnvelopeDefect(problems[0])
     reply = ask(picture, prompt)
+    sent_prompt = prompt
     answers, explanation = parse_reply(reply)
     asks = 1
     if answers is None and summary_verdict(reply) is not False:
@@ -1114,7 +1137,8 @@ def review_entry(case, entry: dict, *, ask, sheet_dir: Path,
         # unusable, asking again" is the precedent — and read the
         # second reply exactly as strictly as the first. A second
         # unreadable reply records unparseable, as a single one did.
-        reply = ask(picture, _retry_prompt(prompt))
+        sent_prompt = _retry_prompt(prompt)
+        reply = ask(picture, sent_prompt)
         answers, explanation = parse_reply(reply)
         asks = 2
     hollow = None
@@ -1139,6 +1163,13 @@ def review_entry(case, entry: dict, *, ask, sheet_dir: Path,
         hollow = hollow_pass_reason(explanation, _content_words(entry, references), kind)
         if hollow is not None:
             answers = None
+    if hollow is None:
+        # The recorded explanation leads with the model's own
+        # observations, not the reply contract's echoed tail
+        # (issue #1693). A hollow pass keeps its text whole: the
+        # text is the evidence of why it failed to judge, and the
+        # hollow check above reads the explanation as parsed.
+        explanation = _drop_contract_tail(explanation)
     if answers is not None:
         outcome = "pass" if all(answers.values()) else "fail"
     elif summary_verdict(reply) is False:
@@ -1157,6 +1188,16 @@ def review_entry(case, entry: dict, *, ask, sheet_dir: Path,
         record["asks"] = asks
     if hollow is not None:
         record["hollow"] = hollow
+    # The packet this review judged, kept on the record so the
+    # person judging the judgement can eyeball it in the same shape
+    # the model received it (issue #1693): the exact prompt text of
+    # the ask the verdict stands on, and the picture that was sent —
+    # the composed sheet, or the single panel — kept in the artifacts
+    # store before the phase's scratch goes away.
+    record["packet_prompt"] = sent_prompt
+    sheet_ref = artifacts_mod.keep_review_sheet(case.id, picture, ledger_file=ledger_file)
+    if sheet_ref is not None:
+        record["packet_sheet"] = sheet_ref
     if (entry.get("request") or {}).get("prompt"):
         # The envelope carried the run's prompt whole (checked before
         # the ask, above): the record certifies it, so a verdict can
