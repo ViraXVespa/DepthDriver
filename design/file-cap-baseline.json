@@ -129,7 +129,15 @@
   },
   {
     "path": "depthdriver/drivers/keyset.py",
-    "bytes": 69133
+    "bytes": 71172,
+    "raises": [
+      {
+        "from": 69133,
+        "to": 71172,
+        "reason": "the #1879 pose-name validation: _validate_pose_names, its docstring, and the generate_keyset docstring paragraph",
+        "issue": "#1879"
+      }
+    ]
   },
   {
     "path": "depthdriver/drivers/mesh.py",
