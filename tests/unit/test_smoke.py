@@ -4884,6 +4884,7 @@ class TerritoryCaseTests(unittest.TestCase):
     PRE_1766_TERRITORY_FINGERPRINTS = _PRE_PINS["PRE_1766_TERRITORY_FINGERPRINTS"]
     PRE_1886_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1886_ACTION_FINGERPRINTS"]
     PRE_1874_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1874_ACTION_FINGERPRINTS"]
+    PRE_1988_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1988_ACTION_FINGERPRINTS"]
     PRE_1874_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_1874_WORKFLOW_FINGERPRINTS"]
     PRE_1874_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1874_TERRITORY_ACTION_FINGERPRINTS"]
 
@@ -5258,6 +5259,23 @@ class TerritoryCaseTests(unittest.TestCase):
         for case_id in old:
             expected = "skipped" if self.by_id[case_id].skip else "stale"
             self.assertEqual(cov["cases"][case_id], expected, case_id)
+
+    def test_preview_run_entry_from_before_its_video_judge_reads_skipped(self):
+        """The preview-run case's fingerprint moved when it gained
+        the video judge (issue #1988): the case stands outside the
+        tracked baseline, so record 056 is the only home its old
+        value has. The case is skipped, as declared, so an entry
+        recorded under the old value reads skipped — the declared
+        disposition stands ahead of any entry's freshness — and the
+        live derivation no longer carries the old value."""
+        old = self.PRE_1988_ACTION_FINGERPRINTS
+        case = self.by_id["action:preview-run"]
+        self.assertNotEqual(case.fingerprint, old["action:preview-run"])
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            "action:preview-run": self._entry(old["action:preview-run"], "pass")}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        self.assertEqual(cov["cases"]["action:preview-run"], "skipped")
 
     def test_entries_recorded_before_the_1306_back_view_read_stale(self):
         """action:body, action:smooth and action:proportion entries
@@ -6409,6 +6427,16 @@ class CaselessWaveTests(unittest.TestCase):
         self.assertTrue(case.skip)
         self.assertIn("deferred", case.skip)
         self.assertEqual(coverage_mod.case_state(case, {}), "skipped")
+
+    def test_preview_run_is_read_by_the_video_judge(self):
+        """Preview-run's kept product is the film itself, so the video
+        judge reads its case (issue #1988): the picture judge it
+        defaulted to cannot decode an MP4, so a successful filming
+        would have verdicted fail. The skip stands — the judge is
+        what the case will be read by when #1804 un-skips it."""
+        case = self.by_id["action:preview-run"]
+        self.assertEqual(case.judge, "video")
+        self.assertEqual(judgeid.certifies(case.judge), ["the clip exists"])
 
     def test_reference_case_declares_its_fixture(self):
         case = self.by_id["action:reference"]
@@ -8380,6 +8408,60 @@ class RunnerFakeTests(TempDirCase):
         self.assertEqual(verdict["measurements"]["walk_sheet_cell"], [256, 256])
         self.assertEqual(len(kept), 2)
 
+    # -- the preview-run action's judge (issue #1988)
+
+    def _preview_run_verdict(self, result, film: Path | None = None):
+        """The preview-run case's verdict over a planted result in the
+        real handler's shape: a stub studio whose game root holds the
+        film the handler is made to have made, named on the result as
+        its video the way _preview_run names it."""
+        from types import SimpleNamespace
+        root = self.base / "preview-game"
+        root.mkdir(exist_ok=True)
+        if film is not None:
+            rel = "gen/subject-preview-run-abc123.mp4"
+            dest = root / rel
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes(film.read_bytes())
+            result = {**result, "video": rel,
+                      "added": [{"path": rel}]}
+        studio = SimpleNamespace(game=SimpleNamespace(root=root, export={}))
+        case = self.cases["action:preview-run"]
+        return runner_mod._action_verdict(case, studio, result)
+
+    def test_preview_run_case_reads_its_film_with_the_video_judge(self):
+        """A real MP4 in the handler's result shape reads unjudged —
+        existence is what the machine side certifies — with the film
+        itself kept. Before #1988 the case fell through to the
+        picture judge, which fails a film it cannot decode (the
+        contrast is asserted on the same file)."""
+        from depthdriver.studio import fakes
+        film = fakes.film_mp4(self.base / "planted.mp4", label="preview",
+                              seed=7, frames=12)
+        if film.suffix != ".mp4":
+            self.skipTest("no ffmpeg on this machine: the practice film "
+                          "is a poster, not an MP4")
+        verdict, kept = self._preview_run_verdict(
+            {"ok": True, "after": "stills/a.png", "view": "front",
+             "seconds": 0.4}, film)
+        self.assertEqual(verdict["verdict"], "unjudged", verdict)
+        self.assertEqual(verdict["measurements"]["bytes"], film.stat().st_size)
+        self.assertEqual(len(kept), 1)
+        self.assertEqual(verdicts.judge_picture(kept[0])["verdict"], "fail")
+
+    def test_preview_run_case_fails_when_no_film_was_saved(self):
+        """The video judge's other side: a handler result naming no
+        film — or naming one that is not on disk — fails in plain
+        words, the workflow video cases' own refusal."""
+        verdict, kept = self._preview_run_verdict({"ok": True})
+        self.assertEqual(verdict["verdict"], "fail", verdict)
+        self.assertIn("saved no video file", verdict["problems"][0])
+        self.assertEqual(kept, [])
+        verdict, kept = self._preview_run_verdict(
+            {"ok": True, "video": "gen/never-written.mp4"})
+        self.assertEqual(verdict["verdict"], "fail", verdict)
+        self.assertIn("saved no video file", verdict["problems"][0])
+
     def test_piece_territory_case_passes_and_ledgers(self):
         """The first territory case end to end (issue #353): generate on
         the customization type's piece step — the case PR #329 landed
@@ -9062,6 +9144,24 @@ class RunnerFakeTests(TempDirCase):
         self.assertEqual(first["results"][0]["verdict"], "pass", first)
         second = self._run("action:tile")
         self.assertEqual(second["results"][0]["verdict"], "pass", second)
+
+    def test_scratch_game_is_a_godot_project(self):
+        """Issue #1987: the starter template ships no project.godot (it is
+        DepthDriver's side of a game, copied by `dd init` into a Godot
+        project that has its own), so the harness writes the minimal
+        project into its scratch copy — a case whose driver runs the game
+        (preview-run) otherwise refuses at the driver's first gate on
+        every run. The shipped template itself stays project-less."""
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            game = runner_mod.scratch_game(base)
+            self.assertEqual(game.problems, [])
+            project = base / "game" / "project.godot"
+            self.assertTrue(project.is_file())
+            self.assertIn("config_version=5", project.read_text(encoding="utf-8"))
+            template_project = (Path(runner_mod.PKG_DIR) / "templates" / "game"
+                                 / "project.godot")
+            self.assertFalse(template_project.is_file())
 
     def test_scratch_game_held_by_another_process_is_plain_words(self):
         """Issue #619: a second DepthDriver process (the resident watcher
