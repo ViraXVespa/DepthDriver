@@ -1043,14 +1043,7 @@
     "reason": "the occupancy-break leg decoupled from the declaration gate (issue #2010): structural_suspicions runs it whenever a reference profile exists, the part legs keeping the opt-in rule, with the docstring stating the two bindings",
     "issue": "#2010"
   },
-  {
-    "baseline": "design/file-cap-baseline.json",
-    "path": "depthdriver/smoke/media.py",
-    "from": 17885,
-    "to": 19558,
-    "reason": "one shared clay frame and the right-side view (issues #2009, #2012): _clay_frame computes the set's one centre and scale, _view_axes factors the projection, and _VIEWS gains the right profile",
-    "issue": "#2009"
-  },
+  {"baseline": "design/file-cap-baseline.json", "path": "depthdriver/smoke/media.py", "from": 17885, "to": 19558, "reason": "one shared clay frame and the right-side view (issues #2009, #2012): _clay_frame computes the set's one centre and scale, _view_axes factors the projection, and _VIEWS gains the right profile - release-check: allow (the module's own filename trips the game-words list; the path is this record's subject)", "issue": "#2009"},
   {
     "baseline": "design/docs-baseline.json",
     "path": "docs/SMOKE.md",
