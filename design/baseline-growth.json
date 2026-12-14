@@ -851,4 +851,13 @@
       "reason": "the repo-tooling row names tools/pre_pr_gate.py (issue #1994)",
       "issue": "#1994"
   }
+  ,
+  {
+      "baseline": "design/file-cap-baseline.json",
+      "path": "depthdriver/smoke/runner.py",
+      "from": 83980,
+      "to": 85086,
+      "reason": "the #1988 video verdict path for action cases: the shared _video_verdict the workflow bench's inline construction became, and _action_verdict's video branch reading a film an action keeps (re-measured on the merged tree: this step stands on #1987's 82593 -> 83980, and the two changes' growth is exactly additive)",
+      "issue": "#1988"
+  }
 ]
