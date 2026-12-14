@@ -802,4 +802,13 @@
       "reason": "the #1879 pose-name validation: _validate_pose_names, its docstring, and the generate_keyset docstring paragraph \u2014 names validated up front before generation",
       "issue": "#1879"
   }
+  ,
+  {
+      "baseline": "design/file-cap-baseline.json",
+      "path": "depthdriver/smoke/runner.py",
+      "from": 82593,
+      "to": 83699,
+      "reason": "the #1988 video verdict path for action cases: the shared _video_verdict the workflow bench's inline construction became, and _action_verdict's video branch reading a film an action keeps",
+      "issue": "#1988"
+  }
 ]
