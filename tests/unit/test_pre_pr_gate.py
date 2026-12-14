@@ -8,6 +8,7 @@ import importlib.util
 import io
 import re
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -100,27 +101,122 @@ class Timed(unittest.TestCase):
         self.assertEqual(r.verdict, pg.MISS)
 
 
-class GamerightArgv(unittest.TestCase):
-    """The seam: both GameRight commands are built in the one place,
-    on the install the finder resolved — and no version is pinned
-    in either (Vira's ruling: pinning is optional, never required)."""
+LANDING_SAMPLE = """\
+landing check: MISS — 1 of 2 declared check(s) passed, 1 missed, 0 unrunnable (declaration /x/landing.yaml, tree /x)
+This gate runs the preventable checks the declaration names. Test suites are not landing checks: a failing test is signal, not a discipline miss, and this verdict says nothing about tests.
+ok prove — exit 0 in 5.2s (gameright prove prove --root . --range origin/main...HEAD)
+MISS changelog — exit 1 in 210.4s (gameright doc changelog check --root . --range origin/main...HEAD --base-ref origin/main)
+Fix: add one entry under changelog/unreleased/, named as the check directs (changelog/README.md)
+output (last 2 of 4 line(s)):
+  problem: no changelog entry in the change set
+  the remediation words
+provenance: the declaration read fresh from /x/landing.yaml at 2026-12-14T00:00:00Z; entries ran in declaration order in /x; the gate wrote nothing.
+"""
 
-    def test_prove_maps_to_the_prove_command(self):
-        argv = pg.gameright_argv("prove", "/x/gameright", "origin/main", Path("d"))
-        self.assertEqual(argv, ["/x/gameright", "prove", "prove", "--root", ".",
-                                "--range", "origin/main...HEAD"])
 
-    def test_changelog_maps_to_the_changelog_command(self):
-        argv = pg.gameright_argv("changelog", "/x/gameright", "origin/main",
-                                 Path("/tmp/change.diff"))
-        self.assertEqual(argv, ["/x/gameright", "doc", "changelog", "check",
-                                "--root", ".", "--diff", "/tmp/change.diff",
-                                "--base-ref", "origin/main"])
+def stub_gameright(directory: Path, body: str) -> str:
+    """An executable standing in for a GameRight install: it ignores
+    its argv and runs the given python body."""
+    path = directory / "gameright"
+    path.write_text(f"#!{sys.executable}\n{body}", encoding="utf-8")
+    path.chmod(0o755)
+    return str(path)
 
-    def test_no_version_is_pinned_in_either_command(self):
-        for check in ("prove", "changelog"):
-            argv = pg.gameright_argv(check, "/x/gameright", "main", Path("d"))
-            self.assertFalse(any(re.fullmatch(r"\d+\.\d+\.\d+", a) for a in argv))
+
+class LandingConsumption(unittest.TestCase):
+    """The seam after the swap (issue #2013): the gate's one
+    GameRight invocation is `status landing-check` over the tree's
+    own declaration, and its rendered verdict maps back into the
+    gate's Results — with no version pinned anywhere (Vira's
+    ruling: pinning is optional, never required)."""
+
+    def test_the_invocation_is_landing_check_over_the_declaration(self):
+        argv = pg.landing_argv("/x/gameright", Path("/x/landing.yaml"))
+        self.assertEqual(argv, ["/x/gameright", "status", "landing-check",
+                                "--root", ".", "--config", "/x/landing.yaml"])
+
+    def test_no_version_is_pinned_in_the_invocation_or_the_declaration(self):
+        argv = pg.landing_argv("/x/gameright", Path("/x/landing.yaml"))
+        self.assertFalse(any(re.fullmatch(r"\d+\.\d+\.\d+", a) for a in argv))
+        text = pg.DECLARATION.read_text(encoding="utf-8")
+        runs = [ln.split(":", 1)[1] for ln in text.splitlines()
+                if ln.strip().startswith("run:")]
+        self.assertEqual(len(runs), len(pg.DECLARED))
+        for run in runs:
+            self.assertFalse(any(re.fullmatch(r"\d+\.\d+\.\d+", tok)
+                                 for tok in run.split()))
+
+    def test_the_declaration_covers_exactly_the_declared_checks(self):
+        text = pg.DECLARATION.read_text(encoding="utf-8")
+        for name in pg.DECLARED:
+            self.assertIn(f"  {name}:", text)
+        self.assertIn("gameright prove prove", text)
+        self.assertIn("gameright doc changelog check", text)
+
+    def test_parse_landing_maps_a_pass_and_a_miss(self):
+        results = pg.parse_landing(LANDING_SAMPLE)
+        self.assertEqual(results["prove"].verdict, pg.PASS)
+        self.assertAlmostEqual(results["prove"].seconds, 5.2)
+        miss = results["changelog"]
+        self.assertEqual(miss.verdict, pg.MISS)
+        self.assertEqual(miss.fix, "add one entry under "
+                         "changelog/unreleased/, named as the check "
+                         "directs (changelog/README.md)")
+        self.assertEqual(miss.detail,
+                         ["problem: no changelog entry in the change set",
+                          "the remediation words"])
+
+    def test_parse_landing_maps_an_unrunnable_entry_to_not_run(self):
+        out = ("UNRUNNABLE prove — it timed out after 900s and was "
+               "killed — the check did not answer (gameright prove "
+               "prove --root . --range origin/main...HEAD); this entry "
+               "did not run, and nothing was skipped silently\n")
+        r = pg.parse_landing(out)["prove"]
+        self.assertEqual(r.verdict, pg.NOT_RUN)
+        self.assertIn("timed out", r.detail[0])
+
+    def test_declaration_for_the_default_base_is_the_committed_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(pg.declaration_for("origin/main", Path(tmp)),
+                             pg.DECLARATION)
+
+    def test_declaration_for_another_base_substitutes_it(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            made = pg.declaration_for("origin/some-base", Path(tmp))
+            text = made.read_text(encoding="utf-8")
+            self.assertIn("origin/some-base...HEAD", text)
+            self.assertNotIn("origin/main", text)
+            self.assertIn("origin/main",
+                          pg.DECLARATION.read_text(encoding="utf-8"))
+
+    def test_check_declared_without_an_install_is_not_run(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            results = pg.check_declared(None, None, "origin/main", Path(tmp))
+        for name in pg.DECLARED:
+            self.assertEqual(results[name].verdict, pg.NOT_RUN)
+            self.assertIn("no GameRight install", results[name].detail[0])
+
+    def test_check_declared_with_an_incapable_install_is_not_run(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            gr = stub_gameright(
+                Path(tmp),
+                "import sys; print('error: invalid choice: status', "
+                "file=sys.stderr); raise SystemExit(2)")
+            results = pg.check_declared(gr, "0.1.6", "origin/main", Path(tmp))
+        for name in pg.DECLARED:
+            self.assertEqual(results[name].verdict, pg.NOT_RUN)
+            self.assertIn("0.1.6", results[name].detail[0])
+
+    def test_check_declared_maps_a_landing_verdict(self):
+        body = ("import sys\n"
+                f"sys.stdout.write({LANDING_SAMPLE!r})\n"
+                "raise SystemExit(1)\n")
+        with tempfile.TemporaryDirectory() as tmp:
+            gr = stub_gameright(Path(tmp), body)
+            results = pg.check_declared(gr, "0.3.1", "origin/main", Path(tmp))
+        self.assertEqual(results["prove"].verdict, pg.PASS)
+        self.assertEqual(results["changelog"].verdict, pg.MISS)
+        self.assertIn("changelog/unreleased/", results["changelog"].fix)
 
 
 class Report(unittest.TestCase):

@@ -1,0 +1,30 @@
+# DepthDriver's landing declaration — the preventable checks the
+# pre-PR landing gate (tools/pre_pr_gate.py, issues #1994/#2013)
+# consumes through `gameright status landing-check`.
+#
+# Each entry declares the command that runs the check and the fix
+# its miss prints. The set is the gate's GameRight-grammar set,
+# unchanged in effect by the move to declared form: the prove
+# umbrella (file-cap and docs-size growth, with their baseline
+# records) and the changelog check, both over the branch's range
+# against origin/main — the gate substitutes another base into a
+# copy of this file when it is run with --base.
+#
+# The gate's remaining checks are not declared here, by shape:
+# the claim check names the branch's own issue, demo freshness is
+# a probe on the gate's own interpreter, and tools/check_pr.py's
+# scoped guards are computed from the change's own files — none
+# is a static command a declaration can name, so the gate runs
+# those as direct steps and names them as such.
+#
+# Nothing here names or requires a GameRight version: the gate
+# judges with the install its finder resolves at run time.
+checks:
+  prove:
+    run: gameright prove prove --root . --range origin/main...HEAD
+    fix: re-save grown baselines at size and record each in design/baseline-growth.json
+    timeout: 900
+  changelog:
+    run: gameright doc changelog check --root . --range origin/main...HEAD --base-ref origin/main
+    fix: add one entry under changelog/unreleased/, named as the check directs (changelog/README.md)
+    timeout: 900
