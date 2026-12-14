@@ -603,6 +603,39 @@ class SmokeMixin:
         return [r for r in recorded
                 if isinstance(r, dict) and isinstance(r.get("case"), str)]
 
+    def _unrunnable_set_asides(self) -> list:
+        """The live watch's unrunnable set-asides (issue #1981), read
+        from the same status() record _blocked_set_asides reads:
+        [{"case": the id, "error": the error the runner raised},
+        ...]. Empty when no watch is running, in practice mode, or
+        when the watch predates unrunnable set-aside recording, under
+        the same rule as the blocked record."""
+        if self.simulated:
+            return []
+        from depthdriver.smoke import watch as smoke_watch
+
+        live = smoke_watch.status()
+        recorded = live.get("unrunnable_set_asides") if live else None
+        if not isinstance(recorded, list):
+            return []
+        return [r for r in recorded
+                if isinstance(r, dict) and isinstance(r.get("case"), str)]
+
+    def _timeout_set_asides(self) -> list:
+        """The live watch's timeout set-asides (issue #1982): the ids
+        of the cases the watch set aside after consecutive timeouts,
+        read from the same status() record _blocked_set_asides
+        reads. Empty under the same rules as the blocked record."""
+        if self.simulated:
+            return []
+        from depthdriver.smoke import watch as smoke_watch
+
+        live = smoke_watch.status()
+        recorded = live.get("timeout_set_asides") if live else None
+        if not isinstance(recorded, list):
+            return []
+        return [c for c in recorded if isinstance(c, str)]
+
     def _smoke_payload(self, doc: dict) -> dict:
         from depthdriver.smoke import coverage as smoke_coverage
         from depthdriver.smoke import ledger as smoke_ledger
@@ -699,7 +732,9 @@ class SmokeMixin:
         lock is the watch's present word for them, so a listed case
         is not owed here either — the watch will not run it this
         session, and a list that named it next would be a list the
-        watch itself would not run."""
+        watch itself would not run. The unrunnable and timeout
+        set-asides (issues #1981, #1982) ride the same record and
+        exclude theirs the same way, for the same reason."""
         from depthdriver.smoke import cli as smoke_cli
         from depthdriver.smoke import coverage as smoke_coverage
         from depthdriver.smoke import schedule as smoke_schedule
@@ -714,9 +749,13 @@ class SmokeMixin:
             if isinstance(recorded, list):
                 set_asides = {str(c) for c in recorded}
         blocked = {r["case"] for r in self._blocked_set_asides()}
+        unrunnable = {r["case"] for r in self._unrunnable_set_asides()}
+        timed_out = set(self._timeout_set_asides())
         runnable = [c for c in picked
                     if not (c.id in set_asides and states[c.id] == "fail")
-                    and c.id not in blocked]
+                    and c.id not in blocked
+                    and c.id not in unrunnable
+                    and c.id not in timed_out]
         ordered = smoke_schedule.schedule(runnable, states=states)
         return [{"case": c.id, "label": c.label} for c in ordered]
 

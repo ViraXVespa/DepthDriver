@@ -5990,6 +5990,34 @@ class SmokePage(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertIn(owed[0], [item["case"] for item in data["owed_next"]])
 
+    def test_owed_next_excludes_a_live_watchs_unrunnable_and_timeout_set_asides(self):
+        """Issues #1981 and #1982: the watch's unrunnable set-asides
+        (the runner itself raised; the lock records the error) and
+        its timeout set-asides ride the same lock record as the fail
+        and blocked set-asides, and the page applies the watch's own
+        exclusion to both — a case the watch has set aside for the
+        session is not listed as next, while without the lock's
+        record the same case is listed."""
+        status, data = self.api.handle("GET", "/api/studio/smoke", {})
+        self.assertEqual(status, 200)
+        owed = [item["case"] for item in data["owed_next"]]
+        self.assertTrue(owed)
+        self._write_live_lock({"unrunnable_set_asides":
+                               [{"case": owed[0],
+                                 "error": "RuntimeError: the store would "
+                                          "not open"}]})
+        status, data = self.api.handle("GET", "/api/studio/smoke", {})
+        self.assertEqual(status, 200)
+        self.assertNotIn(owed[0],
+                         [item["case"] for item in data["owed_next"]])
+        self.assertTrue(data["owed_next"])
+        self._write_live_lock({"timeout_set_asides": [owed[0]]})
+        status, data = self.api.handle("GET", "/api/studio/smoke", {})
+        self.assertEqual(status, 200)
+        self.assertNotIn(owed[0],
+                         [item["case"] for item in data["owed_next"]])
+        self.assertTrue(data["owed_next"])
+
     def test_payload_carries_picture_brightness(self):
         """Issue #1055: every kept picture the payload serves carries its
         measured mean brightness (picture_stats' brightness_mean) — the
