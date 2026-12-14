@@ -156,6 +156,63 @@
         }
       }
     },
+    "pictures": {
+      "type": "object",
+      "description": "The subject's picture registry (#1951): every picture the subject has had made, keyed by its stable picture id — minted at registration, never the file name — each entry recording the subject it belongs to, its file, the committed copy an approval kept (kept) when one was made, and its standing (state) with the view and step the standing names and its stamps. The registry is store-owned: the Studio, the data layer, sheets, anchors and MCP write it through depthdriver/core/pictures.py, and the export reads it. An entry's remaining keys are its registering surface's own (provenance, pose, the tags a run left). A record written before the registry existed carries none — the store folds its studio stills/approvals and its pictures section in as the record loads, and the old homes are gone.",
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "id",
+          "subject",
+          "file",
+          "state"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "file": {
+            "type": "string"
+          },
+          "kept": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "approved",
+              "rejected",
+              "hidden"
+            ]
+          },
+          "view": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "step": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "at": {
+            "type": "string"
+          },
+          "state_at": {
+            "type": "string"
+          }
+        }
+      }
+    },
     "dirty": {
       "type": "object",
       "required": [
@@ -173,7 +230,7 @@
     },
     "sections": {
       "type": "object",
-      "description": "The record's sections, each an object holding a `data` object. A type's steps declare their own sections; two sections are built in and ride on any subject: `pictures` (data.pictures: the pictures the subject has had made) and `markers` (data.markers: the subject's locked marker list for the marker gate — the features that must read on a generated sprite, in priority order, each a name, an optional region as shares of the figure's bounding box, and its probes; see depthdriver/imaging/markergate.py). The markers section is the list's canonical home: a record that also carries a markers facet or a top-level markers list is gated on the section's list.",
+      "description": "The record's sections, each an object holding a `data` object. A type's steps declare their own sections; one section is built in and rides on any subject: `markers` (data.markers: the subject's locked marker list for the marker gate — the features that must read on a generated sprite, in priority order, each a name, an optional region as shares of the figure's bounding box, and its probes; see depthdriver/imaging/markergate.py). The pictures a subject has had made are not a section: they live in the record's top-level `pictures` registry (#1951). The markers section is the list's canonical home: a record that also carries a markers facet or a top-level markers list is gated on the section's list.",
       "additionalProperties": {
         "type": "object",
         "properties": {

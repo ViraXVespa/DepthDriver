@@ -419,15 +419,17 @@ mostly prose in `design/`.
   checked against the field the step declares with the same validation a facet field goes through;
   anything that does not fit is refused in plain words and nothing is written. The MCP `set` tool takes
   the same path.
-- The pictures registry is writable the same way, though no type declares it as a step:
-  `sections.pictures.pictures` sets the list of the pictures a subject has had made — each entry
-  naming its file and carrying its standing (status, provenance, a pose or a note) in the entry's own
-  keys. The section rides beside the steps' sections on any subject, so its one field is built into
-  the data layer rather than read from the type file (a type that does declare a `pictures` step
-  keeps its own declared fields). The value is checked the way the store checks its own picture
-  lists — a list of entries, each naming its file in words, the ref pool's rule — and a refusal
-  writes nothing. Before this path existed, picture registrations were written into the record
-  files by hand, around the data layer (issue #921).
+- The picture registry is writable the same way, though it is no step's section:
+  `pictures` sets the whole list of the pictures a subject has had made — each entry
+  naming its file and carrying its standing (its `state`: pending, approved, rejected
+  or hidden), provenance, a pose or a note in the entry's own keys. The registry is the
+  record's own top-level `pictures` block, store-owned and shared with the Studio, so
+  a standing set here is the standing the export reads (issue #1951). A row naming a
+  file the registry already holds keeps that picture's id and any field the row does
+  not name; a picture the list does not name leaves the registry; a row naming its
+  standing `status` is refused — the standing's one name is `state` now. A refusal
+  writes nothing. Before the data-layer path existed, picture registrations were
+  written into the record files by hand, around the data layer (issue #921).
 - The marker list rides in a built-in section the same way: `sections.markers.data.markers` is
   the canonical home of a subject's locked marker list — the features that must read on a
   generated sprite, in priority order, each a name, an optional region (as shares of the

@@ -3292,8 +3292,8 @@ class GuideRedraw(LoadedGameCase):
         self.assertNotEqual(seeds[0], seeds[1], "a redraw is a new seed on the same guide")
         # Only the kept drawing is registered; the refused one was discarded.
         doc = backend.store.load("hero")
-        stills = [s for s in doc["studio"]["stills"] if s.get("cmd") == "guide-redraw"]
-        self.assertEqual([s["path"] for s in stills], [res["added"][0]["path"]])
+        stills = [s for s in doc["pictures"].values() if s.get("cmd") == "guide-redraw"]
+        self.assertEqual([s["file"] for s in stills], [res["added"][0]["path"]])
         self.assertEqual(len(res["added"]), 1)
 
     def test_a_drawing_that_keeps_its_guide_is_kept_at_once(self):
@@ -3411,12 +3411,12 @@ class TurnaroundSheet(unittest.TestCase):
         # Each registered still is its own cell of the sheet, recorded
         # under its view, in the grid's quadrants.
         doc = backend.store.load("hero")
-        stills = [s for s in doc["studio"]["stills"] if s["cmd"] == "turnaround"]
+        stills = [s for s in doc["pictures"].values() if s["cmd"] == "turnaround"]
         self.assertEqual(len(stills), 4, stills)
         want = {"front": (220, 40, 40), "back": (40, 200, 80),
                 "left": (50, 80, 230), "right": (240, 200, 40)}
         for row in stills:
-            path = Path(backend.root) / row["path"]
+            path = Path(backend.root) / row["file"]
             with Image.open(path) as im:
                 self.assertEqual(im.size, (32, 32), row)
                 self.assertEqual(im.convert("RGB").getpixel((16, 16)), want[row["view"]], row)

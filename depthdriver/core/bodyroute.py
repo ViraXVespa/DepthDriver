@@ -52,28 +52,26 @@ def route_of(data: dict | None) -> str:
 
 def recorded_pictures(doc: dict, step: str) -> list[dict]:
     """The step's approved pictures as the record itself names them, in
-    the order the record took them: each still the record holds whose
-    approval stands, as the file the approval kept and the view the
-    approval or the still's own row tags (None when neither tags one —
-    the silhouette reader's own classification is the read's to use).
-    Meshes, clips and sounds are not pictures, and a still whose kept
-    file the approval does not name was never committed anywhere the
-    record can stand on."""
-    ui = doc.get("studio") or {}
-    approvals = ui.get("approvals") or {}
+    the order the record took them: each picture in the record's
+    registry whose approval stands, as the file it stands on — the
+    committed copy an approval kept when one was made, else the file
+    it was registered with — and the view its standing tags (None when
+    it tags none — the silhouette reader's own classification is the
+    read's to use). Meshes, clips and sounds are not pictures."""
+    from depthdriver.core import pictures as picreg
+
     out: list[dict] = []
-    for row in ui.get("stills") or []:
-        if not isinstance(row, dict):
+    for entry in picreg.registry(doc).values():
+        if not isinstance(entry, dict):
             continue
-        appr = approvals.get(row.get("path") or "") or {}
-        if appr.get("state") != "approved":
+        if entry.get("state") != "approved":
             continue
-        if (appr.get("step") or row.get("step")) != step:
+        if entry.get("step") != step:
             continue
-        kept = appr.get("kept")
-        if not kept or Path(str(kept)).suffix.lower() not in PICTURE_EXT:
+        standing = picreg.picture_file(entry)
+        if not standing or Path(str(standing)).suffix.lower() not in PICTURE_EXT:
             continue
-        out.append({"path": str(kept), "view": appr.get("view") or row.get("view")})
+        out.append({"path": str(standing), "view": entry.get("view")})
     return out
 
 

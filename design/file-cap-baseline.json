@@ -107,19 +107,19 @@
   },
   {
     "path": "depthdriver/core/store.py",
-    "bytes": 46004
+    "bytes": 46812
   },
   {
     "path": "depthdriver/data/__init__.py",
-    "bytes": 161403
+    "bytes": 161972
   },
   {
     "path": "depthdriver/data/cli.py",
-    "bytes": 103848
+    "bytes": 103812
   },
   {
     "path": "depthdriver/data/dataset.py",
-    "bytes": 24915
+    "bytes": 24820
   },
   {
     "path": "depthdriver/data/progression.py",
@@ -131,7 +131,7 @@
   },
   {
     "path": "depthdriver/data/sheet.py",
-    "bytes": 14180
+    "bytes": 14160
   },
   {
     "path": "depthdriver/data/voice.py",
@@ -195,7 +195,7 @@
   },
   {
     "path": "depthdriver/glyphs.py",
-    "bytes": 25580
+    "bytes": 25639
   },
   {
     "path": "depthdriver/godot/deliver.py",
@@ -203,7 +203,7 @@
   },
   {
     "path": "depthdriver/godot/trial.py",
-    "bytes": 17777
+    "bytes": 17797
   },
   {
     "path": "depthdriver/golden/runner.py",
@@ -211,7 +211,7 @@
   },
   {
     "path": "depthdriver/imaging/anchors.py",
-    "bytes": 13607
+    "bytes": 13617
   },
   {
     "path": "depthdriver/imaging/animqa.py",
@@ -275,7 +275,7 @@
   },
   {
     "path": "depthdriver/imaging/markergate.py",
-    "bytes": 19596
+    "bytes": 19565
   },
   {
     "path": "depthdriver/imaging/material.py",
@@ -327,7 +327,7 @@
   },
   {
     "path": "depthdriver/mcp/server.py",
-    "bytes": 177597
+    "bytes": 177543
   },
   {
     "path": "depthdriver/mesh/corroborate.py",
@@ -436,7 +436,7 @@
   },
   {
     "path": "depthdriver/smoke/runner.py",
-    "bytes": 85086
+    "bytes": 85088
   },
   {
     "path": "depthdriver/smoke/verdicts.py",
@@ -484,7 +484,7 @@
   },
   {
     "path": "depthdriver/studio/sim.py",
-    "bytes": 46302
+    "bytes": 46348
   },
   {
     "path": "depthdriver/studio/smoke.py",
@@ -496,11 +496,11 @@
   },
   {
     "path": "depthdriver/studio/stills.py",
-    "bytes": 15854
+    "bytes": 17201
   },
   {
     "path": "depthdriver/studio/subjects.py",
-    "bytes": 12046
+    "bytes": 12011
   },
   {
     "path": "depthdriver/studio/tiles.py",
@@ -532,7 +532,7 @@
   },
   {
     "path": "tools/build_pages_demo.py",
-    "bytes": 16917
+    "bytes": 17889
   },
   {
     "path": "tools/build_showcase.py",
