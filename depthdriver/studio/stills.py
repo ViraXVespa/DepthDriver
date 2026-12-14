@@ -75,24 +75,36 @@ class StillsMixin:
         return None
 
     def stills(self, doc: dict) -> list[dict]:
-        from depthdriver.studio.backend import UI_KEY, infer_view, normalize_view
-        ui = doc.get(UI_KEY) or {}
-        approvals = ui.get("approvals") or {}
+        """The subject's pictures as the page lists them, from the one
+        registry (#1951): each registered picture with its standing,
+        plus the scratch scan's unregistered files as candidates — the
+        scan is a candidate list now, not a registry of its own."""
+        from depthdriver.core import pictures as picreg
+        from depthdriver.studio.backend import infer_view, normalize_view
         rows: dict[str, dict] = {}
-        for row in ui.get("stills") or []:
-            path = self.root / row.get("path", "")
-            if row.get("path") and path.is_file() and not self.hidden(path.name):
-                rows[row["path"]] = dict(row)
+        registered: set[str] = set()
+        for entry in picreg.registry(doc).values():
+            if not isinstance(entry, dict) or not entry.get("file"):
+                continue
+            rel = str(entry["file"])
+            registered.add(rel)
+            if entry.get("kept"):
+                registered.add(str(entry["kept"]))
+            row = {k: v for k, v in entry.items() if k not in ("file", "subject")}
+            if (self.root / rel).is_file() and not self.hidden(Path(rel).name):
+                row["path"] = rel
+                rows[rel] = row
+            elif entry.get("state") == "approved" and entry.get("kept") \
+                    and (self.root / str(entry["kept"])).is_file() \
+                    and not self.hidden(Path(str(entry["kept"])).name):
+                # An approved file whose scratch copy is gone still shows,
+                # from the committed store.
+                row["path"] = str(entry["kept"])
+                row["kept_from"] = rel
+                rows[str(entry["kept"])] = row
         for p in self._scan(doc["id"]):
-            rows.setdefault(self.rel(p), {"path": self.rel(p)})
-        # An approved file whose scratch copy is gone still shows, from the committed store.
-        kept_of: dict[str, str] = {}
-        for key, appr in approvals.items():
-            kept = appr.get("kept")
-            if appr.get("state") == "approved" and kept and key not in rows and (self.root / kept).is_file():
-                old = next((r for r in ui.get("stills") or [] if r.get("path") == key), {})
-                rows[kept] = {**old, "path": kept, "kept_from": key}
-                kept_of[kept] = key
+            if self.rel(p) not in registered:
+                rows.setdefault(self.rel(p), {"path": self.rel(p)})
         out = []
         for rel, row in rows.items():
             p = self.root / rel
@@ -100,13 +112,13 @@ class StillsMixin:
             row["kind"] = "mesh" if suffix in MESH_EXT else "sound" if suffix in SOUND_EXT else "video" if suffix in VIDEO_EXT else "clip" if row.get("clip") else "still"
             row["mtime"] = p.stat().st_mtime
             row["size"] = p.stat().st_size
-            appr = approvals.get(kept_of.get(rel, rel)) or {}
-            row["state"] = appr.get("state", "pending")
-            row["kept"] = appr.get("kept") if appr.get("state") == "approved" else None
+            row["state"] = row.get("state") or "pending"
+            row["kept"] = row.get("kept") if row["state"] == "approved" else None
             role = (row.get("args") or {}).get("role") if isinstance(row.get("args"), dict) else None
-            row["view"] = normalize_view(appr.get("view")) or infer_view(rel, role)
-            row["view_set"] = bool(normalize_view(appr.get("view")))
-            row["step"] = appr.get("step") or row.get("step") or self.auto_step(doc["type"], rel, row["kind"], row["view"])
+            own_view = row.get("view")
+            row["view"] = normalize_view(own_view) or infer_view(rel, role)
+            row["view_set"] = bool(normalize_view(own_view))
+            row["step"] = row.get("step") or self.auto_step(doc["type"], rel, row["kind"], row["view"])
             row["simulated"] = bool(row.get("simulated"))
             out.append(row)
         by_path = {r["path"]: r for r in out}
@@ -210,10 +222,11 @@ class StillsMixin:
         return out
 
     def set_still_state(self, subject_id: str, body: dict) -> dict:
+        from depthdriver.core import pictures as picreg
         from depthdriver.studio.backend import ApiError, infer_view, normalize_view
         doc = self._load(subject_id)
         rel, state = str(body.get("path") or ""), body.get("state")
-        if state not in ("approved", "rejected", "pending", "hidden"):
+        if state not in picreg.STATES:
             raise ApiError(400, "state is approved, rejected, pending or hidden")
         current = next((s for s in self.stills(doc) if s["path"] == rel), None)
         if current is None:
@@ -237,21 +250,28 @@ class StillsMixin:
         view = normalize_view(body["view"]) if has_view else None
         if has_view and view is None:
             raise ApiError(400, "view is front, side, back or other")
-        ui = self._ui(doc)
         key = current.get("kept_from") or rel
-        old = ui["approvals"].get(key) or {}
-        entry = {"state": state, "at": now()}
-        if view or old.get("view"):
-            entry["view"] = view or old["view"]
-        if step or old.get("step"):
-            entry["step"] = step or old["step"]
+        entry = picreg.find_by_file(doc, key)
+        if entry is None:
+            # A file the scan found can be judged before it is registered;
+            # judging it registers it, the way an approval used to stand
+            # for a file that was never registered.
+            entry = picreg.add_picture(doc, {"file": key})
+        old_kept = entry.get("kept")
         if state == "approved":
-            entry["kept"] = self._keep(doc, key, old.get("kept"))
-        elif old.get("kept"):
-            self._unkeep(doc, old["kept"])
-        ui["approvals"][key] = entry
+            kept = self._keep(doc, key, old_kept)
+        elif old_kept:
+            self._unkeep(doc, old_kept)
+            kept = None
+        else:
+            kept = old_kept
+        picreg.judge(doc, entry, state,
+                     view=view if has_view else entry.get("view"),
+                     step=step or entry.get("step"),
+                     kept=kept)
         self.store.save(doc, propagate=False)
-        return {"path": rel, "state": state, "view": entry.get("view") or infer_view(rel), "kept": entry.get("kept")}
+        return {"path": rel, "state": state, "view": entry.get("view") or infer_view(rel),
+                "kept": entry.get("kept") if state == "approved" else None}
 
     def kept_dir(self, doc: dict) -> Path:
         """Approved files live next to the record: subjects/<type>/<id>/ (committed; scratch is not)."""
@@ -285,23 +305,30 @@ class StillsMixin:
 
     def register(self, subject_id: str | None, paths: list[Path], job: Job, extra: dict | None = None,
                  extras: list[dict] | None = None) -> list[dict]:
-        """Record stills on the subject. `extra` goes on every row; `extras` is one dict per path,
-        for things that differ per picture — the seed and settings each picture was made with."""
+        """Record a job's pictures on the subject, in the picture registry
+        (#1951). `extra` goes on every entry; `extras` is one dict per path,
+        for things that differ per picture — the seed and settings each
+        picture was made with. The returned rows are the new entries in
+        the presentation shape the job record has always carried."""
+        from depthdriver.core import pictures as picreg
         if not subject_id or not paths or not self.store.exists(subject_id):
             return []
         doc = self.store.load(subject_id)
-        ui = self._ui(doc)
-        known = {s["path"] for s in ui["stills"]}
         added = []
         for i, p in enumerate(paths):
             rel = self.rel(p)
-            if rel in known or self.hidden(p.name):
+            if picreg.find_by_file(doc, rel) is not None or self.hidden(p.name):
                 continue
             per = extras[i] if extras and i < len(extras) else {}
-            row = {"path": rel, "cmd": job.cmd, "job": job.id, "args": job.args, "at": now(), "simulated": job.simulated,
-                   "step": getattr(job, "step", None), **(extra or {}), **per}
-            ui["stills"].append(row)
+            entry = picreg.add_picture(doc, {"file": rel, "cmd": job.cmd, "job": job.id,
+                                             "args": job.args, "at": now(),
+                                             "simulated": job.simulated,
+                                             "step": getattr(job, "step", None),
+                                             **(extra or {}), **per})
+            row = {k: v for k, v in entry.items() if k not in ("file", "subject")}
+            row["path"] = rel
             added.append(row)
+        ui = self._ui(doc)
         ui["history"] = (ui["history"] + [{"job": job.id, "cmd": job.cmd, "at": now(), "status": "done"}])[-30:]
         self.store.save(doc, propagate=False)
         return added

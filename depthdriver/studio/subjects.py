@@ -113,7 +113,7 @@ class SubjectsMixin:
         from depthdriver.studio.backend import UI_KEY
         ui = doc.setdefault(UI_KEY, {})
         ui.setdefault("schema", "dd.studio/1")
-        for key, empty in (("stills", []), ("approvals", {}), ("history", []), ("steps", {}), ("overrides", {})):
+        for key, empty in (("history", []), ("steps", {}), ("overrides", {})):
             ui.setdefault(key, copy.deepcopy(empty))
         return ui
 

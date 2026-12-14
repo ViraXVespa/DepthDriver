@@ -87,9 +87,9 @@ class TrialTests(unittest.TestCase):
         try:
             for sid in ("trial-hero", "trial-red-hair", "trial-cape", "trial-slime"):
                 doc = store.load(sid)
-                approvals = doc["studio"]["approvals"]
-                self.assertEqual(len(approvals), 1)
-                row = next(iter(approvals.values()))
+                entries = list(doc["pictures"].values())
+                self.assertEqual(len(entries), 1)
+                row = entries[0]
                 self.assertEqual(row["state"], "approved")
                 self.assertTrue((game.root / row["kept"]).is_file())
         finally:
