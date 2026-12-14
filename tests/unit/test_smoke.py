@@ -13562,10 +13562,15 @@ class MediaTests(TempDirCase):
             self.assertGreater(arrays[-1].std(), 1.0)  # a body, not a blank field
         # the asymmetric body reads differently from the front and the side
         self.assertGreater(float(np.abs(arrays[1] - arrays[2]).mean()), 1.0)
-        # and from its two sides (issue #2012): the block sits on the
-        # body's right, so the right profile — the view the set used
-        # not to draw — is not the left profile's evidence
-        self.assertGreater(float(np.abs(arrays[2] - arrays[3]).mean()), 1.0)
+        # and the two profiles differ (issue #2012): the side
+        # projections share an outline, but the block sits on the
+        # body's right — from the right its own faces and edges draw
+        # over the torso it occludes, from the left the torso covers
+        # it — so the right profile, the view the set used not to
+        # draw, carries strokes the left does not (hundreds of pixels
+        # in the block's band, not a mean shift: the flat shading
+        # reads the same from both sides by design)
+        self.assertGreater(int((np.abs(arrays[2] - arrays[3]) > 30).sum()), 200)
 
     def test_clay_views_share_one_frame(self):
         # Issue #2009: framed per view, each drawing was centred and
