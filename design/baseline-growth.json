@@ -818,5 +818,21 @@
       "to": 16820,
       "reason": "the #1920 whole-canvas stack check: the stacking measurement, per-part attribution and extension accounting in build_rig, with its docstring",
       "issue": "#1920"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/godot/deliver.py",
+    "from": 9487,
+    "to": 10622,
+    "reason": "the delivery step learns that a project.godot never travels: the module docstring records the measured nested-project defect and the scan-project rule, and _source_files excludes the file (issue #1995)",
+    "issue": "#1995"
+  },
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "docs/GAMERIGHT.md",
+    "from": 28953,
+    "to": 29126,
+    "reason": "the testbed-project section's 'carries it along inert' claim is replaced with the measured truth: the delivery step does not place the scan project, because a placed copy reads as a nested project and Godot ignores the folder holding it (issue #1995)",
+    "issue": "#1995"
   }
 ]
