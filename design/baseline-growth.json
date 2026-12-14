@@ -834,6 +834,22 @@
     "to": 29126,
     "reason": "the testbed-project section's 'carries it along inert' claim is replaced with the measured truth: the delivery step does not place the scan project, because a placed copy reads as a nested project and Godot ignores the folder holding it (issue #1995)",
     "issue": "#1995"
+  },
+  {
+      "baseline": "design/file-cap-baseline.json",
+      "path": "tools/claims.py",
+      "from": 26677,
+      "to": 26914,
+      "reason": "the claim comment names the pre-PR landing gate as the step before the draft PR (issue #1994)",
+      "issue": "#1994"
+  },
+  {
+      "baseline": "design/docs-baseline.json",
+      "path": "design/code-map.md",
+      "from": 12139,
+      "to": 12272,
+      "reason": "the repo-tooling row names tools/pre_pr_gate.py (issue #1994); the Smoke row also maps depthdriver/smoke/freshderive.py, landed unmapped by PR #2006 (issue #1978) and healed here because this PR's merge result carries the file",
+      "issue": "#1994"
   }
   ,
   {

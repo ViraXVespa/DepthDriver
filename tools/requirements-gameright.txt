@@ -10,6 +10,10 @@
 #   python3 -m venv ~/.venvs/gameright
 #   ~/.venvs/gameright/bin/pip install -r tools/requirements-gameright.txt
 #
+# The pre-PR gate (tools/pre_pr_gate.py) consumes this same dedicated
+# install through the repo finder; it neither installs nor requires
+# gameright in the repo venv.
+#
 # Latest-always (issue #1222): the six dists are named with no version, so
 # every install resolves the newest published release and the tooling
 # stays current on its own — there is no pin to move. This file used to

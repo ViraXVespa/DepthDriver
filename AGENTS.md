@@ -39,6 +39,7 @@ one file. Operator and how-to docs stay in `docs/`.
    ```
    `python tools/check_pr.py --full` runs the whole unit suite locally (what CI runs on a push to main). Local e2e is opt-in: without `--e2e`, check_pr does not run it and prints a plain-words notice when the change needs it — CI runs it on the PR either way. If you do run it locally for a studio change, use your browser's phone view (412 px wide) and add screenshots to the PR.
    In CI the same script runs split: the unit phase as a 4-way matrix (`--only units --shard INDEX/4`; the shards partition the selected modules, the always-run set whole in shard 0) and the guards + wheel smoke as a parallel job (`--only guards`). A local run without those flags is the whole thing, unchanged — the flags exist for CI's parallelism, not as a local gate.
+   The one required local run is the **pre-PR landing gate**: `python tools/pre_pr_gate.py` must pass on the branch before it becomes a PR (issue #1994; protocol/worker-discipline.md). It runs the preventable discipline set — changelog, prove, baselines, the scoped guards, demo freshness, claim standing — and never the unit suite: test reds are signal, not discipline.
 5. **Mark the PR ready for review**, with `Closes #N`, a short summary, the verification output, and screenshots for UI changes.
 6. **Report to your human:** the PR link, what changed, and what is left. If you are stopping early, push what you have and `/release` the issue so the next agent can continue from your PR.
 
