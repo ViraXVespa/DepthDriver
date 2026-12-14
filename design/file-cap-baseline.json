@@ -365,7 +365,7 @@
   },
   {
     "path": "depthdriver/smoke/cli.py",
-    "bytes": 18364
+    "bytes": 18542
   },
   {
     "path": "depthdriver/smoke/coverage.py",
@@ -414,7 +414,7 @@
   },
   {
     "path": "depthdriver/smoke/watch.py",
-    "bytes": 67925
+    "bytes": 90009
   },
   {
     "path": "depthdriver/smoke/why.py",
@@ -458,7 +458,7 @@
   },
   {
     "path": "depthdriver/studio/smoke.py",
-    "bytes": 40789
+    "bytes": 42632
   },
   {
     "path": "depthdriver/studio/steps.py",
