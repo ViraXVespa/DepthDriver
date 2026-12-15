@@ -1697,7 +1697,8 @@ def arbitrate_review(case, entry: dict, review: dict) -> dict:
     if review.get("outcome") != "fail":
         return {"state": "unarbitrated", "claims": [], "flag_written": False}
     settled = arbitrate_mod.arbitrate(case.judge, review.get("explanation") or "",
-                                      entry.get("measurements") or {})
+                                      entry.get("measurements") or {},
+                                      color=case.color)
     return {"state": settled["state"],
             "claims": [{**claim, "source": "vl"} for claim in settled["claims"]],
             "flag_written": False}

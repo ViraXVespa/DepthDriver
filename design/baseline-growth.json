@@ -1737,6 +1737,33 @@
     "issue": "#2147"
   }
   ,
+    {
+    "baseline": "design/docs-baseline.json",
+    "path": "docs/field-notes/practice/generated-files.md",
+    "from": 9526,
+    "to": 10024,
+    "reason": "the generated-files note's build-list row records that main carries the fixture build list",
+    "issue": "#2106"
+  }
+  ,
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/smoke/arbitrate.py",
+    "from": 15980,
+    "to": 21027,
+    "reason": "the arbitration settler's fixes: the centroid line, the colour waiver, the token-grain vocabulary, the blank line",
+    "issue": "#2136"
+  }
+  ,
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/smoke/review.py",
+    "from": 97897,
+    "to": 97953,
+    "reason": "arbitrate_review carries the case's colour expectation to the colour settlement",
+    "issue": "#2136"
+  }
+  ,
   {
     "baseline": "design/file-cap-baseline.json",
     "path": "tools/pre_pr_gate.py",
@@ -1744,8 +1771,7 @@
     "to": 16673,
     "reason": "the gate gains the commit-message scan as a direct step: the branch's own commit messages are read and scanned for the skip-directive class and the house-private names (issue #2162, guard part 1 of #2133)",
     "issue": "#2162"
-  }
-  ,
+  }  ,
   {
     "baseline": "design/docs-baseline.json",
     "path": "design/code-map.md",
