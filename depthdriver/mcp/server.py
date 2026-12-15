@@ -14,6 +14,7 @@ import json
 import sys
 import threading
 import traceback
+import uuid
 
 from depthdriver import __version__
 from depthdriver.catalog import bricks as bricks_mod
@@ -2049,6 +2050,94 @@ def _h_job_cancel(server: "Server", args: dict) -> dict:
     return {"job": server.api.cancel_job({}, {}, args["id"])}
 
 
+def _tune_tools() -> list[_Tool]:
+    return [
+        _Tool("tune_start", "Start an agent-route tune loop over a subject step's starting picture "
+              "(issue #2065): DepthDriver's tune loop — the local route's own run_tune — with you as "
+              "its execution layer. The loop owns the discipline: correction plans derived from the "
+              "failed checks, the turn limit, the hold when a check goes unjudged (named, never a "
+              "pass), and the dd.tune/1 report. It asks you the questions its callables ask: review "
+              "this still against the named checklist role, then make this edit with your own tools; "
+              "answer each with tune_answer, and read a standing session with tune_status. locked "
+              "lines ride every edit prompt exactly as written — the starting prompt's structural "
+              "lines (a flat magenta background, say); restate lines are re-stated in every edit "
+              "prompt (extremities, say, which drift between states). Needs --write. Not for a local "
+              "ComfyUI tune, which runs through the studio; not for one review of one picture, use "
+              "the checks tools.",
+              _args("type", "id", "step", "image", "role",
+                    type=_str("the subject type"), id=_str("the subject id"),
+                    step=_str("the subject's step the picture belongs to"),
+                    image=_str("the starting picture, a path on this machine — the still the loop tunes"),
+                    role=_str("the checklist role to judge against, from the game's style/checks.yaml"),
+                    turns=_opt(_int("the turn limit: how many edits the loop may make")),
+                    locked=_opt(_strs("lines carried into every edit prompt exactly as written")),
+                    restate=_opt(_strs("lines re-stated in every edit prompt, exactly as written")),
+                    seed=_opt(_int("the seed the starting picture was made with"))),
+              _h_tune_start),
+        _Tool("tune_answer", "Answer the standing question of an agent-route tune session: for a "
+              "review question, verdict — the review object {failed, checks, unjudged}: the check "
+              "ids that fail, one row per judged check ({id, pass, reason}), and under unjudged the "
+              "checks you did not judge (an unjudged check holds the loop and is never recorded as "
+              "a pass); for an edit question, image — the path of the picture you made. Returns the "
+              "next question, or the finished dd.tune/1 report. Needs --write. Not for starting a "
+              "session, use tune_start; not for reading one, use tune_status.",
+              _args("session",
+                    session=_str("the tune session id tune_start returned"),
+                    verdict=_opt(_obj("the review verdict object, for a review question")),
+                    image=_opt(_str("the edited picture's path, for an edit question"))),
+              _h_tune_answer),
+        _Tool("tune_status", "One agent-route tune session as it stands: the question it waits on "
+              "(its kind, the picture, and for a review the role's checks with their fail_if "
+              "wording; for an edit the edit prompt and the target path), or its finished dd.tune/1 "
+              "report. Read-only. Not for answering the question, use tune_answer.",
+              _args("session", session=_str("the tune session id tune_start returned")),
+              _h_tune_status),
+    ]
+
+
+def _tune_dir(server: "Server", session_id: str) -> Path:
+    if (not session_id or session_id in (".", "..")
+            or any(c in session_id for c in "/\\")):
+        raise ValueError(f"no tune session {session_id!r}")
+    return server.backend.layout.wip / "tune-agent" / session_id
+
+
+def _h_tune_start(server: "Server", args: dict) -> dict:
+    server._need_write()
+    from depthdriver.drivers import agent_tune
+
+    store = server.backend.store
+    doc = store.load(args["id"])
+    if doc.get("type") != args["type"]:
+        raise ValueError(f"{args['id']} is a {doc.get('type')}, not a {args['type']}")
+    stamp = uuid.uuid4().hex[:12]
+    safe = "".join(c if c.isalnum() or c in "-_" else "-" for c in f"{args['id']}-{args['step']}")
+    session_id = f"{safe}-{stamp}"
+    dest = _tune_dir(server, session_id)
+    view = agent_tune.start(dest, store.game.checks, args["image"], args["role"],
+                            turns=args.get("turns") or agent_tune.tune_mod.DEFAULT_TURNS,
+                            locked=args.get("locked"), restate=args.get("restate"),
+                            seed=args.get("seed"))
+    return {"session": session_id, "dest": str(dest), **view}
+
+
+def _h_tune_answer(server: "Server", args: dict) -> dict:
+    server._need_write()
+    from depthdriver.drivers import agent_tune
+
+    dest = _tune_dir(server, args["session"])
+    view = agent_tune.answer(dest, server.backend.store.game.checks,
+                             verdict=args.get("verdict"), image=args.get("image"))
+    return {"session": args["session"], "dest": str(dest), **view}
+
+
+def _h_tune_status(server: "Server", args: dict) -> dict:
+    from depthdriver.drivers import agent_tune
+
+    dest = _tune_dir(server, args["session"])
+    return {"session": args["session"], "dest": str(dest), **agent_tune.status(dest)}
+
+
 def _status_tools() -> list[_Tool]:
     return [
         _Tool("status", "The game's existing Working / Broken marks and notes, with counts by state. Not for leaving a mark, use mark; not for pending checks, use verify.",
@@ -2241,6 +2330,9 @@ _FAMILIES = (
      "coverage, generation and bench reports."),
     ("jobs", _job_tools,
      "Long-running jobs: start, watch and cancel the studio's jobs."),
+    ("tune", _tune_tools,
+     "Tuning: the review/edit loop over a subject step's picture, run "
+     "with the agent as its execution layer."),
     ("status", _status_tools,
      "Marks and verification state: the game's status, its marks and "
      "the verify reads."),
