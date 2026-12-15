@@ -1,6 +1,6 @@
 # Brand assets coverage
 
-Status: landed (issue #2084)
+Status: record
 
 A product's brand is declared, not improvised. Before this coverage,
 every marketing surface started from faked typography — the GameRight
