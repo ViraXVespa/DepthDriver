@@ -1,4 +1,8 @@
-"""The shared node-pack registry: nodes/packs.yaml, read and judged.
+"""The shared node-pack registry: packs.yaml, read and judged.
+
+The registry ships inside this package (depthdriver/nodes/packs.yaml)
+rather than at the repo root: an installed dd reads the same one file
+a checkout does, so `dd check`'s judgment of it holds in both.
 
 Each pack is listed once — repo, license as a recorded field, pinned
 rev, the workflows that use it — so two workflows cannot pin the same
@@ -13,7 +17,7 @@ from __future__ import annotations
 import subprocess
 from pathlib import Path
 
-from depthdriver import shared, yamlio
+from depthdriver import yamlio
 from depthdriver.core import catalog
 
 
@@ -30,7 +34,7 @@ def run_command(cmd: list[str]) -> tuple[int, str]:
 
 
 def registry_path() -> Path:
-    return shared("nodes") / "packs.yaml"
+    return Path(__file__).resolve().parent / "packs.yaml"
 
 
 def load_registry(path: Path | None = None) -> dict[str, dict]:

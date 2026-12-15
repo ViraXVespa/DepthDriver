@@ -21,13 +21,19 @@
   },
   {
     "path": "design/code-map.md",
-    "bytes": 12397,
+    "bytes": 12494,
     "raises": [
       {
         "from": 12272,
         "to": 12289,
         "reason": "the roadmap re-render for the current board, the GAMERIGHT.md install block rewritten for both platforms, and the code-map row naming tools/venv_paths.py (issues #1741, #1838, #1851)",
         "issue": "#1851"
+      },
+      {
+        "from": 12397,
+        "to": 12494,
+        "reason": "dd nodes lands (issue #2024): the code-map's ComfyUI client row gains the depthdriver/nodes package group",
+        "issue": "#2024"
       }
     ]
   },
