@@ -16,8 +16,7 @@ _TERRITORY_SCENARIO_B = {
         " A successful result is one coherent solid body matching the "
         "reference subject's form and proportions, complete, with no "
         "missing parts, no extra bodies, and no collapsed or melted "
-        "geometry — carried by the enemy type's own recipe and step "
-        "wiring, which is what this case exists to prove."),
+        "geometry."),
     "action:body@sub-boss/model": (
         "A studio body-building test on the sub-boss type's model step: "
         "the body action built a three-dimensional body for a sub-boss "
@@ -30,8 +29,7 @@ _TERRITORY_SCENARIO_B = {
         " A successful result is one coherent solid body matching the "
         "reference subject's form and proportions, complete, with no "
         "missing parts, no extra bodies, and no collapsed or melted "
-        "geometry — carried by the sub-boss type's own recipe and step "
-        "wiring, which is what this case exists to prove."),
+        "geometry."),
     "action:body@boss/model": (
         "A studio body-building test on the boss type's model step: the "
         "body action built a three-dimensional body for a boss subject "
@@ -44,8 +42,7 @@ _TERRITORY_SCENARIO_B = {
         " A successful result is one coherent solid body matching the "
         "reference subject's form and proportions, complete, with no "
         "missing parts, no extra bodies, and no collapsed or melted "
-        "geometry — carried by the boss type's own recipe and step "
-        "wiring, which is what this case exists to prove."),
+        "geometry."),
     "action:body@character/model": (
         "A studio body-building test on the character type's model step, "
         "on the body action's multi-view axis: the body action built a "

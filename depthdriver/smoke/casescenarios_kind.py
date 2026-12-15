@@ -65,8 +65,10 @@ _KIND_SCENARIO = {
                "judged is the body's shape. "
                + _CLAY_VIEWS_NOTE +
                " A successful result is one coherent "
-               "solid body, cleaner and closer to the subject in the reference — "
-               "the same overall form and proportions, complete, with no missing "
+               "solid body whose shape matches the subject in the reference — "
+               "the same overall form and proportions — with a clean, even "
+               "surface, no dents, lumps or ragged patches on the body shown, "
+               "complete, with no missing "
                "parts, no extra bodies, and no collapsed, melted or paper-thin "
                "geometry."),
     "video": ("A video generation test: the setup was given the attached first frame "
