@@ -2,7 +2,7 @@ import unittest
 
 from depthdriver.config.load import load_game
 from depthdriver.core import flow
-from depthdriver.core.store import Layout, Store
+from depthdriver.core.store import Layout, Store, slug
 from tests.helpers import GameCase
 
 
@@ -11,6 +11,25 @@ class StoreTests(GameCase):
         super().setUp()
         self.game = load_game(self.root)
         self.store = Store(self.game, Layout.real(self.game))
+
+    def test_accented_names_fold_and_stay_distinct(self):
+        # Zoë used to become "zo", and Hé and Hà both became "h".
+        self.assertEqual(slug("Zoë"), "zoe")
+        self.assertEqual(slug("Hé"), "he")
+        self.assertEqual(slug("Hà"), "ha")
+        zoe = self.store.create("slime", "Zoë")
+        he = self.store.create("slime", "Hé")
+        ha = self.store.create("slime", "Hà")
+        self.assertEqual(zoe["id"], "zoe")
+        self.assertEqual(zoe["name"], "Zoë")
+        self.assertEqual(he["id"], "he")
+        self.assertEqual(ha["id"], "ha")
+
+    def test_a_non_latin_name_asks_for_an_id(self):
+        with self.assertRaisesRegex(ValueError, r"Pass --id"):
+            self.store.create("slime", "龍")
+        with self.assertRaisesRegex(ValueError, "letter or number"):
+            slug("!!!")
 
     def test_create_and_index(self):
         doc = self.store.create("slime", "Green Slime")

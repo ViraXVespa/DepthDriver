@@ -1,0 +1,11 @@
+#!/bin/sh
+# Coupled-tree advancement (protocol/coupling.md): switching
+# branches is the other moment work starts, so the partners advance
+# then too. $3 is 1 for a branch checkout, 0 for a file checkout —
+# only branch checkouts advance. Guarded: always exits 0.
+[ "$3" = "1" ] || exit 0
+root=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0
+if [ -f "$root/tools/coupling.py" ]; then
+  python3 "$root/tools/coupling.py" advance || true
+fi
+exit 0

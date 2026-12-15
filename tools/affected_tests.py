@@ -140,7 +140,8 @@ GUARD_INPUTS: dict[str, tuple[str, ...]] = {
     # the roadmap guard on every README-currency change for no verdict the
     # PR path can act on.
     "roadmap": ("design/roadmap.yaml", "ROADMAP.md", "roadmap-badge.json",
-                "tools/roadmap_check.py", "tools/requirements-gameright.txt"),
+                "tools/roadmap_check.py", "tools/coupling.py",
+                "coupling.toml", ".githooks/"),
     # VRAM figures restated in the profiles and docs/VRAM.md, against
     # workflows/catalog.yaml.
     "vram": ("workflows/catalog.yaml", "profiles/", "docs/VRAM.md",

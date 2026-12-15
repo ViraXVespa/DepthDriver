@@ -39,6 +39,7 @@ The longer references, which this page does not replace:
 | `dd video` | ingest video as citable source material: frames, transcript, on-screen text |
 | `dd audio` | ingest audio as citable source material: measures, transcript, voice |
 | `dd glyphs` | controller button glyph sets: list, render, add to a game |
+| `dd brand` | brand assets coverage: the declaration, derived lockups, the prove check |
 | `dd godot` | set up Godot projects (the portable testbed) |
 | `dd setup` | set up this machine: poll the hardware, pick its profile, download its models |
 | `dd nodes` | the ComfyUI node packs: what the workflows declare, what the registry pins, what is installed — and installing the pinned revs |
