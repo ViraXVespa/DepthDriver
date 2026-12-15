@@ -1727,4 +1727,22 @@
     "reason": "the generated-files note records that main carries the CLI command table",
     "issue": "#2101"
   }
+  ,
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/smoke/arbitrate.py",
+    "from": 15980,
+    "to": 21027,
+    "reason": "the arbitration settler's fixes: the centroid line, the colour waiver, the token-grain vocabulary, the blank line",
+    "issue": "#2136"
+  }
+  ,
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/smoke/review.py",
+    "from": 97897,
+    "to": 97953,
+    "reason": "arbitrate_review carries the case's colour expectation to the colour settlement",
+    "issue": "#2136"
+  }
 ]
