@@ -1520,4 +1520,22 @@
     "to": 42665,
     "reason": "judge_reading takes a caller-built context and the run loop builds it once per entry, so an entry's rows stop rebuilding its geometry",
     "issue": "#2092"  }
+  ,
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "tools/route.py",
+    "from": null,
+    "to": 15605,
+    "reason": "the board's routing command: selection on the organization's axes, derivation from each issue's record, and the routing act in the claims grammar's form",
+    "issue": "#2116"
+  }
+  ,
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "design/code-map.md",
+    "from": 12662,
+    "to": 12674,
+    "reason": "tools/route.py joins the Repo tooling row",
+    "issue": "#2116"
+  }
 ]

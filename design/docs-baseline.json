@@ -21,7 +21,7 @@
   },
   {
     "path": "design/code-map.md",
-    "bytes": 12662,
+    "bytes": 12674,
     "raises": [
       {
         "from": 12272,
@@ -46,6 +46,12 @@
         "to": 12662,
         "reason": "the agent-route tune exposure (#2065): the tune family's section in mcp-server.md and agent_tune.py's line in the code map",
         "issue": "#2065"
+      },
+      {
+        "from": 12662,
+        "to": 12674,
+        "reason": "tools/route.py joins the Repo tooling row",
+        "issue": "#2116"
       }
     ]
   },
