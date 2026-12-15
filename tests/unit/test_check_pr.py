@@ -321,5 +321,125 @@ class VenvPathsAndScratch(unittest.TestCase):
             self.assertNotEqual(root, Path("/tmp"))
 
 
+class TimingLog(unittest.TestCase):
+    """Issue #2036: every check_pr run appends exactly one timing row
+    (start, end, mode, verdict) to the durable log — pass, fail and
+    killed runs alike — so gate cost is a read, not archaeology."""
+
+    def _rows(self, path):
+        import json
+        text = Path(path).read_text(encoding="utf-8")
+        return [json.loads(line) for line in text.splitlines() if line.strip()]
+
+    def _run_main(self, tmp, argv, run_steps_result):
+        """main() with the work itself mocked out: the changed-files
+        read, the guard steps and the wheel smoke are stubbed so the
+        run is instant; what remains is main's own accounting."""
+        log = Path(tmp) / "timing.jsonl"
+        env = mock.patch.dict(os.environ, {cp.TIMING_LOG_ENV: str(log)})
+        with env, \
+                mock.patch.object(cp.affected_tests, "changed_files",
+                                  return_value=[]), \
+                mock.patch.object(cp.affected_tests, "all_test_modules",
+                                  return_value=set()), \
+                mock.patch.object(cp.affected_tests, "pr_modules",
+                                  return_value=set()), \
+                mock.patch.object(cp.affected_tests, "e2e_needed",
+                                  return_value=False), \
+                mock.patch.object(cp, "run_steps",
+                                  return_value=run_steps_result), \
+                mock.patch.object(cp, "wheel_smoke", return_value=0):
+            rc = cp.main(argv)
+        return rc, log
+
+    def test_passing_run_appends_one_row_with_named_fields(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            rc, log = self._run_main(tmp, [], ([], []))
+            self.assertEqual(rc, 0)
+            rows = self._rows(log)
+            self.assertEqual(len(rows), 1)
+            row = rows[0]
+            self.assertEqual(row["verdict"], "pass")
+            self.assertEqual(row["mode"], "affected")
+            self.assertEqual(row["pid"], os.getpid())
+            self.assertIn("start", row)
+            self.assertIn("end", row)
+            self.assertGreaterEqual(row["duration_s"], 0)
+
+    def test_failing_run_appends_one_fail_row(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            rc, log = self._run_main(tmp, ["--only", "guards"],
+                                     (["release check"], []))
+            self.assertEqual(rc, 1)
+            rows = self._rows(log)
+            self.assertEqual(len(rows), 1)
+            self.assertEqual(rows[0]["verdict"], "fail")
+            self.assertEqual(rows[0]["mode"], "only-guards")
+
+    def test_mode_names_the_selection_and_its_modifiers(self):
+        import argparse
+        base = dict(full=False, only="all", e2e=False, shard=None)
+        self.assertEqual(cp.timing_mode(argparse.Namespace(**base)),
+                         "affected")
+        self.assertEqual(cp.timing_mode(argparse.Namespace(
+            **{**base, "full": True})), "full")
+        self.assertEqual(cp.timing_mode(argparse.Namespace(
+            **{**base, "only": "units"})), "only-units")
+        self.assertEqual(cp.timing_mode(argparse.Namespace(
+            **{**base, "e2e": True, "shard": (2, 4)})),
+            "affected+e2e+shard-2/4")
+
+    def test_write_is_idempotent_so_a_run_never_rows_twice(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp) / "timing.jsonl"
+            recorder = cp.TimingRecorder(log, "affected")
+            recorder.write("pass")
+            recorder.write("fail")
+            rows = self._rows(log)
+            self.assertEqual(len(rows), 1)
+            self.assertEqual(rows[0]["verdict"], "pass")
+
+    def test_killed_run_still_appends_its_row(self):
+        # A child that installs the recorder and then sleeps; the
+        # parent kills it with SIGTERM (the cap-kill shape). The
+        # signal handler must leave exactly one "killed" row behind,
+        # and the child must still die by that signal.
+        import signal as signal_module
+        import tempfile
+        import textwrap
+        import time
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp) / "timing.jsonl"
+            child = Path(tmp) / "child.py"
+            child.write_text(textwrap.dedent(f"""
+                import importlib.util, time
+                spec = importlib.util.spec_from_file_location(
+                    "check_pr", {str(REPO / "tools" / "check_pr.py")!r})
+                cp = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(cp)
+                rec = cp.TimingRecorder(cp.Path({str(log)!r}), "affected")
+                rec.install()
+                print("armed", flush=True)
+                time.sleep(60)
+                """), encoding="utf-8")
+            proc = subprocess.Popen([sys.executable, str(child)],
+                                    stdout=subprocess.PIPE, text=True)
+            try:
+                self.assertEqual(proc.stdout.readline().strip(), "armed")
+                proc.send_signal(signal_module.SIGTERM)
+                rc = proc.wait(timeout=30)
+            finally:
+                if proc.poll() is None:
+                    proc.kill()
+            self.assertEqual(rc, -signal_module.SIGTERM)
+            rows = self._rows(log)
+            self.assertEqual(len(rows), 1)
+            self.assertEqual(rows[0]["verdict"], "killed")
+            self.assertEqual(rows[0]["mode"], "affected")
+
+
 if __name__ == "__main__":
     unittest.main()

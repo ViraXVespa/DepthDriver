@@ -848,13 +848,19 @@
   },
   {
     "path": "tools/check_pr.py",
-    "bytes": 30585,
+    "bytes": 33333,
     "raises": [
       {
         "from": 29729,
         "to": 30585,
         "reason": "check_pr's scratch moves under a named root and its wheel smoke resolves venv layouts per platform; roadmap_check and env_check gain the sys.path bootstrap and platform-named remedies (issues #1741, #1838, #1851)",
         "issue": "#1741"
+      },
+      {
+        "from": 30585,
+        "to": 33333,
+        "reason": "check_pr's timing accounting lands: the timing log path and mode naming and the recorder wiring in main (the recorder itself lives in the new tools/check_pr_timing.py, under the cap)",
+        "issue": "#2036"
       }
     ]
   },

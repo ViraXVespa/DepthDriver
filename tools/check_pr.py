@@ -72,6 +72,21 @@ needs them the script says so in plain words at the end instead of staying
 silent. CI's own gate is unchanged (tools/affected_tests.py --e2e-needed
 is the same gate CI uses): CI runs the e2e jobs on a PR exactly when this
 script says they are needed.
+
+Timing accounting (issue #2036): every run appends exactly one timing
+row to a durable log — one JSON object per line with named fields
+(start, end, duration_s, mode, verdict, pid) — so local gate cost is a
+read, not an archaeology dig. The log lives at
+<scratch_root>/check-pr-timing.jsonl (see timing_log_path), overridable
+with $DD_CHECK_PR_TIMING_LOG. The row is written by a TimingRecorder
+(tools/check_pr_timing.py) installed as soon as the arguments parse:
+it writes on normal exit
+(verdict pass/fail/error), from an atexit fallback if the run dies by
+exception (verdict incomplete), and from a signal handler when the run
+is killed by SIGTERM/SIGINT/SIGHUP (verdict killed) — so foreground,
+backgrounded and cap-killed runs each leave exactly one row. A run
+killed by SIGKILL cannot write anything from inside the process; that
+is the one case no in-process instrument can cover.
 """
 from __future__ import annotations
 
@@ -88,7 +103,10 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "tools"))
 
 import affected_tests  # noqa: E402
+import check_pr_timing  # noqa: E402
 import venv_paths  # noqa: E402
+
+TimingRecorder = check_pr_timing.TimingRecorder
 
 VENV = sys.executable
 
@@ -105,6 +123,39 @@ def scratch_root() -> Path:
     """Where check_pr's scratch lives: TMPDIR when the run sets it,
     else a folder under the user's home (issue #1741)."""
     return Path(os.environ.get("TMPDIR") or Path.home() / ".cache" / "depthdriver")
+
+
+TIMING_LOG_ENV = "DD_CHECK_PR_TIMING_LOG"
+
+
+def timing_log_path() -> Path:
+    """The durable timing log's path (issue #2036): one JSON row per
+    check_pr run, appended, never rewritten. $DD_CHECK_PR_TIMING_LOG
+    names another file when set (tests, one-off reads); otherwise the
+    log sits beside check_pr's scratch root — under the user's home by
+    default, so it survives the run and the checkout that made it."""
+    override = os.environ.get(TIMING_LOG_ENV)
+    if override:
+        return Path(override)
+    return scratch_root() / "check-pr-timing.jsonl"
+
+
+def timing_mode(args: argparse.Namespace) -> str:
+    """The run's mode, as the timing row names it: the selection the
+    run paid for, with its modifiers — e.g. "affected", "full",
+    "only-guards", "affected+e2e", "affected+shard-0/4"."""
+    if args.full:
+        mode = "full"
+    elif args.only != "all":
+        mode = f"only-{args.only}"
+    else:
+        mode = "affected"
+    if getattr(args, "e2e", False):
+        mode += "+e2e"
+    if getattr(args, "shard", None) is not None:
+        index, count = args.shard
+        mode += f"+shard-{index}/{count}"
+    return mode
 
 
 def wheel_smoke(tmp: Path) -> int:
@@ -468,6 +519,22 @@ def main(argv: list[str] | None = None) -> int:
         ap.error("--e2e runs as part of the full run; it cannot combine with --only units/guards")
     if args.e2e_parallel and not args.e2e:
         ap.error("--e2e-parallel only changes how --e2e runs; pass --e2e too")
+    # Timing accounting (issue #2036): the recorder arms here — after
+    # the arguments parse, so a usage error or --help (not a run)
+    # writes no row, and before any work, so every later exit path
+    # (return, exception, kill signal) leaves exactly one row.
+    recorder = TimingRecorder(timing_log_path(), timing_mode(args))
+    recorder.install()
+    try:
+        rc = _run_checks(args)
+    except Exception:
+        recorder.write("error")
+        raise
+    recorder.write("pass" if rc == 0 else "fail" if rc == 1 else "error")
+    return rc
+
+
+def _run_checks(args: argparse.Namespace) -> int:
     try:
         files = affected_tests.changed_files(args.base)
     except RuntimeError as exc:

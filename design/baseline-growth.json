@@ -1927,5 +1927,13 @@
     "to": 18045,
     "reason": "route derivation reads the board-finish denomination comment between the body birth field and the cache label, and the GitHub client reads an issue's comments as part of its record",
     "issue": "#2118"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "tools/check_pr.py",
+    "from": 30585,
+    "to": 33333,
+    "reason": "check_pr's timing accounting lands: the timing log path and mode naming and the recorder wiring in main (the recorder itself lives in the new tools/check_pr_timing.py, under the cap)",
+    "issue": "#2036"
   }
 ]
