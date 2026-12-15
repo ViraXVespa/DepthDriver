@@ -681,8 +681,14 @@ class PictureChecksMixin:
                 ask = vision.comfy_asker(self.game, client=self.comfy_client,
                                          cancelled=lambda: job.cancel_requested)
 
-                def review(path: Path, _role: str = role, _ask=ask) -> dict:
-                    return vision.review_image(self.game.checks, path, _role, _ask, log=lambda _m: None)
+                def review(path: Path, _role: str = role, _ask=ask,
+                           _facing=views.direction_for(row["slot"])) -> dict:
+                    # The view row denominates the direction its picture
+                    # was made to face; the facing check charges against
+                    # it, or stands aside where the view names none
+                    # (the three-quarter) — issue #2150.
+                    return vision.review_image(self.game.checks, path, _role, _ask,
+                                               facing=_facing, log=lambda _m: None)
 
                 editor = tune_driver.comfy_editor(self.game, type_id=doc["type"], step=step, subject=subject_id,
                                                   seed=row["seed"], client=self.comfy_client,

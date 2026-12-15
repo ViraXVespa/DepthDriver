@@ -60,7 +60,7 @@ roles:
     - id: facing
       fail_if: The subject faces the wrong way for this view, or which way it faces cannot be told.
     - id: scale
-      fail_if: The subject is far too big or far too small next to the things around it.
+      fail_if: The subject is far too big or far too small in the frame.
     - id: attachment
       fail_if: A held item does not sit in the hand, a part does not join where it should, or the feet do not rest on the floor.
   fill:

@@ -359,6 +359,104 @@ class Unjudged(unittest.TestCase):
                 R.review_image(DOC, self.picture(tmp), "isolated", ask, log=lambda _m: None)
 
 
+class ChecklistContract(unittest.TestCase):
+    """The J5 fix batch (issues #2149, #2150, #2151, #2152): the reply
+    contract charges only what its settler reads, in one text for both
+    forms; the facing check charges against a denominated direction or
+    stands aside; the isolated scale check names the frame."""
+
+    FACING_DOC = {
+        "schema": "dd.checks/1",
+        "fix_library": {},
+        "roles": {"isolated": {"flow": "prompt", "checks": [
+            {"id": "one_thing", "fail_if": "More than one subject."},
+            {"id": "facing", "fail_if": "The subject faces the wrong way for this view, "
+                                       "or which way it faces cannot be told."}]}},
+    }
+
+    def picture(self, tmp):
+        pic = Path(tmp) / "p.png"
+        Image.new("RGB", (8, 8)).save(pic)
+        return pic
+
+    def recording_ask(self, asked):
+        def ask(pic, text):
+            cid = [line.split(":")[0][2:] for line in text.splitlines() if line.startswith("- ")][0]
+            asked.append((cid, text))
+            return reply({cid: True})
+
+        return ask
+
+    def test_both_forms_charge_one_contract_and_no_verdict(self):
+        one = R.prompt_for({"checks": [{"id": "a", "fail_if": "x"}]})
+        two = R.prompt_for({"checks": [{"id": "a", "fail_if": "x"}, {"id": "b", "fail_if": "y"}]})
+        for text in (one, two):
+            self.assertNotIn('"verdict"', text)  # #2149: charged by neither form, read by no settler
+            self.assertIn("set pass to false and say what you cannot see", text)  # #2152
+            self.assertIn("Reply with one JSON object and no markdown.", text)
+        self.assertIn("Answer this one check. Judge only this check.", one)
+        self.assertIn("Include every check id exactly once.", two)
+        self.assertIn("Judge only the checks listed below.", two)
+
+    def test_a_verdict_field_in_a_reply_is_ignored_either_way(self):
+        # #2149: the settler recomputes from the per-check values, so a
+        # reply that still carries the old field settles on its checks.
+        def raw(verdict, a_pass):
+            doc = {"checks": [{"id": "a", "pass": a_pass, "reason": "r"}]}
+            if verdict is not None:
+                doc["verdict"] = verdict
+            return json.dumps(doc)
+
+        self.assertEqual(R.parse_review(raw("pass", False), ["a"])["verdict"], "fail")
+        self.assertEqual(R.parse_review(raw("fail", True), ["a"])["verdict"], "pass")
+        self.assertEqual(R.parse_review(raw(None, True), ["a"])["verdict"], "pass")
+
+    def test_facing_names_the_denominated_direction(self):
+        asked = []
+        with tempfile.TemporaryDirectory() as tmp:
+            got = R.review_image(self.FACING_DOC, self.picture(tmp), "isolated",
+                                 self.recording_ask(asked), facing="facing the camera",
+                                 log=lambda _m: None)
+        facing_asks = [text for cid, text in asked if cid == "facing"]
+        self.assertEqual(len(facing_asks), 1)
+        self.assertIn("The subject is not facing the camera", facing_asks[0])
+        self.assertNotIn("abstained", got)
+        self.assertEqual(got["verdict"], "pass")
+
+    def test_facing_stands_aside_without_a_direction(self):
+        asked = []
+        with tempfile.TemporaryDirectory() as tmp:
+            got = R.review_image(self.FACING_DOC, self.picture(tmp), "isolated",
+                                 self.recording_ask(asked), log=lambda _m: None)
+        self.assertEqual([cid for cid, _text in asked], ["one_thing"])  # never asked
+        self.assertEqual(got["abstained"], [{"id": "facing",
+                                             "reason": "no direction was denominated for this view"}])
+        self.assertNotIn("facing", [row["id"] for row in got["checks"]])
+        self.assertNotIn("unjudged", got)  # abstained is not unjudged: no hold, no fail
+        self.assertEqual(got["verdict"], "pass")
+
+    def test_direction_words_for_the_cardinal_views(self):
+        from depthdriver.drivers import views
+
+        self.assertEqual(views.direction_for("front"), "facing the camera")
+        self.assertEqual(views.direction_for("left"), "in profile, facing left")
+        self.assertEqual(views.direction_for("right"), "in profile, facing right")
+        self.assertEqual(views.direction_for("back"), "facing away from the camera")
+        self.assertIsNone(views.direction_for("three-quarter"))
+        self.assertIsNone(views.direction_for(None))
+
+    def test_isolated_scale_names_the_frame(self):
+        from depthdriver import yamlio
+        from depthdriver.config.load import DEFAULT_CHECKS
+
+        doc = yamlio.load(DEFAULT_CHECKS)
+        isolated = {row["id"]: row["fail_if"] for row in doc["roles"]["isolated"]["checks"]}
+        place = {row["id"]: row["fail_if"] for row in doc["roles"]["place"]["checks"]}
+        self.assertIn("in the frame", isolated["scale"])  # #2151: the referent the picture carries
+        self.assertNotIn("things around it", isolated["scale"])
+        self.assertIn("next to each other", place["scale"])  # the place instance was already coherent
+
+
 if __name__ == "__main__":
     unittest.main()
 

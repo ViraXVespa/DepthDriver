@@ -225,6 +225,18 @@ def _make(game, store, doc: dict, target: dict, step: str, fields: dict,
     return Path(plan.dest), ask_text
 
 
+def _facing_for(target: dict) -> str | None:
+    """The wanted facing for one fill, in the judge's words: an identity
+    slot's view denominates it (front, the left profile, back — the
+    views machinery's own names, through _VIEW_FOR_SLOT). Every other
+    family's slot words name an expression or a state, not a direction,
+    so none is denominated for those fills and the checklist's facing
+    check stands aside for them (issue #2150)."""
+    if target["family"] != "identity":
+        return None
+    return views_driver.direction_for(_VIEW_FOR_SLOT.get(target["slot"]))
+
+
 def _judge_and_settle(game, store, doc: dict, target: dict, step: str, made: Path,
                       ask_text: str, source_ref: str | None, *, client, ask,
                       edit, turns: int, seed: int, accepted: set[str], log,
@@ -238,7 +250,8 @@ def _judge_and_settle(game, store, doc: dict, target: dict, step: str, made: Pat
 
     def review(path: Path) -> dict:
         return vision.review_image(game.checks, path, REF_FILL_ROLE, ask,
-                                   prompt=ask_text, log=lambda _m: None)
+                                   prompt=ask_text, facing=_facing_for(target),
+                                   log=lambda _m: None)
 
     reviewed = review(made)
     candidate, tune_row = made, None
