@@ -416,20 +416,20 @@ def _data_tools() -> list[_Tool]:
                      id=_opt(_str("the new subject's id (default: the name as a slug)")),
                      template=_opt(_str("the id of a subject of the same type to copy"))),
               _h_create),
-        _Tool("set", "Set one facet field on one subject, for example lore.description or the tags facet; or one field of a step's own data as sections.<step>.<field>, for example sections.dialog.lines; or the subject's picture registry — the pictures it has had made, each entry naming its file — as pictures. The prompts block stays on the record and get shows it; set does not write that block. Not for changing everything a search matches, use set_many; not for the reference pool, use refs_add.",
+        _Tool("set", "Set one facet field on one subject, for example lore.description or the tags facet; or one field of a step's own data as sections.<step>.<field>, for example sections.dialog.lines; or the subject's picture registry as pictures: the whole list of its picture rows, each row an object naming its file and its state — pending (registered, not yet judged; the state a row holds when it names none), approved (standing: the export, the dataset and the sheets read it), rejected (turned back, kept as the attempt record) or hidden (kept in the registry, off the standing lists) — with any keys the row keeps beside those, a note, its provenance, a pose; a picture the list does not name leaves the registry. Or the subject's chain edits as chain.edits: a list of change objects, each naming op and step — bypass, remove, move (to: the step to sit before, or null for the end), insert (step names the new step, of a kind; params, stage and label may ride along), params (the step's own settings), link (with: the step whose settings it takes) or unlink. The prompts block is legacy: it stays on the record and get shows it, but set does not write that block and a run does not read it. Not for changing everything a search matches, use set_many; not for the reference pool, use refs_add.",
               _args("type", "id", "path", "value", type=_str("the subject type"), id=_str("the subject id"),
-                     path=_str("facet.field, a list facet such as tags, sections.<step>.<field>, or pictures. Not prompts.detail or prompts.steps: those are stored and shown, and a run does not read them"),
+                     path=_str("facet.field, a list facet such as tags, sections.<step>.<field>, pictures, or chain.edits. Not prompts.detail or prompts.steps: that block is legacy — stored and shown, never read by a run"),
                      value=_any("the new value: words, a number, true/false, a list or an object"),
                      by=_opt(_str("who wrote it"))),
               _h_set),
-        _Tool("set_many", "Set one facet field on every subject a find matches (by type, tag or name), in order; stops at the first refusal. The prompts block stays on the record and get shows it; set does not write that block. Not for one subject only, use set.",
+        _Tool("set_many", "Set one facet field on every subject a find matches (by type, tag or name), in order; stops at the first refusal. The prompts block is legacy: it stays on the record and get shows it, but set does not write that block and a run does not read it. Not for one subject only, use set.",
               _args("path", "value", type=_opt(_str("only this type")), tag=_opt(_str("only subjects with this tag")),
                      name=_opt(_str("only subjects whose name holds these words")),
-                     path=_str("facet.field, a list facet such as tags, sections.<step>.<field>, or pictures. Not prompts.detail or prompts.steps: those are stored and shown, and a run does not read them"),
+                     path=_str("facet.field, a list facet such as tags, sections.<step>.<field>, pictures, or chain.edits. Not prompts.detail or prompts.steps: that block is legacy — stored and shown, never read by a run"),
                      value=_any("the new value: words, a number, true/false, a list or an object"),
                      by=_opt(_str("who wrote it"))),
               _h_set_many),
-        _Tool("set_fields", "Set several fields on ONE subject in one call, all-or-nothing: items is a list of {path, value} pairs, each set with set's own validation, and if any item is refused the record is restored to what it was before the batch — no partial writes. The answer names the applied paths, or the refused item with its reason and what was rolled back. Needs --write. Not for one field only, use set; not for every subject a search matches, use set_many.",
+        _Tool("set_fields", "Set several fields on ONE subject in one call, all-or-nothing: items is a list of {path, value} pairs, each set with set's own validation, and if any item is refused the record is restored to what it was before the batch — no partial writes. The answer names the applied paths, or the refused item with its reason and what was rolled back, and a refusal's answer says in so many words that nothing was applied. Needs --write. Not for one field only, use set; not for every subject a search matches, use set_many.",
               _args("type", "id", "items", type=_str("the subject type"), id=_str("the subject id"),
                     items={"type": "array", "description": "the fields to set, in order: each {path, value}",
                            "items": _args("path", "value", path=_str("facet.field, a list facet such as tags, or sections.<step>.<field>"),
@@ -2603,3 +2603,36 @@ def serve(backend: Backend, write: bool = False, by: str | None = None,
             out.flush()
     announcer.join()
     return 0
+
+
+def serve_refusal(message: str, inp=None, out=None) -> int:
+    """Answer every request with the one refusal, until the stream ends.
+
+    The startup-refusal shape (issue #2061): the server could not start
+    on its directory at all, so no Server exists to answer — but a
+    caller on the protocol stream is still owed the reason in band,
+    never the silence of a closed stream (the #732 rule, applied before
+    the first request). Every request gets the same JSON-RPC error
+    carrying the diagnosis; a notification, which is owed no answer,
+    gets none. Returns how many requests were answered.
+    """
+    inp = sys.stdin if inp is None else inp
+    out = sys.stdout if out is None else out
+    answered = 0
+    for line in inp:
+        if not line.strip():
+            continue
+        try:
+            msg = json.loads(line)
+        except (ValueError, RecursionError):
+            out.write(json.dumps({"jsonrpc": "2.0", "id": None, "error": {
+                "code": -32700, "message": "not JSON: send one JSON message per line"}}) + "\n")
+            out.flush()
+            continue
+        if not isinstance(msg, dict) or msg.get("id") is None:
+            continue  # a notification: no answer is owed
+        out.write(json.dumps({"jsonrpc": "2.0", "id": msg["id"], "error": {
+            "code": -32000, "message": message}}) + "\n")
+        out.flush()
+        answered += 1
+    return answered

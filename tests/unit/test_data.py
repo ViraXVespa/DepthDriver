@@ -257,6 +257,9 @@ class DataLayer(GameCase):
             self.assertIn("prompts is not a facet", message, path)
             self.assertIn("a run does not read", message, path)
             self.assertIn("style lock", message, path)
+            # Issue #2062: the refusal names the block legacy, so the
+            # stored shape stops presenting as a prompt home.
+            self.assertIn("legacy", message, path)
         self.assertEqual(self.store.load("hero"), before, "a refused set writes nothing")
         out = set_many(self.store, path="prompts.detail", value="a tall keeper")
         self.assertEqual(out["applied"], [])
