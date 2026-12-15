@@ -139,7 +139,15 @@
   },
   {
     "path": "depthdriver/core/store.py",
-    "bytes": 46812
+    "bytes": 47478,
+    "raises": [
+      {
+        "from": 46812,
+        "to": 47478,
+        "reason": "subject names fold to an id through NFKD so accented letters keep a readable slug",
+        "issue": "#1837"
+      }
+    ]
   },
   {
     "path": "depthdriver/data/__init__.py",
