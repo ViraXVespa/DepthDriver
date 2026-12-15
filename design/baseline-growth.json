@@ -1371,4 +1371,22 @@
     "reason": "the prompts block marked legacy in the record spec and the MCP inventory",
     "issue": "#2062"
   }
+  ,
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/mcp/server.py",
+    "from": 179923,
+    "to": 183118,
+    "reason": "the prompt packet gains its identity, parts and premises parts",
+    "issue": "#2063"
+  }
+  ,
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "design/mcp-server.md",
+    "from": 100830,
+    "to": 101718,
+    "reason": "the prompt packet's identity, parts and premises parts documented in the MCP design doc",
+    "issue": "#2063"
+  }
 ]

@@ -357,7 +357,7 @@
   },
   {
     "path": "depthdriver/mcp/server.py",
-    "bytes": 179923,
+    "bytes": 183118,
     "raises": [
       {
         "from": 177543,
@@ -376,6 +376,12 @@
         "to": 179923,
         "reason": "the prompts block marked legacy on the surfaces that present it, and the set_fields refusal note",
         "issue": "#2062"
+      },
+      {
+        "from": 179923,
+        "to": 183118,
+        "reason": "the prompt packet gains its identity, parts and premises parts",
+        "issue": "#2063"
       }
     ]
   },
