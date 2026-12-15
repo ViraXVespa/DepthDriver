@@ -21,6 +21,11 @@ model; ``comfy_editor`` builds the real edit from the catalog's edit workflow (d
 A review may name checks it never judged (drivers/review.py's ``unjudged``): when there is no judged
 failure to act on, the tune holds — an unanswered check is not a pass, and no edit is computed from a
 verdict nobody gave. The picture is kept and the gap is on the record, the way an unfixed failure holds.
+
+A caller may name standing lines for the run (issue #2065): ``locked`` — the starting prompt's
+structural lines (the flat-magenta-plate wording a keying chain depends on) — and ``restate`` — lines
+the caller wants said again on every turn (extremities, which drift between states). Both ride every
+turn's edit text exactly as written, after the turn's corrections, and stand on the report.
 """
 from __future__ import annotations
 
@@ -36,24 +41,40 @@ from depthdriver.drivers import review as vision
 DEFAULT_TURNS = 4
 
 
-def edit_prompt(adds: list[str]) -> str:
-    """The edit text for one turn: keep everything, change only what the fixes say."""
+def edit_prompt(adds: list[str], locked: list[str] | None = None, restate: list[str] | None = None) -> str:
+    """The edit text for one turn: keep everything, change only what the fixes say.
+
+    The standing lines (``locked``, then ``restate``) ride after the turn's
+    corrections exactly as written — a correction turn never rewrites,
+    shortens or drops them, so what the caller locked survives every turn
+    byte-identical.
+    """
     lines = [str(line).strip() for line in adds if str(line).strip()]
     if not lines:
         raise ValueError("tune edit needs a correction")
-    return ("Edit Picture 1. It is the still to change. Change only what this says. "
+    text = ("Edit Picture 1. It is the still to change. Change only what this says. "
             "Keep the pose, the camera, the framing, and the background. " + " ".join(lines))
+    standing = [str(line) for line in locked or [] if str(line).strip()]
+    standing += [str(line) for line in restate or [] if str(line).strip()]
+    if standing:
+        text += " " + " ".join(standing)
+    return text
 
 
 def run_tune(checks_doc: dict, image: Path, role: str, dest: Path, review: Callable[[Path], dict], edit: Callable,
              *, turns: int = DEFAULT_TURNS, first_review: dict | None = None, gates: dict | None = None,
              seed: int | None = None, source: Path | None = None,
+             locked: list[str] | None = None, restate: list[str] | None = None,
              cancelled: Callable[[], bool] | None = None) -> dict:
     """Drive review and an edit of the current still until pass, hold, rebuild, error, or the turn limit.
 
     `seed` is the seed the starting picture was made with. Each step records the seed the picture it
     reviewed was made with (turn N used seed + N), and the report records the base seed, so the tune
     can be repeated from the record.
+
+    `locked` and `restate` are the caller's standing lines: they ride every
+    turn's edit text exactly as written (see `edit_prompt`) and stand on the
+    report, so the record of a tune says what was held through its turns.
 
     `cancelled` is a no-arg callable checked before each turn: when it turns true the tune stops
     by raising `ComfyCancelled` (the same signal a cancelled ComfyUI wait raises, e.g. through
@@ -70,7 +91,9 @@ def run_tune(checks_doc: dict, image: Path, role: str, dest: Path, review: Calla
     shutil.copy2(image, current)
     report: dict = {"schema": "dd.tune/1", "role": role, "status": "error", "turns": 0, "limit": turns,
                     "image": "turn-0.png", "steps": [],
-                    **({"seed": seed} if seed is not None else {})}
+                    **({"seed": seed} if seed is not None else {}),
+                    **({"locked": [str(line) for line in locked]} if locked else {}),
+                    **({"restate": [str(line) for line in restate]} if restate else {})}
     made = 0
     noted: set[str] = set()  # source-match readings already sentenced on an earlier turn
     while True:
@@ -120,7 +143,8 @@ def run_tune(checks_doc: dict, image: Path, role: str, dest: Path, review: Calla
         made += 1
         target = dest / f"turn-{made}.png"
         try:
-            got = edit(edit_prompt(plan["adds"]), list(plan["negatives"]), made, current, target)
+            got = edit(edit_prompt(plan["adds"], locked=locked, restate=restate),
+                       list(plan["negatives"]), made, current, target)
             step["note"] = f"Edited {current.name}."
         except ComfyCancelled:
             raise  # a cancel is not a failed edit: the wait already interrupted the run
