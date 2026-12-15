@@ -4906,6 +4906,8 @@ class TerritoryCaseTests(unittest.TestCase):
     PRE_2045_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2045_TERRITORY_ACTION_FINGERPRINTS"]
     PRE_2049_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2049_ACTION_FINGERPRINTS"]
     PRE_2049_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2049_TERRITORY_ACTION_FINGERPRINTS"]
+    PRE_2050_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2050_ACTION_FINGERPRINTS"]
+    PRE_2050_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2050_TERRITORY_ACTION_FINGERPRINTS"]
 
     # The fingerprint action:variant carried until the card judge
     # learned to read each region's colour as a number beside the
@@ -5436,6 +5438,39 @@ class TerritoryCaseTests(unittest.TestCase):
         cov = coverage_mod.coverage(doc)
         for case_id in old:
             self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_entries_recorded_before_the_2050_edit_fix_read_stale(self):
+        """The action:edit entry from before the edit review-prompt
+        fix (issue #2050) reads stale: its review showed the
+        no-prompt stand-in where the requested change should have
+        stood, and the scenario words are part of the case's
+        fingerprint, so the words the entry was judged under are
+        not the words that stand now, and the old value is owed a
+        re-run under them. The case stands outside the tracked
+        baseline, so its old value is kept only by record 062."""
+        old = self.PRE_2050_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
+
+    def test_territory_entries_recorded_before_the_2050_edit_fix_read_stale(self):
+        """The territory edit entry from before the edit
+        review-prompt fix (issue #2050) reads stale, the same read
+        as the tracked case: its scenario standard gained the
+        change clause, and the old value stands outside the
+        tracked baseline, kept only by record 062."""
+        old = self.PRE_2050_TERRITORY_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
 
     def test_territory_entries_recorded_before_the_2049_smooth_fix_read_stale(self):
         """The four territory smooth entries from before the
@@ -9238,6 +9273,31 @@ class RunnerFakeTests(TempDirCase):
         self.assertIn("the front picture is the attached reference", text)
         self.assertNotIn("existing three-dimensional body", text)
         self.assertNotIn("the same body with a cleaner", text)
+
+    def test_edit_request_records_the_change_it_asked_for(self):
+        """An edit run's recorded request carries the prompt the edit
+        plan sent (issue #2050): the handler's used entry names it,
+        the runner records it as the request, and the assembled
+        review shows the requested change in the prompt slot — not
+        the no-prompt stand-in that used to stand there while the
+        scenario charged judging a change the prompt never named.
+        The scenario's standard names the change as meant to be
+        there, so the correct body — wearing it — no longer reads
+        as unexplained extra mass."""
+        case = self.cases["action:edit"]
+        composed = ("Studio picture, clean line art. A standing figure of ordinary build, "
+                    "evenly proportioned, arms resting at its sides. "
+                    "Give the figure a long red cloak.")
+        result = {"ok": True, "used": [{"path": "gen/edited.png", "seed": 7, "settings": {},
+                                        "prompt": composed, "negative": "",
+                                        "workflow": "edit"}]}
+        req = runner_mod._request_from_result(case.run, result)
+        self.assertEqual(req["prompt"], composed)
+        entry = {"verdict": "pass", "request": req}
+        text = review_mod.assemble_prompt(case, entry, [], result_count=6)
+        self.assertIn("Give the figure a long red cloak.", text)
+        self.assertNotIn(review_mod.NO_PROMPT, text)
+        self.assertIn("what the change adds is meant to be there", text)
 
     def test_picture_operation_cases_pass(self):
         """The picture-operation cases end to end against the fake: the

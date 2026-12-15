@@ -94,8 +94,11 @@ _TERRITORY_SCENARIO_A = {
         "body's shape. "
         + _CLAY_VIEWS_NOTE +
         " A successful result is one coherent solid body, the same figure "
-        "the picture showed, complete, with no missing parts, no extra "
-        "bodies, and no collapsed or melted geometry."),
+        "the picture showed, carrying the change the prompt names — what "
+        "the change adds is meant to be there, not an extra part — with "
+        "everything the change does not name unchanged, complete, with no "
+        "missing parts, no extra bodies, and no collapsed or melted "
+        "geometry."),
     "action:body@npc/body": (
         "A studio body-building test on the npc type's body step: the body "
         "action built a three-dimensional body for an npc subject from its "
