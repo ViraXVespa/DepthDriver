@@ -63,7 +63,9 @@ class FakeGh:
         self.issues[n]["assignees"] = [a for a in self.issues[n]["assignees"] if a not in logins]
 
     def claimed_issues(self):
-        return [n for n, i in self.issues.items() if self.label in i["labels"] and i["state"] == "open"]
+        # Mirrors the real client: claimed issues in any state, so the
+        # sweep can see (and release) claims left on closed issues (#2147).
+        return [n for n, i in self.issues.items() if self.label in i["labels"]]
 
     def linked_prs(self, n):
         return [self.prs[p] | {"number": p} for p in self.issues[n]["prs"]]
@@ -406,9 +408,11 @@ class Sweep(unittest.TestCase):
         self.assertEqual(gh.issues[8]["assignees"], ["maint"])
 
     def test_closed_claimed_issue_loses_the_label(self):
+        # No stubbing of claimed_issues: the sweep's own read must surface
+        # the closed issue (it once read open-only, and this test bypassed
+        # the read with a lambda — the backstop was dead code, #2147).
         gh = self.claimed()
         gh.issues[7]["state"] = "closed"
-        gh.claimed_issues = lambda: [7]
         self.assertEqual(self.sweep(gh, at(1)), [(7, "closed")])
         self.assertEqual(gh.issues[7]["labels"], [])
 
@@ -490,7 +494,10 @@ class HttpClient(unittest.TestCase):
                 if path.endswith("/assignees") and self.command == "POST":
                     return self.reply(201, {"assignees": [{"login": a} for a in body["assignees"]]})
                 if path.endswith("/issues") and self.command == "GET":
-                    return self.reply(200, [{"number": 3}, {"number": 4, "pull_request": {}}])
+                    found = [{"number": 3}, {"number": 4, "pull_request": {}}]
+                    if "state=all" in self.path:      # a closed claimed issue is listed only when the read asks for every state
+                        found.append({"number": 6})
+                    return self.reply(200, found)
                 if path.endswith("/timeline"):
                     return self.reply(200, [{"event": "labeled"}, {"event": "cross-referenced", "source": {"issue": {"number": 9, "pull_request": {}, "user": {"login": "ana"}, "created_at": "2026-12-02T10:00:00Z"}}}])
                 if path.endswith("/commits"):
@@ -508,7 +515,7 @@ class HttpClient(unittest.TestCase):
             self.assertEqual(gh.add_assignees(5, ["ana"]), ["ana"])
             gh.remove_assignees(5, ["ana"])
             gh.remove_label(5, "claimed")                     # a 404 on delete is fine
-            self.assertEqual(gh.claimed_issues(), [3])        # pull requests are not issues to claim
+            self.assertEqual(gh.claimed_issues(), [3, 6])     # pull requests are not issues to claim; #6 is closed and still listed (#2147)
             self.assertEqual(gh.linked_prs(5), [{"number": 9, "author": "ana", "created_at": "2026-12-02T10:00:00Z", "state": "open", "merged_at": None}])
             self.assertEqual(gh.open_issues(), [3])
             self.assertEqual(gh.pr_events(9), [{"at": "2026-12-03T10:00:00Z", "who": "ana", "kind": "commit"}])

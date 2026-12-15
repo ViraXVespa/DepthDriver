@@ -784,7 +784,15 @@
   },
   {
     "path": "tools/claims.py",
-    "bytes": 26914
+    "bytes": 27280,
+    "raises": [
+      {
+        "from": 26914,
+        "to": 27280,
+        "reason": "the claimed-issue read asks for every state so the sweep's closed-issue backstop can see its issues, with the comment saying why (issue #2147)",
+        "issue": "#2147"
+      }
+    ]
   },
   {
     "path": "tools/coupling.py",
