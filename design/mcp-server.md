@@ -25,7 +25,11 @@ checkout has since moved. The announcement and the tool also carry the checkout'
 the branch it stands on (or its detached state), its uncommitted changes, and how many commits it stands
 behind or ahead of the `origin/main` ref recorded in the checkout — the server never fetches, so the
 comparison is as fresh as the last fetch, and a checkout with no such ref recorded says it cannot compare
-rather than reporting itself current. `--write` turns writes on; without it the server is read-only (below). `--by NAME` signs writes;
+rather than reporting itself current. If the folder is not a DepthDriver store (no `depthdriver.toml`), the
+server cannot start, and the refusal travels the protocol stream as well as standard error (issue #2061):
+the process answers every request with the one JSON-RPC error naming the state and the remedy
+(`dd init DIR`), so a client reads the diagnosis on the stream it reads everything else on — never just
+a closed stream — and exits when the stream closes. `--write` turns writes on; without it the server is read-only (below). `--by NAME` signs writes;
 otherwise the host file's `[me]` name, like `dd data`.
 
 **Protocol.** JSON-RPC 2.0, one message per line on standard input/output.

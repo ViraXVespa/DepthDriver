@@ -2603,3 +2603,36 @@ def serve(backend: Backend, write: bool = False, by: str | None = None,
             out.flush()
     announcer.join()
     return 0
+
+
+def serve_refusal(message: str, inp=None, out=None) -> int:
+    """Answer every request with the one refusal, until the stream ends.
+
+    The startup-refusal shape (issue #2061): the server could not start
+    on its directory at all, so no Server exists to answer — but a
+    caller on the protocol stream is still owed the reason in band,
+    never the silence of a closed stream (the #732 rule, applied before
+    the first request). Every request gets the same JSON-RPC error
+    carrying the diagnosis; a notification, which is owed no answer,
+    gets none. Returns how many requests were answered.
+    """
+    inp = sys.stdin if inp is None else inp
+    out = sys.stdout if out is None else out
+    answered = 0
+    for line in inp:
+        if not line.strip():
+            continue
+        try:
+            msg = json.loads(line)
+        except (ValueError, RecursionError):
+            out.write(json.dumps({"jsonrpc": "2.0", "id": None, "error": {
+                "code": -32700, "message": "not JSON: send one JSON message per line"}}) + "\n")
+            out.flush()
+            continue
+        if not isinstance(msg, dict) or msg.get("id") is None:
+            continue  # a notification: no answer is owed
+        out.write(json.dumps({"jsonrpc": "2.0", "id": msg["id"], "error": {
+            "code": -32000, "message": message}}) + "\n")
+        out.flush()
+        answered += 1
+    return answered
