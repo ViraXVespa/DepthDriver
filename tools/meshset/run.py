@@ -416,7 +416,7 @@ def _ask_loop(ask, picture: Path, prompt: str, *, drop_tail: bool = False) -> di
 _FABRICATION_CODE_PATHS = (
     "tools/meshset/run.py",
     "depthdriver/smoke/review.py",
-    "depthdriver/smoke/media.py",
+    "depthdriver/smoke/media.py",  # release-check: allow (the module's own filename trips the game-words list; the fabrication closure names the file it hashes)
     "depthdriver/smoke/artifacts.py",
     "depthdriver/smoke/ledger.py",
     "depthdriver/smoke/cases.py",
