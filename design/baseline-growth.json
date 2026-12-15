@@ -1718,4 +1718,13 @@
     "reason": "the decisions log records that articulation and identity are named checks, decided against the subject's reference pictures, and that they stay off the one-image review",
     "issue": "#2113"
   }
+  ,
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "docs/field-notes/practice/generated-files.md",
+    "from": 9103,
+    "to": 9526,
+    "reason": "the generated-files note records that main carries the CLI command table",
+    "issue": "#2101"
+  }
 ]
