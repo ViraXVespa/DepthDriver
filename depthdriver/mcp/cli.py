@@ -10,7 +10,7 @@ import sys
 from depthdriver import NAME
 from depthdriver.config.find import GameNotFound, find_game
 from depthdriver.config.load import load_game
-from depthdriver.mcp.server import serve
+from depthdriver.mcp.server import serve, serve_refusal
 from depthdriver.studio.backend import Backend
 
 
@@ -19,6 +19,17 @@ def cmd_mcp(args) -> int:
         root, _how = find_game(getattr(args, "game", None))
     except GameNotFound as exc:
         print(f"{NAME}: {exc}", file=sys.stderr)
+        # The caller on the protocol stream is owed the same diagnosis
+        # in band (issue #2061): an MCP client reads the stream, not
+        # stderr, and a process that simply exits reads as a server
+        # that died without a reason. On a terminal there is no such
+        # caller — exit at once, as before.
+        try:
+            interactive = sys.stdin.isatty()
+        except (AttributeError, ValueError):
+            interactive = False
+        if not interactive:
+            serve_refusal(f"{NAME}: {exc}")
         return 1
     game = load_game(root)
     # The studio server stack is imported here, not at module level:

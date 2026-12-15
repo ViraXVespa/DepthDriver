@@ -25,7 +25,8 @@ def _as_game(path: Path, how: str) -> Path:
     if path.is_file() and path.name == CONFIG_NAME:
         path = path.parent
     if not _has_config(path):
-        raise GameNotFound(f"{how} points at {path}, which has no {CONFIG_NAME}.")
+        raise GameNotFound(f"{how} points at {path}, which has no {CONFIG_NAME} — not a "
+                           f"DepthDriver store. Start one there with: dd init {path}")
     return path
 
 
