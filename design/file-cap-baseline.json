@@ -785,6 +785,18 @@
     ]
   },
   {
+    "path": "tools/route.py",
+    "bytes": 15605,
+    "raises": [
+      {
+        "from": null,
+        "to": 15605,
+        "reason": "the board's routing command: selection on the organization's axes, derivation from each issue's record, and the routing act in the claims grammar's form",
+        "issue": "#2116"
+      }
+    ]
+  },
+  {
     "path": "tools/verb_registration.py",
     "bytes": 30432
   }
