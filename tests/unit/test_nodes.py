@@ -249,6 +249,14 @@ class Install(unittest.TestCase):
             self.assertTrue((custom / "ShipPack").is_dir())
         self.assertEqual(git.calls, [])
 
+    def test_a_shipped_pack_this_install_does_not_carry_is_refused(self):
+        registry = {"ShipPack": reg_entry(pack="ShipPack", rev=None,
+                                          path="comfy_nodes/no_such_pack",
+                                          workflows=("wf-b",))}
+        steps = core.plan_install(registry, {}, Path("custom_nodes"), workflow="wf-b")
+        self.assertEqual(steps[0]["action"], "refuse")
+        self.assertIn("does not carry", steps[0]["detail"])
+
     def test_requirements_are_named_not_run(self):
         git = FakeGit()
         said = []

@@ -1211,4 +1211,13 @@
     "reason": "dd nodes lands (issue #2024): the regenerated what-it-does index (tools/index_doc.py) gains the nodes command's row",
     "issue": "#2024"
   }
+  ,
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "design/code-map.md",
+    "from": 12397,
+    "to": 12494,
+    "reason": "dd nodes lands (issue #2024): the code-map's ComfyUI client row gains the depthdriver/nodes package group (CI's code-map check named the package unmapped)",
+    "issue": "#2024"
+  }
 ]

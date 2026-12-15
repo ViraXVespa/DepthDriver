@@ -47,7 +47,11 @@ def plan_install(registry: dict[str, dict], installed: dict[str, dict],
         step: dict = {"pack": name, "dest": dest, "entry": entry}
         if entry["path"]:
             source = REPO_DIR / entry["path"]
-            if got is not None:
+            if got is None and not source.is_dir():
+                step.update(action="refuse", detail=f"it ships with the DepthDriver repo at "
+                            f"{entry['path']}, which this install does not carry — install "
+                            "from a DepthDriver checkout")
+            elif got is not None:
                 step.update(action="skip", detail="already in custom_nodes/ "
                             "(it ships with DepthDriver; the copy there is the install)")
             else:
