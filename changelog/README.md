@@ -11,12 +11,21 @@ Every change — code, docs, CI, anything; there are no exempt changes —
 adds exactly **one entry file** to `changelog/unreleased/`, in the same
 PR as the change:
 
-- **Filename:** `M.m.p-<slug>.md`, where `M.m.p` is the version the
-  entry will release as, derived when the PR is written (the latest
-  release raised by the largest pending bump, this entry's included),
-  and `<slug>` is a short distinguishing phrase. The name is a label,
-  not a promise: if a larger bump lands first, the release takes the
-  larger version anyway.
+- **Filename in flight:** `next-<slug>.md` — the versionless
+  working name, where `<slug>` is a short distinguishing phrase.
+  This repo declares the **labelled** derivation mode
+  (`changelog/mode`; GameRight issue #761, adopted here in issue
+  #2180): an entry's version label is its landing position in the
+  version line, and a landing position exists only at landing, so
+  no author assigns one. An entry may instead be written carrying
+  a label (`M.m.p-<slug>.md`), but the machinery treats a carried
+  label as provisional: the check judges the entry by its
+  position-to-be and never refuses the label, and the landing
+  step replaces it with the assigned one.
+- **Filename at landing:** `M.m.p-<slug>.md`, assigned by the
+  landing step (see *Landing*, below): the standing chain's end
+  raised by this entry's bump, read from the chain as it stands
+  at the moment of landing.
 - **Format:** two header lines, a blank line, then a plain-words
   summary of the change:
 
@@ -84,8 +93,32 @@ gameright doc changelog check --range origin/main...HEAD --base-ref origin/main 
 ```
 
 A change set fails if it adds no entry, adds more than one, or adds a
-malformed one (missing bump, missing `ship`, empty summary, or a
-filename that collides with an entry already pending).
+malformed one (missing bump, missing `ship`, empty summary). Under
+the labelled mode the check judges a new entry by its position-to-be:
+a working name is lawful, and a carried label is denominated
+provisional on the verdict's face and never refused. On a landed tree
+(the local check, with no change set) the same check judges the
+standing labels against the chain the standing entries themselves
+form, and names any label no landing step assigned.
+
+## Landing
+
+A change lands in this order: the branch passes the pre-PR gate, the
+PR's CI reads green, and then — on the branch's clean checkout,
+before the merge — the landing step assigns the entry its label:
+
+```
+gameright doc changelog land --base-ref origin/main --root .
+```
+
+The step reads the live chain from `origin/main`, renames the
+branch's entry to its assigned label, and commits the rename as one
+mechanical commit (`changelog: assign …`) whose whole content is the
+rename. Push that commit, let CI read green on the new head, then
+merge. The label standing in the merged tree is the machinery's
+assignment, never a hand-carried number — so a landing that moves
+ahead of an in-flight entry costs its author no renumber, and a red
+changelog check is never cured by renaming the file by hand.
 
 ## Releases
 
