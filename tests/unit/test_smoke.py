@@ -11977,23 +11977,43 @@ class ReviewTests(TempDirCase):
         # Issue #2008: the three questions never asked the reviewer to
         # count parts — completeness rode on prose, and a headless
         # body passed 4/4. A mesh-judged case's prompt carries the
-        # inventory charge after its scenario (the second question's
-        # standard, as an instruction to enumerate); no other
-        # judge's prompt does. The scenario the charge rides with
+        # inventory charge after its scenario (the completeness leg
+        # of the second question's standard, as an instruction to
+        # enumerate); no other judge's prompt does. The scenario
+        # the charge rides with
         # states the panels' shared framing (#2009), the positive
         # test for a missing part (#2011) and the six views (#2012).
         case = self.cases["workflow:hunyuan-2.0-mv"]
         entry = self._record(case.id)
         text = review_mod.assemble_prompt(case, entry, [], result_count=6)
-        self.assertIn(review_mod.MESH_INVENTORY_CHARGE, text)
+        self.assertIn(review_mod._inventory_charge([]), text)
         self.assertIn("count the body's parts against the reference figure", text)
-        self.assertIn("heads, ears, arms, hands, legs and feet", text)
+        self.assertIn("heads, ears, arms, hands, legs, calves and feet", text)
         self.assertIn("at the same scale", text)
         self.assertIn("it is missing, and a missing part is a defect", text)
         self.assertIn("front, left, right, back and above", text)
         still = self.cases["workflow:qwen-int8"]
         other = review_mod.assemble_prompt(still, self._record(still.id), [], result_count=1)
-        self.assertNotIn(review_mod.MESH_INVENTORY_CHARGE, other)
+        self.assertNotIn(review_mod._inventory_charge([]), other)
+
+    def test_template_asks_a_mesh_review_the_mesh_third_question(self):
+        # Issues #2047–#2048: on the mesh path the third question's
+        # catalogue drops "extra or missing parts" — the inventory's
+        # own ground there, which drew a second No for one defect —
+        # and "garbled text", which on a clay sheet can only fault
+        # the sheet's own captions and number badges. The picture
+        # judges keep the full catalogue: their second question is
+        # no part inventory, and their results can carry text.
+        case = self.cases["workflow:hunyuan-2.0-mv"]
+        text = review_mod.assemble_prompt(case, self._record(case.id), [], result_count=6)
+        self.assertIn(review_mod.QUESTIONS_MESH[2], text)
+        self.assertNotIn("extra or missing parts", text)
+        self.assertNotIn("garbled text", text)
+        still = self.cases["workflow:qwen-int8"]
+        other = review_mod.assemble_prompt(still, self._record(still.id), [], result_count=1)
+        self.assertIn(review_mod.QUESTIONS[2], other)
+        self.assertIn("extra or missing parts", other)
+        self.assertIn("garbled text", other)
 
     # -- the reply parsing
     def test_parse_clean_numbered(self):
