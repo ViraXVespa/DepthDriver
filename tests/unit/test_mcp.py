@@ -6,6 +6,7 @@ lines out. The game is a fresh copy of the minigame fixture.
 import io
 import json
 import sys
+import tempfile
 from contextlib import redirect_stdout
 from pathlib import Path
 from unittest import mock
@@ -17,7 +18,7 @@ from depthdriver.cli.main import main
 from depthdriver.config.load import load_game
 from depthdriver.core import roadmap as roadmap_mod
 from depthdriver.data import add_link
-from depthdriver.mcp.server import Server, serve
+from depthdriver.mcp.server import Server, serve, serve_refusal
 from depthdriver.studio.backend import Backend
 from tests.helpers import GameCase, mcp_route
 
@@ -1171,6 +1172,43 @@ class McpCase(GameCase):
         rows = [json.loads(line) for line in out.getvalue().splitlines()]
         self.assertEqual(rows[0]["result"]["serverInfo"]["name"], "depthdriver")
         self.assertIn("Hero", rows[1]["result"]["content"][0]["text"])
+
+    def test_dd_mcp_against_a_non_store_answers_in_band(self):
+        # Issue #2061: pointed at a directory that is not a store, the
+        # server used to exit before speaking, so a client saw only a
+        # closed stream. The refusal now travels the protocol stream
+        # itself, naming the state and the remedy.
+        text = (json.dumps(self.req(1, "initialize", {"protocolVersion": "2024-11-05",
+                                                      "capabilities": {},
+                                                      "clientInfo": {"name": "t", "version": "0"}}))
+                + "\n")
+        with tempfile.TemporaryDirectory() as tmp:
+            with mock.patch.object(sys, "stdin", io.StringIO(text)):
+                out = io.StringIO()
+                with redirect_stdout(out):
+                    code = main(["mcp", "--game", tmp])
+        self.assertEqual(code, 1)
+        rows = [json.loads(line) for line in out.getvalue().splitlines()]
+        self.assertEqual(len(rows), 1)
+        words = rows[0]["error"]["message"]
+        self.assertIn("not a DepthDriver store", words)
+        self.assertIn("dd init", words)
+
+    def test_serve_refusal_answers_every_request_with_the_diagnosis(self):
+        # Issue #2061's refusal loop: every request is answered with
+        # the one diagnosis; a notification is owed no answer.
+        text = "\n".join([
+            json.dumps(self.req(1, "initialize", {})),
+            json.dumps({"jsonrpc": "2.0", "method": "notifications/initialized"}),
+            json.dumps(self.req(2, "tools/list")),
+        ]) + "\n"
+        out = io.StringIO()
+        answered = serve_refusal("the diagnosis", inp=io.StringIO(text), out=out)
+        self.assertEqual(answered, 2)
+        rows = [json.loads(line) for line in out.getvalue().splitlines()]
+        self.assertEqual([r["id"] for r in rows], [1, 2])
+        for row in rows:
+            self.assertEqual(row["error"]["message"], "the diagnosis")
 
 
 class SetFieldsCase(McpCase):
