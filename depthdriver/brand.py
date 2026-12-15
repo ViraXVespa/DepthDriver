@@ -30,6 +30,21 @@ produced is **drift** (a hand-made or stale lockup); a face or colour
 the declaration does not carry is a **claim** failure (the surface
 presents as the brand while its own record disagrees). Every failure
 names its remedy.
+
+Glyph coverage (#2148): declaration and tokens alone cannot say a face
+can draw what a surface prints — a face missing a glyph renders the
+renderer’s .notdef box, a silent substitution. So a surface record may
+also carry the literal text it renders (`texts`: plain strings, or
+{text, face} entries naming the declared face that renders them), and
+`check` verifies every rendered character stands in the cmap of the
+face that renders it — read from the font file itself, no font library
+beyond the sfnt tables. Text with no face named is judged against the
+union of the faces the surface itself used. A character no rendering
+face carries is a **claim** failure naming the characters and the
+remedy: change the notation to covered characters, or carry a face
+that has them. The same corpus can be handed to the check from the
+command line (`--text` / `--text-file`) when the surface's text lives
+outside its record.
 """
 from __future__ import annotations
 
@@ -67,6 +82,76 @@ def _font_family(path: Path) -> str:
         return ImageFont.truetype(str(path), 24).getname()[0]
     except OSError as exc:
         raise BrandError(f"face file {path} does not load as a font: {exc}") from exc
+
+
+def _font_coverage(path: Path) -> set[int]:
+    """The codepoints a face file can draw, read from its own cmap.
+
+    A minimal sfnt reader (formats 12 and 4, the two cmap shapes real
+    faces carry; a TrueType collection contributes its first face) —
+    the check needs no font library for this, and a face whose cmap
+    cannot be read is refused in plain words rather than passed.
+    Coverage means a non-zero glyph: a codepoint the cmap maps to
+    glyph 0 is the .notdef box, which is the failure being judged.
+    """
+    import struct
+
+    try:
+        data = Path(path).read_bytes()
+    except OSError as exc:
+        raise BrandError(f"face file {path} does not read: {exc}") from exc
+
+    def u16(off: int) -> int:
+        return struct.unpack_from(">H", data, off)[0]
+
+    def u32(off: int) -> int:
+        return struct.unpack_from(">I", data, off)[0]
+
+    try:
+        base = u32(12) if data[:4] == b"ttcf" else 0
+        cmap_off = None
+        for i in range(u16(base + 4)):
+            rec = base + 12 + i * 16
+            if data[rec:rec + 4] == b"cmap":
+                cmap_off = base + u32(rec + 8)
+                break
+        if cmap_off is None:
+            raise BrandError(f"face file {path} carries no cmap table: its glyph "
+                             "coverage cannot be judged")
+        covered: set[int] = set()
+        for i in range(u16(cmap_off + 2)):
+            sub = cmap_off + u32(cmap_off + 4 + i * 8 + 4)
+            fmt = u16(sub)
+            if fmt == 12:
+                for g in range(u32(sub + 12)):
+                    start, end, glyph = struct.unpack_from(">III", data, sub + 16 + g * 12)
+                    covered.update(cp for cp in range(start, end + 1))
+            elif fmt == 4:
+                seg_count = u16(sub + 6) // 2
+                ends_at = sub + 14
+                starts_at = ends_at + 2 * seg_count + 2
+                deltas_at = starts_at + 2 * seg_count
+                ranges_at = deltas_at + 2 * seg_count
+                for s in range(seg_count):
+                    start = u16(starts_at + 2 * s)
+                    end = u16(ends_at + 2 * s)
+                    delta = struct.unpack_from(">h", data, deltas_at + 2 * s)[0]
+                    range_off = u16(ranges_at + 2 * s)
+                    for cp in range(start, min(end, 0xFFFE) + 1):
+                        if range_off == 0:
+                            glyph = (cp + delta) & 0xFFFF
+                        else:
+                            at = ranges_at + 2 * s + range_off + 2 * (cp - start)
+                            glyph_id = u16(at)
+                            glyph = 0 if glyph_id == 0 else (glyph_id + delta) & 0xFFFF
+                        if glyph:
+                            covered.add(cp)
+        if not covered:
+            raise BrandError(f"face file {path}: no readable cmap subtable (formats "
+                             "12 and 4 are read): its glyph coverage cannot be judged")
+        return covered
+    except (struct.error, IndexError) as exc:
+        raise BrandError(f"face file {path}: its cmap does not parse: {exc}") from exc
 
 
 def declaration_path(project: Path) -> Path:
@@ -305,13 +390,96 @@ def _nearest_token(colours: dict, hexvalue: str) -> str:
     return f"{best[0]} {best[1]}"
 
 
-def check_surface(project: Path, surface: dict) -> list[tuple[str, str]]:
+def _glyph_failures(project: Path, decl: dict, manifest: dict, surface: dict,
+                      extra_texts: list[str] | None) -> list[tuple[str, str]]:
+    """The glyph-coverage leg of the check (#2148).
+
+    Entries come from the surface record's `texts` plus any corpus the
+    caller hands in. An entry naming its face (by declared key, file,
+    or sha256) is judged against that face alone; an unnamed entry is
+    judged against the union of the faces the surface itself used (or
+    every declared face, when the surface lists none). Whitespace is
+    not judged — a face may lawfully draw it as blank without a cmap
+    entry. Every other character must stand in the rendering face's
+    cmap, or the surface prints the .notdef box where its text stands.
+    """
+    entries: list = list(surface.get("texts", []) or [])
+    entries.extend(extra_texts or [])
+    if not entries:
+        return []
+    faces = decl["faces"]
+    by_file = {f["file"]: key for key, f in faces.items()}
+    by_hash = {f["sha256"]: key for key, f in faces.items()}
+    used: list[str] = []
+    for entry in surface.get("fonts", []) or []:
+        digest = str(entry.get("sha256", "")).lower()
+        key = by_hash.get(digest) or by_file.get(str(entry.get("file", "")))
+        if key and key not in used:
+            used.append(key)
+    coverage: dict[str, set[int]] = {}
+
+    def cover(key: str) -> set[int]:
+        if key not in coverage:
+            coverage[key] = _font_coverage(faces[key]["path"])
+        return coverage[key]
+
+    failures: list[tuple[str, str]] = []
+    for entry in entries:
+        face_key = None
+        if isinstance(entry, str):
+            text = entry
+        elif isinstance(entry, dict) and isinstance(entry.get("text"), str):
+            text = entry["text"]
+            ref = entry.get("face") or entry.get("font")
+            if ref is not None:
+                face_key = ref if ref in faces else by_file.get(str(ref))
+            if face_key is None and entry.get("sha256"):
+                face_key = by_hash.get(str(entry["sha256"]).lower())
+            if ref is not None and face_key is None:
+                failures.append((
+                    "claim",
+                    f"text {text[:24]!r} names face {ref!r}, which the brand does not "
+                    f"declare (it declares: {', '.join(sorted(faces))}). Remedy: name a "
+                    "declared face, or declare the face that renders the text."))
+                continue
+        else:
+            failures.append((
+                "claim",
+                "a texts entry must be a string or a {text, face} mapping naming the "
+                "literal text the surface renders: record the surface's rendered text "
+                "so its glyph coverage can be judged."))
+            continue
+        targets = [face_key] if face_key else (used or sorted(faces))
+        union: set[int] = set()
+        for key in targets:
+            union |= cover(key)
+        missing = sorted({ch for ch in text
+                          if not ch.isspace() and ord(ch) not in union})
+        if missing:
+            named = ", ".join(f"{ch!r} (U+{ord(ch):04X})" for ch in missing)
+            where = (f"face {targets[0]!r} ({faces[targets[0]]['file']}, "
+                     f"{faces[targets[0]]['family']})" if face_key else
+                     "any face the surface uses (" +
+                     ", ".join(f"{k}: {faces[k]['file']}" for k in targets) + ")")
+            failures.append((
+                "claim",
+                f"the surface renders {named}, which {where} cannot draw: the face "
+                "has no glyph for them, so they print as the renderer's empty box. "
+                "Remedy: change the notation to characters a declared face covers, "
+                "or carry and declare a face that has them."))
+    return failures
+
+
+def check_surface(project: Path, surface: dict,
+                  extra_texts: list[str] | None = None) -> list[tuple[str, str]]:
     """Judge one surface's record against the declaration. Returns failures.
 
     Each failure is (class, message) in the prove family's classes —
     drift or claim — and every message names its remedy. An empty list
     is the pass: every lockup the derivation produced, every face the
-    declaration carries, every colour a token.
+    declaration carries, every colour a token, and every character the
+    surface records itself rendering covered by the face that renders
+    it.
     """
     project = Path(project)
     decl = load_declaration(project)
@@ -351,6 +519,7 @@ def check_surface(project: Path, surface: dict) -> list[tuple[str, str]]:
                 "claim",
                 f"colour {value.upper()} is not a brand token. Remedy: use a declared "
                 f"token — nearest is {_nearest_token(decl['tokens']['colors'], value.upper())}."))
+    failures.extend(_glyph_failures(project, decl, manifest, surface, extra_texts))
     return failures
 
 
@@ -432,8 +601,15 @@ def _cmd_check(args) -> int:
     except (OSError, json.JSONDecodeError) as exc:
         print(f"brand check: cannot read the surface record {args.surface}: {exc}")
         return 1
+    extra_texts: list[str] = list(getattr(args, "text", None) or [])
+    for text_file in getattr(args, "text_file", None) or []:
+        try:
+            extra_texts.append(Path(text_file).read_text(encoding="utf-8"))
+        except OSError as exc:
+            print(f"brand check: cannot read the text corpus {text_file}: {exc}")
+            return 1
     try:
-        failures = check_surface(game, surface)
+        failures = check_surface(game, surface, extra_texts=extra_texts)
     except BrandError as exc:
         print(f"brand check: {exc}")
         return 1
@@ -441,8 +617,10 @@ def _cmd_check(args) -> int:
         for klass, message in failures:
             print(f"brand check FAIL [{klass}]: {message}")
         return 1
+    glyphs = "every rendered character covered by its face, " if (
+        extra_texts or surface.get("texts")) else ""
     print(f"brand check: PASS — every lockup derived, every face declared, "
-          f"every colour a token of {load_declaration(game)['name']!r}")
+          f"{glyphs}every colour a token of {load_declaration(game)['name']!r}")
     return 0
 
 
@@ -457,4 +635,10 @@ def add_parser(sub) -> None:
     s.set_defaults(fn=_cmd_derive)
     s = inner.add_parser("check", help="prove a surface's record against the declaration")
     s.add_argument("surface", help="the surface record JSON (schema dd.brand-surface/1)")
+    s.add_argument("--text", action="append", default=None,
+                   help="literal text the surface renders, judged for glyph coverage "
+                        "against the faces the surface used (repeatable)")
+    s.add_argument("--text-file", action="append", default=None,
+                   help="a file whose whole contents are text the surface renders, "
+                        "judged the same way (repeatable)")
     s.set_defaults(fn=_cmd_check)

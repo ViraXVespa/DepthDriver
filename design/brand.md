@@ -65,7 +65,21 @@ remedy:
   a substituted or system face; the failure names the declared faces
   and the remedy is to render with one;
 - a colour no token names is a **claim** failure; the remedy names
-  the nearest token.
+  the nearest token;
+- a character the rendering face cannot draw is a **claim** failure
+  (#2148): the record may carry the literal text the surface renders
+  (`texts` — plain strings, or `{text, face}` entries naming the
+  declared face that renders them; the same corpus can be handed to
+  the check with `--text` / `--text-file`), and the check verifies
+  every character against the cmap read from the face file itself.
+  Text naming no face is judged against the union of the faces the
+  surface used. The failure names the uncovered characters; the
+  remedy is to change the notation to covered characters, or carry
+  a face that has them. Before this leg, a surface passed whose
+  declared faces lacked characters it printed — the GameRight ad's
+  ⟨ ⟩ slot brackets in faces that do not carry them, printing as
+  empty boxes — because derivation, declaration and tokens were the
+  only things judged.
 
 The acceptance shape: a surface built from the derived files passes;
 the same surface with a substituted system font or an off-token
