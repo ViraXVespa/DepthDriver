@@ -1265,6 +1265,15 @@
   }
   ,
   {
+    "baseline": "design/docs-baseline.json",
+    "path": "design/mcp-server.md",
+    "from": 99404,
+    "to": 99839,
+    "reason": "the resident-service section states the service is optional, per-machine setup (the Author's direction on #2033)",
+    "issue": "#2033"
+  }
+  ,
+  {
     "baseline": "design/file-cap-baseline.json",
     "path": "depthdriver/smoke/review.py",
     "from": 90501,

@@ -413,7 +413,10 @@ screen lists it. (Resolved since: the spec item `mcp-job-control` stands done.)
 with the same shapes — facets, tags and typed links, validated as described in game-data.md §3.3 and §3.5. Links are stored once on the `from`
 record; the inverse is computed when reading. Studio tabs, export and migration are later slices.
 
-**The resident service (issue #2033).** `depthdriver/mcp/service.py` serves the same `Server`
+**The resident service (issue #2033).** The service is **optional, per-machine setup** — an
+accelerator for machines whose operators choose to install it, never a precondition for using
+the MCP server. The per-session spawn is the standing, first-class route, and `dd mcp` is fully
+usable with no service installed. `depthdriver/mcp/service.py` serves the same `Server`
 as one long-lived process — one canonical instance per (repo, game store) — on two unix
 sockets under the user's runtime directory (`<runtime>/dd-mcp/<store-key>-ro.sock` and
 `-rw.sock`, the key a short hash of the store's canonical path). The split keeps the client's
@@ -425,6 +428,7 @@ session's calls. The wire is the stdio wire unchanged — newline-delimited JSON
 socket connection is its own channel into `Server.handle` and no proxy or id-rewriting stands
 between a client and the server. Supervision is a systemd user service (unit templates in
 `tools/systemd/`): restart on failure, and a path unit on the served checkout's HEAD restarts
-the service when the checkout moves, because a resident server never reloads its code. The
-connector client tries the endpoint first and falls back to the per-session spawn when the
-service is down.
+the service when the checkout moves, because a resident server never reloads its code. On a
+machine where the service is installed, the connector client tries the endpoint first and
+uses the per-session spawn when the service is down; on a machine without it, the client
+spawns per session as a matter of course — the ordinary route, not a degraded one.

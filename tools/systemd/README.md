@@ -1,5 +1,11 @@
 # The resident MCP service's units (issue #2033)
 
+These units are **optional setup** for a machine whose operator wants
+the resident-service accelerator. `dd mcp` works fully by per-session
+spawn without them — nothing in DepthDriver requires the service, and
+running without it installed is a fully supported way to use the MCP
+server.
+
 Templates for serving `dd mcp` as a supervised, HEAD-tracking systemd
 user service. The instance name is the game store's folder under
 `~/workspace`:
