@@ -610,7 +610,15 @@
   },
   {
     "path": "tools/meshset/run.py",
-    "bytes": 31963
+    "bytes": 41626,
+    "raises": [
+      {
+        "from": 31963,
+        "to": 41626,
+        "reason": "the fabrication cache (#2057): the fingerprint, the cache read/write with provenance, the recording ask, and the cache-aware reading loop in the meshset harness",
+        "issue": "#2057"
+      }
+    ]
   },
   {
     "path": "tools/pre_pr_gate.py",

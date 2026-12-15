@@ -1254,4 +1254,13 @@
     "reason": "the gate collects the declared code-map check's verdict with the other declared checks, and its header names the #2055 reconciliation",
     "issue": "#2055"
   }
+  ,
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "tools/meshset/run.py",
+    "from": 31963,
+    "to": 41626,
+    "reason": "the fabrication cache (#2057): the fingerprint, the cache read/write with provenance, the recording ask, and the cache-aware reading loop in the meshset harness",
+    "issue": "#2057"
+  }
 ]
