@@ -2,23 +2,39 @@
 # pre-PR landing gate (tools/pre_pr_gate.py, issues #1994/#2013)
 # consumes through `gameright status landing-check`.
 #
-# Each entry declares the command that runs the check and the fix
-# its miss prints. The set is the gate's GameRight-grammar set,
-# unchanged in effect by the move to declared form: the prove
-# umbrella (file-cap and docs-size growth, with their baseline
-# records) and the changelog check, both over the branch's range
-# against origin/main — the gate substitutes another base into a
-# copy of this file when it is run with --base.
+# Each entry under checks: declares the command that runs the
+# check and the fix its miss prints. The prove umbrella and the
+# changelog check have stood declared since #2013; the code-map
+# check joins them under #2055 — it is a plain static command,
+# exactly the argv CI runs, and it stood in neither list (not
+# declared, not named direct) until PR #2041's branch passed this
+# gate and failed CI on an unmapped module. The records give no
+# reason it was omitted — not slow, not computed, simply missed —
+# so it is declared: a preventable check the gate can run belongs
+# in the gate. All three run over the branch's range against
+# origin/main where the check takes one — the gate substitutes
+# another base into a copy of this file when run with --base.
 #
-# The gate's remaining checks are not declared here, by shape:
-# the claim check names the branch's own issue, demo freshness is
-# a probe on the gate's own interpreter, and tools/check_pr.py's
-# scoped guards are computed from the change's own files — none
-# is a static command a declaration can name, so the gate runs
-# those as direct steps and names them as such.
+# The direct: section names the gate's remaining steps in the
+# declaration itself (GameRight #659's grammar), where #2013's
+# record used to carry them: the claim check, demo freshness, and
+# tools/check_pr.py's scoped guards — each computed from the
+# branch, the interpreter, or the change's own files, so no static
+# command can declare them. It also accounts for the CI surface
+# names the declared set does not carry as entries: roadmap rides
+# inside the scoped guards, and contracts, load-graph and
+# file-cap are prove-family checks the declared prove umbrella
+# selects over the change set (CI carries them as separate
+# input-gated jobs). With every name accounted — declared, direct,
+# or inside the prove umbrella — landing-check's coverage read
+# stands empty; a future CI check that lands in none of these
+# homes prints as uncovered on every gate run until it is placed.
 #
 # Nothing here names or requires a GameRight version: the gate
-# judges with the install its finder resolves at run time.
+# judges with the install its finder resolves at run time. The
+# direct: grammar needs an install carrying GameRight #659; an
+# older install refuses this declaration and the gate reports the
+# declared checks NOT RUN — never a pass.
 checks:
   prove:
     run: gameright prove prove --root . --range origin/main...HEAD
@@ -28,3 +44,15 @@ checks:
     run: gameright doc changelog check --root . --range origin/main...HEAD --base-ref origin/main
     fix: add one entry under changelog/unreleased/, named as the check directs (changelog/README.md)
     timeout: 900
+  code-map:
+    run: gameright doc code-map check --root .
+    fix: map the unmapped file in design/code-map.md, on the row of the system that owns it
+    timeout: 900
+direct:
+  claim: names the branch's own issue, which a static declaration cannot know — the gate runs it as a direct step
+  demo freshness: a probe on the gate's own interpreter (release_check.stale_demo), not a declared entry point a static argv can name
+  scoped guards: tools/check_pr.py's guards, computed from the change's own files under GUARD_INPUTS scope, with chain semantics a declaration has no form for
+  roadmap: runs inside the scoped guards (tools/roadmap_check.py), scoped by its GUARD_INPUTS — named here so the coverage read accounts for CI's roadmap job
+  contracts: a prove-family check — the declared prove umbrella selects it over the change set; CI carries it as its own input-gated job
+  load-graph: a prove-family check — the declared prove umbrella selects it over the change set; CI carries it as its own input-gated job
+  file-cap: a prove-family check — the declared prove umbrella carries it (its growth records stand in design/baseline-growth.json); CI carries it as its own input-gated job
