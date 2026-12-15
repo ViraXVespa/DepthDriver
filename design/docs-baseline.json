@@ -21,7 +21,7 @@
   },
   {
     "path": "design/code-map.md",
-    "bytes": 12508,
+    "bytes": 12662,
     "raises": [
       {
         "from": 12272,
@@ -40,6 +40,12 @@
         "to": 12508,
         "reason": "merge with main: the MCP server row naming depthdriver/mcp/service.py (issue #2033) lands in the same file",
         "issue": "#2033"
+      },
+      {
+        "from": 12508,
+        "to": 12662,
+        "reason": "the agent-route tune exposure (#2065): the tune family's section in mcp-server.md and agent_tune.py's line in the code map",
+        "issue": "#2065"
       }
     ]
   },
@@ -77,7 +83,7 @@
   },
   {
     "path": "design/mcp-server.md",
-    "bytes": 101718,
+    "bytes": 104939,
     "raises": [
       {
         "from": 99404,
@@ -108,6 +114,12 @@
         "to": 101718,
         "reason": "the prompt packet's identity, parts and premises parts documented in the MCP design doc",
         "issue": "#2063"
+      },
+      {
+        "from": 101718,
+        "to": 104939,
+        "reason": "the agent-route tune exposure (#2065): the tune family's section in mcp-server.md and agent_tune.py's line in the code map",
+        "issue": "#2065"
       }
     ]
   },
@@ -157,7 +169,7 @@
   },
   {
     "path": "docs/INDEX.md",
-    "bytes": 45276,
+    "bytes": 46381,
     "raises": [
       {
         "from": 44717,
@@ -170,6 +182,12 @@
         "to": 45276,
         "reason": "the what-it-does index regenerates with the subjects row carrying the stated registry schemas",
         "issue": "#2064"
+      },
+      {
+        "from": 45276,
+        "to": 46381,
+        "reason": "the what-it-does index regenerates with the tune family's tools in it (#2065)",
+        "issue": "#2065"
       }
     ]
   },

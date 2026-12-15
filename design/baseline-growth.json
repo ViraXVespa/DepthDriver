@@ -1443,4 +1443,49 @@
     "reason": "the setup-role derivation (_setup_role): a setup output is recorded by what it is to the judged action",
     "issue": "#2051"
   }
+  ,
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/drivers/tune.py",
+    "from": 11285,
+    "to": 12758,
+    "reason": "the agent-route tune exposure (#2065): run_tune's standing lines in tune.py, and the MCP tune family (tune_start/tune_answer/tune_status) in server.py",
+    "issue": "#2065"
+  }
+  ,
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/mcp/server.py",
+    "from": 183118,
+    "to": 188660,
+    "reason": "the agent-route tune exposure (#2065): run_tune's standing lines in tune.py, and the MCP tune family (tune_start/tune_answer/tune_status) in server.py",
+    "issue": "#2065"
+  }
+  ,
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "design/code-map.md",
+    "from": 12508,
+    "to": 12662,
+    "reason": "the agent-route tune exposure (#2065): the tune family's section in mcp-server.md and agent_tune.py's line in the code map",
+    "issue": "#2065"
+  }
+  ,
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "design/mcp-server.md",
+    "from": 101718,
+    "to": 104939,
+    "reason": "the agent-route tune exposure (#2065): the tune family's section in mcp-server.md and agent_tune.py's line in the code map",
+    "issue": "#2065"
+  }
+  ,
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "docs/INDEX.md",
+    "from": 45276,
+    "to": 46381,
+    "reason": "the what-it-does index regenerates with the tune family's tools in it (#2065)",
+    "issue": "#2065"
+  }
 ]
