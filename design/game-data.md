@@ -439,10 +439,14 @@ mostly prose in `design/`.
   subject is born with one place to put the list and one list the gate answers to. Before the
   home was named (issue #1123), the one production record that needed a list held its markers
   as prose in a picture's provenance note, and no gate could read them from the record at all.
-- The prompts block is not a set path. A record stores `prompts.detail` and `prompts.steps`,
-  `dd data get` shows them, and a stream may name `prompts` as a home. `dd data set` and the
-  MCP `set` tool refuse a path that starts with `prompts` and write nothing. A run does not
-  read the block: the words a run sends are the style lock and the step recipe.
+- The prompts block is legacy, and it is not a set path. A record stores `prompts.detail`
+  and `prompts.steps`, `dd data get` shows them, and a stream may name `prompts` as a home
+  (the ablation reads are the block's one live use). `dd data set` and the MCP `set` tool
+  refuse a path that starts with `prompts` and write nothing. No run reads the block and no
+  write path maintains it: the words a run sends are the style lock and the step recipe,
+  and a subject's own words live in its steps' prose fields. Words that reach the block by
+  any other route (a direct data edit, a future op) go nowhere — the block stays on the
+  record for the streams home, not as a home for prompt text (issue #2062).
 - **Named datastreams, left out of a read by name (shipped).** A game may declare streams in
   `depthdriver/streams.yaml` (`dd.streams/1`): each stream names the homes its data lives in, per subject
   type — a whole step section (`sections.<step>`), a whole facet (`facets.<facet>`), one facet field
