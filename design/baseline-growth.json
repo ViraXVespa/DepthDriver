@@ -1599,4 +1599,13 @@
     "reason": "the design index names the output-target seam",
     "issue": "#1945"
   }
+  ,
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "docs/field-notes/practice/generated-files.md",
+    "from": 8167,
+    "to": 8470,
+    "reason": "the generated-files note records that main carries the MCP inventory table",
+    "issue": "#2102"
+  }
 ]
