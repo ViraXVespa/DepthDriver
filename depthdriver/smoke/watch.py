@@ -113,6 +113,28 @@ The rules it lives by:
   same command, and says so in the log in as many words. A watch whose
   code did not come from a readable git checkout cannot check, and
   says that at startup instead of staying silent.
+- **It fetches for itself (issue #2022).** The moved-HEAD check
+  above can only see a checkout that has already moved, and for a
+  running watch nothing moved it: the launcher moves it at start,
+  and after that the loop's first link was a substrate check or a
+  human noticing the lag. So at the same two points where the loop
+  consults the moved-HEAD comparison — the cycle boundary, and the
+  re-check after an idle-gate window — the watch first fetches its
+  origin itself (the same bounded fetch the stale-start probe
+  makes) and reads current main. A move it finds is taken up only
+  once it has *settled*: merges land in bursts, and a restart per
+  merge would spend the drain proving startup gates, so the
+  fetched head must stand unchanged for a settle window (60 s by
+  default, `--settle-seconds`) before the watch fast-forwards its
+  own checkout — on its branch, with a clean tree, fast-forward
+  only. A checkout that cannot advance (a dirty tree, a detached
+  HEAD, a divergence) is left exactly as it stands, the skip is
+  named in the log once per cause, and the watch runs on. A failed
+  fetch announces once per episode and never blocks a case: the
+  cycle proceeds on the pre-fetch stamp, and unknowable never
+  triggers a restart (issue #425). The fetch and the advance happen
+  only at those boundary points, never mid-case — and the standing
+  comparison and re-exec close the loop, as before.
 - **No stale starts.** The mid-run check cannot catch a watch that
   STARTS on a checkout already behind: its loaded stamp is the stale
   HEAD itself, so nothing ever "moves" (2026-12-09, issue #833: a
@@ -161,6 +183,16 @@ DEFAULT_IDLE_SECONDS = 150.0
 DEFAULT_CONFIRM_SECONDS = 15.0
 DEFAULT_POLL_SECONDS = 5.0
 DEFAULT_RECHECK_SECONDS = 60.0
+# The settle window for a fetched move (issue #2022): a fetched
+# origin/main must stand unchanged this long before the watch moves
+# its own checkout to it. Merges land in bursts — a landing wave is
+# several merges inside a minute — and every restart costs the new
+# process its whole startup gate before its first case, so a restart
+# per merge would spend the drain re-proving quiet. Sixty seconds of
+# an unchanged head is a burst over, at the price of a minute's lag
+# on a lone merge: the debounce the Dec 12 substrate record named,
+# denominated here as the watch's own.
+DEFAULT_SETTLE_SECONDS = 60.0
 
 # How many times in a row a case may be blocked by a queue that
 # stays busy before the watch sets it aside for the session (issue
@@ -800,6 +832,88 @@ def checkout_state(root: Path | None = None, at: str | None = None) -> dict | No
             "behind": behind, "ahead": ahead}
 
 
+def checkout_advance(root: Path | None = None) -> dict | None:
+    """Move the running code's own checkout to origin/main — the
+    fast-forward the watch performs for itself at a cycle boundary
+    (issue #2022) — or say, in the result, why it did not move.
+
+    The advance is guarded the way every house advance is: the
+    checkout must stand on main (the branch the currency probes
+    denominate — origin/main is what "current" means here), its
+    working tree must be clean, and its relation to origin/main must
+    be a pure fast-forward (behind, never ahead). Anything else is a
+    skip with its reason in plain words: a dirty tree is a person's
+    work in progress, a checkout standing elsewhere is a person's
+    arrangement, a divergence is a person's decision — none of them
+    is this function's to override. It never pushes, never merges a
+    conflict, never stashes. The fetch that freshens origin/main is
+    the caller's (checkout_remote_head, in the watch); this function
+    reads the ref that fetch left, and verifies the landing: a
+    checkout that does not stand at origin/main afterwards did not
+    advance, whatever git said.
+
+    Returns None when the checkout itself cannot be read at all
+    (installed code, git missing — honest ignorance, the
+    checkout_head rule). Otherwise a dict: {"result": "advanced",
+    "from", "to"} when the checkout moved; {"result": "current",
+    "head"} when it already stands at origin/main; {"result":
+    "skipped", "reason", "head", "origin_main"} when a guard
+    refused, with the reason fit for the watch's log."""
+    here = _own_checkout(root)
+    if here is None:
+        return None
+    state = checkout_state(here)
+    if state is None:
+        return None
+    head, origin = state["head"], state["origin_main"]
+
+    def skipped(reason: str) -> dict:
+        return {"result": "skipped", "reason": reason,
+                "head": head, "origin_main": origin}
+
+    if origin is None:
+        return skipped("origin/main cannot be read in this checkout, "
+                       "so there is nothing to advance to")
+    if head == origin:
+        return {"result": "current", "head": head}
+    if state["detached"] or state["branch"] is None:
+        return skipped("the checkout does not stand on a branch "
+                       "(a detached HEAD), so there is no branch "
+                       "to advance")
+    if state["branch"] != "main":
+        return skipped(f"the checkout stands on branch "
+                       f"{state['branch']}, not main, so advancing "
+                       "it is not this watch's to do")
+    if state["dirty"] is None:
+        return skipped("the working tree's state cannot be read, "
+                       "so the advance cannot prove it would move "
+                       "nothing of a person's")
+    if state["dirty"]:
+        return skipped("the working tree has uncommitted changes, "
+                       "which are a person's work in progress")
+    if state["ahead"] is None or state["behind"] is None:
+        return skipped("the checkout's distance from origin/main "
+                       "cannot be read, so a fast-forward cannot "
+                       "be proved")
+    if state["ahead"] > 0:
+        return skipped("the checkout has commits origin/main does "
+                       "not — it has diverged, and a fast-forward "
+                       "cannot move it")
+    try:
+        done = subprocess.run(
+            ["git", "-C", str(here), "merge", "--ff-only", "origin/main"],
+            capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.SubprocessError):
+        return skipped("the fast-forward itself could not run")
+    if done.returncode != 0:
+        return skipped("git refused the fast-forward")
+    landed = checkout_head(here)
+    if landed != origin:
+        return skipped("the checkout did not land on origin/main "
+                       "after the fast-forward")
+    return {"result": "advanced", "from": head, "to": landed}
+
+
 def reexec() -> None:
     """Replace this process with a fresh run of the same command — the
     only way a Python process picks up changed code. The replacement
@@ -847,9 +961,10 @@ class Watcher:
                  confirm_seconds: float = DEFAULT_CONFIRM_SECONDS,
                  poll_seconds: float = DEFAULT_POLL_SECONDS,
                  recheck_seconds: float = DEFAULT_RECHECK_SECONDS,
+                 settle_seconds: float = DEFAULT_SETTLE_SECONDS,
                  clock=time.monotonic, sleep=time.sleep, progress=print,
                  ledger_file: Path | None = None, scratch_base: Path | None = None,
-                 review_ask=None, stamp=None, activity=None,
+                 review_ask=None, stamp=None, activity=None, advance=None,
                  remote_stamp, code_note=None, set_asides_note=None,
                  blocked_set_asides_note=None,
                  unrunnable_set_asides_note=None,
@@ -859,6 +974,7 @@ class Watcher:
         self.confirm_seconds = float(confirm_seconds)
         self.poll_seconds = float(poll_seconds)
         self.recheck_seconds = float(recheck_seconds)
+        self.settle_seconds = float(settle_seconds)
         self.clock = clock
         self.sleep = sleep
         self.progress = progress
@@ -959,6 +1075,23 @@ class Watcher:
         self._stamp = stamp if stamp is not None else checkout_head
         self.loaded_stamp: str | None = None
         self._reload_to: str | None = None
+        # The self-fetch seams (issue #2022): the boundary probe reads
+        # current main through the stale-start seam above
+        # (_remote_stamp — checkout_remote_head in production, which
+        # fetches first), and moves the checkout through `advance`
+        # (checkout_advance in production). A launcher wires both;
+        # None leaves the self-fetch off — the watch then notices a
+        # moved checkout only when something else moves it, exactly
+        # as before this issue — and the fetch's own state lives
+        # here: the fetched head awaiting its settle, when it was
+        # first seen, whether this failure episode has been
+        # announced, and the last advance skip named, so a standing
+        # cause is named once rather than once per boundary.
+        self._advance = advance
+        self._pending_head: str | None = None
+        self._pending_since: float | None = None
+        self._fetch_failed_announced = False
+        self._advance_skip_named: tuple | None = None
         # The stale-start probe (see _stale_start). Required, with no
         # default: a launcher that forgot it used to build a watch that
         # silently skipped the refusal (issue #936). Production passes
@@ -1153,6 +1286,105 @@ class Watcher:
         self._note_timeout_set_asides()
 
     # -- is the code this process is running still the checkout's code?
+    def _boundary_moved(self) -> str | None:
+        """The cycle boundary's staleness read: the self-fetch first
+        (issue #2022), then the standing moved-HEAD comparison. This
+        is the only shape the run loop consults — the fetch and any
+        advance it earns happen here, at a boundary, never mid-case:
+        a case in flight always finishes on the code it started
+        with, and the comparison plus the re-exec close the loop."""
+        self._self_fetch()
+        return self._moved_head()
+
+    def _self_fetch(self) -> None:
+        """Fetch origin and, when current main has moved past the
+        code this process loaded, move the checkout to it — once the
+        move has settled (see DEFAULT_SETTLE_SECONDS). Called only
+        from _boundary_moved, at the loop's two boundary points.
+
+        The disciplines, from the issue: a failed fetch announces
+        once per episode and never blocks the cycle — the comparison
+        proceeds on the pre-fetch stamp, and unknowable never
+        triggers a restart (issue #425). A fetched head that differs
+        from the loaded stamp is first only *seen* (named in the log
+        once per head); while it keeps changing, each new head
+        restarts the settle, so a burst of merges is taken up once,
+        onto the settled head. A settled head earns one advance
+        attempt per boundary until it lands; a skip is named once
+        per (head, cause) and retried at later boundaries, because
+        the cause — a dirty tree, say — may clear. A checkout a hand
+        already moved to current main needs no advance at all: the
+        standing comparison closes that loop this very boundary."""
+        if self._advance is None or self._remote_stamp is None \
+                or self.loaded_stamp is None:
+            return
+        remote = self._remote_stamp()
+        if remote is None:
+            if not self._fetch_failed_announced:
+                self._fetch_failed_announced = True
+                self.progress(
+                    "smoke watch: my boundary fetch of origin failed, "
+                    "so I cannot tell whether current main has moved "
+                    "— I keep running on the code I have and fetch "
+                    "again at the next boundary; a failed fetch never "
+                    "stops a case")
+            return
+        self._fetch_failed_announced = False
+        if remote == self.loaded_stamp:
+            self._pending_head = None
+            self._pending_since = None
+            return
+        local = self._stamp()
+        if local is not None and local == remote:
+            # A hand (or the launcher) already moved this checkout to
+            # current main: nothing to advance, and _moved_head is
+            # about to close the loop on its own.
+            self._pending_head = None
+            self._pending_since = None
+            return
+        now = self.clock()
+        if self._pending_head != remote:
+            self._pending_head = remote
+            self._pending_since = now
+            self._advance_skip_named = None
+            self.progress(
+                "smoke watch: current main has moved to "
+                f"{remote[:12]} — I fetch for myself now, so no hand "
+                "has to move this checkout; I will move it and "
+                "restart once the move has settled "
+                f"({int(self.settle_seconds)} s unchanged), so a "
+                "burst of merges earns one restart onto the settled "
+                "head, not one per merge")
+            return
+        if self._pending_since is not None \
+                and now - self._pending_since < self.settle_seconds:
+            return
+        outcome = self._advance()
+        if outcome is None:
+            # The checkout itself cannot be read (installed code):
+            # honest ignorance — the standing comparison still
+            # covers a checkout moved by any other hand.
+            return
+        result = outcome.get("result")
+        if result == "advanced":
+            self._pending_head = None
+            self._pending_since = None
+            self._advance_skip_named = None
+        elif result == "current":
+            self._pending_head = None
+            self._pending_since = None
+        elif result == "skipped":
+            named = (remote, outcome.get("reason"))
+            if self._advance_skip_named != named:
+                self._advance_skip_named = named
+                self.progress(
+                    "smoke watch: current main stands at "
+                    f"{remote[:12]}, but I cannot move my checkout "
+                    f"to it: {outcome.get('reason')}. I keep running "
+                    "on the code I have, and I will try again at a "
+                    "later boundary — the move waits until the "
+                    "checkout can take it")
+
     def _moved_head(self) -> str | None:
         """The checkout's current HEAD when it has moved since this
         process started; None when it has not — or when either read is
@@ -1511,6 +1743,13 @@ class Watcher:
             self.progress(f"smoke watch: my code is from checkout "
                           f"{self.loaded_stamp[:12]} — if that checkout moves, I "
                           "restart myself between cases rather than run stale code")
+        if self._advance is not None and self.loaded_stamp is not None:
+            self.progress("smoke watch: I fetch for myself at every cycle "
+                          "boundary, so a merge to main reaches me without "
+                          "a hand moving this checkout; a fetched move is "
+                          "taken up once it has settled "
+                          f"({int(self.settle_seconds)} s unchanged), and "
+                          "only ever between cases")
         if self._code_note is not None and self.loaded_stamp is not None:
             try:
                 self._code_note(self.loaded_stamp)
@@ -1548,8 +1787,10 @@ class Watcher:
             self._return_review_set_asides()
             # The cycle boundary is the only place staleness is acted on:
             # a case (or review) in flight always finishes on the code it
-            # started with, so a reload can never corrupt a run.
-            moved = self._moved_head()
+            # started with, so a reload can never corrupt a run. The
+            # boundary read fetches for itself first (issue #2022), so
+            # the checkout a merge moved is this watch's own to take up.
+            moved = self._boundary_moved()
             if moved is not None:
                 self._note_reload(moved)
                 break
@@ -1613,8 +1854,11 @@ class Watcher:
                 if self.stop_event.is_set():
                     break
                 # The window can take a long while; a checkout pull that
-                # landed during it must not buy one more stale-code case.
-                moved = self._moved_head()
+                # landed during it must not buy one more stale-code case
+                # — and the boundary read fetches again here, so a merge
+                # that landed during the window is seen before the case
+                # it would have staled (issue #2022).
+                moved = self._boundary_moved()
                 if moved is not None:
                     self._note_reload(moved)
                     break

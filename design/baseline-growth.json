@@ -1798,6 +1798,22 @@
     "to": 51125,
     "reason": "issue #2140: corroboration settler fixes — per-side counts, per-part pose and thinness, view denomination, word-grain features",
     "issue": "#2140"
+  }  ,
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/smoke/watch.py",
+    "from": 93191,
+    "to": 106130,
+    "reason": "the watch fetches for itself at its cycle boundaries: the boundary probe, the settle debounce, and the guarded checkout advance in watch.py, with the settle wiring in cli.py (issue #2022)",
+    "issue": "#2022"
+  }  ,
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/smoke/cli.py",
+    "from": 18860,
+    "to": 19534,
+    "reason": "the watch fetches for itself at its cycle boundaries: the boundary probe, the settle debounce, and the guarded checkout advance in watch.py, with the settle wiring in cli.py (issue #2022)",
+    "issue": "#2022"
   }
   ,
   {
@@ -1843,5 +1859,14 @@
     "to": 10329,
     "reason": "the J7 meshset charge/presentation fix: the charge seam in review.py, plural-reference enrolment in harvest.py, presentation scoping and plural fabrication in run.py, the references/prompt contract in setlib.py",
     "issue": "#2155"
+  }
+  ,
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "docs/field-notes/practice/generated-files.md",
+    "from": 10422,
+    "to": 11127,
+    "reason": "the generated-files note gains the showcase page's carry row",
+    "issue": "#2104"
   }
 ]
