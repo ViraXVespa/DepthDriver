@@ -352,5 +352,89 @@ class GuardTool(unittest.TestCase):
             self.assertIn("a good entry must expect clean", out.getvalue())
 
 
+class LiveOrder(unittest.TestCase):
+    """The live judging loop's order (#2029): model-major, so each
+    model's readings are contiguous and it loads once per run. The ask
+    layer is stubbed; the rows come back in execution order, so the
+    row sequence itself is the trace."""
+
+    ENTRIES = [{"id": "e1", "mesh": "meshes/e1.glb"},
+               {"id": "e2", "mesh": "meshes/e2.glb"}]
+
+    def _take(self, models, reps=("old", "sprite"), readings=3):
+        import types
+        from unittest import mock
+
+        asks_built = []
+
+        def fake_ask_factory(model, template, comfy, output_dir):
+            asks_built.append(model)
+
+            def ask(picture, text):
+                return "reply"
+            ask.model = model
+            return ask
+
+        def fake_fabricate(entry, home, scratch, prompt):
+            case = types.SimpleNamespace(scenario="")
+            return case, {"id": entry["id"]}, scratch / "smoke.json"
+
+        def fake_review_entry(case, entry_dict, ask=None, sheet_dir=None,
+                              ledger_file=None, model=None):
+            return {"outcome": "pass", "answers": {}, "explanation": ""}
+
+        def fake_ask_loop(ask, picture, prompt):
+            return {"outcome": "pass", "answers": {}, "explanation": ""}
+
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            with mock.patch.object(run, "make_live_ask", fake_ask_factory), \
+                    mock.patch.object(run, "_fabricate_entry", fake_fabricate), \
+                    mock.patch.object(run, "_ask_loop", fake_ask_loop), \
+                    mock.patch.object(run, "turntable_panels", lambda mesh, out: []), \
+                    mock.patch.object(run.review_mod, "review_entry", fake_review_entry), \
+                    mock.patch.object(run.review_mod, "reference_images",
+                                      lambda case, entry_dict, ledger_file=None: []), \
+                    mock.patch.object(run.review_mod, "build_sheet",
+                                      lambda panels, path, captions=None, cell=512: path), \
+                    mock.patch.object(run.review_mod, "assemble_prompt",
+                                      lambda case, entry_dict, references, result_count=0: "p"):
+                rows = run.take_live_readings(
+                    self.ENTRIES, home, models=models, reps=list(reps),
+                    readings=readings, template={}, comfy="http://unused",
+                    output_dir=home, prompts={e["id"]: "p" for e in self.ENTRIES},
+                    scratch_base=home)
+        return rows, asks_built
+
+    def test_readings_run_model_major(self):
+        models = ["incumbent", "gemma4", "qwen35"]
+        rows, asks_built = self._take(models)
+        # Every (entry, model, rep, reading) exactly once: the same row
+        # set the old entry-major loop produced.
+        from collections import Counter
+        expected = Counter((e["id"], m, r, n) for e in self.ENTRIES
+                           for m in models for r in ("old", "sprite")
+                           for n in (1, 2, 3))
+        self.assertEqual(Counter((r["entry"], r["model"], r["rep"], r["reading"])
+                                 for r in rows), expected)
+        # One contiguous block per model, in --models order.
+        blocks = []
+        for row in rows:
+            if not blocks or blocks[-1] != row["model"]:
+                blocks.append(row["model"])
+        self.assertEqual(blocks, models)
+        # One ask built per (model, entry), not per representation.
+        self.assertEqual(len(asks_built), len(models) * len(self.ENTRIES))
+
+    def test_a_single_model_keeps_the_entry_major_sequence(self):
+        # The #802 staged shape: one model, so the sequence is exactly
+        # the old loop's — entry, then representation, then reading.
+        rows, _asks = self._take(["candidate"])
+        sequence = [(r["entry"], r["rep"], r["reading"]) for r in rows]
+        expected = [(e["id"], rep, n) for e in self.ENTRIES
+                    for rep in ("old", "sprite") for n in (1, 2, 3)]
+        self.assertEqual(sequence, expected)
+
+
 if __name__ == "__main__":
     unittest.main()

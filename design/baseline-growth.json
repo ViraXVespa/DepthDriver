@@ -1184,4 +1184,13 @@
   "reason": "the Repo tooling row names the new tools/gpu_feeder.py, the GPU channel feeder (issue #2025)",
   "issue": "#2025"
  }
+ ,
+ {
+  "baseline": "design/file-cap-baseline.json",
+  "path": "tools/meshset/run.py",
+  "from": 30922,
+  "to": 31963,
+  "reason": "the live judging loop converts to model-major order (issue #2029): live_readings takes a single model and builds its ask once, and the new take_live_readings drives model, then entry, then representation, then reading, so each model loads once per run instead of swapping per entry",
+  "issue": "#2029"
+ }
 ]
