@@ -259,7 +259,19 @@ OUTCOMES = ("pass", "fail", "unparseable")
 # fault the sheet's own captions and number badges. A mesh
 # review that failed to judge under version 5 is owed a fresh
 # ask under the new words.
-CONTRACT_VERSION = 6
+# Version 7 (issues #2051–#2052, the mesh prompt read's second
+# batch): a promptless action run's slot no longer falls to the
+# workflow-worded stand-in, which called a body or edit run a
+# workflow taking no prompt — _promptless_words names the action
+# that ran and what it was fed, the run's recorded inputs. The
+# same batch names a body or edit run's setup-made references by
+# what they are to the action — the subject's approved picture,
+# the built body an edit refined a copy of — instead of the queue
+# mechanics that produced them; those words ride in the run's
+# recorded inputs rather than in this file. A review that failed
+# to judge under version 6 is owed a fresh ask under the new
+# words.
+CONTRACT_VERSION = 7
 
 # The review prompt. The scenario and the verbatim prompt are filled
 # per case; the reference section appears only when the run was given
@@ -633,20 +645,35 @@ def build_strip_sheet(panels: list[Path], out: Path, *, captions: list[str] | No
 # ---- the prompt -------------------------------------------------------------------------
 
 def _promptless_words(case, entry: dict, panel_words: list[str]) -> str | None:
-    """What fills the prompt slot for the animation cases (issue
-    #877): no text prompt was sent and no generation model ran, so
-    the slot says what DID produce the result — the recorded action
-    and its clip, and which panel is which — instead of the
-    no-prompt stand-in, which speaks of a workflow taking no prompt
-    and of reference media these runs never had (the animate run is
-    fed nothing at all). Returns None for every other case, which
-    keeps the stand-in."""
+    """What fills the prompt slot for an action case that sent no
+    text prompt. For the animation cases (issue #877) no generation
+    model ran, so the slot says what DID produce the result — the
+    recorded action and its clip, and which panel is which — instead
+    of the no-prompt stand-in, which speaks of a workflow taking no
+    prompt and of reference media these runs never had (the animate
+    run is fed nothing at all). For every other action (issue
+    #2052) the stand-in's words misdescribe the run in the same way
+    — a body or edit run is not a workflow run — so the slot names
+    the action that ran and what it was fed, the run's recorded
+    inputs, in the same honest shape. Returns None for non-action
+    cases, which keep the stand-in: for a workflow it is the truth."""
     if case.kind != "action":
         return None
     request = entry.get("request") or {}
     action = request.get("action") or (case.run or {}).get("action")
     if action not in ("animate", "sheet"):
-        return None
+        if not action:
+            return None
+        fed = any((ref.get("kind") in (None, "image"))
+                  for ref in entry.get("inputs") or [])
+        if fed:
+            worked = ("It was fed the attached reference media "
+                      "and its saved settings.")
+        else:
+            worked = ("It was fed no reference media — it worked "
+                      "from its subject and its saved settings.")
+        return (f"No text prompt was sent for this run — the {action} "
+                f"action ran without one. {worked}")
     if action == "animate":
         clip = (request.get("args") or {}).get("clip") or "the clip"
         head = (f"No text prompt was sent for this run — the animate action takes no prompt, "
