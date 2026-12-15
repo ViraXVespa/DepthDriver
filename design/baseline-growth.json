@@ -1583,4 +1583,13 @@
     "reason": "brand assets coverage: the code map's Package shell row names brand.py, the design index gains the brand.md row, and the what-it-does index regenerates with the brand command's row",
     "issue": "#2084"
   }
+  ,
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "docs/field-notes/practice/generated-files.md",
+    "from": 8167,
+    "to": 8590,
+    "reason": "the generated-files note records that main carries the CLI command table",
+    "issue": "#2101"
+  }
 ]

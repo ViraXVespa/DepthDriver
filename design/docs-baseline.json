@@ -255,6 +255,14 @@
   },
   {
     "path": "docs/field-notes/practice/generated-files.md",
-    "bytes": 8167
+    "bytes": 8590,
+    "raises": [
+      {
+        "from": 8167,
+        "to": 8590,
+        "reason": "the generated-files note records that main carries the CLI command table",
+        "issue": "#2101"
+      }
+    ]
   }
 ]
