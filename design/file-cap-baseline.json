@@ -21,13 +21,19 @@
   },
   {
     "path": "depthdriver/brand.py",
-    "bytes": 20869,
+    "bytes": 29938,
     "raises": [
       {
         "from": null,
         "to": 20869,
         "reason": "brand assets coverage: depthdriver/brand.py lands (the declaration, the derivation, the prove check behind dd brand), and cli/main.py registers the brand command beside glyphs",
         "issue": "#2084"
+      },
+      {
+        "from": 20869,
+        "to": 29938,
+        "reason": "brand check glyph coverage: brand.py gains the sfnt cmap reader and the glyph-coverage leg of the prove check, judging a surface's rendered text against the faces that render it",
+        "issue": "#2148"
       }
     ]
   },
@@ -830,13 +836,31 @@
   },
   {
     "path": "tools/affected_tests.py",
-    "bytes": 25758,
+    "bytes": 25901,
     "raises": [
       {
         "from": 25726,
         "to": 25758,
         "reason": "tools/coupling.py is the coupling pattern's one tool: a single stdlib file carried identically by every coupled repo",
         "issue": "#2112"
+      },
+      {
+        "from": 25758,
+        "to": 25901,
+        "reason": "the baseline pawl's guard inputs gain the growth denominations and the growth renderer",
+        "issue": "#2179"
+      }
+    ]
+  },
+  {
+    "path": "tools/baseline_pawl.py",
+    "bytes": 12858,
+    "raises": [
+      {
+        "from": null,
+        "to": 12858,
+        "reason": "the baseline pawl grows past the cap judging growth denominations and verifying the rendered ledger; it enters the baseline as recorded debt",
+        "issue": "#2179"
       }
     ]
   },

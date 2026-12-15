@@ -41,7 +41,7 @@
   },
   {
     "path": "design/code-map.md",
-    "bytes": 12996,
+    "bytes": 13018,
     "raises": [
       {
         "from": 12272,
@@ -96,6 +96,12 @@
         "to": 12996,
         "reason": "the code map's Smoke row names the documented-issue link map module (issue #2043)",
         "issue": "#2043"
+      },
+      {
+        "from": 12996,
+        "to": 13018,
+        "reason": "the code-map's Repo tooling row names tools/baseline_growth.py",
+        "issue": "#2179"
       }
     ]
   },

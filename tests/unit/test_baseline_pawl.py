@@ -1,13 +1,16 @@
-"""The baseline pawl (tools/baseline_pawl.py, issue #1730).
+"""The baseline pawl (tools/baseline_pawl.py, issues #1730/#2179).
 
-The file-cap and docs-size proves judge a tree against the
-baseline committed in the same change, so an upward re-save in
-the change that grew the file passed every gate — the ratchet
-had no pawl. These tests plant the PR shapes the guard exists
-to judge: an upward re-save inside a growing change fails
-without its record in the growth ledger and passes with it; a
-downward re-save passes bare; an orphan record, and a record
-that stood at the base edited or removed, fail.
+The proves judge a tree against the baseline committed in the
+same change, so an upward re-save inside a growing change
+failed without its record and passed with it; a downward
+re-save passed bare; an orphan record, and a record that stood
+at the base edited or removed, failed. Since #2179 the record
+is a denomination in design/baseline-growth.d/ — the ledger
+renders at landing from the union of denominations — so these
+tests plant the PR shapes in those terms: a move covered by a
+denomination the change adds, the ledger standing as the
+render of the landed denominations (or of the change's own),
+and a hand-carried ledger refused.
 """
 import importlib.util
 import unittest
@@ -35,78 +38,96 @@ def record(path="tools/x.py", frm=100, to=200, baseline=FC,
             "reason": reason, "issue": issue}
 
 
+def verdict(base, head, base_denoms=(), head_denoms=None, ledger=None,
+            base_ledger=None):
+    """bp.check over denomination groups; by default the head
+    denominations are the base's plus nothing, the base ledger
+    is the render of the base denominations, and the head ledger
+    stands as that same render (not yet re-rendered)."""
+    base_groups = [list(g) for g in base_denoms]
+    head_groups = ([list(g) for g in head_denoms] if head_denoms is not None
+                   else [list(g) for g in base_denoms])
+    if base_ledger is None:
+        base_ledger = bp._union(base_groups)
+    if ledger is None:
+        ledger = list(base_ledger)
+    return bp.check(base, head, base_groups, head_groups,
+                    base_ledger, ledger)
+
+
 class UpwardMoves(unittest.TestCase):
     def test_upward_resave_without_a_record_fails(self):
         base, head = maps(fc_base={"tools/x.py": 100},
                           fc_head={"tools/x.py": 200})
-        found = bp.check(base, head, [], [])
+        found = verdict(base, head)
         self.assertEqual(len(found), 1)
         self.assertIn("tools/x.py rose 100 -> 200", found[0])
-        self.assertIn("no record", found[0])
+        self.assertIn("baseline-growth.d", found[0])
 
-    def test_upward_resave_with_a_matching_record_passes(self):
+    def test_upward_resave_with_a_matching_denomination_passes(self):
         base, head = maps(fc_base={"tools/x.py": 100},
                           fc_head={"tools/x.py": 200})
-        self.assertEqual(bp.check(base, head, [], [record()]), [])
+        self.assertEqual(verdict(base, head, head_denoms=[[record()]]), [])
 
     def test_a_record_for_another_baseline_does_not_cover(self):
         base, head = maps(fc_base={"tools/x.py": 100},
                           fc_head={"tools/x.py": 200})
-        found = bp.check(base, head, [], [record(baseline=DOCS)])
+        found = verdict(base, head, head_denoms=[[record(baseline=DOCS)]])
         self.assertTrue(any("rose 100 -> 200" in p for p in found))
 
     def test_a_record_with_the_wrong_to_does_not_cover(self):
         base, head = maps(fc_base={"tools/x.py": 100},
                           fc_head={"tools/x.py": 200})
-        found = bp.check(base, head, [], [record(to=250)])
+        found = verdict(base, head, head_denoms=[[record(to=250)]])
         self.assertTrue(any("rose 100 -> 200" in p for p in found))
         self.assertTrue(any("names no upward move" in p for p in found))
 
     def test_the_docs_baseline_is_judged_too(self):
         base, head = maps(docs_base={"README.md": 100},
                           docs_head={"README.md": 200})
-        found = bp.check(base, head, [], [])
+        found = verdict(base, head)
         self.assertEqual(len(found), 1)
         self.assertIn("README.md rose 100 -> 200", found[0])
 
     def test_new_entry_without_a_record_fails(self):
         base, head = maps(fc_base={}, fc_head={"tools/x.py": 200})
-        found = bp.check(base, head, [], [])
+        found = verdict(base, head)
         self.assertEqual(len(found), 1)
         self.assertIn("new baseline entry at 200", found[0])
 
     def test_new_entry_with_a_record_passes(self):
         base, head = maps(fc_base={}, fc_head={"tools/x.py": 200})
-        self.assertEqual(bp.check(base, head, [], [record(frm=None)]), [])
+        self.assertEqual(
+            verdict(base, head, head_denoms=[[record(frm=None)]]), [])
 
 
 class DownwardMoves(unittest.TestCase):
     def test_downward_resave_passes_bare(self):
         base, head = maps(fc_base={"tools/x.py": 200},
                           fc_head={"tools/x.py": 100})
-        self.assertEqual(bp.check(base, head, [], []), [])
+        self.assertEqual(verdict(base, head), [])
 
     def test_a_vanished_entry_passes_bare(self):
         base, head = maps(fc_base={"tools/x.py": 200}, fc_head={})
-        self.assertEqual(bp.check(base, head, [], []), [])
+        self.assertEqual(verdict(base, head), [])
 
     def test_no_change_passes(self):
         base, head = maps(fc_base={"tools/x.py": 200},
                           fc_head={"tools/x.py": 200})
-        self.assertEqual(bp.check(base, head, [], []), [])
+        self.assertEqual(verdict(base, head), [])
 
     def test_a_deleted_baseline_fails(self):
         base, head = maps(fc_base={"tools/x.py": 200}, fc_head=None)
-        found = bp.check(base, head, [], [])
+        found = verdict(base, head)
         self.assertEqual(len(found), 1)
         self.assertIn("gone in this change", found[0])
 
 
-class TheLedger(unittest.TestCase):
+class TheDenominations(unittest.TestCase):
     def test_an_orphan_record_fails(self):
         base, head = maps(fc_base={"tools/x.py": 100},
                           fc_head={"tools/x.py": 100})
-        found = bp.check(base, head, [], [record()])
+        found = verdict(base, head, head_denoms=[[record()]])
         self.assertEqual(len(found), 1)
         self.assertIn("names no upward move", found[0])
 
@@ -115,27 +136,77 @@ class TheLedger(unittest.TestCase):
                           fc_head={"tools/x.py": 200})
         stood = record()
         edited = record(reason="a quieter story")
-        found = bp.check(base, head, [stood], [edited])
+        found = verdict(base, head, base_denoms=[[stood]],
+                        head_denoms=[[edited]])
         self.assertTrue(any("edited or removed" in p for p in found))
 
     def test_a_removed_historical_record_fails(self):
         base, head = maps(fc_base={"tools/x.py": 100},
                           fc_head={"tools/x.py": 100})
-        found = bp.check(base, head, [record()], [])
-        self.assertEqual(len(found), 1)
-        self.assertIn("edited or removed", found[0])
+        found = verdict(base, head, base_denoms=[[record()]],
+                        head_denoms=[[]], ledger=[])
+        self.assertTrue(any("edited or removed" in p for p in found))
 
     def test_a_record_without_a_reason_fails(self):
         base, head = maps(fc_base={"tools/x.py": 100},
                           fc_head={"tools/x.py": 200})
-        found = bp.check(base, head, [], [record(reason="  ")])
+        found = verdict(base, head, head_denoms=[[record(reason="  ")]])
         self.assertTrue(any("states no reason" in p for p in found))
 
     def test_a_record_without_an_issue_fails(self):
         base, head = maps(fc_base={"tools/x.py": 100},
                           fc_head={"tools/x.py": 200})
-        found = bp.check(base, head, [], [record(issue="the audit")])
+        found = verdict(base, head, head_denoms=[[record(issue="the audit")]])
         self.assertTrue(any("names no authorising issue" in p for p in found))
+
+
+class TheLedger(unittest.TestCase):
+    def test_a_hand_carried_ledger_record_fails(self):
+        # The pre-#2179 shape: the record appended to the ledger
+        # itself, no denomination. The move is uncovered and the
+        # ledger is no render of denominations — two failures.
+        base, head = maps(fc_base={"tools/x.py": 100},
+                          fc_head={"tools/x.py": 200})
+        found = verdict(base, head, ledger=[record()])
+        self.assertTrue(any("rose 100 -> 200" in p for p in found))
+        self.assertTrue(any("not the render" in p for p in found))
+
+    def test_the_ledger_rendered_over_the_changes_denominations_passes(self):
+        base, head = maps(fc_base={"tools/x.py": 100},
+                          fc_head={"tools/x.py": 200})
+        self.assertEqual(verdict(base, head, head_denoms=[[record()]],
+                                 ledger=[record()]), [])
+
+    def test_a_ledger_that_matches_no_render_fails(self):
+        base, head = maps(fc_base={"tools/x.py": 100},
+                          fc_head={"tools/x.py": 100})
+        found = verdict(base, head, ledger=[record()])
+        self.assertEqual(len(found), 1)
+        self.assertIn("not the render", found[0])
+
+
+class TheMigration(unittest.TestCase):
+    def test_history_carried_into_denominations_needs_no_move(self):
+        # The #2179 migration's shape: the base has a ledger and
+        # no denominations; the change carries the ledger's
+        # records into a denomination file, verbatim, and the
+        # ledger stands as their render.
+        base, head = maps(fc_base={"tools/x.py": 100},
+                          fc_head={"tools/x.py": 100})
+        stood = record()
+        self.assertEqual(
+            verdict(base, head, base_denoms=[], head_denoms=[[stood]],
+                    base_ledger=[stood], ledger=[stood]), [])
+
+    def test_a_carried_record_invented_beyond_the_ledger_fails(self):
+        base, head = maps(fc_base={"tools/x.py": 100},
+                          fc_head={"tools/x.py": 100})
+        stood = record()
+        invented = record(path="tools/y.py", frm=1, to=2)
+        found = verdict(base, head, base_denoms=[],
+                        head_denoms=[[stood, invented]],
+                        base_ledger=[stood], ledger=[stood])
+        self.assertTrue(any("names no upward move" in p for p in found))
 
 
 class TheParsers(unittest.TestCase):
@@ -151,14 +222,14 @@ class TheParsers(unittest.TestCase):
         self.assertIsNone(entries)
         self.assertIn("entry 1", problem)
 
-    def test_an_unreadable_ledger_is_named(self):
-        records, problem = bp.parse_ledger('{"not": "a list"}')
+    def test_an_unreadable_record_list_is_named(self):
+        records, problem = bp.parse_records('{"not": "a list"}', "x.json")
         self.assertIsNone(records)
         self.assertIn("must be a JSON list", problem)
 
     def test_no_file_is_a_state_not_a_problem(self):
         self.assertEqual(bp.parse_baseline(None, FC), (None, ""))
-        self.assertEqual(bp.parse_ledger(None), (None, ""))
+        self.assertEqual(bp.parse_records(None, "x.json"), (None, ""))
 
 
 if __name__ == "__main__":

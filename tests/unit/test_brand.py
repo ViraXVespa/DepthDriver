@@ -225,6 +225,62 @@ class CheckTests(FixtureProject):
         self.assertEqual(failures[0][0], "claim")
 
 
+class GlyphCoverageTests(FixtureProject):
+    """#2148: a surface passes only if the faces that render its text
+    can draw every character in it — DejaVu covers the bracket pair
+    the incident was about and lacks the CJK character used here as
+    the uncovered instance."""
+
+    def test_covered_text_passes(self) -> None:
+        manifest = brand.derive(self.tmp)
+        surface = self.surface_from_manifest(manifest)
+        surface["texts"] = ["FIXTURE ⟨slot⟩ → ok",
+                            {"text": "FIXTURE", "face": "display"}]
+        self.assertEqual(brand.check_surface(self.tmp, surface), [])
+
+    def test_uncovered_character_fails_as_claim_with_remedy(self) -> None:
+        manifest = brand.derive(self.tmp)
+        surface = self.surface_from_manifest(manifest)
+        surface["texts"] = ["FIXTURE 中"]
+        failures = brand.check_surface(self.tmp, surface)
+        self.assertEqual(len(failures), 1)
+        klass, message = failures[0]
+        self.assertEqual(klass, "claim")
+        self.assertIn("U+4E2D", message)
+        self.assertIn("cannot draw", message)
+        self.assertIn("Remedy: change the notation", message)
+
+    def test_attributed_entry_is_judged_against_its_own_face(self) -> None:
+        manifest = brand.derive(self.tmp)
+        surface = self.surface_from_manifest(manifest)
+        surface["texts"] = [{"text": "中", "face": "text"}]
+        failures = brand.check_surface(self.tmp, surface)
+        self.assertEqual(len(failures), 1)
+        self.assertIn("face 'text'", failures[0][1])
+
+    def test_entry_naming_an_undeclared_face_fails(self) -> None:
+        manifest = brand.derive(self.tmp)
+        surface = self.surface_from_manifest(manifest)
+        surface["texts"] = [{"text": "FIXTURE", "face": "comic"}]
+        failures = brand.check_surface(self.tmp, surface)
+        self.assertEqual(len(failures), 1)
+        self.assertEqual(failures[0][0], "claim")
+        self.assertIn("does not declare", failures[0][1])
+
+    def test_extra_texts_argument_is_judged(self) -> None:
+        manifest = brand.derive(self.tmp)
+        surface = self.surface_from_manifest(manifest)
+        failures = brand.check_surface(self.tmp, surface, extra_texts=["中"])
+        self.assertEqual(len(failures), 1)
+        self.assertIn("U+4E2D", failures[0][1])
+
+    def test_coverage_reads_the_font_file_itself(self) -> None:
+        covered = brand._font_coverage(self.tmp / "fonts" / "Fixture-Regular.ttf")
+        self.assertIn(ord("A"), covered)
+        self.assertIn(0x27E8, covered)
+        self.assertNotIn(0x4E2D, covered)
+
+
 class CliTests(FixtureProject):
     def test_show_derive_check_round_trip(self) -> None:
         from depthdriver.cli.main import main
@@ -243,6 +299,12 @@ class CliTests(FixtureProject):
         surface_path.write_text(json.dumps(bad), encoding="utf-8")
         self.assertEqual(main(["brand", "--game", str(self.tmp), "check",
                                str(surface_path)]), 1)
+        good = self.surface_from_manifest(manifest)
+        surface_path.write_text(json.dumps(good), encoding="utf-8")
+        self.assertEqual(main(["brand", "--game", str(self.tmp), "check",
+                               str(surface_path), "--text", "FIXTURE ⟨slot⟩"]), 0)
+        self.assertEqual(main(["brand", "--game", str(self.tmp), "check",
+                               str(surface_path), "--text", "FIXTURE 中"]), 1)
 
 
 if __name__ == "__main__":

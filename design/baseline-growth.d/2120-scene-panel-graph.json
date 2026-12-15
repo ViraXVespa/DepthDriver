@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":162514,"issue":"#2120","path":"depthdriver/data/__init__.py","reason":"the scene panel-graph check (_scene_panel_problems) and its dialog_problems wiring land in the data module","to":166706}]
