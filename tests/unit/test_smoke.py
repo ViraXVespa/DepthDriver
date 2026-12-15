@@ -4916,6 +4916,9 @@ class TerritoryCaseTests(unittest.TestCase):
     PRE_2092_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2092_ACTION_FINGERPRINTS"]
     PRE_2092_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_2092_WORKFLOW_FINGERPRINTS"]
     PRE_2092_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2092_TERRITORY_ACTION_FINGERPRINTS"]
+    PRE_1928_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1928_ACTION_FINGERPRINTS"]
+    PRE_1928_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_1928_WORKFLOW_FINGERPRINTS"]
+    PRE_1928_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1928_TERRITORY_ACTION_FINGERPRINTS"]
 
     # The fingerprint action:variant carried until the card judge
     # learned to read each region's colour as a number beside the
@@ -4963,12 +4966,6 @@ class TerritoryCaseTests(unittest.TestCase):
     def setUp(self):
         self.cases = cases_mod.derive_cases()
         self.by_id = {c.id: c for c in self.cases}
-        # Temporary: one Linux derivation dump for the #1928 move record.
-        # Removed in the commit that records the fingerprints.
-        if not getattr(self.__class__, "_fp_dumped", False):
-            self.__class__._fp_dumped = True
-            for case in self.cases:
-                print(f"FP\t{case.id}\t{case.fingerprint}", flush=True)
 
     def _entry(self, fingerprint, verdict="pass", with_request=True):
         entry = {"at": "2026-12-07T00:00:00-06:00", "machine": "testbox",
