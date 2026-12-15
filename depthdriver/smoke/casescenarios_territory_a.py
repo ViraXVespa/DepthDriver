@@ -110,6 +110,5 @@ _TERRITORY_SCENARIO_A = {
         " A successful result is one coherent solid body matching the "
         "reference subject's form and proportions, complete, with no "
         "missing parts, no extra bodies, and no collapsed or melted "
-        "geometry — carried by the npc type's own recipe and step wiring, "
-        "which is what this case exists to prove."),
+        "geometry."),
 }
