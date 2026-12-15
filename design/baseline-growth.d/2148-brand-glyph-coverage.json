@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":20869,"issue":"#2148","path":"depthdriver/brand.py","reason":"brand check glyph coverage: brand.py gains the sfnt cmap reader and the glyph-coverage leg of the prove check, judging a surface's rendered text against the faces that render it","to":29938}]
