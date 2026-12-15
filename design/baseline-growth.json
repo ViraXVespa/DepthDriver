@@ -1700,4 +1700,22 @@
     "reason": "chain edits refuse a linked step as a link target and a non-string step id, and a dangling unlink names its own step",
     "issue": "#1890"
   }
+  ,
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "design/README.md",
+    "from": 8645,
+    "to": 8876,
+    "reason": "the design index gains the checklist-coverage row for the articulation and identity checks",
+    "issue": "#2113"
+  }
+  ,
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "docs/decisions.md",
+    "from": 13706,
+    "to": 14092,
+    "reason": "the decisions log records that articulation and identity are named checks, decided against the subject's reference pictures, and that they stay off the one-image review",
+    "issue": "#2113"
+  }
 ]

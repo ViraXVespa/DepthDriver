@@ -3,6 +3,12 @@
 Short, dated, final. State lives in the game's marks, not here. When a later entry replaces an
 earlier one, the earlier entry says so in place — see "Superseded docs say so" in CONTRIBUTING.md.
 
+- 2026-12-15: Articulation and identity are named checks, decided by comparing
+  the picture with the subject's reference pictures (issue #2113,
+  `design/checklist-coverage.md`). They stay off the checklist until the
+  review can show those references. Today's review is one image, and its
+  prompt fails a check it cannot decide, so the sentences do not go on
+  the one-image review.
 - 2026-12-12: The Pages demo tree (`demo/`) stays committed, copied frontend and all (issue #957,
   closing the value audit's F-004). Measured today: 47 files, about 1.36 MB — 29 of them
   byte-identical to their `depthdriver/studio/web/` source, 2 carrying the build's own documented

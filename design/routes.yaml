@@ -101,6 +101,10 @@ doors:
     file: design/bricks.md
     read_when: "bricks: the reusable step pieces a subject's workflow is assembled from"
     systems: [Catalog]
+  checklist-coverage:
+    file: design/checklist-coverage.md
+    read_when: "picture checklists: the articulation and identity checks, and the reference pictures a review must see to judge them"
+    systems: [Smoke, Drivers]
   code-map:
     file: design/code-map.md
     read_when: "which system owns which files: the checked inventory of the depthdriver package and the repo tools"
