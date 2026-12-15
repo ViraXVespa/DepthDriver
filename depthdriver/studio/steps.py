@@ -34,6 +34,11 @@ from depthdriver.core.store import now
 from depthdriver.data import linked_flags
 from depthdriver.studio.run_refs import run_refs
 
+# Catalog workflow kinds that do not hand a picture to the next step.
+# The values are chain cables (core/chain.py): mesh and refine make a
+# 3D model, video makes a clip, audio makes a sound.
+_NON_PICTURE_KIND = {"mesh": "mesh", "refine": "mesh", "video": "clip", "audio": "sound"}
+
 # The setting keys a step's saved overrides may carry, and which of them
 # are floats — derived from the catalog, the one source (backend.py and
 # drivers/run.py derive the same lists the same way).
@@ -244,7 +249,9 @@ class StepsMixin:
 
         The steps stay separate saved workflows, run in sequence; this splices
         the same files into a single workflow for the subject, each generative
-        step's saved picture feeding the next. Steps whose work is a
+        step's saved picture feeding the next. A step that makes a 3D model,
+        a clip or a sound cannot pass that on inside the one graph, so the
+        compile refuses and that step stays a separate run. Steps whose work is a
         DepthDriver operation (pixelate, palette-snap, framing) cannot splice —
         they stay operations between the generative steps and are named in the
         result, as are steps whose workflow is not saved yet. The combined
@@ -255,6 +262,7 @@ class StepsMixin:
         doc = self._load(subject_id)
         rows = flow.plan(self.game, doc["type"], (doc.get("chain") or {}).get("edits"))
         parts: list[tuple[str, dict]] = []
+        cables: list[str | None] = []
         spliced: list[dict] = []
         ops: list[dict] = []
         missing: list[dict] = []
@@ -278,12 +286,13 @@ class StepsMixin:
             except comfy_workflows.WorkflowError as exc:
                 raise ApiError(400, str(exc)) from None
             parts.append((row["id"], ui))
+            cables.append(_NON_PICTURE_KIND.get(w.get("kind") or ""))
             spliced.append({"step": row["id"], "label": row["label"], "setup": w["label"]})
         if not parts:
             raise ApiError(400, "Nothing to put together yet: no step of this chain has a saved workflow. "
                                 "The steps still run one by one.")
         try:
-            combined = comfy_workflows.splice(parts)
+            combined = comfy_workflows.splice(parts, cables=cables)
         except comfy_workflows.WorkflowError as exc:
             raise ApiError(400, str(exc)) from None
         folder = self.wip() / "compiled"
