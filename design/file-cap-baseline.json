@@ -694,7 +694,15 @@
   },
   {
     "path": "tools/affected_tests.py",
-    "bytes": 25726
+    "bytes": 25758,
+    "raises": [
+      {
+        "from": 25726,
+        "to": 25758,
+        "reason": "tools/coupling.py is the coupling pattern's one tool: a single stdlib file carried identically by every coupled repo",
+        "issue": "#2112"
+      }
+    ]
   },
   {
     "path": "tools/build_pages_demo.py",
@@ -723,6 +731,18 @@
   {
     "path": "tools/claims.py",
     "bytes": 26914
+  },
+  {
+    "path": "tools/coupling.py",
+    "bytes": 14772,
+    "raises": [
+      {
+        "from": null,
+        "to": 14772,
+        "reason": "tools/coupling.py is the coupling pattern's one tool: a single stdlib file carried identically by every coupled repo",
+        "issue": "#2112"
+      }
+    ]
   },
   {
     "path": "tools/docs_check.py",
@@ -780,13 +800,19 @@
   },
   {
     "path": "tools/pre_pr_gate.py",
-    "bytes": 14907,
+    "bytes": 15021,
     "raises": [
       {
         "from": 14734,
         "to": 14907,
         "reason": "the gate collects the declared code-map check's verdict with the other declared checks, and its header names the #2055 reconciliation",
         "issue": "#2055"
+      },
+      {
+        "from": 14907,
+        "to": 15021,
+        "reason": "tools/coupling.py is the coupling pattern's one tool: a single stdlib file carried identically by every coupled repo",
+        "issue": "#2112"
       }
     ]
   },
@@ -800,13 +826,19 @@
   },
   {
     "path": "tools/roadmap_check.py",
-    "bytes": 17554,
+    "bytes": 19224,
     "raises": [
       {
         "from": 17451,
         "to": 17554,
         "reason": "check_pr's scratch moves under a named root and its wheel smoke resolves venv layouts per platform; roadmap_check and env_check gain the sys.path bootstrap and platform-named remedies (issues #1741, #1838, #1851)",
         "issue": "#1741"
+      },
+      {
+        "from": 17554,
+        "to": 19224,
+        "reason": "tools/coupling.py is the coupling pattern's one tool: a single stdlib file carried identically by every coupled repo",
+        "issue": "#2112"
       }
     ]
   },

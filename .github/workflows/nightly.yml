@@ -138,22 +138,29 @@ jobs:
           cache-dependency-path: |
             requirements.txt
             pyproject.toml
-            tools/requirements-gameright.txt
+            tools/coupling.py
       - run: pip install -r requirements.txt
       - name: OpenCV extra (the image tools that need it; a test also covers it missing)
         run: pip install "opencv-python-headless>=4.8"
       # The roadmap guard (tools/roadmap_check.py, the guards' first
-      # step) judges with the latest GameRight tooling, installed in its
-      # own prescribed venv (~/.venvs/gameright — docs/GAMERIGHT.md).
-      # Without the install the guard cannot run and passes without
-      # examining anything (issue #996), so the check step below also
-      # carries ROADMAP_CHECK_REQUIRED=1: in CI, "cannot run here" fails.
-      - name: Install the latest GameRight tooling (for the roadmap guard)
-        run: |
-          python -m venv ~/.venvs/gameright
-          ~/.venvs/gameright/bin/pip install -r tools/requirements-gameright.txt
-      # Latest-always (issue #1222): the install above resolves the
-      # newest published GameRight, so this step names what resolved —
+      # step) judges with the coupled GameRight tree (issue #2112,
+      # protocol/coupling.md): GameRight main checked out beside the
+      # tree and installed editable into the prescribed venv
+      # (~/.venvs/gameright — docs/GAMERIGHT.md), so the guard judges
+      # with the live tree, never a published copy. Without the
+      # install the guard cannot run and passes without examining
+      # anything (issue #996), so the check step below also carries
+      # ROADMAP_CHECK_REQUIRED=1: in CI, "cannot run here" fails.
+      - uses: actions/checkout@v4
+        with:
+          repository: ViraXVespa/GameRight
+          ref: main
+          path: .coupling/GameRight
+      - name: Install the coupled GameRight tooling (for the roadmap guard)
+        run: python3 tools/coupling.py setup --partner-path .coupling/GameRight --venv ~/.venvs/gameright --no-config
+      # Naming (issue #1222, carried to the tree by #2112): the
+      # install above is the coupled GameRight tree at its main, so
+      # this step names what it resolved —
       # all six toolsets, in the log and the job summary — and fails
       # the job if any version cannot be named. A verdict that cannot
       # name the version it judges with is the stale-edge disease

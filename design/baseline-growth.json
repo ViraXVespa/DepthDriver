@@ -1608,4 +1608,45 @@
     "reason": "the generated-files note records that main carries the MCP inventory table",
     "issue": "#2102"
   }
+  ,
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "design/code-map.md",
+    "from": 12686,
+    "to": 12701,
+    "reason": "the Repo tooling row gains tools/coupling.py, the coupling pattern's tool",
+    "issue": "#2112"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "tools/affected_tests.py",
+    "from": 25726,
+    "to": 25758,
+    "reason": "GUARD_INPUTS routes roadmap changes through tools/coupling.py and coupling.toml now the GameRight requirements file is retired",
+    "issue": "#2112"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "tools/coupling.py",
+    "from": null,
+    "to": 14772,
+    "reason": "the coupling pattern's one tool: a single stdlib file carried identically by every coupled repo",
+    "issue": "#2112"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "tools/pre_pr_gate.py",
+    "from": 14907,
+    "to": 15021,
+    "reason": "the header prints the coupled tree stamp beside the GameRight version",
+    "issue": "#2112"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "tools/roadmap_check.py",
+    "from": 17554,
+    "to": 19224,
+    "reason": "coupling_stamp() names the coupled GameRight tree's live HEAD beside the version",
+    "issue": "#2112"
+  }
 ]
