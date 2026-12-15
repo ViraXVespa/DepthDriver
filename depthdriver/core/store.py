@@ -232,10 +232,6 @@ class Store:
             # carries none: unstated, never an error (see validate).
             "project": self.game.name,
             "draw_scale": declared_scale if declared_scale == "exempt" else int(declared_scale or 1),
-            # The prompts block is legacy (issue #2062): stored and shown,
-            # and a stream may name it as a home, but no run reads it and
-            # no write path maintains it — it is not where a subject's
-            # words for a run live.
             "prompts": {"detail": "", "steps": {}},
             "links": [], "pair_records": [], "pictures": {}, "dirty": {"hard": [], "soft": []},
             "sections": {s: {"data": {}} for s in self.game.steps(type_name)},
