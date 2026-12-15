@@ -1,0 +1,91 @@
+name: Showcase page
+
+# The showcase page (showcase/index.html) is generated from
+# docs/FEATURES.md, README.md's failure-honesty words, and the
+# style-pack sources by tools/build_showcase.py --write. This
+# workflow carries the page onto main whenever one of its sources
+# changes, the same way .github/workflows/index-doc.yml carries the
+# what-it-does index (issue #2104). The builder is invoked as a
+# black box — this workflow runs its --write and its bare check,
+# and nothing here edits or reaches inside it; the standing soft
+# lock on the builder's internals is untouched.
+#
+# The trigger paths are the showcase guard's inputs (GUARD_INPUTS
+# in tools/affected_tests.py) except the page itself: the showcase/
+# directory holds only the page, so it is not listed — the sibling
+# carries likewise leave their own file out of their paths. The
+# commit this workflow makes only touches showcase/index.html, and
+# the push goes out under the workflow's own built-in token (pinned
+# on the checkout below), whose pushes start no workflow runs — so
+# it does not retrigger this workflow or CI. Suppression is a
+# property of who pushes, never of the commit message: the message
+# names no skip directive (issue #2164).
+#
+# `--write` rewrites the page only. If a write ever changed
+# anything else, that second change would be a generator output
+# nobody reviewed, so the job commits nothing and fails — the
+# index carry's discipline, applied to a write that today has one
+# output. A person reviews the new output in a pull request.
+#
+# The guard in tools/check_pr.py still adjudicates a pull request:
+# a source change whose page was not rebuilt fails there ("showcase
+# page is current"). This workflow does not replace that check. It
+# carries the page when main itself moves. The last step runs the
+# bare check, so a page that was carried while its sources still
+# disagree fails this job in the open.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "docs/FEATURES.md"
+      - "README.md"
+      - "styles/**"
+      - "docs/media/**"
+      - "tools/build_showcase.py"
+      - "tools/cli_doc.py"
+      - "tools/mcp_doc.py"
+      - "tools/mcp_prose.py"
+      - "tools/mcp_registry.py"
+      - "depthdriver/cli/**"
+      - "depthdriver/mcp/**"
+      - "depthdriver/imaging/cli.py"
+      - ".github/workflows/showcase-page.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: showcase-page
+  cancel-in-progress: false
+
+jobs:
+  carry:
+    runs-on: ubuntu-latest
+    steps:
+      # The token is named on purpose: the commit below is pushed
+      # with this credential, and pushes under the workflow's own
+      # built-in token start no workflow runs (issue #2164).
+      - uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -r requirements.txt
+      - name: Rebuild the showcase page
+        run: python tools/build_showcase.py --write
+      - name: Commit the page if it changed
+        run: |
+          if [ -n "$(git status --porcelain -- . ':!showcase/index.html')" ]; then
+            echo "showcase: the write changed a file besides showcase/index.html. That file is an unreviewed generator output, so this job commits nothing. Review it in a pull request."
+            exit 1
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -- showcase/index.html
+          git diff --cached --quiet || git commit -m "Showcase page rebuild"
+          git push
+      - name: The page still matches its sources
+        run: python tools/build_showcase.py
