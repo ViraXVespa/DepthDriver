@@ -1176,4 +1176,22 @@
     "reason": "the meshset turntable takes the shared clay frame (issue #802): _clay_frame's centre and scale are computed once per body and passed to _clay_render, the arity the mesh-prompt floors (issue #2010) settled and the harness had not caught up with",
     "issue": "#802"
   }
+  ,
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/cli/main.py",
+    "from": 57943,
+    "to": 58045,
+    "reason": "dd nodes lands (issue #2024): build_parser registers the nodes command beside setup (two lines), and the cli_doc regeneration adds nodes to the docstring's command list",
+    "issue": "#2024"
+  }
+  ,
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/core/check.py",
+    "from": 11150,
+    "to": 11406,
+    "reason": "dd nodes lands (issue #2024): run_check composes the shared node-pack registry's problems (registry against catalog) beside catalog_problems",
+    "issue": "#2024"
+  }
 ]

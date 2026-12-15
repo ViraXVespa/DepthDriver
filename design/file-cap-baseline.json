@@ -25,7 +25,7 @@
   },
   {
     "path": "depthdriver/cli/main.py",
-    "bytes": 57943,
+    "bytes": 58045,
     "raises": [
       {
         "from": 51536,
@@ -38,6 +38,12 @@
         "to": 57943,
         "reason": "dd init trims the starter relations/streams to a --types subset so the scaffolded game passes dd check, and dd doctor detects the machine's GPU and judges fit against the card actually present (issues #1776, #1849)",
         "issue": "#1849"
+      },
+      {
+        "from": 57943,
+        "to": 58045,
+        "reason": "dd nodes lands (issue #2024): cli/main.py registers the nodes command beside setup, and core/check.py composes the registry's problems into dd check",
+        "issue": "#2024"
       }
     ]
   },
@@ -87,7 +93,15 @@
   },
   {
     "path": "depthdriver/core/check.py",
-    "bytes": 11150
+    "bytes": 11406,
+    "raises": [
+      {
+        "from": 11150,
+        "to": 11406,
+        "reason": "dd nodes lands (issue #2024): cli/main.py registers the nodes command beside setup, and core/check.py composes the registry's problems into dd check",
+        "issue": "#2024"
+      }
+    ]
   },
   {
     "path": "depthdriver/core/flow.py",
@@ -409,7 +423,19 @@
     "path": "depthdriver/smoke/ledger.py",
     "bytes": 10645
   },
-  {"path": "depthdriver/smoke/media.py", "bytes": 19558, "note": "release-check: allow", "raises": [{"from": 17885, "to": 19558, "reason": "the mesh prompt floors (issues #2008-#2012): the part-inventory charge in review.py, the occupancy-leg decoupling in corroborate.py, the shared clay frame and right view in the smoke media module", "issue": "#2008"}]},
+  {
+    "path": "depthdriver/smoke/media.py",
+    "bytes": 19558,
+    "note": "release-check: allow",
+    "raises": [
+      {
+        "from": 17885,
+        "to": 19558,
+        "reason": "the mesh prompt floors (issues #2008-#2012): the part-inventory charge in review.py, the occupancy-leg decoupling in corroborate.py, the shared clay frame and right view in the smoke media module",
+        "issue": "#2008"
+      }
+    ]
+  },
   {
     "path": "depthdriver/smoke/notes.py",
     "bytes": 17115

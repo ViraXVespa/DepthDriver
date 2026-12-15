@@ -41,6 +41,7 @@ The longer references, which this page does not replace:
 | `dd glyphs` | controller button glyph sets: list, render, add to a game |
 | `dd godot` | set up Godot projects (the portable testbed) |
 | `dd setup` | set up this machine: poll the hardware, pick its profile, download its models |
+| `dd nodes` | the ComfyUI node packs: what the workflows declare, what the registry pins, what is installed — and installing the pinned revs |
 | `dd telemetry` | opt-in anonymous telemetry: status, preview, send, drop or test pending reports |
 | `dd version` | print the version |
 
