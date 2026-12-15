@@ -34,3 +34,16 @@ packages = [
   "packages/gameright-img",
 ]
 venv = "~/.venvs/gameright"
+
+[[partner]]
+name = "whatdwellsbelow" # release-check: allow (coupling partner declaration: the partner's name is the mechanism's coordinate — its repo and sibling dir — an operational fact, not game content)
+url = "https://github.com/ViraXVespa/WhatDwellsBelow.git" # release-check: allow (coupling partner declaration: the partner's name is the mechanism's coordinate — its repo and sibling dir — an operational fact, not game content)
+# Default sibling directory (beside this checkout).
+dir = "WhatDwellsBelow" # release-check: allow (coupling partner declaration: the partner's name is the mechanism's coordinate — its repo and sibling dir — an operational fact, not game content)
+branch = "main"
+# Advancement only: DepthDriver consumes no game code, so no
+# packages and no venv are declared. This repo's face toward the
+# game is the reverse carrier — its hooks advance the game's
+# checkout on every pull, and the game is edited in its own tree.
+# (Companion entry, coordinated with the game's own coupling
+# declaration through the hub.)

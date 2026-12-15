@@ -1587,8 +1587,8 @@
   {
     "baseline": "design/docs-baseline.json",
     "path": "design/code-map.md",
-    "from": 12662,
-    "to": 12677,
+    "from": 12686,
+    "to": 12701,
     "reason": "the Repo tooling row gains tools/coupling.py, the coupling pattern's tool",
     "issue": "#2112"
   },

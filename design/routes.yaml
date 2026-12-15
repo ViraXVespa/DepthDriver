@@ -158,10 +158,6 @@ doors:
 # design doc governs. Each stands here because its system's
 # contract lives somewhere else, named in its reason:
 #
-# - Package shell: the package root's loose shared modules
-#   (ingest, the video and audio ingest family, voice,
-#   telemetry) — each carries its design in its own program
-#   record; no design doc governs the shell as one system.
 # - Config & host: the which-game / this-machine plumbing;
 #   its contract is the config schema and the host file,
 #   kept in docs/ and protocol/.
@@ -190,7 +186,6 @@ doors:
 #   generators; governed by protocol/ and the checks' own
 #   contracts, not by a design doc.
 doorless_systems:
-  - Package shell
   - Config & host
   - Setup
   - Golden live runs
