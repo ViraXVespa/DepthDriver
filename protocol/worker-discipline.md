@@ -49,6 +49,14 @@ it up as a side quest.
   landing gate (next section): discipline before opening, not a
   verdict. Never merge without all checks green; if CI shows no
   runs at all, see `ci-diagnosis.md` before anything else.
+- **The changelog label is assigned at landing, never authored**
+  (issue #2180; the labelled mode, GameRight #761): an entry flies
+  under the working name `next-<slug>.md`. When the PR is green
+  and about to merge, run the landing step on the branch's clean
+  checkout — `gameright doc changelog land --base-ref origin/main`
+  — push its mechanical commit, re-read CI green on the new head,
+  and only then merge. Nobody renumbers an entry by hand; a red
+  changelog check is never cured by renaming the file.
 - Branch hygiene: `delete_branch_on_merge` is enabled on this repo,
   so merged PRs clean up automatically. Workers on unmerged or
   abandoned work delete their remote branch when the job ends without

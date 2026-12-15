@@ -1,0 +1,5 @@
+# The changelog derivation mode this repo declares: labelled
+# (GameRight issue #761; adopted here in issue #2180). Entry
+# labels are the landing step's assignments, never authoring
+# claims — see changelog/README.md, "Landing".
+mode: labelled
