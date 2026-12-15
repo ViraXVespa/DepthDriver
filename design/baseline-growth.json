@@ -1537,5 +1537,13 @@
     "to": 12674,
     "reason": "tools/route.py joins the Repo tooling row",
     "issue": "#2116"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/core/store.py",
+    "from": 46812,
+    "to": 47478,
+    "reason": "subject names fold to an id through NFKD so accented letters keep a readable slug",
+    "issue": "#1837"
   }
 ]
