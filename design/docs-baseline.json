@@ -281,7 +281,7 @@
   },
   {
     "path": "docs/field-notes/practice/generated-files.md",
-    "bytes": 9103,
+    "bytes": 9526,
     "raises": [
       {
         "from": 8167,
@@ -294,6 +294,12 @@
         "to": 9103,
         "reason": "the generated-files inventory gains the what-it-does index's carry row",
         "issue": "#2103"
+      },
+      {
+        "from": 9103,
+        "to": 9526,
+        "reason": "the generated-files note records that main carries the CLI command table",
+        "issue": "#2101"
       }
     ]
   }

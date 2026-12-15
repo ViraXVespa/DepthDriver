@@ -1720,11 +1720,11 @@
   }
   ,
   {
-    "baseline": "design/file-cap-baseline.json",
-    "path": "depthdriver/drivers/review.py",
-    "from": 30775,
-    "to": 30753,
-    "reason": "the J6 fix pair: the reference reply parser settles the charged name only, and the body sentence's gate stands on its contents — the file sheds the mannequin fallback",
-    "issue": "#2134"
+    "baseline": "design/docs-baseline.json",
+    "path": "docs/field-notes/practice/generated-files.md",
+    "from": 9103,
+    "to": 9526,
+    "reason": "the generated-files note records that main carries the CLI command table",
+    "issue": "#2101"
   }
 ]
