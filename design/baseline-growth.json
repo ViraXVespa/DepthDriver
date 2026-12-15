@@ -1822,5 +1822,13 @@
   "to": 90146,
   "reason": "issues #2149, #2150, #2151, #2152: the checklist review's charge/settle agreement — one reply contract with no verdict field, the facing denomination and abstention, the frame-named scale charge",
   "issue": "#2149"
- }
+ },
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "docs/field-notes/practice/generated-files.md",
+    "from": 9987,
+    "to": 10422,
+    "reason": "the generated-files note's variants row records that main carries the workflow API variants",
+    "issue": "#2105"
+  }
 ]
