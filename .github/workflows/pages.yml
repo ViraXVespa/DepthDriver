@@ -17,8 +17,12 @@ name: Pages demo
 # a narrow one once let a catalog-only change leave the public demo showing
 # the old registry. tools/release_check.py also fails on a stale demo/.
 #
-# The commit this workflow makes carries [skip ci] and only touches demo/, so
-# it does not retrigger this workflow (its paths filter excludes demo/) or CI.
+# The commit this workflow makes only touches demo/, and the push
+# goes out under the workflow's own built-in token (pinned on the
+# checkout below), whose pushes start no workflow runs — so it does
+# not retrigger this workflow (its paths filter excludes demo/) or
+# CI. Suppression is a property of who pushes, never of the commit
+# message: the message names no skip directive (issue #2164).
 
 on:
   push:
@@ -45,7 +49,12 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
+      # The token is named on purpose: the commit below is pushed
+      # with this credential, and pushes under the workflow's own
+      # built-in token start no workflow runs (issue #2164).
       - uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
@@ -57,5 +66,5 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add demo
-          git diff --cached --quiet || git commit -m "Pages demo rebuild [skip ci]"
+          git diff --cached --quiet || git commit -m "Pages demo rebuild"
           git push

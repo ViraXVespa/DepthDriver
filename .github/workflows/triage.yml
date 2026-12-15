@@ -53,7 +53,12 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
+      # The token is named on purpose: the rebuild commit below is
+      # pushed with this credential, and pushes under the workflow's
+      # own built-in token start no workflow runs (issue #2164).
       - uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
 
       - uses: actions/setup-python@v5
         with:
@@ -104,5 +109,5 @@ jobs:
             echo "only the generated-at line moved; committing nothing"
             exit 0
           fi
-          git commit -m "Triage dashboard rebuild [skip ci]"
+          git commit -m "Triage dashboard rebuild"
           git push
