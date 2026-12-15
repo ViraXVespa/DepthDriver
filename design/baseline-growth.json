@@ -1651,6 +1651,23 @@
   }
   ,
   {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/comfy/workflows.py",
+    "from": 38374,
+    "to": 39611,
+    "reason": "splicing a subject's steps refuses a middle step that hands on a 3D model, a clip, a sound, or no picture",
+    "issue": "#1928"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/studio/steps.py",
+    "from": 21244,
+    "to": 21816,
+    "reason": "splicing a subject's steps refuses a middle step that hands on a 3D model, a clip, a sound, or no picture",
+    "issue": "#1928"
+  }
+  ,
+  {
     "baseline": "design/docs-baseline.json",
     "path": "design/README.md",
     "from": 8645,

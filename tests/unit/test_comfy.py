@@ -594,6 +594,26 @@ class Splice(unittest.TestCase):
         with self.assertRaisesRegex(W.WorkflowError, "saves none"):
             W.splice([("one", self._doc(save=False)), ("two", self._doc())])
 
+    def test_a_middle_step_that_saves_no_picture_is_not_skipped(self):
+        with self.assertRaisesRegex(W.WorkflowError, "saves none"):
+            W.splice([("a", self._doc()), ("b", self._doc(save=False)), ("c", self._doc())])
+
+    def test_a_mesh_or_clip_in_the_middle_stays_a_separate_run(self):
+        with self.assertRaisesRegex(W.WorkflowError, "3D model") as caught:
+            W.splice([("a", self._doc()), ("b", self._doc(save=False)), ("c", self._doc())],
+                     cables=[None, "mesh", None])
+        self.assertIn("step b", str(caught.exception))
+        self.assertIn("step c", str(caught.exception))
+        self.assertIn("separate run", str(caught.exception))
+        with self.assertRaisesRegex(W.WorkflowError, "a clip"):
+            W.splice([("a", self._doc()), ("b", self._doc()), ("c", self._doc())],
+                     cables=[None, "clip", None])
+
+    def test_a_mesh_step_at_the_end_still_splices(self):
+        out = W.splice([("a", self._doc()), ("b", self._doc(save=False))],
+                       cables=[None, "mesh"])
+        self.assertEqual(out["extra"]["dd_compiled"], ["a", "b"])
+
     def test_nothing_to_splice(self):
         with self.assertRaisesRegex(W.WorkflowError, "nothing to splice"):
             W.splice([])
