@@ -1281,4 +1281,22 @@
     "reason": "the shared mesh-prompt defect fixes (#2045-#2048): the inventory charge rebuilt per case from corroborate.PARTS and the declared-parts derivation, the mesh question set, and the contract version 6 record",
     "issue": "#2045"
   }
+  ,
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/mcp/server.py",
+    "from": 177543,
+    "to": 178964,
+    "reason": "the startup refusal loop (serve_refusal) lands in the MCP server module",
+    "issue": "#2061"
+  }
+  ,
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "design/mcp-server.md",
+    "from": 99839,
+    "to": 100269,
+    "reason": "the startup-refusal behaviour is documented in the MCP design doc's Startup section",
+    "issue": "#2061"
+  }
 ]
