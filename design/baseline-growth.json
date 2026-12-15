@@ -1737,6 +1737,15 @@
     "issue": "#2147"
   }
   ,
+    {
+    "baseline": "design/docs-baseline.json",
+    "path": "docs/field-notes/practice/generated-files.md",
+    "from": 9526,
+    "to": 10024,
+    "reason": "the generated-files note's build-list row records that main carries the fixture build list",
+    "issue": "#2106"
+  }
+  ,
   {
     "baseline": "design/file-cap-baseline.json",
     "path": "depthdriver/smoke/arbitrate.py",
