@@ -456,7 +456,15 @@
   },
   {
     "path": "depthdriver/smoke/runner.py",
-    "bytes": 85088
+    "bytes": 86004,
+    "raises": [
+      {
+        "from": 85088,
+        "to": 86004,
+        "reason": "the smooth review-reference fix: the smooth handler names the run's front picture, the runner records it as the review's reference, and the sim backend names it the same way",
+        "issue": "#2049"
+      }
+    ]
   },
   {
     "path": "depthdriver/smoke/verdicts.py",
@@ -500,11 +508,27 @@
   },
   {
     "path": "depthdriver/studio/picchecks.py",
-    "bytes": 88940
+    "bytes": 89262,
+    "raises": [
+      {
+        "from": 88940,
+        "to": 89262,
+        "reason": "the smooth review-reference fix: the smooth handler names the run's front picture, the runner records it as the review's reference, and the sim backend names it the same way",
+        "issue": "#2049"
+      }
+    ]
   },
   {
     "path": "depthdriver/studio/sim.py",
-    "bytes": 46348
+    "bytes": 46417,
+    "raises": [
+      {
+        "from": 46348,
+        "to": 46417,
+        "reason": "the smooth review-reference fix: the smooth handler names the run's front picture, the runner records it as the review's reference, and the sim backend names it the same way",
+        "issue": "#2049"
+      }
+    ]
   },
   {
     "path": "depthdriver/studio/smoke.py",
