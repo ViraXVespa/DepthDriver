@@ -421,7 +421,8 @@ class SimBackend(Backend):
             made.append(self._still(job, sid, view, "tpose"))
         self._step(job, "3D body from the front", 80, 1.5)
         glb = fakes.tpose_glb(self._gen(f"{sid}-sim-body-{job.id[:6]}.glb"))
-        return {"ok": True, "glb": self.rel(glb), "added": self.register(sid, made + [glb], job), "simulated": True}
+        return {"ok": True, "glb": self.rel(glb), "front": self.rel(made[fakes.VIEWS.index("front")]),
+                "added": self.register(sid, made + [glb], job), "simulated": True}
 
     def _sim_turnaround(self, job: Job, sid: str | None, args: dict) -> dict:
         self._step(job, "Making the turnaround sheet", 20)

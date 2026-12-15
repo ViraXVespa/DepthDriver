@@ -52,16 +52,22 @@ _ACTION_SCENARIO_A = {
              "is one coherent solid body matching the reference subject's form and "
              "proportions, complete, with no missing parts, no extra bodies, and no "
              "collapsed or melted geometry."),
-    "smooth": ("A studio mesh-smoothing test: the smooth action took a subject's "
-               "existing three-dimensional body and smoothed it. The attached "
-               "results are the smoothed body drawn in plain grey clay from the "
+    "smooth": ("A studio mesh-smoothing test: the smooth action made the "
+               "subject's view pictures from its recipe — the front picture "
+               "is the attached reference — tuned them against the subject's "
+               "declared proportion gates, and built a three-dimensional "
+               "body from the front picture. The attached "
+               "results are that body drawn in plain grey clay from the "
                "front three-quarter and from five "
                "sides — front, left, right, back and above — with no colour or texture, "
                "because what is being judged is the body's shape. "
                + _CLAY_VIEWS_NOTE +
                " A successful "
-               "result is the same body with a cleaner, more even shape — its form "
-               "and proportions kept, nothing melted away, pinched or collapsed."),
+               "result is one coherent solid body of the figure the front "
+               "picture shows — its form and proportions kept from that "
+               "picture, its surface clean and even — complete, with no "
+               "missing parts, no extra bodies, and nothing melted away, "
+               "pinched or collapsed."),
     "sound": ("A studio sound test: the sound action was asked, through a subject's "
               "recipe, for the sound the prompt below names. The result cannot be "
               "listened to here, so the attached picture draws it: the top half is "

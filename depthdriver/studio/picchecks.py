@@ -706,6 +706,11 @@ class PictureChecksMixin:
         return {"ok": kept is not None, "glb": self.rel(kept) if kept else None,
                 "failed_glb": self.rel(unkept) if unkept else None, "turns": report.get("turns"),
                 "reason": "" if kept else str(last.get("reason") or last.get("error") or ""),
+                # The front picture, named on its own: it is the one input
+                # the body was built from, so a reader of the run (the
+                # smoke review above all) can judge the body against the
+                # very picture the build read (issue #2049).
+                "front": self.rel(front),
                 "tuned": tuned, "used": used, "added": self.register(subject_id, paths, job)}
 
     def _turnaround(self, job: Job, subject_id: str, args: dict) -> dict:
