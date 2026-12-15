@@ -4908,6 +4908,9 @@ class TerritoryCaseTests(unittest.TestCase):
     PRE_2049_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2049_TERRITORY_ACTION_FINGERPRINTS"]
     PRE_2050_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2050_ACTION_FINGERPRINTS"]
     PRE_2050_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2050_TERRITORY_ACTION_FINGERPRINTS"]
+    PRE_2051_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2051_ACTION_FINGERPRINTS"]
+    PRE_2051_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_2051_WORKFLOW_FINGERPRINTS"]
+    PRE_2051_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2051_TERRITORY_ACTION_FINGERPRINTS"]
 
     # The fingerprint action:variant carried until the card judge
     # learned to read each region's colour as a number beside the
@@ -5414,6 +5417,52 @@ class TerritoryCaseTests(unittest.TestCase):
         baseline, kept only by record 060. The skipped case reads
         skipped, ahead of any entry's freshness."""
         old = self.PRE_2045_TERRITORY_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
+
+    def test_entries_recorded_before_the_2051_review_words_read_stale(self):
+        """The twelve tracked action entries from before the
+        review-words batch (issues #2051–#2052) read stale: the
+        review contract went to version 7 — a promptless action
+        run's slot names the action that ran instead of calling it
+        a workflow — and every reviewed case's fingerprint carries
+        the review's identity, so the code those entries ran under
+        is not the code that runs now, and the old values are owed
+        a re-run under it."""
+        old = self.PRE_2051_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_workflow_entries_recorded_before_the_2051_review_words_read_stale(self):
+        """The thirty-six workflow entries from before the
+        review-words batch read stale: every workflow case but the
+        VL judge's own is read by the review whose contract moved,
+        so the old values are owed a re-run under it."""
+        old = self.PRE_2051_WORKFLOW_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_territory_entries_recorded_before_the_2051_review_words_read_stale(self):
+        """The twenty-seven untracked action entries from before
+        the review-words batch read stale, the same read as the
+        baseline set: the studio walk is read by the same review,
+        and the old values stand outside the tracked baseline,
+        kept only by record 063. The skipped case reads skipped,
+        ahead of any entry's freshness."""
+        old = self.PRE_2051_TERRITORY_ACTION_FINGERPRINTS
         doc = {"schema": ledger_mod.SCHEMA, "cases": {
             case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
         self.assertEqual(ledger_mod.validate_doc(doc), [])
@@ -9298,6 +9347,63 @@ class RunnerFakeTests(TempDirCase):
         self.assertIn("Give the figure a long red cloak.", text)
         self.assertNotIn(review_mod.NO_PROMPT, text)
         self.assertIn("what the change adds is meant to be there", text)
+
+    def test_body_case_records_its_setup_picture_by_what_it_is(self):
+        """A body run's setup-made reference is recorded by what it
+        is to the action (issue #2051): the subject's approved
+        picture — not "made by a setup job", the queue mechanics
+        that produced it, which told the reviewer nothing about
+        what they were looking at."""
+        self._run("action:body")
+        entry = ledger_mod.load(self.ledger_file)["cases"]["action:body"]
+        self.assertEqual([r["role"] for r in entry["inputs"]],
+                         ["The subject's approved picture"], entry)
+
+    def test_setup_roles_name_what_the_setup_made(self):
+        """The setup-role derivation (issue #2051): the mesh
+        families' setups get their plain names — an edit's body
+        setup is the built body it refined a copy of — and every
+        other setup keeps the standing words, its product having
+        no plainer name in the judged action's terms. (The edit
+        case itself cannot run against the fake — its body setup's
+        mesh gates fail the fake body, on main as here — so its
+        mappings are pinned here at the derivation.)"""
+        role = runner_mod._setup_role
+        self.assertEqual(role({"action": "body"}, {"run": "generate"}),
+                         "The subject's approved picture")
+        self.assertEqual(role({"action": "edit"}, {"run": "generate"}),
+                         "The subject's approved picture")
+        self.assertEqual(role({"action": "edit"}, {"run": "body"}),
+                         "The subject's built body, the mesh the edit refined a copy of")
+        self.assertEqual(role({"action": "wang"}, {"run": "tile"}),
+                         "Made by a setup job, then fed to this action")
+        self.assertEqual(role({"action": "body"}, {"run": "body"}),
+                         "Made by a setup job, then fed to this action")
+
+    def test_promptless_action_run_names_the_action_not_a_workflow(self):
+        """A promptless action run's prompt slot names the action
+        (issue #2052): the no-prompt stand-in called a body run a
+        workflow taking no prompt. The slot now says the action ran
+        without a prompt and what it was fed — the attached media
+        when the run recorded inputs, and plainly nothing when it
+        recorded none."""
+        case = self.cases["action:body"]
+        folder = self.base / "smoke-artifacts" / "action--body" / "inputs"
+        folder.mkdir(parents=True)
+        Image.new("RGBA", (64, 64), (200, 180, 160, 255)).save(folder / "fake-1.png")
+        entry = {"verdict": "fail", "request": {"prompt": None},
+                 "inputs": [{"name": "fake-1.png", "kind": "image", "slot": "inputs",
+                             "role": "The subject's approved picture",
+                             "path": "smoke-artifacts/action--body/inputs/fake-1.png"}]}
+        refs = review_mod.reference_images(case, entry, ledger_file=self.ledger_file)
+        text = review_mod.assemble_prompt(case, entry, refs, result_count=6)
+        self.assertIn("the body action ran without one. "
+                      "It was fed the attached reference media", text)
+        self.assertNotIn("the workflow takes no prompt", text)
+        bare = {"verdict": "fail", "request": {"prompt": None}, "inputs": []}
+        text = review_mod.assemble_prompt(case, bare, [], result_count=6)
+        self.assertIn("It was fed no reference media", text)
+        self.assertNotIn("the workflow takes no prompt", text)
 
     def test_picture_operation_cases_pass(self):
         """The picture-operation cases end to end against the fake: the
