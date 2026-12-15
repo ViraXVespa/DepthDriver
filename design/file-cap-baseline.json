@@ -135,7 +135,15 @@
   },
   {
     "path": "depthdriver/core/jobs.py",
-    "bytes": 16895
+    "bytes": 21908,
+    "raises": [
+      {
+        "from": 16895,
+        "to": 21908,
+        "reason": "the jobs registry takes one cross-process lock, caps retained events, and refuses a second GPU job while one is queued or running",
+        "issue": "#1847"
+      }
+    ]
   },
   {
     "path": "depthdriver/core/notproven.py",
@@ -604,7 +612,15 @@
   },
   {
     "path": "depthdriver/studio/api.py",
-    "bytes": 23790
+    "bytes": 24121,
+    "raises": [
+      {
+        "from": 23790,
+        "to": 24121,
+        "reason": "the jobs registry takes one cross-process lock, caps retained events, and refuses a second GPU job while one is queued or running",
+        "issue": "#1847"
+      }
+    ]
   },
   {
     "path": "depthdriver/studio/fakes.py",
