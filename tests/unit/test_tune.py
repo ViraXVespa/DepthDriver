@@ -262,5 +262,46 @@ class Cancel(TempDirCase):
             cleanup(root)
 
 
+class StandingLines(TempDirCase):
+    """Issue #2065: the caller's standing lines — locked structural lines and
+    re-statements — ride every turn's edit text exactly as written."""
+
+    def setUp(self):
+        super().setUp()
+        self.root = Path(self.td.name)
+        self.pic = self.root / "still.png"
+        Image.new("RGB", (8, 8), (255, 0, 255)).save(self.pic)
+        self.prompts = []
+
+    def edit(self, prompt, negatives, turn, current, target):
+        self.prompts.append(prompt)
+        Image.new("RGB", (8, 8), (turn, 0, 0)).save(target)
+        return target
+
+    def test_lines_ride_every_turn_and_stand_on_the_report(self):
+        locked = ["A flat magenta background."]
+        restate = ["Five fingers on each hand."]
+        answers = iter([fake(["no_nose"]), fake(["no_nose"]), fake([])])
+        rep = T.run_tune(DOC, self.pic, "side", self.root / "t", lambda _p: next(answers),
+                         self.edit, turns=3, locked=locked, restate=restate)
+        self.assertEqual(rep["status"], "pass")
+        self.assertEqual(len(self.prompts), 2)
+        for prompt in self.prompts:
+            self.assertEqual(prompt.count("A flat magenta background."), 1)
+            self.assertEqual(prompt.count("Five fingers on each hand."), 1)
+        self.assertEqual(rep["locked"], locked)
+        self.assertEqual(rep["restate"], restate)
+
+    def test_no_standing_lines_keeps_the_plain_edit_text(self):
+        self.assertEqual(
+            T.edit_prompt(["No nose."]),
+            "Edit Picture 1. It is the still to change. Change only what this says. "
+            "Keep the pose, the camera, the framing, and the background. No nose.")
+        answers = iter([fake(["no_nose"]), fake([])])
+        rep = T.run_tune(DOC, self.pic, "side", self.root / "t", lambda _p: next(answers), self.edit)
+        self.assertNotIn("locked", rep)
+        self.assertNotIn("restate", rep)
+
+
 if __name__ == "__main__":
     unittest.main()

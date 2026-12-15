@@ -1626,3 +1626,72 @@ class ServerSubstrate(GameCase):
         # The protocol stream carries only the protocol.
         rows = [json.loads(x) for x in out.getvalue().splitlines()]
         self.assertEqual(rows[0]["result"], {})
+
+
+class AgentTuneCase(McpCase):
+    """Issue #2065: the tune loop on the agent route — the server asks, the
+    agent reviews and edits with its own tools, the loop keeps the
+    discipline and the dd.tune/1 report."""
+
+    LOCKED = "Flat magenta plate, even light, no text."
+
+    def start(self, **extra):
+        return self.call("tune_start",
+                         {"type": "coin", "id": "gold", "step": "art",
+                          "image": str(self.pic), "role": "isolated",
+                          "locked": [self.LOCKED], **extra}, write=True)
+
+    def test_the_loop_runs_over_the_wire(self):
+        start = self.start()
+        self.assertEqual(start["state"], "awaiting")
+        ask = start["ask"]
+        self.assertEqual(ask["kind"], "review")
+        self.assertIn("magenta", [c["id"] for c in ask["checks"]])
+        session = start["session"]
+        out = self.call("tune_answer",
+                        {"session": session,
+                         "verdict": {"verdict": "fail", "failed": ["magenta"],
+                                     "checks": [{"id": "magenta", "pass": False,
+                                                 "reason": "a gradient, not a flat field"}]}},
+                        write=True)
+        ask = out["ask"]
+        self.assertEqual(ask["kind"], "edit")
+        self.assertIn("A flat magenta background.", ask["prompt"])  # the fix library's correction
+        self.assertIn(self.LOCKED, ask["prompt"])  # the locked line, exactly as written
+        out = self.call("tune_answer", {"session": session, "image": str(self.pic2)}, write=True)
+        self.assertEqual(out["ask"]["kind"], "review")
+        self.assertEqual(out["ask"]["turn"], 1)
+        out = self.call("tune_answer",
+                        {"session": session,
+                         "verdict": {"verdict": "pass", "failed": [],
+                                     "checks": [{"id": "magenta", "pass": True, "reason": ""}]}},
+                        write=True)
+        self.assertEqual(out["state"], "done")
+        self.assertEqual(out["report"]["schema"], "dd.tune/1")
+        self.assertEqual(out["report"]["status"], "pass")
+        self.assertEqual(out["report"]["locked"], [self.LOCKED])
+        standing = self.call("tune_status", {"session": session})
+        self.assertEqual(standing["report"]["status"], "pass")
+
+    def test_an_unjudged_check_holds_never_passes(self):
+        start = self.start()
+        out = self.call("tune_answer",
+                        {"session": start["session"],
+                         "verdict": {"verdict": "fail", "failed": [], "checks": [],
+                                     "unjudged": ["facing"]}},
+                        write=True)
+        self.assertEqual(out["state"], "done")
+        self.assertEqual(out["report"]["status"], "hold")
+        self.assertEqual(out["report"]["steps"][0]["unjudged"], ["facing"])
+
+    def test_start_and_answer_need_write(self):
+        out = self.call("tune_start",
+                        {"type": "coin", "id": "gold", "step": "art",
+                         "image": str(self.pic), "role": "isolated"})
+        self.assertTrue(out.get("isError"))
+        self.assertIn("read-only", out["text"])
+        start = self.start()
+        out = self.call("tune_answer",
+                        {"session": start["session"], "verdict": {"failed": []}})
+        self.assertTrue(out.get("isError"))
+        self.assertIn("read-only", out["text"])
