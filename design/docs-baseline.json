@@ -69,7 +69,7 @@
   },
   {
     "path": "design/mcp-server.md",
-    "bytes": 100269,
+    "bytes": 100682,
     "raises": [
       {
         "from": 99404,
@@ -82,6 +82,12 @@
         "to": 100269,
         "reason": "the startup-refusal behaviour is documented in the MCP design doc's Startup section",
         "issue": "#2061"
+      },
+      {
+        "from": 100269,
+        "to": 100682,
+        "reason": "the subjects inventory row regenerates with the set description stating the registry schemas",
+        "issue": "#2064"
       }
     ]
   },
