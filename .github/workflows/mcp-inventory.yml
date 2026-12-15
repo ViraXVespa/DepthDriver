@@ -1,0 +1,62 @@
+name: MCP inventory
+
+# The tool inventory table inside design/mcp-server.md is generated from
+# the MCP registry by tools/mcp_doc.py. The prose around the table stays
+# hand-written. This workflow carries the table onto main whenever a
+# registry input changes, the same way .github/workflows/pages.yml carries
+# the demo.
+#
+# The trigger paths are the mcp_doc guard's inputs
+# (GUARD_INPUTS in tools/affected_tests.py) except the table itself.
+# A directory input is written here as a GitHub path glob. The commit
+# this workflow makes carries [skip ci] and only touches
+# design/mcp-server.md, so it does not retrigger this workflow (its
+# paths filter excludes the table) or CI.
+#
+# The guard in tools/check_pr.py still adjudicates a pull request: a
+# registry change whose table was not regenerated fails there, and the
+# failure names `python tools/mcp_doc.py --write`. This workflow does
+# not replace that check. It carries the table when main itself moves.
+# `--write` rewrites the table only. The last step runs the check, so a
+# table that was carried while the hand-written prose still disagrees
+# fails this job in the open.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "depthdriver/mcp/**"
+      - "depthdriver/imaging/cli.py"
+      - "tools/mcp_doc.py"
+      - "tools/mcp_prose.py"
+      - "tools/mcp_registry.py"
+      - ".github/workflows/mcp-inventory.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: mcp-inventory
+  cancel-in-progress: false
+
+jobs:
+  carry:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -r requirements.txt
+      - name: Regenerate the inventory table
+        run: python tools/mcp_doc.py --write
+      - name: Commit the table if it changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -- design/mcp-server.md
+          git diff --cached --quiet || git commit -m "MCP inventory rebuild [skip ci]"
+          git push
+      - name: The table and the prose still agree
+        run: python tools/mcp_doc.py

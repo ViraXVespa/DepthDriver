@@ -255,6 +255,14 @@
   },
   {
     "path": "docs/field-notes/practice/generated-files.md",
-    "bytes": 8167
+    "bytes": 8470,
+    "raises": [
+      {
+        "from": 8167,
+        "to": 8470,
+        "reason": "the generated-files note records that main carries the MCP inventory table",
+        "issue": "#2102"
+      }
+    ]
   }
 ]
