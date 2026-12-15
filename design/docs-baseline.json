@@ -21,7 +21,7 @@
   },
   {
     "path": "design/code-map.md",
-    "bytes": 12397,
+    "bytes": 12411,
     "raises": [
       {
         "from": 12272,
@@ -57,7 +57,7 @@
   },
   {
     "path": "design/mcp-server.md",
-    "bytes": 98042
+    "bytes": 99404
   },
   {
     "path": "design/scenarios.md",
