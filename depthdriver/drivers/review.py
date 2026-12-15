@@ -670,7 +670,7 @@ REFERENCE_PROMPT = (
     "Look at this picture. Reply with one JSON object and no other text. "
     "description is one sentence of what is shown. "
     "body is a list of short notes about the body, the pose, and the camera, "
-    "or an empty list when this is not a character. "
+    "or an empty list when none of these are shown. "
     "traits is a list of short notes about visible clothes, hair, or features, "
     "or an empty list when none are shown."
 )
@@ -691,7 +691,7 @@ def read_reference_reply(text: str) -> dict:
             continue
         if isinstance(obj, dict):
             description = obj.get("description")
-            body = obj.get("body", obj.get("mannequin", []))
+            body = obj.get("body", [])
             traits = obj.get("traits", [])
             notes = body + traits if isinstance(body, list) and isinstance(traits, list) else None
             if isinstance(description, str) and description.strip() and notes is not None and all(isinstance(n, str) for n in notes):
