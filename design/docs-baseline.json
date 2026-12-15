@@ -41,7 +41,7 @@
   },
   {
     "path": "design/code-map.md",
-    "bytes": 12720,
+    "bytes": 12996,
     "raises": [
       {
         "from": 12272,
@@ -90,6 +90,12 @@
         "to": 12720,
         "reason": "design/code-map.md",
         "issue": "#2162"
+      },
+      {
+        "from": 12720,
+        "to": 12996,
+        "reason": "the code map's Smoke row names the documented-issue link map module (issue #2043)",
+        "issue": "#2043"
       }
     ]
   },

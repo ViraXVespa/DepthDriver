@@ -1838,6 +1838,14 @@
     "to": 45044,
     "reason": "issue #2043: the documented class in the Smoke page's counts and its exclusion from the owed-next list",
     "issue": "#2043"
+  }  ,
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "design/code-map.md",
+    "from": 12720,
+    "to": 12996,
+    "reason": "issue #2043: the code map's Smoke row names docissues.py, the documented-issue link map module",
+    "issue": "#2043"
   }
   ,
   {
