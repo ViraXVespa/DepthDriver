@@ -1682,5 +1682,13 @@
     "to": 21816,
     "reason": "splicing a subject's steps refuses a middle step that hands on a 3D model, a clip, a sound, or no picture",
     "issue": "#1928"
+  },
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "docs/field-notes/practice/generated-files.md",
+    "from": 8470,
+    "to": 9103,
+    "reason": "the generated-files inventory gains the what-it-does index's carry row",
+    "issue": "#2103"
   }
 ]
