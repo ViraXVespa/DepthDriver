@@ -1,39 +1,33 @@
 #!/usr/bin/env python3
 """Fail when a size baseline re-saves upward without its record.
 
-The file-cap and docs-size proves judge a tree against the
-baseline committed in the same change (standing is exactly the
-recorded size), so a change that grew a baselined file and
-re-saved the baseline upward in the same landing passed every
-gate — 33 of the 58 landings that touched the file-cap baseline
-after the cap was set raised an entry (issue #1730), while the
-design text went on saying the baseline only ever moves down.
+The proves judge a tree against the baseline committed in the
+same change, so an upward re-save in the change that grew the
+file passed every gate until this pawl (issue #1730). It reads
+each size baseline at the merge base and in the change, and:
 
-This guard is the pawl. It reads each size baseline at the
-change's merge base and in the change, and:
-
-- an entry that fell or vanished passes bare — the ratchet
-  paying debt down, as designed;
+- an entry that fell or vanished passes bare;
 - an entry that ROSE, and any NEW entry, fails unless the same
-  change adds a matching record to the growth ledger
-  (design/baseline-growth.json): {"baseline", "path", "from",
-  "to", "reason", "issue"}, from/to byte-exact against the base
-  and the change, the reason stated, the issue named;
-- a ledger record added without its move fails (records land
-  with their move, never ahead of it), and a record that stood
-  at the base, edited or removed, fails — the ledger is
+  change adds a matching denomination for the move: a record
+  {"baseline", "path", "from", "to", "reason", "issue"} in a
+  per-change file under design/baseline-growth.d/, from/to
+  byte-exact against base and change, reason stated, issue named;
+- a denomination without its move fails, and one that stood at
+  the base, edited or removed, fails — denominations are
   append-only, the history of upward moves and their authority.
+  (A record that already stands in the base ledger, carried
+  into denominations verbatim, is history, not a new record.)
 
-The separate baseline-only-PR shape was rejected on the issue:
-the prove's exact-match verdict (an entry above its file is
-STALE, a file above its entry is GREW) leaves that sequence no
-green ordering. Growth stays landable in one change — but
-never silently, and never by rote.
+The ledger (design/baseline-growth.json) is not hand-carried
+(issue #2179, GameRight #739's shape): it renders at landing
+from the union of landed denominations (tools/baseline_growth.py),
+so the pawl verifies the tree's ledger is a render of
+denominations — the landed ones, or the change's own once
+rendered — instead of adjudicating a hand-carried copy.
 
-Judged: the size entries of design/file-cap-baseline.json and
-design/docs-baseline.json (dupe records are not judged; none
-stand today). An unreadable or deleted baseline is a failure
-in plain words — never a silent pass.
+Judged: design/file-cap-baseline.json and
+design/docs-baseline.json (dupe records are not judged). An
+unreadable or deleted baseline fails in plain words.
 
 Run by tools/check_pr.py; by hand:
 `python tools/baseline_pawl.py [--base REF]`.
@@ -51,13 +45,14 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 BASELINES = ("design/file-cap-baseline.json", "design/docs-baseline.json")
 LEDGER = "design/baseline-growth.json"
+DENOM_DIR = "design/baseline-growth.d"
 ISSUE = re.compile(r"^#\d+$")
 
 
 def parse_baseline(text: str | None, rel: str) -> tuple[dict[str, int] | None, str]:
     """({path: bytes} | None, problem): None means the file does
-    not stand. Dupe records are skipped (not this guard's
-    subject); anything else unreadable is a problem."""
+    not stand. Dupe records are skipped; anything else
+    unreadable is a problem."""
     if text is None:
         return None, ""
     try:
@@ -82,22 +77,37 @@ def parse_baseline(text: str | None, rel: str) -> tuple[dict[str, int] | None, s
     return entries, ""
 
 
-def parse_ledger(text: str | None) -> tuple[list[dict] | None, str]:
-    """([records] | None, problem): None means the ledger does
-    not stand — no records yet, a state, not a failure."""
+def parse_records(text: str | None, rel: str) -> tuple[list[dict] | None, str]:
+    """([records] | None, problem): a growth record list — the
+    ledger, or one denomination file. None: it does not stand."""
     if text is None:
         return None, ""
     try:
         data = json.loads(text)
     except ValueError as exc:
-        return None, f"{LEDGER} cannot be read as JSON: {exc}"
+        return None, f"{rel} cannot be read as JSON: {exc}"
     if not isinstance(data, list) or any(not isinstance(r, dict) for r in data):
-        return None, f"{LEDGER} must be a JSON list of record objects"
+        return None, f"{rel} must be a JSON list of record objects"
     return data, ""
+
+parse_ledger = parse_records  # the ledger's name for it
 
 
 def _canon(record: dict) -> str:
     return json.dumps(record, sort_keys=True)
+
+
+def _union(groups: list[list[dict]]) -> list[dict]:
+    """Groups unioned in order, a record standing on more than
+    one standing once — the renderer's rule, restated."""
+    seen: set[str] = set()
+    records: list[dict] = []
+    for group in groups:
+        for record in group:
+            if _canon(record) not in seen:
+                seen.add(_canon(record))
+                records.append(record)
+    return records
 
 
 def _describe(record: dict) -> str:
@@ -106,7 +116,7 @@ def _describe(record: dict) -> str:
 
 
 def _record_problem(record: dict) -> str:
-    """Why an added ledger record cannot stand, or "" if it can."""
+    """Why a denomination record cannot stand, or "" if it can."""
     if record.get("baseline") not in BASELINES:
         return f"its baseline is not one of {', '.join(BASELINES)}"
     if not isinstance(record.get("path"), str) or not record.get("path"):
@@ -125,10 +135,15 @@ def _record_problem(record: dict) -> str:
 
 def check(base: dict[str, dict[str, int] | None],
           head: dict[str, dict[str, int] | None],
-          base_records: list[dict], head_records: list[dict]) -> list[str]:
-    """The pawl's verdict on one change, as problem lines (empty
-    is a pass). base/head map each baseline to its entries
-    (None: the file does not stand on that side)."""
+          base_denoms: list[list[dict]], head_denoms: list[list[dict]],
+          base_ledger: list[dict], head_ledger: list[dict]) -> list[str]:
+    """The pawl's verdict, as problem lines (empty is a pass).
+    base/head map each baseline to its entries (None: the file
+    does not stand); the denom args are each side's denomination
+    files' record lists, in name order. A record added by the
+    change that already stands in the base ledger is history
+    carried into denominations (the #2179 migration's shape),
+    not a new record: it needs no move."""
     problems: list[str] = []
     moves: dict[tuple[str, str], tuple[int | None, int]] = {}
     for rel in BASELINES:
@@ -142,46 +157,62 @@ def check(base: dict[str, dict[str, int] | None],
             frm = (before or {}).get(path)
             if frm is None or to > frm:
                 moves[(rel, path)] = (frm, to)
+    base_records = _union(base_denoms)
+    head_records = _union(head_denoms)
     by_canon = {}
     for record in base_records + head_records:
         by_canon.setdefault(_canon(record), record)
     base_count = Counter(_canon(r) for r in base_records)
     head_count = Counter(_canon(r) for r in head_records)
-    # The ledger's history is append-only: every record that stood
-    # at the base must still stand, unchanged.
+    # Denominations are append-only: every record that stood at
+    # the base must still stand, unchanged.
     for canon in (base_count - head_count).elements():
         problems.append(
-            f"{LEDGER}: the record ({_describe(by_canon[canon])}) stood "
-            "at the base and was edited or removed — the ledger is "
+            f"{DENOM_DIR}: the record ({_describe(by_canon[canon])}) stood "
+            "at the base and was edited or removed — denominations are "
             "append-only; land a correction as a new record")
+    base_ledger_canons = {_canon(r) for r in base_ledger}
     for canon in (head_count - base_count).elements():
         record = by_canon[canon]
+        if canon in base_ledger_canons:
+            continue  # history carried into denominations, verbatim
         why = _record_problem(record)
         if why:
             problems.append(
-                f"{LEDGER}: a record added by this change cannot stand: {why}")
+                f"{DENOM_DIR}: a record added by this change cannot stand: {why}")
             continue
         key = (record["baseline"], record["path"])
         if moves.get(key) == (record["from"], record["to"]):
             del moves[key]
         else:
             problems.append(
-                f"{LEDGER}: the record ({_describe(record)}) names no "
+                f"{DENOM_DIR}: the record ({_describe(record)}) names no "
                 "upward move in this change — records land with their "
                 "move, never ahead of it")
     for (rel, path), (frm, to) in sorted(moves.items()):
         if frm is None:
             problems.append(
                 f"{rel}: {path} is a new baseline entry at {to} bytes "
-                f"with no record in {LEDGER} — a new entry is an upward "
-                "move; record it (path, from, to, reason, issue) in "
-                "the same change")
+                f"with no record in {DENOM_DIR}/ — a new entry is an upward "
+                "move; record it (path, from, to, reason, issue) as a "
+                "denomination in the same change")
         else:
             problems.append(
                 f"{rel}: {path} rose {frm} -> {to} bytes with no record "
-                f"in {LEDGER} — record the move (path, from, to, "
-                "reason, issue) in the same change, or bring the "
-                "file down instead")
+                f"in {DENOM_DIR}/ — record the move (path, from, to, "
+                "reason, issue) as a denomination in the same change, or "
+                "bring the file down instead")
+    # The ledger renders at landing: in the change it must be a
+    # render of denominations — the base's (not yet re-rendered)
+    # or the change's own (rendered). Anything else is a
+    # hand-carried copy, and no hand adjudicates it any more.
+    if head_ledger != base_records and head_ledger != head_records:
+        problems.append(
+            f"{LEDGER}: the ledger in this change is not the render of "
+            f"the denominations in {DENOM_DIR}/ (neither the landed "
+            "ones nor this change's) — it renders at landing from the "
+            "union of landed denominations, mechanically; do not edit "
+            "it by hand, and do not carry records in it")
     return problems
 
 
@@ -194,6 +225,36 @@ def _show(base: str, rel: str) -> str | None:
 def _head_text(rel: str) -> str | None:
     path = REPO / rel
     return path.read_text(encoding="utf-8-sig") if path.is_file() else None
+
+
+def _base_denoms(base: str) -> tuple[list[list[dict]], list[str]]:
+    r = subprocess.run(["git", "ls-tree", "-r", "--name-only", base, "--", DENOM_DIR],
+                       cwd=REPO, capture_output=True, text=True)
+    groups: list[list[dict]] = []
+    problems: list[str] = []
+    for rel in sorted(r.stdout.splitlines()):
+        if rel.endswith(".json"):
+            records, problem = parse_records(_show(base, rel), rel)
+            if problem:
+                problems.append(f"at the base: {problem}")
+            else:
+                groups.append(records or [])
+    return groups, problems
+
+
+def _head_denoms() -> tuple[list[list[dict]], list[str]]:
+    groups: list[list[dict]] = []
+    problems: list[str] = []
+    denom_dir = REPO / DENOM_DIR
+    if denom_dir.is_dir():
+        for path in sorted(denom_dir.glob("*.json")):
+            records, problem = parse_records(
+                path.read_text(encoding="utf-8-sig"), f"{DENOM_DIR}/{path.name}")
+            if problem:
+                problems.append(problem)
+            else:
+                groups.append(records or [])
+    return groups, problems
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -220,14 +281,18 @@ def main(argv: list[str] | None = None) -> int:
         head_maps[rel], problem = parse_baseline(_head_text(rel), rel)
         if problem:
             problems.append(problem)
-    base_records, problem = parse_ledger(_show(base, LEDGER))
+    base_denoms, found = _base_denoms(base)
+    problems.extend(found)
+    head_denoms, found = _head_denoms()
+    problems.extend(found)
+    base_ledger, problem = parse_records(_show(base, LEDGER), LEDGER)
     if problem:
         problems.append(f"at the base: {problem}")
-    head_records, problem = parse_ledger(_head_text(LEDGER))
+    head_ledger, problem = parse_records(_head_text(LEDGER), LEDGER)
     if problem:
         problems.append(problem)
-    problems.extend(check(base_maps, head_maps,
-                          base_records or [], head_records or []))
+    problems.extend(check(base_maps, head_maps, base_denoms, head_denoms,
+                          base_ledger or [], head_ledger or []))
     if problems:
         for problem in problems:
             print(f"baseline_pawl: {problem}")

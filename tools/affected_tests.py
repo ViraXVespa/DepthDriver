@@ -229,13 +229,16 @@ GUARD_INPUTS: dict[str, tuple[str, ...]] = {
     # the floor's grammar and the gated-call table), and the floor it
     # judges against is declared in pyproject.toml.
     "floor": ("*.py", "pyproject.toml", "tools/floor_check.py"),
-    # The baseline pawl (tools/baseline_pawl.py, issue #1730): the
-    # moves it judges are written in exactly these files — the two
-    # size baselines, the growth ledger, and the guard itself.
+    # The baseline pawl (tools/baseline_pawl.py, issues
+    # #1730/#2179): the moves it judges are written in exactly
+    # these files — the two size baselines, the growth ledger,
+    # its denominations, and the guard and its renderer.
     "baseline_pawl": ("design/file-cap-baseline.json",
                       "design/docs-baseline.json",
                       "design/baseline-growth.json",
-                      "tools/baseline_pawl.py"),
+                      "design/baseline-growth.d/",
+                      "tools/baseline_pawl.py",
+                      "tools/baseline_growth.py"),
     # A fresh dd init, checked and build-listed: the templates and the
     # code that stamps, checks and lists a new game.
     "fresh_init": ("depthdriver/", "schemas/", "workflows/catalog.yaml", "dd.py"),

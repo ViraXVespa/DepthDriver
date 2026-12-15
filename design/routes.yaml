@@ -35,9 +35,11 @@ code_roots: [depthdriver, tools]
 # size. The baseline moves down freely, one cut at a time,
 # biggest offenders first (depthdriver/studio/backend.py,
 # 297,074 bytes, stands first in that queue); an entry that
-# moves UP, and any new entry, stands only with its record in
-# design/baseline-growth.json — the move, its reason and its
-# authorising issue, in the same change — and the baseline
+# moves UP, and any new entry, stands only with its record as
+# a denomination in design/baseline-growth.d/ — the move, its
+# reason and its authorising issue, in the same change; the
+# ledger design/baseline-growth.json renders at landing from
+# the landed denominations (issue #2179) — and the baseline
 # pawl (tools/baseline_pawl.py, in the PR checks) refuses an
 # upward re-save without one (issue #1730: before the pawl,
 # a third of the baseline's landings raised an entry in the

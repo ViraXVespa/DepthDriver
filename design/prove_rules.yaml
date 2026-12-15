@@ -48,7 +48,9 @@
 # shrinks fails as stale until the baseline is re-saved at
 # its smaller size. Entries move down freely; an upward
 # re-save (or a new entry) stands only with its record in
-# design/baseline-growth.json, under the baseline pawl
+# a denomination in design/baseline-growth.d/ (the ledger
+# design/baseline-growth.json renders at landing from them,
+# issue #2179), under the baseline pawl
 # (tools/baseline_pawl.py, issue #1730).
 checks:
   contracts:
