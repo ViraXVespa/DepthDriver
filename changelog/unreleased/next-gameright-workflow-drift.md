@@ -1,0 +1,4 @@
+bump: patch
+ship: no
+
+The GameRight checks workflow's drift is a checked property now. A new check (tools/workflow_drift.py) renders a fresh generation of the workflow and judges the correspondence: every check the generation wires for the tree's surfaces is run by the standing workflow, as a job or through the prove umbrella's declared selection, and every job names a surface the tree still carries. It runs at the pre-PR gate as a scoped guard and at landing by a new carry workflow that verifies the landed tree and fails in the open. The standing workflow's byte-level difference from a fresh generation — its denominated hand-owned layer, the coupling installs first — is printed by the check as that layer's size, never silently and never as a failure; whole regeneration at landing stands denominated as blocked on the generator carrying a coupled tree's form (GameRight #806).

@@ -377,7 +377,9 @@ def guard_steps(files: list[str], tmp_path: Path, scoped: bool = False
     profiles 0.6s, generated game list 0.6s, dd check on the fake game
     0.7s, the mesh-set manifest check ~1s (the interpreter and the
     corroborate imports dominate; the validation itself is
-    milliseconds), the fresh-init chain 0.8-0.9s per step, the verb
+    milliseconds), the workflow drift check ~2s (a full
+    `gameright setup ci` generation dominates), the fresh-init
+    chain 0.8-0.9s per step, the verb
     registration check ~6s (measured locally; building a live studio
     Api over the fixture game dominates), release check 8.4s. The
     fresh-init chain's three steps are order-dependent (init, then check,
@@ -421,6 +423,8 @@ def guard_steps(files: list[str], tmp_path: Path, scoped: bool = False
          [VENV, "dd.py", "check", "--game", "tests/fixtures/minigame"], None),
         ("meshset", "mesh set manifest holds its contract",
          [VENV, "tools/meshset_check.py"], None),
+        ("workflow_drift", "GameRight workflow runs the tree's check surfaces",
+         [VENV, "tools/workflow_drift.py"], None),
     ]
     host = tmp_path / "host.toml"
     newgame = tmp_path / "newgame"

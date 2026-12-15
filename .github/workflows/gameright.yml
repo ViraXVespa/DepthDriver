@@ -87,6 +87,25 @@
 # requirements file to tools/coupling.py. This
 # note supersedes the install and cache-key sentences of the
 # #1000 and #1222 notes above; their gating history stands.
+#
+# Deliberate drift (issue #2184): the drift these notes record is
+# a checked property now. tools/workflow_drift.py renders a fresh
+# generation and judges the correspondence — every check the
+# generation wires for this tree's surfaces is run below, as a
+# job or through the prove umbrella's declared selection, and
+# every job names a surface the tree still carries — at the
+# pre-PR gate as a scoped guard and at landing by
+# .github/workflows/gameright-workflows.yml. The byte-level
+# difference from the generation is printed by the check as this
+# layer's size, never silently and never as a failure the
+# correspondence does not support. Whole regeneration at landing
+# (GameRight #738's shape
+# in GameRight's own tree) stands denominated as blocked on the
+# generator carrying a coupled tree's form — GameRight #806:
+# today's render emits none of the shapes above, and absorbing
+# that silently would revert them, the #2112 installs first.
+# (This note is part of the layer it describes: it stands in the
+# difference the check counts.)
 name: GameRight checks
 
 on:
