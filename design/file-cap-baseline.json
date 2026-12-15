@@ -824,13 +824,31 @@
   },
   {
     "path": "tools/affected_tests.py",
-    "bytes": 25758,
+    "bytes": 25901,
     "raises": [
       {
         "from": 25726,
         "to": 25758,
         "reason": "tools/coupling.py is the coupling pattern's one tool: a single stdlib file carried identically by every coupled repo",
         "issue": "#2112"
+      },
+      {
+        "from": 25758,
+        "to": 25901,
+        "reason": "the baseline pawl's guard inputs gain the growth denominations and the growth renderer",
+        "issue": "#2179"
+      }
+    ]
+  },
+  {
+    "path": "tools/baseline_pawl.py",
+    "bytes": 12858,
+    "raises": [
+      {
+        "from": null,
+        "to": 12858,
+        "reason": "the baseline pawl grows past the cap judging growth denominations and verifying the rendered ledger; it enters the baseline as recorded debt",
+        "issue": "#2179"
       }
     ]
   },

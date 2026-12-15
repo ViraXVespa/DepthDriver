@@ -1,0 +1,5 @@
+[
+{"baseline": "design/file-cap-baseline.json", "path": "tools/affected_tests.py", "from": 25758, "to": 25901, "reason": "the baseline pawl's guard inputs gain the growth denominations and the growth renderer", "issue": "#2179"},
+{"baseline": "design/file-cap-baseline.json", "path": "tools/baseline_pawl.py", "from": null, "to": 12858, "reason": "the baseline pawl grows past the cap judging growth denominations and verifying the rendered ledger; it enters the baseline as recorded debt", "issue": "#2179"},
+{"baseline": "design/docs-baseline.json", "path": "design/code-map.md", "from": 12996, "to": 13018, "reason": "the code-map's Repo tooling row names tools/baseline_growth.py", "issue": "#2179"}
+]

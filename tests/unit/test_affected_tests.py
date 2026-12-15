@@ -189,7 +189,9 @@ class Selector(unittest.TestCase):
             (["design/file-cap-baseline.json"], "baseline_pawl"),
             (["design/docs-baseline.json"], "baseline_pawl"),
             (["design/baseline-growth.json"], "baseline_pawl"),
+            (["design/baseline-growth.d/2179-x.json"], "baseline_pawl"),
             (["tools/baseline_pawl.py"], "baseline_pawl"),
+            (["tools/baseline_growth.py"], "baseline_pawl"),
         ]
         for files, guard in cases:
             self.assertTrue(at.guard_needed(guard, files), (files, guard))
