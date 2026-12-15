@@ -1,4 +1,4 @@
-"""The `dd` command: init, check, doctor, migrate, profiles, studio, build-list, status, run, keyset, img, clip, mesh, ops, data, mcp, scenarios, smoke, bench, sizes, golden, ingest, video, audio, glyphs, godot, setup, telemetry, version."""
+"""The `dd` command: init, check, doctor, migrate, profiles, studio, build-list, status, run, keyset, img, clip, mesh, ops, data, mcp, scenarios, smoke, bench, sizes, golden, ingest, video, audio, glyphs, godot, setup, nodes, telemetry, version."""
 from __future__ import annotations
 
 import argparse
@@ -1176,6 +1176,8 @@ def build_parser() -> argparse.ArgumentParser:
     add_godot_parser(sub)
     from depthdriver.setup.cli import add_parser as add_setup_parser
     add_setup_parser(sub)
+    from depthdriver.nodes.cli import add_parser as add_nodes_parser
+    add_nodes_parser(sub)
     s = sub.add_parser("telemetry", help="opt-in anonymous telemetry: status, preview, send, drop or test pending reports")
     s.add_argument("action", nargs="?", choices=["status", "preview", "send", "clear", "test"],
                    help="status (default), preview, send, clear, or test (send one marked test report)")

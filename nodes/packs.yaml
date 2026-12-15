@@ -1,0 +1,39 @@
+# The shared registry of ComfyUI node packs DepthDriver's workflows need.
+#
+# Each pack is listed once: its repo, its license (a recorded field, not a
+# comment — the house borrows across licenses only with the license on the
+# face), the pinned rev `dd nodes install` clones, and the workflows that
+# use it. A workflow's catalog entry also declares its packs (workflows/
+# catalog.yaml `nodes:`); this registry is the one shared pin, so the two
+# cannot pin the same pack differently without `dd check` and
+# `dd nodes status` naming the disagreement.
+#
+# rev: null means no external rev is pinned. That is only honest for a
+# pack that ships in this repo (path: names its folder under the repo
+# root; it installs by copy). An outside pack with no pinned rev cannot
+# be installed — `dd nodes install` refuses it by name rather than
+# cloning whatever happens to be current.
+schema: dd.node-packs/1
+packs:
+  - pack: ComfyUI_IPAdapter_plus
+    repo: https://github.com/cubiq/ComfyUI_IPAdapter_plus
+    license: GPL-3.0
+    rev: a0f451a5113cf9becb0847b92884cb10cbdec0ef
+    workflows: [sdxl, sdxl-edit, sdxl-turbo, sd15, sd15-edit]
+  - pack: ComfyUI-Hi3D
+    repo: https://github.com/Aero-Ex/ComfyUI-Hi3D
+    license: Hi3D Open License Agreement 1.0
+    rev: d1ad696c461893e55e1069bcf956e488c80d2463
+    workflows: [hi3d-int8]
+  - pack: Direct3D-V3_Comfyui_Nodes
+    repo: https://github.com/Mstafa-awad/Direct3D-V3_Comfyui_Nodes
+    license: MIT
+    rev: bb4cdc9ef50b00e5278b9755cb777c4a46a017ad
+    platform: windows
+    workflows: [direct3d-v3-1536]
+  - pack: dd_seamless_tile
+    repo: https://github.com/ViraXVespa/DepthDriver
+    license: Apache-2.0
+    rev: null
+    path: comfy_nodes/dd_seamless_tile
+    workflows: [tile-seamless]

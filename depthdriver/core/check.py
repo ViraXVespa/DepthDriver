@@ -71,6 +71,18 @@ def workflow_node_problems() -> list[str]:
     return out
 
 
+def packs_problems() -> list[str]:
+    """The shared node-pack registry judged on its own and against the
+    catalog's declarations (nodes/core.registry_problems): a pack the
+    catalog declares but the registry does not pin, or the two pinning
+    one pack differently, is a problem wherever it is read. What a
+    machine has installed is not judged here — that is `dd nodes
+    status`'s report, not the game's."""
+    from depthdriver.nodes.core import registry_problems
+
+    return registry_problems()
+
+
 def check_ops(game) -> tuple[list[str], list[str]]:
     """Problems and notes in recipe `ops`, `prepare` lists and filter presets."""
     from depthdriver import ops as dd_ops
@@ -147,6 +159,8 @@ def run_check(game, how: str = "") -> dict:
     for p in scenarios_mod.check_problems(game):
         problem(p)
     for p in catalog_problems():
+        problem(p)
+    for p in packs_problems():
         problem(p)
     from depthdriver.comfy.pairs import workflow_pair_problems
     from depthdriver.comfy.variants import workflow_variant_problems
