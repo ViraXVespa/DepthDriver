@@ -614,7 +614,15 @@
   },
   {
     "path": "tools/pre_pr_gate.py",
-    "bytes": 14734
+    "bytes": 14907,
+    "raises": [
+      {
+        "from": 14734,
+        "to": 14907,
+        "reason": "the gate collects the declared code-map check's verdict with the other declared checks, and its header names the #2055 reconciliation",
+        "issue": "#2055"
+      }
+    ]
   },
   {
     "path": "tools/release_check.py",
