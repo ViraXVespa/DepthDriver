@@ -16,6 +16,10 @@ A check the reviewer never answers is not judged: it is named in the result's ``
 counted as a pass and never treated as a failure — the tune loop holds on it (see drivers/tune.py).
 Only the ask itself returning no reply at all is an error: that is the review workflow failing,
 not a check going unanswered.
+
+The facing check is never asked blind: its comparator is the direction the view wants, which the
+caller denominates in words (``facing=``). Without one it stands aside, named in the result's
+``abstained`` list — never chargeable, so neither a pass, a failure, nor a hold.
 """
 from __future__ import annotations
 
@@ -115,27 +119,27 @@ def spec_for(doc: dict, role: str, extra_ids: list[str] | None = None) -> dict:
 
 def prompt_for(spec: dict) -> str:
     checks = spec["checks"]
-    # One check stays a short ask. A long list is what the reply drifts on.
-    if len(checks) == 1:
-        row = checks[0]
-        return "\n".join([
-            "Review this one image.",
-            "Reply with one JSON object and no markdown.",
-            '{"verdict":"pass"|"fail","checks":[{"id":"...","pass":true|false,"reason":"..."}]}',
-            "Answer this one check. If you are unsure, set pass to false.",
-            f"- {row['id']}: Fail if: {row['fail_if']}",
-            "/no_think",
-        ])
+    # One contract for both forms (issue #2152): the same opening, the same
+    # reply schema, the same uncertainty line. Only the coverage and scope
+    # lines scale with the check count — a long list is what the reply
+    # drifts on, so the multi-check form says to include every id; the
+    # single form, the one every production caller sends, answers one.
+    # The schema charges no top-level verdict (issue #2149): no settler
+    # reads one — kept_checks reads the checks list and the verdict is
+    # recomputed from the per-check pass values — so the field is not
+    # charged, and the line that taught the judge to compute it is gone.
     lines = [
-        "Review this one image for a game art pipeline.",
+        "Review this one image.",
         "Reply with one JSON object and no markdown.",
-        'Schema: {"verdict":"pass"|"fail","checks":[{"id":"...","pass":true|false,"reason":"..."}]}',
-        "Include every check id exactly once. Do not stop before the last id.",
-        'Set verdict to "fail" if any check has pass false.',
+        '{"checks":[{"id":"...","pass":true|false,"reason":"..."}]}',
         "If you are unsure, set pass to false and say what you cannot see.",
-        "Judge only the checks listed below.",
-        "Checks:",
     ]
+    if len(checks) == 1:
+        lines.append("Answer this one check. Judge only this check.")
+    else:
+        lines.append("Include every check id exactly once. Do not stop before the last id.")
+        lines.append("Judge only the checks listed below.")
+        lines.append("Checks:")
     for row in checks:
         lines.append(f"- {row['id']}: Fail if: {row['fail_if']}")
     # qwen3-vl-thinking recites about/allow until num_predict is gone and content stays empty.
@@ -575,13 +579,38 @@ def view_for(image: Path, check: dict, folder: Path) -> Path:
     return out
 
 
+# The facing check is the one charge whose comparator is not in the
+# picture: "the wrong way for this view" settles only against the
+# direction this view wants, which never rides in the picture itself.
+# The caller denominates it (review_image's `facing`, in words — see
+# drivers/views.py's direction_for). Denominated, the ask names it.
+# Not denominated, the check stands aside: named in the result's
+# `abstained` list, never sent to a judge who would have to guess the
+# comparator — an honest judge fails a correctly-facing picture under
+# unsure-means-fail, and the manufactured fail derives a real
+# regeneration (issue #2150). Abstained is not unjudged: the check was
+# never chargeable, so it neither passes, fails, nor holds the tune loop.
+FACING_CHECK = "facing"
+
+
+def _facing_fail_if(direction: str) -> str:
+    """The facing charge with its comparator named: the direction this
+    view wants, in the caller's words."""
+    return f"The subject is not {direction}, or which way it faces cannot be told."
+
+
 def review_image(checks_doc: dict, image: Path, role: str, ask: Ask, *, extra: list[str] | None = None,
                  prompt: str | None = None, negative: str | None = None, views: list[Path] | None = None,
-                 folder: Path | None = None, log: Callable[[str], None] = print) -> dict:
+                 folder: Path | None = None, facing: str | None = None,
+                 log: Callable[[str], None] = print) -> dict:
     """Review one picture against a role (plus optional checks and the prompt's own clauses).
 
     `views` are extra prepared pictures (filters); every role check is asked on the picture and on each view, and a
     check passes only when every picture passes it. `folder` holds region crops (default: next to the picture).
+
+    `facing` denominates the direction this view wants the subject to face, in words ("facing the camera");
+    it is the comparator the facing check charges against. Without it, a role's facing check stands aside
+    and is named in the result's ``abstained`` list instead of being asked.
 
     A check no reply ever covers — on any of the pictures — is named in the result's ``unjudged`` list and
     keeps the verdict from being a pass; it is not a failure and drives no fix. A judged failure on any
@@ -594,7 +623,17 @@ def review_image(checks_doc: dict, image: Path, role: str, ask: Ask, *, extra: l
     pictures = [image, *[Path(v) for v in views or []]]
     sent: list[str] = []
     role_parts = []
+    abstained: list[dict] = []
+    rows = []
     for row in spec["checks"]:
+        if row["id"] != FACING_CHECK:
+            rows.append(row)
+        elif facing:
+            rows.append({**row, "fail_if": _facing_fail_if(facing)})
+        else:
+            abstained.append({"id": row["id"],
+                              "reason": "no direction was denominated for this view"})
+    for row in rows:
         per_pic = []
         for pic in pictures:
             path = view_for(pic, row, folder)
@@ -616,6 +655,8 @@ def review_image(checks_doc: dict, image: Path, role: str, ask: Ask, *, extra: l
         prompt_parts.append(_review_spec(ask, path, batch, f"prompt check {group[0]['id']}", log))
     parsed = assemble(_merge_parts(role_parts), clauses, prompt_parts)
     parsed.update(image=str(image), sent=sent, role=role)
+    if abstained:
+        parsed["abstained"] = abstained
     # A passed checklist is not visual approval: say what it did not prove.
     return attach(parsed, REVIEW_NOT_PROVEN)
 

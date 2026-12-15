@@ -4923,6 +4923,7 @@ class TerritoryCaseTests(unittest.TestCase):
     PRE_2140_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2140_ACTION_FINGERPRINTS"]
     PRE_2140_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_2140_WORKFLOW_FINGERPRINTS"]
     PRE_2140_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2140_TERRITORY_ACTION_FINGERPRINTS"]
+    PRE_2149_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2149_TERRITORY_ACTION_FINGERPRINTS"]
     PRE_2155_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2155_ACTION_FINGERPRINTS"]
     PRE_2155_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_2155_WORKFLOW_FINGERPRINTS"]
     PRE_2155_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2155_TERRITORY_ACTION_FINGERPRINTS"]
@@ -5547,6 +5548,26 @@ class TerritoryCaseTests(unittest.TestCase):
         feature as words. The old values are owed a re-run under the
         settler as it now stands."""
         old = self.PRE_2140_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
+
+    def test_entries_recorded_before_the_2149_checklist_fix_read_stale(self):
+        """The review and tune entries from before the checklist
+        review's charge/settle fix (issues #2149, #2150, #2151,
+        #2152) read stale. review.py and the shipped checks template
+        stand in both cases' closure: the reply contract dropped the
+        verdict field no settler reads and speaks one text in both
+        forms, the facing check charges against a denominated
+        direction or stands aside, and the isolated scale check names
+        the frame. Their old values stand outside the tracked
+        baseline, kept only by record 069. The old values are owed a
+        re-run under the review as it now stands."""
+        old = self.PRE_2149_TERRITORY_ACTION_FINGERPRINTS
         doc = {"schema": ledger_mod.SCHEMA, "cases": {
             case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
         self.assertEqual(ledger_mod.validate_doc(doc), [])
