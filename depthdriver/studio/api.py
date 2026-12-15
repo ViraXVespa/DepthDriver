@@ -7,7 +7,7 @@ from urllib.parse import parse_qs, urlparse
 
 from depthdriver.config.host import who
 from depthdriver.core import flow
-from depthdriver.core.jobs import ACTIVE, Job, Registry
+from depthdriver.core.jobs import ACTIVE, GpuBusy, Job, Registry
 from depthdriver.core.status import now_minute
 from depthdriver.data import add_link as data_link
 from depthdriver.studio import ref_families as studio_ref_families
@@ -365,6 +365,11 @@ class Api:
             family = self.b.take_model(cmd, job.id, args)
             try:
                 job = self.jobs.start(job, run)
+            except GpuBusy as exc:
+                if family:
+                    self.b.give_model(job.id)
+                busy = exc.job
+                raise ApiError(409, f"{flow.action_labels().get(busy.cmd, busy.cmd)} is running. One model job runs at a time; try again when it finishes.", busy=busy.row()) from exc
             except Exception:
                 if family:
                     self.b.give_model(job.id)
