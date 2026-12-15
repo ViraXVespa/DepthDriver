@@ -1935,5 +1935,13 @@
     "to": 33333,
     "reason": "check_pr's timing accounting lands: the timing log path and mode naming and the recorder wiring in main (the recorder itself lives in the new tools/check_pr_timing.py, under the cap)",
     "issue": "#2036"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/data/__init__.py",
+    "from": 162514,
+    "to": 166706,
+    "reason": "the scene panel-graph check (_scene_panel_problems) and its dialog_problems wiring land in the data module",
+    "issue": "#2120"
   }
 ]
