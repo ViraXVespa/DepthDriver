@@ -1727,4 +1727,13 @@
     "reason": "the generated-files note records that main carries the CLI command table",
     "issue": "#2101"
   }
+  ,
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "tools/claims.py",
+    "from": 26914,
+    "to": 27280,
+    "reason": "the claimed-issue read asks for every state so the sweep's closed-issue backstop can see its issues, with the comment saying why (issue #2147)",
+    "issue": "#2147"
+  }
 ]
