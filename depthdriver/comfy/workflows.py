@@ -38,6 +38,8 @@ import json
 import re
 from pathlib import Path
 
+from depthdriver.core.chain import CABLE_WORDS
+
 SKIP_TYPES = {"MarkdownNote", "Note", "PrimitiveNode", "Reroute"}
 SEED_CONTROL = {"KSampler", "KSamplerAdvanced", "Hi3DSampler", "RandomNoise"}
 DEFAULT_WIDGET = {
@@ -423,7 +425,7 @@ def strip_meta(api: dict) -> dict:
 
 # ---- splicing (compile a chain into one workflow) ----------------------------------------------------
 
-def splice(parts: list[tuple[str, dict]]) -> dict:
+def splice(parts: list[tuple[str, dict]], *, cables: list[str | None] | None = None) -> dict:
     """Splice saved UI workflows into one, in order: a subject's chain compiled (S2).
 
     `parts` is (step id, UI document) pairs. Each later part's picture inputs (its
@@ -434,15 +436,30 @@ def splice(parts: list[tuple[str, dict]]) -> dict:
     and link ids are renumbered so nothing collides; `DD:<name>` titles and
     dd_inputs keys become `DD:<step>.<name>`, so each step's inputs stay fillable
     on their own, and every other title gains the step's name as a prefix.
+
+    `cables`, when given, is one chain cable per part (`picture`, `mesh`, `clip`,
+    `sound`). A part that is not last and does not make a picture is refused in
+    plain words: a 3D model or a clip cannot be passed on inside one ComfyUI
+    graph, and that step stays a separate run. A part with no cable that saves
+    no picture does not keep the picture from the step before it.
     """
     if not parts:
         raise WorkflowError("nothing to splice: no step has a saved workflow")
+    if cables is not None and len(cables) != len(parts):
+        raise WorkflowError("splice needs one cable per step, or none")
     out_nodes: list[dict] = []
     out_links: list[list] = []
     node_base = 0
     link_base = 0
     picture: tuple[int, int] | None = None  # (node id, slot) feeding the next part
     for index, (step, doc) in enumerate(parts):
+        cable = cables[index] if cables is not None else None
+        if index < len(parts) - 1 and cable not in (None, "", "picture"):
+            word = CABLE_WORDS.get(cable, cable)
+            nxt = parts[index + 1][0]
+            raise WorkflowError(
+                f"step {step} makes {word}, which can't be passed into step {nxt} "
+                "inside one ComfyUI graph — it stays a separate run")
         nodes = copy.deepcopy(doc.get("nodes") or [])
         links = [list(r) for r in doc.get("links") or [] if isinstance(r, list) and len(r) >= 6]
         drop: set = set()
@@ -520,6 +537,10 @@ def splice(parts: list[tuple[str, dict]]) -> dict:
         node_base += len(id_map)
         if hand is not None:
             picture = (id_map[hand[0]], hand[1])
+        elif index < len(parts) - 1:
+            # No picture from this part. Keeping the earlier part's picture
+            # would silently skip this step and feed the one before it forward.
+            picture = None
     return {"id": "compiled", "revision": 0, "last_node_id": node_base, "last_link_id": link_base,
             "nodes": out_nodes, "links": out_links, "groups": [], "config": {},
             "extra": {"dd_compiled": [step for step, _ in parts]}, "version": 0.4}
