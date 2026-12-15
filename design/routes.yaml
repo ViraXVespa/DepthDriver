@@ -93,6 +93,10 @@ doors:
     file: design/benchmarks.md
     read_when: "how model setups are tested and scored on the same work (dd bench)"
     systems: [Bench, Smoke]
+  brand:
+    file: design/brand.md
+    read_when: "brand assets: a project's brand declaration, the lockups derived from it, and the prove check (dd brand)"
+    systems: [Package shell]
   bricks:
     file: design/bricks.md
     read_when: "bricks: the reusable step pieces a subject's workflow is assembled from"

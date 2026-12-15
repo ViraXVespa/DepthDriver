@@ -1531,11 +1531,56 @@
   }
   ,
   {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/brand.py",
+    "from": null,
+    "to": 20869,
+    "reason": "brand assets coverage: the declaration, the derivation and the prove check behind dd brand land as one package-shell module beside glyphs.py",
+    "issue": "#2084"
+  }
+  ,
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/cli/main.py",
+    "from": 58045,
+    "to": 58143,
+    "reason": "brand assets coverage: cli/main.py registers the brand command beside glyphs",
+    "issue": "#2084"
+  }
+  ,
+  {
     "baseline": "design/docs-baseline.json",
     "path": "design/code-map.md",
     "from": 12662,
     "to": 12674,
     "reason": "tools/route.py joins the Repo tooling row",
     "issue": "#2116"
+  }
+  ,
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "design/code-map.md",
+    "from": 12674,
+    "to": 12686,
+    "reason": "brand assets coverage: the code map's Package shell row names brand.py, the design index gains the brand.md row, and the what-it-does index regenerates with the brand command's row",
+    "issue": "#2084"
+  }
+  ,
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "design/README.md",
+    "from": 8201,
+    "to": 8427,
+    "reason": "brand assets coverage: the code map's Package shell row names brand.py, the design index gains the brand.md row, and the what-it-does index regenerates with the brand command's row",
+    "issue": "#2084"
+  }
+  ,
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "docs/INDEX.md",
+    "from": 46381,
+    "to": 46471,
+    "reason": "brand assets coverage: the code map's Package shell row names brand.py, the design index gains the brand.md row, and the what-it-does index regenerates with the brand command's row",
+    "issue": "#2084"
   }
 ]

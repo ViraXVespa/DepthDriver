@@ -20,12 +20,24 @@
     "bytes": 11252
   },
   {
+    "path": "depthdriver/brand.py",
+    "bytes": 20869,
+    "raises": [
+      {
+        "from": null,
+        "to": 20869,
+        "reason": "brand assets coverage: depthdriver/brand.py lands (the declaration, the derivation, the prove check behind dd brand), and cli/main.py registers the brand command beside glyphs",
+        "issue": "#2084"
+      }
+    ]
+  },
+  {
     "path": "depthdriver/catalog/scenarios.py",
     "bytes": 29596
   },
   {
     "path": "depthdriver/cli/main.py",
-    "bytes": 58045,
+    "bytes": 58143,
     "raises": [
       {
         "from": 51536,
@@ -44,6 +56,12 @@
         "to": 58045,
         "reason": "dd nodes lands (issue #2024): cli/main.py registers the nodes command beside setup, and core/check.py composes the registry's problems into dd check",
         "issue": "#2024"
+      },
+      {
+        "from": 58045,
+        "to": 58143,
+        "reason": "brand assets coverage: depthdriver/brand.py lands (the declaration, the derivation, the prove check behind dd brand), and cli/main.py registers the brand command beside glyphs",
+        "issue": "#2084"
       }
     ]
   },

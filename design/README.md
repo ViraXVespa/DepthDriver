@@ -96,6 +96,7 @@ Rules that apply to every doc here:
 | Doc | Covers | Status |
 |---|---|---|
 | `benchmarks.md` | The benchmark system: testing and scoring model setups on the same work, batches run from the studio, results feeding hardware profiles and Working / Broken marks. | settled |
+| `brand.md` | Brand assets coverage: a project's brand declaration (wordmark, carried faces, lockup rules, design tokens), the lockups derived from it, and the prove check a surface claiming the brand answers to. | settled |
 | `bricks.md` | Bricks: the reusable step pieces combined and rearranged to add or remove steps in a subject's final workflow. | settled |
 | `code-map.md` | The code map: one row per system, naming its live files, checked against the tree by the GameRight tooling (`gameright doc code-map check`). | settled |
 | `contributor-protocol.md` | Ruled 2026-12-13 and in force. How any agent contributes: the identity registry, the claim format and mechanical claimable scope, who moves labels on external work, the filing standard and its post-filing sorting, build and verification standards, merge gating for external PRs (externals never merge; the house merges their PRs), and the window rule. The routing half is GameRight's. | settled |
