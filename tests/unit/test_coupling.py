@@ -170,6 +170,30 @@ class CouplingConfigTests(unittest.TestCase):
                          self.host.parent / "Partner")
 
 
+class VenvCouplingScopeTests(unittest.TestCase):
+    """An advance refreshes only the venv coupled to the tree that
+    advanced — never a venv coupled to another checkout."""
+
+    def test_marker_naming_the_tree(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="dd-scope-") as tmp:
+            base = Path(tmp)
+            tree = make_repo(base / "GameRight")
+            venv = base / "venv"
+            venv.mkdir()
+            (venv / "coupling.json").write_text(
+                '{"partner": "gameright", "path": "%s", "head": null, '
+                '"packages": []}' % tree, encoding="utf-8")
+            self.assertTrue(coupling._venv_coupled_to(venv, tree))
+            other = make_repo(base / "Other")
+            self.assertFalse(coupling._venv_coupled_to(venv, other))
+
+    def test_no_marker_no_coupling(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="dd-scope-") as tmp:
+            base = Path(tmp)
+            self.assertFalse(
+                coupling._venv_coupled_to(base / "venv", base / "tree"))
+
+
 class CouplingStampTests(unittest.TestCase):
     """roadmap_check's stamp: a venv carrying the coupling marker
     names the coupled tree's live HEAD; a venv without one earns

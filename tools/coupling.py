@@ -98,6 +98,19 @@ def _install_editable(python: Path, tree: Path, packages: list[str],
     return run.returncode == 0
 
 
+def _venv_coupled_to(venv: Path, tree: Path) -> bool:
+    """Whether the venv's coupling marker names this tree — the
+    only venv an advance may refresh."""
+    marker = venv / MARKER
+    if not marker.is_file():
+        return False
+    try:
+        data = json.loads(marker.read_text(encoding="utf-8"))
+        return Path(str(data.get("path", ""))).resolve() == tree.resolve()
+    except (OSError, ValueError):
+        return False
+
+
 def _write_marker(venv: Path, partner: dict, tree: Path) -> None:
     rc, head = _git(tree, "rev-parse", "HEAD")
     marker = {"partner": partner["name"], "path": str(tree),
@@ -151,14 +164,17 @@ def _advance_one(root: Path, partner: dict) -> None:
     # prescribed venv's editable installs are the tree — but their
     # dist metadata (the version the gates name) is written at
     # install time, so a tree that moved gets its metadata
-    # refreshed. --no-deps: a partner change that alters the
-    # dependency set itself is a setup re-run, not an advance.
+    # refreshed. Only a venv coupled to THIS tree is refreshed: a
+    # venv coupled to another checkout of the partner (a scratch
+    # setup, another desk's tree) is not this advance's business.
+    # --no-deps: a partner change that alters the dependency set
+    # itself is a setup re-run, not an advance.
     packages = partner.get("packages") or []
     venv = partner.get("venv")
     if packages and venv:
         venv_path = Path(venv).expanduser()
         python = _venv_python(venv_path)
-        if python.is_file():
+        if python.is_file() and _venv_coupled_to(venv_path, tree):
             if _install_editable(python, tree, packages, no_deps=True):
                 _write_marker(venv_path, partner, tree)
             else:

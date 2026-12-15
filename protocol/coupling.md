@@ -117,10 +117,12 @@ route.
   a printed note; the pull or checkout that triggered the advance
   succeeds regardless.
 - The advance's consumption refresh reinstalls the editable
-  packages with `--no-deps` (metadata currency only). A partner
-  change that alters the dependency set itself is a `setup`
-  re-run — denominated here so nobody reads a stale dependency set
-  as the pattern failing silently.
+  packages with `--no-deps` (metadata currency only), and only
+  into a venv whose coupling marker names the tree that advanced —
+  a venv coupled to another checkout of the partner is not the
+  advance's business. A partner change that alters the dependency
+  set itself is a `setup` re-run — denominated here so nobody
+  reads a stale dependency set as the pattern failing silently.
 - Per-clone setup is one command and idempotent; a fresh clone is
   uncoupled until it runs, and says so (`status`) rather than
   pretending.
