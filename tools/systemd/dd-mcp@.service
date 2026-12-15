@@ -1,0 +1,18 @@
+[Unit]
+Description=DepthDriver MCP service for the %i store (issue #2033)
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/workspace/DepthDriver
+# One canonical instance per (repo, game store): the resident server
+# for the store folder named by the instance. --by muse is the write
+# signature the connector client's gate passes (--write --by muse);
+# the service's write endpoint carries the same signature.
+ExecStart=%h/workspace/DepthDriver/.venv/bin/python -m depthdriver.mcp.service --game %h/workspace/%i --by muse
+RuntimeDirectory=dd-mcp
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=default.target

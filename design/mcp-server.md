@@ -412,3 +412,19 @@ screen lists it. (Resolved since: the spec item `mcp-job-control` stands done.)
 **Slice 1 (built):** `dd data` (`get`, `find`, `set`, `link`, `graph`) and the studio JSON API (`/data/...`)
 with the same shapes — facets, tags and typed links, validated as described in game-data.md §3.3 and §3.5. Links are stored once on the `from`
 record; the inverse is computed when reading. Studio tabs, export and migration are later slices.
+
+**The resident service (issue #2033).** `depthdriver/mcp/service.py` serves the same `Server`
+as one long-lived process — one canonical instance per (repo, game store) — on two unix
+sockets under the user's runtime directory (`<runtime>/dd-mcp/<store-key>-ro.sock` and
+`-rw.sock`, the key a short hash of the store's canonical path). The split keeps the client's
+gate where the spawn shape keeps it: a read-only session uses the ro endpoint and the server
+itself refuses its writes; the rw endpoint serves only a client started `--write --by muse`,
+and its server carries that signature. Both servers sit on one Backend, and every call passes
+through one lock, so the service serializes store writes the way the stdio loop serializes one
+session's calls. The wire is the stdio wire unchanged — newline-delimited JSON-RPC — so each
+socket connection is its own channel into `Server.handle` and no proxy or id-rewriting stands
+between a client and the server. Supervision is a systemd user service (unit templates in
+`tools/systemd/`): restart on failure, and a path unit on the served checkout's HEAD restarts
+the service when the checkout moves, because a resident server never reloads its code. The
+connector client tries the endpoint first and falls back to the per-session spawn when the
+service is down.
