@@ -1,0 +1,5 @@
+# The PR sweeper's settings (tools/pr_sweep.py): the label a finding is
+# blocked with, and the grace in minutes a fresh head gets before zero
+# check runs counts as a finding.
+label: ci-suppressed
+grace_minutes: 10

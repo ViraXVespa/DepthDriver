@@ -1,0 +1,44 @@
+name: PR sweep
+
+# A pull request that cannot verify itself names itself (issue #2133).
+# A suppression directive in a head commit's message suppresses every
+# workflow run for the push, and the suppressed pull request still reads
+# MERGEABLE/CLEAN. So this guard runs on a schedule and on manual
+# dispatch — triggers no commit message can reach — and reads the open
+# pull requests through the API: a head at zero check runs past its
+# grace window, or a head whose message carries a directive, gets a
+# named block comment and the ci-suppressed label (settings:
+# .github/pr-sweep.yml). Uses only the built-in GITHUB_TOKEN. The script
+# runs from the default branch and never checks out or runs code from a
+# pull request.
+
+on:
+  schedule:
+    - cron: "15 * * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Only print what the sweep would do (true or false)"
+        default: "false"
+
+permissions: {}
+
+jobs:
+  sweep:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: read
+      checks: read
+    concurrency:
+      group: pr-sweep
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 tools/pr_sweep.py sweep
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
