@@ -46,7 +46,7 @@ Two recorded calls (issue #590):
 | Golden live runs | `depthdriver/golden/__init__.py` + `cli.py`, `report.py`, `runner.py`, `store.py`, `suite.py` — the curated archive of real runs CI checks practice mode against |
 | Sizes | `depthdriver/sizes/__init__.py` + `cli.py`, `measure.py`, `report.py`, `runner.py`, `store.py`, `suite.py` — dd sizes: the size-configuration evidence suite |
 | Game data | `depthdriver/data/__init__.py` + `changelog.py`, `cli.py`, `dataset.py`, `progression.py`, `suggest.py`, `refs.py`, `sheet.py`, `travel.py`, `voice.py`, `driftrow.py`, `drift.py`, `driftacc.py`, `bodyroute.py` — facets, tags, typed links; store layer |
-| MCP server | `depthdriver/mcp/__init__.py` + `cli.py`, `evals.py`, `server.py` — dd mcp: the agent tooling surface and its evals |
+| MCP server | `depthdriver/mcp/__init__.py` + `cli.py`, `evals.py`, `server.py`, `service.py` — dd mcp: the agent tooling surface and its evals |
 | Setup | `depthdriver/setup/__init__.py` + `cli.py`, `core.py` — dd setup: first-run machine setup — hardware poll, profile pick, model downloads |
 | Mesh | `depthdriver/mesh/__init__.py` + `cli.py`, `glb.py`, `preview.py`, `corroborate.py` — the .glb reader, the one-body check behind dd mesh, the preview-grade copy maker the studio viewer reads, and the corroboration measurements that settle a mesh review's defect claims against the mesh itself |
 | Clip | `depthdriver/clip/__init__.py` + `cli.py`, `edit.py` — ffmpeg clip tools behind dd clip |
