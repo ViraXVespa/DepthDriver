@@ -4901,6 +4901,9 @@ class TerritoryCaseTests(unittest.TestCase):
     PRE_2008_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2008_TERRITORY_ACTION_FINGERPRINTS"]
     PRE_1951_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1951_ACTION_FINGERPRINTS"]
     PRE_1951_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1951_TERRITORY_ACTION_FINGERPRINTS"]
+    PRE_2045_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2045_ACTION_FINGERPRINTS"]
+    PRE_2045_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_2045_WORKFLOW_FINGERPRINTS"]
+    PRE_2045_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2045_TERRITORY_ACTION_FINGERPRINTS"]
 
     # The fingerprint action:variant carried until the card judge
     # learned to read each region's colour as a number beside the
@@ -5360,6 +5363,53 @@ class TerritoryCaseTests(unittest.TestCase):
         kept only by record 058. The skipped case reads skipped,
         ahead of any entry's freshness."""
         old = self.PRE_2008_TERRITORY_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
+
+    def test_entries_recorded_before_the_2045_mesh_prompt_fixes_read_stale(self):
+        """The twelve tracked action entries from before the shared
+        mesh-prompt defect fixes (issues #2045–#2048) read stale:
+        the review contract went to version 6 — the inventory
+        charge counts against the reference figure's own count and
+        is assembled per case, and a mesh review's third question
+        drops the two items the mesh path cannot charge — and every
+        reviewed case's fingerprint carries the review's identity,
+        so the code those entries ran under is not the code that
+        runs now, and the old values are owed a re-run under it."""
+        old = self.PRE_2045_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_workflow_entries_recorded_before_the_2045_mesh_prompt_fixes_read_stale(self):
+        """The thirty-six workflow entries from before the shared
+        mesh-prompt defect fixes read stale: every workflow case
+        but the VL judge's own is read by the review whose contract
+        moved, so the old values are owed a re-run under it."""
+        old = self.PRE_2045_WORKFLOW_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_territory_entries_recorded_before_the_2045_mesh_prompt_fixes_read_stale(self):
+        """The twenty-seven untracked action entries from before
+        the shared mesh-prompt defect fixes read stale, the same
+        read as the baseline set: the studio walk is read by the
+        same review, and the old values stand outside the tracked
+        baseline, kept only by record 060. The skipped case reads
+        skipped, ahead of any entry's freshness."""
+        old = self.PRE_2045_TERRITORY_ACTION_FINGERPRINTS
         doc = {"schema": ledger_mod.SCHEMA, "cases": {
             case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
         self.assertEqual(ledger_mod.validate_doc(doc), [])
@@ -11977,23 +12027,43 @@ class ReviewTests(TempDirCase):
         # Issue #2008: the three questions never asked the reviewer to
         # count parts — completeness rode on prose, and a headless
         # body passed 4/4. A mesh-judged case's prompt carries the
-        # inventory charge after its scenario (the second question's
-        # standard, as an instruction to enumerate); no other
-        # judge's prompt does. The scenario the charge rides with
+        # inventory charge after its scenario (the completeness leg
+        # of the second question's standard, as an instruction to
+        # enumerate); no other judge's prompt does. The scenario
+        # the charge rides with
         # states the panels' shared framing (#2009), the positive
         # test for a missing part (#2011) and the six views (#2012).
         case = self.cases["workflow:hunyuan-2.0-mv"]
         entry = self._record(case.id)
         text = review_mod.assemble_prompt(case, entry, [], result_count=6)
-        self.assertIn(review_mod.MESH_INVENTORY_CHARGE, text)
+        self.assertIn(review_mod._inventory_charge([]), text)
         self.assertIn("count the body's parts against the reference figure", text)
-        self.assertIn("heads, ears, arms, hands, legs and feet", text)
+        self.assertIn("heads, ears, arms, hands, legs, calves and feet", text)
         self.assertIn("at the same scale", text)
         self.assertIn("it is missing, and a missing part is a defect", text)
         self.assertIn("front, left, right, back and above", text)
         still = self.cases["workflow:qwen-int8"]
         other = review_mod.assemble_prompt(still, self._record(still.id), [], result_count=1)
-        self.assertNotIn(review_mod.MESH_INVENTORY_CHARGE, other)
+        self.assertNotIn(review_mod._inventory_charge([]), other)
+
+    def test_template_asks_a_mesh_review_the_mesh_third_question(self):
+        # Issues #2047–#2048: on the mesh path the third question's
+        # catalogue drops "extra or missing parts" — the inventory's
+        # own ground there, which drew a second No for one defect —
+        # and "garbled text", which on a clay sheet can only fault
+        # the sheet's own captions and number badges. The picture
+        # judges keep the full catalogue: their second question is
+        # no part inventory, and their results can carry text.
+        case = self.cases["workflow:hunyuan-2.0-mv"]
+        text = review_mod.assemble_prompt(case, self._record(case.id), [], result_count=6)
+        self.assertIn(review_mod.QUESTIONS_MESH[2], text)
+        self.assertNotIn("extra or missing parts", text)
+        self.assertNotIn("garbled text", text)
+        still = self.cases["workflow:qwen-int8"]
+        other = review_mod.assemble_prompt(still, self._record(still.id), [], result_count=1)
+        self.assertIn(review_mod.QUESTIONS[2], other)
+        self.assertIn("extra or missing parts", other)
+        self.assertIn("garbled text", other)
 
     # -- the reply parsing
     def test_parse_clean_numbered(self):

@@ -446,13 +446,19 @@
   },
   {
     "path": "depthdriver/smoke/review.py",
-    "bytes": 90501,
+    "bytes": 96318,
     "raises": [
       {
         "from": 87525,
         "to": 90501,
         "reason": "the mesh prompt floors (issues #2008-#2012): the part-inventory charge in review.py, the occupancy-leg decoupling in corroborate.py, the shared clay frame and right view in the smoke media module",
         "issue": "#2008"
+      },
+      {
+        "from": 90501,
+        "to": 96318,
+        "reason": "the shared mesh-prompt defect fixes (#2045-#2048): the inventory charge rebuilt per case from corroborate.PARTS and the declared-parts derivation, the mesh question set, and the contract version 6 record",
+        "issue": "#2045"
       }
     ]
   },
