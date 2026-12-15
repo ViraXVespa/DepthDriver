@@ -108,6 +108,7 @@ Rules that apply to every doc here:
 | `issue-organization.md` | Issue organization: the two layers (the roadmap.yaml spine that derives, the lane/state/desk labels that filter), the six birth fields and citation rule, the claim convention, and the triage rule that the board itself is the triage. | in build |
 | `mcp-server.md` | The MCP server (`dd mcp`): the agent tooling surface for the whole system; its tool inventory table is generated from the registry by `tools/mcp_doc.py`. | settled |
 | `nodes-and-ops.md` | Nodes and pipeline ops: the two different things called "node", and how each is declared and checked. | settled |
+| `output-targets.md` | The output-target seam: what a delivery target declares, who one send calls, and what the build must prove. The bundle's contents, its name, and the home of generation sizes stay open. | open |
 | `scenarios.md` | Scenario routing: from a plain-words ask to the combination of subject types, bricks, workflows, nodes and style packs that reaches it. | settled |
 | `signal-chain.md` | The signal chain: a subject's stages and steps from source material to finished art; replaces the first draft's "finish action". Decided and shipped 2026-12-06. | settled |
 | `story-scenes.md` | Custom-art story scenes: authored panels drawn for the moment, in a treatment deliberately different from the game's regular art. Three questions remain open in the doc for Vira, and the end-to-end confirmation is game-side. | settled |
