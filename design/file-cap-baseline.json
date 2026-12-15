@@ -341,13 +341,19 @@
   },
   {
     "path": "depthdriver/mcp/server.py",
-    "bytes": 178964,
+    "bytes": 179750,
     "raises": [
       {
         "from": 177543,
         "to": 178964,
         "reason": "the startup refusal loop (serve_refusal) lands in the MCP server module",
         "issue": "#2061"
+      },
+      {
+        "from": 178964,
+        "to": 179750,
+        "reason": "the set tool description states the pictures row schema and the chain.edits change rows",
+        "issue": "#2064"
       }
     ]
   },
