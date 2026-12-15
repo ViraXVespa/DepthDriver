@@ -862,7 +862,7 @@
   },
   {
     "path": "tools/pre_pr_gate.py",
-    "bytes": 15021,
+    "bytes": 16673,
     "raises": [
       {
         "from": 14734,
@@ -875,6 +875,12 @@
         "to": 15021,
         "reason": "tools/coupling.py is the coupling pattern's one tool: a single stdlib file carried identically by every coupled repo",
         "issue": "#2112"
+      },
+      {
+        "from": 15021,
+        "to": 16673,
+        "reason": "tools/pre_pr_gate.py",
+        "issue": "#2162"
       }
     ]
   },
