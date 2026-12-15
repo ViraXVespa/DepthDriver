@@ -41,7 +41,7 @@
   },
   {
     "path": "design/code-map.md",
-    "bytes": 12701,
+    "bytes": 12720,
     "raises": [
       {
         "from": 12272,
@@ -84,6 +84,12 @@
         "to": 12701,
         "reason": "the Repo tooling row gains tools/coupling.py, the coupling pattern's tool",
         "issue": "#2112"
+      },
+      {
+        "from": 12701,
+        "to": 12720,
+        "reason": "design/code-map.md",
+        "issue": "#2162"
       }
     ]
   },
