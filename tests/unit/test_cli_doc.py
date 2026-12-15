@@ -3,7 +3,7 @@
 The table in docs/CLI.md is generated from the parser. Main regenerates
 it when a parser input changes and commits only the table. The command
 list in cli/main.py's docstring is code, so a write that changes it
-fails the job instead of landing under [skip ci].
+fails the job instead of landing from a machine job.
 """
 import importlib.util
 import unittest
@@ -49,7 +49,9 @@ class CliTableCarry(unittest.TestCase):
         self.assertNotIn("git add -- depthdriver/cli/main.py", commit["run"])
         self.assertNotIn("git add .", commit["run"])
         self.assertNotIn("git add -A", commit["run"])
-        self.assertIn("CLI command table rebuild [skip ci]", commit["run"])
+        self.assertIn('git commit -m "CLI command table rebuild"', commit["run"])
+        checkout = next(step for step in steps if step.get("uses", "").startswith("actions/checkout@"))
+        self.assertEqual(checkout["with"]["token"], "${{ secrets.GITHUB_TOKEN }}")
         self.assertEqual(check["run"], "python tools/cli_doc.py")
         self.assertNotIn("--write", check["run"])
 

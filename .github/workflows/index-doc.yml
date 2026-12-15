@@ -9,9 +9,12 @@ name: What-it-does index
 # The trigger paths are the index_doc guard's inputs
 # (GUARD_INPUTS in tools/affected_tests.py) except the page itself.
 # A directory input is written here as a GitHub path glob. The commit
-# this workflow makes carries [skip ci] and only touches
-# docs/INDEX.md, so it does not retrigger this workflow (its paths
-# filter excludes the page) or CI.
+# this workflow makes only touches docs/INDEX.md, and the push goes
+# out under the workflow's own built-in token (pinned on the checkout
+# below), whose pushes start no workflow runs — so it does not
+# retrigger this workflow (its paths filter excludes the page) or CI.
+# Suppression is a property of who pushes, never of the commit
+# message: the message names no skip directive (issue #2164).
 #
 # `index_doc.py --write` rewrites the page only. If a write ever
 # changed anything else, that second change would be a generator
@@ -54,7 +57,12 @@ jobs:
   carry:
     runs-on: ubuntu-latest
     steps:
+      # The token is named on purpose: the commit below is pushed
+      # with this credential, and pushes under the workflow's own
+      # built-in token start no workflow runs (issue #2164).
       - uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
@@ -64,13 +72,13 @@ jobs:
       - name: Commit the page if it changed
         run: |
           if [ -n "$(git status --porcelain -- . ':!docs/INDEX.md')" ]; then
-            echo "index_doc: the write changed a file besides docs/INDEX.md. That file is an unreviewed generator output, so this job commits nothing under [skip ci]. Review it in a pull request."
+            echo "index_doc: the write changed a file besides docs/INDEX.md. That file is an unreviewed generator output, so this job commits nothing. Review it in a pull request."
             exit 1
           fi
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add -- docs/INDEX.md
-          git diff --cached --quiet || git commit -m "What-it-does index rebuild [skip ci]"
+          git diff --cached --quiet || git commit -m "What-it-does index rebuild"
           git push
       - name: The page still matches its sources
         run: python tools/index_doc.py
