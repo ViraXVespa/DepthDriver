@@ -115,7 +115,15 @@
   },
   {
     "path": "depthdriver/core/chain.py",
-    "bytes": 26280
+    "bytes": 27949,
+    "raises": [
+      {
+        "from": 26280,
+        "to": 27949,
+        "reason": "chain edits refuse a linked step as a link target and a non-string step id, and a dangling unlink names its own step",
+        "issue": "#1890"
+      }
+    ]
   },
   {
     "path": "depthdriver/core/check.py",

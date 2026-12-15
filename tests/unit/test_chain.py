@@ -241,6 +241,58 @@ class InsertAndSettings(unittest.TestCase):
         ])
         self.assertIn("link body to pixel-a instead", problems[0])
 
+    def test_removing_a_link_source_is_refused(self):
+        # A later remove of the step a link points at used to crash the
+        # final pass (issue #1890). The remove is refused, and the chain
+        # still resolves.
+        game = load_game(MINIGAME)
+        base = [
+            {"op": "insert", "step": "pixel-a", "kind": "pixelate", "to": "animation", "params": {"size": 64}},
+            {"op": "insert", "step": "pixel-b", "kind": "pixelate", "to": "animation"},
+            {"op": "link", "step": "pixel-b", "with": "pixel-a"},
+        ]
+        steps, problems = chain.apply_edits(game, "hero", base + [{"op": "remove", "step": "pixel-a"}])
+        self.assertTrue(any("pixel-b takes its settings from pixel-a" in p for p in problems), problems)
+        by_id = {s["id"]: s for s in steps}
+        self.assertEqual(by_id["pixel-b"]["link"], "pixel-a")
+        self.assertEqual(by_id["pixel-b"]["params"], {"size": 64})
+        self.assertIn("pixel-a", by_id)
+        # link, then remove, then unlink: the remove is refused, so the
+        # unlink still has its source and keeps the settings it had.
+        steps, problems = chain.apply_edits(game, "hero", base + [
+            {"op": "remove", "step": "pixel-a"},
+            {"op": "unlink", "step": "pixel-b"},
+        ])
+        self.assertTrue(any("unlink it first" in p for p in problems), problems)
+        by_id = {s["id"]: s for s in steps}
+        self.assertIsNone(by_id["pixel-b"]["link"])
+        self.assertEqual(by_id["pixel-b"]["params"], {"size": 64})
+
+    def test_a_step_that_is_not_a_word_is_refused(self):
+        game = load_game(MINIGAME)
+        _, problems = chain.apply_edits(game, "hero", [{"op": "bypass", "step": ["x"]}])
+        self.assertEqual(len(problems), 1)
+        self.assertIn("not a step name", problems[0])
+
+    def test_a_link_cannot_chain_through_another_link(self):
+        # Linking the source of an existing link used to save a chain
+        # where the first step kept the source's own stale settings
+        # (issue #1893). The flat rule holds in either order.
+        game = load_game(MINIGAME)
+        steps, problems = chain.apply_edits(game, "hero", [
+            {"op": "insert", "step": "pixel-a", "kind": "pixelate", "to": "animation", "params": {"size": 64}},
+            {"op": "insert", "step": "pixel-b", "kind": "pixelate", "to": "animation"},
+            {"op": "insert", "step": "pixel-c", "kind": "pixelate", "to": "animation"},
+            {"op": "link", "step": "pixel-c", "with": "pixel-b"},
+            {"op": "link", "step": "pixel-b", "with": "pixel-a"},
+        ])
+        self.assertTrue(any("pixel-b is the source for pixel-c" in p for p in problems), problems)
+        by_id = {s["id"]: s for s in steps}
+        self.assertEqual(by_id["pixel-c"]["link"], "pixel-b")
+        self.assertIsNone(by_id["pixel-b"]["link"])
+        self.assertEqual(by_id["pixel-c"]["params"], {})
+        self.assertEqual(by_id["pixel-a"]["params"], {"size": 64})
+
     def test_subject_chain_cables_cover_inserted_steps(self):
         game = load_game(MINIGAME)
         self.assertEqual(chain.validate_subject_chain(game, "hero", [
