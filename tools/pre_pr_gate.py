@@ -18,13 +18,15 @@ MISS (ran, failed) / NOT RUN (could not run here); exit 0 only when
 all pass, 1 on a MISS, 2 on a NOT RUN. The header names the
 GameRight install judging (#586).
 
-The GameRight-grammar checks (prove, changelog) are consumed
-through `gameright status landing-check` over the tree's own
-declaration, design/landing.yaml (issue #2013). The rest of the
-set — the claim, demo freshness, the scoped guards — a static
-declaration cannot name (each is computed from the branch, the
-interpreter, or the change's own files), so the gate runs those
-as direct steps and names them as such where they run.
+The GameRight-grammar checks (prove, changelog, code-map) are
+consumed through `gameright status landing-check` over the
+tree's own declaration, design/landing.yaml (issues #2013,
+#2055). The rest of the set — the claim, demo freshness, the
+scoped guards — a static declaration cannot name (each is
+computed from the branch, the interpreter, or the change's own
+files), so the gate runs those as direct steps; the declaration
+names them as such in its direct: section, where the coverage
+read landing-check prints accounts for them.
 """
 from __future__ import annotations
 
@@ -50,8 +52,8 @@ PASS, MISS, NOT_RUN = "PASS", "MISS", "NOT RUN"
 APP_BUNDLE_STEP = "studio app bundle is current"
 TIMEOUT = 900
 DECLARATION = REPO / "design" / "landing.yaml"
-DECLARED = ("prove", "changelog")  # the gate's checks the declaration covers
-LANDING_TIMEOUT = 2 * TIMEOUT + 120  # both entries' budgets, plus slack
+DECLARED = ("prove", "changelog", "code-map")  # the gate's checks the declaration covers
+LANDING_TIMEOUT = len(DECLARED) * TIMEOUT + 120  # the declared entries' budgets, plus slack
 _ENTRY_OK = re.compile(r"^ok (\S+) — .* in ([\d.]+)s \(")
 _ENTRY_MISS = re.compile(r"^MISS (\S+) — .* in ([\d.]+)s \(")
 _ENTRY_UNRUNNABLE = re.compile(r"^UNRUNNABLE (\S+) — (.*); this entry did not run")
@@ -309,6 +311,7 @@ def main(argv: list[str] | None = None) -> int:
         tmp_path = Path(tmp)
         declared = check_declared(gr, version, base_ref, tmp_path)
         collect(declared["prove"])
+        collect(declared["code-map"])
         # A direct step: demo freshness is a probe on this gate's
         # own interpreter (release_check.stale_demo), not a declared
         # entry point a static argv can name.
