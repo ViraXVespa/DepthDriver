@@ -2722,7 +2722,12 @@ def dialog_problems(store: Store) -> list[str]:
     (a skill check, a consequence tag, an icon) the shapes the game reads. A story scene's script section is judged by the same
     list, plus the scene rules over its beats: a beat naming a decision
     the scene does not declare, a decision no beat names, a decision
-    named by two beats, a decision beat carrying lines. What DepthDriver
+    named by two beats, a decision beat carrying lines. A scene is also
+    judged on its panel graph (issue #2120): panel ids unique within
+    the scene, and every panel a beat or a variant set names declared
+    by the scene's panels table — judged whether or not the scene
+    carries any decisions, since the panels are the scene's visual
+    spine and a scene with no decisions still plays them. What DepthDriver
     cannot judge it does not: `when` keys stay the game's own, as
     everywhere; what a skill check names and what a consequence tag maps
     to are the game's vocabulary; an icon is judged only on naming a UI
@@ -2748,6 +2753,98 @@ def dialog_problems(store: Store) -> list[str]:
             problems = _dialog_table_problems(data, ui_ids, noun="scene")
             problems += _scene_beat_problems(data)
             out += [f"{doc['type']}/{doc['id']}: script: {p}" for p in problems]
+        out += [f"{doc['type']}/{doc['id']}: {where}: {p}"
+                for where, p in _scene_panel_problems(doc)]
+    return out
+
+
+def _scene_panel_problems(doc: dict) -> list[tuple[str, str]]:
+    """The panel graph of one record, as (section, plain-words problem)
+    pairs (issue #2120).
+
+    The declared panels are the rows of any section data carrying a
+    `panels` table of rows (the story-scene type's panels step): panel
+    ids must be unique within the scene, and a row with no id declares
+    nothing. The references are judged wherever they are written: a
+    script beat's `panel` (blank means the beat lands on the panel
+    before, so it names nothing) and a variant set's `panels` list
+    (panel ids, one per entry — or, as authored in a list field, one
+    per line of a plain string). A reference to a panel the scene
+    does not declare is a problem whether or not any panel table
+    exists at all. The write path is not changed: like duplicate
+    decision ids, a broken panel graph is `dd check`'s to report,
+    not the table machinery's to refuse at save time.
+    """
+    out: list[tuple[str, str]] = []
+    sections = doc.get("sections")
+    if not isinstance(sections, dict):
+        return out
+    declared: list[str] = []
+    for sec_name, section in sections.items():
+        if not isinstance(section, dict):
+            continue
+        data = section.get("data")
+        if not isinstance(data, dict):
+            continue
+        rows = data.get("panels")
+        if not isinstance(rows, list):
+            continue
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            pid = row.get("id")
+            if not isinstance(pid, str) or not pid.strip():
+                out.append((sec_name, "a panel has no id"))
+                continue
+            pid = pid.strip()
+            if pid in declared:
+                out.append((sec_name, f"panel {pid!r} is listed twice"))
+            declared.append(pid)
+    declared_set = set(declared)
+    for data in _scene_data_of(doc):
+        beats = data.get("beats")
+        if not isinstance(beats, list):
+            continue
+        for place, beat in enumerate(beats, start=1):
+            if not isinstance(beat, dict):
+                continue
+            panel = beat.get("panel")
+            if not isinstance(panel, str) or not panel.strip():
+                continue
+            panel = panel.strip()
+            if panel not in declared_set:
+                out.append(("script", f"beat {place} names panel {panel!r}, "
+                                      f"which this scene does not declare"))
+    for sec_name, section in sections.items():
+        if not isinstance(section, dict):
+            continue
+        data = section.get("data")
+        if not isinstance(data, dict):
+            continue
+        rows = data.get("variants")
+        if not isinstance(rows, list):
+            continue
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            name = row.get("name")
+            label = (f"variant set {name.strip()!r}"
+                     if isinstance(name, str) and name.strip()
+                     else "a variant set")
+            panels = row.get("panels")
+            if isinstance(panels, list):
+                refs: list[object] = list(panels)
+            elif isinstance(panels, str):
+                refs = panels.splitlines()
+            else:
+                continue
+            for ref in refs:
+                if not isinstance(ref, str) or not ref.strip():
+                    continue
+                ref = ref.strip()
+                if ref not in declared_set:
+                    out.append((sec_name, f"{label} names panel {ref!r}, "
+                                          f"which this scene does not declare"))
     return out
 
 
