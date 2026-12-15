@@ -1026,13 +1026,19 @@
   },
   {
     "path": "tools/route.py",
-    "bytes": 15605,
+    "bytes": 18045,
     "raises": [
       {
         "from": null,
         "to": 15605,
         "reason": "the board's routing command: selection on the organization's axes, derivation from each issue's record, and the routing act in the claims grammar's form",
         "issue": "#2116"
+      },
+      {
+        "from": 15605,
+        "to": 18045,
+        "reason": "route derivation reads the board-finish denomination comment between the body birth field and the cache label, and the GitHub client reads an issue's comments as part of its record",
+        "issue": "#2118"
       }
     ]
   },
