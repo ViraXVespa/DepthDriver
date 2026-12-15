@@ -1814,6 +1814,38 @@
     "to": 19534,
     "reason": "the watch fetches for itself at its cycle boundaries: the boundary probe, the settle debounce, and the guarded checkout advance in watch.py, with the settle wiring in cli.py (issue #2022)",
     "issue": "#2022"
+  }  ,
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/smoke/docissues.py",
+    "from": null,
+    "to": 10005,
+    "reason": "issue #2043: the documented-issue link map module — the store-side map, its signature read and the issue-state read (new file, over the python cap at birth)",
+    "issue": "#2043"
+  }  ,
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/smoke/watch.py",
+    "from": 106130,
+    "to": 113767,
+    "reason": "issue #2043: the documented-issue skip in the watcher — deferral state, the issue-state cache, and the owed-set exclusion",
+    "issue": "#2043"
+  }  ,
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/studio/smoke.py",
+    "from": 42632,
+    "to": 45044,
+    "reason": "issue #2043: the documented class in the Smoke page's counts and its exclusion from the owed-next list",
+    "issue": "#2043"
+  }  ,
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "design/code-map.md",
+    "from": 12720,
+    "to": 12996,
+    "reason": "issue #2043: the code map's Smoke row names docissues.py, the documented-issue link map module",
+    "issue": "#2043"
   }
   ,
   {

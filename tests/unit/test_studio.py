@@ -5998,6 +5998,32 @@ class SmokePage(unittest.TestCase):
         self.assertNotIn(self.CASE, [item["case"] for item in data["owed_next"]])
         self.assertTrue(data["owed_next"])
 
+    def test_counts_carry_the_documented_class_and_owed_next_excludes_it(self):
+        """Issue #2043: the documented-issue skip on this surface. A
+        case whose standing verdict is FAIL and whose failure
+        signature is linked in the map beside the ledger to an issue
+        that reads open is counted in the payload's counts under its
+        own class — `documented`, beside the ledger's states, never
+        counted as earned — and leaves owed_next, the list the watch
+        will actually run. When the issue reads closed the hold
+        lifts on both: the count drops and the case is owed again."""
+        from depthdriver.smoke import docissues as docissues_mod
+
+        self._record("fail", "0" * 64)  # a FAIL standing, its fingerprint moved
+        doc = docissues_mod.load()
+        docissues_mod.record_link(doc, self.CASE, [], 4242, by="test")
+        docissues_mod.save(doc)
+        self.api.b._issue_lookup = lambda number: {"state": "open", "title": None}
+        status, data = self.api.handle("GET", "/api/studio/smoke", {})
+        self.assertEqual(status, 200)
+        self.assertEqual(data["counts"]["documented"], 1)
+        self.assertNotIn(self.CASE, [item["case"] for item in data["owed_next"]])
+        self.api.b._issue_lookup = lambda number: {"state": "closed", "title": None}
+        status, data = self.api.handle("GET", "/api/studio/smoke", {})
+        self.assertEqual(status, 200)
+        self.assertEqual(data["counts"]["documented"], 0)
+        self.assertIn(self.CASE, [item["case"] for item in data["owed_next"]])
+
     def test_owed_next_keeps_a_set_aside_whose_state_is_not_fail(self):
         """The watch's exclusion is narrower than the set-aside list:
         it lifts the moment the case's state stops being "fail" (the
