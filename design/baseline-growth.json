@@ -1194,4 +1194,13 @@
     "reason": "dd nodes lands (issue #2024): run_check composes the shared node-pack registry's problems (registry against catalog) beside catalog_problems",
     "issue": "#2024"
   }
+  ,
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "docs/INDEX.md",
+    "from": 44717,
+    "to": 44863,
+    "reason": "dd nodes lands (issue #2024): the regenerated what-it-does index (tools/index_doc.py) gains the nodes command's row",
+    "issue": "#2024"
+  }
 ]
