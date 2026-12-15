@@ -21,7 +21,7 @@
   },
   {
     "path": "design/code-map.md",
-    "bytes": 12494,
+    "bytes": 12508,
     "raises": [
       {
         "from": 12272,
@@ -34,6 +34,12 @@
         "to": 12494,
         "reason": "dd nodes lands (issue #2024): the code-map's ComfyUI client row gains the depthdriver/nodes package group",
         "issue": "#2024"
+      },
+      {
+        "from": 12494,
+        "to": 12508,
+        "reason": "merge with main: the MCP server row naming depthdriver/mcp/service.py (issue #2033) lands in the same file",
+        "issue": "#2033"
       }
     ]
   },
@@ -63,7 +69,7 @@
   },
   {
     "path": "design/mcp-server.md",
-    "bytes": 98042
+    "bytes": 99404
   },
   {
     "path": "design/scenarios.md",
