@@ -1175,7 +1175,15 @@
     "to": 30922,
     "reason": "the meshset turntable takes the shared clay frame (issue #802): _clay_frame's centre and scale are computed once per body and passed to _clay_render, the arity the mesh-prompt floors (issue #2010) settled and the harness had not caught up with",
     "issue": "#802"
-  }
+  },
+ {
+  "baseline": "design/docs-baseline.json",
+  "path": "design/code-map.md",
+  "from": 12380,
+  "to": 12397,
+  "reason": "the Repo tooling row names the new tools/gpu_feeder.py, the GPU channel feeder (issue #2025)",
+  "issue": "#2025"
+ }
   ,
   {
     "baseline": "design/file-cap-baseline.json",
