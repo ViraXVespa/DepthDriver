@@ -221,7 +221,15 @@
   },
   {
     "path": "depthdriver/drivers/tune.py",
-    "bytes": 11285
+    "bytes": 12758,
+    "raises": [
+      {
+        "from": 11285,
+        "to": 12758,
+        "reason": "the agent-route tune exposure (#2065): run_tune's standing lines in tune.py, and the MCP tune family (tune_start/tune_answer/tune_status) in server.py",
+        "issue": "#2065"
+      }
+    ]
   },
   {
     "path": "depthdriver/glyphs.py",
@@ -357,7 +365,7 @@
   },
   {
     "path": "depthdriver/mcp/server.py",
-    "bytes": 183118,
+    "bytes": 188660,
     "raises": [
       {
         "from": 177543,
@@ -382,6 +390,12 @@
         "to": 183118,
         "reason": "the prompt packet gains its identity, parts and premises parts",
         "issue": "#2063"
+      },
+      {
+        "from": 183118,
+        "to": 188660,
+        "reason": "the agent-route tune exposure (#2065): run_tune's standing lines in tune.py, and the MCP tune family (tune_start/tune_answer/tune_status) in server.py",
+        "issue": "#2065"
       }
     ]
   },
