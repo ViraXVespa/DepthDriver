@@ -44,9 +44,11 @@ verdict, and the review path writes no second one.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import math
 import os
+import shutil
 import sys
 import tempfile
 import time
@@ -373,9 +375,13 @@ def _fabricate_entry(entry: dict, home: Path, scratch: Path, prompt: str) -> tup
     return case, entry_dict, ledger_file
 
 
-def _ask_loop(ask, picture: Path, prompt: str) -> dict:
+def _ask_loop(ask, picture: Path, prompt: str, *, drop_tail: bool = False) -> dict:
     """The production ask/parse loop (review_entry's), for the sprite
-    sheet review_entry does not build."""
+    sheet review_entry does not build. With drop_tail, the recorded
+    explanation gets review_entry's own finishing step for a mesh
+    reading (the contract tail dropped, issue #1693) — the cached
+    clay-sheet path passes it, so a reading taken against a cached
+    sheet is recorded exactly as the production entry records it."""
     reply = ask(picture, prompt)
     answers, explanation = review_mod.parse_reply(reply)
     asks = 1
@@ -383,6 +389,8 @@ def _ask_loop(ask, picture: Path, prompt: str) -> dict:
         reply = ask(picture, review_mod._retry_prompt(prompt))
         answers, explanation = review_mod.parse_reply(reply)
         asks = 2
+    if drop_tail and answers is not None:
+        explanation = review_mod._drop_contract_tail(explanation)
     if answers is not None:
         outcome = "pass" if all(answers.values()) else "fail"
     elif review_mod.summary_verdict(reply) is False:
@@ -395,6 +403,144 @@ def _ask_loop(ask, picture: Path, prompt: str) -> dict:
     return record
 
 
+# ---------------------------------------------------------------------------
+# Fabrication cache (#2057): the presented sheet + prompt per (entry, rep)
+# ---------------------------------------------------------------------------
+
+# The code whose state determines a fabricated presentation: the
+# harness's own fabrication and presentation assembly, and the
+# production modules on that path (the sheet's renders, the prompt's
+# scenario texts, the case derivation). If any of it moves, a cached
+# sheet must not silently stand — the fingerprint below is over these
+# files' bytes, the smoke fingerprint's discipline applied to the set.
+_FABRICATION_CODE_PATHS = (
+    "tools/meshset/run.py",
+    "depthdriver/smoke/review.py",
+    "depthdriver/smoke/media.py",
+    "depthdriver/smoke/artifacts.py",
+    "depthdriver/smoke/ledger.py",
+    "depthdriver/smoke/cases.py",
+    "depthdriver/mesh/glb.py",
+)
+_FABRICATION_CODE_GLOBS = ("depthdriver/smoke/casescenarios*.py",)
+
+_code_fingerprint_cache: str | None = None
+
+
+def _sha256_bytes(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def _code_fingerprint() -> str:
+    global _code_fingerprint_cache
+    if _code_fingerprint_cache is not None:
+        return _code_fingerprint_cache
+    root = Path(__file__).resolve().parents[2]
+    paths = [root / rel for rel in _FABRICATION_CODE_PATHS]
+    for pattern in _FABRICATION_CODE_GLOBS:
+        paths.extend(sorted(root.glob(pattern)))
+    lines = []
+    for path in sorted(set(paths)):
+        rel = path.relative_to(root).as_posix()
+        lines.append(f"{rel}:{_sha256_bytes(path.read_bytes())}")
+    _code_fingerprint_cache = _sha256_bytes("\n".join(lines).encode("utf-8"))
+    return _code_fingerprint_cache
+
+
+def fabrication_fingerprint(entry: dict, home: Path, rep: str, prompt: str) -> str:
+    """Everything that determines the presented sheet + prompt for one
+    (entry, representation): the entry, the representation, the source
+    mesh's bytes, the reference's bytes, the source prompt's text, and
+    the fabrication code's state. A move in any of them is a different
+    fingerprint, and a cached presentation under another fingerprint
+    is never served for this one."""
+    mesh_sha = _sha256_bytes((home / entry["mesh"]).read_bytes())
+    reference_sha = (_sha256_bytes((home / entry["reference"]).read_bytes())
+                     if entry.get("reference") else None)
+    key = {"entry": entry["id"], "rep": rep, "mesh": mesh_sha,
+           "reference": reference_sha, "prompt": _sha256_bytes(prompt.encode("utf-8")),
+           "code": _code_fingerprint()}
+    return _sha256_bytes(json.dumps(key, sort_keys=True).encode("utf-8"))
+
+
+def _cache_dir(home: Path, fingerprint: str) -> Path:
+    return home / "fabrication-cache" / fingerprint
+
+
+def _read_cached_presentation(home: Path, fingerprint: str) -> tuple[Path, str] | None:
+    """The cached (sheet, prompt) for a fingerprint, or None. The
+    provenance record must name the fingerprint it was filed under —
+    a directory whose record disagrees with its name is not served."""
+    target = _cache_dir(home, fingerprint)
+    sheet = target / "sheet.png"
+    prompt_file = target / "prompt.txt"
+    provenance_file = target / "provenance.json"
+    if not (sheet.is_file() and prompt_file.is_file() and provenance_file.is_file()):
+        return None
+    try:
+        provenance = json.loads(provenance_file.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if provenance.get("fingerprint") != fingerprint:
+        return None
+    return sheet, prompt_file.read_text(encoding="utf-8")
+
+
+def _write_cached_presentation(home: Path, fingerprint: str, *, entry: dict,
+                               rep: str, prompt: str, picture: Path,
+                               prompt_text: str) -> Path:
+    """File a fabricated presentation under its fingerprint, with its
+    provenance: when it was fabricated, from which mesh / reference /
+    prompt, under which code. Written to a sibling temp dir and
+    renamed into place, so a stopped run never leaves a half-filed
+    cache entry for the next run to serve."""
+    from datetime import datetime, timezone
+
+    target = _cache_dir(home, fingerprint)
+    existing = _read_cached_presentation(home, fingerprint)
+    if existing is not None:
+        return existing[0]
+    if target.exists():
+        shutil.rmtree(target)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    staging = target.with_name(f"{fingerprint}.tmp-{uuid.uuid4().hex[:8]}")
+    staging.mkdir(parents=True)
+    try:
+        shutil.copyfile(picture, staging / "sheet.png")
+        (staging / "prompt.txt").write_text(prompt_text, encoding="utf-8")
+        provenance = {
+            "fingerprint": fingerprint, "entry": entry["id"], "rep": rep,
+            "fabricated_at": datetime.now(timezone.utc).isoformat(),
+            "mesh_sha256": _sha256_bytes((home / entry["mesh"]).read_bytes()),
+            "reference_sha256": (_sha256_bytes((home / entry["reference"]).read_bytes())
+                                 if entry.get("reference") else None),
+            "prompt_sha256": _sha256_bytes(prompt.encode("utf-8")),
+            "code_fingerprint": _code_fingerprint(),
+        }
+        (staging / "provenance.json").write_text(
+            json.dumps(provenance, indent=1), encoding="utf-8")
+        staging.rename(target)
+    except BaseException:
+        shutil.rmtree(staging, ignore_errors=True)
+        raise
+    return target / "sheet.png"
+
+
+class _RecordingAsk:
+    """Wraps the live ask on a fabrication's first reading, keeping
+    the (picture, prompt) the production review presented, so they can
+    be filed as the cached presentation the later readings — and the
+    later runs — are taken against."""
+
+    def __init__(self, ask):
+        self._ask = ask
+        self.calls: list[tuple[Path, str]] = []
+
+    def __call__(self, picture, text):
+        self.calls.append((picture, text))
+        return self._ask(picture, text)
+
+
 def live_readings(entry: dict, home: Path, *, model: str, reps: list[str],
                   readings: int, template: dict, comfy: str, output_dir: Path,
                   prompt: str, scratch_base: Path) -> list[dict]:
@@ -402,19 +548,61 @@ def live_readings(entry: dict, home: Path, *, model: str, reps: list[str],
     representation, through production's sheet and prompt. The caller
     iterates models outermost (model-major), so a model's readings
     across every entry run contiguously and a serving ComfyUI loads
-    each model once per run instead of swapping per entry (#2029)."""
+    each model once per run instead of swapping per entry (#2029).
+
+    The presented sheet + prompt for one (entry, representation) are
+    fabricated once and then reused — across the readings of this run
+    and across runs — through the fabrication cache in the set home
+    (#2057): the first reading on a cache miss goes through the
+    production path and files what it presented; every later reading
+    is taken against the filed presentation. Each row names its
+    fabrication state (fabricated / reused) and its fingerprint."""
     out: list[dict] = []
     ask = make_live_ask(model, template, comfy, output_dir)
     for rep in reps:
-        for n in range(1, readings + 1):
+        fingerprint = fabrication_fingerprint(entry, home, rep, prompt)
+        cached = _read_cached_presentation(home, fingerprint)
+        first_review: dict | None = None
+        if cached is not None:
+            picture, prompt_text = cached
+            fabrication = "reused"
+        else:
             scratch = Path(tempfile.mkdtemp(dir=scratch_base))
             case, entry_dict, ledger_file = _fabricate_entry(entry, home, scratch, prompt)
             if rep == "old":
+                recorder = _RecordingAsk(ask)
                 review = review_mod.review_entry(
-                    case, entry_dict, ask=ask, sheet_dir=scratch / "sheet",
+                    case, entry_dict, ask=recorder, sheet_dir=scratch / "sheet",
                     ledger_file=ledger_file, model=model)
                 if review is None:
                     continue
+                first_review = review
+                if not recorder.calls:
+                    # The production review returned a record without
+                    # presenting an ask to record (not a shape the real
+                    # path takes): nothing can be filed, so the readings
+                    # continue against the one fabricated case through
+                    # review_entry itself, uncached.
+                    out.append({"entry": entry["id"], "model": model, "rep": rep,
+                                "reading": 1, "review": review,
+                                "fabrication": "fabricated",
+                                "fingerprint": fingerprint})
+                    for n in range(2, readings + 1):
+                        review = review_mod.review_entry(
+                            case, entry_dict, ask=ask, sheet_dir=scratch / "sheet",
+                            ledger_file=ledger_file, model=model)
+                        if review is None:
+                            continue
+                        out.append({"entry": entry["id"], "model": model,
+                                    "rep": rep, "reading": n, "review": review,
+                                    "fabrication": "fabricated",
+                                    "fingerprint": fingerprint})
+                    continue
+                presented_picture, prompt_text = recorder.calls[0]
+                picture = _write_cached_presentation(
+                    home, fingerprint, entry=entry, rep=rep, prompt=prompt,
+                    picture=presented_picture, prompt_text=prompt_text)
+                fabrication = "fabricated"
             else:
                 from depthdriver.smoke import cases as cases_mod
 
@@ -424,19 +612,31 @@ def live_readings(entry: dict, home: Path, *, model: str, reps: list[str],
                 panels = [p for p, _c in frames] + [p for p, _d in references]
                 caps = ([f"RESULT — {c}" for _p, c in frames]
                         + [f"REFERENCE — {d.rstrip('.')}" for _p, d in references])
-                picture = review_mod.build_sheet(panels, scratch / "sheet.png",
-                                                 captions=caps, cell=512)
+                built = review_mod.build_sheet(panels, scratch / "sheet.png",
+                                               captions=caps, cell=512)
                 sprite_case = _copy_case(case)
                 scenario = case.scenario or cases_mod.GENERIC_SCENARIO
                 note = cases_mod._CLAY_VIEWS_NOTE
                 head, _sep, tail = scenario.partition(note)
                 head = head.split("The attached results are")[0]
                 sprite_case.scenario = head + SPRITE_SEGMENT + tail
-                prompt_sprite = review_mod.assemble_prompt(
+                prompt_text = review_mod.assemble_prompt(
                     sprite_case, entry_dict, references, result_count=len(frames))
-                review = _ask_loop(ask, picture, prompt_sprite)
+                picture = _write_cached_presentation(
+                    home, fingerprint, entry=entry, rep=rep, prompt=prompt,
+                    picture=built, prompt_text=prompt_text)
+                fabrication = "fabricated"
+        print(f"fabrication: {entry['id']} x {rep}: {fabrication} "
+              f"(fingerprint {fingerprint[:12]})")
+        for n in range(1, readings + 1):
+            if n == 1 and first_review is not None:
+                review = first_review
+            else:
+                review = _ask_loop(ask, picture, prompt_text,
+                                   drop_tail=(rep == "old"))
             out.append({"entry": entry["id"], "model": model, "rep": rep,
-                        "reading": n, "review": review})
+                        "reading": n, "review": review,
+                        "fabrication": fabrication, "fingerprint": fingerprint})
     return out
 
 
