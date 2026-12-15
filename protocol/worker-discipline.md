@@ -93,12 +93,12 @@ on checks the branch could have run itself (PR #1980 and the
 triage wave's first eight PRs are the measured pattern).
 
 The gate pins nothing and installs nothing: it judges with the
-GameRight install the repo's finder resolves at run time —
+GameRight tooling the repo's finder resolves at run time —
 $GAMERIGHT_BIN, then PATH, then the dedicated ~/.venvs/gameright
-environment that tools/requirements-gameright.txt provides — never
-the repo venv (that install is the hub's general availability, not
-the gate's source), so the house's repos always test on current
-builds. An install that cannot answer a command fails a capability
+environment, which since the coupling (issue #2112,
+protocol/coupling.md) holds editable installs of the coupled
+GameRight checkout — never the repo venv, so the house's repos
+always test on the current tree. An install that cannot answer a command fails a capability
 probe — reported NOT RUN — never a version verdict; pinning is an
 optional per-project choice, never a requirement of the gate.
 

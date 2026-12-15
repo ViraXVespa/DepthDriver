@@ -75,6 +75,18 @@
 # (design/docs-baseline.json) ride this job — standalone
 # docs-size is the flat INFO sweep, which cannot fail, so a job
 # of its own would be a vacuous green.
+# Deliberate drift (issue #2112): the installs are the coupling's
+# CI form now (protocol/coupling.md). Each job checks GameRight
+# main out at .coupling/GameRight and installs the six generic
+# toolsets editable from that tree (tools/coupling.py setup
+# --current), so these checks judge with GameRight's live main —
+# the same tree a coupled workstation judges with — not the
+# published metapackage. The report steps name gameright-core's
+# version (the six release together; core's version is the
+# tree's). The pip cache key moves from the retired
+# tools/requirements-gameright.txt to tools/coupling.py. This
+# note supersedes the install and cache-key sentences of the
+# #1000 and #1222 notes above; their gating history stands.
 name: GameRight checks
 
 on:
@@ -108,12 +120,17 @@ jobs:
         with:
           python-version: "3.13"
           cache: pip
-          cache-dependency-path: tools/requirements-gameright.txt
-      - name: Install gameright (latest)
-        run: python3 -m pip install gameright
+          cache-dependency-path: tools/coupling.py
+      - uses: actions/checkout@v4
+        with:
+          repository: ViraXVespa/GameRight
+          ref: main
+          path: .coupling/GameRight
+      - name: Install gameright (coupled tree)
+        run: python3 tools/coupling.py setup --partner-path .coupling/GameRight --current --no-config
       - name: Report the installed gameright version
         run: |
-          version=$(python3 -m pip show gameright | sed -n 's/^Version: //p')
+          version=$(python3 -m pip show gameright-core | sed -n 's/^Version: //p')
           if [ -z "$version" ]; then
             echo "The installed gameright version could not be named; a check that cannot name the version it judges with must not pass."
             exit 1
@@ -145,12 +162,17 @@ jobs:
         with:
           python-version: "3.13"
           cache: pip
-          cache-dependency-path: tools/requirements-gameright.txt
-      - name: Install gameright (latest)
-        run: python3 -m pip install gameright
+          cache-dependency-path: tools/coupling.py
+      - uses: actions/checkout@v4
+        with:
+          repository: ViraXVespa/GameRight
+          ref: main
+          path: .coupling/GameRight
+      - name: Install gameright (coupled tree)
+        run: python3 tools/coupling.py setup --partner-path .coupling/GameRight --current --no-config
       - name: Report the installed gameright version
         run: |
-          version=$(python3 -m pip show gameright | sed -n 's/^Version: //p')
+          version=$(python3 -m pip show gameright-core | sed -n 's/^Version: //p')
           if [ -z "$version" ]; then
             echo "The installed gameright version could not be named; a check that cannot name the version it judges with must not pass."
             exit 1
@@ -221,14 +243,20 @@ jobs:
         with:
           python-version: "3.13"
           cache: pip
-          cache-dependency-path: tools/requirements-gameright.txt
-      - name: Install gameright (latest)
+          cache-dependency-path: tools/coupling.py
+      - uses: actions/checkout@v4
         if: steps.gate.outputs.run == 'true'
-        run: python3 -m pip install gameright
+        with:
+          repository: ViraXVespa/GameRight
+          ref: main
+          path: .coupling/GameRight
+      - name: Install gameright (coupled tree)
+        if: steps.gate.outputs.run == 'true'
+        run: python3 tools/coupling.py setup --partner-path .coupling/GameRight --current --no-config
       - name: Report the installed gameright version
         if: steps.gate.outputs.run == 'true'
         run: |
-          version=$(python3 -m pip show gameright | sed -n 's/^Version: //p')
+          version=$(python3 -m pip show gameright-core | sed -n 's/^Version: //p')
           if [ -z "$version" ]; then
             echo "The installed gameright version could not be named; a check that cannot name the version it judges with must not pass."
             exit 1
@@ -296,14 +324,20 @@ jobs:
         with:
           python-version: "3.13"
           cache: pip
-          cache-dependency-path: tools/requirements-gameright.txt
-      - name: Install gameright (latest)
+          cache-dependency-path: tools/coupling.py
+      - uses: actions/checkout@v4
         if: steps.gate.outputs.run == 'true'
-        run: python3 -m pip install gameright
+        with:
+          repository: ViraXVespa/GameRight
+          ref: main
+          path: .coupling/GameRight
+      - name: Install gameright (coupled tree)
+        if: steps.gate.outputs.run == 'true'
+        run: python3 tools/coupling.py setup --partner-path .coupling/GameRight --current --no-config
       - name: Report the installed gameright version
         if: steps.gate.outputs.run == 'true'
         run: |
-          version=$(python3 -m pip show gameright | sed -n 's/^Version: //p')
+          version=$(python3 -m pip show gameright-core | sed -n 's/^Version: //p')
           if [ -z "$version" ]; then
             echo "The installed gameright version could not be named; a check that cannot name the version it judges with must not pass."
             exit 1
@@ -369,14 +403,20 @@ jobs:
         with:
           python-version: "3.13"
           cache: pip
-          cache-dependency-path: tools/requirements-gameright.txt
-      - name: Install gameright (latest)
+          cache-dependency-path: tools/coupling.py
+      - uses: actions/checkout@v4
         if: steps.gate.outputs.run == 'true'
-        run: python3 -m pip install gameright
+        with:
+          repository: ViraXVespa/GameRight
+          ref: main
+          path: .coupling/GameRight
+      - name: Install gameright (coupled tree)
+        if: steps.gate.outputs.run == 'true'
+        run: python3 tools/coupling.py setup --partner-path .coupling/GameRight --current --no-config
       - name: Report the installed gameright version
         if: steps.gate.outputs.run == 'true'
         run: |
-          version=$(python3 -m pip show gameright | sed -n 's/^Version: //p')
+          version=$(python3 -m pip show gameright-core | sed -n 's/^Version: //p')
           if [ -z "$version" ]; then
             echo "The installed gameright version could not be named; a check that cannot name the version it judges with must not pass."
             exit 1
@@ -442,14 +482,20 @@ jobs:
         with:
           python-version: "3.13"
           cache: pip
-          cache-dependency-path: tools/requirements-gameright.txt
-      - name: Install gameright (latest)
+          cache-dependency-path: tools/coupling.py
+      - uses: actions/checkout@v4
         if: steps.gate.outputs.run == 'true'
-        run: python3 -m pip install gameright
+        with:
+          repository: ViraXVespa/GameRight
+          ref: main
+          path: .coupling/GameRight
+      - name: Install gameright (coupled tree)
+        if: steps.gate.outputs.run == 'true'
+        run: python3 tools/coupling.py setup --partner-path .coupling/GameRight --current --no-config
       - name: Report the installed gameright version
         if: steps.gate.outputs.run == 'true'
         run: |
-          version=$(python3 -m pip show gameright | sed -n 's/^Version: //p')
+          version=$(python3 -m pip show gameright-core | sed -n 's/^Version: //p')
           if [ -z "$version" ]; then
             echo "The installed gameright version could not be named; a check that cannot name the version it judges with must not pass."
             exit 1
@@ -515,14 +561,20 @@ jobs:
         with:
           python-version: "3.13"
           cache: pip
-          cache-dependency-path: tools/requirements-gameright.txt
-      - name: Install gameright (latest)
+          cache-dependency-path: tools/coupling.py
+      - uses: actions/checkout@v4
         if: steps.gate.outputs.run == 'true'
-        run: python3 -m pip install gameright
+        with:
+          repository: ViraXVespa/GameRight
+          ref: main
+          path: .coupling/GameRight
+      - name: Install gameright (coupled tree)
+        if: steps.gate.outputs.run == 'true'
+        run: python3 tools/coupling.py setup --partner-path .coupling/GameRight --current --no-config
       - name: Report the installed gameright version
         if: steps.gate.outputs.run == 'true'
         run: |
-          version=$(python3 -m pip show gameright | sed -n 's/^Version: //p')
+          version=$(python3 -m pip show gameright-core | sed -n 's/^Version: //p')
           if [ -z "$version" ]; then
             echo "The installed gameright version could not be named; a check that cannot name the version it judges with must not pass."
             exit 1

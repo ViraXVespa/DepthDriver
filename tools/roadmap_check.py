@@ -10,18 +10,21 @@ finds the installed tooling and runs that check against this repo; it
 replaces the retired `dd build-list --roadmap --check` gate, which
 guarded the old spec.yaml-generated docs/ROADMAP.md (issue #588).
 
-GameRight is installed tooling, never a DepthDriver runtime dependency
+GameRight is coupled tooling, never a DepthDriver runtime dependency
 (docs/GAMERIGHT.md), so the executable is located, not imported:
 `$GAMERIGHT_BIN`, then `gameright` on PATH, then the prescribed
-per-user venv (`~/.venvs/gameright`). The tooling installs
-latest-always (issue #1222: no version is pinned anywhere), so the
-gate judges with whatever install it finds — and names that install's
-version in its output, so every verdict carries the version that
-produced it. An install whose version cannot be named is reported
-like finding none: a verdict that cannot name its tooling is the old
-pin's disease in a new shape (the stale index edge of issue #586,
-answered by naming, not by pinning). When no nameable install is
-found the gate says so in plain words and passes — a machine without
+per-user venv (`~/.venvs/gameright`). That venv is not an installed
+copy: it holds editable installs of the coupled GameRight checkout
+(the house coupling pattern, protocol/coupling.md — made by
+`tools/coupling.py setup`), so the gate judges with the live tree,
+and names that tree's version in its output plus, when the venv
+carries its coupling marker, the tree's HEAD — every verdict carries
+the tooling that produced it. An install whose version cannot be
+named is reported like finding none: a verdict that cannot name its
+tooling is the old pin's disease in a new shape (the stale index
+edge of issue #586, answered by naming, not by pinning). When no
+nameable install is found the gate says so in plain words and
+passes — a machine without
 the tooling cannot judge freshness.
 
 CI is the one place that pass is not allowed. The workflows install
@@ -94,7 +97,12 @@ def required() -> bool:
 
 
 def find_gameright() -> str | None:
-    """A GameRight executable, or None when none is installed."""
+    """A GameRight executable, or None when none is installed.
+
+    The prescribed venv is the coupled tree's view (see the module
+    header): `tools/coupling.py setup` builds it as editable
+    installs of the coupled GameRight checkout, so resolving it
+    resolves the live tree, not a copy."""
     env = os.environ.get("GAMERIGHT_BIN")
     if env:
         return env
@@ -105,6 +113,33 @@ def find_gameright() -> str | None:
     if venv.is_file():
         return str(venv)
     return None
+
+
+def coupling_stamp(exe: str) -> str | None:
+    """The coupled tree's stamp for a found executable, or None.
+
+    When the executable is a venv's, the venv may carry the coupling
+    marker `tools/coupling.py setup` wrote (which partner, where its
+    checkout lives). The stamp names that checkout's live HEAD, so a
+    verdict can be read against the exact tree that produced it. A
+    venv without the marker — a leftover installed copy — earns no
+    stamp: it is named by version alone, and `tools/coupling.py
+    status` shows the difference."""
+    venv = Path(exe).resolve().parent.parent
+    marker = venv / "coupling.json"
+    if not marker.is_file():
+        return None
+    try:
+        data = json.loads(marker.read_text(encoding="utf-8"))
+        tree = Path(str(data["path"]))
+        run = subprocess.run(["git", "-C", str(tree), "rev-parse",
+                              "--short", "HEAD"], capture_output=True,
+                             text=True, timeout=30)
+    except (OSError, ValueError, KeyError, subprocess.SubprocessError):
+        return None
+    if run.returncode != 0 or not run.stdout.strip():
+        return None
+    return f"coupled tree {data.get('partner', '?')} @ {run.stdout.strip()}"
 
 
 def tooling_version(exe: str) -> str | None:
@@ -338,8 +373,10 @@ def main() -> int:
               "so it cannot run here. Reinstall the tooling (docs/GAMERIGHT.md) to run "
               "it locally; CI installs it and runs this gate there.")
         return 0
-    print(f"roadmap_check: judging with GameRight {found} at {exe} "
-          "(latest-always install — docs/GAMERIGHT.md).", flush=True)
+    stamp = coupling_stamp(exe)
+    print(f"roadmap_check: judging with GameRight {found} at {exe}"
+          + (f" — {stamp}" if stamp else "")
+          + " (docs/GAMERIGHT.md).", flush=True)
     run = subprocess.run([exe, "doc", "roadmap", "check", "--root", str(REPO)],
                          capture_output=True, text=True)
     sys.stdout.write(run.stdout or "")
