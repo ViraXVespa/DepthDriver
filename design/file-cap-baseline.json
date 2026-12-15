@@ -341,7 +341,15 @@
   },
   {
     "path": "depthdriver/mcp/server.py",
-    "bytes": 177543
+    "bytes": 178964,
+    "raises": [
+      {
+        "from": 177543,
+        "to": 178964,
+        "reason": "the startup refusal loop (serve_refusal) lands in the MCP server module",
+        "issue": "#2061"
+      }
+    ]
   },
   {
     "path": "depthdriver/mesh/corroborate.py",
