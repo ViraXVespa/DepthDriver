@@ -1263,4 +1263,13 @@
     "reason": "the fabrication cache (#2057): the fingerprint, the cache read/write with provenance, the recording ask, and the cache-aware reading loop in the meshset harness",
     "issue": "#2057"
   }
+  ,
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "design/mcp-server.md",
+    "from": 99404,
+    "to": 99839,
+    "reason": "the resident-service section states the service is optional, per-machine setup (the Author's direction on #2033)",
+    "issue": "#2033"
+  }
 ]
