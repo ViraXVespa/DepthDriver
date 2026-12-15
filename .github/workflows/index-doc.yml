@@ -1,0 +1,76 @@
+name: What-it-does index
+
+# The what-it-does index (docs/INDEX.md) is generated from the CLI
+# parser, the feature tour, and the MCP registry by
+# tools/index_doc.py. This workflow carries the page onto main
+# whenever one of its sources changes, the same way
+# .github/workflows/pages.yml carries the demo.
+#
+# The trigger paths are the index_doc guard's inputs
+# (GUARD_INPUTS in tools/affected_tests.py) except the page itself.
+# A directory input is written here as a GitHub path glob. The commit
+# this workflow makes carries [skip ci] and only touches
+# docs/INDEX.md, so it does not retrigger this workflow (its paths
+# filter excludes the page) or CI.
+#
+# `index_doc.py --write` rewrites the page only. If a write ever
+# changed anything else, that second change would be a generator
+# output nobody reviewed, so the job commits nothing and fails —
+# the cli-table carry's discipline, applied to a write that today
+# has one output. A person reviews the new output in a pull request.
+#
+# The guard in tools/check_pr.py still adjudicates a pull request: a
+# source change whose page was not regenerated fails there, and the
+# failure names `python tools/index_doc.py --write`. This workflow
+# does not replace that check. It carries the page when main itself
+# moves. The last step runs the check, so a page that was carried
+# while its sources still disagree fails this job in the open.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "docs/FEATURES.md"
+      - "tools/index_doc.py"
+      - "tools/cli_doc.py"
+      - "tools/mcp_doc.py"
+      - "tools/mcp_prose.py"
+      - "tools/mcp_registry.py"
+      - "tools/build_showcase.py"
+      - "depthdriver/cli/**"
+      - "depthdriver/mcp/**"
+      - "depthdriver/imaging/cli.py"
+      - ".github/workflows/index-doc.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: index-doc
+  cancel-in-progress: false
+
+jobs:
+  carry:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -r requirements.txt
+      - name: Regenerate the index page
+        run: python tools/index_doc.py --write
+      - name: Commit the page if it changed
+        run: |
+          if [ -n "$(git status --porcelain -- . ':!docs/INDEX.md')" ]; then
+            echo "index_doc: the write changed a file besides docs/INDEX.md. That file is an unreviewed generator output, so this job commits nothing under [skip ci]. Review it in a pull request."
+            exit 1
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -- docs/INDEX.md
+          git diff --cached --quiet || git commit -m "What-it-does index rebuild [skip ci]"
+          git push
+      - name: The page still matches its sources
+        run: python tools/index_doc.py

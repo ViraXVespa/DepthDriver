@@ -2,7 +2,9 @@
 
 docs/INDEX.md is generated from the CLI parser, the feature tour, and
 the MCP registry. These tests hold the committed page to that, and hold
-a drifted page to a failing check.
+a drifted page to a failing check. Main carries the page (issue
+#2103): a push that changes one of its sources regenerates it there,
+so a source-changing pull request no longer rides the regeneration.
 """
 import importlib.util
 import tempfile
@@ -37,6 +39,54 @@ class IndexAgrees(unittest.TestCase):
             self.assertIn(row["text"], text, row["text"][:40])
         for name, _description in mcp_doc.registry_tools():
             self.assertIn(f"`{name}`", text, name)
+
+
+class IndexCarry(unittest.TestCase):
+    def test_main_carries_the_page_and_does_not_retrigger(self):
+        # The carry is the pages-demo shape: main regenerates the page
+        # when one of its sources changes, commits only the page, and
+        # leaves the page out of its own path filter so the commit
+        # cannot start the workflow again. The guard's input list is
+        # the source of those paths (issue #2103).
+        import yaml
+
+        text = (REPO / ".github" / "workflows" / "index-doc.yml").read_text(encoding="utf-8")
+        doc = yaml.safe_load(text)
+        trigger = doc["on"] if "on" in doc else doc[True]
+        paths = trigger["push"]["paths"]
+        self.assertEqual(trigger["push"]["branches"], ["main"])
+        self.assertNotIn("docs/INDEX.md", paths)
+        self.assertIn("workflow_dispatch", trigger)
+
+        spec = importlib.util.spec_from_file_location(
+            "affected_tests", REPO / "tools" / "affected_tests.py")
+        affected = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(affected)
+        expected = []
+        for item in affected.GUARD_INPUTS["index_doc"]:
+            if item == "docs/INDEX.md":
+                continue
+            expected.append(item + "**" if item.endswith("/") else item)
+        expected.append(".github/workflows/index-doc.yml")
+        self.assertEqual(paths, expected)
+
+        self.assertEqual(doc["permissions"], {"contents": "write"})
+        self.assertFalse(doc["concurrency"]["cancel-in-progress"])
+        steps = doc["jobs"]["carry"]["steps"]
+        write = next(step for step in steps if step.get("name") == "Regenerate the index page")
+        commit = next(step for step in steps if step.get("name") == "Commit the page if it changed")
+        check = next(step for step in steps if step.get("name") == "The page still matches its sources")
+        self.assertEqual(write["run"], "python tools/index_doc.py --write")
+        self.assertIn("git add -- docs/INDEX.md", commit["run"])
+        self.assertIn("What-it-does index rebuild [skip ci]", commit["run"])
+        # A write that changed anything besides the page commits
+        # nothing and fails: that file would be an unreviewed
+        # generator output landing under [skip ci].
+        self.assertIn("exit 1", commit["run"])
+        self.assertNotIn("git add .", commit["run"])
+        self.assertNotIn("git add -A", commit["run"])
+        self.assertEqual(check["run"], "python tools/index_doc.py")
+        self.assertNotIn("--write", check["run"])
 
 
 class IndexGuardCatchesDrift(unittest.TestCase):
