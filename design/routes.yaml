@@ -93,6 +93,10 @@ doors:
     file: design/benchmarks.md
     read_when: "how model setups are tested and scored on the same work (dd bench)"
     systems: [Bench, Smoke]
+  brand:
+    file: design/brand.md
+    read_when: "brand assets: a project's brand declaration, the lockups derived from it, and the prove check (dd brand)"
+    systems: [Package shell]
   bricks:
     file: design/bricks.md
     read_when: "bricks: the reusable step pieces a subject's workflow is assembled from"
@@ -134,6 +138,10 @@ doors:
     file: design/nodes-and-ops.md
     read_when: "ComfyUI node packs vs pipeline ops: the two things called node, kept apart"
     systems: [ComfyUI client, Ops]
+  output-targets:
+    file: design/output-targets.md
+    read_when: "the output-target seam: one send writes every delivery target, and the Godot subject export is the first"
+    systems: [Core store & flow]
   scenarios:
     file: design/scenarios.md
     read_when: "scenario routing: from a plain-words ask to the combination of features that reaches it"
@@ -154,10 +162,6 @@ doors:
 # design doc governs. Each stands here because its system's
 # contract lives somewhere else, named in its reason:
 #
-# - Package shell: the package root's loose shared modules
-#   (ingest, the video and audio ingest family, voice,
-#   telemetry) — each carries its design in its own program
-#   record; no design doc governs the shell as one system.
 # - Config & host: the which-game / this-machine plumbing;
 #   its contract is the config schema and the host file,
 #   kept in docs/ and protocol/.
@@ -186,7 +190,6 @@ doors:
 #   generators; governed by protocol/ and the checks' own
 #   contracts, not by a design doc.
 doorless_systems:
-  - Package shell
   - Config & host
   - Setup
   - Golden live runs

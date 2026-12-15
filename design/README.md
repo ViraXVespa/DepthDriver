@@ -96,6 +96,7 @@ Rules that apply to every doc here:
 | Doc | Covers | Status |
 |---|---|---|
 | `benchmarks.md` | The benchmark system: testing and scoring model setups on the same work, batches run from the studio, results feeding hardware profiles and Working / Broken marks. | settled |
+| `brand.md` | Brand assets coverage: a project's brand declaration (wordmark, carried faces, lockup rules, design tokens), the lockups derived from it, and the prove check a surface claiming the brand answers to. | settled |
 | `bricks.md` | Bricks: the reusable step pieces combined and rearranged to add or remove steps in a subject's final workflow. | settled |
 | `code-map.md` | The code map: one row per system, naming its live files, checked against the tree by the GameRight tooling (`gameright doc code-map check`). | settled |
 | `contributor-protocol.md` | Ruled 2026-12-13 and in force. How any agent contributes: the identity registry, the claim format and mechanical claimable scope, who moves labels on external work, the filing standard and its post-filing sorting, build and verification standards, merge gating for external PRs (externals never merge; the house merges their PRs), and the window rule. The routing half is GameRight's. | settled |
@@ -107,6 +108,7 @@ Rules that apply to every doc here:
 | `issue-organization.md` | Issue organization: the two layers (the roadmap.yaml spine that derives, the lane/state/desk labels that filter), the six birth fields and citation rule, the claim convention, and the triage rule that the board itself is the triage. | in build |
 | `mcp-server.md` | The MCP server (`dd mcp`): the agent tooling surface for the whole system; its tool inventory table is generated from the registry by `tools/mcp_doc.py`. | settled |
 | `nodes-and-ops.md` | Nodes and pipeline ops: the two different things called "node", and how each is declared and checked. | settled |
+| `output-targets.md` | The output-target seam: what a delivery target declares, who one send calls, and what the build must prove. The bundle's contents, its name, and the home of generation sizes stay open. | open |
 | `scenarios.md` | Scenario routing: from a plain-words ask to the combination of subject types, bricks, workflows, nodes and style packs that reaches it. | settled |
 | `signal-chain.md` | The signal chain: a subject's stages and steps from source material to finished art; replaces the first draft's "finish action". Decided and shipped 2026-12-06. | settled |
 | `story-scenes.md` | Custom-art story scenes: authored panels drawn for the moment, in a treatment deliberately different from the game's regular art. Three questions remain open in the doc for Vira, and the end-to-end confirmation is game-side. | settled |

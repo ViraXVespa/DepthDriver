@@ -112,5 +112,49 @@ class McpGuardCatchesDrift(unittest.TestCase):
         self.assertEqual(self.check_broken(broken), 1)
 
 
+class McpInventoryCarry(unittest.TestCase):
+    def test_main_carries_the_table_and_does_not_retrigger(self):
+        # The carry is the pages-demo shape: main regenerates the table
+        # when a registry input changes, commits only the table, and
+        # leaves the table out of its own path filter so the commit
+        # cannot start the workflow again. The guard's input list is
+        # the source of those paths (issue #2102).
+        import yaml
+
+        text = (REPO / ".github" / "workflows" / "mcp-inventory.yml").read_text(encoding="utf-8")
+        doc = yaml.safe_load(text)
+        trigger = doc["on"] if "on" in doc else doc[True]
+        paths = trigger["push"]["paths"]
+        self.assertEqual(trigger["push"]["branches"], ["main"])
+        self.assertNotIn("design/mcp-server.md", paths)
+        self.assertIn("workflow_dispatch", trigger)
+
+        spec = importlib.util.spec_from_file_location(
+            "affected_tests", REPO / "tools" / "affected_tests.py")
+        affected = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(affected)
+        expected = []
+        for item in affected.GUARD_INPUTS["mcp_doc"]:
+            if item == "design/mcp-server.md":
+                continue
+            expected.append(item + "**" if item.endswith("/") else item)
+        expected.append(".github/workflows/mcp-inventory.yml")
+        self.assertEqual(paths, expected)
+
+        self.assertEqual(doc["permissions"], {"contents": "write"})
+        self.assertFalse(doc["concurrency"]["cancel-in-progress"])
+        steps = doc["jobs"]["carry"]["steps"]
+        write = next(step for step in steps if step.get("name") == "Regenerate the inventory table")
+        commit = next(step for step in steps if step.get("name") == "Commit the table if it changed")
+        check = next(step for step in steps if step.get("name") == "The table and the prose still agree")
+        self.assertEqual(write["run"], "python tools/mcp_doc.py --write")
+        self.assertIn("git add -- design/mcp-server.md", commit["run"])
+        self.assertIn("MCP inventory rebuild [skip ci]", commit["run"])
+        self.assertNotIn("git add .", commit["run"])
+        self.assertNotIn("git add -A", commit["run"])
+        self.assertEqual(check["run"], "python tools/mcp_doc.py")
+        self.assertNotIn("--write", check["run"])
+
+
 if __name__ == "__main__":
     unittest.main()

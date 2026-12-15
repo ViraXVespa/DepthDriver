@@ -1,0 +1,10 @@
+#!/bin/sh
+# Coupled-tree advancement (protocol/coupling.md): a pull that
+# merged gives the coupled partners their advance. Guarded by
+# design — a coupling failure is a printed note inside
+# tools/coupling.py, never a failed pull. This shim always exits 0.
+root=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0
+if [ -f "$root/tools/coupling.py" ]; then
+  python3 "$root/tools/coupling.py" advance || true
+fi
+exit 0

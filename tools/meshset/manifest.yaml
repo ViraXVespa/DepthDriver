@@ -531,7 +531,7 @@ entries:
     faces: 7064224
     pieces: 104
     largest_share: 0.958
-    head_step: 0.2073
+    head_step: 0.2195
     reference_head_step: 0.4579
     panel: false
   note: 'Machine PASS; one of the two cases the incumbent reviewer condemned on presentation

@@ -1531,6 +1531,24 @@
   }
   ,
   {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/brand.py",
+    "from": null,
+    "to": 20869,
+    "reason": "brand assets coverage: the declaration, the derivation and the prove check behind dd brand land as one package-shell module beside glyphs.py",
+    "issue": "#2084"
+  }
+  ,
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/cli/main.py",
+    "from": 58045,
+    "to": 58143,
+    "reason": "brand assets coverage: cli/main.py registers the brand command beside glyphs",
+    "issue": "#2084"
+  }
+  ,
+  {
     "baseline": "design/docs-baseline.json",
     "path": "design/code-map.md",
     "from": 12662,
@@ -1538,6 +1556,100 @@
     "reason": "tools/route.py joins the Repo tooling row",
     "issue": "#2116"
   },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/core/store.py",
+    "from": 46812,
+    "to": 47478,
+    "reason": "subject names fold to an id through NFKD so accented letters keep a readable slug",
+    "issue": "#1837"
+  }
+  ,
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "design/code-map.md",
+    "from": 12674,
+    "to": 12686,
+    "reason": "brand assets coverage: the code map's Package shell row names brand.py, the design index gains the brand.md row, and the what-it-does index regenerates with the brand command's row",
+    "issue": "#2084"
+  }
+  ,
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "design/README.md",
+    "from": 8201,
+    "to": 8427,
+    "reason": "brand assets coverage: the code map's Package shell row names brand.py, the design index gains the brand.md row, and the what-it-does index regenerates with the brand command's row",
+    "issue": "#2084"
+  }
+  ,
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "docs/INDEX.md",
+    "from": 46381,
+    "to": 46471,
+    "reason": "brand assets coverage: the code map's Package shell row names brand.py, the design index gains the brand.md row, and the what-it-does index regenerates with the brand command's row",
+    "issue": "#2084"
+  },
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "design/README.md",
+    "from": 8427,
+    "to": 8645,
+    "reason": "the design index names the output-target seam",
+    "issue": "#1945"
+  }
+  ,
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "docs/field-notes/practice/generated-files.md",
+    "from": 8167,
+    "to": 8470,
+    "reason": "the generated-files note records that main carries the MCP inventory table",
+    "issue": "#2102"
+  }
+  ,
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "design/code-map.md",
+    "from": 12686,
+    "to": 12701,
+    "reason": "the Repo tooling row gains tools/coupling.py, the coupling pattern's tool",
+    "issue": "#2112"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "tools/affected_tests.py",
+    "from": 25726,
+    "to": 25758,
+    "reason": "GUARD_INPUTS routes roadmap changes through tools/coupling.py and coupling.toml now the GameRight requirements file is retired",
+    "issue": "#2112"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "tools/coupling.py",
+    "from": null,
+    "to": 14772,
+    "reason": "the coupling pattern's one tool: a single stdlib file carried identically by every coupled repo",
+    "issue": "#2112"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "tools/pre_pr_gate.py",
+    "from": 14907,
+    "to": 15021,
+    "reason": "the header prints the coupled tree stamp beside the GameRight version",
+    "issue": "#2112"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "tools/roadmap_check.py",
+    "from": 17554,
+    "to": 19224,
+    "reason": "coupling_stamp() names the coupled GameRight tree's live HEAD beside the version",
+    "issue": "#2112"
+  }
+  ,
   {
     "baseline": "design/file-cap-baseline.json",
     "path": "depthdriver/core/chain.py",
