@@ -1583,4 +1583,45 @@
     "reason": "brand assets coverage: the code map's Package shell row names brand.py, the design index gains the brand.md row, and the what-it-does index regenerates with the brand command's row",
     "issue": "#2084"
   }
+  ,
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "design/code-map.md",
+    "from": 12662,
+    "to": 12677,
+    "reason": "the Repo tooling row gains tools/coupling.py, the coupling pattern's tool",
+    "issue": "#2112"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "tools/affected_tests.py",
+    "from": 25726,
+    "to": 25758,
+    "reason": "GUARD_INPUTS routes roadmap changes through tools/coupling.py and coupling.toml now the GameRight requirements file is retired",
+    "issue": "#2112"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "tools/coupling.py",
+    "from": null,
+    "to": 14772,
+    "reason": "the coupling pattern's one tool: a single stdlib file carried identically by every coupled repo",
+    "issue": "#2112"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "tools/pre_pr_gate.py",
+    "from": 14907,
+    "to": 15021,
+    "reason": "the header prints the coupled tree stamp beside the GameRight version",
+    "issue": "#2112"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "tools/roadmap_check.py",
+    "from": 17554,
+    "to": 19224,
+    "reason": "coupling_stamp() names the coupled GameRight tree's live HEAD beside the version",
+    "issue": "#2112"
+  }
 ]
