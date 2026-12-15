@@ -459,7 +459,7 @@
   },
   {
     "path": "depthdriver/mesh/corroborate.py",
-    "bytes": 40546,
+    "bytes": 51125,
     "raises": [
       {
         "from": 38074,
@@ -472,6 +472,12 @@
         "to": 40546,
         "reason": "issue #2092: mesh judging bound \u2014 context reuse, welded raster, hooking piece labels",
         "issue": "#2092"
+      },
+      {
+        "from": 40546,
+        "to": 51125,
+        "reason": "issue #2140: corroboration settler fixes — per-side counts, per-part pose and thinness, view denomination, word-grain features",
+        "issue": "#2140"
       }
     ]
   },
