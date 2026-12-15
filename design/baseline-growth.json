@@ -1737,12 +1737,30 @@
     "issue": "#2147"
   }
   ,
-  {
+    {
     "baseline": "design/docs-baseline.json",
     "path": "docs/field-notes/practice/generated-files.md",
     "from": 9526,
-    "to": 9493,
-    "reason": "the generated-files note's carry rows are restated for the token-pushed carries and tightened in the same edit, so the note shrinks below the size the baseline recorded",
-    "issue": "#2164"
+    "to": 10024,
+    "reason": "the generated-files note's build-list row records that main carries the fixture build list",
+    "issue": "#2106"
+  }
+  ,
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/smoke/arbitrate.py",
+    "from": 15980,
+    "to": 21027,
+    "reason": "the arbitration settler's fixes: the centroid line, the colour waiver, the token-grain vocabulary, the blank line",
+    "issue": "#2136"
+  }
+  ,
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/smoke/review.py",
+    "from": 97897,
+    "to": 97953,
+    "reason": "arbitrate_review carries the case's colour expectation to the colour settlement",
+    "issue": "#2136"
   }
 ]
