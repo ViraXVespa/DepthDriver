@@ -107,26 +107,51 @@ def load(path) -> tuple[np.ndarray, np.ndarray]:
     return np.concatenate(pts), (np.concatenate(tris) if tris else np.zeros((0, 3), np.int64))
 
 
+# The hooking rounds pieces() may spend. Each round hooks every piece
+# to its smallest neighbouring piece and compresses the hooks to roots,
+# so a round that merges anything at least halves the piece count and
+# log2(n_verts) rounds always suffice; 64 covers any vertex count a
+# file can name. The label propagation this replaced was bounded only
+# by range(n_verts + 1): a shuffled vertex order spent 448 rounds on a
+# 2,000-vertex chain in the #2092 diagnosis, each round a full pass
+# over the face array — the same stall shape as the raster's, one
+# floor down.
+_PIECES_MAX_ROUNDS = 64
+
+
 def pieces(faces: np.ndarray, n_verts: int) -> np.ndarray:
-    """Connected-piece label of every vertex (vertices no triangle uses keep their own label), by label propagation with
-    pointer jumping."""
+    """Connected-piece label of every vertex (vertices no triangle uses keep their own label): the smallest
+    vertex index of the vertex's piece, by Borůvka-style hooking.
+
+    Each round, every piece hooks to the smallest piece it shares a
+    triangle with and the hooks are pointer-jumped to their roots, so
+    the labelling is exact whenever the rounds stop (no triangle
+    crosses between two labels) and the round count is bounded by
+    _PIECES_MAX_ROUNDS regardless of the mesh's size or vertex order.
+    Exhausting the rounds raises rather than returning a labelling
+    that might still split a piece."""
     labels = np.arange(n_verts)
     if len(faces) == 0:
         return labels
-    flat = faces.ravel()
-    for _ in range(n_verts + 1):
-        m = labels[faces].min(axis=1)
-        new = labels.copy()
-        np.minimum.at(new, flat, np.repeat(m, 3))
-        while True:  # pointer jumping
-            jumped = new[new]
-            if (jumped == new).all():
+    parent = np.arange(n_verts)
+    for _ in range(_PIECES_MAX_ROUNDS):
+        hooks = np.arange(n_verts)
+        merged = False
+        for i, j in ((0, 1), (1, 2), (0, 2)):
+            ru, rv = parent[faces[:, i]], parent[faces[:, j]]
+            hi, lo = np.maximum(ru, rv), np.minimum(ru, rv)
+            if (hi != lo).any():
+                merged = True
+                np.minimum.at(hooks, hi, lo)
+        if not merged:
+            return parent
+        while True:  # pointer jumping: compress the hooks to roots
+            jumped = hooks[hooks]
+            if (jumped == hooks).all():
                 break
-            new = jumped
-        if (new == labels).all():
-            return labels
-        labels = new
-    return labels
+            hooks = jumped
+        parent = hooks[parent]
+    raise ValueError("the piece labels did not converge")
 
 
 def largest_share(faces: np.ndarray, n_verts: int | None = None) -> tuple[float, int]:
