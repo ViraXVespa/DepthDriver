@@ -636,6 +636,36 @@ class SmokeMixin:
             return []
         return [c for c in recorded if isinstance(c, str)]
 
+    def _documented_deferrals(self, doc: dict, cases: list) -> dict:
+        """The documented-issue skip's standing (issue #2043):
+        {case id: issue} for the cases the watch holds out of the
+        drain right now — standing verdict FAIL, failure signature
+        linked in the map beside the ledger (smoke/docissues.py),
+        and the linked issue reading open through the same live
+        lookup the known-issue records use. Computed from the store
+        at payload build, not read from the watch: the deferral is a
+        function of the ledger, the map and the issues' states, so
+        the count stands whether or not a watch is running. An issue
+        whose state cannot be read defers nothing here — unknown is
+        not open — and practice mode, which never touches the
+        network, defers nothing at all. A damaged map reads as no
+        links: the page must not break on a hand-kept file, and the
+        watch names the damage in its own log."""
+        if self.simulated:
+            return {}
+        from depthdriver.smoke import docissues as smoke_docissues
+
+        try:
+            map_doc = smoke_docissues.load()
+        except ValueError:
+            return {}
+
+        def state_of(number: int):
+            found = self._issue_lookup(number)
+            return (found or {}).get("state")
+
+        return smoke_docissues.deferred(cases, doc, map_doc, state_of)
+
     def _smoke_payload(self, doc: dict) -> dict:
         from depthdriver.smoke import coverage as smoke_coverage
         from depthdriver.smoke import ledger as smoke_ledger
@@ -685,7 +715,15 @@ class SmokeMixin:
         # reads as zero: no session, no set-asides in force.
         counts = {**cov["counts"],
                   "setup_blocked": sum(1 for r in self._blocked_set_asides()
-                                       if r.get("setup"))}
+                                       if r.get("setup")),
+                  # The documented-issue skip's class (issue #2043):
+                  # cases held out of the drain because their standing
+                  # failure is documented in an open issue. Their rows
+                  # still carry their own states (stale, fail) — this
+                  # count names the hold beside them, the way
+                  # setup_blocked names its class beside the counts —
+                  # never counted as earned, never silently dropped.
+                  "documented": len(self._documented_deferrals(doc, cases))}
         return {"simulated": self.simulated, "watcher": self._watcher_state(),
                 # Ledger sections this build's schema does not know —
                 # a newer build (the watcher) wrote them and this
@@ -734,7 +772,12 @@ class SmokeMixin:
         session, and a list that named it next would be a list the
         watch itself would not run. The unrunnable and timeout
         set-asides (issues #1981, #1982) ride the same record and
-        exclude theirs the same way, for the same reason."""
+        exclude theirs the same way, for the same reason. The
+        documented-issue deferrals (issue #2043) are not the lock's
+        to carry — they are a function of the ledger, the link map
+        and the issues' live states — so this list computes them
+        the same way the payload's count does and excludes them on
+        the same terms the watch excludes them."""
         from depthdriver.smoke import cli as smoke_cli
         from depthdriver.smoke import coverage as smoke_coverage
         from depthdriver.smoke import schedule as smoke_schedule
@@ -751,11 +794,13 @@ class SmokeMixin:
         blocked = {r["case"] for r in self._blocked_set_asides()}
         unrunnable = {r["case"] for r in self._unrunnable_set_asides()}
         timed_out = set(self._timeout_set_asides())
+        documented = set(self._documented_deferrals(doc, cases))
         runnable = [c for c in picked
                     if not (c.id in set_asides and states[c.id] == "fail")
                     and c.id not in blocked
                     and c.id not in unrunnable
-                    and c.id not in timed_out]
+                    and c.id not in timed_out
+                    and c.id not in documented]
         ordered = smoke_schedule.schedule(runnable, states=states)
         return [{"case": c.id, "label": c.label} for c in ordered]
 

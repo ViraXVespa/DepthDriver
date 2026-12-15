@@ -105,7 +105,11 @@ SPRITE_SEGMENT = (
 
 def _entry_context(entry: dict, home: Path) -> dict:
     """The corroboration context for one entry: a function of the
-    entry's mesh and reference, never of any reading of it."""
+    entry's mesh and reference, never of any reading of it. The
+    context reads the entry's primary reference — the front
+    picture's silhouette; the further view pictures an entry
+    presents (issue #2156) are the reviewer's to judge against, not
+    the settlement's."""
     mesh_path = home / entry["mesh"]
     reference_path = home / entry["reference"] if entry.get("reference") else None
     return cor.load_context(mesh_path, reference_path)
@@ -350,6 +354,24 @@ def turntable_panels(glb_path: Path, out_dir: Path) -> list[tuple[Path, str]]:
     return out
 
 
+def _entry_references(entry: dict) -> list[dict]:
+    """The reference pictures an entry presents, as [{path, role}] in
+    presented order: the enrolment's recorded list where harvest
+    recorded one (issue #2156 — a multi-view run enrols every view
+    picture it was given, each under the role the run recorded); a
+    lone primary reference enrolled before the list existed presents
+    under the fabrication's standing role; an entry that enrols no
+    reference presents none."""
+    enrolled = entry.get("references")
+    if enrolled:
+        return [{"path": ref["path"],
+                 "role": ref.get("role") or "The picture it built from"}
+                for ref in enrolled]
+    if entry.get("reference"):
+        return [{"path": entry["reference"], "role": "The picture it built from"}]
+    return []
+
+
 def _fabricate_entry(entry: dict, home: Path, scratch: Path, prompt: str) -> tuple[object, dict, Path]:
     """A scratch ledger + artifacts store holding the set entry as a
     run of its source case, so production's review_entry builds the
@@ -369,14 +391,16 @@ def _fabricate_entry(entry: dict, home: Path, scratch: Path, prompt: str) -> tup
     artifacts = [{"name": mesh_name, "kind": "mesh", "slot": "latest",
                   "path": f"smoke-artifacts/{key}/latest/{mesh_name}"}]
     inputs = []
-    if entry.get("reference"):
+    references = _entry_references(entry)
+    if references:
         inputs_dir = scratch / "smoke-artifacts" / key / "inputs"
         inputs_dir.mkdir(parents=True, exist_ok=True)
-        ref_name = Path(entry["reference"]).name
-        (inputs_dir / ref_name).write_bytes((home / entry["reference"]).read_bytes())
-        inputs = [{"name": ref_name, "kind": "image", "slot": "inputs",
-                   "path": f"smoke-artifacts/{key}/inputs/{ref_name}",
-                   "role": "The picture it built from"}]
+        for ref in references:
+            ref_name = Path(ref["path"]).name
+            (inputs_dir / ref_name).write_bytes((home / ref["path"]).read_bytes())
+            inputs.append({"name": ref_name, "kind": "image", "slot": "inputs",
+                           "path": f"smoke-artifacts/{key}/inputs/{ref_name}",
+                           "role": ref["role"]})
     entry_dict = {"at": ledger_mod.now_iso(), "machine": "meshset", "by": None,
                   "verdict": entry.get("machine_verdict") or "pass",
                   "fingerprint": case.fingerprint, "problems": [], "measurements": {},
@@ -466,15 +490,18 @@ def _code_fingerprint() -> str:
 def fabrication_fingerprint(entry: dict, home: Path, rep: str, prompt: str) -> str:
     """Everything that determines the presented sheet + prompt for one
     (entry, representation): the entry, the representation, the source
-    mesh's bytes, the reference's bytes, the source prompt's text, and
-    the fabrication code's state. A move in any of them is a different
-    fingerprint, and a cached presentation under another fingerprint
-    is never served for this one."""
+    mesh's bytes, every presented reference's bytes in presented
+    order, the source prompt's text, and the fabrication code's
+    state. A move in any of them is a different fingerprint, and a
+    cached presentation under another fingerprint is never served for
+    this one. The reference component is the ordered list of the
+    presented pictures' hashes (issue #2156): presentations filed
+    under the old single-reference key simply miss and re-fabricate."""
     mesh_sha = _sha256_bytes((home / entry["mesh"]).read_bytes())
-    reference_sha = (_sha256_bytes((home / entry["reference"]).read_bytes())
-                     if entry.get("reference") else None)
+    reference_shas = [_sha256_bytes((home / ref["path"]).read_bytes())
+                      for ref in _entry_references(entry)]
     key = {"entry": entry["id"], "rep": rep, "mesh": mesh_sha,
-           "reference": reference_sha, "prompt": _sha256_bytes(prompt.encode("utf-8")),
+           "references": reference_shas, "prompt": _sha256_bytes(prompt.encode("utf-8")),
            "code": _code_fingerprint()}
     return _sha256_bytes(json.dumps(key, sort_keys=True).encode("utf-8"))
 
@@ -524,12 +551,14 @@ def _write_cached_presentation(home: Path, fingerprint: str, *, entry: dict,
     try:
         shutil.copyfile(picture, staging / "sheet.png")
         (staging / "prompt.txt").write_text(prompt_text, encoding="utf-8")
+        reference_shas = [_sha256_bytes((home / ref["path"]).read_bytes())
+                            for ref in _entry_references(entry)]
         provenance = {
             "fingerprint": fingerprint, "entry": entry["id"], "rep": rep,
             "fabricated_at": datetime.now(timezone.utc).isoformat(),
             "mesh_sha256": _sha256_bytes((home / entry["mesh"]).read_bytes()),
-            "reference_sha256": (_sha256_bytes((home / entry["reference"]).read_bytes())
-                                 if entry.get("reference") else None),
+            "reference_sha256": reference_shas[0] if reference_shas else None,
+            "reference_sha256s": reference_shas,
             "prompt_sha256": _sha256_bytes(prompt.encode("utf-8")),
             "code_fingerprint": _code_fingerprint(),
         }
@@ -555,6 +584,80 @@ class _RecordingAsk:
     def __call__(self, picture, text):
         self.calls.append((picture, text))
         return self._ask(picture, text)
+
+
+# ---------------------------------------------------------------------------
+# Presentation scoping (#2155, #2156): a case's scenario charges
+# judgement against the references its own run was given. An entry
+# that presents fewer references than its scenario names — the smooth
+# entries enrol none until their front picture enrols, the body
+# entries present the front view alone until the other three views
+# enrol — would charge the reviewer against pictures that are not
+# attached: the #2049 defect on the instrument's own surface. The
+# instrument scopes the scenario's own spans to what the entry
+# presents. Each substitution keys on the scenario's words and the
+# presented count, so it is a no-op for an entry whose enrolment
+# matches its scenario, and it extinguishes itself the run the
+# enrolment catches up.
+# ---------------------------------------------------------------------------
+
+_REFERENCELESS_SPANS = (
+    (" — the front picture is the attached reference — ",
+     " — no reference picture is attached for this entry — "),
+    ("Judge the body against the reference's pose, differences included: "
+     "if the reference figure holds one arm out and the other down, the body "
+     "is meant to do the same, and that difference is the pose done right, "
+     "not a misalignment.",
+     "Judge the body's pose as the body itself shows it: if one arm is held "
+     "out and the other down, that difference is the pose itself, not a "
+     "misalignment."),
+    ("one coherent solid body of the figure the front picture shows — its "
+     "form and proportions kept from that picture, its surface clean and even",
+     "one coherent solid body — its form and proportions even and sound, "
+     "its surface clean and even"),
+)
+
+_SINGLE_REFERENCE_SPANS = (
+    ("built a three-dimensional body from four pictures of one figure — "
+     "front, left, back and right, the attached references — wired into the "
+     "multi-view workflow, where every other body case builds from the "
+     "single front picture",
+     "built a three-dimensional body from the front picture of one figure — "
+     "the one view attached for this entry — though the run was wired into "
+     "the multi-view workflow and built from four pictures of that figure, "
+     "front, left, back and right, where every other body case builds from "
+     "the single front picture"),
+    ("matching the figure the four views show, the same body from every side",
+     "matching the figure the front view shows"),
+)
+
+
+def _scope_scenario_text(text: str, references_present: int) -> str:
+    """The scenario text an entry presenting `references_present`
+    reference pictures is charged under: the case's own text, with
+    the spans that name more references than are attached reworded
+    to the presentation's truth. Zero presented references scopes
+    the reference-less spans; exactly one scopes the four-pictures
+    spans; two or more present what the scenarios name and the text
+    stands."""
+    if references_present == 0:
+        spans = _REFERENCELESS_SPANS
+    elif references_present == 1:
+        spans = _SINGLE_REFERENCE_SPANS
+    else:
+        spans = ()
+    for old, new in spans:
+        text = text.replace(old, new)
+    return text
+
+
+def _scoped_case(case, references_present: int):
+    """A copy of the case carrying the scoped scenario, for the
+    production review path: everything else about the case — its
+    fingerprint included — is the case's own."""
+    scoped = _copy_case(case)
+    scoped.scenario = _scope_scenario_text(case.scenario or "", references_present)
+    return scoped
 
 
 def live_readings(entry: dict, home: Path, *, model: str, reps: list[str],
@@ -585,11 +688,21 @@ def live_readings(entry: dict, home: Path, *, model: str, reps: list[str],
         else:
             scratch = Path(tempfile.mkdtemp(dir=scratch_base))
             case, entry_dict, ledger_file = _fabricate_entry(entry, home, scratch, prompt)
+            # The charge names the settlement this entry's reading
+            # actually runs: the enrolment's declared parts and
+            # bands, and whether a reference is presented at all
+            # (issues #2155, #2157) — never the source case's own
+            # declaration, which is a different run's facts.
+            presented = _entry_references(entry)
+            charge = {"declared_parts": entry.get("declared_parts") or [],
+                      "declared_bands": bool(entry.get("gates")),
+                      "reference_present": bool(presented)}
             if rep == "old":
                 recorder = _RecordingAsk(ask)
                 review = review_mod.review_entry(
-                    case, entry_dict, ask=recorder, sheet_dir=scratch / "sheet",
-                    ledger_file=ledger_file, model=model)
+                    _scoped_case(case, len(presented)), entry_dict, ask=recorder,
+                    sheet_dir=scratch / "sheet",
+                    ledger_file=ledger_file, model=model, **charge)
                 if review is None:
                     continue
                 first_review = review
@@ -605,8 +718,9 @@ def live_readings(entry: dict, home: Path, *, model: str, reps: list[str],
                                 "fingerprint": fingerprint})
                     for n in range(2, readings + 1):
                         review = review_mod.review_entry(
-                            case, entry_dict, ask=ask, sheet_dir=scratch / "sheet",
-                            ledger_file=ledger_file, model=model)
+                            _scoped_case(case, len(presented)), entry_dict, ask=ask,
+                            sheet_dir=scratch / "sheet",
+                            ledger_file=ledger_file, model=model, **charge)
                         if review is None:
                             continue
                         out.append({"entry": entry["id"], "model": model,
@@ -635,9 +749,11 @@ def live_readings(entry: dict, home: Path, *, model: str, reps: list[str],
                 note = cases_mod._CLAY_VIEWS_NOTE
                 head, _sep, tail = scenario.partition(note)
                 head = head.split("The attached results are")[0]
-                sprite_case.scenario = head + SPRITE_SEGMENT + tail
+                sprite_case.scenario = _scope_scenario_text(
+                    head + SPRITE_SEGMENT + tail, len(presented))
                 prompt_text = review_mod.assemble_prompt(
-                    sprite_case, entry_dict, references, result_count=len(frames))
+                    sprite_case, entry_dict, references, result_count=len(frames),
+                    **charge)
                 picture = _write_cached_presentation(
                     home, fingerprint, entry=entry, rep=rep, prompt=prompt,
                     picture=built, prompt_text=prompt_text)
@@ -794,19 +910,24 @@ def main(argv: list[str] | None = None) -> int:
     if args.recorded:
         rows, unmatched = load_recorded(args.recorded, entries)
     elif args.live:
-        from depthdriver.smoke import ledger as ledger_mod
-
         template_path = Path(__file__).resolve().parents[2] / "workflows" / "api" / "qwen3-vl-int8.json"
         template = json.loads(template_path.read_text(encoding="utf-8"))
-        ledger_doc = ledger_mod.load(ledger_mod.ledger_path())
         scratch_base = Path(tempfile.mkdtemp(prefix="meshset-run-"))
         models = [m.strip() for m in args.models.split(",") if m.strip()]
         reps = [r.strip() for r in args.reps.split(",") if r.strip()]
+        # The prompt an entry presents is the enrolled run's own,
+        # recorded in the manifest at harvest (issue #2158). It used
+        # to be read here from the source case's standing ledger
+        # entry — whatever run stood latest when the instrument ran,
+        # not the run the set enrolled — and the fabrication
+        # fingerprint absorbed the drift silently, so two runs of
+        # the instrument could present different asks for one entry
+        # under fingerprints that both claimed the enrolment. An
+        # entry enrolled before prompts were recorded carries none
+        # and presents the promptless slot until its re-enrolment.
         prompts = {}
         for entry in entries:
-            source_entry = (ledger_doc.get("cases") or {}).get(
-                (entry.get("source") or {}).get("case") or "")
-            prompts[entry["id"]] = ((source_entry or {}).get("request") or {}).get("prompt") or ""
+            prompts[entry["id"]] = (entry.get("source") or {}).get("prompt") or ""
         rows.extend(take_live_readings(
             entries, args.home, models=models, reps=reps,
             readings=args.readings, template=template, comfy=args.comfy,

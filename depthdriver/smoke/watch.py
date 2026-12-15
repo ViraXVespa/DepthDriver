@@ -101,6 +101,25 @@ The rules it lives by:
   slow run keeps its retry. Both set-asides are keyed to the
   fingerprint they formed under, like the blocked set-aside, and
   lift on a fingerprint change or a restart.`
+- **Documented failures are deferred, not re-earned (issue #2043).**
+  The Author's rule (2026-12-14): no draining operation runs over
+  material whose outcome can only confirm a documented open issue —
+  the fix lands first, the drain re-earns after. The link map beside
+  the ledger (smoke/docissues.py) ties a failure signature — a case
+  id plus the suspicion classes standing on its entry — to the
+  GitHub issue documenting it. At selection time a case whose
+  standing verdict is FAIL and whose signature is linked is held
+  out of the drain while the issue reads open; when a read says the
+  issue is closed, the case returns on the next cycle and re-earns.
+  A PASS standing always re-earns — a fingerprint move under a
+  passing case is regression detection, not confirmation — and a
+  case with no link is never touched: the skip is only as wide as
+  the documentation. An unreadable issue state changes nothing: it
+  neither defers a case that was draining nor releases one already
+  deferred. Deferrals and releases are named in the log as they
+  form and lift, and the held cases are counted on the studio
+  surface as their own class (`documented`) — never silently
+  dropped, never counted as earned.
 - **Current code, or a loud restart.** A Python process cannot pick up
   changed code, so a long-lived watch is one checkout pull away from
   deriving its cases with yesterday's schemas and registries — and
@@ -163,6 +182,7 @@ from pathlib import Path
 
 from . import cases as cases_mod
 from . import coverage as coverage_mod
+from . import docissues as docissues_mod
 from . import ledger as ledger_mod
 from . import review as review_mod
 from . import runner as runner_mod
@@ -205,6 +225,16 @@ DEFAULT_SETTLE_SECONDS = 60.0
 # the environment it names cannot change under the same session
 # (see _blocked_class).
 BLOCKED_SET_ASIDE_AFTER = 3
+
+# How long an issue-state read (issue #2043) is trusted before the
+# watch asks GitHub again: a state that was read — open or closed —
+# for two minutes, a state that could not be read for thirty
+# seconds, so an unreachable API is retried soon without being
+# polled every cycle. The deferral the read drives is a drain
+# decision, not a race: minutes of lag between an issue closing
+# and its case returning cost one cycle at most.
+ISSUE_STATE_CACHE_SECONDS = 120.0
+ISSUE_STATE_MISS_CACHE_SECONDS = 30.0
 
 
 # ---- knowing our own prompts from everyone else's ------------------------------------
@@ -968,7 +998,8 @@ class Watcher:
                  remote_stamp, code_note=None, set_asides_note=None,
                  blocked_set_asides_note=None,
                  unrunnable_set_asides_note=None,
-                 timeout_set_asides_note=None) -> None:
+                 timeout_set_asides_note=None,
+                 issue_state=None) -> None:
         self.tracked = TrackedClient(client)
         self.idle_seconds = float(idle_seconds)
         self.confirm_seconds = float(confirm_seconds)
@@ -1059,6 +1090,27 @@ class Watcher:
         # consecutive timeouts; any other verdict clears the count.
         self.session_timed_out: dict[str, str] = {}
         self._timeout_attempts: dict[str, int] = {}
+        # Cases held out of the drain by the documented-issue skip
+        # (issue #2043): case id -> the issue documenting its
+        # failure. Unlike the session set-asides above this is not a
+        # session judgement — it is recomputed from the link map and
+        # the issues' live states at every selection, and the map is
+        # kept only so transitions can be named in the log as they
+        # form and lift, and so an unreadable state read releases
+        # nothing: a case enters on a read that says its issue is
+        # open and leaves on a read that says closed (or when its
+        # link or its FAIL standing goes away — a desk's act, named
+        # the same way). _issue_state_cache holds each issue's last
+        # read with the moment it was taken, on the injected clock.
+        self._documented: dict[str, int] = {}
+        self._documented_map_damage: str | None = None
+        self._issue_state_cache: dict[int, tuple[float, str | None]] = {}
+        # The issue-state seam: a callable issue number -> "open" |
+        # "closed" | None (unknown). Production leaves it None and
+        # the watch reads GitHub through docissues; the tests pass
+        # their own reader.
+        self._issue_state = issue_state if issue_state is not None \
+            else docissues_mod.issue_state
         self.review_ask = review_ask
         # The activity seam: a callable the watch tells what it is doing
         # (see _set_activity). Production passes the lock's
@@ -1518,6 +1570,72 @@ class Watcher:
                 "the current code can judge")
 
     # -- what is owed, in the order it should run
+    def _issue_state_read(self, number: int) -> str | None:
+        """One issue's state through the seam, cached on the injected
+        clock (see ISSUE_STATE_CACHE_SECONDS): a watch that re-reads
+        the ledger every cycle does not re-ask GitHub every cycle,
+        and a state that could not be read is retried sooner than
+        one that could."""
+        cached = self._issue_state_cache.get(number)
+        now = self.clock()
+        if cached is not None:
+            taken, state = cached
+            ttl = ISSUE_STATE_CACHE_SECONDS if state is not None \
+                else ISSUE_STATE_MISS_CACHE_SECONDS
+            if now - taken < ttl:
+                return state
+        state = self._issue_state(number)
+        self._issue_state_cache[number] = (now, state)
+        return state
+
+    def _documented_deferrals(self, all_cases: list, doc: dict) -> dict[str, int]:
+        """The documented-issue skip (issue #2043), recomputed at
+        selection time: {case id: issue} for the cases held out of
+        the drain — standing verdict FAIL, failure signature linked
+        in the map beside the ledger, and the issue not read closed.
+        A case enters only on a read that says *open* and leaves
+        only on a read that says *closed*: an unreadable state holds
+        whatever standing the case already had, so a GitHub outage
+        neither spends the card re-confirming documented failures
+        nor strands a released case. A case whose link is removed,
+        whose signature changes (it re-ran elsewhere and failed
+        differently), or whose standing verdict stops being FAIL
+        leaves the same way — the skip is only as wide as the
+        documentation, and every entrance and release is named in
+        the log as it happens."""
+        try:
+            map_doc = docissues_mod.load(docissues_mod.map_path(self.ledger_file))
+        except ValueError as exc:
+            # A damaged map is a desk's defect, named in the log —
+            # and, like an unreadable issue state, it changes
+            # nothing: the standing deferrals hold until it reads
+            # again, rather than every held case silently rejoining
+            # the drain because a hand-kept file broke.
+            if self._documented_map_damage != str(exc):
+                self._documented_map_damage = str(exc)
+                self.progress(f"smoke watch: the documented-issue map is damaged "
+                              f"({exc}); the standing deferrals hold until it reads again")
+            return dict(self._documented)
+        self._documented_map_damage = None
+        current: dict[str, int] = {}
+        for case_id, issue in docissues_mod.candidates(all_cases, doc, map_doc).items():
+            state = self._issue_state_read(issue)
+            if state == "closed":
+                continue
+            if state == "open" or case_id in self._documented:
+                current[case_id] = issue
+        for case_id, issue in current.items():
+            if case_id not in self._documented:
+                self.progress(f"smoke watch: {case_id} is deferred — its failure is "
+                              f"documented in issue #{issue}, and re-running it now "
+                              f"would only confirm it; it re-earns when the issue closes")
+        for case_id, issue in self._documented.items():
+            if case_id not in current:
+                self.progress(f"smoke watch: {case_id} is released from its documented "
+                              f"deferral (issue #{issue}) and returns to the drain")
+        self._documented = current
+        return current
+
     def owed_cases(self) -> list:
         all_cases = cases_mod.derive_cases()
         doc = ledger_mod.load(self.ledger_file)
@@ -1538,6 +1656,13 @@ class Watcher:
                              and self.session_unrunnable[c.id] == c.fingerprint)
                     and not (c.id in self.session_timed_out
                              and self.session_timed_out[c.id] == c.fingerprint)]
+        # The documented-issue skip (issue #2043): a case whose
+        # standing FAIL is documented in an open issue is held out
+        # of the drain until the issue closes — re-running it would
+        # only confirm the documented failure.
+        deferred = self._documented_deferrals(all_cases, doc)
+        if deferred:
+            runnable = [c for c in runnable if c.id not in deferred]
         # Same ordering as a sweep: owed-ness first (never-run cases ahead
         # of prompt-redos), model footprint inside each rank.
         states = {c.id: coverage_mod.case_state(c, doc) for c in runnable}
@@ -1807,13 +1932,20 @@ class Watcher:
                 self._set_activity("waiting")
                 if self.session_failed or self.session_review_failed \
                         or self.session_blocked or self.session_unrunnable \
-                        or self.session_timed_out:
+                        or self.session_timed_out or self._documented:
                     # Nothing is awaiting a run or a review — but the
                     # set-asides are named for what they are (issue
                     # #811): a failed verdict is not "still owed", and
                     # a review that could not run must not be folded
-                    # into a claim that every case is covered.
+                    # into a claim that every case is covered. Neither
+                    # must a documented failure held out of the drain
+                    # (issue #2043): it is not covered, it is waiting
+                    # on its issue.
                     parts = []
+                    if self._documented:
+                        held = len(self._documented)
+                        parts.append(f"{held} documented failure{'s' if held != 1 else ''} "
+                                     "deferred behind open issues")
                     if self.session_failed:
                         tried = len(self.session_failed)
                         parts.append(f"{tried} failed verdict{'s' if tried != 1 else ''} "

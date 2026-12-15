@@ -111,6 +111,32 @@ class Manifest(unittest.TestCase):
         doc = _doc(_entry(), pending=[{"case": "action:x/model", "reason": "no mesh kept"}])
         self.assertEqual(setlib.validate_manifest(doc), [])
 
+    def test_enrolled_references_lead_with_the_primary(self):
+        # Issue #2156: the presented pictures are a contract fact —
+        # the list, when an entry carries one, leads with the entry's
+        # primary reference, the one the settlement reads.
+        good = _entry(references=[
+            {"path": "refs/good-figure.png", "role": "The front view"},
+            {"path": "refs/good-figure-view_left.png", "role": "The left view"}])
+        self.assertEqual(setlib.validate_manifest(_doc(good)), [])
+        bad = _entry(references=[{"path": "refs/other.png", "role": "The front view"}])
+        problems = setlib.validate_manifest(_doc(bad))
+        self.assertTrue(any("not the first" in p for p in problems), problems)
+        bad = _entry(references=[])
+        problems = setlib.validate_manifest(_doc(bad))
+        self.assertTrue(any("non-empty list" in p for p in problems), problems)
+
+    def test_a_non_text_source_prompt_is_named(self):
+        # Issue #2158: the prompt an entry presents is recorded in its
+        # source; a non-text one is a contract break, named as one.
+        bad = _entry()
+        bad["source"] = {**bad["source"], "prompt": 42}
+        problems = setlib.validate_manifest(_doc(bad))
+        self.assertTrue(any("source.prompt" in p for p in problems), problems)
+        good = _entry()
+        good["source"] = {**good["source"], "prompt": ""}
+        self.assertEqual(setlib.validate_manifest(_doc(good)), [])
+
 
 class Constructions(unittest.TestCase):
     @classmethod
@@ -380,7 +406,7 @@ class LiveOrder(unittest.TestCase):
             return case, {"id": entry["id"]}, scratch / "smoke.json"
 
         def fake_review_entry(case, entry_dict, ask=None, sheet_dir=None,
-                              ledger_file=None, model=None):
+                              ledger_file=None, model=None, **charge):
             return {"outcome": "pass", "answers": {}, "explanation": ""}
 
         def fake_ask_loop(ask, picture, prompt, drop_tail=False):
@@ -404,7 +430,8 @@ class LiveOrder(unittest.TestCase):
                     mock.patch.object(run.review_mod, "build_sheet",
                                       lambda panels, path, captions=None, cell=512: path), \
                     mock.patch.object(run.review_mod, "assemble_prompt",
-                                      lambda case, entry_dict, references, result_count=0: "p"):
+                                      lambda case, entry_dict, references,
+                                      result_count=0, **charge: "p"):
                 rows = run.take_live_readings(
                     self.ENTRIES, home, models=models, reps=list(reps),
                     readings=readings, template={}, comfy="http://unused",
@@ -484,7 +511,7 @@ class FabricationCache(unittest.TestCase):
             return case, {"id": e["id"]}, scratch / "smoke.json"
 
         def fake_review_entry(case, entry_dict, ask=None, sheet_dir=None,
-                              ledger_file=None, model=None):
+                              ledger_file=None, model=None, **charge):
             sheet_dir.mkdir(parents=True, exist_ok=True)
             picture = sheet_dir / "sheet.png"
             picture.write_bytes(b"clay sheet")
@@ -509,7 +536,7 @@ class FabricationCache(unittest.TestCase):
                 mock.patch.object(run.review_mod, "build_sheet", fake_build_sheet), \
                 mock.patch.object(run.review_mod, "assemble_prompt",
                                   lambda case, entry_dict, references,
-                                  result_count=0: "sprite prompt"):
+                                  result_count=0, **charge: "sprite prompt"):
             return run.live_readings(
                 entry, self.home, model="incumbent", reps=["old", "sprite"],
                 readings=readings, template={}, comfy="http://unused",
@@ -557,6 +584,29 @@ class FabricationCache(unittest.TestCase):
         self.assertEqual(len(self.fabrications), 4)
         self.assertTrue(all(r["fabrication"] == "fabricated" for r in rows))
 
+    def test_every_presented_reference_is_fingerprinted_and_provenanced(self):
+        # Issue #2156: an entry presenting two pictures is
+        # fingerprinted on both — a move in the second picture's
+        # bytes re-fabricates, and the provenance names both hashes.
+        import json
+        (self.home / "refs" / "e1-view_left.png").write_bytes(b"left view")
+        entry = self._entry("e1", b"mesh-one")
+        entry["references"] = [
+            {"path": "refs/e1.png", "role": "The front view"},
+            {"path": "refs/e1-view_left.png", "role": "The left view"}]
+        self._run(entry)
+        self.assertEqual(len(self.fabrications), 2)
+        for cache_dir in (self.home / "fabrication-cache").iterdir():
+            provenance = json.loads(
+                (cache_dir / "provenance.json").read_text(encoding="utf-8"))
+            self.assertEqual(len(provenance["reference_sha256s"]), 2)
+            self.assertEqual(provenance["reference_sha256"],
+                             provenance["reference_sha256s"][0])
+        (self.home / "refs" / "e1-view_left.png").write_bytes(b"left view MOVED")
+        rows = self._run(entry)
+        self.assertEqual(len(self.fabrications), 4)
+        self.assertTrue(all(r["fabrication"] == "fabricated" for r in rows))
+
     def test_a_moved_code_state_refabricates(self):
         entry = self._entry("e1", b"mesh-one")
         self._run(entry)
@@ -569,6 +619,169 @@ class FabricationCache(unittest.TestCase):
             run._code_fingerprint_cache = saved
         self.assertEqual(len(self.fabrications), 4)
         self.assertTrue(all(r["fabrication"] == "fabricated" for r in rows))
+
+
+class Harvest(unittest.TestCase):
+    """Enrolment records what a reading presents (issues #2156,
+    #2158): every view picture the run recorded, the front picture
+    first, each under the role the run recorded — and the run's own
+    prompt, so the instrument never presents a later run's ask for
+    the enrolled run's mesh."""
+
+    def _store(self, tmp):
+        from depthdriver.smoke import ledger as ledger_mod
+        game = Path(tmp) / "game"
+        store = game / "smoke-artifacts" / "action--body-character-model"
+        (store / "latest").mkdir(parents=True)
+        (store / "inputs").mkdir(parents=True)
+        points, faces = figure()
+        glb.write_glb(store / "latest" / "body.glb", points, faces)
+        inputs = []
+        # The run's recorded order is not the presented order: the
+        # front picture leads whatever order the inputs stand in.
+        for name in ("left", "front", "back", "right"):
+            if name == "front":
+                # The front picture is the silhouette the settlement
+                # reads: the figure's own front raster, as the
+                # slice-1 tests build it.
+                _front_reference(points, faces, store / "inputs" / "view_front.png")
+            else:
+                Image.new("RGB", (8, 8), "white").save(
+                    store / "inputs" / f"view_{name}.png")
+            inputs.append({
+                "name": f"view_{name}.png", "kind": "image", "slot": "inputs",
+                "path": f"smoke-artifacts/action--body-character-model/inputs/view_{name}.png",
+                "role": f"The {name} view"})
+        entry = {"at": "2026-12-09T15:52:48-06:00", "machine": "test", "by": None,
+                 "verdict": "pass", "fingerprint": "0" * 16, "problems": [],
+                 "measurements": {}, "notProven": [], "profile": None,
+                 "vram_mib": None, "seconds": 0.0,
+                 "request": {"prompt": "the enrolled prompt", "negative": None,
+                             "seed": 1, "size": [512, 512], "workflow": "test",
+                             "settings": {}, "models": []},
+                 "artifacts": [{"name": "body.glb", "kind": "mesh", "slot": "latest",
+                                "path": "smoke-artifacts/action--body-character-model/latest/body.glb"}],
+                 "inputs": inputs,
+                 "fail_artifacts": [], "fail_at": None, "fail_request": None}
+        ledger_file = game / "smoke.json"
+        ledger_mod.record("action:body@character/model", entry, ledger_file)
+        return ledger_file
+
+    def _enrol(self, tmp):
+        from tools.meshset import harvest
+        ledger_file = self._store(tmp)
+        home = Path(tmp) / "set-home"
+        manifest = Path(tmp) / "manifest.yaml"
+        entry = harvest.enrol_case(
+            ledger_file, home, manifest, case_id="action:body@character/model",
+            entry_id="good-body-test", kind="good", declare=[], claims=[],
+            note="test enrolment")
+        return harvest, home, manifest, entry
+
+    def test_enrolment_records_every_view_picture_and_the_prompt(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            _harvest, home, _manifest, entry = self._enrol(tmp)
+            self.assertEqual(entry["source"]["prompt"], "the enrolled prompt")
+            self.assertEqual(entry["reference"], "refs/good-body-test.png")
+            self.assertEqual(
+                [ref["role"] for ref in entry["references"]],
+                ["The front view", "The left view", "The back view", "The right view"])
+            for ref in entry["references"]:
+                self.assertTrue((home / ref["path"]).is_file(), ref)
+            self.assertEqual(setlib.verify_entry(entry, home), [])
+
+    def test_a_construction_inherits_the_bases_pictures_and_prompt(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            harvest, home, manifest, _entry = self._enrol(tmp)
+            built = harvest.enrol_construction(
+                home, manifest, base_id="good-body-test", recipe="headless",
+                entry_id="defect-headless-test", side="right",
+                note="test construction")
+            self.assertEqual(built["source"]["prompt"], "the enrolled prompt")
+            self.assertEqual(len(built["references"]), 4)
+            self.assertEqual(built["reference"], "refs/defect-headless-test.png")
+            self.assertEqual(
+                [ref["role"] for ref in built["references"]],
+                ["The front view", "The left view", "The back view", "The right view"])
+            for ref in built["references"]:
+                self.assertTrue((home / ref["path"]).is_file(), ref)
+            self.assertEqual(setlib.verify_entry(built, home), [])
+
+
+class PresentationAgreement(unittest.TestCase):
+    """The instrument's charge/presentation agreement (issues #2155,
+    #2156, #2157): the presented scenario names the references that
+    are attached, and the charge names the settlement the reading
+    runs — the enrolment's declarations, not the source case's."""
+
+    def test_entry_references_present_the_enrolment(self):
+        legacy = {"reference": "refs/x.png"}
+        self.assertEqual(run._entry_references(legacy),
+                         [{"path": "refs/x.png",
+                           "role": "The picture it built from"}])
+        listed = {"reference": "refs/x.png",
+                  "references": [{"path": "refs/x.png", "role": "The front view"},
+                                 {"path": "refs/x-view_left.png",
+                                  "role": "The left view"}]}
+        self.assertEqual([ref["role"] for ref in run._entry_references(listed)],
+                         ["The front view", "The left view"])
+        self.assertEqual(run._entry_references({"reference": None}), [])
+        self.assertEqual(run._entry_references({}), [])
+
+    def test_a_referenceless_entry_scopes_the_smooth_scenario(self):
+        from depthdriver.smoke import cases as cases_mod
+        case = {c.id: c for c in cases_mod.derive_cases()}["action:smooth@npc/body"]
+        scoped = run._scope_scenario_text(case.scenario, 0)
+        self.assertNotIn("the attached reference", scoped)
+        self.assertNotIn("the reference's pose", scoped)
+        self.assertNotIn("kept from that picture", scoped)
+        self.assertIn("no reference picture is attached for this entry", scoped)
+        # With a reference presented, the single-reference spans do
+        # not touch the smooth text either: it stands as written.
+        self.assertEqual(run._scope_scenario_text(case.scenario, 1), case.scenario)
+
+    def test_a_single_reference_entry_scopes_the_body_scenario(self):
+        from depthdriver.smoke import cases as cases_mod
+        case = {c.id: c for c in cases_mod.derive_cases()}["action:body@character/model"]
+        scoped = run._scope_scenario_text(case.scenario, 1)
+        self.assertNotIn("the attached references", scoped)
+        self.assertNotIn("the four views show", scoped)
+        self.assertIn("the one view attached for this entry", scoped)
+        # With all four views presented, the text stands as written.
+        self.assertEqual(run._scope_scenario_text(case.scenario, 4), case.scenario)
+
+    def test_the_charge_names_the_enrolments_settlement(self):
+        import types
+        from depthdriver.smoke import review as review_mod
+        case = types.SimpleNamespace(kind="action", judge="mesh",
+                                     scenario="The scenario.", run={"data": {}})
+        entry = {"request": {"prompt": "the ask"}}
+        # The hunyuan shape (#2157): declared parts, no bands, a
+        # reference presented — the charge the case's own derivation
+        # produced ("declares no part measures") was the defect.
+        hunyuan = review_mod.assemble_prompt(
+            case, entry, [], result_count=1,
+            declared_parts=["head", "arm", "leg"], declared_bands=False,
+            reference_present=True)
+        self.assertIn("enrols declared structure for heads, arms and legs", hunyuan)
+        self.assertIn("no proportion bands", hunyuan)
+        self.assertNotIn("declares no part measures", hunyuan)
+        # The smooth shape (#2155): declared parts and bands, no
+        # reference presented — no counting against a figure that is
+        # not attached, and a missing claim is never settled.
+        smooth = review_mod.assemble_prompt(
+            case, entry, [], result_count=1,
+            declared_parts=["head", "leg", "calf"], declared_bands=True,
+            reference_present=False)
+        self.assertIn("enrols no reference picture", smooth)
+        self.assertIn("no check reads an absence", smooth)
+        self.assertNotIn("count the body's parts against the reference figure",
+                         smooth)
+        # The production default is the standing text: the charge
+        # derives from the case (which declares nothing here) and a
+        # reference is presented, exactly as before the seam.
+        standing = review_mod.assemble_prompt(case, entry, [], result_count=1)
+        self.assertIn("This case declares no part measures", standing)
 
 
 if __name__ == "__main__":
