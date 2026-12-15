@@ -1537,5 +1537,13 @@
     "to": 12674,
     "reason": "tools/route.py joins the Repo tooling row",
     "issue": "#2116"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/core/chain.py",
+    "from": 26280,
+    "to": 27949,
+    "reason": "chain edits refuse a linked step as a link target and a non-string step id, and a dangling unlink names its own step",
+    "issue": "#1890"
   }
 ]
