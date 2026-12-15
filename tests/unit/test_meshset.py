@@ -383,13 +383,19 @@ class LiveOrder(unittest.TestCase):
                               ledger_file=None, model=None):
             return {"outcome": "pass", "answers": {}, "explanation": ""}
 
-        def fake_ask_loop(ask, picture, prompt):
+        def fake_ask_loop(ask, picture, prompt, drop_tail=False):
             return {"outcome": "pass", "answers": {}, "explanation": ""}
 
         with tempfile.TemporaryDirectory() as tmp:
             home = Path(tmp)
+            cached_sheet = home / "cached-sheet.png"
+            cached_sheet.write_bytes(b"sheet")
             with mock.patch.object(run, "make_live_ask", fake_ask_factory), \
                     mock.patch.object(run, "_fabricate_entry", fake_fabricate), \
+                    mock.patch.object(run, "fabrication_fingerprint",
+                                      lambda entry, home, rep, prompt: "fp"), \
+                    mock.patch.object(run, "_read_cached_presentation",
+                                      lambda home, fp: (cached_sheet, "p")), \
                     mock.patch.object(run, "_ask_loop", fake_ask_loop), \
                     mock.patch.object(run, "turntable_panels", lambda mesh, out: []), \
                     mock.patch.object(run.review_mod, "review_entry", fake_review_entry), \
@@ -434,6 +440,135 @@ class LiveOrder(unittest.TestCase):
         expected = [(e["id"], rep, n) for e in self.ENTRIES
                     for rep in ("old", "sprite") for n in (1, 2, 3)]
         self.assertEqual(sequence, expected)
+
+
+class FabricationCache(unittest.TestCase):
+    """The fabrication cache (#2057): the presented sheet + prompt for
+    one (entry, representation) are fabricated once — across readings
+    and across runs — and re-fabricated only when a fingerprinted
+    input moves. The ask layer and the production review are stubbed;
+    the cache itself, the fingerprint, and the fabrication counter are
+    the real code."""
+
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.home = Path(self.dir.name) / "home"
+        (self.home / "meshes").mkdir(parents=True)
+        (self.home / "refs").mkdir(parents=True)
+        self.scratch = Path(self.dir.name) / "scratch"
+        self.scratch.mkdir()
+        self.fabrications = []
+
+    def tearDown(self):
+        self.dir.cleanup()
+
+    def _entry(self, entry_id, mesh_bytes):
+        (self.home / "meshes" / f"{entry_id}.glb").write_bytes(mesh_bytes)
+        (self.home / "refs" / f"{entry_id}.png").write_bytes(b"reference")
+        return {"id": entry_id, "mesh": f"meshes/{entry_id}.glb",
+                "reference": f"refs/{entry_id}.png",
+                "source": {"case": "workflow:figure"}}
+
+    def _run(self, entry, *, prompt="source prompt", readings=3):
+        import types
+        from unittest import mock
+
+        def fake_ask_factory(model, template, comfy, output_dir):
+            def ask(picture, text):
+                return "reply"
+            return ask
+
+        def fake_fabricate(e, home, scratch, p):
+            self.fabrications.append((e["id"], p))
+            case = types.SimpleNamespace(scenario="")
+            return case, {"id": e["id"]}, scratch / "smoke.json"
+
+        def fake_review_entry(case, entry_dict, ask=None, sheet_dir=None,
+                              ledger_file=None, model=None):
+            sheet_dir.mkdir(parents=True, exist_ok=True)
+            picture = sheet_dir / "sheet.png"
+            picture.write_bytes(b"clay sheet")
+            ask(picture, "assembled prompt")
+            return {"outcome": "pass", "answers": {}, "explanation": ""}
+
+        def fake_build_sheet(panels, path, captions=None, cell=512):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b"sprite sheet")
+            return path
+
+        def fake_ask_loop(ask, picture, prompt, drop_tail=False):
+            return {"outcome": "pass", "answers": {}, "explanation": ""}
+
+        with mock.patch.object(run, "make_live_ask", fake_ask_factory), \
+                mock.patch.object(run, "_fabricate_entry", fake_fabricate), \
+                mock.patch.object(run, "_ask_loop", fake_ask_loop), \
+                mock.patch.object(run, "turntable_panels", lambda mesh, out: []), \
+                mock.patch.object(run.review_mod, "review_entry", fake_review_entry), \
+                mock.patch.object(run.review_mod, "reference_images",
+                                  lambda case, entry_dict, ledger_file=None: []), \
+                mock.patch.object(run.review_mod, "build_sheet", fake_build_sheet), \
+                mock.patch.object(run.review_mod, "assemble_prompt",
+                                  lambda case, entry_dict, references,
+                                  result_count=0: "sprite prompt"):
+            return run.live_readings(
+                entry, self.home, model="incumbent", reps=["old", "sprite"],
+                readings=readings, template={}, comfy="http://unused",
+                output_dir=self.home, prompt=prompt, scratch_base=self.scratch)
+
+    def test_fabrication_happens_once_per_entry_and_rep_across_readings(self):
+        entry = self._entry("e1", b"mesh-one")
+        rows = self._run(entry)
+        self.assertEqual(len(self.fabrications), 2)  # one per rep, not per reading
+        self.assertEqual(len(rows), 6)
+        self.assertTrue(all(r["fabrication"] == "fabricated" for r in rows))
+        cache_dirs = list((self.home / "fabrication-cache").iterdir())
+        self.assertEqual(len(cache_dirs), 2)
+        for cache_dir in cache_dirs:
+            self.assertTrue((cache_dir / "sheet.png").is_file())
+            self.assertTrue((cache_dir / "prompt.txt").is_file())
+            provenance = (cache_dir / "provenance.json").read_text(encoding="utf-8")
+            self.assertIn(cache_dir.name, provenance)
+
+    def test_a_second_run_over_an_unchanged_set_fabricates_zero_times(self):
+        entry = self._entry("e1", b"mesh-one")
+        self._run(entry)
+        self.assertEqual(len(self.fabrications), 2)
+        rows = self._run(entry)
+        self.assertEqual(len(self.fabrications), 2)  # nothing new fabricated
+        self.assertTrue(all(r["fabrication"] == "reused" for r in rows))
+
+    def test_a_moved_mesh_refabricates_only_the_affected_entry(self):
+        first = self._entry("e1", b"mesh-one")
+        second = self._entry("e2", b"mesh-two")
+        self._run(first)
+        self._run(second)
+        self.assertEqual(len(self.fabrications), 4)
+        (self.home / "meshes" / "e2.glb").write_bytes(b"mesh-two-MOVED")
+        rows_second = self._run(second)
+        rows_first = self._run(first)
+        self.assertEqual(len(self.fabrications), 6)  # e2's two reps only
+        self.assertTrue(all(r["fabrication"] == "fabricated" for r in rows_second))
+        self.assertTrue(all(r["fabrication"] == "reused" for r in rows_first))
+
+    def test_a_moved_prompt_refabricates(self):
+        entry = self._entry("e1", b"mesh-one")
+        self._run(entry, prompt="prompt v1")
+        rows = self._run(entry, prompt="prompt v2")
+        self.assertEqual(len(self.fabrications), 4)
+        self.assertTrue(all(r["fabrication"] == "fabricated" for r in rows))
+
+    def test_a_moved_code_state_refabricates(self):
+        entry = self._entry("e1", b"mesh-one")
+        self._run(entry)
+        self.assertEqual(len(self.fabrications), 2)
+        saved = run._code_fingerprint_cache
+        run._code_fingerprint_cache = "0" * 64
+        try:
+            rows = self._run(entry)
+        finally:
+            run._code_fingerprint_cache = saved
+        self.assertEqual(len(self.fabrications), 4)
+        self.assertTrue(all(r["fabrication"] == "fabricated" for r in rows))
 
 
 if __name__ == "__main__":
