@@ -1167,4 +1167,13 @@
     "reason": "the watch's --confirm-seconds knob lands beside --idle-seconds (issue #2020), and the --idle-seconds help now names the startup gate it governs",
     "issue": "#2020"
   }
+  ,
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "design/code-map.md",
+    "from": 12380,
+    "to": 12397,
+    "reason": "the Repo tooling row names the new tools/gpu_feeder.py, the GPU channel feeder (issue #2025)",
+    "issue": "#2025"
+  }
 ]
