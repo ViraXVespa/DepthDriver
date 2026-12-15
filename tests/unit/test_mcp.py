@@ -420,6 +420,26 @@ class McpCase(GameCase):
         self.assertIn("prompts is not a facet", out["refused"]["reason"])
         self.assertEqual(self.store.load("hero"), before)
 
+    def test_set_description_states_the_registry_schemas(self):
+        # Issue #2064: the pictures row schema was discoverable only by
+        # refusal — three refused writes taught it one piece at a time.
+        # The set description now states it before the first write, and
+        # the chain.edits change rows (the other registry-shaped value
+        # set accepts) get the same treatment.
+        from depthdriver.mcp.server import _data_tools
+        described = {tool.name: tool.description for tool in _data_tools()}
+        words = described["set"]
+        for phrase in ("the whole list of its picture rows",
+                       "naming its file and its state",
+                       "pending (registered, not yet judged",
+                       "approved (standing",
+                       "rejected (turned back",
+                       "hidden (kept in the registry",
+                       "a picture the list does not name leaves the registry",
+                       "chain.edits: a list of change objects",
+                       "bypass, remove, move"):
+            self.assertIn(phrase, words)
+
     def test_set_section_field(self):
         doc = self.call("set", {"type": "hero", "id": "hero", "path": "sections.animation.clips",
                                 "value": ["idle", "jump"]}, write=True)
