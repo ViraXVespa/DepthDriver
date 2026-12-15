@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 
 from depthdriver.core.jobs import ACTIVE as ACTIVE_WORDS
-from depthdriver.core.jobs import Job, Registry
+from depthdriver.core.jobs import KEEP, GpuBusy, Job, Registry
 
 
 def _wait_for(predicate, timeout=10.0):
@@ -157,3 +157,150 @@ class CrossProcess(unittest.TestCase):
                                       and watcher.busy_gpu().id == job.id))
             gate.set()
             self.assertTrue(_wait_for(lambda: watcher.busy_gpu() is None))
+
+
+class MalformedFile(unittest.TestCase):
+    """A jobs file that is valid JSON of the wrong shape starts empty
+    (issue #1848). The four shapes that used to raise out of Registry()."""
+
+    def test_the_four_bad_shapes_do_not_stop_startup(self):
+        shapes = [
+            "[]",
+            '{"jobs": [1]}',
+            '{"jobs": {"a": 1}}',
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "jobs.json"
+            for text in shapes:
+                path.write_text(text, encoding="utf-8")
+                reg = Registry(path)
+                self.assertEqual(reg.rows(), [], text)
+            path.write_text(
+                '{"jobs": [{"id": "a", "status": "done", "events": [{"t": 1}, {"seq": true}]}]}',
+                encoding="utf-8")
+            reg = Registry(path)
+            self.assertEqual(len(reg.rows()), 1)
+            loaded = reg.get("a")
+            self.assertEqual(loaded.status, "done")
+            self.assertEqual(loaded.events, [])
+            self.assertEqual(loaded.view()["last_seq"], 0)
+
+
+class MemoryRetention(unittest.TestCase):
+    """Finished jobs past KEEP leave memory, and a finished job's events
+    cap at the same 200 the file keeps (issue #1852). A running job does not."""
+
+    def test_finished_jobs_past_keep_leave_memory(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "jobs.json"
+            reg = Registry(path)
+            for i in range(KEEP + 5):
+                job = Job("preview", None, {}, gpu=False, simulated=True)
+                job.status = "done"
+                job.created = float(i)
+                job.finished = float(i)
+                reg.jobs[job.id] = job
+            reg.save()
+            self.assertEqual(len(reg.jobs), KEEP)
+            created = sorted(int(j.created) for j in reg.jobs.values())
+            self.assertEqual(created, list(range(5, KEEP + 5)))
+
+    def test_a_finished_jobs_events_cap_in_memory(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "jobs.json"
+            reg = Registry(path)
+            job = Job("preview", None, {}, gpu=False, simulated=True)
+            for i in range(250):
+                job.emit("log", str(i))
+            job.status = "done"
+            job.finished = time.time()
+            reg.jobs[job.id] = job
+            reg.save()
+            kept = reg.jobs[job.id]
+            self.assertEqual(len(kept.events), 200)
+            self.assertEqual(kept.events[-1]["seq"], 250)
+
+    def test_a_running_jobs_events_stay_whole_in_memory(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "jobs.json"
+            reg = Registry(path)
+            job = Job("preview", None, {}, gpu=False, simulated=True)
+            for i in range(250):
+                job.emit("log", str(i))
+            job.status = "running"
+            job.heartbeat = time.time()
+            reg.jobs[job.id] = job
+            reg._owned.add(job.id)
+            reg.save()
+            self.assertEqual(len(reg.jobs[job.id].events), 250)
+
+
+class SharedFile(unittest.TestCase):
+    """Two registries on one file (issue #1847): saves merge, and a second
+    model job is refused while one is still going."""
+
+    def test_two_saves_keep_both_jobs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "jobs.json"
+            first = Registry(path)
+            second = Registry(path)
+            kept = []
+            barrier = threading.Barrier(2)
+
+            def publish(reg):
+                job = Job("preview", None, {}, gpu=False, simulated=True)
+                job.status = "done"
+                job.finished = time.time()
+                reg.jobs[job.id] = job
+                barrier.wait(5)
+                reg.save()
+                kept.append(job.id)
+
+            threads = [threading.Thread(target=publish, args=(reg,)) for reg in (first, second)]
+            for thread in threads:
+                thread.start()
+            for thread in threads:
+                thread.join(10)
+            self.assertEqual(len(kept), 2)
+            saved = {row["id"] for row in json.loads(path.read_text(encoding="utf-8"))["jobs"]}
+            self.assertEqual(saved, set(kept))
+
+    def test_a_second_model_job_is_refused_while_one_runs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "jobs.json"
+            studio = Registry(path)
+            mcp = Registry(path)
+            gate = threading.Event()
+            started = []
+            refused = []
+            barrier = threading.Barrier(2)
+
+            def slow(job):
+                gate.wait(10)
+                return {"ok": True}
+
+            def go(reg):
+                barrier.wait(5)
+                try:
+                    job = reg.start(Job("generate", None, {}, gpu=True, simulated=True), slow)
+                except GpuBusy:
+                    refused.append(True)
+                else:
+                    started.append(job.id)
+
+            threads = [threading.Thread(target=go, args=(reg,)) for reg in (studio, mcp)]
+            for thread in threads:
+                thread.start()
+            for thread in threads:
+                thread.join(10)
+            try:
+                self.assertEqual(len(started), 1, started)
+                self.assertEqual(len(refused), 1)
+                saved = {row["id"] for row in json.loads(path.read_text(encoding="utf-8"))["jobs"]}
+                self.assertEqual(saved, set(started))
+                self.assertEqual(studio.busy_gpu().id, started[0])
+                self.assertEqual(mcp.busy_gpu().id, started[0])
+            finally:
+                gate.set()
+                if started:
+                    self.assertTrue(_wait_for(lambda: Registry(path).get(started[0]).status == "done"))

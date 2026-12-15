@@ -9,6 +9,12 @@ follow the run as it happens, not only after it finishes. A job whose owner is a
 stopped reads `lost` once its heartbeat goes stale. A reload (or a server restart) still
 lists finished jobs.
 
+Every save takes a lock beside the file and re-reads before it writes, so two processes
+on the same file cannot erase each other's jobs. A model job is refused while another
+model job on that file is still queued or running. Finished jobs past KEEP leave memory
+as well as the file, and a finished job keeps the same 200 events in memory that the
+file does.
+
 Cancel is a request. In the owning process it is the job's own flag, which job bodies
 poll at stage boundaries. From another process it is a small file beside the registry
 (the same `cancel/<job id>.json` the store's request_cancel writes): the owner absorbs
@@ -16,13 +22,14 @@ it on its tick and the body's next poll stops the run.
 """
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import threading
 import time
 import uuid
 from pathlib import Path
-from typing import Callable
+from typing import Callable, Iterator
 
 ACTIVE = ("queued", "running")
 # Every word a job's status can be. The studio API and the studio JS take
@@ -46,6 +53,80 @@ def _live(row: dict, now: float) -> bool:
 
 class Cancelled(Exception):
     """Raised inside a job body when the page asked to cancel."""
+
+
+class GpuBusy(Exception):
+    """Raised when a model job is started while another model job on this file is still going."""
+
+    def __init__(self, job: "Job") -> None:
+        self.job = job
+        super().__init__(f"{job.cmd} is running. One model job runs at a time.")
+
+
+def _event_kept(event: object) -> bool:
+    """An event the registry can show. Anything else — a bare value, a missing
+    sequence number, a boolean (which is an int in Python) — is dropped on load
+    so one bad event cannot stop the studio from starting."""
+    if not isinstance(event, dict):
+        return False
+    seq = event.get("seq")
+    return isinstance(seq, int) and not isinstance(seq, bool)
+
+
+def _acquire_lock(fh) -> None:
+    """Block until this process holds the registry lock, or 30 seconds have passed.
+
+    The lock covers one byte at the start of the file. On Windows that
+    region cannot be read while another handle holds it, so this never
+    reads the byte: an empty file gets one byte, then the lock is tried
+    until it lands."""
+    deadline = time.time() + 30
+    try:
+        fh.seek(0, os.SEEK_END)
+        if fh.tell() == 0:
+            fh.write(b"\0")
+            fh.flush()
+    except OSError:
+        pass  # the other holder already wrote the byte and still has it locked
+    try:
+        fh.seek(0)
+    except OSError:
+        pass
+    if os.name == "nt":
+        import msvcrt
+        while True:
+            try:
+                msvcrt.locking(fh.fileno(), msvcrt.LK_NBLCK, 1)
+                return
+            except OSError:
+                if time.time() > deadline:
+                    raise TimeoutError("the jobs file lock is still held after 30 seconds")
+                time.sleep(0.02)
+    import fcntl
+    while True:
+        try:
+            fcntl.flock(fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return
+        except OSError:
+            if time.time() > deadline:
+                raise TimeoutError("the jobs file lock is still held after 30 seconds")
+            time.sleep(0.02)
+
+
+def _release_lock(fh) -> None:
+    if os.name == "nt":
+        import msvcrt
+        try:
+            fh.seek(0)
+            msvcrt.locking(fh.fileno(), msvcrt.LK_UNLCK, 1)
+        except OSError:
+            pass
+        return
+    import fcntl
+    try:
+        fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
+    except OSError:
+        pass
 
 
 class Job:
@@ -174,11 +255,29 @@ class Registry:
         return (st.st_mtime_ns, st.st_size)
 
     def _read_rows(self) -> list[dict] | None:
+        """The file's job rows, or None when the file cannot be read.
+
+        Valid JSON of the wrong shape starts empty rather than raising: a
+        list at the root, a jobs value that is not a list, a row that is
+        not an object. Events without an integer sequence number are
+        dropped, so listing jobs cannot raise KeyError on seq."""
         try:
-            rows = json.loads(self.path.read_text(encoding="utf-8")).get("jobs") or []
+            root = json.loads(self.path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             return None
-        return [r for r in rows if isinstance(r, dict)]
+        if not isinstance(root, dict):
+            return []
+        rows = root.get("jobs")
+        if not isinstance(rows, list):
+            return []
+        clean = []
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            events = row.get("events")
+            row["events"] = [e for e in events if _event_kept(e)] if isinstance(events, list) else []
+            clean.append(row)
+        return clean
 
     def _job_from_row(self, row: dict, now: float) -> Job:
         job = Job(row.get("cmd", "?"), row.get("subject"), row.get("args") or {},
@@ -207,6 +306,23 @@ class Registry:
                 self.jobs[jid] = self._job_from_row(row, now)
             else:
                 job._absorb(row, now)
+        self._retain()
+
+    def _retain(self) -> list[Job]:
+        """Drop finished jobs past KEEP and cap a finished job's events at
+        200, the same bound the file uses. Caller holds the registry lock.
+        A job that is still queued or running stays, events and all."""
+        jobs = sorted(self.jobs.values(), key=lambda j: j.created)
+        done = [j for j in jobs if j.status not in ACTIVE]
+        for j in done[:-KEEP]:
+            self.jobs.pop(j.id, None)
+            self._owned.discard(j.id)
+        for j in done[-KEEP:]:
+            with j._lock:
+                if len(j.events) > 200:
+                    j.events = j.events[-200:]
+        kept = {j.id for j in done[-KEEP:]}
+        return [j for j in jobs if j.status in ACTIVE or j.id in kept]
 
     def _load(self) -> None:
         rows = self._read_rows()
@@ -231,34 +347,54 @@ class Registry:
             self._merge(rows)
             self._stamp = stamp
 
+    @contextlib.contextmanager
+    def _file_lock(self) -> Iterator[None]:
+        """The cross-process lock beside the jobs file. Not reentrant: do not
+        call save or start while already inside it."""
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        fh = open(self.path.with_name(self.path.name + ".lock"), "a+b")
+        try:
+            _acquire_lock(fh)
+            try:
+                yield
+            finally:
+                _release_lock(fh)
+        finally:
+            fh.close()
+
+    def _reload_for_write(self) -> None:
+        """Fold the file into memory before a write. Caller holds both locks,
+        so the merge and the write that follows are one publication."""
+        rows = self._read_rows()
+        if rows is None:
+            return
+        self._merge(rows)
+        self._stamp = self._file_stamp()
+
+    def _publish(self) -> None:
+        """Write memory to the file. Caller holds both locks."""
+        keep = self._retain()
+        rows = []
+        for j in keep:
+            v = j.view(0)
+            v["events"] = v["events"][-200:]
+            rows.append(v)
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        # The temp name carries the pid: two processes must not write through
+        # the same temp file. The file lock keeps their replaces apart too.
+        tmp = self.path.with_name(f"{self.path.name}.{os.getpid()}.tmp")
+        tmp.write_text(json.dumps({"schema": "dd.studio.jobs/1", "jobs": rows}, indent=1) + "\n", encoding="utf-8")
+        tmp.replace(self.path)
+        self._stamp = self._file_stamp()
+
     def save(self) -> None:
-        # Absorb before writing, so a save never clobbers the shared record
-        # with a stale copy — above all a cancel request for a job we own.
-        stamp = self._file_stamp()
-        if stamp is not None and stamp != self._stamp:
-            rows = self._read_rows()
-            if rows is not None:
-                with self._lock:
-                    self._merge(rows)
-        # The whole write runs under the lock: two jobs finishing at once used to
-        # write the same jobs.tmp, and the second replace found the file already
-        # moved (FileNotFoundError in CI). The file stays small, so this is cheap.
-        with self._lock:
-            jobs = sorted(self.jobs.values(), key=lambda j: j.created)
-            done = [j for j in jobs if j.status not in ACTIVE][-KEEP:]
-            keep = [j for j in jobs if j.status in ACTIVE or j in done]
-            rows = []
-            for j in keep:
-                v = j.view(0)
-                v["events"] = v["events"][-200:]
-                rows.append(v)
-            self.path.parent.mkdir(parents=True, exist_ok=True)
-            # The temp name carries the pid: two processes saving at once must
-            # not write through the same temp file either.
-            tmp = self.path.with_name(f"{self.path.name}.{os.getpid()}.tmp")
-            tmp.write_text(json.dumps({"schema": "dd.studio.jobs/1", "jobs": rows}, indent=1) + "\n", encoding="utf-8")
-            tmp.replace(self.path)
-            self._stamp = self._file_stamp()
+        # Re-read under the file lock before writing, so a save never
+        # replaces the shared record with a stale copy — another process's
+        # jobs included, and a cancel request for a job we own above all.
+        with self._file_lock():
+            with self._lock:
+                self._reload_for_write()
+                self._publish()
 
     # ---- cancel relay -----------------------------------------------------
 
@@ -344,11 +480,17 @@ class Registry:
             self.save()
 
     def start(self, job: Job, body: Callable[[Job], dict]) -> Job:
-        with self._lock:
-            self.jobs[job.id] = job
-            self._owned.add(job.id)
-        job.heartbeat = time.time()
-        self.save()
+        with self._file_lock():
+            with self._lock:
+                self._reload_for_write()
+                if job.gpu:
+                    for other in self.jobs.values():
+                        if other.gpu and other.status in ACTIVE:
+                            raise GpuBusy(other)
+                self.jobs[job.id] = job
+                self._owned.add(job.id)
+                job.heartbeat = time.time()
+                self._publish()
         self._ensure_flusher()
 
         def run() -> None:

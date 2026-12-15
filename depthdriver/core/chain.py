@@ -372,8 +372,11 @@ def apply_edits(game: Game, type_id: str, edits: object) -> tuple[list[dict], li
       `stage` and `label`;
     - `params` replaces a step's own settings (plain values);
     - `link` makes a step take its settings from the step named by `with`, so a change
-      to that step's settings applies to both (S8); `unlink` gives a step its own
-      settings back (it keeps the settings it had through the link).
+      to that step's settings applies to both (S8). Links stay flat: a step that
+      already takes its settings from another is not a link target, and a step
+      that is already a source is not linked on or removed until those steps
+      unlink. `unlink` gives a step its own settings back (it keeps the settings
+      it had through the link).
 
     An edit may name a type step, a pack step, or a step an earlier edit in the same
     list inserted. Returns (entries, problems), problems in plain words; each entry is
@@ -400,6 +403,9 @@ def apply_edits(game: Game, type_id: str, edits: object) -> tuple[list[dict], li
         op, sid = edit.get("op"), edit.get("step")
         if op not in ("bypass", "remove", "move", "insert", "params", "link", "unlink"):
             problems.append(f"{where}: {op!r} is not a change I know (bypass, remove, move, insert, params, link, unlink)")
+            continue
+        if not isinstance(sid, str):
+            problems.append(f"{where}: {sid!r} is not a step name I can use (lowercase letters, numbers, - and _)")
             continue
         if op == "insert":
             kind = edit.get("kind")
@@ -456,8 +462,13 @@ def apply_edits(game: Game, type_id: str, edits: object) -> tuple[list[dict], li
             else:
                 w["bypassed"] = True
         elif op == "remove":
-            work.remove(w)
-            gone.add(sid)
+            holders = [other["inst"]["id"] for other in work if other["link"] == sid]
+            if holders:
+                for holder in holders:
+                    problems.append(f"{where}: {holder} takes its settings from {sid} — unlink it first")
+            else:
+                work.remove(w)
+                gone.add(sid)
         elif op == "move":
             to = edit.get("to")
             if to == "start":
@@ -492,17 +503,38 @@ def apply_edits(game: Game, type_id: str, edits: object) -> tuple[list[dict], li
                 elif o["link"]:
                     problems.append(f"{where}: {other} takes its own settings from {o['link']} — link {sid} to {o['link']} instead")
                 else:
-                    w["link"] = other
+                    holders = [other_w["inst"]["id"] for other_w in work if other_w["link"] == sid]
+                    if holders:
+                        for holder in holders:
+                            problems.append(f"{where}: {sid} is the source for {holder} — "
+                                            f"link {holder} to {other} instead, or unlink it first")
+                    else:
+                        w["link"] = other
         elif op == "unlink":
             if not w["link"]:
                 problems.append(f"{where}: {sid} does not take its settings from another step")
             else:
-                w["own"] = dict(find(w["link"])["own"])
-                w["link"] = None
+                source = find(w["link"])
+                if source is None:
+                    problems.append(f"{where}: {sid} takes its settings from {w['link']}, which is not on this chain")
+                    w["link"] = None
+                else:
+                    w["own"] = dict(source["own"])
+                    w["link"] = None
     out = []
     for w in work:
-        eff = dict(find(w["link"])["own"]) if w["link"] else dict(w["own"])
-        out.append(_entry(w["inst"], w["bypassed"], eff, w["link"], own=dict(w["own"])))
+        link = w["link"]
+        if link:
+            source = find(link)
+            if source is None:
+                problems.append(f"{w['inst']['id']} takes its settings from {link}, "
+                                f"which is not on this chain — using its own settings")
+                eff, link = dict(w["own"]), None
+            else:
+                eff = dict(source["own"])
+        else:
+            eff = dict(w["own"])
+        out.append(_entry(w["inst"], w["bypassed"], eff, link, own=dict(w["own"])))
     return out, problems
 
 

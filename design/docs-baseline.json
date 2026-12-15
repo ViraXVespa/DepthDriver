@@ -13,7 +13,7 @@
   },
   {
     "path": "design/README.md",
-    "bytes": 8645,
+    "bytes": 8876,
     "raises": [
       {
         "from": 8201,
@@ -26,6 +26,12 @@
         "to": 8645,
         "reason": "the design index names the output-target seam",
         "issue": "#1945"
+      },
+      {
+        "from": 8645,
+        "to": 8876,
+        "reason": "the design index gains the checklist-coverage row for the articulation and identity checks",
+        "issue": "#2113"
       }
     ]
   },
@@ -259,7 +265,15 @@
   },
   {
     "path": "docs/decisions.md",
-    "bytes": 13706
+    "bytes": 14092,
+    "raises": [
+      {
+        "from": 13706,
+        "to": 14092,
+        "reason": "the decisions log records that articulation and identity are named checks, decided against the subject's reference pictures, and that they stay off the one-image review",
+        "issue": "#2113"
+      }
+    ]
   },
   {
     "path": "docs/design/design-questions.md",
@@ -267,7 +281,7 @@
   },
   {
     "path": "docs/field-notes/practice/generated-files.md",
-    "bytes": 8893,
+    "bytes": 9526,
     "raises": [
       {
         "from": 8167,
@@ -277,7 +291,13 @@
       },
       {
         "from": 8470,
-        "to": 8893,
+        "to": 9103,
+        "reason": "the generated-files inventory gains the what-it-does index's carry row",
+        "issue": "#2103"
+      },
+      {
+        "from": 9103,
+        "to": 9526,
         "reason": "the generated-files note records that main carries the CLI command table",
         "issue": "#2101"
       }
