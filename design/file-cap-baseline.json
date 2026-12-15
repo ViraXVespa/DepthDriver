@@ -517,7 +517,15 @@
   },
   {
     "path": "depthdriver/smoke/arbitrate.py",
-    "bytes": 15980
+    "bytes": 21027,
+    "raises": [
+      {
+        "from": 15980,
+        "to": 21027,
+        "reason": "the arbitration settler's fixes: the centroid line, the colour waiver, the token-grain vocabulary, the blank line",
+        "issue": "#2136"
+      }
+    ]
   },
   {
     "path": "depthdriver/smoke/artifacts.py",
@@ -566,7 +574,7 @@
   },
   {
     "path": "depthdriver/smoke/review.py",
-    "bytes": 97897,
+    "bytes": 97953,
     "raises": [
       {
         "from": 87525,
@@ -585,6 +593,12 @@
         "to": 97897,
         "reason": "the review-words batch: the promptless action stand-in names the action and its inputs (review contract 7), and the runner derives setup roles from what the setup made",
         "issue": "#2051"
+      },
+      {
+        "from": 97897,
+        "to": 97953,
+        "reason": "arbitrate_review carries the case's colour expectation to the colour settlement",
+        "issue": "#2136"
       }
     ]
   },
