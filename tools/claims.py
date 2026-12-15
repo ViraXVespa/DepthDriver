@@ -416,8 +416,13 @@ class Gh:
         self._req("DELETE", f"/repos/{self.repo}/issues/{n}/assignees", {"assignees": logins})
 
     def claimed_issues(self) -> list[int]:
+        # state=all, not open: the sweep's backstop releases claims on
+        # closed issues (on_closed), so the read must be able to see them —
+        # an open-only read made that branch dead code and left `claimed`
+        # fossils standing on closed issues (issue #2147). Callers that
+        # want open claims only (claims_of) filter on state themselves.
         label = self._label
-        return [i["number"] for i in self._pages(f"/repos/{self.repo}/issues", {"labels": label, "state": "open"}) if "pull_request" not in i]
+        return [i["number"] for i in self._pages(f"/repos/{self.repo}/issues", {"labels": label, "state": "all"}) if "pull_request" not in i]
 
     def open_issues(self) -> list[int]:
         return [i["number"] for i in self._pages(f"/repos/{self.repo}/issues", {"state": "open"}) if "pull_request" not in i]
