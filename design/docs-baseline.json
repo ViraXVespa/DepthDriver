@@ -21,13 +21,25 @@
   },
   {
     "path": "design/code-map.md",
-    "bytes": 12411,
+    "bytes": 12508,
     "raises": [
       {
         "from": 12272,
         "to": 12289,
         "reason": "the roadmap re-render for the current board, the GAMERIGHT.md install block rewritten for both platforms, and the code-map row naming tools/venv_paths.py (issues #1741, #1838, #1851)",
         "issue": "#1851"
+      },
+      {
+        "from": 12397,
+        "to": 12494,
+        "reason": "dd nodes lands (issue #2024): the code-map's ComfyUI client row gains the depthdriver/nodes package group",
+        "issue": "#2024"
+      },
+      {
+        "from": 12494,
+        "to": 12508,
+        "reason": "merge with main: the MCP server row naming depthdriver/mcp/service.py (issue #2033) lands in the same file",
+        "issue": "#2033"
       }
     ]
   },
@@ -105,7 +117,15 @@
   },
   {
     "path": "docs/INDEX.md",
-    "bytes": 44717
+    "bytes": 44863,
+    "raises": [
+      {
+        "from": 44717,
+        "to": 44863,
+        "reason": "dd nodes lands (issue #2024): the regenerated what-it-does index gains the nodes command's row",
+        "issue": "#2024"
+      }
+    ]
   },
   {
     "path": "docs/ROADMAP-0.2.0.md",
