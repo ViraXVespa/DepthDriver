@@ -181,13 +181,19 @@
   },
   {
     "path": "depthdriver/data/__init__.py",
-    "bytes": 162514,
+    "bytes": 166706,
     "raises": [
       {
         "from": 161972,
         "to": 162514,
         "reason": "the prompts block marked legacy on the surfaces that present it, and the set_fields refusal note",
         "issue": "#2062"
+      },
+      {
+        "from": 162514,
+        "to": 166706,
+        "reason": "the scene panel-graph check (_scene_panel_problems) and its dialog_problems wiring land in the data module",
+        "issue": "#2120"
       }
     ]
   },
