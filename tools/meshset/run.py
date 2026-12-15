@@ -395,47 +395,68 @@ def _ask_loop(ask, picture: Path, prompt: str) -> dict:
     return record
 
 
-def live_readings(entry: dict, home: Path, *, models: list[str], reps: list[str],
+def live_readings(entry: dict, home: Path, *, model: str, reps: list[str],
                   readings: int, template: dict, comfy: str, output_dir: Path,
                   prompt: str, scratch_base: Path) -> list[dict]:
-    """Ask the models about one entry, live, `readings` times per
-    configuration, through production's sheet and prompt."""
+    """Ask one model about one entry, live, `readings` times per
+    representation, through production's sheet and prompt. The caller
+    iterates models outermost (model-major), so a model's readings
+    across every entry run contiguously and a serving ComfyUI loads
+    each model once per run instead of swapping per entry (#2029)."""
     out: list[dict] = []
+    ask = make_live_ask(model, template, comfy, output_dir)
     for rep in reps:
-        for model in models:
-            ask = make_live_ask(model, template, comfy, output_dir)
-            for n in range(1, readings + 1):
-                scratch = Path(tempfile.mkdtemp(dir=scratch_base))
-                case, entry_dict, ledger_file = _fabricate_entry(entry, home, scratch, prompt)
-                if rep == "old":
-                    review = review_mod.review_entry(
-                        case, entry_dict, ask=ask, sheet_dir=scratch / "sheet",
-                        ledger_file=ledger_file, model=model)
-                    if review is None:
-                        continue
-                else:
-                    from depthdriver.smoke import cases as cases_mod
+        for n in range(1, readings + 1):
+            scratch = Path(tempfile.mkdtemp(dir=scratch_base))
+            case, entry_dict, ledger_file = _fabricate_entry(entry, home, scratch, prompt)
+            if rep == "old":
+                review = review_mod.review_entry(
+                    case, entry_dict, ask=ask, sheet_dir=scratch / "sheet",
+                    ledger_file=ledger_file, model=model)
+                if review is None:
+                    continue
+            else:
+                from depthdriver.smoke import cases as cases_mod
 
-                    frames = turntable_panels(home / entry["mesh"], scratch / "frames")
-                    references = review_mod.reference_images(
-                        case, entry_dict, ledger_file=ledger_file)
-                    panels = [p for p, _c in frames] + [p for p, _d in references]
-                    caps = ([f"RESULT — {c}" for _p, c in frames]
-                            + [f"REFERENCE — {d.rstrip('.')}" for _p, d in references])
-                    picture = review_mod.build_sheet(panels, scratch / "sheet.png",
-                                                     captions=caps, cell=512)
-                    sprite_case = _copy_case(case)
-                    scenario = case.scenario or cases_mod.GENERIC_SCENARIO
-                    note = cases_mod._CLAY_VIEWS_NOTE
-                    head, _sep, tail = scenario.partition(note)
-                    head = head.split("The attached results are")[0]
-                    sprite_case.scenario = head + SPRITE_SEGMENT + tail
-                    prompt_sprite = review_mod.assemble_prompt(
-                        sprite_case, entry_dict, references, result_count=len(frames))
-                    review = _ask_loop(ask, picture, prompt_sprite)
-                out.append({"entry": entry["id"], "model": model, "rep": rep,
-                            "reading": n, "review": review})
+                frames = turntable_panels(home / entry["mesh"], scratch / "frames")
+                references = review_mod.reference_images(
+                    case, entry_dict, ledger_file=ledger_file)
+                panels = [p for p, _c in frames] + [p for p, _d in references]
+                caps = ([f"RESULT — {c}" for _p, c in frames]
+                        + [f"REFERENCE — {d.rstrip('.')}" for _p, d in references])
+                picture = review_mod.build_sheet(panels, scratch / "sheet.png",
+                                                 captions=caps, cell=512)
+                sprite_case = _copy_case(case)
+                scenario = case.scenario or cases_mod.GENERIC_SCENARIO
+                note = cases_mod._CLAY_VIEWS_NOTE
+                head, _sep, tail = scenario.partition(note)
+                head = head.split("The attached results are")[0]
+                sprite_case.scenario = head + SPRITE_SEGMENT + tail
+                prompt_sprite = review_mod.assemble_prompt(
+                    sprite_case, entry_dict, references, result_count=len(frames))
+                review = _ask_loop(ask, picture, prompt_sprite)
+            out.append({"entry": entry["id"], "model": model, "rep": rep,
+                        "reading": n, "review": review})
     return out
+
+
+def take_live_readings(entries: list[dict], home: Path, *, models: list[str],
+                       reps: list[str], readings: int, template: dict,
+                       comfy: str, output_dir: Path, prompts: dict,
+                       scratch_base: Path) -> list[dict]:
+    """Every live reading of a run, model-major: for each model, every
+    entry in turn, so a model's readings are contiguous and a serving
+    ComfyUI loads it once per run instead of swapping per entry
+    (#2029). Scoring regroups the rows by (model, rep), so the scores
+    do not depend on this order."""
+    rows: list[dict] = []
+    for model in models:
+        for entry in entries:
+            rows.extend(live_readings(
+                entry, home, model=model, reps=reps, readings=readings,
+                template=template, comfy=comfy, output_dir=output_dir,
+                prompt=prompts[entry["id"]], scratch_base=scratch_base))
+    return rows
 
 
 def _copy_case(case):
@@ -563,16 +584,18 @@ def main(argv: list[str] | None = None) -> int:
         template = json.loads(template_path.read_text(encoding="utf-8"))
         ledger_doc = ledger_mod.load(ledger_mod.ledger_path())
         scratch_base = Path(tempfile.mkdtemp(prefix="meshset-run-"))
+        models = [m.strip() for m in args.models.split(",") if m.strip()]
+        reps = [r.strip() for r in args.reps.split(",") if r.strip()]
+        prompts = {}
         for entry in entries:
             source_entry = (ledger_doc.get("cases") or {}).get(
                 (entry.get("source") or {}).get("case") or "")
-            prompt = ((source_entry or {}).get("request") or {}).get("prompt") or ""
-            rows.extend(live_readings(
-                entry, args.home,
-                models=[m.strip() for m in args.models.split(",") if m.strip()],
-                reps=[r.strip() for r in args.reps.split(",") if r.strip()],
-                readings=args.readings, template=template, comfy=args.comfy,
-                output_dir=args.comfy_output, prompt=prompt, scratch_base=scratch_base))
+            prompts[entry["id"]] = ((source_entry or {}).get("request") or {}).get("prompt") or ""
+        rows.extend(take_live_readings(
+            entries, args.home, models=models, reps=reps,
+            readings=args.readings, template=template, comfy=args.comfy,
+            output_dir=args.comfy_output, prompts=prompts,
+            scratch_base=scratch_base))
     else:
         print("one of --recorded or --live is required")
         return 2
