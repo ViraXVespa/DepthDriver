@@ -137,13 +137,19 @@
   },
   {
     "path": "docs/INDEX.md",
-    "bytes": 44863,
+    "bytes": 45276,
     "raises": [
       {
         "from": 44717,
         "to": 44863,
         "reason": "dd nodes lands (issue #2024): the regenerated what-it-does index gains the nodes command's row",
         "issue": "#2024"
+      },
+      {
+        "from": 44863,
+        "to": 45276,
+        "reason": "the what-it-does index regenerates with the subjects row carrying the stated registry schemas",
+        "issue": "#2064"
       }
     ]
   },
