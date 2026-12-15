@@ -47,9 +47,12 @@
 # baselined doc that grows fails, and a baselined doc that
 # shrinks fails as stale until the baseline is re-saved at
 # its smaller size. Entries move down freely; an upward
-# re-save (or a new entry) stands only with its record in
-# design/baseline-growth.json, under the baseline pawl
-# (tools/baseline_pawl.py, issue #1730).
+# re-save (or a new entry) stands only with its raise
+# record on the entry itself (the save's --allow-raise /
+# --raise-issue pair); the growth ledger
+# (design/baseline-growth.json) is assembled from those
+# raises at landing, under the baseline pawl
+# (tools/baseline_pawl.py, issues #1730/#2179).
 checks:
   contracts:
     classes: [drift]

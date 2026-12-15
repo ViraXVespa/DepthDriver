@@ -41,9 +41,9 @@ Python-floor scan (tools/floor_check.py: no syntax or stdlib call newer
 than pyproject.toml's declared floor, issue #1687), the front-door
 claims guard (tools/front_door_check.py: the public claims on the
 README and the feature tour against their registered proof statuses,
-issue #1207), the baseline pawl (tools/baseline_pawl.py: no
-size-baseline entry re-saves upward without its record in the
-growth ledger, issue #1730), and the
+issue #1207), the baseline pawl (tools/baseline_pawl.py: the
+growth ledger stands append-only, and any record a change
+adds to it is the landing assembly's own, issue #1730), and the
 wheel build + install smoke. Every step runs even when
 an earlier step fails: the run tallies every failure and reports them
 together at the end, exiting non-zero if any step failed (issue #997),
@@ -435,7 +435,7 @@ def guard_steps(files: list[str], tmp_path: Path, scoped: bool = False
                    "verb registrations agree across CLI, MCP and studio",
                    [VENV, "tools/verb_registration.py"], None))
     tagged.append(("baseline_pawl",
-                   "baseline pawl: no upward re-save without its record",
+                   "baseline pawl: the growth ledger stands append-only, its new records the raises' own",
                    [VENV, "tools/baseline_pawl.py"], None))
     tagged.append(("floor",
                    "Python floor: no syntax or stdlib call newer than the floor",

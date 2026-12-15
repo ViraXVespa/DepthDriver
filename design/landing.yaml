@@ -42,7 +42,7 @@
 checks:
   prove:
     run: gameright prove prove --root . --range origin/main...HEAD
-    fix: re-save grown baselines at size and record each in design/baseline-growth.json
+    fix: re-save grown baselines at size with --allow-raise "<reason>" --raise-issue #<issue>, so each raise record stands on its entry; design/baseline-growth.json is assembled at landing, never edited by hand
     timeout: 900
   changelog:
     run: gameright doc changelog check --root . --range origin/main...HEAD --base-ref origin/main
@@ -60,4 +60,4 @@ direct:
   roadmap: runs inside the scoped guards (tools/roadmap_check.py), scoped by its GUARD_INPUTS — named here so the coverage read accounts for CI's roadmap job
   contracts: a prove-family check — the declared prove umbrella selects it over the change set; CI carries it as its own input-gated job
   load-graph: a prove-family check — the declared prove umbrella selects it over the change set; CI carries it as its own input-gated job
-  file-cap: a prove-family check — the declared prove umbrella carries it (its growth records stand in design/baseline-growth.json); CI carries it as its own input-gated job
+  file-cap: a prove-family check — the declared prove umbrella carries it (its raises stand on the baseline's entries; the growth ledger, design/baseline-growth.json, is assembled from them at landing); CI carries it as its own input-gated job

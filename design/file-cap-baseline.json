@@ -824,13 +824,31 @@
   },
   {
     "path": "tools/affected_tests.py",
-    "bytes": 25758,
+    "bytes": 25823,
     "raises": [
       {
         "from": 25726,
         "to": 25758,
         "reason": "tools/coupling.py is the coupling pattern's one tool: a single stdlib file carried identically by every coupled repo",
         "issue": "#2112"
+      },
+      {
+        "from": 25758,
+        "to": 25823,
+        "reason": "the baseline pawl's landing shape (issue #2179): the pawl rewritten to derive the ledger's records from the entries' raises, its guard label and docstring reworded in check_pr.py, and the guard-inputs comment in affected_tests.py",
+        "issue": "#2179"
+      }
+    ]
+  },
+  {
+    "path": "tools/baseline_pawl.py",
+    "bytes": 12132,
+    "raises": [
+      {
+        "from": null,
+        "to": 12132,
+        "reason": "the baseline pawl's landing shape (issue #2179): the pawl rewritten to derive the ledger's records from the entries' raises, its guard label and docstring reworded in check_pr.py, and the guard-inputs comment in affected_tests.py",
+        "issue": "#2179"
       }
     ]
   },
@@ -848,7 +866,7 @@
   },
   {
     "path": "tools/check_pr.py",
-    "bytes": 33333,
+    "bytes": 33390,
     "raises": [
       {
         "from": 29729,
@@ -861,6 +879,12 @@
         "to": 33333,
         "reason": "check_pr's timing accounting lands: the timing log path and mode naming and the recorder wiring in main (the recorder itself lives in the new tools/check_pr_timing.py, under the cap)",
         "issue": "#2036"
+      },
+      {
+        "from": 33333,
+        "to": 33390,
+        "reason": "the baseline pawl's landing shape (issue #2179): the pawl rewritten to derive the ledger's records from the entries' raises, its guard label and docstring reworded in check_pr.py, and the guard-inputs comment in affected_tests.py",
+        "issue": "#2179"
       }
     ]
   },

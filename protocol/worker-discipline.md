@@ -57,6 +57,24 @@ it up as a side quest.
   — push its mechanical commit, re-read CI green on the new head,
   and only then merge. Nobody renumbers an entry by hand; a red
   changelog check is never cured by renaming the file.
+- **The growth ledger is assembled at landing, never appended**
+  (issue #2179; GameRight #760): a change that raises a size
+  baseline re-saves it through the check's own save with
+  `--allow-raise "<reason>" --raise-issue #<issue>`, so the raise
+  record stands on the baseline entry, and the branch never
+  touches `design/baseline-growth.json`. In the same landing
+  pass as the changelog step, on the branch's clean checkout,
+  run `gameright prove baselines --assemble-ledger origin/main`:
+  if it appends records, commit them as one mechanical commit
+  (`ledger: assemble …`), push, and re-read CI green on the new
+  head before merging; if it refuses — a move whose entry
+  carries no covering raise record — the landing stops there:
+  re-save the baseline with its allowance and re-run the gate.
+  After the merge, the landed tree is verified once:
+  `gameright prove baselines --ledger-base <the PR's merge
+  base>` reads PASS on main. Nobody appends to the ledger by
+  hand; the baseline pawl refuses a carried record that is not
+  the assembly's own.
 - Branch hygiene: `delete_branch_on_merge` is enabled on this repo,
   so merged PRs clean up automatically. Workers on unmerged or
   abandoned work delete their remote branch when the job ends without
@@ -72,7 +90,8 @@ locally on it:
 The gate (issue #1994) runs the deterministic, locally-knowable
 discipline checks through the repo's own entry points, exactly as
 CI invokes them: the GameRight changelog check and prove umbrella
-(file-cap and docs-size growth, with their baseline records),
+(file-cap and docs-size growth, with their raise records
+standing on the baseline entries),
 `tools/check_pr.py`'s scoped guards, and the claim's standing on
 the issue. Each check reports PASS / MISS with the failing tool's
 own remediation words; a check that cannot run here is reported
