@@ -335,7 +335,10 @@ class Gh:
 
     def issue(self, n: int) -> dict:
         d, _ = self._req("GET", f"/repos/{self.repo}/issues/{n}")
-        comments = self._pages(f"/repos/{self.repo}/issues/{n}/comments")
+        # The denomination comment is read only when the body carries no
+        # birth field (derive's precedence), so fetch comments only then.
+        comments = [] if PREDICTED_ROW.search(d.get("body") or "") else \
+            self._pages(f"/repos/{self.repo}/issues/{n}/comments")
         return {"number": n, "state": d["state"], "title": d.get("title", ""),
                 "labels": [l["name"] for l in d["labels"]],
                 "assignees": [a["login"] for a in d["assignees"]],
