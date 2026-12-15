@@ -1416,4 +1416,13 @@
     "reason": "the sim backend's smooth result names the front picture the same way the real handler's does",
     "issue": "#2049"
   }
+  ,
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/studio/picchecks.py",
+    "from": 89262,
+    "to": 89741,
+    "reason": "the edit handler returns the drawn picture's used entry, so an edit run records the prompt it sent",
+    "issue": "#2050"
+  }
 ]

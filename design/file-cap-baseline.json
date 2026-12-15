@@ -550,13 +550,19 @@
   },
   {
     "path": "depthdriver/studio/picchecks.py",
-    "bytes": 89262,
+    "bytes": 89741,
     "raises": [
       {
         "from": 88940,
         "to": 89262,
         "reason": "the smooth review-reference fix: the smooth handler names the run's front picture, the runner records it as the review's reference, and the sim backend names it the same way",
         "issue": "#2049"
+      },
+      {
+        "from": 89262,
+        "to": 89741,
+        "reason": "the edit handler returns the drawn picture's used entry, so an edit run records the prompt it sent",
+        "issue": "#2050"
       }
     ]
   },
