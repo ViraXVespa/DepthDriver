@@ -550,6 +550,45 @@ class McpCase(GameCase):
         self.assertEqual([(r["family"], r["slot"]) for r in packet["refs"]],
                          [("identity", "front")])
 
+    def test_prompt_packet_names_identity_denominates_parts_and_states_premises(self):
+        """Issue #2063: a fresh subject's packet names whose prompt it is,
+        denominates its portable parts against the local route's cargo, and
+        states the identity premise its prompt asserts but the pool does
+        not meet."""
+        packet = self.call("prompt", {"type": "slime", "id": "green-slime",
+                                      "step": "look", "kind": "still", "seed": 3})
+        self.assertEqual(packet["parts"],
+                         {"portable": ["prompt", "negative", "identity"],
+                          "local_route": ["workflow", "uploads", "api"]})
+        identity = packet["identity"]
+        self.assertEqual(identity["name"], "Green Slime")
+        self.assertEqual(identity["description"], "")
+        self.assertEqual(identity["source"], "lore.description")
+        self.assertIn("identity: not carried by this packet", identity["note"])
+        self.assertIn("lore.description", identity["note"])
+        self.assertEqual(len(packet["premises"]), 1)
+        self.assertIn("no reference pictures ride with this packet",
+                      packet["premises"][0])
+
+    def test_prompt_packet_carries_identity_the_record_holds(self):
+        """Issue #2063: with the description written and an identity ref
+        standing, the packet carries both and states no unmet premise."""
+        self.call("set", {"type": "slime", "id": "green-slime",
+                          "path": "lore.description",
+                          "value": "A wobbling green slime, older than the dungeon."},
+                  write=True)
+        self.call("refs_add", {"type": "slime", "id": "green-slime",
+                               "file": str(self.pic), "family": "identity",
+                               "slot": "front"}, write=True)
+        packet = self.call("prompt", {"type": "slime", "id": "green-slime",
+                                      "step": "look", "kind": "still", "seed": 3})
+        identity = packet["identity"]
+        self.assertEqual(identity["description"],
+                         "A wobbling green slime, older than the dungeon.")
+        self.assertEqual(identity["refs"], [packet["refs"][0]["name"]])
+        self.assertNotIn("note", identity)
+        self.assertNotIn("premises", packet)
+
     def test_prompt_tool_refusals_are_plain(self):
         got = self.call("prompt", {"type": "coin", "id": "nobody", "step": "art",
                                    "kind": "still"})
