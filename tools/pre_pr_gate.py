@@ -21,12 +21,12 @@ GameRight install judging (#586).
 The GameRight-grammar checks (prove, changelog, code-map) are
 consumed through `gameright status landing-check` over the
 tree's own declaration, design/landing.yaml (issues #2013,
-#2055). The rest of the set — the claim, demo freshness, the
-scoped guards — a static declaration cannot name (each is
-computed from the branch, the interpreter, or the change's own
-files), so the gate runs those as direct steps; the declaration
-names them as such in its direct: section, where the coverage
-read landing-check prints accounts for them.
+#2055). The rest of the set — the claim, the commit-message scan, demo
+freshness, the scoped guards — a static declaration cannot name
+(each is computed from the branch, the interpreter, or the
+change's own files), so the gate runs those as direct steps; the
+declaration names them as such in its direct: section, where the
+coverage read landing-check prints accounts for them.
 """
 from __future__ import annotations
 
@@ -46,6 +46,7 @@ sys.path.insert(0, str(REPO / "tools"))
 
 import affected_tests  # noqa: E402
 import check_pr  # noqa: E402
+import message_scan  # noqa: E402
 import roadmap_check  # noqa: E402
 
 PASS, MISS, NOT_RUN = "PASS", "MISS", "NOT RUN"
@@ -268,6 +269,38 @@ def check_claim(issue: int | None) -> Result:
                   f"comment /claim on #{issue} first (AGENTS.md §1)")
 
 
+def check_messages(base_ref: str) -> Result:
+    """The branch's own commit messages, scanned for the strings
+    that must not travel in them (tools/message_scan.py — the
+    CI-skip directive class and the house-private names, issue
+    #2133). A hit names the commit and the class, never the string —
+    the subject stands with its refused spans redacted to their
+    class names, since the scan's output is itself a surface the
+    string must not reach."""
+    started = time.monotonic()
+    try:
+        log = git("log", "--format=%H%x1f%B%x1e", f"{base_ref}..HEAD")
+    except RuntimeError as exc:
+        return Result("commit messages", NOT_RUN, 0.0, [str(exc)])
+    bad: list[str] = []
+    for record in log.split("\x1e"):
+        sha, sep, body = record.strip("\n").partition("\x1f")
+        if not sep:
+            continue
+        hits = message_scan.scan_message(body)
+        if hits:
+            subject = body.strip().splitlines()[0] if body.strip() else ""
+            named = message_scan.redact(subject)
+            bad.append(f"{sha[:12]} {named} — carries " + "; ".join(hits))
+    secs = time.monotonic() - started
+    if bad:
+        return Result("commit messages", MISS, secs, bad,
+                      "rewrite the named commit message(s) without the "
+                      "refused string — describe it, never quote it "
+                      "(issue #2133)")
+    return Result("commit messages", PASS, secs)
+
+
 def report(r: Result) -> None:
     print(f"{r.verdict:<7} {r.name} — {r.seconds:.1f}s", flush=True)
     for ln in r.detail:
@@ -309,6 +342,9 @@ def main(argv: list[str] | None = None) -> int:
     # A direct step: the claim names this branch's own issue, which
     # no static declaration can know.
     collect(check_claim(issue))
+    # A direct step: the branch's own commit messages, which no
+    # static declaration can know either.
+    collect(check_messages(base_ref))
     with tempfile.TemporaryDirectory(prefix="dd-pre-pr-gate-") as tmp:
         tmp_path = Path(tmp)
         declared = check_declared(gr, version, base_ref, tmp_path)

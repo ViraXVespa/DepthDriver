@@ -1,0 +1,76 @@
+name: CLI command table
+
+# The command table inside docs/CLI.md is generated from the CLI parser
+# by tools/cli_doc.py. The prose around the table stays hand-written.
+# This workflow carries the table onto main whenever a parser input
+# changes, the same way .github/workflows/pages.yml carries the demo.
+#
+# The trigger paths are the cli_doc guard's inputs
+# (GUARD_INPUTS in tools/affected_tests.py) except the table itself.
+# A directory input is written here as a GitHub path glob. The commit
+# this workflow makes only touches docs/CLI.md, and the push goes
+# out under the workflow's own built-in token (pinned on the checkout
+# below), whose pushes start no workflow runs — so it does not
+# retrigger this workflow (its paths filter excludes the table) or CI.
+# Suppression is a property of who pushes, never of the commit
+# message: the message names no skip directive (issue #2164).
+#
+# tools/cli_doc.py --write also rewrites the command list in
+# depthdriver/cli/main.py's module docstring. That file is code, and
+# it is one of this workflow's trigger paths, so committing it from
+# this job would land a code change that CI never runs. When the
+# docstring changes, the job commits nothing and fails, and a person
+# reviews the docstring in a pull request.
+#
+# The guard in tools/check_pr.py still adjudicates a pull request: a
+# parser change whose table was not regenerated fails there, and the
+# failure names `python tools/cli_doc.py --write`. This workflow does
+# not replace that check. It carries the table when main itself moves.
+# The last step runs the check, so a table that was carried while the
+# hand-written prose still disagrees fails this job in the open.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "depthdriver/cli/**"
+      - "tools/cli_doc.py"
+      - ".github/workflows/cli-table.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: cli-table
+  cancel-in-progress: false
+
+jobs:
+  carry:
+    runs-on: ubuntu-latest
+    steps:
+      # The token is named on purpose: the commit below is pushed
+      # with this credential, and pushes under the workflow's own
+      # built-in token start no workflow runs (issue #2164).
+      - uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -r requirements.txt
+      - name: Regenerate the command table
+        run: python tools/cli_doc.py --write
+      - name: Commit the table if it changed
+        run: |
+          if ! git diff --quiet -- depthdriver/cli/main.py; then
+            echo "cli_doc: depthdriver/cli/main.py's docstring changed. That file is code, so this job commits nothing. Review the docstring in a pull request."
+            exit 1
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -- docs/CLI.md
+          git diff --cached --quiet || git commit -m "CLI command table rebuild"
+          git push
+      - name: The table and the prose still agree
+        run: python tools/cli_doc.py

@@ -54,6 +54,7 @@ checks:
     timeout: 900
 direct:
   claim: names the branch's own issue, which a static declaration cannot know — the gate runs it as a direct step
+  commit messages: the gate scans the branch's own commit messages for the CI-skip directive class and the house-private strings (tools/message_scan.py, issue #2133) — computed from the branch's commits against the base, so no static command can declare it
   demo freshness: a probe on the gate's own interpreter (release_check.stale_demo), not a declared entry point a static argv can name
   scoped guards: tools/check_pr.py's guards, computed from the change's own files under GUARD_INPUTS scope, with chain semantics a declaration has no form for
   roadmap: runs inside the scoped guards (tools/roadmap_check.py), scoped by its GUARD_INPUTS — named here so the coverage read accounts for CI's roadmap job

@@ -389,5 +389,9 @@ class Describe(unittest.TestCase):
         self.assertEqual(got["description"], "A fox.")
         with self.assertRaises(ValueError):
             R.read_reference_reply('{"description": ""}')
-        answers = iter(["", '{"description": "A cat.", "mannequin": [], "traits": ["stripes"]}'])
+        answers = iter(["", '{"description": "A cat.", "body": [], "traits": ["stripes"]}'])
         self.assertEqual(R.describe(lambda _p, _t: next(answers), Path("x.png"))["traits"], ["stripes"])
+        # The parser settles the charged name only (issue #2134): a reply
+        # keyed with the uncharged "mannequin" name settles no body notes.
+        got = R.read_reference_reply('{"description": "A doll.", "mannequin": ["four legs"], "traits": []}')
+        self.assertEqual(got["body"], [])

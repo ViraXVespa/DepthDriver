@@ -14112,6 +14112,88 @@ Explanation:
         self.assertEqual(outcomes["blank picture"], arbitrate_mod.REFUTED)
         self.assertEqual(outcomes["colour"], arbitrate_mod.CORROBORATED)
 
+    def test_arbitration_guide_claim_corroborated_by_the_centroid_line(self):
+        # Issue #2136: the judge draws its guide verdict at three
+        # lines, the centroid shift among them. A pose-shifted
+        # drawing (the overlap readings of the ledger's entries
+        # 33/34, with a 0.09 shift over the 0.05 line) settles
+        # corroborated, not "keeping its guide".
+        case = self.cases["workflow:guide-redraw"]
+        entry = {"measurements": {"guide_iou": 0.9346, "guide_box_iou": 0.9883,
+                                  "guide_centroid_shift": 0.09}}
+        block = review_mod.arbitrate_review(case, entry, self._failed_review(
+            "The pose has shifted — the figure does not keep its guide."))
+        self.assertEqual(block["state"], "corroborated")
+        self.assertEqual(block["claims"][0]["outcome"], arbitrate_mod.CORROBORATED)
+        self.assertIn("pose has shifted", block["claims"][0]["reason"])
+
+    def test_arbitration_guide_claim_without_a_centroid_reading_settles_nothing(self):
+        # The pose line unread, a guide claim cannot be refuted on
+        # the overlap lines alone (issue #2136).
+        case = self.cases["workflow:guide-redraw"]
+        entry = {"measurements": {"guide_iou": 0.9346, "guide_box_iou": 0.9883}}
+        block = review_mod.arbitrate_review(case, entry, self._failed_review(
+            "The proportions are distorted."))
+        self.assertEqual(block["claims"][0]["outcome"], arbitrate_mod.INDETERMINATE)
+
+    def test_arbitration_colour_claim_on_a_waived_case_settles_nothing(self):
+        # Issue #2137: action:animate waives the colour floor, so
+        # its judge draws no grayscale line — a colour claim at the
+        # clay figures' saturation settles nothing, never
+        # corroborated at a floor the case never drew.
+        case = self.cases["action:animate"]
+        self.assertFalse(case.color)
+        entry = {"measurements": {"brightness_std": 41.0, "elsewhere_share": 0.42,
+                                  "saturation": 0.01}}
+        block = review_mod.arbitrate_review(case, entry, self._failed_review(
+            "The frames are grayscale, with no colour at all."))
+        self.assertEqual(block["claims"][0]["class"], "colour")
+        self.assertEqual(block["claims"][0]["outcome"], arbitrate_mod.INDETERMINATE)
+        self.assertIn("waives the colour floor", block["claims"][0]["reason"])
+        # The same claim on a case that expects colour corroborates.
+        case = self.cases["workflow:qwen-int8"]
+        block = review_mod.arbitrate_review(case, entry, self._failed_review(
+            "The picture is grayscale."))
+        self.assertEqual(block["claims"][0]["outcome"], arbitrate_mod.CORROBORATED)
+
+    def test_arbitration_vocabulary_names_properties_at_token_grain(self):
+        # Issue #2138: the J4 read's three sentences — a defect's
+        # name inside a longer word raises no claim.
+        self.assertEqual(arbitrate_mod.classify(
+            "The wrap is seamless and the pattern repeats cleanly.", "tile"), [])
+        self.assertEqual(arbitrate_mod.classify(
+            "The purpose of the redraw was lost entirely.", "guide"), [])
+        self.assertEqual(arbitrate_mod.classify(
+            "A blanket of snow covers the ground in the scene.", "picture"), [])
+        # And a property named outright still raises its claim,
+        # inflections included.
+        self.assertEqual([c["class"] for c in arbitrate_mod.classify(
+            "The proportions are distorted.", "guide")], ["guide fidelity"])
+        self.assertEqual([c["class"] for c in arbitrate_mod.classify(
+            "There are visible seams where the tiles join.", "tile")], ["seam"])
+        self.assertEqual([c["class"] for c in arbitrate_mod.classify(
+            "The picture is blank.", "picture")], ["blank picture"])
+
+    def test_arbitration_blank_claim_settles_at_the_blank_line(self):
+        # Issue #2139: varied brightness over one flat colour is
+        # not blank — the blank claim is refuted at its own line,
+        # and the reason names the flat line as the different
+        # defect it is, instead of backing the claim with it.
+        case = self.cases["workflow:qwen-int8"]
+        entry = {"measurements": {"brightness_std": 41.0, "elsewhere_share": 0.005,
+                                  "saturation": 0.31}}
+        block = review_mod.arbitrate_review(case, entry, self._failed_review(
+            "The picture is blank."))
+        claim = block["claims"][0]
+        self.assertEqual(claim["outcome"], arbitrate_mod.REFUTED)
+        self.assertIn("flat line", claim["reason"])
+        # A picture under the blank line still corroborates.
+        entry = {"measurements": {"brightness_std": 1.0, "elsewhere_share": 0.42,
+                                  "saturation": 0.31}}
+        block = review_mod.arbitrate_review(case, entry, self._failed_review(
+            "The picture is blank."))
+        self.assertEqual(block["claims"][0]["outcome"], arbitrate_mod.CORROBORATED)
+
     def test_arbitration_names_a_claim_free_no_as_unarbitrated(self):
         case = self.cases["workflow:qwen-int8"]
         entry = {"measurements": {"brightness_std": 61.0, "elsewhere_share": 0.42,

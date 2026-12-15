@@ -78,10 +78,12 @@ class IndexCarry(unittest.TestCase):
         check = next(step for step in steps if step.get("name") == "The page still matches its sources")
         self.assertEqual(write["run"], "python tools/index_doc.py --write")
         self.assertIn("git add -- docs/INDEX.md", commit["run"])
-        self.assertIn("What-it-does index rebuild [skip ci]", commit["run"])
+        self.assertIn('git commit -m "What-it-does index rebuild"', commit["run"])
+        checkout = next(step for step in steps if step.get("uses", "").startswith("actions/checkout@"))
+        self.assertEqual(checkout["with"]["token"], "${{ secrets.GITHUB_TOKEN }}")
         # A write that changed anything besides the page commits
         # nothing and fails: that file would be an unreviewed
-        # generator output landing under [skip ci].
+        # generator output landing from a machine job.
         self.assertIn("exit 1", commit["run"])
         self.assertNotIn("git add .", commit["run"])
         self.assertNotIn("git add -A", commit["run"])

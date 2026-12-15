@@ -271,7 +271,7 @@
   },
   {
     "path": "depthdriver/drivers/review.py",
-    "bytes": 30775
+    "bytes": 30753
   },
   {
     "path": "depthdriver/drivers/run.py",
@@ -517,7 +517,15 @@
   },
   {
     "path": "depthdriver/smoke/arbitrate.py",
-    "bytes": 15980
+    "bytes": 21027,
+    "raises": [
+      {
+        "from": 15980,
+        "to": 21027,
+        "reason": "the arbitration settler's fixes: the centroid line, the colour waiver, the token-grain vocabulary, the blank line",
+        "issue": "#2136"
+      }
+    ]
   },
   {
     "path": "depthdriver/smoke/artifacts.py",
@@ -566,7 +574,7 @@
   },
   {
     "path": "depthdriver/smoke/review.py",
-    "bytes": 97897,
+    "bytes": 97953,
     "raises": [
       {
         "from": 87525,
@@ -585,6 +593,12 @@
         "to": 97897,
         "reason": "the review-words batch: the promptless action stand-in names the action and its inputs (review contract 7), and the runner derives setup roles from what the setup made",
         "issue": "#2051"
+      },
+      {
+        "from": 97897,
+        "to": 97953,
+        "reason": "arbitrate_review carries the case's colour expectation to the colour settlement",
+        "issue": "#2136"
       }
     ]
   },
@@ -770,7 +784,15 @@
   },
   {
     "path": "tools/claims.py",
-    "bytes": 26914
+    "bytes": 27280,
+    "raises": [
+      {
+        "from": 26914,
+        "to": 27280,
+        "reason": "the claimed-issue read asks for every state so the sweep's closed-issue backstop can see its issues, with the comment saying why (issue #2147)",
+        "issue": "#2147"
+      }
+    ]
   },
   {
     "path": "tools/coupling.py",
@@ -840,7 +862,7 @@
   },
   {
     "path": "tools/pre_pr_gate.py",
-    "bytes": 15021,
+    "bytes": 16673,
     "raises": [
       {
         "from": 14734,
@@ -853,6 +875,12 @@
         "to": 15021,
         "reason": "tools/coupling.py is the coupling pattern's one tool: a single stdlib file carried identically by every coupled repo",
         "issue": "#2112"
+      },
+      {
+        "from": 15021,
+        "to": 16673,
+        "reason": "tools/pre_pr_gate.py",
+        "issue": "#2162"
       }
     ]
   },

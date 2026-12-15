@@ -7,6 +7,7 @@ import contextlib
 import importlib.util
 import io
 import re
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -264,6 +265,60 @@ class ScopeAndExclusions(unittest.TestCase):
     def test_the_app_bundle_exclusion_uses_check_prs_step_name(self):
         self.assertEqual(pg.APP_BUNDLE_STEP, "studio app bundle is current")
         self.assertIn(pg.APP_BUNDLE_STEP, [name for name, _why in pg.EXCLUDED])
+
+
+class CheckMessages(unittest.TestCase):
+    """The commit-message step (issue #2133): a branch whose commit
+    message carries a refused string is a MISS naming the commit and
+    the class — and the gate's own output never prints the string.
+    The refused form here is assembled from fragments, like every
+    fixture of this class."""
+
+    ARMED = "[" + "s" + "kip " + "c" + "i" + "]"
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory(prefix="dd-gate-messages-")
+        self.repo = Path(self._tmp.name)
+        self._run("init", "-q")
+        self._run("config", "user.email", "gate@example.invalid")
+        self._run("config", "user.name", "Gate Test")
+        self._run("config", "commit.gpgsign", "false")
+        (self.repo / "f.txt").write_text("x\n", encoding="utf-8")
+        self._run("add", ".")
+        self._run("commit", "-q", "-m", "the base commit")
+        self._saved_repo = pg.REPO
+        pg.REPO = self.repo
+
+    def tearDown(self):
+        pg.REPO = self._saved_repo
+        self._tmp.cleanup()
+
+    def _run(self, *args: str) -> str:
+        proc = subprocess.run(["git", "-C", str(self.repo), *args],
+                              capture_output=True, text=True)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        return proc.stdout
+
+    def _commit(self, message: str) -> str:
+        (self.repo / "f.txt").write_text(message + "\n", encoding="utf-8")
+        self._run("add", ".")
+        self._run("commit", "-q", "-m", message)
+        return self._run("rev-parse", "HEAD").strip()
+
+    def test_a_clean_branch_passes(self):
+        self._commit("an ordinary change")
+        r = pg.check_messages("HEAD~1")
+        self.assertEqual(r.verdict, pg.PASS)
+
+    def test_a_refused_string_is_a_miss_naming_the_commit(self):
+        sha = self._commit(f"carry the regenerated file {self.ARMED}")
+        r = pg.check_messages("HEAD~1")
+        self.assertEqual(r.verdict, pg.MISS)
+        joined = "\n".join(r.detail)
+        self.assertIn(sha[:12], joined)
+        self.assertIn("CI-skip directive, bracketed form", joined)
+        self.assertNotIn(self.ARMED, joined)
+        self.assertTrue(r.fix)
 
 
 if __name__ == "__main__":

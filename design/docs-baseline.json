@@ -41,7 +41,7 @@
   },
   {
     "path": "design/code-map.md",
-    "bytes": 12701,
+    "bytes": 12720,
     "raises": [
       {
         "from": 12272,
@@ -84,6 +84,12 @@
         "to": 12701,
         "reason": "the Repo tooling row gains tools/coupling.py, the coupling pattern's tool",
         "issue": "#2112"
+      },
+      {
+        "from": 12701,
+        "to": 12720,
+        "reason": "design/code-map.md",
+        "issue": "#2162"
       }
     ]
   },
@@ -281,7 +287,7 @@
   },
   {
     "path": "docs/field-notes/practice/generated-files.md",
-    "bytes": 9103,
+    "bytes": 9987,
     "raises": [
       {
         "from": 8167,
@@ -294,6 +300,18 @@
         "to": 9103,
         "reason": "the generated-files inventory gains the what-it-does index's carry row",
         "issue": "#2103"
+      },
+      {
+        "from": 9103,
+        "to": 9526,
+        "reason": "the generated-files note records that main carries the CLI command table",
+        "issue": "#2101"
+      },
+      {
+        "from": 9526,
+        "to": 10024,
+        "reason": "the generated-files note's build-list row records that main carries the fixture build list",
+        "issue": "#2106"
       }
     ]
   }

@@ -1718,4 +1718,66 @@
     "reason": "the decisions log records that articulation and identity are named checks, decided against the subject's reference pictures, and that they stay off the one-image review",
     "issue": "#2113"
   }
+  ,
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "docs/field-notes/practice/generated-files.md",
+    "from": 9103,
+    "to": 9526,
+    "reason": "the generated-files note records that main carries the CLI command table",
+    "issue": "#2101"
+  }
+  ,
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "tools/claims.py",
+    "from": 26914,
+    "to": 27280,
+    "reason": "the claimed-issue read asks for every state so the sweep's closed-issue backstop can see its issues, with the comment saying why (issue #2147)",
+    "issue": "#2147"
+  }
+  ,
+    {
+    "baseline": "design/docs-baseline.json",
+    "path": "docs/field-notes/practice/generated-files.md",
+    "from": 9526,
+    "to": 10024,
+    "reason": "the generated-files note's build-list row records that main carries the fixture build list",
+    "issue": "#2106"
+  }
+  ,
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/smoke/arbitrate.py",
+    "from": 15980,
+    "to": 21027,
+    "reason": "the arbitration settler's fixes: the centroid line, the colour waiver, the token-grain vocabulary, the blank line",
+    "issue": "#2136"
+  }
+  ,
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/smoke/review.py",
+    "from": 97897,
+    "to": 97953,
+    "reason": "arbitrate_review carries the case's colour expectation to the colour settlement",
+    "issue": "#2136"
+  }
+  ,
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "tools/pre_pr_gate.py",
+    "from": 15021,
+    "to": 16673,
+    "reason": "the gate gains the commit-message scan as a direct step: the branch's own commit messages are read and scanned for the skip-directive class and the house-private names (issue #2162, guard part 1 of #2133)",
+    "issue": "#2162"
+  }  ,
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "design/code-map.md",
+    "from": 12701,
+    "to": 12720,
+    "reason": "the repo-tooling row maps tools/message_scan.py, the commit-message scan's home (issue #2162)",
+    "issue": "#2162"
+  }
 ]
