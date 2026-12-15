@@ -720,11 +720,13 @@ def set_field(store: Store, type_id: str, subject_id: str, path: str,
     `sections.<step>.<field>` sets one field of a step's section (see
     `set_section_field`), and `pictures` sets the subject's picture
     registry — the whole list of its pictures (see `set_pictures`). The record's
-    `prompts` block (`prompts`, `prompts.detail`, `prompts.steps`) is
-    stored and shown by `dd data get`, and a stream may name it as a
-    home. It is not a facet, and a run does not read it — the words a
-    run sends are the style lock and the step recipe — so a path that
-    starts with `prompts` is refused in plain words and nothing is written.
+    `prompts` block (`prompts`, `prompts.detail`, `prompts.steps`) is a
+    legacy block (issue #2062): stored and shown by `dd data get`, and a
+    stream may name it as a home, but it is not a facet, no run reads
+    it and no write path maintains it — it is not where a subject's
+    words for a run live (those are the style lock, the step recipe and
+    the step's own prose fields) — so a path that starts with `prompts`
+    is refused in plain words and nothing is written.
     """
     if path and path.strip() == "chain.edits":
         return set_chain_edits(store, type_id, subject_id, value, by=by)
@@ -738,7 +740,8 @@ def set_field(store: Store, type_id: str, subject_id: str, path: str,
     if parts[0] == "prompts":
         raise ValueError(
             "prompts is not a facet. The record stores prompts.detail and prompts.steps, "
-            "and dd data get shows them, but a run does not read them. "
+            "and dd data get shows them, but the block is legacy: a run does not read them, "
+            "and no write path maintains them. "
             "The words a run sends are the style lock and the step recipe. "
             "Set a facet field, for example lore.description")
     if parts[0] == "sections":
@@ -887,7 +890,10 @@ def set_fields(store: Store, type_id: str, subject_id: str, items: object,
     record is restored to the doc as it stood before the batch —
     the batch leaves nothing behind. The answer names the applied
     paths in order, or the refused item with its reason and the
-    paths that were rolled back. (A restore cannot un-raise a soft
+    paths that were rolled back — and a refusal's answer carries a
+    note saying in so many words that nothing was applied, so the
+    empty applied list is never misread as partial success (issue
+    #2062). (A restore cannot un-raise a soft
     "might need a look" flag a mid-batch save raised on a linked
     subject; the record itself is exact.)
     """
@@ -907,7 +913,9 @@ def set_fields(store: Store, type_id: str, subject_id: str, items: object,
             return {"subject": {"type": type_id, "id": subject_id},
                     "applied": [],
                     "refused": {"path": item["path"], "reason": str(exc)},
-                    "rolled_back": applied}
+                    "rolled_back": applied,
+                    "note": "nothing was applied: the batch is all-or-nothing, "
+                            "so this refusal leaves the record exactly as it stood"}
         applied.append(item["path"])
     return {"subject": {"type": type_id, "id": subject_id},
             "applied": applied, "refused": None, "rolled_back": []}
