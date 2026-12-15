@@ -1,0 +1,49 @@
+# DepthDriver's coupled partners — the house coupling pattern
+# (protocol/coupling.md). A partner is a live checkout beside this
+# one, never an installed copy: this repo's hooks advance it on
+# every pull, its edits are made in its own tree and pushed to its
+# own repo, and the tooling this repo consumes from it runs from
+# that tree.
+#
+# Per-clone state (where the checkout lives on this machine, the
+# hooks path) is git config, set by `tools/coupling.py setup` —
+# never committed. This file declares only what is true everywhere:
+# who the partners are, where a fresh clone puts them by default,
+# and what this repo consumes from each.
+
+[[partner]]
+name = "gameright"
+url = "https://github.com/ViraXVespa/GameRight.git"
+# Default sibling directory (beside this checkout). A clone whose
+# partner lives elsewhere records the path in git config
+# (coupling.gameright.path) via tools/coupling.py setup.
+dir = "GameRight"
+branch = "main"
+# What this repo consumes from the partner: the six generic
+# toolsets (DepthDriver is a non-Godot project — docs/GAMERIGHT.md),
+# installed editable into the prescribed venv by
+# tools/coupling.py setup, so the venv is a view on this tree and
+# advancing the tree advances the tooling. No version is named
+# anywhere: the tree is the version, and the gates name its HEAD.
+packages = [
+  "packages/gameright-core",
+  "packages/gameright-look",
+  "packages/gameright-prove",
+  "packages/gameright-doc",
+  "packages/gameright-media",
+  "packages/gameright-img",
+]
+venv = "~/.venvs/gameright"
+
+[[partner]]
+name = "whatdwellsbelow" # release-check: allow (coupling partner declaration: the partner's name is the mechanism's coordinate — its repo and sibling dir — an operational fact, not game content)
+url = "https://github.com/ViraXVespa/WhatDwellsBelow.git" # release-check: allow (coupling partner declaration: the partner's name is the mechanism's coordinate — its repo and sibling dir — an operational fact, not game content)
+# Default sibling directory (beside this checkout).
+dir = "WhatDwellsBelow" # release-check: allow (coupling partner declaration: the partner's name is the mechanism's coordinate — its repo and sibling dir — an operational fact, not game content)
+branch = "main"
+# Advancement only: DepthDriver consumes no game code, so no
+# packages and no venv are declared. This repo's face toward the
+# game is the reverse carrier — its hooks advance the game's
+# checkout on every pull, and the game is edited in its own tree.
+# (Companion entry, coordinated with the game's own coupling
+# declaration through the hub.)

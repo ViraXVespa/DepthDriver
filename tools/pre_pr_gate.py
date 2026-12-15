@@ -297,7 +297,9 @@ def main(argv: list[str] | None = None) -> int:
           "pre_pr_gate: test failures are signal, not discipline — no unit suite "
           "here, and a test-red PR is a normal working state.\n"
           f"pre_pr_gate: base {base_ref} · {len(files)} changed file(s) · "
-          + (f"GameRight {version} at {gr}" if gr else "no GameRight install found"))
+          + (f"GameRight {version} at {gr}" if gr else "no GameRight install found")
+          + ((f" · {stamp}" if (stamp := roadmap_check.coupling_stamp(gr))
+              else "") if gr else ""))
     results: list[Result] = []
 
     def collect(r: Result) -> None:

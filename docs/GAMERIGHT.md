@@ -1,51 +1,53 @@
 # GameRight tooling
 
 DepthDriver uses [GameRight](https://github.com/ViraXVespa/GameRight) as
-**installed tooling** for its roadmap, code map, design documentation,
+**coupled tooling** for its roadmap, code map, design documentation,
 and changelog (the adoption is issue #585). GameRight is never a DepthDriver runtime
 dependency: nothing in the shipped `dd` package imports it, it is not in
-`requirements.txt` or `pyproject.toml`, and the repo carries no copy of it.
+`requirements.txt` or `pyproject.toml`, and this repo carries no copy
+of it — the GameRight checkout beside this one is GameRight's own
+clone, and it is the tooling (issue #2112).
 
-## The install: latest-always
+## The coupling: GameRight as a live tree
 
-DepthDriver is a non-Godot project, so the install follows GameRight's
-non-Godot (generic) path: only the six generic toolsets, no Godot
-toolsets, no metapackage. The toolset list lives in
-[`tools/requirements-gameright.txt`](../tools/requirements-gameright.txt),
-all six dists named with **no version**:
+DepthDriver and GameRight are coupled under the house pattern
+([`protocol/coupling.md`](../protocol/coupling.md)): neither repo
+consumes an installed copy of the other. The GameRight checkout
+sits beside this one; this repo's hooks advance it to GameRight
+main on every pull, GameRight's hooks advance this repo the same
+way, and edits to GameRight are made in that checkout and pushed
+to the GameRight repo through its own doors.
+
+DepthDriver is a non-Godot project, so it consumes GameRight's six
+generic toolsets — no Godot toolsets, no metapackage:
 
 - `gameright-core` (arrives with any toolset; listed for completeness)
 - `gameright-look`, `gameright-prove`, `gameright-doc`,
   `gameright-media`, `gameright-img`
 
-Every install resolves the newest published release, so the tooling
-stays current on its own (issue #1222; the dated section below records
-the change). There is no pin to move and no matched-version edit to
-make: the six dists release together, so the latest of each is one
-release, and matched versions remain GameRight's supported
-configuration.
+The toolset list lives in [`coupling.toml`](../coupling.toml) as
+package paths inside the GameRight tree. The prescribed venv
+(`~/.venvs/gameright`, never the repo venv) holds **editable
+installs** of that tree, so the venv is a view on the checkout:
+pulling GameRight main is updating the tooling, with no install
+step and no version named anywhere — the tree is the version, and
+the gates name its version and HEAD on every run (the naming
+discipline of issue #1222, carried from installs to the tree; the
+dated sections below record how the route got here). An install
+whose version cannot be named still fails plainly instead of
+silently judging with old tooling.
 
-The six used to be pinned by direct wheel URL + sha256 because pip's
-simple index intermittently served a stale edge that did not know the
-pinned release existed; direct URLs bypassed the index for these
-packages. A latest-always install reads the index, so the stale edge
-is answered by naming instead: wherever the tooling is installed, the
-resolved version is reported — the workflows' report steps name it
-(all six dists in the roadmap guard's venv; the metapackage in the
-GameRight checks), and the roadmap gate names the version it judges
-with on every run — and an install whose version cannot be named
-fails plainly instead of silently judging with old tooling.
-
-Install into its **own** environment — never the repo venv. Create it,
-activate it, then install with the activated environment's own pip —
-the same commands on every platform:
+Set a clone up once:
 
 ```
-python -m venv ~/.venvs/gameright
-# activate:  POSIX shells:  source ~/.venvs/gameright/bin/activate
-#            PowerShell:    ~/.venvs/gameright/Scripts/Activate.ps1
-python -m pip install -r tools/requirements-gameright.txt
+python3 tools/coupling.py setup
 ```
+
+That points git at the committed hooks, clones GameRight beside
+this checkout if it is missing, records where it lives in this
+clone's git config, and builds the venv. `python3 tools/coupling.py
+status` reads the coupling's state; `advance` is the verb the
+hooks run.
 
 ## Where the roadmap lives in the tooling split
 
@@ -53,7 +55,8 @@ python -m pip install -r tools/requirements-gameright.txt
   `gameright doc roadmap` (add / set / render / check) over
   `design/roadmap.yaml`, the single source of truth (issue #587).
 - **The gate** is `tools/roadmap_check.py` (run by `tools/check_pr.py`):
-  it locates the installed tooling, names its version, and runs
+  it locates the coupled tooling, names its version and the coupled
+  tree's HEAD, and runs
   `gameright doc roadmap check`,
   which validates the source and fails when the renders (root
   `ROADMAP.md`, the README progress block, `roadmap-badge.json`) are

@@ -20,12 +20,24 @@
     "bytes": 11252
   },
   {
+    "path": "depthdriver/brand.py",
+    "bytes": 20869,
+    "raises": [
+      {
+        "from": null,
+        "to": 20869,
+        "reason": "brand assets coverage: depthdriver/brand.py lands (the declaration, the derivation, the prove check behind dd brand), and cli/main.py registers the brand command beside glyphs",
+        "issue": "#2084"
+      }
+    ]
+  },
+  {
     "path": "depthdriver/catalog/scenarios.py",
     "bytes": 29596
   },
   {
     "path": "depthdriver/cli/main.py",
-    "bytes": 58045,
+    "bytes": 58143,
     "raises": [
       {
         "from": 51536,
@@ -44,6 +56,12 @@
         "to": 58045,
         "reason": "dd nodes lands (issue #2024): cli/main.py registers the nodes command beside setup, and core/check.py composes the registry's problems into dd check",
         "issue": "#2024"
+      },
+      {
+        "from": 58045,
+        "to": 58143,
+        "reason": "brand assets coverage: depthdriver/brand.py lands (the declaration, the derivation, the prove check behind dd brand), and cli/main.py registers the brand command beside glyphs",
+        "issue": "#2084"
       }
     ]
   },
@@ -129,7 +147,15 @@
   },
   {
     "path": "depthdriver/core/store.py",
-    "bytes": 46812
+    "bytes": 47478,
+    "raises": [
+      {
+        "from": 46812,
+        "to": 47478,
+        "reason": "subject names fold to an id through NFKD so accented letters keep a readable slug",
+        "issue": "#1837"
+      }
+    ]
   },
   {
     "path": "depthdriver/data/__init__.py",
@@ -684,7 +710,15 @@
   },
   {
     "path": "tools/affected_tests.py",
-    "bytes": 25726
+    "bytes": 25758,
+    "raises": [
+      {
+        "from": 25726,
+        "to": 25758,
+        "reason": "tools/coupling.py is the coupling pattern's one tool: a single stdlib file carried identically by every coupled repo",
+        "issue": "#2112"
+      }
+    ]
   },
   {
     "path": "tools/build_pages_demo.py",
@@ -713,6 +747,18 @@
   {
     "path": "tools/claims.py",
     "bytes": 26914
+  },
+  {
+    "path": "tools/coupling.py",
+    "bytes": 14772,
+    "raises": [
+      {
+        "from": null,
+        "to": 14772,
+        "reason": "tools/coupling.py is the coupling pattern's one tool: a single stdlib file carried identically by every coupled repo",
+        "issue": "#2112"
+      }
+    ]
   },
   {
     "path": "tools/docs_check.py",
@@ -770,13 +816,19 @@
   },
   {
     "path": "tools/pre_pr_gate.py",
-    "bytes": 14907,
+    "bytes": 15021,
     "raises": [
       {
         "from": 14734,
         "to": 14907,
         "reason": "the gate collects the declared code-map check's verdict with the other declared checks, and its header names the #2055 reconciliation",
         "issue": "#2055"
+      },
+      {
+        "from": 14907,
+        "to": 15021,
+        "reason": "tools/coupling.py is the coupling pattern's one tool: a single stdlib file carried identically by every coupled repo",
+        "issue": "#2112"
       }
     ]
   },
@@ -790,13 +842,19 @@
   },
   {
     "path": "tools/roadmap_check.py",
-    "bytes": 17554,
+    "bytes": 19224,
     "raises": [
       {
         "from": 17451,
         "to": 17554,
         "reason": "check_pr's scratch moves under a named root and its wheel smoke resolves venv layouts per platform; roadmap_check and env_check gain the sys.path bootstrap and platform-named remedies (issues #1741, #1838, #1851)",
         "issue": "#1741"
+      },
+      {
+        "from": 17554,
+        "to": 19224,
+        "reason": "tools/coupling.py is the coupling pattern's one tool: a single stdlib file carried identically by every coupled repo",
+        "issue": "#2112"
       }
     ]
   },
