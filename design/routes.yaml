@@ -138,6 +138,10 @@ doors:
     file: design/nodes-and-ops.md
     read_when: "ComfyUI node packs vs pipeline ops: the two things called node, kept apart"
     systems: [ComfyUI client, Ops]
+  output-targets:
+    file: design/output-targets.md
+    read_when: "the output-target seam: one send writes every delivery target, and the Godot subject export is the first"
+    systems: [Core store & flow]
   scenarios:
     file: design/scenarios.md
     read_when: "scenario routing: from a plain-words ask to the combination of features that reaches it"

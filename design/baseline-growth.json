@@ -1582,5 +1582,13 @@
     "to": 46471,
     "reason": "brand assets coverage: the code map's Package shell row names brand.py, the design index gains the brand.md row, and the what-it-does index regenerates with the brand command's row",
     "issue": "#2084"
+  },
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "design/README.md",
+    "from": 8427,
+    "to": 8645,
+    "reason": "the design index names the output-target seam",
+    "issue": "#1945"
   }
 ]
