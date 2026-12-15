@@ -1736,4 +1736,13 @@
     "reason": "the claimed-issue read asks for every state so the sweep's closed-issue backstop can see its issues, with the comment saying why (issue #2147)",
     "issue": "#2147"
   }
+  ,
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "tools/pr_sweep.py",
+    "from": null,
+    "to": 13795,
+    "reason": "the PR sweeper is one stdlib module in the claims tool's shape: the sweep logic, the structural directive scan, and the GitHub client (issue #2163)",
+    "issue": "#2163"
+  }
 ]
