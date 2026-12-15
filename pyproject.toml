@@ -40,7 +40,7 @@ packages = [
   "depthdriver", "depthdriver.cli", "depthdriver.config", "depthdriver.core", "depthdriver.studio",
   "depthdriver.imaging", "depthdriver.clip", "depthdriver.mesh", "depthdriver.ops", "depthdriver.schemas", "depthdriver.workflows", "depthdriver.profiles",
   "depthdriver.comfy", "depthdriver.style", "depthdriver.drivers", "depthdriver.blender", "depthdriver.export", "depthdriver.export.godot",
-  "depthdriver.data", "depthdriver.mcp", "depthdriver.catalog", "depthdriver.smoke", "depthdriver.godot", "depthdriver.bench", "depthdriver.sizes", "depthdriver.golden", "depthdriver.setup",
+  "depthdriver.data", "depthdriver.mcp", "depthdriver.catalog", "depthdriver.smoke", "depthdriver.godot", "depthdriver.bench", "depthdriver.sizes", "depthdriver.golden", "depthdriver.setup", "depthdriver.nodes",
 ]
 
 [tool.setuptools.package-dir]
@@ -54,5 +54,6 @@ depthdriver = ["catalog/*.yaml", "templates/**/*", "templates/**/.gitignore", "t
 "depthdriver.mcp" = ["*.yaml"]
 "depthdriver.comfy" = ["*.json"]
 "depthdriver.godot" = ["testbed/*", "testbed/**/*"]
+"depthdriver.nodes" = ["*.yaml"]
 "depthdriver.workflows" = ["*.yaml", "*.json", "*/*.json"]
 "depthdriver.profiles" = ["*.toml"]

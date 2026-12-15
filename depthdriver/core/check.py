@@ -148,6 +148,12 @@ def run_check(game, how: str = "") -> dict:
         problem(p)
     for p in catalog_problems():
         problem(p)
+    # The shared node-pack registry against the catalog's declarations
+    # (what a machine has installed is `dd nodes status`'s business).
+    from depthdriver.nodes.registry import registry_problems
+
+    for p in registry_problems():
+        problem(p)
     from depthdriver.comfy.pairs import workflow_pair_problems
     from depthdriver.comfy.variants import workflow_variant_problems
 
