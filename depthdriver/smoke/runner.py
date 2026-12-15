@@ -385,6 +385,20 @@ def _workflow_inputs(case, fixture_paths: dict) -> list:
     return fed
 
 
+def _front_picture_input(spec: dict, result: dict, game_root: Path):
+    """The input a smooth run's own front picture makes (issue #2049):
+    the (role, file) pair the run records for it, or None. The smooth
+    action builds its body from the front picture it made, and the
+    review judges the body against the picture the build read — the
+    comparator the smooth prompt's scenario, clay note and inventory
+    charge all name — so the run records that picture as a reference.
+    A result that names no front picture records none, and its review
+    keeps the shape it had."""
+    if spec.get("action") == "smooth" and result.get("front"):
+        return ("The picture it built from", game_root / str(result["front"]))
+    return None
+
+
 def _action_inputs(studio: _Studio, fed: list) -> list:
     """The (role, file) pairs an action case's judged run works from:
     what its setup jobs made and fed forward — the tile pictures a Wang
@@ -1326,7 +1340,11 @@ def _run_action_case(case, studio: _Studio, fixture_paths: dict) -> tuple[dict, 
                  for arg, source in (spec.get("inputs") or {}).items()]
         if spec.get("reference"):
             given.append(("The reference picture it read", fixture_paths[spec["reference"]]))
-        return verdict, outs, given + _action_inputs(studio, fed)
+        inputs = given + _action_inputs(studio, fed)
+        front_input = _front_picture_input(spec, result, game.root)
+        if front_input is not None:
+            inputs.append(front_input)
+        return verdict, outs, inputs
     finally:
         for undo in reversed(restores):
             undo()

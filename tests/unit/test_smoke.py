@@ -4904,6 +4904,8 @@ class TerritoryCaseTests(unittest.TestCase):
     PRE_2045_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2045_ACTION_FINGERPRINTS"]
     PRE_2045_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_2045_WORKFLOW_FINGERPRINTS"]
     PRE_2045_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2045_TERRITORY_ACTION_FINGERPRINTS"]
+    PRE_2049_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2049_ACTION_FINGERPRINTS"]
+    PRE_2049_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2049_TERRITORY_ACTION_FINGERPRINTS"]
 
     # The fingerprint action:variant carried until the card judge
     # learned to read each region's colour as a number beside the
@@ -5410,6 +5412,39 @@ class TerritoryCaseTests(unittest.TestCase):
         baseline, kept only by record 060. The skipped case reads
         skipped, ahead of any entry's freshness."""
         old = self.PRE_2045_TERRITORY_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
+
+    def test_entries_recorded_before_the_2049_smooth_fix_read_stale(self):
+        """The action:smooth entry from before the smooth
+        review-prompt fix (issue #2049) reads stale: its scenario
+        described a smoothing of an existing body the action never
+        performs and charged comparisons against a reference no run
+        attached, and the scenario words are part of the case's
+        fingerprint, so the words the entry was judged under are
+        not the words that stand now, and the old value is owed a
+        re-run under them."""
+        old = self.PRE_2049_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_territory_entries_recorded_before_the_2049_smooth_fix_read_stale(self):
+        """The four territory smooth entries from before the
+        smooth review-prompt fix (issue #2049) read stale, the
+        same read as the tracked case: their scenarios carried the
+        same false premise, the unshown declared bands and the
+        views-block tail, and the old values stand outside the
+        tracked baseline, kept only by record 061."""
+        old = self.PRE_2049_TERRITORY_ACTION_FINGERPRINTS
         doc = {"schema": ledger_mod.SCHEMA, "cases": {
             case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
         self.assertEqual(ledger_mod.validate_doc(doc), [])
@@ -9165,6 +9200,45 @@ class RunnerFakeTests(TempDirCase):
                             for r in entry["inputs"]))
         for ref in entry["inputs"]:
             self.assertIsNotNone(artifacts_mod.locate(ref, self.ledger_file))
+
+    def test_smooth_run_records_its_front_picture_as_the_reference(self):
+        """The smooth run records its own front picture as the
+        review's reference (issue #2049): the body was built from
+        that picture, so the review judges the body against the
+        picture the build read — the comparator the smooth scenario,
+        the clay note and the inventory charge all name — instead of
+        charging comparisons against a reference no run attached.
+        The scenario's words match the action, too: the smooth
+        action makes its view pictures and builds a new body from
+        the front one; no existing body is smoothed. (The whole case
+        cannot run against the fake — the tune step's picture check
+        needs a review reply the fake does not give, on main as
+        here — so the recording rule and the assembled review are
+        pinned at their seams.)"""
+        case = self.cases["action:smooth"]
+        root = self.base / "smooth-game"
+        pair = runner_mod._front_picture_input(case.run, {"front": "gen/front.png"}, root)
+        self.assertEqual(pair, ("The picture it built from", root / "gen/front.png"))
+        self.assertIsNone(runner_mod._front_picture_input(case.run, {"ok": True}, root))
+        self.assertIsNone(runner_mod._front_picture_input(
+            self.cases["action:body"].run, {"front": "gen/front.png"}, root))
+        # The recorded input reaches the review as its reference.
+        folder = self.base / "smoke-artifacts" / "action--smooth" / "inputs"
+        folder.mkdir(parents=True)
+        Image.new("RGBA", (64, 64), (200, 180, 160, 255)).save(folder / "front.png")
+        entry = {"verdict": "pass", "request": {"prompt": "the front picture's prompt"},
+                 "inputs": [{"name": "front.png", "kind": "image", "slot": "inputs",
+                             "role": "The picture it built from",
+                             "path": "smoke-artifacts/action--smooth/inputs/front.png"}]}
+        refs = review_mod.reference_images(case, entry, ledger_file=self.ledger_file)
+        self.assertEqual(len(refs), 1)
+        text = review_mod.assemble_prompt(case, entry, refs, result_count=6)
+        self.assertIn("Attachment 7: the picture it built from. "
+                      "(a reference, not a result)", text)
+        self.assertIn("the front picture is the attached reference", text)
+        self.assertNotIn("existing three-dimensional body", text)
+        self.assertNotIn("the same body with a cleaner", text)
+
     def test_picture_operation_cases_pass(self):
         """The picture-operation cases end to end against the fake: the
         handlers are programmatic, so each runs for real in process and
