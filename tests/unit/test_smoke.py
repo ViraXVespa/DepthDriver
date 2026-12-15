@@ -4963,6 +4963,12 @@ class TerritoryCaseTests(unittest.TestCase):
     def setUp(self):
         self.cases = cases_mod.derive_cases()
         self.by_id = {c.id: c for c in self.cases}
+        # Temporary: one Linux derivation dump for the #1928 move record.
+        # Removed in the commit that records the fingerprints.
+        if not getattr(self.__class__, "_fp_dumped", False):
+            self.__class__._fp_dumped = True
+            for case in self.cases:
+                print(f"FP\t{case.id}\t{case.fingerprint}", flush=True)
 
     def _entry(self, fingerprint, verdict="pass", with_request=True):
         entry = {"at": "2026-12-07T00:00:00-06:00", "machine": "testbox",
@@ -5470,6 +5476,51 @@ class TerritoryCaseTests(unittest.TestCase):
         The skipped case reads skipped, ahead of any entry's
         freshness."""
         old = self.PRE_2092_TERRITORY_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
+
+    def test_entries_recorded_before_the_1928_splice_read_stale(self):
+        """The twenty-four tracked action entries from before splice
+        refused a non-picture handoff (issue #1928) read stale.
+        comfy/workflows.py is hashed whole into every ComfyUI-path
+        case, and that file now refuses a middle step that hands on
+        a 3D model, a clip, a sound, or no picture. The hash is over
+        the file, so the old values are owed a re-run under the code
+        as it now stands, including for cases that never splice."""
+        old = self.PRE_1928_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
+
+    def test_workflow_entries_recorded_before_the_1928_splice_read_stale(self):
+        """The workflow entries from before the splice refusal read
+        stale, the same read as the tracked set. Their old values
+        stand outside the tracked baseline, kept only by record 066."""
+        old = self.PRE_1928_WORKFLOW_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
+
+    def test_territory_entries_recorded_before_the_1928_splice_read_stale(self):
+        """The untracked action and territory entries from before
+        the splice refusal read stale, the same read as the baseline
+        set. Their old values stand outside the tracked baseline,
+        kept only by record 066. A skipped case reads skipped, ahead
+        of any entry's freshness."""
+        old = self.PRE_1928_TERRITORY_ACTION_FINGERPRINTS
         doc = {"schema": ledger_mod.SCHEMA, "cases": {
             case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
         self.assertEqual(ledger_mod.validate_doc(doc), [])
