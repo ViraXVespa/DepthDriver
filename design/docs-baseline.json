@@ -287,7 +287,7 @@
   },
   {
     "path": "docs/field-notes/practice/generated-files.md",
-    "bytes": 9987,
+    "bytes": 10422,
     "raises": [
       {
         "from": 8167,
@@ -312,6 +312,12 @@
         "to": 10024,
         "reason": "the generated-files note's build-list row records that main carries the fixture build list",
         "issue": "#2106"
+      },
+      {
+        "from": 9987,
+        "to": 10422,
+        "reason": "the generated-files note's variants row records that main carries the workflow API variants",
+        "issue": "#2105"
       }
     ]
   }
