@@ -531,7 +531,7 @@ def _data_tools() -> list[_Tool]:
         _Tool("sheet_verify", "Audit a subject's reference sheets against their provenance: the sheet file's own hash and every source picture's. Read-only. Returns ok and the problems found — a locked sheet with any drift is the silent change the lock exists to catch.",
               _args("type", "id", type=_str("the subject type"), id=_str("the subject id")),
               _h_sheet_verify),
-        _Tool("prompt", "The prompt packet DepthDriver itself composes for one subject's step and a kind of run: the composed prompt, the negative, the reference pictures the run would be fed (the uploads, and which pool slots they came from), and the workflow it picks — the same packet `dd run --dry-run` prints, from the same composition, so an agent can generate the art with an external generator and file it back. Read-only: it plans the run and contacts nothing. Not for the tags a prompt can reference, use tag_pool; not for generating the art here, use refs_fill; not for everything the subject still needs, use art_needs.",
+        _Tool("prompt", "The prompt packet DepthDriver itself composes for one subject's step and a kind of run: the composed prompt, the negative, the reference pictures the run would be fed (the uploads, and which pool slots they came from), and the workflow it picks — the same packet `dd run --dry-run` prints, from the same composition, so an agent can generate the art with an external generator and file it back. The packet names the subject's identity — its name and the identity words at lore.description — or stamps plainly that it carries no identity and where identity lives; it denominates its portable parts (prompt, negative, identity) against the local route's cargo (the workflow, the uploads, the ComfyUI api payload), and it states on its face any premise the prompt asserts that the subject does not meet. Read-only: it plans the run and contacts nothing. Not for the tags a prompt can reference, use tag_pool; not for generating the art here, use refs_fill; not for everything the subject still needs, use art_needs.",
               _args("type", "id", "step", "kind", type=_str("the subject type"), id=_str("the subject id"),
                     step=_str("the step whose recipe gives the prompt"),
                     kind=_str("the kind of run: still, edit, mesh, ... (a workflow kind)"),
@@ -1261,10 +1261,25 @@ def _prompt_packet(server: "Server", type_id: str, subject_id: str, step: str, k
     packet the CLI prints for the same inputs, formatted the same way.
     The plan's warnings ride along: on the CLI they go to standard error,
     which a caller of this surface never sees.
+
+    The packet also denominates its own parts (issue #2063): `prompt`,
+    `negative` and `identity` are portable — they travel to any
+    generator, on either route — while `workflow`, `uploads` and `api`
+    are the local route's cargo (a ComfyUI workflow id, this machine's
+    file paths, the filled ComfyUI payload), which an agent-route caller
+    leaves behind. `identity` names whose prompt this is and carries the
+    subject's own identity words from `lore.description`, or stamps
+    plainly that the packet carries no identity when neither the
+    description nor an identity reference picture rides with it. And a
+    premise the composed prompt asserts but the plan does not meet —
+    its identity language standing on reference pictures the subject
+    does not have — is stated on the packet's face in `premises`, the
+    way art_needs states a step's blockers.
     """
     from depthdriver.comfy.workflows import strip_meta
     from depthdriver.config.host import load_host
     from depthdriver.drivers import run as runner
+    from depthdriver.style.compose import PICTURE_KINDS
 
     store = server.backend.store
     doc = store.load(subject_id)
@@ -1298,6 +1313,33 @@ def _prompt_packet(server: "Server", type_id: str, subject_id: str, step: str, k
         out["refs_dropped"] = plan.refs_dropped
     if plan.warnings:
         out["warnings"] = plan.warnings
+    facets = doc.get("facets") or {}
+    lore = facets.get("lore") if isinstance(facets.get("lore"), dict) else {}
+    description = lore.get("description")
+    identity = {"name": doc.get("name") or subject_id,
+                "description": description if isinstance(description, str) else "",
+                "source": "lore.description"}
+    identity_refs = [r for r in plan.refs_used if r.get("family") == "identity"]
+    if identity_refs:
+        identity["refs"] = [r["name"] for r in identity_refs]
+    if not identity["description"] and not identity_refs:
+        identity["note"] = ("identity: not carried by this packet — the subject's "
+                            "lore.description is not written and no identity reference "
+                            "pictures ride with it. Identity for this subject lives at "
+                            "lore.description and in its reference pictures; an "
+                            "agent-route caller carries it from there.")
+    out["identity"] = identity
+    out["parts"] = {"portable": ["prompt", "negative", "identity"],
+                    "local_route": ["workflow", "uploads", "api"]}
+    recipe = store.game.recipe(type_id, step) or {}
+    if (w.get("kind") in PICTURE_KINDS and recipe.get("lock") is not False
+            and not plan.refs_used and not plan.refs_dropped):
+        out["premises"] = ["The composed prompt speaks of the subject's locked "
+                           "reference pictures as its identity, but no reference "
+                           "pictures ride with this packet: the subject's pool gave "
+                           "none for this run. The identity those pictures carry is "
+                           "asserted by the prompt, not carried by it — art_needs "
+                           "states what the subject's references still need."]
     return out
 
 
