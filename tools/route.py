@@ -8,9 +8,12 @@ The organization (design/issue-organization.md) derives every issue's row from
 its record — the Predicted row birth field in its body, measured later against
 its pull request — and caches the derivation in the `row:` label for filtering.
 This tool routes on that derivation, never on a hand-passed label it cannot
-verify: an issue's row is read from its birth field first; the `row:` label is
-used only when it names a system design/code-map.md defines, and a label that
-disagrees with the birth field is named as a stale cache, with the derivation
+verify: an issue's row is read from its birth field first, then from its
+board-finish denomination comment (the comment whose head line is the
+`Board finish` marker, which denominates the exceptions the board finish
+stamped — issue #2118), and only then from the `row:` label, which is
+used only when it names a system design/code-map.md defines; a label that
+disagrees with the derivation is named as a stale cache, with the derivation
 winning. Issues whose record carries an exception instead of a row
 (`programme`, `door:<name>`, or no derivable row at all) are excluded from a
 row selection and named, never silently routed.
@@ -102,47 +105,88 @@ def door_systems(path: Path = ROUTES_PATH) -> dict[str, list[str]]:
 PREDICTED_ROW = re.compile(r"predicted row:?\s*\*{0,2}\s*:?\s*\*{0,2}\s*([^\n]+)", re.I)
 
 
+DENOMINATION_HEAD = "board finish"
+
+
+def denomination_comment(issue: dict) -> str | None:
+    """The issue's board-finish denomination comment, if one stands.
+
+    The board finish (DD #2116) denominates the exception items in a comment
+    whose head line is its marker — `Board finish (DD #2116) — derivation
+    under the adopted organization: **Predicted row: programme.** …` — not in
+    the issue body. Comments may arrive as plain bodies or as dicts carrying
+    a `body`; the first comment whose first line carries the marker wins.
+    """
+    for comment in issue.get("comments") or []:
+        body = comment.get("body") if isinstance(comment, dict) else comment
+        if not body:
+            continue
+        head = body.lstrip().splitlines()[0].strip().lower() if body.strip() else ""
+        if head.startswith(DENOMINATION_HEAD):
+            return body
+    return None
+
+
+def _derive_from_field(text: str, rows: dict[str, str], label_row: str | None,
+                       source: str) -> tuple[str, str | None, str | None]:
+    """Parse one Predicted row field's text (from `source`) into a derivation."""
+    text = text.strip().strip("*").strip()
+    low = text.lower()
+    if low.startswith("programme"):
+        return "programme", None, None
+    dm = re.match(r"door:([a-z0-9-]+)", low)
+    if dm:
+        return "door", dm.group(1), None
+    if low.startswith("none"):
+        if "programme" in low:
+            return "programme", None, None
+        return "underived", None, f"{source} records no row"
+    if low.startswith("underdetermined"):
+        return "underived", None, f"{source} records the row as underdetermined"
+    for slug in sorted(rows, key=len, reverse=True):
+        if low.startswith(slug) or low.startswith(rows[slug].lower()):
+            note = None
+            if label_row and label_row != slug:
+                note = f"stale cache: label row:{label_row}, derivation row:{slug}"
+            return "row", slug, note
+    for alias, slug in ROW_ALIASES.items():
+        if low.startswith(alias):
+            note = None
+            if label_row and label_row != slug:
+                note = f"stale cache: label row:{label_row}, derivation row:{slug}"
+            return "row", slug, note
+    return "underived", None, f"{source} names no code-map row: {text[:60]!r}"
+
+
 def derive(issue: dict, rows: dict[str, str]) -> tuple[str, str | None, str | None]:
     """(kind, value, note): an issue's derivation from its own record.
 
     kind is "row" (value = row slug), "programme", "door" (value = door name)
-    or "underived". The birth field in the body is the record; the `row:`
-    label is a cache of it — where the two disagree the derivation wins and
-    the disagreement is returned as the note (a stale cache, fixed on sight).
+    or "underived". The denomination is read wherever it stands, in order:
+    the birth field in the body first, then the board-finish denomination
+    comment, then the `row:` label — a cache of the derivation, used only
+    when neither record stands. Where the cache disagrees with the
+    derivation the derivation wins and the disagreement is returned as the
+    note (a stale cache, fixed on sight). A denominated exception (a
+    programme, a door, a recorded no-row or underdetermined) is returned as
+    that denomination, so a selection names it by its denomination rather
+    than by the absence of a birth field.
     """
-    body = issue.get("body") or ""
-    m = PREDICTED_ROW.search(body)
     label_row = next((l[4:] for l in issue["labels"] if l.startswith("row:")), None)
+    m = PREDICTED_ROW.search(issue.get("body") or "")
     if m:
-        text = m.group(1).strip().strip("*").strip()
-        low = text.lower()
-        if low.startswith("programme"):
-            return "programme", None, None
-        dm = re.match(r"door:([a-z0-9-]+)", low)
-        if dm:
-            return "door", dm.group(1), None
-        if low.startswith("none"):
-            if "programme" in low:
-                return "programme", None, None
-            return "underived", None, "birth field records no row"
-        for slug in sorted(rows, key=len, reverse=True):
-            if low.startswith(slug) or low.startswith(rows[slug].lower()):
-                note = None
-                if label_row and label_row != slug:
-                    note = f"stale cache: label row:{label_row}, derivation row:{slug}"
-                return "row", slug, note
-        for alias, slug in ROW_ALIASES.items():
-            if low.startswith(alias):
-                note = None
-                if label_row and label_row != slug:
-                    note = f"stale cache: label row:{label_row}, derivation row:{slug}"
-                return "row", slug, note
-        return "underived", None, f"birth field names no code-map row: {text[:60]!r}"
+        return _derive_from_field(m.group(1), rows, label_row, "birth field")
+    comment = denomination_comment(issue)
+    if comment:
+        m = PREDICTED_ROW.search(comment)
+        if m:
+            return _derive_from_field(m.group(1), rows, label_row,
+                                      "denomination comment")
     if label_row:
         if label_row in rows:
             return "row", label_row, None
         return "underived", None, f"cache label row:{label_row} names no code-map row"
-    return "underived", None, "no birth field and no cache label"
+    return "underived", None, "no birth field, no denomination comment and no cache label"
 
 
 def marker(kind: str, **fields: str) -> str:
@@ -291,10 +335,12 @@ class Gh:
 
     def issue(self, n: int) -> dict:
         d, _ = self._req("GET", f"/repos/{self.repo}/issues/{n}")
+        comments = self._pages(f"/repos/{self.repo}/issues/{n}/comments")
         return {"number": n, "state": d["state"], "title": d.get("title", ""),
                 "labels": [l["name"] for l in d["labels"]],
                 "assignees": [a["login"] for a in d["assignees"]],
-                "body": d.get("body") or ""}
+                "body": d.get("body") or "",
+                "comments": [c.get("body") or "" for c in comments]}
 
     def comment(self, n: int, body: str) -> None:
         self._req("POST", f"/repos/{self.repo}/issues/{n}/comments", {"body": body})

@@ -20,9 +20,10 @@ class FakeGh:
         self.issues = {}
         self.calls = []
 
-    def add_issue(self, n, title="", labels=(), body=""):
+    def add_issue(self, n, title="", labels=(), body="", comments=()):
         self.issues[n] = {"number": n, "state": "open", "title": title,
-                          "labels": list(labels), "assignees": [], "body": body}
+                          "labels": list(labels), "assignees": [], "body": body,
+                          "comments": list(comments)}
 
     def open_issues(self):
         return sorted(self.issues)
@@ -60,6 +61,15 @@ def board():
     gh.add_issue(6, "gpu smoke", labels=["row:smoke", "state:buildable", "desk:pool", "needs:gpu"],
                  body="Labels only; the cache is its derivation.")
     gh.add_issue(7, "underived", labels=["state:buildable", "desk:pool"], body="No fields here.")
+    gh.add_issue(8, "denominated programme", labels=["state:buildable", "desk:pool"],
+                 body="No fields here either.",
+                 comments=["Board finish (DD #2116) — derivation under the adopted "
+                           "organization: **Predicted row: programme.** Organized by "
+                           "its citation, not by an area key."])
+    gh.add_issue(9, "denominated smoke", labels=["state:buildable", "desk:pool"],
+                 body="No fields here either.",
+                 comments=["Board finish (DD #2116) — derivation under the adopted "
+                           "organization: **Predicted row: Smoke.**"])
     return gh
 
 
@@ -71,7 +81,7 @@ class SelectionTests(unittest.TestCase):
         lines = []
         members, named = self.router(board(), lines).select({"row": "smoke"})
         # #1 by its birth field; #3 by its birth field despite the row:studio cache; #6 by its verified cache.
-        self.assertEqual([m["number"] for m in members], [1, 3, 6])
+        self.assertEqual([m["number"] for m in members], [1, 3, 6, 9])
         self.assertTrue(any(n.startswith("#3: stale cache") for n in named), named)
 
     def test_exceptions_are_excluded_and_named(self):
@@ -80,12 +90,14 @@ class SelectionTests(unittest.TestCase):
         self.assertTrue(any(n.startswith("#4: programme exception") for n in named), named)
         self.assertTrue(any(n.startswith("#5: door:story-scenes exception") for n in named), named)
         self.assertTrue(any(n.startswith("#7:") for n in named), named)
+        # #8's only derivation is its denomination comment; it is named by it.
+        self.assertTrue(any(n.startswith("#8: programme exception") for n in named), named)
 
     def test_state_desk_and_needs_dimensions(self):
         lines = []
         r = self.router(board(), lines)
         members, _ = r.select({"row": "smoke", "state": "buildable", "desk": "pool"})
-        self.assertEqual([m["number"] for m in members], [1, 3, 6])
+        self.assertEqual([m["number"] for m in members], [1, 3, 6, 9])
         members, _ = r.select({"row": "smoke", "needs": "gpu"})
         self.assertEqual([m["number"] for m in members], [6])
         members, _ = r.select({"row": "smoke", "state": "gated"})
@@ -105,7 +117,7 @@ class RouteActTests(unittest.TestCase):
         rt.Router(gh, ROWS, DOORS, emit=lines.append).route(
             {"row": "smoke", "state": "buildable", "desk": "pool"}, "hq", execute=False)
         self.assertEqual(gh.calls, [])
-        self.assertTrue(any("membership: 3 issue(s)" in line for line in lines), lines)
+        self.assertTrue(any("membership: 4 issue(s)" in line for line in lines), lines)
 
     def test_membership_is_printed_before_the_first_post(self):
         shared = []
@@ -127,10 +139,10 @@ class RouteActTests(unittest.TestCase):
         gh, lines = board(), []
         rt.Router(gh, ROWS, DOORS, emit=lines.append).route(
             {"row": "smoke", "state": "buildable", "desk": "pool"}, "hq", execute=True)
-        for n in (1, 3, 6):
+        for n in (1, 3, 6, 9):
             self.assertIn("desk:hq", gh.issues[n]["labels"])
             self.assertNotIn("desk:pool", gh.issues[n]["labels"])
-            body = gh.issues[n]["comments"][0]
+            body = next(c for c in gh.issues[n]["comments"] if c.startswith("/route"))
             self.assertTrue(body.startswith("/route\n"), body)
             self.assertIn("Routed to desk:hq", body)
             self.assertIn("selection: row:smoke + state:buildable + desk:pool", body)
@@ -140,7 +152,7 @@ class RouteActTests(unittest.TestCase):
             self.assertEqual(fields["via"], "row-smoke")
         # the unselected keep their desk
         self.assertIn("desk:pool", gh.issues[2]["labels"])
-        self.assertNotIn("comments", gh.issues[2])
+        self.assertFalse(any(c.startswith("/route") for c in gh.issues[2]["comments"]))
 
 
 class DeriveTests(unittest.TestCase):
@@ -153,6 +165,46 @@ class DeriveTests(unittest.TestCase):
                          ("row", "repo-tooling"))
         self.assertEqual(rt.derive({"labels": ["row:bogus"], "body": ""}, ROWS)[0], "underived")
         self.assertEqual(rt.derive({"labels": [], "body": ""}, ROWS)[0], "underived")
+
+    def test_denomination_comment_is_read_when_the_body_has_no_field(self):
+        comment = ("Board finish (DD #2116) — derivation under the adopted "
+                   "organization: **Predicted row: programme.** Organized by its citation.")
+        # The pinned fixture (issue #2118): the comment is the only derivation.
+        self.assertEqual(rt.derive({"labels": [], "body": "No fields here.",
+                                     "comments": [comment]}, ROWS)[:2],
+                         ("programme", None))
+        self.assertEqual(rt.derive({"labels": [], "body": "",
+                                     "comments": ["Board finish (DD #2116) — x: "
+                                                  "**Predicted row: door:index.**"]}, ROWS)[:2],
+                         ("door", "index"))
+        self.assertEqual(rt.derive({"labels": [], "body": "",
+                                     "comments": ["Board finish (DD #2116) — x: "
+                                                  "**Predicted row: Smoke.**"]}, ROWS)[:2],
+                         ("row", "smoke"))
+        # A denominated no-row is named by its denomination, not by an absence.
+        kind, _, note = rt.derive({"labels": [], "body": "",
+                                   "comments": ["Board finish (DD #2116) — x: "
+                                                "**Predicted row: none.**"]}, ROWS)
+        self.assertEqual(kind, "underived")
+        self.assertIn("denomination comment records no row", note)
+        kind, _, note = rt.derive({"labels": [], "body": "",
+                                   "comments": ["Board finish (DD #2116) — x: "
+                                                "**Predicted row: underdetermined.**"]}, ROWS)
+        self.assertEqual(kind, "underived")
+        self.assertIn("underdetermined", note)
+
+    def test_denomination_precedence_body_then_comment_then_cache(self):
+        comment = "Board finish (DD #2116) — x: **Predicted row: programme.**"
+        # The body birth field wins over the denomination comment.
+        self.assertEqual(rt.derive({"labels": [], "body": "**Predicted row:** Smoke",
+                                     "comments": [comment]}, ROWS)[:2], ("row", "smoke"))
+        # The denomination comment wins over the cache label.
+        self.assertEqual(rt.derive({"labels": ["row:smoke"], "body": "",
+                                     "comments": [comment]}, ROWS)[:2], ("programme", None))
+        # A comment that is not a board finish denominates nothing.
+        self.assertEqual(rt.derive({"labels": ["row:smoke"], "body": "",
+                                     "comments": ["Predicted row: programme"]}, ROWS)[:2],
+                         ("row", "smoke"))
 
     def test_code_map_rows_parse_the_real_map(self):
         rows = rt.code_map_rows()
