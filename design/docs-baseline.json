@@ -13,13 +13,19 @@
   },
   {
     "path": "design/README.md",
-    "bytes": 8427,
+    "bytes": 8645,
     "raises": [
       {
         "from": 8201,
         "to": 8427,
         "reason": "brand assets coverage: the code map's Package shell row names brand.py, the design index gains the brand.md row, and the what-it-does index regenerates with the brand command's row",
         "issue": "#2084"
+      },
+      {
+        "from": 8427,
+        "to": 8645,
+        "reason": "the design index names the output-target seam",
+        "issue": "#1945"
       }
     ]
   },
@@ -29,7 +35,7 @@
   },
   {
     "path": "design/code-map.md",
-    "bytes": 12686,
+    "bytes": 12701,
     "raises": [
       {
         "from": 12272,
@@ -66,6 +72,12 @@
         "to": 12686,
         "reason": "brand assets coverage: the code map's Package shell row names brand.py, the design index gains the brand.md row, and the what-it-does index regenerates with the brand command's row",
         "issue": "#2084"
+      },
+      {
+        "from": 12686,
+        "to": 12701,
+        "reason": "the Repo tooling row gains tools/coupling.py, the coupling pattern's tool",
+        "issue": "#2112"
       }
     ]
   },
@@ -177,7 +189,7 @@
   },
   {
     "path": "docs/GAMERIGHT.md",
-    "bytes": 29366,
+    "bytes": 29321,
     "raises": [
       {
         "from": 29126,
@@ -255,11 +267,17 @@
   },
   {
     "path": "docs/field-notes/practice/generated-files.md",
-    "bytes": 8590,
+    "bytes": 8893,
     "raises": [
       {
         "from": 8167,
-        "to": 8590,
+        "to": 8470,
+        "reason": "the generated-files note records that main carries the MCP inventory table",
+        "issue": "#2102"
+      },
+      {
+        "from": 8470,
+        "to": 8893,
         "reason": "the generated-files note records that main carries the CLI command table",
         "issue": "#2101"
       }

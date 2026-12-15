@@ -31,10 +31,14 @@
 # homes prints as uncovered on every gate run until it is placed.
 #
 # Nothing here names or requires a GameRight version: the gate
-# judges with the install its finder resolves at run time. The
-# direct: grammar needs an install carrying GameRight #659; an
-# older install refuses this declaration and the gate reports the
-# declared checks NOT RUN — never a pass.
+# judges with the tooling its finder resolves at run time, which
+# since the coupling (issue #2112, protocol/coupling.md) is the
+# coupled GameRight tree itself — the prescribed venv holds
+# editable installs of the live checkout, and the gate names the
+# tree's HEAD beside its version. The direct: grammar needs
+# tooling carrying GameRight #659; older tooling refuses this
+# declaration and the gate reports the declared checks NOT RUN —
+# never a pass.
 checks:
   prove:
     run: gameright prove prove --root . --range origin/main...HEAD

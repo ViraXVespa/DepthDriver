@@ -57,6 +57,22 @@ checks:
     classes: [drift, stale]
   load-graph:
     classes: [claim, drift]
+  # The coupling build (issue #2112) removed
+  # tools/requirements-gameright.txt. Its name survives only in
+  # dated historical records — the adoption roadmap item and its
+  # render, the dated sections of docs/GAMERIGHT.md, and the
+  # superseded workflow drift notes — where it names what was
+  # true then, not a route anything still takes. Those surviving
+  # namings are confessed here, file by file — this ruleset's own
+  # naming of it, in this confession, included; any other naming
+  # of the removed file is drift and fails.
+  diff-drift:
+    allow:
+      - ".github/workflows/gameright.yml|tools/requirements-gameright.txt"
+      - "ROADMAP.md|tools/requirements-gameright.txt"
+      - "design/roadmap.yaml|tools/requirements-gameright.txt"
+      - "docs/GAMERIGHT.md|tools/requirements-gameright.txt"
+      - "design/prove_rules.yaml|tools/requirements-gameright.txt"
   docs-size:
     limit: 8000
     tiers:

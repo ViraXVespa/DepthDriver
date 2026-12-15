@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 import re
+import unicodedata
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -56,10 +57,21 @@ def now() -> str:
 
 
 def slug(name: str) -> str:
-    text = re.sub(r"[^a-z0-9]+", "-", name.strip().lower()).strip("-")
-    if not text:
-        raise ValueError("name must contain a letter or number")
-    return text[:64]
+    """An id from a name. Accents fold to ASCII (NFKD, combining marks
+    dropped) and anything outside a-z and 0-9 becomes a dash.
+
+    A name that still has letters or digits, but none that fold to
+    ASCII, cannot build an id — pass one. A name with no letter or
+    digit at all is refused as empty."""
+    folded = unicodedata.normalize("NFKD", name.strip())
+    folded = "".join(ch for ch in folded if not unicodedata.combining(ch))
+    text = re.sub(r"[^a-z0-9]+", "-", folded.lower()).strip("-")
+    if text:
+        return text[:64]
+    if any(unicodedata.category(ch).startswith(("L", "N")) for ch in name):
+        raise ValueError("name has no ASCII letters or digits to build an id from. "
+                         "Pass --id to choose one.")
+    raise ValueError("name must contain a letter or number")
 
 
 def _dig(doc: dict, dotted: str) -> object:
