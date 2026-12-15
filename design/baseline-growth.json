@@ -1200,5 +1200,13 @@
   "to": 99404,
   "reason": "the resident-service section records the supervised, HEAD-tracking service shape: two endpoints over one Backend, calls serialized through one lock, systemd supervision with a HEAD path unit",
   "issue": "#2033"
+ },
+ {
+  "baseline": "design/docs-baseline.json",
+  "path": "design/code-map.md",
+  "from": 12397,
+  "to": 12411,
+  "reason": "the MCP server row names the new depthdriver/mcp/service.py module",
+  "issue": "#2033"
  }
 ]
