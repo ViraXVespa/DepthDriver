@@ -480,7 +480,7 @@
   },
   {
     "path": "depthdriver/smoke/review.py",
-    "bytes": 96318,
+    "bytes": 97897,
     "raises": [
       {
         "from": 87525,
@@ -493,18 +493,30 @@
         "to": 96318,
         "reason": "the shared mesh-prompt defect fixes (#2045-#2048): the inventory charge rebuilt per case from corroborate.PARTS and the declared-parts derivation, the mesh question set, and the contract version 6 record",
         "issue": "#2045"
+      },
+      {
+        "from": 96318,
+        "to": 97897,
+        "reason": "the review-words batch: the promptless action stand-in names the action and its inputs (review contract 7), and the runner derives setup roles from what the setup made",
+        "issue": "#2051"
       }
     ]
   },
   {
     "path": "depthdriver/smoke/runner.py",
-    "bytes": 86004,
+    "bytes": 86924,
     "raises": [
       {
         "from": 85088,
         "to": 86004,
         "reason": "the smooth review-reference fix: the smooth handler names the run's front picture, the runner records it as the review's reference, and the sim backend names it the same way",
         "issue": "#2049"
+      },
+      {
+        "from": 86004,
+        "to": 86924,
+        "reason": "the review-words batch: the promptless action stand-in names the action and its inputs (review contract 7), and the runner derives setup roles from what the setup made",
+        "issue": "#2051"
       }
     ]
   },

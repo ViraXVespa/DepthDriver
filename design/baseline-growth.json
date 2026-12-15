@@ -1425,4 +1425,22 @@
     "reason": "the edit handler returns the drawn picture's used entry, so an edit run records the prompt it sent",
     "issue": "#2050"
   }
+  ,
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/smoke/review.py",
+    "from": 96318,
+    "to": 97897,
+    "reason": "the promptless action stand-in: _promptless_words names the action that ran and what it was fed, and the review contract goes to version 7",
+    "issue": "#2052"
+  }
+  ,
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/smoke/runner.py",
+    "from": 86004,
+    "to": 86924,
+    "reason": "the setup-role derivation (_setup_role): a setup output is recorded by what it is to the judged action",
+    "issue": "#2051"
+  }
 ]
