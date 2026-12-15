@@ -1718,4 +1718,13 @@
     "reason": "the decisions log records that articulation and identity are named checks, decided against the subject's reference pictures, and that they stay off the one-image review",
     "issue": "#2113"
   }
+  ,
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/drivers/review.py",
+    "from": 30775,
+    "to": 30753,
+    "reason": "the J6 fix pair: the reference reply parser settles the charged name only, and the body sentence's gate stands on its contents — the file sheds the mannequin fallback",
+    "issue": "#2134"
+  }
 ]
