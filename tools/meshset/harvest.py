@@ -9,8 +9,11 @@ Three verbs:
             machine-failed mesh cases whose artifact is not preserved
             (pending — they enrol when a run preserves one, per the
             design's staying-current rule)
-  enrol     copy one case's kept (or failed) mesh and its front
-            reference picture into the set home, take the enrolment
+  enrol     copy one case's kept (or failed) mesh and its reference
+            pictures — every picture the run recorded, the front
+            picture first, each under the role the run recorded —
+            into the set home, record the run's own prompt as the
+            entry's presented prompt, take the enrolment
             measurements, and write the manifest entry. The declared
             structure comes from the case itself where the case
             declares measures (the production path's own reading);
@@ -29,6 +32,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import shutil
 import sys
 from pathlib import Path
@@ -79,6 +83,26 @@ def _front_reference(entry: dict) -> dict | None:
             if wanted in Path(image.get("path") or "").name:
                 return image
     return images[0] if images else None
+
+
+def _reference_pictures(entry: dict) -> list[dict]:
+    """Every reference picture the run recorded, as [{input, role}],
+    front first: the front picture leads — it is the silhouette the
+    corroboration context reads — and the rest follow in the run's
+    recorded order. For a multi-view run those are the views the body
+    was built from, and the review presents all of them: an entry
+    that enrolled only the front picture presented one picture under
+    a scenario naming four (issue #2156). Each picture carries the
+    role the run recorded for it, the words the review names it by.
+    A run that recorded no picture enrols none."""
+    images = [i for i in entry.get("inputs") or [] if i.get("kind") == "image"]
+    front = _front_reference(entry)
+    ordered = ([front] if front is not None else []) + \
+        [image for image in images if image is not front]
+    return [{"input": image,
+             "role": str(image.get("role") or image.get("name")
+                         or "reference picture")}
+            for image in ordered]
 
 
 def _proposed_claims(entry: dict) -> list[str]:
@@ -168,19 +192,35 @@ def enrol_case(ledger_file: Path, home: Path, manifest_path: Path, *, case_id: s
         if not glbs:
             raise SystemExit(f"{case_id}: no preserved mesh artifact to enrol")
         src_mesh = glbs[0]
-        src_ref = None
+        pictures: list[dict] = []
     else:
         src_mesh = artifacts_mod.home(ledger_file) / art["path"]
-        ref = _front_reference(entry)
-        src_ref = artifacts_mod.home(ledger_file) / ref["path"] if ref else None
+        pictures = _reference_pictures(entry)
     (home / "meshes").mkdir(parents=True, exist_ok=True)
     mesh_rel = f"meshes/{entry_id}.glb"
     shutil.copy2(src_mesh, home / mesh_rel)
-    reference_rel = None
-    if src_ref is not None and Path(src_ref).is_file():
+    references_rel: list[dict] = []
+    used_names: set[str] = set()
+    for picture in pictures:
+        src = artifacts_mod.home(ledger_file) / picture["input"]["path"]
+        if not Path(src).is_file():
+            continue
         (home / "refs").mkdir(parents=True, exist_ok=True)
-        reference_rel = f"refs/{entry_id}{Path(src_ref).suffix.lower()}"
-        shutil.copy2(src_ref, home / reference_rel)
+        suffix = Path(src).suffix.lower()
+        if not references_rel:
+            name = f"{entry_id}{suffix}"
+        else:
+            stem = re.sub(r"[^A-Za-z0-9_-]+", "-", Path(src).stem).strip("-") or "view"
+            name = f"{entry_id}-{stem}{suffix}"
+            n = 2
+            while name in used_names:
+                name = f"{entry_id}-{stem}-{n}{suffix}"
+                n += 1
+        used_names.add(name)
+        rel = f"refs/{name}"
+        shutil.copy2(src, home / rel)
+        references_rel.append({"path": rel, "role": picture["role"]})
+    reference_rel = references_rel[0]["path"] if references_rel else None
     gates, case_declared = _case_expectations(case_id)
     declared = list(case_declared)
     enrolment_declared = [p for p in declare if p not in declared]
@@ -191,10 +231,17 @@ def enrol_case(ledger_file: Path, home: Path, manifest_path: Path, *, case_id: s
     new_entry = {
         "id": entry_id,
         "kind": kind,
+        # The enrolled run's own prompt, recorded at enrolment: the
+        # reading presents this text, never whatever run stands
+        # latest for the case when the instrument runs (issue #2158).
+        # A run that sent no text prompt records the empty string —
+        # the promptless slot is the honest presentation of it.
         "source": {"case": case_id, "run_at": entry.get("at"),
-                   "slot": (art or {}).get("slot") or "latest"},
+                   "slot": (art or {}).get("slot") or "latest",
+                   "prompt": (entry.get("request") or {}).get("prompt") or ""},
         "mesh": mesh_rel,
         "reference": reference_rel,
+        **({"references": references_rel} if references_rel else {}),
         "sha256": setlib.sha256_of(home / mesh_rel),
         "machine_verdict": entry.get("verdict"),
         "expected": {"verdict": "clean" if kind == "good" else "flagged",
@@ -237,11 +284,29 @@ def enrol_construction(home: Path, manifest_path: Path, *, base_id: str, recipe:
         (home / mesh_rel).unlink(missing_ok=True)
         raise SystemExit(f"construction {recipe} on {base_id} did not corroborate: "
                          f"{settled['outcome']} — {settled['reason']}")
-    reference_rel = None
-    if base.get("reference"):
+    # The construction presents its base's pictures — all of them,
+    # under the construction's own names, roles kept (issue #2156):
+    # a base enrolled before the list existed carries the lone
+    # primary, which presents under the standing role.
+    base_references = base.get("references") or (
+        [{"path": base["reference"], "role": "The picture it built from"}]
+        if base.get("reference") else [])
+    references_rel: list[dict] = []
+    for ref in base_references:
+        src = home / ref["path"]
+        if not src.is_file():
+            continue
         (home / "refs").mkdir(parents=True, exist_ok=True)
-        reference_rel = f"refs/{entry_id}{Path(base['reference']).suffix.lower()}"
-        shutil.copy2(base_ref, home / reference_rel)
+        name = Path(ref["path"]).name
+        if name.startswith(base_id):
+            name = entry_id + name[len(base_id):]
+        else:
+            name = f"{entry_id}-{name}"
+        rel = f"refs/{name}"
+        shutil.copy2(src, home / rel)
+        references_rel.append({"path": rel,
+                               "role": ref.get("role") or "The picture it built from"})
+    reference_rel = references_rel[0]["path"] if references_rel else None
     enrolment = setlib.measure_glb(home / mesh_rel,
                                    home / reference_rel if reference_rel else None,
                                    base.get("gates"))
@@ -258,13 +323,21 @@ def enrol_construction(home: Path, manifest_path: Path, *, base_id: str, recipe:
     claims = [construct_mod.EXPECTED_CLASS[recipe]]
     if recipe == "duplicated_part":
         claims.append("detachment")  # the copy is also a second component; the manifest says both
+    source = {"case": base["source"].get("case"), "recipe": recipe, "base": base_id,
+              **({"side": side} if recipe == "limb_removed" else {})}
+    if (base.get("source") or {}).get("prompt") is not None:
+        # The construction is judged as a run of its base's case: the
+        # prompt it presents is the base enrolment's recorded prompt
+        # (issue #2158), copied with the enrolment, not re-read from
+        # the case's standing ledger entry at instrument time.
+        source["prompt"] = base["source"]["prompt"]
     new_entry = {
         "id": entry_id,
         "kind": "defect",
-        "source": {"case": base["source"].get("case"), "recipe": recipe, "base": base_id,
-                   **({"side": side} if recipe == "limb_removed" else {})},
+        "source": source,
         "mesh": mesh_rel,
         "reference": reference_rel,
+        **({"references": references_rel} if references_rel else {}),
         "sha256": setlib.sha256_of(home / mesh_rel),
         "machine_verdict": machine_verdict,
         "expected": {"verdict": "flagged", "claims": claims},

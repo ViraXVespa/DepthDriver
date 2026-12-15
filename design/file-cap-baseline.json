@@ -588,7 +588,7 @@
   },
   {
     "path": "depthdriver/smoke/review.py",
-    "bytes": 97953,
+    "bytes": 104122,
     "raises": [
       {
         "from": 87525,
@@ -613,6 +613,12 @@
         "to": 97953,
         "reason": "arbitrate_review carries the case's colour expectation to the colour settlement",
         "issue": "#2136"
+      },
+      {
+        "from": 97953,
+        "to": 104122,
+        "reason": "the J7 meshset charge/presentation fix: the charge seam in review.py, plural-reference enrolment in harvest.py, presentation scoping and plural fabrication in run.py, the references/prompt contract in setlib.py",
+        "issue": "#2155"
       }
     ]
   },
@@ -862,11 +868,19 @@
   },
   {
     "path": "tools/meshset/harvest.py",
-    "bytes": 15523
+    "bytes": 19176,
+    "raises": [
+      {
+        "from": 15523,
+        "to": 19176,
+        "reason": "the J7 meshset charge/presentation fix: the charge seam in review.py, plural-reference enrolment in harvest.py, presentation scoping and plural fabrication in run.py, the references/prompt contract in setlib.py",
+        "issue": "#2155"
+      }
+    ]
   },
   {
     "path": "tools/meshset/run.py",
-    "bytes": 42665,
+    "bytes": 48928,
     "raises": [
       {
         "from": 31963,
@@ -879,6 +893,24 @@
         "to": 42665,
         "reason": "issue #2092: mesh judging bound \u2014 context reuse, welded raster, hooking piece labels",
         "issue": "#2092"
+      },
+      {
+        "from": 42665,
+        "to": 48928,
+        "reason": "the J7 meshset charge/presentation fix: the charge seam in review.py, plural-reference enrolment in harvest.py, presentation scoping and plural fabrication in run.py, the references/prompt contract in setlib.py",
+        "issue": "#2155"
+      }
+    ]
+  },
+  {
+    "path": "tools/meshset/setlib.py",
+    "bytes": 10329,
+    "raises": [
+      {
+        "from": null,
+        "to": 10329,
+        "reason": "the J7 meshset charge/presentation fix: the charge seam in review.py, plural-reference enrolment in harvest.py, presentation scoping and plural fabrication in run.py, the references/prompt contract in setlib.py",
+        "issue": "#2155"
       }
     ]
   },

@@ -4,7 +4,12 @@ The manifest is the contract: one entry per mesh, naming where the mesh
 came from (a ledger run, or a construction recipe over a kept base),
 the verdict the set holds it to, the claim classes a flag on it must
 carry, the structure its subject declares, and the measurements taken
-at enrolment. The GLB itself lives in the set home (beside the smoke
+at enrolment. It also names the reference pictures the review
+presents — every picture the enrolled run was given, the primary
+(the front picture, whose silhouette the settlement reads) first,
+each under the role the run recorded — and the prompt the enrolled
+run was given, so a reading presents the enrolment's own pictures
+and ask, never a later run's (issues #2156, #2158). The GLB itself lives in the set home (beside the smoke
 ledger on the machine that runs reviews), never in the repo — the
 manifest carries its sha256 so a home can be checked against the
 contract, and `verify_entry` recomputes the enrolment measurements so
@@ -92,6 +97,20 @@ def validate_manifest(doc: dict) -> list[str]:
             problems.append(f"{where}: source names neither a ledger case nor a recipe")
         if source.get("recipe") and not source.get("base"):
             problems.append(f"{where}: a construction names no base entry")
+        if "prompt" in source and not isinstance(source.get("prompt"), str):
+            problems.append(f"{where}: source.prompt is not text")
+        references = entry.get("references")
+        if references is not None:
+            if not isinstance(references, list) or not references:
+                problems.append(f"{where}: references is not a non-empty list")
+            else:
+                for j, ref in enumerate(references):
+                    if not isinstance(ref, dict) or not ref.get("path"):
+                        problems.append(f"{where}: references[{j}] names no path")
+                first = references[0] if isinstance(references[0], dict) else {}
+                if first.get("path") != entry.get("reference"):
+                    problems.append(f"{where}: reference is not the first of the "
+                                    f"entry's enrolled reference pictures")
         if not entry.get("mesh"):
             problems.append(f"{where}: no mesh path")
         if not entry.get("sha256"):
@@ -176,6 +195,9 @@ def verify_entry(entry: dict, home: Path) -> list[str]:
     if entry.get("reference") and not (reference_path and reference_path.is_file()):
         problems.append(f"{entry['id']}: reference {entry['reference']} is not in the set home")
         reference_path = None
+    for ref in entry.get("references") or []:
+        if not (home / ref["path"]).is_file():
+            problems.append(f"{entry['id']}: reference {ref['path']} is not in the set home")
     now = measure_glb(mesh_path, reference_path, entry.get("gates"))
     enrolled = entry.get("enrolment") or {}
     for key in ("verts", "faces", "pieces", "largest_share", "head_step",

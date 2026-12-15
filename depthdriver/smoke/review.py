@@ -367,9 +367,61 @@ def _listing(parts: list[str]) -> str:
     return ", ".join(parts[:-1]) + f" and {parts[-1]}"
 
 
-def _inventory_charge(declared_parts: list[str]) -> str:
+def _inventory_charge(declared_parts: list[str], *, bands: bool = True,
+                      reference: bool = True) -> str:
+    """The part-inventory charge: what the reviewer is asked to count,
+    and which of its claims the settlement then settles. The charge
+    must name the settlement that will actually run (issue #2157):
+    `bands` says whether proportion bands stand behind the declared
+    parts (without them a proportion claim settles only where a check
+    reads the mesh against the reference — the head's width step),
+    and `reference` says whether a reference figure is presented at
+    all (without one there is nothing to count against, and no check
+    reads an absence, so a missing claim can never settle). The
+    production call passes neither: its cases declare their measures
+    with their bands and present a reference, and its text is the
+    standing one."""
     listing = _listing([_part_plural(part) for part in _INVENTORY_PARTS])
     extra = " or ".join(_part_plural(part) for part in _INVENTORY_WHERE_SHOWN)
+    if not reference:
+        text = (f"For this mesh result, the second question's standard has two legs: "
+                f"the scenario's — the body is one coherent solid body, its form and "
+                f"proportions even and sound — and the part inventory below, which "
+                f"informs the completeness leg. This entry enrols no reference "
+                f"picture, so there is no reference figure to count against: before "
+                f"answering the second question, count the body's parts one kind at "
+                f"a time: {listing} — and {extra} where the body itself shows them. "
+                f"For each kind, name the count the body shows in your explanation. "
+                f"Count copies on the body, not sightings in the panels: a part that "
+                f"appears in several panels is one part seen more than once, as the "
+                f"note above says, never a duplicate for being seen again. A part "
+                f"that no panel of the body shows at all may be missing, and a copy "
+                f"beyond the count that part is declared to carry is a duplicate: "
+                f"either makes the answer to the second question No.")
+        if declared_parts and bands:
+            named = _listing([_part_plural(part) for part in declared_parts])
+            text += (f" This entry declares measures for {named}: a proportion "
+                     f"claim about those parts is settled against the mesh itself, "
+                     f"against the declared bands, and a duplicated claim about them "
+                     f"against the count each part is declared to carry. A missing "
+                     f"claim about them is not settled — no check reads an absence "
+                     f"without the reference figure — so it stands as a recorded "
+                     f"suspicion. For the other parts in the list, no check settles a "
+                     f"claim of any kind: they stand as recorded suspicions too.")
+        elif declared_parts:
+            named = _listing([_part_plural(part) for part in declared_parts])
+            text += (f" This entry enrols declared structure for {named}: a "
+                     f"duplicated claim about those parts is settled against the "
+                     f"count each part is declared to carry. A missing or proportion "
+                     f"claim about them is not settled — no check reads an absence or "
+                     f"a proportion without the reference figure or declared bands — "
+                     f"so they stand as recorded suspicions. For the other parts in "
+                     f"the list, no check settles a claim of any kind.")
+        else:
+            text += (f" This entry declares no part structure, so no check settles "
+                     f"a claim about any part in the list: every claim stands as a "
+                     f"recorded suspicion.")
+        return text
     text = (f"For this mesh result, the second question's standard has two legs: "
             f"the scenario's — the body matches the subject in the reference, the "
             f"same overall form and proportions — and the part inventory below, "
@@ -385,7 +437,7 @@ def _inventory_charge(declared_parts: list[str]) -> str:
             f"more than once, as the note above says, never a duplicate for "
             f"being seen again. A missing or duplicated part makes the answer "
             f"to the second question No.")
-    if declared_parts:
+    if declared_parts and bands:
         named = _listing([_part_plural(part) for part in declared_parts])
         text += (f" This case declares measures for {named}: a missing or "
                  f"duplicated claim about those parts is settled against the "
@@ -394,6 +446,17 @@ def _inventory_charge(declared_parts: list[str]) -> str:
                  f"the list, so no check settles a claim about them — your "
                  f"count against the reference figure is the only record they "
                  f"get.")
+    elif declared_parts:
+        named = _listing([_part_plural(part) for part in declared_parts])
+        text += (f" This entry enrols declared structure for {named}: a missing or "
+                 f"duplicated claim about those parts is settled against the mesh "
+                 f"itself. It enrols no proportion bands for them, so a proportion "
+                 f"claim settles only where a check reads the mesh against the "
+                 f"reference — the head's width against the reference's step — and "
+                 f"otherwise stands as a recorded suspicion the measurements do not "
+                 f"settle. The entry enrols no structure for the other parts in the "
+                 f"list, so no check settles a claim about them — your count against "
+                 f"the reference figure is the only record they get.")
     else:
         text += (f" This case declares no part measures, so no missing or "
                  f"duplicated claim is settled against the mesh itself: your "
@@ -701,7 +764,10 @@ def _promptless_words(case, entry: dict, panel_words: list[str]) -> str | None:
 
 
 def assemble_prompt(case, entry: dict, references: list[tuple[Path, str]],
-                    *, result_count: int, panel_words: list[str] | None = None) -> str:
+                    *, result_count: int, panel_words: list[str] | None = None,
+                    declared_parts: list[str] | None = None,
+                    declared_bands: bool | None = None,
+                    reference_present: bool | None = None) -> str:
     """The review template, filled for one run: the case's scenario, the
     run's recorded prompt verbatim, and — only when the run was given
     reference media — the section naming each reference attachment.
@@ -711,11 +777,23 @@ def assemble_prompt(case, entry: dict, references: list[tuple[Path, str]],
     as an enumeration, assembled from the parts this case declares
     (issues #2045–#2046); and its third question is the mesh set
     (QUESTIONS_MESH), whose catalogue omits the two items the mesh
-    path cannot charge (issues #2047–#2048)."""
+    path cannot charge (issues #2047–#2048).
+    The three charge overrides exist for a presenter whose settlement
+    runs on a declaration other than the case's own — the mesh set
+    (tools/meshset) settles each entry on the enrolment's declared
+    parts and bands and presents the enrolment's references, so its
+    charge must name the enrolment's facts or it promises a
+    settlement the reading does not run (issue #2157). Production
+    passes none of them: the charge derives from the case and a
+    reference is presented, exactly as before."""
     scenario = case.scenario or cases_mod.GENERIC_SCENARIO
     if case.judge == "mesh":
-        _gates, declared = _mesh_expectations(case)
-        scenario = scenario + "\n\n" + _inventory_charge(declared)
+        case_gates, case_declared = _mesh_expectations(case)
+        declared = case_declared if declared_parts is None else declared_parts
+        bands = (case_gates is not None) if declared_bands is None else declared_bands
+        reference = True if reference_present is None else reference_present
+        scenario = scenario + "\n\n" + _inventory_charge(
+            declared, bands=bands, reference=reference)
     prompt = ((entry.get("request") or {}).get("prompt")
               or _promptless_words(case, entry, panel_words or [])
               or NO_PROMPT)
@@ -1249,10 +1327,16 @@ def _retry_prompt(prompt: str) -> str:
 
 def review_entry(case, entry: dict, *, ask, sheet_dir: Path,
                  fixture_paths: dict | None = None, ledger_file: Path | None = None,
-                 workflow: str | None = None, model: str | None = None) -> dict | None:
+                 workflow: str | None = None, model: str | None = None,
+                 declared_parts: list[str] | None = None,
+                 declared_bands: bool | None = None,
+                 reference_present: bool | None = None) -> dict | None:
     """Review one case's freshest run. Returns the review record, or
     None when the run kept nothing the step can show. The caller
-    records the review and raises any flag; this only asks and parses."""
+    records the review and raises any flag; this only asks and parses.
+    The charge overrides are assemble_prompt's, passed through for a
+    presenter settling on a declaration other than the case's own
+    (issue #2157); production passes none."""
     shown = result_panels(case, entry, sheet_dir=sheet_dir, ledger_file=ledger_file)
     if shown is None:
         return None
@@ -1287,7 +1371,10 @@ def review_entry(case, entry: dict, *, ask, sheet_dir: Path,
                               captions=captions,
                               cell=768 if case.judge == "mesh" else 512)
     prompt = assemble_prompt(case, entry, references, result_count=len(images),
-                             panel_words=panel_words)
+                             panel_words=panel_words,
+                             declared_parts=declared_parts,
+                             declared_bands=declared_bands,
+                             reference_present=reference_present)
     # The envelope check stands before the ask: a prompt that does
     # not carry the run's prompt whole would judge a different ask
     # than the run was given, and no verdict may stand on it — the
