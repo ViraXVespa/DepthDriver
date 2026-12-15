@@ -3,7 +3,7 @@
 **Status: settled** (DepthDriver #2112, with the GameRight companion
 PR; the Author's brief of 2026-12-15). This is the house pattern:
 every repo pair that consumes each other instantiates this document
-rather than inventing its own arrangement. WhatDwellsBelow (both of
+rather than inventing its own arrangement. the game hub (both of
 its dependencies) and isekai-time instantiate it in their own builds
 after this one; the GameRight side of this build is the same
 pattern's other face.
@@ -140,7 +140,7 @@ the wrapper away: the **declared sibling default** (every house
 layout keeps coupled checkouts as siblings, so resolution lands
 without config), and the caller's lever for the hooks,
 `git -c core.hooksPath=.githooks pull` — the same note
-WhatDwellsBelow PR #170 recorded for its hooks. `setup` verifies
+the hub repo's PR #170 recorded for its hooks. `setup` verifies
 every config write by reading it back and names what actually
 stands. On an ordinary clone (the laptop's plain git, CI) the
 one-time config suffices as written.
@@ -151,13 +151,13 @@ one-time config suffices as written.
   GameRight companion). DepthDriver consumes GameRight's six
   generic toolsets; GameRight consumes no DepthDriver code, so its
   face is the reverse carrier alone.
-- **WhatDwellsBelow** — the hub instantiates the pattern for both
-  its dependencies (DepthDriver, GameRight). Its PR #170 submodule
+- **The game hub's repo** — the hub instantiates the pattern for
+  both its dependencies (DepthDriver, GameRight). Its PR #170 submodule
   arrangement predates this pattern and is superseded by the
   instantiation there.
 - **isekai-time** — its desk instantiates the pattern for its
   couplings.
-- **WhatDwellsBelow-demo** — outside the coupling on fact, not
+- **The demo repo** — outside the coupling on fact, not
   exemption: it holds no GameRight, and its tree collides with
   like every file. Nothing to couple, everything to collide with.
 - **theoviralogy** — consumes no code dependencies; out of scope

@@ -198,7 +198,7 @@ def cmd_advance(root: Path, partners: list[dict]) -> int:
 def _set_config(root: Path, key: str, value: str) -> None:
     """Set a per-clone config key and verify the read-back. Some
     hosts wrap git and quarantine keys they do not recognise
-    (this VM's agent shells are one — WDB PR #170's note): there
+    (this VM's agent shells are one — the hub repo's PR #170 note): there
     the write reports success and the key is gone. Setup names
     what actually stands instead of claiming the write."""
     _git(root, "config", key, value)
