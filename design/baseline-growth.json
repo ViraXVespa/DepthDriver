@@ -1808,4 +1808,40 @@
     "reason": "the generated-files note's variants row records that main carries the workflow API variants",
     "issue": "#2105"
   }
+  ,
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/smoke/review.py",
+    "from": 97953,
+    "to": 104122,
+    "reason": "the J7 meshset charge/presentation fix: the charge seam in review.py, plural-reference enrolment in harvest.py, presentation scoping and plural fabrication in run.py, the references/prompt contract in setlib.py",
+    "issue": "#2155"
+  }
+  ,
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "tools/meshset/run.py",
+    "from": 42665,
+    "to": 48928,
+    "reason": "the J7 meshset charge/presentation fix: the charge seam in review.py, plural-reference enrolment in harvest.py, presentation scoping and plural fabrication in run.py, the references/prompt contract in setlib.py",
+    "issue": "#2155"
+  }
+  ,
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "tools/meshset/harvest.py",
+    "from": 15523,
+    "to": 19176,
+    "reason": "the J7 meshset charge/presentation fix: the charge seam in review.py, plural-reference enrolment in harvest.py, presentation scoping and plural fabrication in run.py, the references/prompt contract in setlib.py",
+    "issue": "#2155"
+  }
+  ,
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "tools/meshset/setlib.py",
+    "from": null,
+    "to": 10329,
+    "reason": "the J7 meshset charge/presentation fix: the charge seam in review.py, plural-reference enrolment in harvest.py, presentation scoping and plural fabrication in run.py, the references/prompt contract in setlib.py",
+    "issue": "#2155"
+  }
 ]
