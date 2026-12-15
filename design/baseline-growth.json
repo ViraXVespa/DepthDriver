@@ -1326,4 +1326,49 @@
     "reason": "the what-it-does index regenerates with the subjects row carrying the stated registry schemas",
     "issue": "#2064"
   }
+  ,
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/data/__init__.py",
+    "from": 161972,
+    "to": 162514,
+    "reason": "the prompts block marked legacy on the surfaces that present it, and the set_fields refusal note",
+    "issue": "#2062"
+  }
+  ,
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/data/cli.py",
+    "from": 103812,
+    "to": 103825,
+    "reason": "the prompts block marked legacy on the surfaces that present it, and the set_fields refusal note",
+    "issue": "#2062"
+  }
+  ,
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/mcp/server.py",
+    "from": 179750,
+    "to": 179923,
+    "reason": "the prompts block marked legacy on the surfaces that present it, and the set_fields refusal note",
+    "issue": "#2062"
+  }
+  ,
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "design/game-data.md",
+    "from": 73842,
+    "to": 74193,
+    "reason": "the prompts block marked legacy in the record spec and the MCP inventory",
+    "issue": "#2062"
+  }
+  ,
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "design/mcp-server.md",
+    "from": 100682,
+    "to": 100830,
+    "reason": "the prompts block marked legacy in the record spec and the MCP inventory",
+    "issue": "#2062"
+  }
 ]
