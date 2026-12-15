@@ -267,11 +267,27 @@
   },
   {
     "path": "depthdriver/drivers/ref_fill.py",
-    "bytes": 16329
+    "bytes": 16977,
+    "raises": [
+      {
+        "from": 16329,
+        "to": 16977,
+        "reason": "issues #2149, #2150, #2151, #2152: the checklist review's charge/settle agreement — one reply contract with no verdict field, the facing denomination and abstention, the frame-named scale charge",
+        "issue": "#2149"
+      }
+    ]
   },
   {
     "path": "depthdriver/drivers/review.py",
-    "bytes": 30753
+    "bytes": 32984,
+    "raises": [
+      {
+        "from": 30753,
+        "to": 32984,
+        "reason": "issues #2149, #2150, #2151, #2152: the checklist review's charge/settle agreement — one reply contract with no verdict field, the facing denomination and abstention, the frame-named scale charge",
+        "issue": "#2149"
+      }
+    ]
   },
   {
     "path": "depthdriver/drivers/run.py",
@@ -676,7 +692,7 @@
   },
   {
     "path": "depthdriver/studio/picchecks.py",
-    "bytes": 89741,
+    "bytes": 90146,
     "raises": [
       {
         "from": 88940,
@@ -689,6 +705,12 @@
         "to": 89741,
         "reason": "the edit handler returns the drawn picture's used entry, so an edit run records the prompt it sent",
         "issue": "#2050"
+      },
+      {
+        "from": 89741,
+        "to": 90146,
+        "reason": "issues #2149, #2150, #2151, #2152: the checklist review's charge/settle agreement — one reply contract with no verdict field, the facing denomination and abstention, the frame-named scale charge",
+        "issue": "#2149"
       }
     ]
   },

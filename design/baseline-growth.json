@@ -1798,5 +1798,29 @@
     "to": 51125,
     "reason": "issue #2140: corroboration settler fixes — per-side counts, per-part pose and thinness, view denomination, word-grain features",
     "issue": "#2140"
-  }
+  },
+ {
+  "baseline": "design/file-cap-baseline.json",
+  "path": "depthdriver/drivers/ref_fill.py",
+  "from": 16329,
+  "to": 16977,
+  "reason": "issues #2149, #2150, #2151, #2152: the checklist review's charge/settle agreement — one reply contract with no verdict field, the facing denomination and abstention, the frame-named scale charge",
+  "issue": "#2149"
+ },
+ {
+  "baseline": "design/file-cap-baseline.json",
+  "path": "depthdriver/drivers/review.py",
+  "from": 30753,
+  "to": 32984,
+  "reason": "issues #2149, #2150, #2151, #2152: the checklist review's charge/settle agreement — one reply contract with no verdict field, the facing denomination and abstention, the frame-named scale charge",
+  "issue": "#2149"
+ },
+ {
+  "baseline": "design/file-cap-baseline.json",
+  "path": "depthdriver/studio/picchecks.py",
+  "from": 89741,
+  "to": 90146,
+  "reason": "issues #2149, #2150, #2151, #2152: the checklist review's charge/settle agreement — one reply contract with no verdict field, the facing denomination and abstention, the frame-named scale charge",
+  "issue": "#2149"
+ }
 ]
