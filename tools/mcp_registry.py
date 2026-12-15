@@ -33,7 +33,8 @@ def hand_tools() -> list:
 
     return (mcp_server._data_tools() + mcp_server._catalog_tools()
             + mcp_server._build_tools() + mcp_server._check_tools()
-            + mcp_server._job_tools() + mcp_server._status_tools()
+            + mcp_server._job_tools() + mcp_server._tune_tools()
+            + mcp_server._status_tools()
             + mcp_server._feedback_tools() + mcp_server._server_tools())
 
 

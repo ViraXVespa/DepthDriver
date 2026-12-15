@@ -101,6 +101,10 @@ prompts:
 - {prompt: "Watch a single run and show its status, stage, progress and new events since a sequence number", type: should, expect: [job]}
 - {prompt: "List all the runs there have been, newest first", type: should, expect: [jobs]}
 - {prompt: "Ask a running job to stop", type: should, expect: [job_cancel]}
+# ---- should: tune --------------------------------------------------------
+- {prompt: "Start an agent-route tune loop over this subject step's starting picture: I will review each still against the checklist role and make the correction edits with my own tools, and the loop keeps the turn limit, the hold when a check goes unjudged, and the dd.tune/1 report", type: should, expect: [tune_start]}
+- {prompt: "Answer the standing question of my tune session: here is my review verdict — the failed check ids, the per-check rows, and the checks I did not judge under unjudged", type: should, expect: [tune_answer]}
+- {prompt: "Show my tune session as it stands: the question it waits on, or its finished dd.tune/1 report", type: should, expect: [tune_status]}
 # ---- should: status, marks, verify, feedback ----------------------------
 - {prompt: "Show the Working and Broken marks and their notes, with counts by state", type: should, expect: [status]}
 - {prompt: "Mark a workflow, action or step as working or broken and leave a note with the mark", type: should, expect: [mark]}
