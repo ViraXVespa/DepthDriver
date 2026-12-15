@@ -1281,4 +1281,31 @@
     "reason": "the shared mesh-prompt defect fixes (#2045-#2048): the inventory charge rebuilt per case from corroborate.PARTS and the declared-parts derivation, the mesh question set, and the contract version 6 record",
     "issue": "#2045"
   }
+  ,
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/studio/picchecks.py",
+    "from": 88940,
+    "to": 89262,
+    "reason": "the smooth handler names the run's front picture in its result, so the run can record the picture the body was built from",
+    "issue": "#2049"
+  }
+  ,
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/smoke/runner.py",
+    "from": 85088,
+    "to": 86004,
+    "reason": "the runner records a smooth run's front picture as the review's reference (the _front_picture_input rule and its call)",
+    "issue": "#2049"
+  }
+  ,
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/studio/sim.py",
+    "from": 46348,
+    "to": 46417,
+    "reason": "the sim backend's smooth result names the front picture the same way the real handler's does",
+    "issue": "#2049"
+  }
 ]
