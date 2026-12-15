@@ -4913,6 +4913,9 @@ class TerritoryCaseTests(unittest.TestCase):
     PRE_2051_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2051_TERRITORY_ACTION_FINGERPRINTS"]
     PRE_2053_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2053_TERRITORY_ACTION_FINGERPRINTS"]
     PRE_2054_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_2054_WORKFLOW_FINGERPRINTS"]
+    PRE_2092_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2092_ACTION_FINGERPRINTS"]
+    PRE_2092_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_2092_WORKFLOW_FINGERPRINTS"]
+    PRE_2092_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2092_TERRITORY_ACTION_FINGERPRINTS"]
 
     # The fingerprint action:variant carried until the card judge
     # learned to read each region's colour as a number beside the
@@ -5419,6 +5422,54 @@ class TerritoryCaseTests(unittest.TestCase):
         baseline, kept only by record 060. The skipped case reads
         skipped, ahead of any entry's freshness."""
         old = self.PRE_2045_TERRITORY_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
+
+    def test_entries_recorded_before_the_2092_judging_bound_read_stale(self):
+        """The three tracked mesh action entries from before the
+        mesh judging bound (issue #2092) read stale: the
+        corroboration and geometry code in their judge closure
+        changed text — the context built once per entry, the
+        raster welded past 500,000 faces, the piece labels hooked
+        instead of propagated — while every measurement stood
+        still, so the old values are owed a re-run under the code
+        as it now stands, not because it judges differently."""
+        old = self.PRE_2092_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_workflow_entries_recorded_before_the_2092_judging_bound_read_stale(self):
+        """The six mesh workflow entries from before the mesh
+        judging bound read stale, the same read as the tracked
+        set: their judge closure carries the corroboration code
+        whose text moved, and the old values stand outside the
+        tracked baseline, kept only by record 065."""
+        old = self.PRE_2092_WORKFLOW_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_territory_entries_recorded_before_the_2092_judging_bound_read_stale(self):
+        """The twelve untracked action and territory entries from
+        before the mesh judging bound read stale, the same read
+        as the baseline set: the mesh cases among them share the
+        judge closure whose text moved, and the old values stand
+        outside the tracked baseline, kept only by record 065.
+        The skipped case reads skipped, ahead of any entry's
+        freshness."""
+        old = self.PRE_2092_TERRITORY_ACTION_FINGERPRINTS
         doc = {"schema": ledger_mod.SCHEMA, "cases": {
             case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
         self.assertEqual(ledger_mod.validate_doc(doc), [])
