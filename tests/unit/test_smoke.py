@@ -4911,6 +4911,8 @@ class TerritoryCaseTests(unittest.TestCase):
     PRE_2051_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2051_ACTION_FINGERPRINTS"]
     PRE_2051_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_2051_WORKFLOW_FINGERPRINTS"]
     PRE_2051_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2051_TERRITORY_ACTION_FINGERPRINTS"]
+    PRE_2053_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2053_TERRITORY_ACTION_FINGERPRINTS"]
+    PRE_2054_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_2054_WORKFLOW_FINGERPRINTS"]
 
     # The fingerprint action:variant carried until the card judge
     # learned to read each region's colour as a number beside the
@@ -5424,6 +5426,70 @@ class TerritoryCaseTests(unittest.TestCase):
         for case_id in old:
             expected = "skipped" if self.by_id[case_id].skip else "stale"
             self.assertEqual(cov["cases"][case_id], expected, case_id)
+
+    def test_territory_body_standards_close_on_what_the_sheet_shows(self):
+        """The four territory body scenarios' success standards
+        close on the body the sheet shows (issue #2053): the
+        closing tail they carried — the type's own recipe and step
+        wiring, "which is what this case exists to prove" — named a
+        proof target no panel can show, so no reviewer could
+        honestly settle it. The standards now end where the
+        action's own body standard ends: on the body's shape,
+        completeness and soundness."""
+        for case_id in ("action:body@npc/body", "action:body@enemy/model",
+                        "action:body@sub-boss/model", "action:body@boss/model"):
+            scenario = self.by_id[case_id].scenario
+            self.assertNotIn("exists to prove", scenario, case_id)
+            self.assertNotIn("carried by", scenario, case_id)
+            self.assertTrue(scenario.endswith("collapsed or melted geometry."),
+                            (case_id, scenario[-80:]))
+
+    def test_refine_standard_names_no_unshown_comparison(self):
+        """The refine scenarios' success standard (issue #2054):
+        "cleaner" charged a comparison against the pre-refine
+        body, a mesh no review attaches, so the comparative could
+        never be settled from what the reviewer is shown. The
+        standard now judges what the sheet and the attached
+        reference settle: the shape matches the subject in the
+        reference, and the surface is clean and even on the body
+        shown."""
+        for case_id in ("workflow:hi3d-int8", "workflow:direct3d-v3-1536"):
+            scenario = self.by_id[case_id].scenario
+            self.assertNotIn("cleaner", scenario, case_id)
+            self.assertIn("matches the subject in the reference", scenario, case_id)
+            self.assertIn("clean, even surface", scenario, case_id)
+
+    def test_territory_entries_recorded_before_the_2053_tail_fix_read_stale(self):
+        """The four territory body entries from before the
+        proof-target tail fix (issue #2053) read stale: their
+        scenarios' standards closed on the type's recipe and step
+        wiring, which the panels cannot show, and the scenario
+        words are part of the case's fingerprint. The old values
+        stand outside the tracked baseline, kept only by record
+        064."""
+        old = self.PRE_2053_TERRITORY_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
+
+    def test_workflow_entries_recorded_before_the_2054_refine_fix_read_stale(self):
+        """The two refine workflow entries from before the refine
+        comparative fix (issue #2054) read stale: their scenario's
+        standard charged "cleaner" against a pre-refine body no
+        review attaches, and the scenario words are part of the
+        case's fingerprint. The old values stand outside the
+        tracked baseline, kept only by record 064."""
+        old = self.PRE_2054_WORKFLOW_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
 
     def test_entries_recorded_before_the_2051_review_words_read_stale(self):
         """The twelve tracked action entries from before the
