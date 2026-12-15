@@ -1,7 +1,7 @@
 """The showcase page's machine carry (issue #2104).
 
 showcase/index.html is generated from docs/FEATURES.md, README.md,
-and the style-pack sources by tools/build_showcase.py --write.
+and the style-pack sources by the showcase builder's --write mode.
 These tests hold the carry workflow (.github/workflows/showcase-page.yml)
 to the shape the sibling carries established (issues #2102, #2103,
 #2106): main rebuilds the page when one of its sources changes,

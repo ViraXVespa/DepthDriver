@@ -1808,4 +1808,13 @@
     "reason": "the generated-files note's variants row records that main carries the workflow API variants",
     "issue": "#2105"
   }
+  ,
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "docs/field-notes/practice/generated-files.md",
+    "from": 10422,
+    "to": 11127,
+    "reason": "the generated-files note gains the showcase page's carry row",
+    "issue": "#2104"
+  }
 ]
