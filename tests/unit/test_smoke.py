@@ -25,6 +25,7 @@ from depthdriver.smoke import arbitrate as arbitrate_mod
 from depthdriver.smoke import artifacts as artifacts_mod
 from depthdriver.smoke import cases as cases_mod
 from depthdriver.smoke import coverage as coverage_mod
+from depthdriver.smoke import docissues as docissues_mod
 from depthdriver.smoke import expects as expects_mod
 from depthdriver.smoke import fixtures, judgeid, ledger as ledger_mod
 from depthdriver.smoke import media as media_mod
@@ -12059,6 +12060,189 @@ class WatchTests(TempDirCase):
         watcher.progress = progress
         watcher.run()
         self.assertEqual(recorded, ["f" * 40])
+
+
+class DocumentedSkipTests(TempDirCase):
+    """Issue #2043: the documented-issue skip. A case whose standing
+    verdict is FAIL and whose failure signature — its id plus the
+    suspicion classes standing on its entry — is linked in the map
+    beside the ledger to an open issue is held out of the watch's
+    drain: re-running it would only confirm the documented failure.
+    The case re-earns the cycle after the issue closes. A PASS
+    standing always re-earns, and an unlinked FAIL is untouched."""
+
+    CASE = "workflow:qwen-int8"
+    ISSUE = 4242
+
+    def setUp(self):
+        super().setUp()
+        self.base = Path(self.td.name)
+        made = fixtures.build(self.base / "fx")
+        self.fake = WatchFakeComfy(made["mesh"])
+        self.clock = FakeClock()
+        self.fake.clock = self.clock
+        self.ledger_file = self.base / "smoke.json"
+        self.map_file = self.base / "documented-issues.json"
+        self.lines: list[str] = []
+        self.states: dict[int, str | None] = {}
+        self.case = next(c for c in cases_mod.derive_cases() if c.id == self.CASE)
+
+    def _issue_state(self, number: int):
+        return self.states.get(number)
+
+    def _make_watcher(self, **kw) -> watch_mod.Watcher:
+        kw.setdefault("idle_seconds", 10)
+        kw.setdefault("poll_seconds", 5)
+        kw.setdefault("recheck_seconds", 10)
+        kw.setdefault("remote_stamp", None)
+        kw.setdefault("issue_state", self._issue_state)
+        return watch_mod.Watcher(self.fake, clock=self.clock, sleep=self.clock.sleep,
+                                 progress=self.lines.append, ledger_file=self.ledger_file,
+                                 scratch_base=self.base / "run", **kw)
+
+    def _record(self, case, verdict: str, *, stale: bool = False, classes=()) -> None:
+        entry = {"at": ledger_mod.now_iso(), "verdict": verdict,
+                 "fingerprint": "0" * 64 if stale else case.fingerprint,
+                 "seconds": 0.5, "vram_mib": None, "measurements": {},
+                 "problems": ["stub failure"], "notProven": [],
+                 "request": {"prompt": "stub", "negative": None}}
+        if classes:
+            entry["review"] = {
+                "at": ledger_mod.now_iso(), "fingerprint": entry["fingerprint"],
+                "workflow": "qwen3-vl-int8", "model": "qwen3vl-int8.gguf",
+                "outcome": "fail", "answers": {}, "explanation": "stub review",
+                "corroboration": {"state": "flagged", "suspicions": [
+                    {"class": cls, "source": "structural", "outcome": "corroborated",
+                     "part": None, "text": ""} for cls in classes]}}
+        ledger_mod.record(case.id, entry, self.ledger_file)
+
+    def _link(self, case, classes, issue: int | None = None) -> None:
+        doc = docissues_mod.load(self.map_file)
+        docissues_mod.record_link(doc, case.id, list(classes),
+                                  self.ISSUE if issue is None else issue, by="test")
+        docissues_mod.save(doc, self.map_file)
+
+    def _owed_ids(self, watcher) -> list[str]:
+        return [c.id for c in watcher.owed_cases()]
+
+    # -- the signature and the map, read from the store's own records
+
+    def test_standing_classes_read_the_store_record(self):
+        entry = {"review": {
+            "corroboration": {"suspicions": [
+                {"class": "missing_part", "source": "vl"},
+                {"class": "duplicated_part", "source": "structural"},
+                {"class": "missing_part", "source": "structural"}]},
+            "arbitration": {"claims": [
+                {"class": "guide", "text": "off centre"},
+                {"class": None, "text": "unclassifiable"},
+                {"text": "no class at all"}]}}}
+        self.assertEqual(docissues_mod.standing_classes(entry),
+                         ["duplicated_part", "guide", "missing_part"])
+        self.assertEqual(docissues_mod.standing_classes({}), [])
+        self.assertEqual(docissues_mod.standing_classes(None), [])
+        self.assertEqual(docissues_mod.signature("action:x", entry),
+                         {"case": "action:x",
+                          "classes": ["duplicated_part", "guide", "missing_part"]})
+
+    def test_the_map_round_trips_and_matches_exactly(self):
+        record = docissues_mod.add_link(self.case.id, ["missing_part"], self.ISSUE,
+                                        by="test", path=self.map_file)
+        self.assertEqual(record["issue"], self.ISSUE)
+        doc = docissues_mod.load(self.map_file)
+        self.assertEqual(docissues_mod.linked_issue(doc, self.case.id, ["missing_part"]),
+                         self.ISSUE)
+        # The match is exact: a failure that comes back with different
+        # classes is a different failure, and no link speaks for it.
+        self.assertIsNone(docissues_mod.linked_issue(doc, self.case.id, []))
+        self.assertIsNone(docissues_mod.linked_issue(
+            doc, self.case.id, ["missing_part", "thinness"]))
+        self.assertIsNone(docissues_mod.linked_issue(doc, "workflow:other", ["missing_part"]))
+        # Re-filing the same signature under a new issue replaces the link.
+        docissues_mod.record_link(doc, self.case.id, ["missing_part"], 5555, by="test")
+        self.assertEqual(docissues_mod.linked_issue(doc, self.case.id, ["missing_part"]), 5555)
+        self.assertEqual(len(doc["links"]), 1)
+
+    # -- the watcher's selection
+
+    def test_a_linked_stale_fail_is_deferred_while_its_issue_is_open(self):
+        self._record(self.case, "fail", stale=True, classes=["missing_part"])
+        self._link(self.case, ["missing_part"])
+        self.states[self.ISSUE] = "open"
+        watcher = self._make_watcher()
+        self.assertNotIn(self.CASE, self._owed_ids(watcher))
+        self.assertEqual(watcher._documented, {self.CASE: self.ISSUE})
+        self.assertTrue(any("is deferred" in line and f"#{self.ISSUE}" in line
+                            for line in self.lines), self.lines)
+        # The studio count's pure form reads the same standing.
+        doc = ledger_mod.load(self.ledger_file)
+        map_doc = docissues_mod.load(self.map_file)
+        self.assertEqual(docissues_mod.deferred(
+            cases_mod.derive_cases(), doc, map_doc, self._issue_state),
+            {self.CASE: self.ISSUE})
+
+    def test_a_linked_current_fail_is_deferred_too(self):
+        """The skip is not only for fingerprint-moved cases: a FAIL
+        standing at its current fingerprint is owed the watch's
+        once-a-session re-run, and that re-run is the same drain over
+        documented material."""
+        self._record(self.case, "fail", classes=["missing_part"])
+        self._link(self.case, ["missing_part"])
+        self.states[self.ISSUE] = "open"
+        watcher = self._make_watcher()
+        self.assertNotIn(self.CASE, self._owed_ids(watcher))
+
+    def test_the_case_reearns_the_cycle_after_its_issue_closes(self):
+        self._record(self.case, "fail", stale=True, classes=["missing_part"])
+        self._link(self.case, ["missing_part"])
+        self.states[self.ISSUE] = "open"
+        watcher = self._make_watcher()
+        self.assertNotIn(self.CASE, self._owed_ids(watcher))
+        self.states[self.ISSUE] = "closed"
+        self.clock.sleep(watch_mod.ISSUE_STATE_CACHE_SECONDS + 1)
+        self.assertIn(self.CASE, self._owed_ids(watcher))
+        self.assertEqual(watcher._documented, {})
+        self.assertTrue(any("is released" in line for line in self.lines), self.lines)
+
+    def test_a_pass_standing_case_is_never_deferred(self):
+        """A fingerprint move under a passing case is regression
+        detection, not confirmation: linked or not, it re-earns."""
+        self._record(self.case, "pass", stale=True, classes=["missing_part"])
+        self._link(self.case, ["missing_part"])
+        self.states[self.ISSUE] = "open"
+        watcher = self._make_watcher()
+        self.assertIn(self.CASE, self._owed_ids(watcher))
+        self.assertEqual(watcher._documented, {})
+
+    def test_an_unlinked_fail_drains_normally(self):
+        self._record(self.case, "fail", stale=True, classes=["missing_part"])
+        self.states[self.ISSUE] = "open"
+        watcher = self._make_watcher()
+        self.assertIn(self.CASE, self._owed_ids(watcher))
+        # A link recorded against a different signature does not hold it.
+        self._link(self.case, ["thinness"])
+        self.assertIn(self.CASE, self._owed_ids(watcher))
+        self.assertEqual(watcher._documented, {})
+
+    def test_an_unreadable_state_neither_defers_nor_releases(self):
+        self._record(self.case, "fail", stale=True, classes=["missing_part"])
+        self._link(self.case, ["missing_part"])
+        watcher = self._make_watcher()
+        # Unknown (the reader has no answer): the case drains.
+        self.assertIn(self.CASE, self._owed_ids(watcher))
+        # Open: it defers.
+        self.states[self.ISSUE] = "open"
+        self.clock.sleep(watch_mod.ISSUE_STATE_MISS_CACHE_SECONDS + 1)
+        self.assertNotIn(self.CASE, self._owed_ids(watcher))
+        # Unknown again: the standing deferral holds — an outage does
+        # not spend the card re-confirming a documented failure.
+        del self.states[self.ISSUE]
+        self.clock.sleep(watch_mod.ISSUE_STATE_CACHE_SECONDS + 1)
+        self.assertNotIn(self.CASE, self._owed_ids(watcher))
+        # Closed: it releases.
+        self.states[self.ISSUE] = "closed"
+        self.clock.sleep(watch_mod.ISSUE_STATE_MISS_CACHE_SECONDS + 1)
+        self.assertIn(self.CASE, self._owed_ids(watcher))
 
 
 class CheckoutHeadTests(TempDirCase):
