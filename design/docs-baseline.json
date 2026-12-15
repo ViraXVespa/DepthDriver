@@ -77,7 +77,7 @@
   },
   {
     "path": "design/mcp-server.md",
-    "bytes": 100830,
+    "bytes": 101718,
     "raises": [
       {
         "from": 99404,
@@ -102,6 +102,12 @@
         "to": 100830,
         "reason": "the prompts block marked legacy in the record spec and the MCP inventory",
         "issue": "#2062"
+      },
+      {
+        "from": 100830,
+        "to": 101718,
+        "reason": "the prompt packet's identity, parts and premises parts documented in the MCP design doc",
+        "issue": "#2063"
       }
     ]
   },
