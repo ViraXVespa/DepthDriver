@@ -399,6 +399,24 @@ def _front_picture_input(spec: dict, result: dict, game_root: Path):
     return None
 
 
+def _setup_role(spec: dict, setup: dict) -> str:
+    """The role a setup job's output carries in the run's input record
+    (issue #2051): what the thing IS to the action that consumed it,
+    in the review's own terms — the subject's approved picture a body
+    is built from and an edit draws on, the built body an edit
+    refined a copy of — not the queue mechanics that produced it
+    ("made by a setup job"), which told the reviewer nothing about
+    what they were looking at. A setup whose product has no such
+    plain name in the judged action's terms keeps the standing
+    words."""
+    action, run = spec.get("action"), setup.get("run")
+    if run == "generate" and action in ("body", "edit"):
+        return "The subject's approved picture"
+    if run == "body" and action == "edit":
+        return "The subject's built body, the mesh the edit refined a copy of"
+    return "Made by a setup job, then fed to this action"
+
+
 def _action_inputs(studio: _Studio, fed: list) -> list:
     """The (role, file) pairs an action case's judged run works from:
     what its setup jobs made and fed forward — the tile pictures a Wang
@@ -1300,7 +1318,7 @@ def _run_action_case(case, studio: _Studio, fixture_paths: dict) -> tuple[dict, 
             # the paths ride along for the input record (see _action_inputs).
             for a in result.get("added") or []:
                 if a.get("path"):
-                    fed.append(("Made by a setup job, then fed to this action", a["path"]))
+                    fed.append((_setup_role(spec, setup), a["path"]))
             if setup.get("approve"):
                 added = result.get("added") or []
                 if not added:
