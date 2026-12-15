@@ -1272,4 +1272,13 @@
     "reason": "the resident-service section states the service is optional, per-machine setup (the Author's direction on #2033)",
     "issue": "#2033"
   }
+  ,
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/smoke/review.py",
+    "from": 90501,
+    "to": 96318,
+    "reason": "the shared mesh-prompt defect fixes (#2045-#2048): the inventory charge rebuilt per case from corroborate.PARTS and the declared-parts derivation, the mesh question set, and the contract version 6 record",
+    "issue": "#2045"
+  }
 ]

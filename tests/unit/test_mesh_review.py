@@ -242,9 +242,61 @@ class MeshReview(TempDirCase):
     def test_the_inventory_charge_names_the_corroboration_vocabulary(self):
         # Issue #2008: the prompt's inventory and the corroboration
         # checks name the same parts — one vocabulary, two readers.
-        for part in review_mod._INVENTORY_PARTS + review_mod._INVENTORY_WHERE_SHOWN:
-            self.assertIn(part, cor.PARTS)
-        self.assertIn("exactly once", review_mod.MESH_INVENTORY_CHARGE)
+        # Issue #2046: the charge's list IS that vocabulary — every
+        # part a check can name is charged (the calf included), in
+        # the vocabulary's own order, so no settleable part stands
+        # uncharged and no charged part is foreign to the court.
+        charged = review_mod._INVENTORY_PARTS + review_mod._INVENTORY_WHERE_SHOWN
+        self.assertEqual(set(charged), set(cor.PARTS))
+        self.assertEqual(charged, tuple(cor.PARTS))
+        self.assertIn("calf", review_mod._INVENTORY_PARTS)
+
+    def test_the_inventory_charge_counts_against_the_reference(self):
+        # Issue #2045: the first wording demanded each part present
+        # "exactly once" and called a part "present twice"
+        # duplicated — a rule that fails every sound body, whose
+        # paired parts are present twice by design. The charge now
+        # counts each kind against the reference figure's own count,
+        # and counts copies on the body, not sightings in the
+        # panels — the clay note's own distinction, in the charge's
+        # own words.
+        for declared in ([], ["head", "leg", "calf"]):
+            charge = review_mod._inventory_charge(declared)
+            self.assertNotIn("exactly once", charge)
+            self.assertNotIn("present twice is duplicated", charge)
+            self.assertIn("the count the reference figure shows", charge)
+            self.assertIn("not sightings in the panels", charge)
+            self.assertIn("calves", charge)
+
+    def test_the_charge_names_what_settles_for_this_case(self):
+        # Issue #2046: one fixed charge pretended a uniform
+        # enforcement no family has. Assembled per case, the charge
+        # names the parts this case declares — the ones a check
+        # settles against the mesh itself — and says the rest rest
+        # on the reviewer's count; a case declaring nothing says no
+        # part claim settles at all.
+        _gates, declared = review_mod._mesh_expectations(self.cases["action:body"])
+        self.assertEqual(declared, ["head", "leg", "calf"])
+        charge = review_mod._inventory_charge(declared)
+        self.assertIn("declares measures for heads, legs and calves", charge)
+        self.assertIn("settled against the mesh itself", charge)
+        self.assertIn("your count against the reference figure is the only record", charge)
+        _gates, declared = review_mod._mesh_expectations(self.cases["workflow:hunyuan-2.1"])
+        self.assertEqual(declared, [])
+        charge = review_mod._inventory_charge(declared)
+        self.assertIn("declares no part measures", charge)
+        self.assertIn("recorded suspicions the measurements do not settle", charge)
+
+    def test_the_charge_leaves_the_second_questions_other_leg_standing(self):
+        # Issue #2046: the charge once declared the second question
+        # "answered by a part inventory", narrowing it against the
+        # scenario, whose standard also judges the body's form and
+        # proportions. The inventory now settles the completeness
+        # leg only, and says so.
+        charge = review_mod._inventory_charge([])
+        self.assertIn("two legs", charge)
+        self.assertIn("the same overall form and proportions", charge)
+        self.assertNotIn("is answered by a part inventory", charge)
 
     def test_a_whole_body_passes_clean_and_raises_nothing(self):
         case_id = "action:body"
