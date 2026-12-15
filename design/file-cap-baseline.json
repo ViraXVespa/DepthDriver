@@ -61,7 +61,15 @@
   },
   {
     "path": "depthdriver/comfy/workflows.py",
-    "bytes": 38374
+    "bytes": 39611,
+    "raises": [
+      {
+        "from": 38374,
+        "to": 39611,
+        "reason": "splicing a subject's steps refuses a middle step that hands on a 3D model, a clip, a sound, or no picture",
+        "issue": "#1928"
+      }
+    ]
   },
   {
     "path": "depthdriver/config/host.py",
@@ -632,7 +640,15 @@
   },
   {
     "path": "depthdriver/studio/steps.py",
-    "bytes": 21244
+    "bytes": 21816,
+    "raises": [
+      {
+        "from": 21244,
+        "to": 21816,
+        "reason": "splicing a subject's steps refuses a middle step that hands on a 3D model, a clip, a sound, or no picture",
+        "issue": "#1928"
+      }
+    ]
   },
   {
     "path": "depthdriver/studio/stills.py",
