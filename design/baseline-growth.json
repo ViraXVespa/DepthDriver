@@ -1245,4 +1245,13 @@
     "reason": "dd nodes lands (issue #2024): the code-map's ComfyUI client row gains the depthdriver/nodes package group (CI's code-map check named the package unmapped) (record restated at the merge with main: main's #2033 record carries the 12397 -> 12411 step, so as this change lands the move is 12411 -> 12508)",
     "issue": "#2024"
   }
+  ,
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "tools/pre_pr_gate.py",
+    "from": 14734,
+    "to": 14907,
+    "reason": "the gate collects the declared code-map check's verdict with the other declared checks, and its header names the #2055 reconciliation",
+    "issue": "#2055"
+  }
 ]

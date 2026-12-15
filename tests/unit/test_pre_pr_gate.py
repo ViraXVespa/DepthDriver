@@ -152,6 +152,17 @@ class LandingConsumption(unittest.TestCase):
             self.assertIn(f"  {name}:", text)
         self.assertIn("gameright prove prove", text)
         self.assertIn("gameright doc changelog check", text)
+        self.assertIn("gameright doc code-map check", text)
+
+    def test_the_declaration_names_the_direct_steps(self):
+        """Issue #2055: the gate's direct steps live in the
+        declaration's direct: section (GameRight #659's grammar),
+        not only in a programme record — the distance between the
+        two lists is where the code-map check fell through."""
+        text = pg.DECLARATION.read_text(encoding="utf-8")
+        self.assertIn("direct:", text)
+        for name in ("claim", "demo freshness", "scoped guards"):
+            self.assertIn(f"  {name}:", text)
 
     def test_parse_landing_maps_a_pass_and_a_miss(self):
         results = pg.parse_landing(LANDING_SAMPLE)
