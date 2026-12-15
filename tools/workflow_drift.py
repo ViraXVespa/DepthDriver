@@ -39,7 +39,7 @@ does not support. The check runs as a scoped guard
 landing (.github/workflows/gameright-workflows.yml).
 
 The tooling is located, never imported (docs/GAMERIGHT.md), via
-tools/roadmap_check.py's finder, and every verdict names it. No
+the roadmap gate's finder seam, and every verdict names it. No
 nameable install: plain words and a pass here, a failure when
 WORKFLOW_DRIFT_REQUIRED=1 (the landing carry sets it), the
 roadmap gate's doctrine (issue #996).

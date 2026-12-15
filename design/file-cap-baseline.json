@@ -830,7 +830,7 @@
   },
   {
     "path": "tools/affected_tests.py",
-    "bytes": 25901,
+    "bytes": 27121,
     "raises": [
       {
         "from": 25726,
@@ -843,6 +843,12 @@
         "to": 25901,
         "reason": "the baseline pawl's guard inputs gain the growth denominations and the growth renderer",
         "issue": "#2179"
+      },
+      {
+        "from": 25901,
+        "to": 27121,
+        "reason": "the workflow drift check enters as a new tool over the cap, and the guard wiring grows check_pr.py and affected_tests.py",
+        "issue": "#2184"
       }
     ]
   },
@@ -872,7 +878,7 @@
   },
   {
     "path": "tools/check_pr.py",
-    "bytes": 33333,
+    "bytes": 33553,
     "raises": [
       {
         "from": 29729,
@@ -885,6 +891,12 @@
         "to": 33333,
         "reason": "check_pr's timing accounting lands: the timing log path and mode naming and the recorder wiring in main (the recorder itself lives in the new tools/check_pr_timing.py, under the cap)",
         "issue": "#2036"
+      },
+      {
+        "from": 33333,
+        "to": 33553,
+        "reason": "the workflow drift check enters as a new tool over the cap, and the guard wiring grows check_pr.py and affected_tests.py",
+        "issue": "#2184"
       }
     ]
   },
@@ -1075,5 +1087,17 @@
   {
     "path": "tools/verb_registration.py",
     "bytes": 30432
+  },
+  {
+    "path": "tools/workflow_drift.py",
+    "bytes": 10867,
+    "raises": [
+      {
+        "from": null,
+        "to": 10867,
+        "reason": "the workflow drift check enters as a new tool over the cap, and the guard wiring grows check_pr.py and affected_tests.py",
+        "issue": "#2184"
+      }
+    ]
   }
 ]
