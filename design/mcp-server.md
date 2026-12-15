@@ -418,8 +418,8 @@ as one long-lived process — one canonical instance per (repo, game store) — 
 sockets under the user's runtime directory (`<runtime>/dd-mcp/<store-key>-ro.sock` and
 `-rw.sock`, the key a short hash of the store's canonical path). The split keeps the client's
 gate where the spawn shape keeps it: a read-only session uses the ro endpoint and the server
-itself refuses its writes; the rw endpoint serves only a client started `--write --by muse`,
-and its server carries that signature. Both servers sit on one Backend, and every call passes
+itself refuses its writes; the rw endpoint serves only a client started with `--write`
+and the connector client's usual `--by` signature, and its server carries that signature. Both servers sit on one Backend, and every call passes
 through one lock, so the service serializes store writes the way the stdio loop serializes one
 session's calls. The wire is the stdio wire unchanged — newline-delimited JSON-RPC — so each
 socket connection is its own channel into `Server.handle` and no proxy or id-rewriting stands
