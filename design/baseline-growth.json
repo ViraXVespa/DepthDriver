@@ -1799,4 +1799,13 @@
     "reason": "issue #2140: corroboration settler fixes — per-side counts, per-part pose and thinness, view denomination, word-grain features",
     "issue": "#2140"
   }
+  ,
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "docs/field-notes/practice/generated-files.md",
+    "from": 9987,
+    "to": 10422,
+    "reason": "the generated-files note's variants row records that main carries the workflow API variants",
+    "issue": "#2105"
+  }
 ]

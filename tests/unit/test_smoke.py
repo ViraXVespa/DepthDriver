@@ -4925,6 +4925,9 @@ class TerritoryCaseTests(unittest.TestCase):
     PRE_2155_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2155_ACTION_FINGERPRINTS"]
     PRE_2155_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_2155_WORKFLOW_FINGERPRINTS"]
     PRE_2155_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2155_TERRITORY_ACTION_FINGERPRINTS"]
+    PRE_2153_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2153_ACTION_FINGERPRINTS"]
+    PRE_2153_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_2153_WORKFLOW_FINGERPRINTS"]
+    PRE_2153_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2153_TERRITORY_ACTION_FINGERPRINTS"]
 
     # The fingerprint action:variant carried until the card judge
     # learned to read each region's colour as a number beside the
@@ -5597,6 +5600,23 @@ class TerritoryCaseTests(unittest.TestCase):
         for case_id in old:
             expected = "skipped" if self.by_id[case_id].skip else "stale"
             self.assertEqual(cov["cases"][case_id], expected, case_id)
+    def test_entries_recorded_before_the_2153_fixture_content_hash_read_stale(self):
+        """The thirteen tracked fixture-feeding entries from before
+        the fixture-content hash (issue #2153) read stale. The fixture
+        component of the fingerprint hashed the written file's bytes,
+        which are a fact about the writing platform — a PNG's deflate
+        stream, a text file's newline — so the thirteen pins were
+        irreproducible on a Windows derivation (issue #2131); the
+        component now hashes the fixtures' content. The old values
+        are owed a re-run under the hash as it now stands."""
+        old = self.PRE_2153_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
 
     def test_workflow_entries_recorded_before_the_2155_charge_fix_read_stale(self):
         """The workflow entries from before the meshset charge fix
@@ -5604,6 +5624,18 @@ class TerritoryCaseTests(unittest.TestCase):
         values stand outside the tracked baseline, kept only by
         record 068."""
         old = self.PRE_2155_WORKFLOW_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
+    def test_workflow_entries_recorded_before_the_2153_fixture_content_hash_read_stale(self):
+        """The workflow entries from before the fixture-content hash
+        read stale, the same read as the tracked set. Their old values
+        stand outside the tracked baseline, kept only by record 068."""
+        old = self.PRE_2153_WORKFLOW_FINGERPRINTS
         doc = {"schema": ledger_mod.SCHEMA, "cases": {
             case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
         self.assertEqual(ledger_mod.validate_doc(doc), [])
@@ -5619,6 +5651,20 @@ class TerritoryCaseTests(unittest.TestCase):
         kept only by record 068. A skipped case reads skipped, ahead
         of any entry's freshness."""
         old = self.PRE_2155_TERRITORY_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
+    def test_territory_entries_recorded_before_the_2153_fixture_content_hash_read_stale(self):
+        """The untracked action and territory entries from before the
+        fixture-content hash read stale, the same read as the baseline
+        set. Their old values stand outside the tracked baseline, kept
+        only by record 068. A skipped case reads skipped, ahead of
+        any entry's freshness."""
+        old = self.PRE_2153_TERRITORY_ACTION_FINGERPRINTS
         doc = {"schema": ledger_mod.SCHEMA, "cases": {
             case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
         self.assertEqual(ledger_mod.validate_doc(doc), [])
@@ -7523,7 +7569,7 @@ class FingerprintPrincipleTests(unittest.TestCase):
 
         def redrawn_card(path, size=fixtures.SIZE):
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(b"the card, redrawn")
+            Image.new("RGB", (size, size), (1, 2, 3)).save(path)
             return path
         with mock.patch.object(fixtures, "card", redrawn_card):
             self.assertNotEqual(cases_mod._workflow_case(edit_row, {}).fingerprint,
@@ -7538,7 +7584,7 @@ class FingerprintPrincipleTests(unittest.TestCase):
 
         def redrawn_grass(path):
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(b"the grass, redrawn")
+            Image.new("RGB", (64, 64), (4, 5, 6)).save(path)
             return path
         with mock.patch.object(fixtures, "grass", redrawn_grass):
             self.assertNotEqual(cases_mod._workflow_case(wang_row, {}).fingerprint,
@@ -7554,11 +7600,41 @@ class FingerprintPrincipleTests(unittest.TestCase):
 
         def redrawn_blocks(path):
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(b"the blocks, redrawn")
+            Image.new("RGB", (64, 64), (7, 8, 9)).save(path)
             return path
         with mock.patch.object(fixtures, "blocks", redrawn_blocks):
             self.assertNotEqual(cases_mod._action_case(copy.deepcopy(decl)).fingerprint,
                                 base.fingerprint)
+
+    def test_fixture_content_hash_reads_content_not_file_bytes(self):
+        """The fixture hash is over content, not the written file's
+        bytes (issues #2131, #2153): the same picture encoded at two
+        deflate levels — the difference between two platforms' zlib
+        builds — hashes the same, and the same text under two
+        newlines hashes the same, while a changed picture or a
+        changed text hashes differently. Until this landed, both
+        platform spellings moved the fingerprint, and thirteen
+        tracked pins were irreproducible on a Windows derivation."""
+        from depthdriver.smoke.casecore import _fixture_content_hash
+        with tempfile.TemporaryDirectory() as td:
+            folder = Path(td)
+            im = Image.new("RGB", (16, 16), (10, 20, 30))
+            low, high = folder / "low.png", folder / "high.png"
+            im.save(low, compress_level=0)
+            im.save(high, compress_level=9)
+            self.assertNotEqual(low.read_bytes(), high.read_bytes())
+            self.assertEqual(_fixture_content_hash(low), _fixture_content_hash(high))
+            Image.new("RGB", (16, 16), (10, 20, 31)).save(folder / "other.png")
+            self.assertNotEqual(_fixture_content_hash(folder / "other.png"),
+                                _fixture_content_hash(low))
+            lf, crlf = folder / "a.json", folder / "b.json"
+            lf.write_bytes(b'{"verdict": "fail"}\n')
+            crlf.write_bytes(b'{"verdict": "fail"}\r\n')
+            self.assertEqual(_fixture_content_hash(lf), _fixture_content_hash(crlf))
+            (folder / "c.json").write_bytes(b'{"verdict": "pass"}\n')
+            self.assertNotEqual(_fixture_content_hash(folder / "c.json"),
+                                _fixture_content_hash(lf))
+            self.assertEqual(_fixture_content_hash(folder / "missing.png"), "missing")
 
     def test_action_row_run_relevant_fields_stale_the_case(self):
         """An action case fingerprints its action's catalog row by the
