@@ -52,6 +52,16 @@ class Discovery(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp, self.assertRaises(GameNotFound):
             find_game(None, cwd=Path(tmp), env={})
 
+    def test_explicit_non_store_names_the_remedy(self):
+        # Issue #2061: the refusal a caller meets first must name the
+        # state and the next step, not only the missing file.
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises(GameNotFound) as caught:
+                find_game(tmp, cwd=Path("/"), env={})
+        words = str(caught.exception)
+        self.assertIn("not a DepthDriver store", words)
+        self.assertIn("dd init", words)
+
 
 class Loading(unittest.TestCase):
     def test_minigame_clean(self):

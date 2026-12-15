@@ -6,6 +6,7 @@ lines out. The game is a fresh copy of the minigame fixture.
 import io
 import json
 import sys
+import tempfile
 from contextlib import redirect_stdout
 from pathlib import Path
 from unittest import mock
@@ -17,7 +18,7 @@ from depthdriver.cli.main import main
 from depthdriver.config.load import load_game
 from depthdriver.core import roadmap as roadmap_mod
 from depthdriver.data import add_link
-from depthdriver.mcp.server import Server, serve
+from depthdriver.mcp.server import Server, serve, serve_refusal
 from depthdriver.studio.backend import Backend
 from tests.helpers import GameCase, mcp_route
 
@@ -414,11 +415,35 @@ class McpCase(GameCase):
         described = {tool.name: tool.description for tool in _data_tools()}
         self.assertIn("set does not write that block", described["set"])
         self.assertIn("set does not write that block", described["set_many"])
+        # Issue #2062: the block is marked legacy wherever the surface
+        # presents it, so its shape stops inviting the write.
+        self.assertIn("legacy", described["set"])
+        self.assertIn("legacy", described["set_many"])
         self.assertNotIn("|", described["set"])
         out = self.call("set_many", {"path": "prompts.detail", "value": "a tall keeper"}, write=True)
         self.assertEqual(out["applied"], [])
         self.assertIn("prompts is not a facet", out["refused"]["reason"])
         self.assertEqual(self.store.load("hero"), before)
+
+    def test_set_description_states_the_registry_schemas(self):
+        # Issue #2064: the pictures row schema was discoverable only by
+        # refusal — three refused writes taught it one piece at a time.
+        # The set description now states it before the first write, and
+        # the chain.edits change rows (the other registry-shaped value
+        # set accepts) get the same treatment.
+        from depthdriver.mcp.server import _data_tools
+        described = {tool.name: tool.description for tool in _data_tools()}
+        words = described["set"]
+        for phrase in ("the whole list of its picture rows",
+                       "naming its file and its state",
+                       "pending (registered, not yet judged",
+                       "approved (standing",
+                       "rejected (turned back",
+                       "hidden (kept in the registry",
+                       "a picture the list does not name leaves the registry",
+                       "chain.edits: a list of change objects",
+                       "bypass, remove, move"):
+            self.assertIn(phrase, words)
 
     def test_set_section_field(self):
         doc = self.call("set", {"type": "hero", "id": "hero", "path": "sections.animation.clips",
@@ -1172,6 +1197,43 @@ class McpCase(GameCase):
         self.assertEqual(rows[0]["result"]["serverInfo"]["name"], "depthdriver")
         self.assertIn("Hero", rows[1]["result"]["content"][0]["text"])
 
+    def test_dd_mcp_against_a_non_store_answers_in_band(self):
+        # Issue #2061: pointed at a directory that is not a store, the
+        # server used to exit before speaking, so a client saw only a
+        # closed stream. The refusal now travels the protocol stream
+        # itself, naming the state and the remedy.
+        text = (json.dumps(self.req(1, "initialize", {"protocolVersion": "2024-11-05",
+                                                      "capabilities": {},
+                                                      "clientInfo": {"name": "t", "version": "0"}}))
+                + "\n")
+        with tempfile.TemporaryDirectory() as tmp:
+            with mock.patch.object(sys, "stdin", io.StringIO(text)):
+                out = io.StringIO()
+                with redirect_stdout(out):
+                    code = main(["mcp", "--game", tmp])
+        self.assertEqual(code, 1)
+        rows = [json.loads(line) for line in out.getvalue().splitlines()]
+        self.assertEqual(len(rows), 1)
+        words = rows[0]["error"]["message"]
+        self.assertIn("not a DepthDriver store", words)
+        self.assertIn("dd init", words)
+
+    def test_serve_refusal_answers_every_request_with_the_diagnosis(self):
+        # Issue #2061's refusal loop: every request is answered with
+        # the one diagnosis; a notification is owed no answer.
+        text = "\n".join([
+            json.dumps(self.req(1, "initialize", {})),
+            json.dumps({"jsonrpc": "2.0", "method": "notifications/initialized"}),
+            json.dumps(self.req(2, "tools/list")),
+        ]) + "\n"
+        out = io.StringIO()
+        answered = serve_refusal("the diagnosis", inp=io.StringIO(text), out=out)
+        self.assertEqual(answered, 2)
+        rows = [json.loads(line) for line in out.getvalue().splitlines()]
+        self.assertEqual([r["id"] for r in rows], [1, 2])
+        for row in rows:
+            self.assertEqual(row["error"]["message"], "the diagnosis")
+
 
 class SetFieldsCase(McpCase):
     """Issue #1211: writing one subject took a create plus a set per
@@ -1203,6 +1265,10 @@ class SetFieldsCase(McpCase):
         self.assertEqual(answer["applied"], [])
         self.assertEqual(answer["refused"]["path"], "lore.nope")
         self.assertIn("no field 'nope'", answer["refused"]["reason"])
+        # Issue #2062: the receipt says in so many words that nothing
+        # was applied, so the empty list is never misread as partial
+        # success.
+        self.assertIn("nothing was applied", answer["note"])
         # The first item was valid on its own; the batch's refusal
         # still leaves the record exactly as it stood.
         self.assertEqual(self.store.load("hero")["facets"].get("lore", {}), {})
