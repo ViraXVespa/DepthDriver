@@ -620,6 +620,13 @@ class PictureChecksMixin:
                 "source": self.rel(source),
                 "failed_glb": self.rel(unkept) if unkept else None,
                 "text": text, "reason": "" if kept else str(last.get("reason") or last.get("error") or ""),
+                # The drawn picture's own used entry, as the sibling
+                # handlers return theirs: it carries the prompt the
+                # edit plan actually sent — the composed words whose
+                # final component is the requested change — so the
+                # smoke runner records it as the run's request and the
+                # review can see the change it is judging (issue #2050).
+                "used": [self._used_entry(plan, edited)],
                 "added": self.register(subject_id, made, job)}
 
     def _smooth(self, job: Job, subject_id: str, args: dict) -> dict:

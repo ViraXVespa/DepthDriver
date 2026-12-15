@@ -28,7 +28,10 @@ _ACTION_SCENARIO_B = {
              + _CLAY_VIEWS_NOTE +
              " A successful result is "
              "one coherent solid body, the same figure the picture showed, "
-             "complete, with no missing parts, no extra bodies, and no "
+             "carrying the change the prompt names — what the change adds "
+             "is meant to be there, not an extra part — with everything "
+             "the change does not name unchanged, complete, with no "
+             "missing parts, no extra bodies, and no "
              "collapsed or melted geometry."),
     "guide-redraw": ("A studio guide-redraw test: the guide-redraw action redrew "
                      "a guide render — a flat silhouette of a standing figure, "
