@@ -182,6 +182,17 @@ CORROBORATION_AUTHOR = "Mesh corroboration"
 QUESTIONS = ("Did the test successfully perform the requested work?",
              "Does the result look correct — does it show what the scenario and the prompt asked for?",
              "Is the image clear of generation artifacts — distorted or melted shapes, extra or missing parts, garbled text, or visible seams?")
+# The mesh judge's questions: the same first two, and a third whose
+# catalogue carries only what a clay sheet can be charged with.
+# "Extra or missing parts" is the part inventory's own ground on the
+# mesh path — completeness is the second question's standard there —
+# so charging it again in the third question drew a second No for
+# one defect (issue #2047). "Garbled text" can only fault the review
+# sheet's own captions and number badges: a clay result carries no
+# text of its own, so the charge asks about the apparatus, not the
+# result (issue #2048).
+QUESTIONS_MESH = (QUESTIONS[0], QUESTIONS[1],
+                  "Is the image clear of generation artifacts — distorted or melted shapes, or visible seams?")
 ANSWER_KEYS = ("performed", "looks_correct", "clear")
 OUTCOMES = ("pass", "fail", "unparseable")
 
@@ -225,7 +236,30 @@ OUTCOMES = ("pass", "fail", "unparseable")
 # leg runs on the workflow mesh cases that declare no structure.
 # A mesh review that failed to judge under version 4 is owed a
 # fresh ask under the new words and panels.
-CONTRACT_VERSION = 5
+# Version 6 (issues #2045–#2048, the shared mesh-prompt defects
+# the logical-prompting read found in every mesh prompt): the
+# inventory charge counts each part kind against the reference
+# figure's own count instead of demanding every part "exactly
+# once" — a rule that read literally failed every sound body,
+# whose ears, arms, hands, legs and feet are present twice — and
+# its part list is corroborate.PARTS whole, calves included,
+# where a hand-kept list had omitted the one settleable part no
+# charge named. The charge is assembled per case from the same
+# declared-parts derivation the corroboration path settles
+# against, so it names which parts a check settles for this case
+# and which rest on the reviewer's count alone, instead of one
+# fixed text pretending a uniform enforcement no family has; and
+# it no longer declares the second question answered by the
+# inventory alone — the scenario's form-and-proportions leg
+# stands beside the completeness leg the inventory settles. A
+# mesh review's third question also drops two catalogue items
+# the mesh path cannot charge: "extra or missing parts", which
+# is the inventory's own ground there and drew a second No for
+# one defect, and "garbled text", which on a clay sheet can only
+# fault the sheet's own captions and number badges. A mesh
+# review that failed to judge under version 5 is owed a fresh
+# ask under the new words.
+CONTRACT_VERSION = 6
 
 # The review prompt. The scenario and the verbatim prompt are filled
 # per case; the reference section appears only when the run was given
@@ -250,9 +284,7 @@ TEMPLATE = "\n".join([
     "{prompt}",
     "{references}",
     "Your job is to review the test results and answer the following Yes/No questions:",
-    "Did the test successfully perform the requested work?",
-    "Does the result look correct — does it show what the scenario and the prompt asked for?",
-    "Is the image clear of generation artifacts — distorted or melted shapes, extra or missing parts, garbled text, or visible seams?",
+    "{questions}",
     "",
     "If you answered No to any of those questions, include an explanation of why you answered No — name each distinct defect once, even when it is the reason for more than one No.",
     "",
@@ -268,7 +300,7 @@ TEMPLATE = "\n".join([
 NO_PROMPT = ("No text prompt was sent for this run — the workflow takes no prompt. "
              "It was fed the attached reference media and its saved settings.")
 
-# ---- the mesh part inventory (issue #2008) ------------------------------------------
+# ---- the mesh part inventory (issue #2008; rebuilt by #2045–#2046) ------------------
 #
 # The three questions never asked the reviewer to count parts:
 # completeness rode on the scenario's prose and one item in the third
@@ -277,13 +309,39 @@ NO_PROMPT = ("No text prompt was sent for this run — the workflow takes no pro
 # did, four times out of four, over a body with its head removed. For
 # a mesh-judged case the assembled prompt therefore carries this
 # charge after the scenario (assemble_prompt): the part inventory
-# the second question's standard names, as an instruction to
-# enumerate. The part words are the corroboration vocabulary
-# (mesh/corroborate.py's PARTS) — one list of parts for the prompt
-# that asks and the checks that settle.
+# the second question's completeness leg names, as an instruction to
+# enumerate.
+#
+# The charge is built from the one definition both sides read. Its
+# part list is the corroboration vocabulary itself
+# (mesh/corroborate.py's PARTS — every part a settling check can
+# name, in that vocabulary's own order), so a part the court can
+# settle cannot stand uncharged: the first wording's hand-kept list
+# omitted the calf, which every action case declares and the checks
+# settle, while charging six parts those same cases settle never
+# (#2046). Its counting rule is the checks' own, reference-relative:
+# a part kind is missing when the reference shows it and no panel of
+# the body does, and duplicated when the body carries more copies
+# than the reference shows — the comparison check_missing_part and
+# check_duplicated_part settle. The first wording demanded each part
+# "present on the body exactly once", which read literally fails
+# every sound body — ears, arms, hands, legs and feet are present
+# twice on a correct one — while the clay note in the same prompt
+# teaches that appearing more than once is not duplication (#2045).
+# And the charge is assembled per case from the same declared-parts
+# derivation the corroboration path settles against
+# (_mesh_expectations): it names the parts this case declares — the
+# ones a check settles — and says plainly that the rest rest on the
+# reviewer's count, instead of one fixed text pretending a uniform
+# enforcement no family has (#2046).
 
-_INVENTORY_PARTS = ("head", "ear", "arm", "hand", "leg", "foot")
-_INVENTORY_WHERE_SHOWN = ("wing", "tail")
+# The parts a body plan may simply not have: the reference figure
+# decides whether they are charged at all. Every other part in the
+# vocabulary is charged unconditionally.
+_INVENTORY_WHERE_SHOWN = tuple(part for part in corroborate_mod.PARTS
+                               if part in ("wing", "tail"))
+_INVENTORY_PARTS = tuple(part for part in corroborate_mod.PARTS
+                         if part not in _INVENTORY_WHERE_SHOWN)
 
 
 def _part_plural(part: str) -> str:
@@ -291,20 +349,46 @@ def _part_plural(part: str) -> str:
     return words[1] if len(words) > 1 else words[0] + "s"
 
 
-def _inventory_charge() -> str:
-    parts = [_part_plural(part) for part in _INVENTORY_PARTS]
-    listing = ", ".join(parts[:-1]) + f" and {parts[-1]}"
+def _listing(parts: list[str]) -> str:
+    if len(parts) == 1:
+        return parts[0]
+    return ", ".join(parts[:-1]) + f" and {parts[-1]}"
+
+
+def _inventory_charge(declared_parts: list[str]) -> str:
+    listing = _listing([_part_plural(part) for part in _INVENTORY_PARTS])
     extra = " or ".join(_part_plural(part) for part in _INVENTORY_WHERE_SHOWN)
-    return (f"For this mesh result, the second question is answered by a part "
-            f"inventory. Before answering it, count the body's parts against the "
-            f"reference figure, one by one: {listing} — and {extra} where the "
-            f"reference figure has them. Each part the reference figure shows "
-            f"must be present on the body exactly once: a part that no panel "
-            f"shows is missing, a part present twice is duplicated, and either "
-            f"one makes the answer to the second question No.")
-
-
-MESH_INVENTORY_CHARGE = _inventory_charge()
+    text = (f"For this mesh result, the second question's standard has two legs: "
+            f"the scenario's — the body matches the subject in the reference, the "
+            f"same overall form and proportions — and the part inventory below, "
+            f"which settles the completeness leg. Before answering the second "
+            f"question, count the body's parts against the reference figure, one "
+            f"kind at a time: {listing} — and {extra} where the reference figure "
+            f"has them. For each kind, the body must carry the count the "
+            f"reference figure shows — no fewer and no more: a kind the "
+            f"reference shows that no panel of the body shows at all is "
+            f"missing, and a copy on the body beyond the reference's count is "
+            f"a duplicate. Count copies on the body, not sightings in the "
+            f"panels: a part that appears in several panels is one part seen "
+            f"more than once, as the note above says, never a duplicate for "
+            f"being seen again. A missing or duplicated part makes the answer "
+            f"to the second question No.")
+    if declared_parts:
+        named = _listing([_part_plural(part) for part in declared_parts])
+        text += (f" This case declares measures for {named}: a missing or "
+                 f"duplicated claim about those parts is settled against the "
+                 f"mesh itself, and their proportions against the declared "
+                 f"bands. The case declares no measure for the other parts in "
+                 f"the list, so no check settles a claim about them — your "
+                 f"count against the reference figure is the only record they "
+                 f"get.")
+    else:
+        text += (f" This case declares no part measures, so no missing or "
+                 f"duplicated claim is settled against the mesh itself: your "
+                 f"count against the reference figure is the record for every "
+                 f"part, and the claims stand as recorded suspicions the "
+                 f"measurements do not settle.")
+    return text
 
 
 # ---- what a run made and what it was given -------------------------------------------
@@ -595,11 +679,16 @@ def assemble_prompt(case, entry: dict, references: list[tuple[Path, str]],
     run's recorded prompt verbatim, and — only when the run was given
     reference media — the section naming each reference attachment.
     A mesh-judged case's scenario slot carries the part-inventory
-    charge after the scenario (issue #2008): the standard the second
-    question judges the body against, stated as an enumeration."""
+    charge after the scenario (issue #2008): the completeness leg of
+    the standard the second question judges the body against, stated
+    as an enumeration, assembled from the parts this case declares
+    (issues #2045–#2046); and its third question is the mesh set
+    (QUESTIONS_MESH), whose catalogue omits the two items the mesh
+    path cannot charge (issues #2047–#2048)."""
     scenario = case.scenario or cases_mod.GENERIC_SCENARIO
     if case.judge == "mesh":
-        scenario = scenario + "\n\n" + MESH_INVENTORY_CHARGE
+        _gates, declared = _mesh_expectations(case)
+        scenario = scenario + "\n\n" + _inventory_charge(declared)
     prompt = ((entry.get("request") or {}).get("prompt")
               or _promptless_words(case, entry, panel_words or [])
               or NO_PROMPT)
@@ -613,7 +702,9 @@ def assemble_prompt(case, entry: dict, references: list[tuple[Path, str]],
                  for i, (_path, desc) in enumerate(references)]
         section = ("\nThe additional attached media is what was sent to the model for reference:\n"
                    + "\n".join(lines) + "\n")
-    return TEMPLATE.format(scenario=scenario, prompt=prompt, references=section)
+    questions = QUESTIONS_MESH if case.judge == "mesh" else QUESTIONS
+    return TEMPLATE.format(scenario=scenario, prompt=prompt, references=section,
+                           questions="\n".join(questions))
 
 
 # ---- the envelope: the prompt, whole --------------------------------------------------------
@@ -847,12 +938,17 @@ def _word_runs(words: list[str], n: int) -> set[tuple[str, ...]]:
 
 
 # The review prompt's fixed words — the framing, the three questions
-# and the reply contract, with the content slots empty — plus the
-# no-prompt stand-in. What fills the slots (the scenario, the run's
-# prompt, the reference lines) is the case's content, not boilerplate:
-# an explanation is expected to share words with that.
+# (in both judges' sets) and the reply contract, with the content
+# slots empty — plus the no-prompt stand-in. What fills the slots
+# (the scenario, the run's prompt, the reference lines) is the case's
+# content, not boilerplate: an explanation is expected to share words
+# with that.
 _BOILERPLATE_RUNS = _word_runs(
-    _words(TEMPLATE.format(scenario="", prompt="", references="") + "\n" + NO_PROMPT),
+    _words(TEMPLATE.format(scenario="", prompt="", references="",
+                           questions="\n".join(QUESTIONS))
+           + "\n" + TEMPLATE.format(scenario="", prompt="", references="",
+                                    questions="\n".join(QUESTIONS_MESH))
+           + "\n" + NO_PROMPT),
     _ECHO_WORDS)
 
 
