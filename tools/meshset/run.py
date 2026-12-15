@@ -103,7 +103,15 @@ SPRITE_SEGMENT = (
 # Judging one reading through the new path
 # ---------------------------------------------------------------------------
 
-def judge_reading(entry: dict, review: dict, home: Path) -> dict:
+def _entry_context(entry: dict, home: Path) -> dict:
+    """The corroboration context for one entry: a function of the
+    entry's mesh and reference, never of any reading of it."""
+    mesh_path = home / entry["mesh"]
+    reference_path = home / entry["reference"] if entry.get("reference") else None
+    return cor.load_context(mesh_path, reference_path)
+
+
+def judge_reading(entry: dict, review: dict, home: Path, ctx=None) -> dict:
     """Settle one reading's suspicions against the entry's mesh.
 
     The state machine is review.corroborate_review's, with the entry's
@@ -114,12 +122,20 @@ def judge_reading(entry: dict, review: dict, home: Path) -> dict:
     structure the design's set is built on. States: flagged (at least
     one suspicion corroborated), unverified (suspicions stand, none
     corroborated), clean (a pass that raised nothing), no_suspicions,
-    not_run (the mesh or its measurements could not be read)."""
-    mesh_path = home / entry["mesh"]
-    reference_path = home / entry["reference"] if entry.get("reference") else None
+    not_run (the mesh or its measurements could not be read).
+
+    A caller judging several readings of one entry builds the context
+    once and passes it as ctx (issue #2092): rebuilding it per row
+    multiplied an entry's judging cost by its reading count, geometry
+    included. The caller may instead pass the exception the build
+    raised, so a broken entry still reports not_run per row in the
+    same words a fresh build would have produced."""
     declared = entry.get("declared_parts")
     try:
-        ctx = cor.load_context(mesh_path, reference_path)
+        if ctx is None:
+            ctx = _entry_context(entry, home)
+        elif isinstance(ctx, Exception):
+            raise ctx
         suspicions: list[dict] = []
         if review.get("outcome") == "fail":
             settled = cor.corroborate(
@@ -801,9 +817,16 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     judged: list[dict] = []
+    contexts: dict[str, object] = {}
     for row in rows:
         entry = next(e for e in entries if e["id"] == row["entry"])
-        judged.append({**row, "judged": judge_reading(entry, row["review"], args.home)})
+        if entry["id"] not in contexts:
+            try:
+                contexts[entry["id"]] = _entry_context(entry, args.home)
+            except Exception as exc:  # judged per row below, as not_run
+                contexts[entry["id"]] = exc
+        judged.append({**row, "judged": judge_reading(
+            entry, row["review"], args.home, ctx=contexts[entry["id"]])})
 
     configurations: dict[tuple, list[dict]] = {}
     for row in judged:

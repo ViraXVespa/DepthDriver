@@ -1445,17 +1445,23 @@
   }
   ,
   {
+    "baseline": "design/file-cap-baseline.json",    "path": "depthdriver/drivers/proportion.py",
+    "from": 52498,
+    "to": 55217,
+    "reason": "the raster weld (_cluster_faces): a mesh past the face limit is welded to the raster's own grid before the scanline fill, so judging geometry is bounded at multi-million faces",
+    "issue": "#2092"
+  }
+  ,
+  {
     "baseline": "design/file-cap-baseline.json",
     "path": "depthdriver/drivers/tune.py",
     "from": 11285,
     "to": 12758,
     "reason": "the agent-route tune exposure (#2065): run_tune's standing lines in tune.py, and the MCP tune family (tune_start/tune_answer/tune_status) in server.py",
-    "issue": "#2065"
-  }
+    "issue": "#2065"  }
   ,
   {
-    "baseline": "design/file-cap-baseline.json",
-    "path": "depthdriver/mcp/server.py",
+    "baseline": "design/file-cap-baseline.json",    "path": "depthdriver/mcp/server.py",
     "from": 183118,
     "to": 188660,
     "reason": "the agent-route tune exposure (#2065): run_tune's standing lines in tune.py, and the MCP tune family (tune_start/tune_answer/tune_status) in server.py",
@@ -1488,4 +1494,30 @@
     "reason": "the what-it-does index regenerates with the tune family's tools in it (#2065)",
     "issue": "#2065"
   }
+  ,
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/mesh/corroborate.py",
+    "from": 38545,
+    "to": 40546,
+    "reason": "the context's derived measurements computed once and reused per claim: the piece labels, the gates verdict, and the reference mask the load already cuts",
+    "issue": "#2092"
+  }
+  ,
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/mesh/glb.py",
+    "from": 11776,
+    "to": 13157,
+    "reason": "piece labels by Boruvka-style hooking with a stated round cap, replacing label propagation bounded only by the vertex count",
+    "issue": "#2092"
+  }
+  ,
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "tools/meshset/run.py",
+    "from": 41626,
+    "to": 42665,
+    "reason": "judge_reading takes a caller-built context and the run loop builds it once per entry, so an entry's rows stop rebuilding its geometry",
+    "issue": "#2092"  }
 ]
