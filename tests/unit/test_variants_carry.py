@@ -27,8 +27,7 @@ class VariantsCarry(unittest.TestCase):
         # again. The variants live inside the workflows/ source tree,
         # so a negative pattern takes them out where the sibling
         # carries simply leave their file unlisted. The generator's
-        # registry entry (tools/resolve_generated.py) is the source
-        # of those paths (issue #2105).
+        # registry entry is the source of those paths (issue #2105).
         import yaml
 
         text = (REPO / ".github" / "workflows" / "workflow-variants.yml").read_text(encoding="utf-8")
