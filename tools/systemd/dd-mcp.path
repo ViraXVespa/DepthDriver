@@ -1,0 +1,14 @@
+[Unit]
+Description=Restart the DepthDriver MCP service when its checkout's HEAD moves (issue #2033)
+
+[Path]
+# A resident server never reloads its code: a branch switch rewrites
+# HEAD, a fast-forward rewrites the branch's ref, and either move must
+# re-serve the new code. A fetch alone touches neither file, so the
+# service never restarts for a checkout that has not moved.
+PathChanged=%h/workspace/DepthDriver/.git/HEAD
+PathChanged=%h/workspace/DepthDriver/.git/refs/heads/main
+Unit=dd-mcp-head-moved.service
+
+[Install]
+WantedBy=default.target

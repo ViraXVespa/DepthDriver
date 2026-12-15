@@ -1,0 +1,6 @@
+[Unit]
+Description=Restart the DepthDriver MCP service after its checkout moved (issue #2033)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/systemctl --user try-restart "dd-mcp@*.service"

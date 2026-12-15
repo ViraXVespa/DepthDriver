@@ -1192,5 +1192,21 @@
   "to": 31963,
   "reason": "the live judging loop converts to model-major order (issue #2029): live_readings takes a single model and builds its ask once, and the new take_live_readings drives model, then entry, then representation, then reading, so each model loads once per run instead of swapping per entry",
   "issue": "#2029"
+ },
+ {
+  "baseline": "design/docs-baseline.json",
+  "path": "design/mcp-server.md",
+  "from": 98042,
+  "to": 99404,
+  "reason": "the resident-service section records the supervised, HEAD-tracking service shape: two endpoints over one Backend, calls serialized through one lock, systemd supervision with a HEAD path unit",
+  "issue": "#2033"
+ },
+ {
+  "baseline": "design/docs-baseline.json",
+  "path": "design/code-map.md",
+  "from": 12397,
+  "to": 12411,
+  "reason": "the MCP server row names the new depthdriver/mcp/service.py module",
+  "issue": "#2033"
  }
 ]
