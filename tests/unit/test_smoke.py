@@ -11807,6 +11807,221 @@ class WatchTests(TempDirCase):
         # Nothing ran: the ledger was never written.
         self.assertFalse(self.ledger_file.exists())
 
+    def _fetch_world(self, *, settle: float = 20):
+        """A fake checkout world for the self-fetch tests (issue
+        #2022): a local HEAD and an origin head the test moves, a
+        remote probe that fetches by reading origin, and an advance
+        that lands the checkout on origin when it is allowed to —
+        and answers a skip with a reason when it is not."""
+        world = {"local": "a" * 40, "origin": "a" * 40,
+                 "advance_calls": [], "allowed": True,
+                 "reason": "the working tree has uncommitted changes"}
+
+        def remote():
+            return world["origin"]
+
+        def advance():
+            world["advance_calls"].append(self.clock.now)
+            if not world["allowed"]:
+                return {"result": "skipped", "reason": world["reason"],
+                        "head": world["local"],
+                        "origin_main": world["origin"]}
+            landed_from = world["local"]
+            world["local"] = world["origin"]
+            return {"result": "advanced", "from": landed_from,
+                    "to": world["local"]}
+
+        watcher = self._make_watcher(stamp=lambda: world["local"],
+                                     remote_stamp=remote, advance=advance,
+                                     settle_seconds=settle)
+        return watcher, world
+
+    def _nothing_owed(self, watcher: watch_mod.Watcher) -> None:
+        watcher.owed_cases = lambda: []
+        watcher.review_owed_cases = lambda: []
+
+    def test_a_fetched_move_restarts_the_watch_once_it_settles(self):
+        """Issue #2022: origin moves while the watch idles. The first
+        boundary that fetches the move only *sees* it — the checkout
+        does not move, nothing restarts — and only once the fetched
+        head has stood unchanged for the settle window does the watch
+        advance its own checkout, whereupon the standing comparison
+        stops it for the re-exec, exactly as a hand-moved checkout
+        always has."""
+        watcher, world = self._fetch_world(settle=20)
+        self._nothing_owed(watcher)
+        self.clock.at(15, lambda: world.__setitem__("origin", "b" * 40))
+        self.clock.at(300, watcher.stop)  # a bound, if the loop never closes
+        outcome = watcher.run()
+        self.assertTrue(outcome.get("reload"))
+        self.assertEqual(outcome["from"], "a" * 40)
+        self.assertEqual(outcome["to"], "b" * 40)
+        # One advance, at the first boundary after the settle elapsed
+        # (seen at t=20, settled at t=40) — never at the sighting.
+        self.assertEqual(world["advance_calls"], [40])
+        sightings = [line for line in self.lines
+                     if "current main has moved to" in line]
+        self.assertEqual(len(sightings), 1, self.lines)
+        stale = [line for line in self.lines if "MY CODE IS STALE" in line]
+        self.assertEqual(len(stale), 1, self.lines)
+
+    def test_a_burst_of_moves_earns_one_restart_onto_the_settled_head(self):
+        """Issue #2022's debounce: origin moves twice in quick
+        succession, each move restarting the settle. The watch takes
+        up only the head that finally stands — one advance, one
+        restart, onto the last head, never one per merge."""
+        watcher, world = self._fetch_world(settle=30)
+        self._nothing_owed(watcher)
+        self.clock.at(15, lambda: world.__setitem__("origin", "b" * 40))
+        self.clock.at(25, lambda: world.__setitem__("origin", "c" * 40))
+        self.clock.at(300, watcher.stop)
+        outcome = watcher.run()
+        self.assertTrue(outcome.get("reload"))
+        self.assertEqual(outcome["from"], "a" * 40)
+        self.assertEqual(outcome["to"], "c" * 40)
+        # Seen at t=20 (b) and t=30 (c); c settles at t=60.
+        self.assertEqual(world["advance_calls"], [60])
+        sightings = [line for line in self.lines
+                     if "current main has moved to" in line]
+        self.assertEqual(len(sightings), 2, self.lines)
+        stale = [line for line in self.lines if "MY CODE IS STALE" in line]
+        self.assertEqual(len(stale), 1, self.lines)
+
+    def test_a_move_landing_mid_case_is_fetched_only_at_the_boundary(self):
+        """Issue #2022, with #423's discipline untouched: a merge
+        lands while a case is running. No fetch is attempted while
+        the case is in flight — the probe lives at the boundary —
+        the case finishes and is recorded exactly as it would have
+        been, and the settled move is taken up afterwards."""
+        watcher, world = self._fetch_world(settle=10)
+        self._only(watcher, "workflow:qwen-int8")
+        probes = {"remote_calls": 0}
+        real_remote = watcher._remote_stamp
+
+        def counting_remote():
+            probes["remote_calls"] += 1
+            return real_remote()
+
+        watcher._remote_stamp = counting_remote
+        real_run = runner_mod.run_cases
+        seen = {}
+
+        def flipping(selected, **kw):
+            seen["remote_at_entry"] = probes["remote_calls"]
+            world["origin"] = "b" * 40  # the merge lands mid-case
+            out = real_run(selected, **kw)
+            seen["remote_at_exit"] = probes["remote_calls"]
+            seen["advance_at_exit"] = list(world["advance_calls"])
+            return out
+
+        try:
+            runner_mod.run_cases = flipping
+            outcome = watcher.run()
+        finally:
+            runner_mod.run_cases = real_run
+        # The case ran untouched: no fetch and no advance inside it,
+        # and its verdict stands as a pass.
+        self.assertEqual(seen["remote_at_entry"], seen["remote_at_exit"])
+        self.assertEqual(seen["advance_at_exit"], [])
+        doc = ledger_mod.load(self.ledger_file)
+        self.assertEqual(doc["cases"]["workflow:qwen-int8"]["verdict"], "pass")
+        # Afterwards the loop closed: one advance, one restart, onto b.
+        self.assertEqual(len(world["advance_calls"]), 1)
+        self.assertTrue(outcome.get("reload"))
+        self.assertEqual(outcome["to"], "b" * 40)
+
+    def test_a_failed_fetch_announces_once_and_cases_continue(self):
+        """Issue #2022, with #425's rule: the boundary fetch fails —
+        every time. The failure is announced exactly once, no case is
+        blocked or delayed by it, nothing restarts, and the advance
+        is never attempted on an unread origin."""
+        advance_calls = []
+        watcher = self._make_watcher(
+            stamp=lambda: "a" * 40, remote_stamp=lambda: None,
+            advance=lambda: advance_calls.append(self.clock.now))
+        self._only(watcher, "workflow:qwen-int8")
+        checks = []
+
+        def progress(line):
+            self._progress(line)
+            if "checking again later" in line:
+                checks.append(line)
+                if len(checks) >= 3:
+                    watcher.stop()
+
+        watcher.progress = progress
+        outcome = watcher.run()
+        self.assertFalse(outcome.get("reload"))
+        self.assertEqual(advance_calls, [])
+        failures = [line for line in self.lines
+                    if "my boundary fetch of origin failed" in line]
+        self.assertEqual(len(failures), 1, self.lines)
+        doc = ledger_mod.load(self.ledger_file)
+        self.assertEqual(doc["cases"]["workflow:qwen-int8"]["verdict"], "pass")
+
+    def test_a_checkout_that_cannot_advance_is_named_once_and_retried(self):
+        """Issue #2022: the fetched move settles, but the checkout
+        cannot take it — the advance answers a skip. The skip is
+        named in the log once for that head and cause (not once per
+        boundary), the watch keeps cycling on the code it has, the
+        advance is retried at later boundaries, and when the cause
+        clears the same move lands and the loop closes."""
+        watcher, world = self._fetch_world(settle=10)
+        world["allowed"] = False
+        self._nothing_owed(watcher)
+        self.clock.at(5, lambda: world.__setitem__("origin", "b" * 40))
+        self.clock.at(35, lambda: world.__setitem__("allowed", True))
+        self.clock.at(300, watcher.stop)
+        outcome = watcher.run()
+        self.assertTrue(outcome.get("reload"))
+        self.assertEqual(outcome["to"], "b" * 40)
+        # Attempts at t=20 and t=30 were refused; the t=40 attempt,
+        # after the cause cleared at t=35, landed.
+        self.assertEqual(world["advance_calls"], [20, 30, 40])
+        skips = [line for line in self.lines
+                 if "I cannot move my checkout to it" in line]
+        self.assertEqual(len(skips), 1, self.lines)
+        self.assertIn("uncommitted changes", skips[0])
+        stale = [line for line in self.lines if "MY CODE IS STALE" in line]
+        self.assertEqual(len(stale), 1, self.lines)
+
+    def test_a_case_runs_on_loaded_code_while_an_advance_stands_refused(self):
+        """Issue #2022: a settled move whose advance is refused does
+        not stall the drain — a case owed under the old code runs and
+        is recorded under it, exactly as a watch whose checkout a
+        hand could not move has always behaved."""
+        watcher, world = self._fetch_world(settle=5)
+        world["allowed"] = False
+        self._only(watcher, "workflow:qwen-int8")
+        real_run = runner_mod.run_cases
+
+        def flipping(selected, **kw):
+            world["origin"] = "b" * 40  # the merge lands mid-case
+            return real_run(selected, **kw)
+
+        checks = []
+
+        def progress(line):
+            self._progress(line)
+            if "checking again later" in line:
+                checks.append(line)
+                if len(checks) >= 2:
+                    watcher.stop()
+
+        watcher.progress = progress
+        try:
+            runner_mod.run_cases = flipping
+            outcome = watcher.run()
+        finally:
+            runner_mod.run_cases = real_run
+        self.assertFalse(outcome.get("reload"))
+        doc = ledger_mod.load(self.ledger_file)
+        self.assertEqual(doc["cases"]["workflow:qwen-int8"]["verdict"], "pass")
+        self.assertGreaterEqual(len(world["advance_calls"]), 1)
+        skips = [line for line in self.lines
+                 if "I cannot move my checkout to it" in line]
+        self.assertEqual(len(skips), 1, self.lines)
+
     def test_a_current_checkout_starts_and_runs(self):
         """The same check, answered current: the watch starts and works
         exactly as an unwired one does."""
@@ -12005,6 +12220,108 @@ class CheckoutHeadTests(TempDirCase):
         with mock.patch.object(watch_mod.os, "execv") as execv:
             watch_mod.reexec()
         execv.assert_called_once_with(sys.executable, [sys.executable, *sys.argv])
+
+
+class CheckoutAdvanceTests(TempDirCase):
+    """Issue #2022: the watch's own fast-forward, against real git.
+
+    The fixtures are a source repo and a clone of it; the clone's
+    origin/main is freshened with the same fetch the watch performs
+    (checkout_remote_head), because the advance reads the ref the
+    fetch left — the two halves of the boundary probe, composed the
+    way production composes them."""
+
+    def setUp(self):
+        super().setUp()
+        self.base = Path(self.td.name)
+        self.source = self.base / "source"
+        self.source.mkdir()
+        self._git_in(self.source, "init", "-q", "-b", "main")
+        self._commit(self.source, "one")
+        self.clone = self.base / "clone"
+        subprocess.run(["git", "clone", "-q", str(self.source), str(self.clone)],
+                       capture_output=True, text=True, check=True)
+
+    def _git_in(self, root: Path, *args: str) -> str:
+        done = subprocess.run(["git", "-C", str(root), *args],
+                              capture_output=True, text=True, check=True)
+        return done.stdout.strip()
+
+    def _commit(self, root: Path, text: str) -> str:
+        (root / "code.py").write_text(f"{text}\n", encoding="utf-8")
+        self._git_in(root, "add", ".")
+        self._git_in(root, "-c", "user.email=t@t", "-c", "user.name=t",
+                     "commit", "-q", "-m", text)
+        return self._git_in(root, "rev-parse", "HEAD")
+
+    def _fetch(self) -> str | None:
+        return watch_mod.checkout_remote_head(self.clone)
+
+    def test_advance_fast_forwards_a_clean_clone(self):
+        first = self._git_in(self.clone, "rev-parse", "HEAD")
+        moved = self._commit(self.source, "two")
+        self.assertEqual(self._fetch(), moved)
+        outcome = watch_mod.checkout_advance(self.clone)
+        self.assertEqual(outcome["result"], "advanced")
+        self.assertEqual(outcome["from"], first)
+        self.assertEqual(outcome["to"], moved)
+        self.assertEqual(self._git_in(self.clone, "rev-parse", "HEAD"), moved)
+        self.assertEqual((self.clone / "code.py").read_text(encoding="utf-8"),
+                         "two\n")
+
+    def test_advance_reports_current_when_already_there(self):
+        outcome = watch_mod.checkout_advance(self.clone)
+        self.assertEqual(outcome["result"], "current")
+        self.assertEqual(outcome["head"],
+                         self._git_in(self.clone, "rev-parse", "HEAD"))
+
+    def test_advance_skips_a_dirty_tree_and_moves_nothing(self):
+        first = self._git_in(self.clone, "rev-parse", "HEAD")
+        self._commit(self.source, "two")
+        self._fetch()
+        (self.clone / "code.py").write_text("a person's edit\n",
+                                           encoding="utf-8")
+        outcome = watch_mod.checkout_advance(self.clone)
+        self.assertEqual(outcome["result"], "skipped")
+        self.assertIn("uncommitted changes", outcome["reason"])
+        self.assertEqual(self._git_in(self.clone, "rev-parse", "HEAD"), first)
+        self.assertEqual((self.clone / "code.py").read_text(encoding="utf-8"),
+                         "a person's edit\n")
+
+    def test_advance_skips_a_diverged_checkout(self):
+        first = self._commit(self.clone, "the clone's own work")
+        self._commit(self.source, "two")
+        self._fetch()
+        outcome = watch_mod.checkout_advance(self.clone)
+        self.assertEqual(outcome["result"], "skipped")
+        self.assertIn("diverged", outcome["reason"])
+        self.assertEqual(self._git_in(self.clone, "rev-parse", "HEAD"), first)
+
+    def test_advance_skips_a_detached_head(self):
+        first = self._git_in(self.clone, "rev-parse", "HEAD")
+        self._commit(self.source, "two")
+        self._fetch()
+        self._git_in(self.clone, "checkout", "-q", first)
+        outcome = watch_mod.checkout_advance(self.clone)
+        self.assertEqual(outcome["result"], "skipped")
+        self.assertIn("detached", outcome["reason"])
+        self.assertEqual(self._git_in(self.clone, "rev-parse", "HEAD"), first)
+
+    def test_advance_skips_a_checkout_on_another_branch(self):
+        first = self._git_in(self.clone, "rev-parse", "HEAD")
+        self._git_in(self.clone, "checkout", "-q", "-b", "side")
+        self._commit(self.source, "two")
+        self._fetch()
+        outcome = watch_mod.checkout_advance(self.clone)
+        self.assertEqual(outcome["result"], "skipped")
+        self.assertIn("side", outcome["reason"])
+        self.assertEqual(self._git_in(self.clone, "rev-parse", "HEAD"), first)
+
+    def test_advance_is_none_where_there_is_no_checkout(self):
+        self.assertIsNone(watch_mod.checkout_advance(self.base / "missing"))
+        plain = self.base / "plain"
+        plain.mkdir()
+        self.assertIsNone(watch_mod.checkout_advance(plain))
 
 
 class CheckoutStateTests(TempDirCase):

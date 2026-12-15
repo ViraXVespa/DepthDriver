@@ -85,7 +85,11 @@ def _cmd_watch(a) -> int:
     command so the watch continues on current code. A watch that STARTS
     on a checkout behind current main refuses instead (issue #833): the
     remote probe is wired here, and so is the lock's code record, so
-    the Smoke page can name the code this watch is running."""
+    the Smoke page can name the code this watch is running. The
+    self-fetch's advance probe is wired here too (issue #2022): the
+    running watch fetches at its cycle boundaries and fast-forwards
+    its own checkout once a fetched move has settled, so no hand has
+    to move the checkout for the re-exec to find new code."""
     import signal
 
     from depthdriver.comfy.client import Client
@@ -102,7 +106,9 @@ def _cmd_watch(a) -> int:
     client = Client.from_host(host, None)
     watcher = watch_mod.Watcher(client, idle_seconds=a.idle_seconds,
                                 confirm_seconds=a.confirm_seconds,
+                                settle_seconds=a.settle_seconds,
                                 activity=lock.note_activity,
+                                advance=watch_mod.checkout_advance,
                                 remote_stamp=watch_mod.checkout_remote_head,
                                 code_note=lock.note_code,
                                 set_asides_note=lock.note_set_asides,
@@ -370,6 +376,7 @@ def add_parser(sub) -> None:
     s.add_argument("--watch", action="store_true", help="stay resident: work through the owed cases whenever ComfyUI is idle, yield to other work, and resume after a quiet window (Ctrl-C stops)")
     s.add_argument("--idle-seconds", type=float, default=150, help="with --watch: seconds of continuous quiet ComfyUI needs before the watch's first case starts — the startup gate (default 150)")
     s.add_argument("--confirm-seconds", type=float, default=15, help="with --watch: seconds of continuous quiet that confirm the other work has cleared before a yielded case resumes — the post-yield re-entry (default 15)")
+    s.add_argument("--settle-seconds", type=float, default=60, help="with --watch: seconds a fetched move of current main must stand unchanged before the watch moves its own checkout to it and restarts — the merge-burst debounce for the watch's self-fetch (default 60)")
     s.add_argument("--review", action="store_true", help="run only the VL review follow-up: send unreviewed picture results to the review model, record its answers on the entries and flag the failures (named cases, or every result owed a review; with --force, re-review results that already carry one)")
     s.add_argument("--no-review", action="store_true", help="skip the VL review follow-up that normally reviews what a run just generated; the reviews stay owed")
     s.set_defaults(fn=cmd_smoke)
