@@ -205,7 +205,15 @@
   },
   {
     "path": "depthdriver/drivers/proportion.py",
-    "bytes": 52498
+    "bytes": 55217,
+    "raises": [
+      {
+        "from": 52498,
+        "to": 55217,
+        "reason": "issue #2092: mesh judging bound \u2014 context reuse, welded raster, hooking piece labels",
+        "issue": "#2092"
+      }
+    ]
   },
   {
     "path": "depthdriver/drivers/ref_fill.py",
@@ -401,19 +409,33 @@
   },
   {
     "path": "depthdriver/mesh/corroborate.py",
-    "bytes": 38545,
+    "bytes": 40546,
     "raises": [
       {
         "from": 38074,
         "to": 38545,
         "reason": "the mesh prompt floors (issues #2008-#2012): the part-inventory charge in review.py, the occupancy-leg decoupling in corroborate.py, the shared clay frame and right view in the smoke media module",
         "issue": "#2008"
+      },
+      {
+        "from": 38545,
+        "to": 40546,
+        "reason": "issue #2092: mesh judging bound \u2014 context reuse, welded raster, hooking piece labels",
+        "issue": "#2092"
       }
     ]
   },
   {
     "path": "depthdriver/mesh/glb.py",
-    "bytes": 11776
+    "bytes": 13157,
+    "raises": [
+      {
+        "from": 11776,
+        "to": 13157,
+        "reason": "issue #2092: mesh judging bound \u2014 context reuse, welded raster, hooking piece labels",
+        "issue": "#2092"
+      }
+    ]
   },
   {
     "path": "depthdriver/mesh/preview.py",
@@ -714,13 +736,19 @@
   },
   {
     "path": "tools/meshset/run.py",
-    "bytes": 41626,
+    "bytes": 42665,
     "raises": [
       {
         "from": 31963,
         "to": 41626,
         "reason": "the fabrication cache (#2057): the fingerprint, the cache read/write with provenance, the recording ask, and the cache-aware reading loop in the meshset harness",
         "issue": "#2057"
+      },
+      {
+        "from": 41626,
+        "to": 42665,
+        "reason": "issue #2092: mesh judging bound \u2014 context reuse, welded raster, hooking piece labels",
+        "issue": "#2092"
       }
     ]
   },

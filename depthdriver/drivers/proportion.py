@@ -979,10 +979,60 @@ def merge_review(doc: dict, measure: dict) -> dict:
     return out
 
 
+# The face count above which _raster welds before it fills (issue
+# #2092). The scanline fill below is interpreted Python per face; the
+# ordinary mesh population (the meshset's enrolled entries, the smoke
+# cases' kept meshes) sits far under this, and their masks are drawn
+# by the unmodified path. Above it, a mesh is dense enough that its
+# faces are sub-pixel at the raster's own grid, and the weld in
+# _cluster_faces reduces it to that grid before the same fill runs.
+_RASTER_FACE_LIMIT = 500_000
+
+
+def _cluster_faces(points, faces, horizontal: int, size: int):
+    """Weld a too-dense mesh to the raster's own grid: vertices that
+    fall in one cell (the projection's span divided by the grid's
+    inner size, so a cell is about one pixel) merge at their mean
+    position, and the faces the weld degenerates drop out. Returns
+    (points, faces) as tuple lists for the scanline fill. The welded
+    mesh's silhouette at grid resolution is the original's: the weld
+    moves a vertex by less than a cell, and a face it removes covered
+    less than a cell of the grid. A mesh that welds away entirely
+    (every face inside two cells) returns its welded points with no
+    faces, and the caller splats the points — the silhouette of a
+    sub-grid blob is its points, one pixel each."""
+    import numpy as np
+
+    pts = np.asarray(points, dtype=np.float64)
+    fac = np.asarray(faces, dtype=np.int64)
+    xs, ys = pts[:, horizontal], pts[:, 1]
+    span = max(float(xs.max() - xs.min()), float(ys.max() - ys.min()), 1e-6)
+    cell = span / max(1, size - 16)
+    keys = np.floor((pts - pts.min(axis=0)) / cell).astype(np.int64)
+    _uniq, inverse = np.unique(keys, axis=0, return_inverse=True)
+    inverse = np.asarray(inverse).reshape(-1)
+    counts = np.bincount(inverse).astype(np.float64)
+    welded = np.column_stack([
+        np.bincount(inverse, weights=pts[:, axis], minlength=len(_uniq)) / counts
+        for axis in range(3)])
+    remapped = inverse[fac]
+    keep = ((remapped[:, 0] != remapped[:, 1])
+            & (remapped[:, 1] != remapped[:, 2])
+            & (remapped[:, 0] != remapped[:, 2]))
+    remapped = remapped[keep]
+    new_points = [tuple(float(v) for v in p) for p in welded.tolist()]
+    new_faces = [tuple(int(v) for v in f) for f in remapped.tolist()]
+    return new_points, new_faces
+
+
 def _raster(points: list[tuple[float, float, float]], faces: list[tuple[int, int, int]], horizontal: int, size: int = 180) -> bytearray:
     """Fill the mesh silhouette. horizontal 0 is X (front). horizontal 2 is Z (side)."""
     if not points:
         return bytearray(size * size)
+    splat = False
+    if len(faces) > _RASTER_FACE_LIMIT:
+        points, faces = _cluster_faces(points, faces, horizontal, size)
+        splat = not faces
     xs = [point[horizontal] for point in points]
     ys = [point[1] for point in points]
     min_x, max_x = min(xs), max(xs)
@@ -998,6 +1048,14 @@ def _raster(points: list[tuple[float, float, float]], faces: list[tuple[int, int
         return px, py
 
     mask = bytearray(size * size)
+
+    if splat:
+        for index in range(len(points)):
+            px, py = project(index)
+            x, y = int(px), int(py)
+            if 0 <= x < size and 0 <= y < size:
+                mask[y * size + x] = 1
+        return mask
 
     def edge(a: tuple[float, float], b: tuple[float, float], y: float, hits: list[float]) -> None:
         y0, y1 = a[1], b[1]
