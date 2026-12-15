@@ -275,8 +275,13 @@ def load_context(glb_path, reference_path=None) -> dict:
     if reference_path is not None:
         with Image.open(reference_path) as im:
             mask, w, h = proportion._mask(im)
+        # The mask rides in the context: the duplicated-part check
+        # reads it per claim, and re-opening the picture and re-cutting
+        # the mask for every claim is the context rebuild in miniature
+        # (issue #2092).
         ctx["reference"] = {"path": Path(reference_path),
-                            "profile": silhouette_profile(mask, w, h), "size": (w, h)}
+                            "profile": silhouette_profile(mask, w, h), "size": (w, h),
+                            "mask": (mask, w, h)}
     front = proportion._raster(points, face_list, 0, _RASTER_SIZE)
     side = proportion._raster(points, face_list, 2, _RASTER_SIZE)
     ctx["front"] = silhouette_profile(front, _RASTER_SIZE, _RASTER_SIZE)
@@ -322,17 +327,36 @@ def _result(outcome: str, reason: str, **measurements) -> dict:
 # The checks — one per claim class
 # ---------------------------------------------------------------------------
 
+def _piece_labels(ctx: dict):
+    """(labels, largest share, piece count) for the context's mesh,
+    computed once per context and reused by every detachment claim
+    (issue #2092): the labels are a function of the mesh alone, and
+    the piece propagation is the corroboration path's most expensive
+    single measurement — a multi-claim reply was paying it twice per
+    detachment claim (once inside largest_share, once for the region
+    leg). The share and count are largest_share's own derivation from
+    the same labels, so the numbers a claim quotes are unchanged."""
+    cached = ctx.get("_pieces")
+    if cached is None:
+        faces, points = ctx["faces"], ctx["points"]
+        labels = glb.pieces(faces, len(points))
+        used = np.unique(faces)
+        _vals, counts = np.unique(labels[used], return_counts=True)
+        cached = (labels, float(counts.max() / len(used)), int(len(counts)))
+        ctx["_pieces"] = cached
+    return cached
+
+
 def check_detachment(claim: dict, ctx: dict) -> dict:
     faces, points = ctx["faces"], ctx["points"]
     if not len(faces):
         return _result(INDETERMINATE, "the mesh has no triangles to read pieces from")
-    share, pieces = glb.largest_share(faces, len(points))
+    labels, share, pieces = _piece_labels(ctx)
     base = {"pieces": pieces, "largest_share": round(share, 4)}
     part = claim.get("part")
     if pieces == 1:
         return _result(REFUTED, "the mesh is one connected piece", **base)
     if part:
-        labels = glb.pieces(faces, len(points))
         used = np.unique(faces)
         largest = int(np.bincount(labels[used]).argmax())
         ys = points[:, 1].astype(np.float64)
@@ -463,10 +487,14 @@ def check_duplicated_part(claim: dict, ctx: dict, *, declared_parts=None) -> dic
     ref = (ctx.get("reference") or {}).get("profile")
     ref_masses = None
     if ref and ctx.get("reference"):
-        from PIL import Image
+        stored = ctx["reference"].get("mask")
+        if stored is not None:
+            rmask, rw, rh = stored
+        else:
+            from PIL import Image
 
-        with Image.open(ctx["reference"]["path"]) as im:
-            rmask, rw, rh = proportion._mask(im)
+            with Image.open(ctx["reference"]["path"]) as im:
+                rmask, rw, rh = proportion._mask(im)
         ref_masses = _region_masses(rmask, rw, part, rh)
         m["reference_masses"] = ref_masses
     if masses == 0:
@@ -516,6 +544,21 @@ def _region_masses(mask: bytearray, w: int, part: str, h: int | None = None) -> 
     return sum(1 for c in sizes.values() if c >= floor)
 
 
+def _glb_verdict(ctx: dict, gates: dict) -> dict:
+    """The gates verdict for the context's mesh, computed once per
+    context and reused by every proportion claim (issue #2092):
+    check_glb reloads the mesh and re-rasters both projections, and a
+    reply enumerating many proportion claims was paying that full
+    geometry pass per claim. The verdict is a function of the mesh
+    and the gates alone, so the numbers a claim quotes are unchanged."""
+    cached = ctx.get("_glb_verdict")
+    if cached is not None and cached[0] is gates:
+        return cached[1]
+    verdict = proportion.check_glb(ctx["path"], gates)
+    ctx["_glb_verdict"] = (gates, verdict)
+    return verdict
+
+
 def check_proportion(claim: dict, ctx: dict, *, gates: dict | None = None) -> dict:
     part, direction = claim.get("part"), claim.get("direction")
     if not part or not direction:
@@ -524,7 +567,7 @@ def check_proportion(claim: dict, ctx: dict, *, gates: dict | None = None) -> di
     if gates and measure_id:
         rows = [r for r in gates.get("measures") or [] if r.get("id") == measure_id]
         if rows:
-            verdict = proportion.check_glb(ctx["path"], gates)
+            verdict = _glb_verdict(ctx, gates)
             token = None
             for row in rows:
                 token = row.get("high") if direction == "high" else row.get("low")
