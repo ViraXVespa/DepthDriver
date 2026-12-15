@@ -2029,6 +2029,29 @@ class Guards(LoadedGameCase):
         self.assertTrue(job["result"]["still"].endswith(".png"), job)
         self.assertTrue(job["result"]["glb"].endswith("hero-body-next.glb"), job)
 
+    def test_edit_records_the_prompt_it_sent(self):
+        """The edit result carries the drawn picture's used entry
+        (issue #2050): the prompt the edit plan actually sent — whose
+        final component is the requested change — so the smoke runner
+        can record it as the run's request and the review can see the
+        change it is judging. Before, the handler returned no used
+        entries at all and the review's prompt slot fell to the
+        no-prompt stand-in."""
+        api = make_api(self.game, False)
+        api.b.comfy_client = MeshFakeComfy()
+        w = Walk(api, "real")
+        self._hero_body_open(api, w)
+        self._approved_picture(api, w, "hero-front.png")
+        rel = self._strip_glb(api, "hero-body.glb")
+        self.assertEqual(w.judge("hero", rel, "approved"), 200)
+        job = w.run("hero", "edit", "body", {"text": "A red hat."})
+        self.assertEqual(job["status"], "done", job)
+        self.assertTrue(job["result"]["ok"], job)
+        used = job["result"].get("used") or []
+        self.assertEqual(len(used), 1, job["result"])
+        self.assertEqual(used[0]["path"], job["result"]["still"])
+        self.assertIn("A red hat.", used[0]["prompt"])
+
     def test_edit_can_refine_with_direct3d(self):
         api = make_api(self.game, False)
         api.b.comfy_client = MeshFakeComfy()
