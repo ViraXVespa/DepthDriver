@@ -13,15 +13,7 @@
   },
   {
     "path": "design/README.md",
-    "bytes": 8427,
-    "raises": [
-      {
-        "from": 8201,
-        "to": 8427,
-        "reason": "brand assets coverage: the code map's Package shell row names brand.py, the design index gains the brand.md row, and the what-it-does index regenerates with the brand command's row",
-        "issue": "#2084"
-      }
-    ]
+    "bytes": 8201
   },
   {
     "path": "design/bricks.md",
@@ -29,7 +21,7 @@
   },
   {
     "path": "design/code-map.md",
-    "bytes": 12686,
+    "bytes": 12677,
     "raises": [
       {
         "from": 12272,
@@ -57,15 +49,9 @@
       },
       {
         "from": 12662,
-        "to": 12674,
-        "reason": "tools/route.py joins the Repo tooling row",
-        "issue": "#2116"
-      },
-      {
-        "from": 12674,
-        "to": 12686,
-        "reason": "brand assets coverage: the code map's Package shell row names brand.py, the design index gains the brand.md row, and the what-it-does index regenerates with the brand command's row",
-        "issue": "#2084"
+        "to": 12677,
+        "reason": "design/code-map.md gains tools/coupling.py on the Repo tooling row; docs/GAMERIGHT.md re-saved at its smaller size",
+        "issue": "#2112"
       }
     ]
   },
@@ -177,7 +163,7 @@
   },
   {
     "path": "docs/GAMERIGHT.md",
-    "bytes": 29366,
+    "bytes": 29321,
     "raises": [
       {
         "from": 29126,
@@ -189,7 +175,7 @@
   },
   {
     "path": "docs/INDEX.md",
-    "bytes": 46471,
+    "bytes": 46381,
     "raises": [
       {
         "from": 44717,
@@ -208,12 +194,6 @@
         "to": 46381,
         "reason": "the what-it-does index regenerates with the tune family's tools in it (#2065)",
         "issue": "#2065"
-      },
-      {
-        "from": 46381,
-        "to": 46471,
-        "reason": "brand assets coverage: the code map's Package shell row names brand.py, the design index gains the brand.md row, and the what-it-does index regenerates with the brand command's row",
-        "issue": "#2084"
       }
     ]
   },

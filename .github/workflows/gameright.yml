@@ -83,8 +83,8 @@
 # the same tree a coupled workstation judges with — not the
 # published metapackage. The report steps name gameright-core's
 # version (the six release together; core's version is the
-# tree's). The pip cache key moves from the retired
-# tools/requirements-gameright.txt to tools/coupling.py. This
+# tree's). The pip cache key moves from the retired GameRight
+# requirements file to tools/coupling.py. This
 # note supersedes the install and cache-key sentences of the
 # #1000 and #1222 notes above; their gating history stands.
 name: GameRight checks
