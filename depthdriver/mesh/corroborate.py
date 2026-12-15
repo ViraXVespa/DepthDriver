@@ -63,17 +63,20 @@ BANDS = 10
 # Part words a claim can name. `measures` is the proportion measure id
 # the part maps to when an asset declares one; `region` is where the
 # part lives on the silhouette: (top fraction from, top fraction to,
-# zone) with zone centre / sides / all.
+# zone) with zone centre / sides / all. `count` is the part's number
+# on a sound body — one per side for the bilateral parts — the
+# expectation the duplicated-part check reads a mass count against
+# when no reference speaks (issue #2140).
 PARTS: dict[str, dict] = {
-    "head": {"words": ("head", "heads"), "measures": "head", "region": (0.0, 0.22, "centre")},
-    "ear": {"words": ("ear", "ears"), "measures": "ears", "region": (0.0, 0.14, "sides")},
-    "arm": {"words": ("arm", "arms"), "measures": None, "region": (0.18, 0.62, "sides")},
-    "hand": {"words": ("hand", "hands"), "measures": None, "region": (0.45, 0.78, "sides")},
-    "leg": {"words": ("leg", "legs", "thigh", "thighs"), "measures": "thigh", "region": (0.58, 1.0, "all")},
-    "calf": {"words": ("calf", "calves"), "measures": "calf", "region": (0.78, 1.0, "all")},
-    "foot": {"words": ("foot", "feet"), "measures": None, "region": (0.9, 1.0, "all")},
-    "wing": {"words": ("wing", "wings"), "measures": None, "region": (0.15, 0.55, "sides")},
-    "tail": {"words": ("tail", "tails"), "measures": None, "region": (0.5, 0.85, "all")},
+    "head": {"words": ("head", "heads"), "measures": "head", "region": (0.0, 0.22, "centre"), "count": 1},
+    "ear": {"words": ("ear", "ears"), "measures": "ears", "region": (0.0, 0.14, "sides"), "count": 2},
+    "arm": {"words": ("arm", "arms"), "measures": None, "region": (0.18, 0.62, "sides"), "count": 2},
+    "hand": {"words": ("hand", "hands"), "measures": None, "region": (0.45, 0.78, "sides"), "count": 2},
+    "leg": {"words": ("leg", "legs", "thigh", "thighs"), "measures": "thigh", "region": (0.58, 1.0, "all"), "count": 2},
+    "calf": {"words": ("calf", "calves"), "measures": "calf", "region": (0.78, 1.0, "all"), "count": 2},
+    "foot": {"words": ("foot", "feet"), "measures": None, "region": (0.9, 1.0, "all"), "count": 2},
+    "wing": {"words": ("wing", "wings"), "measures": None, "region": (0.15, 0.55, "sides"), "count": 2},
+    "tail": {"words": ("tail", "tails"), "measures": None, "region": (0.5, 0.85, "all"), "count": 1},
 }
 _WORD_TO_PART = {word: part for part, spec in PARTS.items() for word in spec["words"]}
 
@@ -121,6 +124,27 @@ def _tokens(sentence: str) -> list[str]:
 
 def _has(sentence: str, phrases: tuple[str, ...]) -> bool:
     return any(p in sentence for p in phrases)
+
+
+def _feature_in(tokens: list[str]) -> str | None:
+    """The demanded-detail feature a sentence names, matched as words.
+
+    Feature phrases match as consecutive token sequences — the same
+    tokenising the part vocabulary uses — never as substrings: "face"
+    is a substring of "surface", and the substring read named face for
+    every surface claim (issue #2145). The longest match wins (the
+    sentence's most specific term: "facial features" over "features"),
+    then the earliest in the sentence, then FEATURE_WORDS order."""
+    best = None
+    for order, feature in enumerate(FEATURE_WORDS):
+        words = _tokens(feature)
+        for start in range(len(tokens) - len(words) + 1):
+            if tokens[start:start + len(words)] == words:
+                key = (-len(words), start, order)
+                if best is None or key < best[0]:
+                    best = (key, feature)
+                break
+    return best[1] if best else None
 
 
 def _part_in(tokens: list[str]) -> tuple[str | None, str | None]:
@@ -171,7 +195,7 @@ def classify(sentence: str) -> list[dict]:
         add("detachment")
     if part and lack and not any(c["class"] == "duplicated_part" for c in claims):
         add("missing_part", part=part, side=side)
-    feature = next((f for f in FEATURE_WORDS if f in low), None)
+    feature = _feature_in(tokens)
     if feature and (lack or feature in ("facial features", "facial feature")):
         add("demanded_detail", part=feature)
     if part:
@@ -482,10 +506,11 @@ def check_duplicated_part(claim: dict, ctx: dict, *, declared_parts=None) -> dic
     if declared_parts is not None and part not in declared_parts:
         return _result(INDETERMINATE, f"the subject declares no {part}")
     mask, size = ctx["front_mask"]
-    masses = _region_masses(mask, size, part)
-    m = {"mesh_masses": masses}
+    masses, side_masses = _region_mass_counts(mask, size, part)
+    declared = PARTS[part]["count"]
+    m = {"mesh_masses": masses, "mesh_side_masses": side_masses, "declared_count": declared}
     ref = (ctx.get("reference") or {}).get("profile")
-    ref_masses = None
+    ref_masses = ref_side_masses = None
     if ref and ctx.get("reference"):
         stored = ctx["reference"].get("mask")
         if stored is not None:
@@ -495,23 +520,103 @@ def check_duplicated_part(claim: dict, ctx: dict, *, declared_parts=None) -> dic
 
             with Image.open(ctx["reference"]["path"]) as im:
                 rmask, rw, rh = proportion._mask(im)
-        ref_masses = _region_masses(rmask, rw, part, rh)
+        ref_masses, ref_side_masses = _region_mass_counts(rmask, rw, part, rh)
         m["reference_masses"] = ref_masses
+        m["reference_side_masses"] = ref_side_masses
     if masses == 0:
         return _result(INDETERMINATE, "the part's region is empty; absence is the missing-part check's question", **m)
-    if masses >= 2 and (ref_masses is None or ref_masses <= 1):
-        return _result(CORROBORATED, f"the {part}'s band holds {masses} separated masses", **m)
-    if masses == 1:
-        return _result(REFUTED, f"the {part}'s band holds one mass", **m)
-    return _result(INDETERMINATE, "the reference holds as many masses as the mesh", **m)
+    # Duplication is a count read against an expectation (issue #2140):
+    # the reference's own count where a reference speaks — per side
+    # when the claim names a side of a bilateral part, in total
+    # otherwise — and the part's declared count where none does. Two
+    # masses is the sound state of a bilateral part, so a bare count
+    # corroborates nothing: the mesh must hold MORE than expected.
+    side = claim.get("side")
+    if side and declared == 2:
+        mesh_n = side_masses[side]
+        exp_n = ref_side_masses[side] if ref_side_masses is not None else declared // 2
+        m["expected_side_masses"] = exp_n
+        if mesh_n > exp_n:
+            return _result(CORROBORATED,
+                           f"the {part}'s band holds {mesh_n} separated {_mass_word(mesh_n)} "
+                           f"on the {side} against the expected {exp_n}", **m)
+        if mesh_n == exp_n:
+            return _result(REFUTED,
+                           f"the {part} holds its expected count on the {side}", **m)
+        return _result(REFUTED,
+                       f"the {part} holds {mesh_n} separated {_mass_word(mesh_n)} on the "
+                       f"{side}, under the expected {exp_n}; a shortfall is not a duplication", **m)
+    expected = ref_masses if ref_masses is not None else declared
+    source = "the reference's count" if ref_masses is not None else "the count the part declares"
+    if masses > expected:
+        return _result(CORROBORATED,
+                       f"the {part}'s band holds {masses} separated {_mass_word(masses)} against "
+                       f"{expected}, {source}", **m)
+    if masses == expected:
+        return _result(REFUTED,
+                       f"the {part}'s band holds {masses} separated {_mass_word(masses)}, "
+                       f"{source} exactly", **m)
+    return _result(REFUTED,
+                   f"the {part}'s band holds {masses} separated {_mass_word(masses)}, "
+                   f"under {expected} ({source}); a shortfall is not a duplication", **m)
 
 
-def _region_masses(mask: bytearray, w: int, part: str, h: int | None = None) -> int:
-    """Separated masses in the part's band range of one silhouette mask."""
+def _mass_word(n: int) -> str:
+    return "mass" if n == 1 else "masses"
+
+
+def _label_masses(sub: np.ndarray) -> list[tuple[int, float]]:
+    """The separated masses of a boolean band mask: (size, mean column)
+    per connected component."""
+    labels = np.zeros(sub.shape, dtype=np.int64)
+    current = 0
+    masses: list[tuple[int, float]] = []
+    for start in zip(*np.nonzero(sub)):
+        if labels[start]:
+            continue
+        current += 1
+        stack = [start]
+        labels[start] = current
+        count = 0
+        col_sum = 0
+        while stack:
+            cy, cx = stack.pop()
+            count += 1
+            col_sum += cx
+            for ny in range(cy - 1, cy + 2):
+                for nx in range(cx - 1, cx + 2):
+                    if 0 <= ny < sub.shape[0] and 0 <= nx < sub.shape[1] and sub[ny, nx] and not labels[ny, nx]:
+                        labels[ny, nx] = current
+                        stack.append((ny, nx))
+        masses.append((count, col_sum / count))
+    return masses
+
+
+def _silhouette_centre(mask: bytearray, w: int, top: int, bottom: int) -> float:
+    """The silhouette's centre column, read the way silhouette_profile
+    anchors its reach: the middle band's filled centre — the anchor a
+    removed part cannot move. Falls back to the whole outline's
+    midpoint when the middle band reads empty."""
+    height = bottom - top + 1
+    mid0 = top + height * (BANDS // 2) // BANDS
+    mid1 = top + height * (BANDS // 2 + 1) // BANDS
+    xs = [x for y in range(mid0, mid1) for x in range(w) if mask[y * w + x]]
+    if not xs:
+        xs = [x for y in range(top, bottom + 1) for x in range(w) if mask[y * w + x]]
+    return (min(xs) + max(xs)) / 2.0 if xs else w / 2.0
+
+
+def _region_mass_counts(mask: bytearray, w: int, part: str, h: int | None = None) -> tuple[int, dict]:
+    """(total, per-side) separated masses in the part's band range of
+    one silhouette mask. A mass belongs to the side its own centre
+    sits on, against the silhouette's centre column — so a mass
+    straddling the centre (a centred head, the torso's band) counts
+    once, on its centre's side, and two masses on one side count
+    there however the band's filled extent lies."""
     h = h or w
     rows = [y for y in range(h) if any(mask[y * w:(y + 1) * w])]
     if not rows:
-        return 0
+        return 0, {"left": 0, "right": 0}
     top, bottom = rows[0], rows[-1]
     lo_f, hi_f, _zone = PARTS[part]["region"]
     y0 = top + int(lo_f * (bottom - top + 1))
@@ -520,28 +625,22 @@ def _region_masses(mask: bytearray, w: int, part: str, h: int | None = None) -> 
     for y in range(y0, min(y1, h)):
         sub[y - y0] = np.frombuffer(mask[y * w:(y + 1) * w], dtype=np.uint8).astype(bool)
     if not sub.any():
-        return 0
-    labels = np.zeros(sub.shape, dtype=np.int64)
-    current = 0
-    sizes: dict[int, int] = {}
-    for start in zip(*np.nonzero(sub)):
-        if labels[start]:
-            continue
-        current += 1
-        stack = [start]
-        labels[start] = current
-        count = 0
-        while stack:
-            cy, cx = stack.pop()
-            count += 1
-            for ny in range(cy - 1, cy + 2):
-                for nx in range(cx - 1, cx + 2):
-                    if 0 <= ny < sub.shape[0] and 0 <= nx < sub.shape[1] and sub[ny, nx] and not labels[ny, nx]:
-                        labels[ny, nx] = current
-                        stack.append((ny, nx))
-        sizes[current] = count
+        return 0, {"left": 0, "right": 0}
     floor = 0.02 * sub.size
-    return sum(1 for c in sizes.values() if c >= floor)
+    centre = _silhouette_centre(mask, w, top, bottom)
+    total = 0
+    sides = {"left": 0, "right": 0}
+    for size, mean_col in _label_masses(sub):
+        if size < floor:
+            continue
+        total += 1
+        sides["left" if mean_col <= centre else "right"] += 1
+    return total, sides
+
+
+def _region_masses(mask: bytearray, w: int, part: str, h: int | None = None) -> int:
+    """Separated masses in the part's band range of one silhouette mask."""
+    return _region_mass_counts(mask, w, part, h)[0]
 
 
 def _glb_verdict(ctx: dict, gates: dict) -> dict:
@@ -601,7 +700,48 @@ def check_proportion(claim: dict, ctx: dict, *, gates: dict | None = None) -> di
                    "no declared measure and no reference ratio settle this proportion claim")
 
 
+def _check_thinness_part(claim: dict, ctx: dict, part: str) -> dict:
+    """Thinness for a claim that names a part (issue #2143): settled on
+    the part's own region, never on the body's widths. Where the
+    region table denominates the part's bands as its own (centre / all
+    zones), the settlement is the region's fullness — occupied share
+    of the region in the mesh's front profile against the reference's.
+    A sides-zone part's region is shared with the torso in the
+    silhouette, so its own width does not separate there: the check
+    abstains, denominated, rather than quote the body's numbers
+    against a part claim."""
+    zone = PARTS[part]["region"][2]
+    side = claim.get("side")
+    if zone == "sides":
+        return _result(INDETERMINATE,
+                       f"the {part}'s region is shared with the torso in the silhouette, "
+                       "so its own thinness does not separate there; the body-wide reading "
+                       "settles body claims, not a part claim",
+                       part=part, side=side)
+    ref = (ctx.get("reference") or {}).get("profile")
+    if not ref or not ref.get("bands"):
+        return _result(INDETERMINATE,
+                       "a part's thinness is read against the reference's region, and there is none")
+    ref_occ = _region_occupancy(ref, part, side)
+    mesh_occ = _region_occupancy(ctx["front"], part, side)
+    if ref_occ is None or mesh_occ is None or ref_occ <= 0:
+        return _result(INDETERMINATE,
+                       f"the reference holds no mass in the {part}'s region to read thinness against")
+    ratio = round(mesh_occ / ref_occ, 4)
+    m = {"reference_occupancy": ref_occ, "mesh_occupancy": mesh_occ, "occupancy_ratio": ratio}
+    if ratio <= _THIN_BOTH:
+        return _result(CORROBORATED,
+                       f"the {part}'s region holds {ratio:.0%} of the reference's fullness", **m)
+    if ratio >= _THIN_HELD:
+        return _result(REFUTED,
+                       f"the {part}'s region holds its fullness in line with the reference", **m)
+    return _result(INDETERMINATE, f"the {part}'s fullness sits between the lines", **m)
+
+
 def check_thinness(claim: dict, ctx: dict) -> dict:
+    part = claim.get("part")
+    if part:
+        return _check_thinness_part(claim, ctx, part)
     ref = (ctx.get("reference") or {}).get("profile")
     if ref and ref.get("bands"):
         # Both projections read against the reference's band widths (the
@@ -667,10 +807,54 @@ def check_demanded_detail(claim: dict, ctx: dict) -> dict:
                    feature=claim.get("part"))
 
 
+def _check_pose_part(claim: dict, ctx: dict, ref: dict, part: str) -> dict:
+    """Pose for a part other than the arm (issue #2142): the same
+    occupancy instrument, read over the named part's own region —
+    per-side region occupancy in the mesh's front profile against the
+    reference's. The arm's readings keep their own code path below;
+    this one denominates its measurements under the part it settles."""
+    ref_occ = {name: _region_occupancy(ref, part, name) for name in ("left", "right")}
+    mesh_occ = {name: _region_occupancy(ctx["front"], part, name) for name in ("left", "right")}
+    if any(v is None for v in (*ref_occ.values(), *mesh_occ.values())):
+        return _result(INDETERMINATE, f"the {part}'s region does not read on both silhouettes")
+    m = {f"reference_{part}_occupancy": ref_occ, f"mesh_{part}_occupancy": mesh_occ}
+    if not any(ref_occ.values()):
+        return _result(INDETERMINATE,
+                       f"the reference holds no {part} mass to read a pose against", **m)
+    low = claim["text"].lower()
+    if "symmetr" in low:
+        ref_asym = round(abs(ref_occ["left"] - ref_occ["right"]), 4)
+        mesh_asym = round(abs(mesh_occ["left"] - mesh_occ["right"]), 4)
+        m.update(reference_asymmetry=ref_asym, mesh_asymmetry=mesh_asym)
+        same_way = (ref_occ["left"] - ref_occ["right"]) * (mesh_occ["left"] - mesh_occ["right"]) >= 0
+        if ref_asym >= 0.15 and same_way and abs(ref_asym - mesh_asym) <= 0.25:
+            return _result(REFUTED, "the reference pose is asymmetric the same way; the mesh matches it", **m)
+        if ref_asym <= 0.1 and mesh_asym >= 0.35:
+            return _result(CORROBORATED, f"the reference pose is symmetric and the mesh's {part} pattern is not", **m)
+        return _result(INDETERMINATE, "the asymmetry comparison sits between the lines", **m)
+    if "extended" in low or "both" in low:
+        return _result(INDETERMINATE,
+                       f"the extended-pattern reading is an arm measurement; it does not "
+                       f"settle the {part}'s pose", **m)
+    ratios = []
+    for name in ("left", "right"):
+        if ref_occ[name] > 0.02:
+            ratios.append(round(mesh_occ[name] / ref_occ[name], 4))
+    m["side_ratios"] = ratios
+    if ratios and all(0.55 <= r <= 1.6 for r in ratios):
+        return _result(REFUTED, f"the mesh's {part} pattern tracks the reference's", **m)
+    if ratios and any(r <= 0.35 or r >= 2.2 for r in ratios):
+        return _result(CORROBORATED, f"the mesh's {part} pattern diverges from the reference's", **m)
+    return _result(INDETERMINATE, f"the {part} pattern sits between the lines", **m)
+
+
 def check_pose(claim: dict, ctx: dict) -> dict:
     ref = (ctx.get("reference") or {}).get("profile")
     if not ref or not ref.get("bands"):
         return _result(INDETERMINATE, "pose is read against the reference, and there is none")
+    part = claim.get("part")
+    if part and part != "arm":
+        return _check_pose_part(claim, ctx, ref, part)
     lo_b, hi_b = _band_range("arm")
 
     def side_occ(profile):
@@ -748,6 +932,14 @@ def check_claim(claim: dict, ctx: dict, *, declared_parts=None, gates: dict | No
         out = fn(claim, ctx, gates=gates)
     else:
         out = fn(claim, ctx)
+    if claim.get("view"):
+        # No check reads the claim's view: the checks settle mesh truth
+        # from the geometry and the reference's front profile, which is
+        # mostly view-independent — but the settled record denominates
+        # that the named view was not a settlement input, so a reader
+        # is not left taking the qualifier as consulted (issue #2144).
+        out = {**out, "measurements": {**out["measurements"],
+                                       "view": claim["view"], "view_consulted": False}}
     return {**claim, **out}
 
 

@@ -316,6 +316,136 @@ class Corroborate(unittest.TestCase):
 
     # -- the occupancy leg: reference-relative, not declaration-relative (#2010)
 
+    # --- the J3 read's settler fixes (#2140, #2142-#2145) ---
+
+    def one(self, sentence, ctx, cls_name, **kw):
+        results = self.settle(sentence, ctx, **kw)
+        mine = [r for r in results if r["class"] == cls_name]
+        self.assertEqual(len(mine), 1, f"{sentence!r}: {results}")
+        return mine[0]
+
+    def test_two_legs_on_a_sound_figure_is_not_a_duplication(self):
+        # #2140: the whole-band count corroborated "two legs" on a
+        # sound figure wherever no reference spoke. The count now
+        # reads against an expectation — the reference's own count,
+        # or the part's declared count without one.
+        for ctx in (self.ctx, self.ctx_bare):
+            r = self.one("The figure has two legs.", ctx, "duplicated_part")
+            self.assertEqual(r["outcome"], cor.REFUTED, r)
+            self.assertEqual(r["measurements"]["mesh_masses"], 2)
+            self.assertEqual(r["measurements"]["mesh_side_masses"], {"left": 1, "right": 1})
+
+    def test_two_calves_reference_free_is_not_a_duplication(self):
+        # #2140's probe cases, at the action families' declared set.
+        declared = ["head", "leg", "calf"]
+        for text in ("The figure has two calves.",
+                     "A second calf is growing beside the first."):
+            r = self.one(text, self.ctx_bare, "duplicated_part", declared_parts=declared)
+            self.assertEqual(r["outcome"], cor.REFUTED, r)
+
+    def test_a_third_leg_corroborates_against_the_reference_count(self):
+        # #2140's mirror face: three masses against the reference's
+        # two abstained under a reason that misstated the measurements.
+        b = _Builder()
+        for box in PARTS.values():
+            b.box(*box)
+        b.box(-0.55, -0.35, 0.0, 0.90, -0.10, 0.10)
+        pos, faces = b.build()
+        ctx = cor.load_context(
+            glb.write_glb(Path(self.dir.name) / "threelegs.glb", pos, faces), self.reference)
+        r = self.one("The figure has an extra leg.", ctx, "duplicated_part")
+        self.assertEqual(r["outcome"], cor.CORROBORATED, r)
+        self.assertEqual(r["measurements"]["mesh_masses"], 3)
+        self.assertEqual(r["measurements"]["reference_masses"], 2)
+
+    def test_a_side_claim_settles_on_its_own_side(self):
+        # #2140: the claim's recorded side is read. Two legs both on
+        # the left: the side claim corroborates per-side while the
+        # un-sided count claim refutes on the total.
+        b = _Builder()
+        for name, box in PARTS.items():
+            if name != "leg_r":
+                b.box(*box)
+        b.box(-0.55, -0.35, 0.0, 0.90, -0.10, 0.10)
+        pos, faces = b.build()
+        ctx = cor.load_context(
+            glb.write_glb(Path(self.dir.name) / "twoleft.glb", pos, faces), self.reference)
+        r = self.one("The left leg is duplicated.", ctx, "duplicated_part")
+        self.assertEqual(r["outcome"], cor.CORROBORATED, r)
+        self.assertEqual(r["measurements"]["mesh_side_masses"], {"left": 2, "right": 0})
+        r = self.one("The figure has two legs.", ctx, "duplicated_part")
+        self.assertEqual(r["outcome"], cor.REFUTED, r)
+
+    def test_a_leg_pose_claim_is_settled_by_the_legs(self):
+        # #2142: pose read the arm occupancy whatever part the claim
+        # named. The legs' claim now settles on the legs' own pattern.
+        r = self.one("The legs' pose does not match the reference.", self.ctx, "pose")
+        self.assertEqual(r["outcome"], cor.REFUTED, r)
+        self.assertIn("leg", r["reason"])
+        self.assertIn("reference_leg_occupancy", r["measurements"])
+        self.assertNotIn("reference_arm_occupancy", r["measurements"])
+
+    def test_a_tail_pose_claim_is_settled_by_the_tail_region(self):
+        r = self.one("The tail's pose does not match the reference.", self.ctx, "pose")
+        self.assertEqual(r["outcome"], cor.REFUTED, r)
+        self.assertIn("mesh_tail_occupancy", r["measurements"])
+
+    def test_a_diverged_leg_pattern_corroborates_pose(self):
+        pos, faces = figure(leg_l=(0.02, 0.16, 0.0, 0.90, -0.10, 0.10),
+                            leg_r=(0.30, 0.44, 0.0, 0.90, -0.10, 0.10))
+        ctx = cor.load_context(
+            glb.write_glb(Path(self.dir.name) / "legsright.glb", pos, faces), self.reference)
+        r = self.one("The legs' pose does not match the reference.", ctx, "pose")
+        self.assertEqual(r["outcome"], cor.CORROBORATED, r)
+
+    def test_a_named_arm_thinness_claim_is_not_settled_by_the_body(self):
+        # #2143: a part-scoped claim abstains where the part's region
+        # is the torso's, instead of settling on whole-body widths.
+        r = self.one("The left arm is paper-thin.", self.ctx, "thinness")
+        self.assertEqual(r["outcome"], cor.INDETERMINATE, r)
+        self.assertIn("torso", r["reason"])
+
+    def test_leg_thinness_settles_on_the_legs_own_region(self):
+        r = self.one("The legs are paper-thin.", self.ctx, "thinness")
+        self.assertEqual(r["outcome"], cor.REFUTED, r)
+        self.assertEqual(r["measurements"]["occupancy_ratio"], 1.0)
+        pos, faces = figure(leg_l=(-0.20, -0.15, 0.0, 0.90, -0.10, 0.10),
+                            leg_r=(0.15, 0.20, 0.0, 0.90, -0.10, 0.10))
+        ctx = cor.load_context(
+            glb.write_glb(Path(self.dir.name) / "slimlegs.glb", pos, faces), self.reference)
+        r = self.one("The legs are paper-thin.", ctx, "thinness")
+        self.assertEqual(r["outcome"], cor.CORROBORATED, r)
+        self.assertLessEqual(r["measurements"]["occupancy_ratio"], 0.45)
+
+    def test_a_part_thinness_claim_without_a_reference_abstains(self):
+        r = self.one("The legs are paper-thin.", self.ctx_bare, "thinness")
+        self.assertEqual(r["outcome"], cor.INDETERMINATE, r)
+
+    def test_a_view_claim_denominates_the_view_in_its_record(self):
+        # #2144: no check consults the claim's view; the settled
+        # record says so instead of leaving the qualifier silent.
+        r = self.one("The right arm is missing in the back view.", self.ctx, "missing_part")
+        self.assertEqual(r["outcome"], cor.REFUTED, r)
+        self.assertEqual(r["measurements"]["view"], "back")
+        self.assertIs(r["measurements"]["view_consulted"], False)
+        r = self.one("The right arm is missing.", self.ctx_armless, "missing_part")
+        self.assertNotIn("view", r["measurements"])
+
+    def test_demanded_detail_names_the_sentences_own_feature(self):
+        # #2145: the feature vocabulary matched as words, not
+        # substrings — "face" no longer fires inside "surface", and
+        # the longest phrase the sentence carries wins.
+        for text, feature in (
+                ("The surface has no colour.", "colour"),
+                ("The surface lacks texture.", "texture"),
+                ("The model is missing a head and facial features in all views.",
+                 "facial features")):
+            claims = [c for c in cor.classify(text) if c["class"] == "demanded_detail"]
+            self.assertEqual(len(claims), 1, text)
+            self.assertEqual(claims[0]["part"], feature, text)
+        r = self.one("The surface has no colour.", self.ctx, "demanded_detail")
+        self.assertEqual(r["measurements"]["feature"], "colour")
+
     def test_occupancy_break_runs_without_declared_parts(self):
         for declared in (None, []):
             with self.subTest(declared=declared):
