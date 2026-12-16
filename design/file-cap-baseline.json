@@ -994,7 +994,7 @@
   },
   {
     "path": "depthdriver/studio/fastapi_server.py",
-    "bytes": 42822,
+    "bytes": 43633,
     "raises": [
       {
         "from": 32802,
@@ -1007,6 +1007,12 @@
         "to": 42822,
         "reason": "the PIN login attempt limit (#1842): the per-address throttle, its plain-words waits and the login handler's pause refusal live in the studio's FastAPI shell",
         "issue": "#1842"
+      },
+      {
+        "from": 42822,
+        "to": 43633,
+        "reason": "the chunked-body read (#1844): the streamed body read with its running-total cap lives in body_of in the studio's FastAPI shell",
+        "issue": "#1844"
       }
     ]
   },
