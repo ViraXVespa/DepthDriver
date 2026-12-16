@@ -429,7 +429,7 @@
   },
   {
     "path": "docs/SMOKE.md",
-    "bytes": 54011,
+    "bytes": 55189,
     "raises": [
       {
         "from": 53412,
@@ -445,9 +445,21 @@
       },
       {
         "from": 53949,
+        "to": 55127,
+        "reason": "the review phase gains its bound (issue #2018): watch.py carries the review deadline, its set-aside record and the phase doc; cli.py carries the --review-timeout-seconds flag; SMOKE.md names the bound in the watch section",
+        "issue": "#2018"
+      },
+      {
+        "from": 53949,
         "to": 54011,
         "reason": "docs name the DD_* environment overrides the code already read (issue #1929)",
         "issue": "#1929"
+      },
+      {
+        "from": 55127,
+        "to": 55189,
+        "reason": "the merged docs/SMOKE.md carries both this branch's review-bound bullet (issue #2018) and the DD_SMOKE_FILE sentence that landed on main under issue #1929 while this branch stood open; the join measures 55189 bytes",
+        "issue": "#2018"
       }
     ]
   },

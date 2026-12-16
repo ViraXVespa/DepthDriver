@@ -9,3 +9,6 @@ release_minutes: 150    # idle minutes before the claim is released (must be mor
                         # spans a full hourly sweep interval, so a warning always lands before a release)
 max_active_claims: 20   # open claims one person may hold at once
 maintainer_associations: [OWNER, MEMBER, COLLABORATOR]   # may /release anyone's claim
+desks: []   # login=desk fallbacks for a /claim that names no desk: argument, e.g. [ana=cutter]. Every house
+            # desk posts as the one account, so the `/claim desk:<desk>` argument is the working route and
+            # this stands empty; a login that is one desk's own names its desk here.

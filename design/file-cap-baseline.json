@@ -51,7 +51,7 @@
   },
   {
     "path": "depthdriver/cli/main.py",
-    "bytes": 60701,
+    "bytes": 61325,
     "raises": [
       {
         "from": 51536,
@@ -94,6 +94,12 @@
         "to": 60701,
         "reason": "dd init mints the project's fixed id and writes it into the config at setup (issue #1959)",
         "issue": "#1959"
+      },
+      {
+        "from": 60701,
+        "to": 61325,
+        "reason": "issue #1745: plan_files judges presence at the recorded folder \u2014 the dest-anchored presence read in setup's download plan",
+        "issue": "#1745"
       }
     ]
   },
@@ -124,6 +130,18 @@
   {
     "path": "depthdriver/comfy/client.py",
     "bytes": 28750
+  },
+  {
+    "path": "depthdriver/comfy/variants.py",
+    "bytes": 13535,
+    "raises": [
+      {
+        "from": null,
+        "to": 13535,
+        "reason": "issue #1745: plan_files judges presence at the recorded folder \u2014 the dest-anchored presence read in setup's download plan",
+        "issue": "#1745"
+      }
+    ]
   },
   {
     "path": "depthdriver/comfy/workflows.py",
@@ -227,7 +245,7 @@
   },
   {
     "path": "depthdriver/core/check.py",
-    "bytes": 13551,
+    "bytes": 13637,
     "raises": [
       {
         "from": 11150,
@@ -258,6 +276,12 @@
         "to": 13551,
         "reason": "the condition-key near-miss sweep (condition_key_notes in the data module), its dd check wiring and its progression design words land",
         "issue": "#2121"
+      },
+      {
+        "from": 13551,
+        "to": 13637,
+        "reason": "issue #1745: plan_files judges presence at the recorded folder \u2014 the dest-anchored presence read in setup's download plan",
+        "issue": "#1745"
       }
     ]
   },
@@ -857,13 +881,19 @@
   },
   {
     "path": "depthdriver/setup/core.py",
-    "bytes": 10648,
+    "bytes": 11081,
     "raises": [
       {
         "from": null,
         "to": 10648,
         "reason": "design/file-cap-baseline.json,design/docs-baseline.json",
         "issue": "#1950"
+      },
+      {
+        "from": 10648,
+        "to": 11081,
+        "reason": "issue #1745: plan_files judges presence at the recorded folder \u2014 the dest-anchored presence read in setup's download plan",
+        "issue": "#1745"
       }
     ]
   },
@@ -897,7 +927,7 @@
   },
   {
     "path": "depthdriver/smoke/cli.py",
-    "bytes": 20902,
+    "bytes": 21379,
     "raises": [
       {
         "from": 18860,
@@ -922,6 +952,12 @@
         "to": 20902,
         "reason": "the watch start wires the lock's wait from the startup-gate flag, and the --idle-seconds help and the _cmd_watch docstring name the lock wait (issue #2251)",
         "issue": "#2251"
+      },
+      {
+        "from": 20902,
+        "to": 21379,
+        "reason": "the review phase gains its bound (issue #2018): watch.py carries the review deadline, its set-aside record and the phase doc; cli.py carries the --review-timeout-seconds flag; SMOKE.md names the bound in the watch section",
+        "issue": "#2018"
       }
     ]
   },
@@ -1038,7 +1074,7 @@
   },
   {
     "path": "depthdriver/smoke/watch.py",
-    "bytes": 121762,
+    "bytes": 127101,
     "raises": [
       {
         "from": 93191,
@@ -1063,6 +1099,12 @@
         "to": 121762,
         "reason": "the lock speaks (issue #2251): WatchLock's wait seams, the acquire wait over the startup window with its log lines, the takeover's break line naming the gone watch, and the class and method docstrings carrying the new contract",
         "issue": "#2251"
+      },
+      {
+        "from": 121762,
+        "to": 127101,
+        "reason": "the review phase gains its bound (issue #2018): watch.py carries the review deadline, its set-aside record and the phase doc; cli.py carries the --review-timeout-seconds flag; SMOKE.md names the bound in the watch section",
+        "issue": "#2018"
       }
     ]
   },
@@ -1472,13 +1514,19 @@
   },
   {
     "path": "tools/claims.py",
-    "bytes": 27280,
+    "bytes": 31618,
     "raises": [
       {
         "from": 26914,
         "to": 27280,
         "reason": "the claimed-issue read asks for every state so the sweep's closed-issue backstop can see its issues, with the comment saying why (issue #2147)",
         "issue": "#2147"
+      },
+      {
+        "from": 27280,
+        "to": 31618,
+        "reason": "claims move the desk: label with the claim: the desk: argument and login mapping, the label swap in claim(), and the marker-recorded return in _free() (issue #1900)",
+        "issue": "#1900"
       }
     ]
   },
