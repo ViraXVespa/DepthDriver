@@ -51,7 +51,7 @@
   },
   {
     "path": "depthdriver/cli/main.py",
-    "bytes": 58307,
+    "bytes": 59614,
     "raises": [
       {
         "from": 51536,
@@ -82,6 +82,12 @@
         "to": 58307,
         "reason": "design/file-cap-baseline.json,design/docs-baseline.json",
         "issue": "#1950"
+      },
+      {
+        "from": 58307,
+        "to": 59614,
+        "reason": "the fixed project id: Game.project_id, the init minting, the record stamp and the resolve caller (issue #1959)",
+        "issue": "#1959"
       }
     ]
   },
@@ -123,7 +129,7 @@
   },
   {
     "path": "depthdriver/config/load.py",
-    "bytes": 38760,
+    "bytes": 39490,
     "raises": [
       {
         "from": 35228,
@@ -136,6 +142,12 @@
         "to": 38760,
         "reason": "the brick override pass reads help, names keys it cannot set, and refuses reused field keys; type validation gains the duplicate-field-key check (issue #1915)",
         "issue": "#1915"
+      },
+      {
+        "from": 38760,
+        "to": 39490,
+        "reason": "the fixed project id: Game.project_id, the init minting, the record stamp and the resolve caller (issue #1959)",
+        "issue": "#1959"
       }
     ]
   },
@@ -237,7 +249,7 @@
   },
   {
     "path": "depthdriver/core/store.py",
-    "bytes": 56144,
+    "bytes": 56341,
     "raises": [
       {
         "from": 46812,
@@ -268,12 +280,18 @@
         "to": 56144,
         "reason": "the lookups answer from the index: the derived tag table and tag index on the SQLite backend, tags on the files index rows, and the index-row name comparison in find and resolve_subject (issue #1962)",
         "issue": "#1962"
+      },
+      {
+        "from": 56144,
+        "to": 56341,
+        "reason": "the fixed project id: Game.project_id, the init minting, the record stamp and the resolve caller (issue #1959)",
+        "issue": "#1959"
       }
     ]
   },
   {
     "path": "depthdriver/data/__init__.py",
-    "bytes": 171627,
+    "bytes": 171777,
     "raises": [
       {
         "from": 161972,
@@ -304,6 +322,12 @@
         "to": 171627,
         "reason": "the lookups answer from the index: the derived tag table and tag index on the SQLite backend, tags on the files index rows, and the index-row name comparison in find and resolve_subject (issue #1962)",
         "issue": "#1962"
+      },
+      {
+        "from": 171627,
+        "to": 171777,
+        "reason": "the fixed project id: Game.project_id, the init minting, the record stamp and the resolve caller (issue #1959)",
+        "issue": "#1959"
       }
     ]
   },

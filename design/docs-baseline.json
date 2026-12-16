@@ -159,13 +159,19 @@
   },
   {
     "path": "design/game-data.md",
-    "bytes": 74193,
+    "bytes": 74364,
     "raises": [
       {
         "from": 73842,
         "to": 74193,
         "reason": "the prompts block marked legacy in the record spec and the MCP inventory",
         "issue": "#2062"
+      },
+      {
+        "from": 74193,
+        "to": 74364,
+        "reason": "the fixed project id documented in the config key table and the game-data design record (issue #1959)",
+        "issue": "#1959"
       }
     ]
   },
@@ -255,7 +261,15 @@
   },
   {
     "path": "docs/CONFIG.md",
-    "bytes": 16885
+    "bytes": 17153,
+    "raises": [
+      {
+        "from": 16885,
+        "to": 17153,
+        "reason": "the fixed project id documented in the config key table and the game-data design record (issue #1959)",
+        "issue": "#1959"
+      }
+    ]
   },
   {
     "path": "docs/EXPORT.md",
