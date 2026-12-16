@@ -268,7 +268,7 @@ class PrSweep:
                 f"dispatches nothing itself; dispatching the cure is the "
                 f"desks' act. Push a head that clears the stall and the "
                 f"sweeper lifts this naming on its next pass. The design is "
-                f"issue #2213; the block above is issue #2163's guard.")
+                f"issue #2213; the sweeper's block is issue #2163's guard.")
 
     def _cure_lift_text(self, pr: dict) -> str:
         head = pr["head_sha"]
