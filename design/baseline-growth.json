@@ -273,5 +273,7 @@
 {"baseline": "design/file-cap-baseline.json", "from": 33333, "issue": "#2184", "path": "tools/check_pr.py", "reason": "the guard list gains the workflow drift step and its measured-duration note", "to": 33553},
 {"baseline": "design/file-cap-baseline.json", "from": 25901, "issue": "#2184", "path": "tools/affected_tests.py", "reason": "the guard registry gains the workflow drift guard's input list, the generator's inputs", "to": 27121},
 {"baseline": "design/docs-baseline.json", "from": 13018, "issue": "#2184", "path": "design/code-map.md", "reason": "the code-map's Repo tooling row names tools/workflow_drift.py", "to": 13039},
-{"baseline": "design/file-cap-baseline.json", "from": 12858, "issue": "#2187", "path": "tools/baseline_pawl.py", "reason": "the pawl gains its landed read (issue #2187): the whole-ledger comparison, its two CLI flags and the landed pass lines", "to": 17992}
+{"baseline": "design/file-cap-baseline.json", "from": 12858, "issue": "#2187", "path": "tools/baseline_pawl.py", "reason": "the pawl gains its landed read (issue #2187): the whole-ledger comparison, its two CLI flags and the landed pass lines", "to": 17992},
+{"baseline": "design/file-cap-baseline.json", "from": 17992, "issue": "#2211", "path": "tools/baseline_pawl.py", "reason": "the pawl stops adjudicating a branch's copy of the growth ledger: a ledger differing from the base's is named, and the change's judgements run on its denominations alone", "to": 18505},
+{"baseline": "design/file-cap-baseline.json", "from": 15216, "issue": "#2211", "path": "tools/baseline_growth.py", "reason": "the append writes the denomination only and no longer renders the ledger into a branch tree; the ledger renders on main at landing", "to": 15834}
 ]
