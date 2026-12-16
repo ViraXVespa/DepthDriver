@@ -217,7 +217,15 @@
   },
   {
     "path": "depthdriver/core/flow.py",
-    "bytes": 13763
+    "bytes": 14171,
+    "raises": [
+      {
+        "from": 13763,
+        "to": 14171,
+        "reason": "Approvals record who made them: the actor stamps on step finish/reopen and picture judging, and the step rows that carry them",
+        "issue": "#1946"
+      }
+    ]
   },
   {
     "path": "depthdriver/core/jobs.py",
@@ -1014,19 +1022,25 @@
   },
   {
     "path": "depthdriver/studio/steps.py",
-    "bytes": 21816,
+    "bytes": 22519,
     "raises": [
       {
         "from": 21244,
         "to": 21816,
         "reason": "splicing a subject's steps refuses a middle step that hands on a 3D model, a clip, a sound, or no picture",
         "issue": "#1928"
+      },
+      {
+        "from": 21816,
+        "to": 22519,
+        "reason": "Approvals record who made them: the actor stamps on step finish/reopen and picture judging, and the step rows that carry them",
+        "issue": "#1946"
       }
     ]
   },
   {
     "path": "depthdriver/studio/stills.py",
-    "bytes": 24246,
+    "bytes": 24312,
     "raises": [
       {
         "from": 17201,
@@ -1039,6 +1053,12 @@
         "to": 24246,
         "reason": "the one-scan scope's entry points (issue #1961): list_subjects and show each open the shared picture scan, so the subject list stops rescanning the scratch folders per subject",
         "issue": "#1961"
+      },
+      {
+        "from": 24246,
+        "to": 24312,
+        "reason": "Approvals record who made them: the actor stamps on step finish/reopen and picture judging, and the step rows that carry them",
+        "issue": "#1946"
       }
     ]
   },

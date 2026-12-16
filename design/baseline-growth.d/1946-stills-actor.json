@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":24246,"issue":"#1946","path":"depthdriver/studio/stills.py","reason":"set_still_state passes the standing name to the picture judge and returns it as state_by, so a picture approval records who made it (issue #1946)","to":24312}]
