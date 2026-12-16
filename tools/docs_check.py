@@ -7,7 +7,7 @@ this check adjudicates their agreement on every pull request, and it
 refuses a `docs-gen stub` — the placeholder row the generator writes
 for a source entry whose prose nobody has written yet.
 
-Eight copies are guarded here (the VRAM figures have their own guard,
+Nine copies are guarded here (the VRAM figures have their own guard,
 tools/vram_check.py, and the CLI table its generator, tools/cli_doc.py):
 
 - **Workflow notes.** The MarkdownNote inside a saved workflow cannot be kept
@@ -68,11 +68,22 @@ tools/vram_check.py, and the CLI table its generator, tools/cli_doc.py):
   why (issue #1929). Every variable the package reads must be named
   in the list, or in the one doc home the table below assigns it;
   the list may name only variables the code reads.
+- **Clip tools.** docs/TOOLS.md's Clips section is the operator
+  reference for `dd clip`, and its tool table and Python list are hand
+  copies of the registry in depthdriver/clip/cli.py. The copies
+  drifted: four tools (audiocheck, continuity, sigscan, seqextract)
+  stood in `--help` with no row anywhere in the docs, and the section
+  still said clips are written without sound, a claim #1083 reversed
+  (issue #1927). Every registered tool needs a table row and its
+  edit function a place in the Python list, neither list may name a
+  tool that does not exist, and the section may not claim clips are
+  written without sound.
 
 Run by tools/check_pr.py; run it by hand with `python tools/docs_check.py`.
 """
 from __future__ import annotations
 
+import ast
 import json
 import re
 import sys
@@ -472,10 +483,113 @@ def check_env_overrides() -> list[str]:
     return problems
 
 
+# How docs/TOOLS.md's Python list names a dd clip tool's function in
+# depthdriver.clip.edit, when the function's name differs from the
+# tool's: a tool whose function is missing from this table is expected
+# in the list under its own name. A tool with a differently-named
+# function and no entry here fails check_clip_tools, so it cannot
+# slip in silently (issue #1927).
+CLIP_EDIT_FUNCTIONS: dict[str, str] = {
+    "verify": "verify_join",
+}
+
+# The stale sound claim the Clips section may not make: since #1083 a
+# source's audio is carried through every clip tool, never silently
+# dropped.
+CLIP_SOUND_CLAIM = "without sound"
+
+
+def _clip_tool_names() -> list[str]:
+    """The dd clip tool names, from the registry that owns them: the
+    TOOLS list in depthdriver/clip/cli.py. The registry is a list
+    literal, so the parse below reads the registry itself."""
+    tree = ast.parse((REPO / "depthdriver" / "clip" / "cli.py").read_text(encoding="utf-8"))
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and any(
+                isinstance(t, ast.Name) and t.id == "TOOLS" for t in node.targets):
+            return [elt.elts[0].value for elt in node.value.elts
+                    if isinstance(elt, ast.Tuple) and elt.elts
+                    and isinstance(elt.elts[0], ast.Constant)
+                    and isinstance(elt.elts[0].value, str)]
+    return []
+
+
+def _clip_section(doc: str) -> str:
+    """docs/TOOLS.md's Clips section, from its heading to the next."""
+    parts = doc.split("## Clips: `dd clip`", 1)
+    if len(parts) < 2:
+        return ""
+    return parts[1].split("\n## ", 1)[0]
+
+
+def _clip_table_names(section: str) -> set[str]:
+    """The tool names in the first cells of the section's tool table
+    (one row may name several tools, as the crop/zoom/fit row does)."""
+    names: set[str] = set()
+    for line in section.splitlines():
+        if line.startswith("| `"):
+            names |= set(re.findall(r"`([^`]+)`", line.split("|")[1]))
+    return names
+
+
+def _clip_python_names(section: str) -> list[str] | None:
+    """The edit functions the section's 'From Python' list names, or
+    None when the list is not there."""
+    match = re.search(r"from depthdriver\.clip import edit` \(([^)]*)\)", section)
+    if not match:
+        return None
+    return re.findall(r"`([^`]+)`", match.group(1))
+
+
+def check_clip_tools() -> list[str]:
+    problems: list[str] = []
+    path = REPO / "docs" / "TOOLS.md"
+    if not path.is_file():
+        return ["docs/TOOLS.md: the operator reference is missing"]
+    section = _clip_section(path.read_text(encoding="utf-8"))
+    if not section:
+        return ["docs/TOOLS.md: the '## Clips: `dd clip`' section is missing"]
+    tools = _clip_tool_names()
+    if not tools:
+        return ["depthdriver/clip/cli.py: the TOOLS registry could not be read"]
+    table = _clip_table_names(section)
+    for name in tools:
+        if name not in table:
+            problems.append(
+                f"docs/TOOLS.md: `dd clip {name}` is a clip tool but has no row "
+                "in the Clips section's tool table")
+    for name in sorted(table - set(tools)):
+        problems.append(
+            f"docs/TOOLS.md: the Clips section's tool table names `{name}`, "
+            "which is not a dd clip tool; remove the row or restore the tool")
+    listed = _clip_python_names(section)
+    if listed is None:
+        problems.append("docs/TOOLS.md: the Clips section's 'From Python' list is missing")
+    else:
+        wanted = [CLIP_EDIT_FUNCTIONS.get(name, name) for name in tools]
+        for fn in wanted:
+            if fn not in listed:
+                problems.append(
+                    f"docs/TOOLS.md: the Clips section's Python list never names "
+                    f"`{fn}`, the edit function of a clip tool")
+        for fn in listed:
+            if fn not in wanted:
+                problems.append(
+                    f"docs/TOOLS.md: the Clips section's Python list names `{fn}`, "
+                    "which is no clip tool's edit function")
+    if CLIP_SOUND_CLAIM in section:
+        problems.append(
+            "docs/TOOLS.md: the Clips section says clips are written "
+            f"'{CLIP_SOUND_CLAIM}'; since #1083 a source's audio is carried "
+            "through every clip tool — say what happens to the soundtrack instead")
+    return problems
+
+
 def main() -> int:
     problems = (check_notes() + check_models() + check_starters() + check_field_notes()
                 + check_workflow_titles() + check_telemetry() + check_checks_copy()
-                + check_stubs() + check_links() + check_env_overrides())
+                + check_stubs() + check_links() + check_env_overrides()
+                + check_clip_tools())
     for problem in problems:
         print(f"docs_check: {problem}")
     if problems:
@@ -489,9 +603,11 @@ def main() -> int:
           f"declared inputs, the TELEMETRY.md event list matches the code, "
           f"the shipped checks.yaml matches the minigame fixture's copy, "
           f"no docs-gen stub stands in for unwritten prose, "
-          f"every relative Markdown link resolves to a tracked file, and "
+          f"every relative Markdown link resolves to a tracked file, "
           f"the CONFIG.md environment-override list matches the DD_* "
-          f"variables the code reads")
+          f"variables the code reads, and the TOOLS.md Clips table and "
+          f"Python list match the clip tool registry, with no stale "
+          f"sound claim")
     return 0
 
 
