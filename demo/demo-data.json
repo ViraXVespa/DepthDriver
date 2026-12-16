@@ -21078,6 +21078,10 @@
       "name": "Sim Coin",
       "pending": 1,
       "soft": 0,
+      "tags": [
+        "coin",
+        "shiny"
+      ],
       "type": "coin",
       "updated": "2026-12-06T00:00"
     },
@@ -21088,6 +21092,10 @@
       "name": "Sim Hero",
       "pending": 2,
       "soft": 0,
+      "tags": [
+        "hero",
+        "tiny"
+      ],
       "type": "hero",
       "updated": "2026-12-06T00:00"
     },
@@ -21098,6 +21106,7 @@
       "name": "Demo Lore",
       "pending": 0,
       "soft": 0,
+      "tags": [],
       "type": "lore",
       "updated": "2026-12-06T00:00"
     },
@@ -21108,6 +21117,10 @@
       "name": "Sim Slime",
       "pending": 1,
       "soft": 0,
+      "tags": [
+        "slime",
+        "tiny"
+      ],
       "type": "slime",
       "updated": "2026-12-06T00:00"
     }

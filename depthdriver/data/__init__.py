@@ -457,17 +457,28 @@ def project_record(game: Game, doc: dict, exclude) -> ProjectedRecord:
 
 def find(store: Store, type_id: str | None = None, tag: str | None = None,
          name: str | None = None) -> list[dict]:
-    """Subjects matching every filter given: type, one tag, words in the name."""
+    """Subjects matching every filter given: type, one tag, words in the name.
+
+    Type and name are compared on the index row, and the tag is answered
+    from the backend's tag index, so only the matching records are loaded
+    (issue #1962) — the tag is then checked on the loaded record itself,
+    as it always was, so the answer is the records' own. (The index row
+    carries the record's name as the backend wrote it; an index that has
+    drifted from its records is `dd check`'s catch, issue #1957.)
+    """
     if type_id is not None and type_id not in store.game.types:
         raise ValueError(f"unknown type {type_id!r}")
+    tagged = store.ids_with_tag(tag) if tag is not None else None
     out: list[dict] = []
     for entry in store.list_subjects():
         if type_id is not None and entry["type"] != type_id:
             continue
+        if name is not None and name.lower() not in entry["name"].lower():
+            continue
+        if tagged is not None and entry["id"] not in tagged:
+            continue
         doc = store.load(entry["id"])
         if tag is not None and tag not in ((doc.get("facets") or {}).get("tags") or []):
-            continue
-        if name is not None and name.lower() not in doc["name"].lower():
             continue
         out.append(row(doc))
     return out
@@ -516,6 +527,11 @@ def resolve_subject(store: Store, name: str, type_id: str | None = None,
     candidates: list[dict] = []
     for entry in store.list_subjects():
         if type_id is not None and entry["type"] != type_id:
+            continue
+        # The name is compared on the index row first (issue #1962):
+        # only the records actually named `name` are loaded, and the
+        # binding below reads them exactly as it always did.
+        if entry["name"].strip().lower() != wanted:
             continue
         doc = store.load(entry["id"])
         if doc["name"].strip().lower() == wanted:
