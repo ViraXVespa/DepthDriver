@@ -417,7 +417,7 @@
   },
   {
     "path": "docs/SMOKE.md",
-    "bytes": 53949,
+    "bytes": 55127,
     "raises": [
       {
         "from": 53412,
@@ -430,6 +430,12 @@
         "to": 53949,
         "reason": "SMOKE.md documents the kept-run read in the command list and the reads list (#2037)",
         "issue": "#2037"
+      },
+      {
+        "from": 53949,
+        "to": 55127,
+        "reason": "the review phase gains its bound (issue #2018): watch.py carries the review deadline, its set-aside record and the phase doc; cli.py carries the --review-timeout-seconds flag; SMOKE.md names the bound in the watch section",
+        "issue": "#2018"
       }
     ]
   },
