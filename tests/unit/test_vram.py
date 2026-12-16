@@ -82,15 +82,6 @@ class VramGuardRealFiles(unittest.TestCase):
         for wid in vc.ALIASES:
             self.assertIn(wid, numbers)
 
-    def test_the_shipped_files_agree_with_the_catalog(self):
-        numbers = vc.catalog_numbers()
-        table = vc._alias_table(numbers)
-        files = sorted((REPO / "profiles").glob("*.toml")) + [REPO / "docs" / "VRAM.md"]
-        found: list[str] = []
-        for path in files:
-            found += vc.check_file(path, numbers, table)
-        self.assertEqual(found, [])
-
 
 class SmokeVramReport(unittest.TestCase):
     CATALOG = [

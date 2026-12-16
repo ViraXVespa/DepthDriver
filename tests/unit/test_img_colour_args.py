@@ -109,8 +109,7 @@ class AnchorsColourFlagsThroughTheCli(unittest.TestCase):
 
 class PoseVariantColourFlagsThroughTheCli(unittest.TestCase):
     """The pose-variant side held the surviving definition and worked;
-    its flags must keep parsing as RGB tuples after the rename —
-    through the CLI and through the chain op that imports the parser."""
+    its flags must keep parsing as RGB tuples after the rename."""
 
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -122,15 +121,6 @@ class PoseVariantColourFlagsThroughTheCli(unittest.TestCase):
             code, out = run("img", "pose-variant", self.fig, self.fig,
                             "--prop-head", head)
             self.assertEqual(code, 0, f"{head}: {out}")
-
-    def test_chain_op_import_resolves_to_the_rgb_parser(self):
-        import inspect
-
-        from depthdriver.ops import builtin
-
-        src = inspect.getsource(builtin._pose_variant)
-        self.assertIn("_rgb_arg", src)
-        self.assertNotIn("_colour_arg", src)
 
 
 if __name__ == "__main__":

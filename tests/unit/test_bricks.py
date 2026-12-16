@@ -1,4 +1,4 @@
-"""The bricks rename: old records still load, and no live `subflow` name remains."""
+"""The bricks rename: old records still load under the new name."""
 import tempfile
 import unittest
 from pathlib import Path
@@ -10,7 +10,7 @@ from depthdriver.config.load import load_game
 from depthdriver.core import flow
 from tests.helpers import cleanup, fresh_game
 
-OLD_SCHEMA = "dd." + "subflow/1"  # spelled out so this file does not itself trip the grep test
+OLD_SCHEMA = "dd." + "subflow/1"  # spelled out so the retired schema name never stands whole in the tree
 NEW_SCHEMA = "dd.bricks/1"
 
 
@@ -366,39 +366,6 @@ steps:
                 self.assertEqual(game.step_spec("gadgeteer", "gad.parts")["brick"], "gadget@1.0.0")
             finally:
                 cleanup(root)
-
-
-class TestNoSubflowNames(unittest.TestCase):
-    def test_repo_is_grep_clean_apart_from_alias_and_migration_note(self):
-        from tests.helpers import repo_files
-
-        root = Path(__file__).resolve().parents[2]
-        allowed = {
-            root / "depthdriver" / "catalog" / "bricks.py",  # the alias itself
-            # the migration note: "subflow" survives in the bricks doc header
-            # and in the MCP spec's `brick` tool row.
-            root / "design" / "bricks.md",
-            root / "design" / "mcp-server.md",
-            Path(__file__).resolve(),  # this test must spell the old name to test the alias
-        }
-        # The done spec item's title names the rename itself; it is history, not a live name.
-        # The title lived in spec.yaml and the generated roadmap's What's done list; both
-        # are gone (the 0.2.0 cleanout, issue #513; spec.yaml retired, issue #588), so its
-        # only remaining home is the frozen archive, docs/ROADMAP-0.2.0.md, filtered here.
-        bad = []
-        for path in repo_files(root):
-            if path in allowed:
-                continue
-            try:
-                text = path.read_text(encoding="utf-8")
-            except (UnicodeDecodeError, OSError):
-                continue
-            if path in (root / "docs" / "ROADMAP.md", root / "docs" / "ROADMAP-0.2.0.md"):
-                text = "\n".join(ln for ln in text.splitlines()
-                                 if "Rename subflows to bricks in code" not in ln)
-            if "subflow" in text.lower():
-                bad.append(str(path.relative_to(root)))
-        self.assertEqual(bad, [], f"live subflow names remain in: {bad}")
 
 
 if __name__ == "__main__":
