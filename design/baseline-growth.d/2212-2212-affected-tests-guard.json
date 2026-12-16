@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":27121,"issue":"#2212","path":"tools/affected_tests.py","reason":"the fingerprint_records guard's GUARD_INPUTS registration (issue #2212)","to":27488}]

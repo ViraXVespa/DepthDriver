@@ -7165,13 +7165,22 @@ class SmokeWatcherState(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(data["watcher"]["code"], "e" * 40)
 
-    def test_a_watch_from_before_code_recording_names_no_code(self):
+    def test_a_watch_from_before_code_recording_names_the_absence(self):
+        """Issue #2218: a lock that carries no code stamp — a watch
+        from before code recording, or one whose code record was
+        denied at its startup — reads on the payload as the named
+        absence, "code unrecorded". The surface never serves a
+        fallback or last-known stamp as the watch's code: one
+        missing field once met two invented answers (a stale scrub
+        tip served for a live watch on current code, and a null
+        that read as a malformed payload), and the invention was
+        escalated as the watch judging under old rules."""
         self._lock({"pid": os.getpid(), "started": "2026-12-08T09:00:00-06:00",
                     "activity": {"kind": "waiting",
                                  "since": "2026-12-08T10:00:00-06:00"}})
         status, data = self.api.handle("GET", "/api/studio/smoke", {})
         self.assertEqual(status, 200)
-        self.assertIsNone(data["watcher"]["code"])
+        self.assertEqual(data["watcher"]["code"], "code unrecorded")
 
     def test_payload_names_the_pages_own_code(self):
         """The payload carries the checkout stamp of the code that

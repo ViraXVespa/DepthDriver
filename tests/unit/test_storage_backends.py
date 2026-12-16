@@ -30,8 +30,8 @@ from depthdriver.config.load import load_game
 from depthdriver.core.backends import FilesBackend, SqliteBackend, copy_store, db_path_for
 from depthdriver.core.status import Status
 from depthdriver.core.store import Layout, Store
-from depthdriver.data import (add_link, export_data, find, get, graph, set_field, set_many,
-                              tag_pool, upload_lore)
+from depthdriver.data import (add_link, export_data, find, get, graph, resolve_subject,
+                              set_field, set_many, tag_pool, upload_lore)
 from tests.helpers import cleanup, fresh_game
 
 STORAGE_BLOCK = re.compile(r"# The fake game is a file-store game.*?backend = \"files\"\n", re.S)
@@ -78,6 +78,8 @@ def exercise(store: Store) -> list:
     out.append(("graph-slime", graph(store, "slime", "green-slime")))
     out.append(("graph-coin", graph(store, "coin", "gold")))
     out.append(("find-tag", find(store, tag="brave")))
+    out.append(("find-name", find(store, name="slime")))
+    out.append(("resolve", scrub(resolve_subject(store, "Green Slime"))))
     out.append(("find-type", find(store, type_id="coin")))
     out.append(("tag-pool", tag_pool(store, "hero", "hero")))
     lore = upload_lore(store, "world.md", "# The World\n\nOld and deep.\n")
@@ -313,6 +315,79 @@ class BackendSelection(unittest.TestCase):
             game.config["storage"] = {"backend": "couchdb"}
             with self.assertRaisesRegex(ValueError, "not a storage backend"):
                 Store(game, Layout.real(game))
+        finally:
+            cleanup(root)
+
+
+class TagIndex(unittest.TestCase):
+    """The derived tag index behind the data layer's lookups (issue
+    #1962): each backend answers `ids_with_tag` from its index — the
+    SQLite tag table, the files index rows — and the answer tracks
+    writes, in the record's own tag order."""
+
+    def _store(self, backend: str) -> tuple[Path, Store]:
+        root = game_with(backend)
+        game = load_game(root)
+        store = Store(game, Layout.real(game))
+        store.create("hero", "Hero", "hero")
+        store.create("slime", "Green Slime", "green-slime")
+        doc = store.load("hero")
+        doc["facets"]["tags"] = ["keeper", "brave"]
+        store.save(doc, propagate=False)
+        return root, store
+
+    def test_ids_with_tag_and_row_tags_on_both_backends(self):
+        for backend in ("files", "sqlite"):
+            with self.subTest(backend=backend):
+                root, store = self._store(backend)
+                try:
+                    self.assertEqual(store.ids_with_tag("brave"), {"hero"})
+                    self.assertEqual(store.ids_with_tag("keeper"), {"hero"})
+                    self.assertEqual(store.ids_with_tag("nobody"), set())
+                    rows = {r["id"]: r for r in store.list_subjects()}
+                    self.assertEqual(rows["hero"]["tags"], ["keeper", "brave"])
+                    self.assertEqual(rows["green-slime"]["tags"], [])
+                    # A retag on save moves the answer with the record.
+                    doc = store.load("hero")
+                    doc["facets"]["tags"] = ["royal"]
+                    store.save(doc, propagate=False)
+                    self.assertEqual(store.ids_with_tag("brave"), set())
+                    self.assertEqual(store.ids_with_tag("royal"), {"hero"})
+                finally:
+                    cleanup(root)
+
+    def test_sqlite_tag_table_derives_for_a_database_written_before_it(self):
+        root, store = self._store("sqlite")
+        try:
+            db = db_path_for(store.game, Layout.real(store.game))
+            store.close()
+            # The pre-#1962 database shape: no tag table, no marker.
+            import sqlite3
+            con = sqlite3.connect(db)
+            con.execute("DROP TABLE subject_tags")
+            con.execute("DELETE FROM meta WHERE key = 'subject_tags'")
+            con.commit()
+            con.close()
+            reopened = Store(store.game, Layout.real(store.game))
+            self.assertEqual(reopened.ids_with_tag("brave"), {"hero"})
+            rows = {r["id"]: r for r in reopened.list_subjects()}
+            self.assertEqual(rows["hero"]["tags"], ["keeper", "brave"])
+            reopened.close()
+        finally:
+            cleanup(root)
+
+    def test_files_rows_written_before_tags_still_answer(self):
+        root, store = self._store("files")
+        try:
+            # An index written before rows carried tags: strip the key
+            # and the backend reads the records themselves to answer.
+            index = Layout.real(store.game).subjects / "index.json"
+            doc = json.loads(index.read_text(encoding="utf-8"))
+            for row in doc["subjects"]:
+                row.pop("tags", None)
+            index.write_text(json.dumps(doc), encoding="utf-8")
+            self.assertEqual(store.ids_with_tag("brave"), {"hero"})
+            self.assertEqual([r["id"] for r in find(store, tag="brave")], ["hero"])
         finally:
             cleanup(root)
 
