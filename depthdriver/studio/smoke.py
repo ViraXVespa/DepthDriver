@@ -50,6 +50,16 @@ _UNSET = object()  # the loaded stamp's "not captured yet" marker
 # build would pay the derivation's cost on every beat until then.
 _FRESH_RETRY_SECONDS = 60.0
 
+# What the payload's watcher.code reads when the live watch's lock
+# carries no code stamp (issue #2218): the absence, named in the
+# payload itself — never a fallback, last-known, or neighbouring
+# stamp standing in for the watch's code. One missing field once
+# met two surfaces willing to invent answers for it (a stale scrub
+# tip served as a live watch's code; a null that read as a
+# malformed payload), and a heartbeat escalated the invention as
+# the watch judging under old rules.
+WATCHER_CODE_UNRECORDED = "code unrecorded"
+
 
 def loaded_stamp() -> str | None:
     """The checkout stamp of the code this process loaded, through
@@ -266,6 +276,27 @@ class SmokeMixin:
             raise ApiError(404, "no such note on this case")
         return note
 
+    def _smoke_note_accounting(self, case_id: str, notes_doc: dict) -> dict:
+        """The coverage layer's person verdict and flag for one case,
+        computed by the coverage layer's own functions from the store
+        as it stands after a note write — the same accounting the
+        payload carries on the case's row, returned with the write's
+        answer so a surface patching its held row from the answer
+        shows exactly what a refetch would (issue #2005: the surfaces
+        read the verdict off the row, so the write's answer carries
+        it; before, each surface re-derived it from the notes and the
+        two could disagree)."""
+        from depthdriver.smoke import coverage as smoke_coverage
+        from depthdriver.smoke import notes as smoke_notes
+
+        doc = self._smoke_doc()
+        case = next((c for c in self._smoke_cases() if c.id == case_id), None)
+        row = {"state": smoke_coverage.case_state(case, doc) if case else None,
+               "entry": (doc.get("cases") or {}).get(case_id),
+               "notes": smoke_notes.for_case(notes_doc, case_id)}
+        return {"person_fail": smoke_coverage.person_fail(row),
+                "person_flag": smoke_coverage.person_flag(row)}
+
     def smoke_note_add(self, case_id: str, body: dict) -> dict:
         """Leave a comment on one case's current result, optionally flagged
         ("this needs a look"). The note snapshots the run it was made on,
@@ -285,7 +316,8 @@ class SmokeMixin:
         except ValueError as exc:
             raise ApiError(400, str(exc)) from None
         self._save_smoke_notes_doc(doc)
-        return {"note": note, "notes": smoke_notes.for_case(doc, case_id)}
+        return {"note": note, "notes": smoke_notes.for_case(doc, case_id),
+                **self._smoke_note_accounting(case_id, doc)}
 
     def smoke_note_edit(self, case_id: str, note_id: str, body: dict) -> dict:
         """Change a note's words or lift/set its flag. What run it was made
@@ -303,7 +335,8 @@ class SmokeMixin:
         except ValueError as exc:
             raise ApiError(400, str(exc)) from None
         self._save_smoke_notes_doc(doc)
-        return {"note": note, "notes": smoke_notes.for_case(doc, case_id)}
+        return {"note": note, "notes": smoke_notes.for_case(doc, case_id),
+                **self._smoke_note_accounting(case_id, doc)}
 
     def smoke_note_resolve(self, case_id: str, note_id: str, body: dict) -> dict:
         """Mark a note done: what it pointed at has been addressed. The
@@ -323,7 +356,8 @@ class SmokeMixin:
         except ValueError as exc:
             raise ApiError(400, str(exc)) from None
         self._save_smoke_notes_doc(doc)
-        return {"note": note, "notes": smoke_notes.for_case(doc, case_id)}
+        return {"note": note, "notes": smoke_notes.for_case(doc, case_id),
+                **self._smoke_note_accounting(case_id, doc)}
 
     def smoke_note_delete(self, case_id: str, note_id: str) -> dict:
         from depthdriver.smoke import notes as smoke_notes
@@ -333,7 +367,8 @@ class SmokeMixin:
         self._smoke_note(doc, case_id, note_id)
         smoke_notes.remove(doc, case_id, note_id)
         self._save_smoke_notes_doc(doc)
-        return {"notes": smoke_notes.for_case(doc, case_id)}
+        return {"notes": smoke_notes.for_case(doc, case_id),
+                **self._smoke_note_accounting(case_id, doc)}
 
     def smoke_review(self, case_id: str, body: dict) -> dict:
         """Mark a case reviewed: a person has given its current run
@@ -573,7 +608,16 @@ class SmokeMixin:
         A live watch from before activity recording holds a lock with
         no activity; the page words that absence as it stands rather
         than guessing. Practice mode has no watch to report: the banner
-        owns that fact, and the page hides the line."""
+        owns that fact, and the page hides the line.
+
+        The "code" is the lock's recorded stamp of the code the watch
+        is running (issue #833), carried exactly as recorded. A lock
+        that carries no stamp — the watch's code record was denied
+        at its startup (issue #2218), or the watch predates code
+        recording — reads as the named absence, WATCHER_CODE_UNRECORDED:
+        the payload never serves a fallback or last-known stamp as
+        the watch's code, so a reader can trust the field — a stamp
+        is the watch's own, and anything else says so."""
         if self.simulated:
             return None
         from depthdriver.smoke import watch as smoke_watch
@@ -581,8 +625,10 @@ class SmokeMixin:
         doc = smoke_watch.status()
         if doc is None:
             return None
+        code = doc.get("code")
         return {"started": doc.get("started"), "activity": doc.get("activity"),
-                "code": doc.get("code")}
+                "code": code if isinstance(code, str) and code
+                else WATCHER_CODE_UNRECORDED}
 
     def _blocked_set_asides(self) -> list:
         """The live watch's blocked set-asides (issue #1979), read

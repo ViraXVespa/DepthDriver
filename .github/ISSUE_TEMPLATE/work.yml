@@ -25,9 +25,9 @@ body:
     attributes:
       value: |
         **Birth structure** ([design/issue-organization.md](https://github.com/ViraXVespa/DepthDriver/blob/main/design/issue-organization.md)):
-        every issue is born organized. The six fields below are required, and the matching `state:` and
-        `desk:` labels go on the issue with them. The GPU field is the one optional field: tick it, and the
-        `needs:gpu` label goes on with them too. A gated issue names its gate, its expiry condition and its
+        every issue is born organized. The six fields below are required; the issue sorter reads them
+        when the issue lands and puts the matching `state:` and `desk:` labels on for you, and the
+        `needs:gpu` label too when the GPU field below is ticked. The GPU field is the one optional field. A gated issue names its gate, its expiry condition and its
         watcher here in the body — a label alone is not a gate.
   - type: input
     id: row

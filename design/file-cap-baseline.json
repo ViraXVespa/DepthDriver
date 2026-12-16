@@ -51,7 +51,7 @@
   },
   {
     "path": "depthdriver/cli/main.py",
-    "bytes": 58307,
+    "bytes": 59394,
     "raises": [
       {
         "from": 51536,
@@ -82,6 +82,12 @@
         "to": 58307,
         "reason": "design/file-cap-baseline.json,design/docs-baseline.json",
         "issue": "#1950"
+      },
+      {
+        "from": 58307,
+        "to": 59394,
+        "reason": "the migration registry (issue #1948): the new core/migrations.py, the dd migrate --dry-run wiring in cli/main.py, and the schema-upgrade offer in core/check.py",
+        "issue": "#1948"
       }
     ]
   },
@@ -111,37 +117,67 @@
   },
   {
     "path": "depthdriver/config/host.py",
-    "bytes": 12431,
+    "bytes": 12536,
     "raises": [
       {
         "from": 12180,
         "to": 12431,
         "reason": "dd init trims the starter relations/streams to a --types subset so the scaffolded game passes dd check, and dd doctor detects the machine's GPU and judges fit against the card actually present (issues #1776, #1849)",
         "issue": "#1849"
+      },
+      {
+        "from": 12431,
+        "to": 12536,
+        "reason": "the [ops] allow comment now states the pkg:op shape keyed by the package's distribution name, as issue #1926 rules it",
+        "issue": "#1926"
       }
     ]
   },
   {
     "path": "depthdriver/config/load.py",
-    "bytes": 35645,
+    "bytes": 38760,
     "raises": [
       {
         "from": 35228,
         "to": 35645,
         "reason": "issue #1933 adds the palette-snap skip and its plain-words warning to the pack, check, load and pack-choice surfaces",
         "issue": "#1933"
+      },
+      {
+        "from": 35645,
+        "to": 38760,
+        "reason": "the brick override pass reads help, names keys it cannot set, and refuses reused field keys; type validation gains the duplicate-field-key check (issue #1915)",
+        "issue": "#1915"
       }
     ]
   },
   {
     "path": "depthdriver/core/backends.py",
-    "bytes": 27318,
+    "bytes": 45892,
     "raises": [
       {
         "from": 25841,
         "to": 27318,
         "reason": "the refresh partitions redo-flagged subjects before the batch export (issue #1963)",
         "issue": "#1963"
+      },
+      {
+        "from": 27318,
+        "to": 28355,
+        "reason": "issue #1960's single-pass check: store.py gains the snapshot machinery (the bulk read_all routing, the once-validated load cache, the degradable fill) and check.py gains the snapshot with-block around its fourteen sweeps",
+        "issue": "#1960"
+      },
+      {
+        "from": 28355,
+        "to": 32364,
+        "reason": "the lookups answer from the index: the derived tag table and tag index on the SQLite backend, tags on the files index rows, and the index-row name comparison in find and resolve_subject (issue #1962)",
+        "issue": "#1962"
+      },
+      {
+        "from": 32364,
+        "to": 45892,
+        "reason": "depthdriver/core/backends.py",
+        "issue": "#1956"
       }
     ]
   },
@@ -163,7 +199,7 @@
   },
   {
     "path": "depthdriver/core/check.py",
-    "bytes": 12141,
+    "bytes": 13068,
     "raises": [
       {
         "from": 11150,
@@ -179,9 +215,15 @@
       },
       {
         "from": 11863,
-        "to": 12141,
-        "reason": "the store judges a sent subject's export against its record and dd check names the stale surfaces (issue #1955)",
-        "issue": "#1955"
+        "to": 12317,
+        "reason": "issue #1960's single-pass check: store.py gains the snapshot machinery (the bulk read_all routing, the once-validated load cache, the degradable fill) and check.py gains the snapshot with-block around its fourteen sweeps",
+        "issue": "#1960"
+      },
+      {
+        "from": 12317,
+        "to": 13068,
+        "reason": "the migration registry (issue #1948): the new core/migrations.py, the dd migrate --dry-run wiring in cli/main.py, and the schema-upgrade offer in core/check.py",
+        "issue": "#1948"
       }
     ]
   },
@@ -198,6 +240,24 @@
         "to": 21908,
         "reason": "the jobs registry takes one cross-process lock, caps retained events, and refuses a second GPU job while one is queued or running",
         "issue": "#1847"
+      }
+    ]
+  },
+  {
+    "path": "depthdriver/core/migrations.py",
+    "bytes": 19077,
+    "raises": [
+      {
+        "from": null,
+        "to": 18559,
+        "reason": "the migration registry (issue #1948): the new core/migrations.py, the dd migrate --dry-run wiring in cli/main.py, and the schema-upgrade offer in core/check.py",
+        "issue": "#1948"
+      },
+      {
+        "from": 18559,
+        "to": 19077,
+        "reason": "the registry reads the marks document through the backend read, never Store.load_marks (which moves legacy marks in as a side effect of reading) \u2014 the enumeration comment and the regression test (issue #1948)",
+        "issue": "#1948"
       }
     ]
   },
@@ -219,7 +279,7 @@
   },
   {
     "path": "depthdriver/core/store.py",
-    "bytes": 54722,
+    "bytes": 56001,
     "raises": [
       {
         "from": 46812,
@@ -235,15 +295,27 @@
       },
       {
         "from": 50919,
-        "to": 54722,
-        "reason": "the store judges a sent subject's export against its record and dd check names the stale surfaces (issue #1955)",
-        "issue": "#1955"
+        "to": 55194,
+        "reason": "issue #1960's single-pass check: store.py gains the snapshot machinery (the bulk read_all routing, the once-validated load cache, the degradable fill) and check.py gains the snapshot with-block around its fourteen sweeps",
+        "issue": "#1960"
+      },
+      {
+        "from": 55194,
+        "to": 55843,
+        "reason": "issue #1960's single-pass check: store.py's snapshot hand-out copies records with a JSON-shaped copier instead of copy.deepcopy, whose general machinery cost more than the reads it saved on the SQLite backend",
+        "issue": "#1960"
+      },
+      {
+        "from": 55843,
+        "to": 56144,
+        "reason": "the lookups answer from the index: the derived tag table and tag index on the SQLite backend, tags on the files index rows, and the index-row name comparison in find and resolve_subject (issue #1962)",
+        "issue": "#1962"
       }
     ]
   },
   {
     "path": "depthdriver/data/__init__.py",
-    "bytes": 170766,
+    "bytes": 171627,
     "raises": [
       {
         "from": 161972,
@@ -268,6 +340,12 @@
         "to": 170766,
         "reason": "set_fields applies its batch to one in-memory copy and saves once: the _apply_* split of set_field and its dispatched setters lands in the data module",
         "issue": "#1964"
+      },
+      {
+        "from": 170766,
+        "to": 171627,
+        "reason": "the lookups answer from the index: the derived tag table and tag index on the SQLite backend, tags on the files index rows, and the index-row name comparison in find and resolve_subject (issue #1962)",
+        "issue": "#1962"
       }
     ]
   },
@@ -541,7 +619,7 @@
   },
   {
     "path": "depthdriver/mcp/server.py",
-    "bytes": 192397,
+    "bytes": 192894,
     "raises": [
       {
         "from": 177543,
@@ -584,6 +662,12 @@
         "to": 192397,
         "reason": "issue #1933 adds the palette-snap skip and its plain-words warning to the pack, check, load and pack-choice surfaces",
         "issue": "#1933"
+      },
+      {
+        "from": 192397,
+        "to": 192894,
+        "reason": "refs_drift's out argument goes through the MCP write gate: the named _h_refs_drift handler, and the gate named in the refs_drift, set and set_many descriptions (issue #1843)",
+        "issue": "#1843"
       }
     ]
   },
@@ -828,7 +912,7 @@
   },
   {
     "path": "depthdriver/smoke/watch.py",
-    "bytes": 113767,
+    "bytes": 116486,
     "raises": [
       {
         "from": 93191,
@@ -841,6 +925,12 @@
         "to": 113767,
         "reason": "the documented-issue skip's deferral state, issue-state cache and owed-set exclusion land in the watcher (issue #2043)",
         "issue": "#2043"
+      },
+      {
+        "from": 113767,
+        "to": 116486,
+        "reason": "the watcher code record lands (issue #2218): the lock folds its told stamp into every record it writes and the watch retries the record at every cycle boundary; the studio smoke payload names the code absence instead of serving no stamp",
+        "issue": "#2218"
       }
     ]
   },
@@ -930,13 +1020,25 @@
   },
   {
     "path": "depthdriver/studio/smoke.py",
-    "bytes": 45044,
+    "bytes": 47699,
     "raises": [
       {
         "from": 42632,
         "to": 45044,
         "reason": "the documented-issue skip's deferral state, issue-state cache and owed-set exclusion land in the watcher (issue #2043)",
         "issue": "#2043"
+      },
+      {
+        "from": 45044,
+        "to": 46221,
+        "reason": "the watcher code record lands (issue #2218): the lock folds its told stamp into every record it writes and the watch retries the record at every cycle boundary; the studio smoke payload names the code absence instead of serving no stamp",
+        "issue": "#2218"
+      },
+      {
+        "from": 46221,
+        "to": 47699,
+        "reason": "the note-write accounting: _smoke_note_accounting computes the coverage layer's person verdict and flag for one case from the store a note write landed in, and the four note endpoints carry it in their answers",
+        "issue": "#2005"
       }
     ]
   },
@@ -954,19 +1056,33 @@
   },
   {
     "path": "depthdriver/studio/stills.py",
-    "bytes": 19889,
+    "bytes": 24246,
     "raises": [
       {
         "from": 17201,
         "to": 19889,
         "reason": "the stills scan settles a file on the longest subject id its name carries and the listing and judging paths read the picture registry across subjects, so one subject's pictures are never another's candidate",
         "issue": "#1953"
+      },
+      {
+        "from": 19889,
+        "to": 24246,
+        "reason": "the one-scan scope's entry points (issue #1961): list_subjects and show each open the shared picture scan, so the subject list stops rescanning the scratch folders per subject",
+        "issue": "#1961"
       }
     ]
   },
   {
     "path": "depthdriver/studio/subjects.py",
-    "bytes": 12011
+    "bytes": 12677,
+    "raises": [
+      {
+        "from": 12011,
+        "to": 12677,
+        "reason": "the one-scan scope's entry points (issue #1961): list_subjects and show each open the shared picture scan, so the subject list stops rescanning the scratch folders per subject",
+        "issue": "#1961"
+      }
+    ]
   },
   {
     "path": "depthdriver/studio/tiles.py",
@@ -1016,7 +1132,7 @@
   },
   {
     "path": "tools/affected_tests.py",
-    "bytes": 27121,
+    "bytes": 26268,
     "raises": [
       {
         "from": 25726,
@@ -1035,6 +1151,12 @@
         "to": 27121,
         "reason": "the workflow drift check enters as a new tool over the cap, and the guard wiring grows check_pr.py and affected_tests.py",
         "issue": "#2184"
+      },
+      {
+        "from": 27121,
+        "to": 27488,
+        "reason": "the fingerprint-records guard step and its GUARD_INPUTS registration (issue #2212)",
+        "issue": "#2212"
       }
     ]
   },
@@ -1094,7 +1216,7 @@
   },
   {
     "path": "tools/check_pr.py",
-    "bytes": 33553,
+    "bytes": 33835,
     "raises": [
       {
         "from": 29729,
@@ -1113,6 +1235,12 @@
         "to": 33553,
         "reason": "the workflow drift check enters as a new tool over the cap, and the guard wiring grows check_pr.py and affected_tests.py",
         "issue": "#2184"
+      },
+      {
+        "from": 33553,
+        "to": 33966,
+        "reason": "the fingerprint-records guard step and its GUARD_INPUTS registration (issue #2212)",
+        "issue": "#2212"
       }
     ]
   },
@@ -1165,8 +1293,32 @@
     ]
   },
   {
+    "path": "tools/fingerprint_records.py",
+    "bytes": 11868,
+    "raises": [
+      {
+        "from": null,
+        "to": 11868,
+        "reason": "the fingerprint-records guard step and its GUARD_INPUTS registration (issue #2212)",
+        "issue": "#2212"
+      }
+    ]
+  },
+  {
     "path": "tools/front_door_check.py",
     "bytes": 21841
+  },
+  {
+    "path": "tools/issue_sort.py",
+    "bytes": 20833,
+    "raises": [
+      {
+        "from": null,
+        "to": 20833,
+        "reason": "issue #1901: the issue sorter is a new over-cap tool file, denominated in design/baseline-growth.d/",
+        "issue": "#1901"
+      }
+    ]
   },
   {
     "path": "tools/meshset/construct.py",
@@ -1321,17 +1473,5 @@
   {
     "path": "tools/verb_registration.py",
     "bytes": 30432
-  },
-  {
-    "path": "tools/workflow_drift.py",
-    "bytes": 10867,
-    "raises": [
-      {
-        "from": null,
-        "to": 10867,
-        "reason": "the workflow drift check enters as a new tool over the cap, and the guard wiring grows check_pr.py and affected_tests.py",
-        "issue": "#2184"
-      }
-    ]
   }
 ]

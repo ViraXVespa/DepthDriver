@@ -469,7 +469,7 @@ function notesBlock(row, refresh, opts = {}) {
           if (!res.ok) return showError(res);
           editingNotes.delete(row.case);
           toast("Note saved");
-          refresh(res.data.notes);
+          refresh(res.data);
         } }, "Save"),
         h("button", { class: "btn ghost small-btn", onclick: () => { editingNotes.delete(row.case); draw(); } }, "Cancel")));
   };
@@ -510,7 +510,7 @@ function notesBlock(row, refresh, opts = {}) {
             const res = await post(`/smoke/notes/${n.id}/delete`, { case: row.case });
             if (!res.ok) return showError(res);
             toast("Note removed");
-            refresh(res.data.notes);
+            refresh(res.data);
           } }, "Remove"));
         return li;
       })));
@@ -558,7 +558,7 @@ function notesBlock(row, refresh, opts = {}) {
             : (flagged
               ? (text ? "Saved, and flagged for a look" : "Flagged for a look")
               : "Note saved"));
-          refresh(res.data.notes);
+          refresh(res.data);
           if (opts.onNoteSaved) opts.onNoteSaved({ text, flagged });
         } }, "Save the note"));
     }
@@ -583,7 +583,7 @@ function notesBlock(row, refresh, opts = {}) {
           if (!res.ok) return showError(res);
           resolvingNotes.delete(row.case);
           toast("Marked done");
-          refresh(res.data.notes);
+          refresh(res.data);
         } }, "Mark it done"),
         h("button", { class: "btn ghost small-btn", onclick: () => { resolvingNotes.delete(row.case); draw(); } }, "Cancel")));
   };
@@ -855,9 +855,14 @@ function heartbeat(d, rows, c) {
   // The watch's code rides its heartbeat when its lock records it
   // (issue #833): named beside the page's own code line above, a
   // watcher running different code from the page is visible as
-  // exactly that. A watch from before code recording records no
-  // stamp; the line then names nothing for it, as it stands.
-  if (d.watcher && d.watcher.code)
+  // exactly that. A lock that carries no stamp — its code record
+  // was denied at startup, or the watch predates code recording —
+  // names the absence on the payload (issue #2218), and the line
+  // words it as the absence: a line that named nothing once left
+  // room for a stale stamp to stand in for a live watch's code.
+  if (d.watcher && d.watcher.code === "code unrecorded")
+    text += " Its code is unrecorded.";
+  else if (d.watcher && d.watcher.code)
     text += ` Its code is from checkout ${d.watcher.code.slice(0, 12)}.`;
   return h("p", { class: "small smoke-heartbeat" + (warn ? " warn" : " muted") }, text);
 }
@@ -1356,7 +1361,7 @@ function recordKids(row, skipReasons, ui, inGroup = false, groupShared = false, 
   // the notes block stands on the surface, split (form open, history
   // folded), so it is not repeated here.
   if (!opts.surface && row.case && ((row.notes || []).length || e))
-    detail.push(notesBlock(row, (freshNotes) => ui.onNotes(row.case, freshNotes)));
+    detail.push(notesBlock(row, (answer) => ui.onNotes(row.case, answer)));
   return detail;
 }
 
@@ -1964,7 +1969,7 @@ function reviewOne(queue, skipReasons, ui) {
       onclick: () => ui.onFlag(row.case) }, "Flag for a look"));
   if (acts.length) kids.push(h("div", { class: "row smoke-review-acts" }, acts));
   if (row.case && ((row.notes || []).length || e))
-    kids.push(notesBlock(row, (freshNotes) => ui.onNotes(row.case, freshNotes),
+    kids.push(notesBlock(row, (answer) => ui.onNotes(row.case, answer),
       { judge: true, onNoteSaved: (info) => ui.onNoteSaved(row.case, info) }));
   const known = knownBlock(row, ui);
   if (known) kids.push(known);
@@ -2205,12 +2210,21 @@ export async function smoke() {
   //
   // A note write returns the case's notes as they now stand; the
   // held row takes them, and its flagged count is recounted the
-  // coverage layer's way — flagged and not yet addressed.
-  const applyNotes = (caseId, notes) => {
+  // coverage layer's way — flagged and not yet addressed. The
+  // write's answer also carries the coverage layer's accounting
+  // for the row — its person verdict and flag (issue #2005),
+  // recomputed by the server from the store the write landed in —
+  // and the held row takes those too, so the re-render shows
+  // exactly what a refetch would. An answer without the accounting
+  // (an older server) leaves the held fields standing until the
+  // next live beat.
+  const applyNotes = (caseId, answer) => {
     const row = heldRow(caseId);
-    if (!row || !notes) return;
-    row.notes = notes;
-    row.flagged = notes.filter((n) => n.flagged && !n.resolution).length;
+    if (!row || !answer || !answer.notes) return;
+    row.notes = answer.notes;
+    row.flagged = answer.notes.filter((n) => n.flagged && !n.resolution).length;
+    if ("person_fail" in answer) row.person_fail = answer.person_fail;
+    if ("person_flag" in answer) row.person_flag = answer.person_flag;
   };
   // A review settles the case's queue position: the store clears
   // any skip it was carrying (notes.record_review), so the held row
@@ -2251,20 +2265,20 @@ export async function smoke() {
     const res = await post("/smoke/notes", { case: caseId, text: "", flagged: true });
     if (!res.ok) return showError(res);
     toast("Flagged for a look");
-    applyNotes(caseId, res.data.notes);
+    applyNotes(caseId, res.data);
     updateCase(caseId);
   };
   // A note save (or edit, or removal) rewrites only its own case — the
-  // heading and the notes block — from the notes the write returned,
-  // applied to the held row. It used to redraw the whole page: the
+  // heading and the notes block — from the write's answer, applied to
+  // the held row. It used to redraw the whole page: the
   // rebuild destroyed the control that had focus (focus fell to the
   // page body) and, together with the toast's room-making, the page
   // leapt. Now nothing outside the case is touched, the scroll never
   // moves, and focus lands back in the case's new note box — the
   // same place it was. The header counts catch up on the next live
   // beat, like everything else.
-  const updateCase = (caseId, freshNotes) => {
-    if (freshNotes) applyNotes(caseId, freshNotes);
+  const updateCase = (caseId, freshAnswer) => {
+    if (freshAnswer) applyNotes(caseId, freshAnswer);
     const fresh = heldRow(caseId);
     const rowEl = holder.querySelector(`[data-case="${caseId}"]`);
     if (!fresh || !rowEl) return;
@@ -2280,9 +2294,9 @@ export async function smoke() {
       rowEl.classList.contains("compare-cell") || inReview ? {} : { meta: true }));
     const notesEl = rowEl.querySelector(".smoke-notes");
     if (notesEl) notesEl.replaceWith(inReview
-      ? notesBlock(fresh, (notes) => updateCase(caseId, notes),
+      ? notesBlock(fresh, (answer) => updateCase(caseId, answer),
           { judge: true, onNoteSaved: (info) => noteSavedInReview(caseId, info) })
-      : notesBlock(fresh, (notes) => updateCase(caseId, notes)));
+      : notesBlock(fresh, (answer) => updateCase(caseId, answer)));
     if (hadFocus) {
       const box = rowEl.querySelector(".smoke-notes textarea");
       if (box) box.focus({ preventScroll: true });
@@ -2394,7 +2408,7 @@ export async function smoke() {
     for (const r of g.rows) {
       const res = await post("/smoke/notes", { case: r.case, text: noteText, flagged });
       if (!res.ok) return showError(res);
-      applyNotes(r.case, res.data.notes);
+      applyNotes(r.case, res.data);
     }
     box.value = "";
     // Words on the group are a note on every member, and a note

@@ -17,7 +17,14 @@ it. Only a store with no data yet starts fresh, and it starts on SQLite.
 
 The two backends hold exactly the same thing: one record document per
 subject, plus the index rows (`id`, `type`, `name`, `updated`) the store
-derives its listings from. The files backend keeps today's layout — one JSON
+derives its listings from, plus a reverse-link index — the (from, rel, to)
+edges the records carry — so the store's `linked_ids` answers inbound
+links from an index instead of reading every record. On SQLite the index
+is a `links` table written in the same transaction as the save; on files
+it is a derived file (`subjects/links.json`) stamped with the digest of
+the index rows it was derived from, checked against that stamp whenever
+it is read and rebuilt from the records when the stamp does not match.
+The files backend keeps today's layout — one JSON
 file per record under `subjects/<type>/<id>.json` and a `subjects/index.json`
 — so a file store stays readable by hand and diffable in git. The SQLite
 backend keeps the whole record as JSON text in one table (stdlib `sqlite3`;
@@ -47,6 +54,7 @@ the Build list, the GPU lock). Those stay files whichever backend a game picks.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import sqlite3
 import threading
@@ -54,6 +62,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 INDEX_SCHEMA = "dd.subjects.index/1"
+LINKS_SCHEMA = "dd.subjects.links/1"
 SQLITE_SCHEMA = "dd.store.sqlite/1"
 DEFAULT_DB_NAME = "subjects.sqlite"
 
@@ -69,8 +78,36 @@ def _write(path: Path, doc: dict, *, ensure_ascii: bool = True) -> None:
     tmp.replace(path)
 
 
+def _tags_of(doc: dict) -> list:
+    """A record's tags, as a list: the tags facet's value when it is a
+    list, else none. (A record the store wrote always carries a list —
+    the facet is list-shaped — so anything else is a hand-damaged record
+    whose tags `dd check` names; the lookups treat it as untagged rather
+    than guessing at a shape.)"""
+    tags = (doc.get("facets") or {}).get("tags")
+    return list(tags) if isinstance(tags, list) else []
+
+
 def _row(doc: dict) -> dict:
-    return {"id": doc["id"], "type": doc["type"], "name": doc["name"], "updated": doc["updated"]}
+    return {"id": doc["id"], "type": doc["type"], "name": doc["name"], "updated": doc["updated"],
+            "tags": _tags_of(doc)}
+
+
+def _edges_of(doc: dict) -> set[tuple[str, str, str]]:
+    """The (from, rel, to) edges one record carries — the outbound half of
+    the reverse-link index both backends keep. A link entry with no usable
+    target names no edge (the record's own validation refuses such entries
+    at save; a record read back from an older store may still hold one)."""
+    edges: set[tuple[str, str, str]] = set()
+    for link in doc.get("links") or []:
+        if not isinstance(link, dict):
+            continue
+        to_id = link.get("id")
+        if not isinstance(to_id, str) or not to_id:
+            continue
+        rel = link.get("rel")
+        edges.add((doc["id"], rel if isinstance(rel, str) else "", to_id))
+    return edges
 
 
 MAX_CHANGE_LINES = 12
@@ -216,12 +253,25 @@ def _marks_by(old: dict | None, new: dict) -> str | None:
 
 
 class FilesBackend:
-    """Today's store: one JSON record per subject plus `index.json`."""
+    """Today's store: one JSON record per subject plus `index.json`.
+
+    Two derived structures ride along, both pure functions of the records:
+    the index rows are cached in process (invalidated by the index file's
+    own stamp, so a warm `read` is one record file and no parse), and the
+    reverse-link index stands in `links.json`, stamped with the digest of
+    the index rows it was derived from and rebuilt from the records
+    whenever that stamp does not match — so `linked_ids` answers inbound
+    links from the index instead of reading every record in the store.
+    """
 
     kind = "files"
 
     def __init__(self, subjects: Path) -> None:
         self.subjects = Path(subjects)
+        self._lock = threading.RLock()
+        self._rows_cache: tuple | None = None
+        self._links_cache: tuple | None = None
+        self._links_file_stamp: str | None = None
 
     def close(self) -> None:
         """Nothing is held open; present so a caller can close either backend
@@ -264,7 +314,8 @@ class FilesBackend:
                 problems.append(f"{rel} has no name")
                 continue
             updated = doc.get("updated") if isinstance(doc.get("updated"), str) else ""
-            rows.append({"id": doc["id"], "type": doc["type"], "name": doc["name"], "updated": updated})
+            rows.append({"id": doc["id"], "type": doc["type"], "name": doc["name"], "updated": updated,
+                         "tags": _tags_of(doc)})
         if problems:
             raise ValueError(
                 "these subject files do not match their paths, so no index was written: "
@@ -281,25 +332,235 @@ class FilesBackend:
             raise ValueError(f"invalid subject index: {path}")
         return doc
 
+    def _index_stamp(self) -> tuple:
+        """A token naming the index's standing state, cheap to recompute:
+        the index file's mtime and size, or — before any index has been
+        written — the record files' own stamps, the state the rows are
+        derived from in that case. The caches below key on it, so a
+        change made by anyone (this backend, another process) is seen on
+        the next read, and an unchanged store costs one stat per read."""
+        path = self._index_path()
+        try:
+            stat = path.stat()
+            return ("file", stat.st_mtime_ns, stat.st_size)
+        except OSError:
+            pass
+        if not self.subjects.is_dir():
+            return ("empty",)
+        files = []
+        for record in sorted(self.subjects.glob("*/*.json")):
+            stat = record.stat()
+            files.append((f"{record.parent.name}/{record.name}", stat.st_size, stat.st_mtime_ns))
+        return ("records", tuple(files))
+
+    def _cached_rows(self) -> list[dict]:
+        """The index rows, parsed once per standing state of the index."""
+        stamp = self._index_stamp()
+        if self._rows_cache is None or self._rows_cache[0] != stamp:
+            rows = self.load_index()["subjects"]
+            self._rows_cache = (stamp, rows, {row["id"]: row for row in rows})
+        return self._rows_cache[1]
+
     def rows(self) -> list[dict]:
-        return list(self.load_index()["subjects"])
+        with self._lock:
+            return [dict(row) for row in self._cached_rows()]
 
     def read(self, subject_id: str) -> dict | None:
-        for row in self.rows():
-            if row["id"] == subject_id:
-                path = self._path(row["type"], subject_id)
-                if path.is_file():
-                    return _read(path)
+        with self._lock:
+            self._cached_rows()
+            row = self._rows_cache[2].get(subject_id)
+            if row is None:
+                return None
+            path = self._path(row["type"], subject_id)
+            if path.is_file():
+                return _read(path)
+            return None
+
+    # ---- the reverse-link index ------------------------------------------------
+    def _links_path(self) -> Path:
+        return self.subjects / "links.json"
+
+    @staticmethod
+    def _rows_digest(rows: list[dict]) -> str:
+        """The stamp the derived links file carries: a digest of the index
+        rows it was derived from. Every save in the tree restamps its
+        record's `updated`, so the rows move with every record change,
+        and a links file whose stamp differs from the rows it is read
+        against was not derived from them — it is rebuilt from the
+        records, never trusted."""
+        canon = json.dumps([[r["id"], r["type"], r["name"], r["updated"]] for r in rows],
+                           ensure_ascii=True, separators=(",", ":"))
+        return hashlib.sha256(canon.encode("utf-8")).hexdigest()
+
+    def _read_links_file(self) -> tuple[str, set[tuple[str, str, str]]] | None:
+        """The (stamp, edges) the links file holds, when it is whole;
+        None when it is absent or unreadable — the caller then rebuilds
+        the edges from the records."""
+        path = self._links_path()
+        if not path.is_file():
+            return None
+        try:
+            doc = _read(path)
+        except (OSError, ValueError):
+            return None
+        if not isinstance(doc, dict) or doc.get("schema") != LINKS_SCHEMA \
+                or not isinstance(doc.get("stamp"), str) \
+                or not isinstance(doc.get("edges"), list):
+            return None
+        edges: set[tuple[str, str, str]] = set()
+        for edge in doc["edges"]:
+            if not isinstance(edge, list) or len(edge) != 3 \
+                    or not all(isinstance(part, str) for part in edge):
+                return None
+            edges.add((edge[0], edge[1], edge[2]))
+        return doc["stamp"], edges
+
+    def _write_links_file(self, edges: set[tuple[str, str, str]], digest: str) -> None:
+        _write(self._links_path(), {"schema": LINKS_SCHEMA, "stamp": digest,
+                                    "edges": sorted(list(e) for e in edges)})
+        self._links_file_stamp = digest
+
+    def _rebuild_edges(self, rows: list[dict]) -> set[tuple[str, str, str]]:
+        """The edges read straight from the record files — the one full
+        read the index exists to retire, paid once per store state that
+        lacks a valid links file, never once per save."""
+        edges: set[tuple[str, str, str]] = set()
+        for row in rows:
+            path = self._path(row["type"], row["id"])
+            if path.is_file():
+                edges.update(_edges_of(_read(path)))
+        return edges
+
+    def _edges_for(self, rows: list[dict], digest: str) -> set[tuple[str, str, str]]:
+        """The edges derived from `rows`: this backend's own state when it
+        was derived from the same rows, else the links file when its
+        stamp matches, else a rebuild from the records."""
+        if self._links_cache is not None and self._links_cache[0] == digest:
+            return self._links_cache[1]
+        held = self._read_links_file()
+        self._links_file_stamp = held[0] if held is not None else None
+        if held is not None and held[0] == digest:
+            return held[1]
+        return self._rebuild_edges(rows)
+
+    def _links(self) -> tuple[set, dict]:
+        """Every (from, rel, to) edge the records carry, and the inbound
+        map it answers from: to_id -> the ids that link to it. The state
+        is kept against the digest of the rows it was derived from, so a
+        save made by anyone moves the rows and retires the state."""
+        rows = self._cached_rows()
+        digest = self._rows_digest(rows)
+        if self._links_cache is not None and self._links_cache[0] == digest:
+            return self._links_cache[1], self._links_cache[2]
+        edges = self._edges_for(rows, digest)
+        inbound = self._inbound_of(edges)
+        self._links_cache = (digest, edges, inbound)
+        return edges, inbound
+
+    def _before_digest(self) -> str | None:
+        """The digest of the rows as they stand, when this backend already
+        holds them; None when it does not. A write takes this before it
+        writes, so the links maintenance can key the pre-write edges —
+        but taking it must never fail a write the old order allowed, so a
+        cold cache (whose derivation is the write's own later step, and
+        may itself refuse) yields None and the maintenance rebuilds."""
+        if self._rows_cache is not None and self._rows_cache[0] == self._index_stamp():
+            return self._rows_digest(self._rows_cache[1])
         return None
 
+    def _maintain_links(self, docs: list[dict], before_digest: str | None) -> None:
+        """Fold written records into the links file, in the same operation
+        as their record and index writes. The edges are taken as they
+        stood for the rows before the write (`before_digest` — from this
+        backend's state or the links file), each written record's outbound
+        edges are replaced by the ones its new document carries, and the
+        file is restamped for the rows the writes leave standing, so the
+        next reader trusts it without a rebuild. When no valid pre-write
+        edges stand anywhere, the edges are rebuilt from the records as
+        they now stand — which already carry the writes, so no fold is
+        needed on that path."""
+        edges: set[tuple[str, str, str]] | None = None
+        if before_digest is not None:
+            if self._links_cache is not None and self._links_cache[0] == before_digest:
+                edges = self._links_cache[1]
+            else:
+                held = self._read_links_file()
+                self._links_file_stamp = held[0] if held is not None else None
+                if held is not None and held[0] == before_digest:
+                    edges = held[1]
+        rows = self._cached_rows()
+        digest = self._rows_digest(rows)
+        if edges is None:
+            edges = self._rebuild_edges(rows)
+            if self._links_file_stamp != digest:
+                self._write_links_file(edges, digest)
+            self._links_cache = (digest, edges, self._inbound_of(edges))
+            return
+        changed = False
+        for doc in docs:
+            old = {e for e in edges if e[0] == doc["id"]}
+            new = _edges_of(doc)
+            if old != new:
+                edges.difference_update(old)
+                edges.update(new)
+                changed = True
+        if changed or self._links_file_stamp != digest:
+            self._write_links_file(edges, digest)
+        self._links_cache = (digest, edges, self._inbound_of(edges))
+
+    @staticmethod
+    def _inbound_of(edges: set[tuple[str, str, str]]) -> dict[str, set[str]]:
+        inbound: dict[str, set[str]] = {}
+        for from_id, _rel, to_id in edges:
+            inbound.setdefault(to_id, set()).add(from_id)
+        return inbound
+
+    def inbound_ids(self, subject_id: str) -> set[str]:
+        """Every subject linking to this one, from the reverse-link index
+        — a lookup in the derived edges, never a scan of the records."""
+        with self._lock:
+            _edges, inbound = self._links()
+            return set(inbound.get(subject_id, ()))
+    def read_all(self) -> dict[str, dict]:
+        """Every record in the store, by id, in one pass over the index:
+        the index is read once and each record file once, where `read`
+        re-reads the index for every record it is asked for. A record
+        whose file is missing is absent, exactly as `read` returns None
+        for it."""
+        out: dict[str, dict] = {}
+        for row in self.rows():
+            path = self._path(row["type"], row["id"])
+            if path.is_file():
+                out[row["id"]] = _read(path)
+        return out
+
+    def ids_with_tag(self, tag: str) -> set[str]:
+        """The ids carrying one tag, from the index rows — the rows this
+        backend writes carry each record's tags, so no record is read.
+        A row written before rows carried tags has no tags to read: its
+        record is read to answer for it, the one fallback, so the answer
+        is the records' own either way."""
+        out: set[str] = set()
+        for row in self.rows():
+            tags = row.get("tags")
+            if tags is None:
+                doc = self.read(row["id"])
+                tags = _tags_of(doc) if doc is not None else []
+            if tag in tags:
+                out.add(row["id"])
+        return out
+
     def write(self, doc: dict) -> None:
-        _write(self._path(doc["type"], doc["id"]), doc)
-        index = self.load_index()
-        rows = [r for r in index["subjects"] if r["id"] != doc["id"]]
-        rows.append(_row(doc))
-        rows.sort(key=lambda r: r["id"])
-        index["subjects"] = rows
-        _write(self._index_path(), index)
+        with self._lock:
+            before = self._before_digest()
+            _write(self._path(doc["type"], doc["id"]), doc)
+            index = self.load_index()
+            rows = [r for r in index["subjects"] if r["id"] != doc["id"]]
+            rows.append(_row(doc))
+            rows.sort(key=lambda r: r["id"])
+            index["subjects"] = rows
+            _write(self._index_path(), index)
+            self._maintain_links([doc], before)
 
     def write_many(self, docs: list[dict]) -> None:
         """Write many records with the subjects index written once.
@@ -309,18 +570,22 @@ class FilesBackend:
         whole index per record — quadratic bytes in the batch's size.
         Here the record files are written first and the index rows are
         merged in one read-modify-write: the same rows `write` would
-        have left, from one index write.
+        have left, from one index write. The links file is maintained
+        once for the batch, the same way.
         """
         if not docs:
             return
-        for doc in docs:
-            _write(self._path(doc["type"], doc["id"]), doc)
-        index = self.load_index()
-        rows = {r["id"]: r for r in index["subjects"]}
-        for doc in docs:
-            rows[doc["id"]] = _row(doc)
-        index["subjects"] = [rows[k] for k in sorted(rows)]
-        _write(self._index_path(), index)
+        with self._lock:
+            before = self._before_digest()
+            for doc in docs:
+                _write(self._path(doc["type"], doc["id"]), doc)
+            index = self.load_index()
+            rows = {r["id"]: r for r in index["subjects"]}
+            for doc in docs:
+                rows[doc["id"]] = _row(doc)
+            index["subjects"] = [rows[k] for k in sorted(rows)]
+            _write(self._index_path(), index)
+            self._maintain_links(docs, before)
 
     def changes(self) -> list[dict]:
         raise ValueError("the files store keeps no change record: its history is the git "
@@ -359,7 +624,10 @@ class SqliteBackend:
     request threads can share it; each write is one transaction, so a record
     and its index row never disagree. Another process's committed writes are
     visible to the next read (a SELECT starts no snapshot in sqlite3's
-    default isolation), so the CLI and the studio can share a store.
+    default isolation), so the CLI and the studio can share a store. The
+    same transaction also maintains a `links` table — the reverse-link
+    index (from_id, rel, to_id) — so inbound links answer from an index
+    lookup instead of a read of every record.
     """
 
     kind = "sqlite"
@@ -393,12 +661,51 @@ class SqliteBackend:
                         " by_name TEXT, lines TEXT NOT NULL)")
             con.execute("CREATE TABLE IF NOT EXISTS docs ("
                         "name TEXT PRIMARY KEY, doc TEXT NOT NULL)")
+            con.execute("CREATE TABLE IF NOT EXISTS links ("
+                        "from_id TEXT NOT NULL, rel TEXT NOT NULL, to_id TEXT NOT NULL,"
+                        " PRIMARY KEY (from_id, rel, to_id))")
+            con.execute("CREATE INDEX IF NOT EXISTS links_to_id ON links (to_id)")
             con.execute("INSERT OR IGNORE INTO meta (key, value) VALUES ('schema', ?)", (SQLITE_SCHEMA,))
             con.commit()
             row = con.execute("SELECT value FROM meta WHERE key = 'schema'").fetchone()
             if row is None or row[0] != SQLITE_SCHEMA:
                 con.close()
                 raise ValueError(f"unsupported store database {self.db_path}: schema {row[0] if row else None!r}")
+            if con.execute("SELECT value FROM meta WHERE key = 'links_built'").fetchone() is None:
+                # A database written before the reverse-link index existed
+                # has the table but no rows in it: derive the edges from
+                # the standing records once, in one transaction, so
+                # `linked_ids` answers whole from the first read. A fresh
+                # database has no records; the same build costs nothing.
+                # From here the saves maintain the table (see _write_doc).
+                with con:
+                    con.execute("DELETE FROM links")
+                    for _sid, doc_text in con.execute("SELECT id, doc FROM subjects").fetchall():
+                        con.executemany(
+                            "INSERT OR IGNORE INTO links (from_id, rel, to_id) VALUES (?, ?, ?)",
+                            sorted(_edges_of(json.loads(doc_text))))
+                    con.execute("INSERT INTO meta (key, value) VALUES ('links_built', '1')")
+            # The derived tag table (issue #1962): one row per (subject,
+            # tag), so a lookup by tag reads only the tagged records
+            # instead of every document. `write` maintains it in the same
+            # transaction as the record; a database written before the
+            # table existed is derived from its documents once, here, and
+            # the meta marker says the derivation stands.
+            con.execute("CREATE TABLE IF NOT EXISTS subject_tags ("
+                        "subject_id TEXT NOT NULL, tag TEXT NOT NULL, pos INTEGER NOT NULL,"
+                        " PRIMARY KEY (subject_id, tag))")
+            con.execute("CREATE INDEX IF NOT EXISTS subject_tags_by_tag ON subject_tags (tag)")
+            con.execute("CREATE INDEX IF NOT EXISTS subjects_by_lower_name ON subjects (lower(name))")
+            marker = con.execute("SELECT value FROM meta WHERE key = 'subject_tags'").fetchone()
+            if marker is None:
+                with con:
+                    con.execute("DELETE FROM subject_tags")
+                    for (text,) in con.execute("SELECT doc FROM subjects").fetchall():
+                        doc = json.loads(text)
+                        con.executemany(
+                            "INSERT OR IGNORE INTO subject_tags (subject_id, tag, pos) VALUES (?, ?, ?)",
+                            [(doc["id"], tag, pos) for pos, tag in enumerate(_tags_of(doc))])
+                    con.execute("INSERT INTO meta (key, value) VALUES ('subject_tags', 'derived')")
             self._con = con
         return self._con
 
@@ -406,9 +713,16 @@ class SqliteBackend:
         if not self.db_path.is_file():
             return []
         with self._lock:
-            found = self._connect().execute(
+            con = self._connect()
+            found = con.execute(
                 "SELECT id, type, name, updated FROM subjects ORDER BY id").fetchall()
-        return [{"id": r[0], "type": r[1], "name": r[2], "updated": r[3]} for r in found]
+            tag_rows = con.execute(
+                "SELECT subject_id, tag FROM subject_tags ORDER BY subject_id, pos").fetchall()
+        tags: dict[str, list] = {}
+        for subject_id, tag in tag_rows:
+            tags.setdefault(subject_id, []).append(tag)
+        return [{"id": r[0], "type": r[1], "name": r[2], "updated": r[3],
+                 "tags": tags.get(r[0], [])} for r in found]
 
     def read(self, subject_id: str) -> dict | None:
         if not self.db_path.is_file():
@@ -417,6 +731,27 @@ class SqliteBackend:
             row = self._connect().execute(
                 "SELECT doc FROM subjects WHERE id = ?", (subject_id,)).fetchone()
         return json.loads(row[0]) if row else None
+
+    def read_all(self) -> dict[str, dict]:
+        """Every record in the store, by id, in one SELECT: the whole
+        table's documents in a single query, where `read` pays one point
+        query per record."""
+        if not self.db_path.is_file():
+            return {}
+        with self._lock:
+            found = self._connect().execute(
+                "SELECT id, doc FROM subjects ORDER BY id").fetchall()
+        return {r[0]: json.loads(r[1]) for r in found}
+
+    def ids_with_tag(self, tag: str) -> set[str]:
+        """The ids carrying one tag, from the derived tag table — the
+        index on `tag` answers it, and no document is read."""
+        if not self.db_path.is_file():
+            return set()
+        with self._lock:
+            found = self._connect().execute(
+                "SELECT subject_id FROM subject_tags WHERE tag = ?", (tag,)).fetchall()
+        return {r[0] for r in found}
 
     def write(self, doc: dict) -> None:
         with self._lock, self._connect() as con:
@@ -442,6 +777,12 @@ class SqliteBackend:
                     " updated = excluded.updated, doc = excluded.doc",
                     (doc["id"], doc["type"], doc["name"], doc["updated"],
                      json.dumps(doc, indent=2) + "\n"))
+        # The record's derived tag rows, replaced in the same
+        # transaction, so the tag table can never disagree with the
+        # record it was derived from (issue #1962).
+        con.execute("DELETE FROM subject_tags WHERE subject_id = ?", (doc["id"],))
+        con.executemany("INSERT OR IGNORE INTO subject_tags (subject_id, tag, pos) VALUES (?, ?, ?)",
+                        [(doc["id"], tag, pos) for pos, tag in enumerate(_tags_of(doc))])
         # The append-only change record, in the same transaction: a save
         # and its history can never disagree, and nothing ever rewrites
         # or deletes a row here (roll-up state lives in meta, apart).
@@ -449,6 +790,23 @@ class SqliteBackend:
                     " VALUES (?, ?, ?, ?, ?, ?)",
                     (doc["updated"], doc["id"], doc["type"], doc["name"],
                      doc.get("updated_by") or None, json.dumps(_summarize(old, doc))))
+        # The reverse-link index, in the same transaction: this record's
+        # outbound edges are replaced by the ones the new document
+        # carries, so inbound links answer from the links table instead
+        # of a read of every record.
+        con.execute("DELETE FROM links WHERE from_id = ?", (doc["id"],))
+        con.executemany("INSERT OR IGNORE INTO links (from_id, rel, to_id) VALUES (?, ?, ?)",
+                        sorted(_edges_of(doc)))
+
+    def inbound_ids(self, subject_id: str) -> set[str]:
+        """Every subject linking to this one, from the links table the
+        saves maintain — an index lookup, never a scan of the records."""
+        if not self.db_path.is_file():
+            return set()
+        with self._lock:
+            found = self._connect().execute(
+                "SELECT from_id FROM links WHERE to_id = ?", (subject_id,)).fetchall()
+        return {r[0] for r in found}
 
     # ---- marks -------------------------------------------------------------------
     def read_marks(self) -> dict | None:

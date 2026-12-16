@@ -16,6 +16,7 @@ from __future__ import annotations
 import json
 import re
 import unicodedata
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -72,6 +73,22 @@ def slug(name: str) -> str:
         raise ValueError("name has no ASCII letters or digits to build an id from. "
                          "Pass --id to choose one.")
     raise ValueError("name must contain a letter or number")
+
+
+def _json_copy(value):
+    """A deep copy of a JSON-shaped value — a record and everything in it.
+
+    Records are JSON by construction (dicts, lists, scalars), so the copy
+    walks those and returns anything else as it stands. `copy.deepcopy`'s
+    general machinery (the memo, the class dispatch) costs several times
+    this per record, and a snapshot hands out a copy per read, so the
+    difference is the pass's whole margin on the SQLite backend.
+    """
+    if isinstance(value, dict):
+        return {key: _json_copy(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_json_copy(item) for item in value]
+    return value
 
 
 def _dig(doc: dict, dotted: str) -> object:
@@ -149,6 +166,11 @@ class Store:
         # The persistence backend: chosen from the game's [storage] config
         # unless a caller (a migration, a test) hands one in directly.
         self.backend = backend if backend is not None else make_backend(game, layout)
+        # Snapshot state (see snapshot()): no snapshot open, nothing held.
+        self._snap_open = False
+        self._snap_raw: dict | None = None
+        self._snap_loaded: dict = {}
+        self._snap_failed = False
 
     def close(self) -> None:
         """Let the backend's resources go (the SQLite connection, today).
@@ -168,10 +190,80 @@ class Store:
     def exists(self, subject_id: str) -> bool:
         return self.backend.read(subject_id) is not None
 
+    def ids_with_tag(self, tag: str) -> set[str]:
+        """The ids carrying one tag, answered from the backend's tag
+        index (the derived tag table on SQLite, the index rows on the
+        files backend) — no record is loaded (issue #1962)."""
+        return self.backend.ids_with_tag(tag)
+
     def changes(self) -> list[dict]:
         """The store's change record (SQLite backend only; the files backend
         refuses in plain words — its record files' git history is its record)."""
         return self.backend.changes()
+
+    # ---- bulk reads & snapshots ---------------------------------------------------
+    def read_all(self) -> dict[str, dict]:
+        """Every record in the store, by id, read in one pass: one SELECT
+        on the SQLite backend, one index read plus one read per record
+        file on the files backend. A backend handed in directly that
+        predates the bulk face is served by the per-record reads it has."""
+        read_all = getattr(self.backend, "read_all", None)
+        if read_all is not None:
+            return read_all()
+        out: dict[str, dict] = {}
+        for row in self.backend.rows():
+            doc = self.backend.read(row["id"])
+            if doc is not None:
+                out[row["id"]] = doc
+        return out
+
+    @contextmanager
+    def snapshot(self):
+        """Hold every record in memory for one read-only pass (issue #1960).
+
+        Inside the `with`, `load` and `load_raw` serve from a single bulk
+        read (`read_all`, taken lazily at the first record read) instead
+        of one backend read per record per caller: a pass that sweeps the
+        store fourteen times reads each record once. A record is
+        validated once, at its first `load`; every hand-out is a copy, so
+        no reader can change what another reader sees. The fill is lazy
+        and degradable on purpose: if the bulk read itself fails (a record
+        file that does not parse, an index that refuses), the snapshot
+        steps aside and reads go to the backend as they always have, so a
+        broken record is met at the same place and in the same words as
+        without the snapshot. A save through this store also steps the
+        snapshot aside — it is a read-only pass's tool, and a record
+        written mid-pass must be read as written. Nesting is inert: the
+        outer snapshot governs.
+        """
+        if self._snap_open:
+            yield
+            return
+        self._snap_open = True
+        self._snap_raw = None
+        self._snap_loaded = {}
+        self._snap_failed = False
+        try:
+            yield
+        finally:
+            self._snap_open = False
+            self._snap_raw = None
+            self._snap_loaded = {}
+            self._snap_failed = False
+
+    def _snapshot_docs(self) -> dict | None:
+        """The snapshot's raw records, filled on first use; None when no
+        snapshot is open or its bulk fill failed (the caller then reads
+        through the backend, exactly as it would have anyway)."""
+        if not self._snap_open or self._snap_failed:
+            return None
+        if self._snap_raw is None:
+            try:
+                self._snap_raw = self.read_all()
+            except Exception:
+                self._snap_failed = True
+                return None
+        return self._snap_raw
 
     # ---- marks ---------------------------------------------------------------------
     def load_marks(self) -> dict | None:
@@ -475,6 +567,23 @@ class Store:
                                  "(at) and what replaced it (replaced_by)")
 
     def load(self, subject_id: str) -> dict:
+        snap = self._snapshot_docs()
+        if snap is not None:
+            # Inside a snapshot the record is converted and validated once,
+            # at its first load; every load hands out a copy of that one
+            # reading, so no reader's edits reach another reader.
+            loaded = self._snap_loaded.get(subject_id)
+            if loaded is None:
+                raw = snap.get(subject_id)
+                if raw is None:
+                    raise ValueError(f"no subject {subject_id}")
+                loaded = _json_copy(raw)
+                from depthdriver.core import pictures
+
+                pictures.convert_legacy(loaded)
+                self.validate(loaded)
+                self._snap_loaded[subject_id] = loaded
+            return _json_copy(loaded)
         doc = self.backend.read(subject_id)
         if doc is None:
             raise ValueError(f"no subject {subject_id}")
@@ -489,6 +598,12 @@ class Store:
     def load_raw(self, subject_id: str) -> dict:
         """One record as written, without validation — for sweeps that report on
         records too broken to load (dd check names their problems itself)."""
+        snap = self._snapshot_docs()
+        if snap is not None:
+            raw = snap.get(subject_id)
+            if raw is None:
+                raise ValueError(f"no subject {subject_id}")
+            return _json_copy(raw)
         doc = self.backend.read(subject_id)
         if doc is None:
             raise ValueError(f"no subject {subject_id}")
@@ -523,23 +638,18 @@ class Store:
     def linked_ids(self, subject_id: str) -> set[str]:
         """Every subject linked to this one, in either direction.
 
-        A link is stored once, on the record that made it; the other side is
-        found by reading the index, the same way `dd data graph` computes the
-        inverse. A link to a subject that no longer exists is skipped, and a
+        A link is stored once, on the record that made it; the other side
+        is read from the backend's reverse-link index (a links table kept
+        in the save's transaction on SQLite; a derived and checked file on
+        the files backend), never by reading every record in the store.
+        A link to a subject that no longer exists is skipped, and a
         subject that links to itself names itself.
         """
         out: set[str] = set()
         doc = self.backend.read(subject_id)
         if doc is not None:
             out.update(link["id"] for link in doc["links"])
-        for row in self.load_index()["subjects"]:
-            if row["id"] == subject_id:
-                continue
-            other = self.backend.read(row["id"])
-            if other is None:
-                continue
-            if any(link.get("id") == subject_id for link in other["links"]):
-                out.add(row["id"])
+        out.update(self.backend.inbound_ids(subject_id))
         return out
 
     def _flag_linked(self, doc: dict, by: str | None = None) -> list[str]:
@@ -574,6 +684,9 @@ class Store:
             raise ValueError("this record is a projection — streams were left out when it was "
                              "read, and saving it would replace their data with empties. "
                              "Read the subject again without exclusions to change it")
+        # A write steps any open snapshot aside (see snapshot()): the pass
+        # that saved reads the rest of the store as written, not as held.
+        self._snap_failed = True
         from depthdriver.core import pictures
 
         pictures.convert_legacy(doc)

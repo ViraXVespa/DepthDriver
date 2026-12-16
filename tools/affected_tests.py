@@ -239,6 +239,12 @@ GUARD_INPUTS: dict[str, tuple[str, ...]] = {
                       "design/baseline-growth.d/",
                       "tools/baseline_pawl.py",
                       "tools/baseline_growth.py"),
+    # The fingerprint-records check (tools/fingerprint_records.py,
+    # issue #2212): the change it judges is written in exactly these
+    # files — the records themselves, and the check that names a
+    # standing number carried in flight.
+    "fingerprint_records": ("tests/unit/smoke_fingerprints/",
+                            "tools/fingerprint_records.py"),
     # A fresh dd init, checked and build-listed: the templates and the
     # code that stamps, checks and lists a new game.
     "fresh_init": ("depthdriver/", "schemas/", "workflows/catalog.yaml", "dd.py"),
@@ -261,25 +267,6 @@ GUARD_INPUTS: dict[str, tuple[str, ...]] = {
     # and the contracts proof, whose subject is the installed GameRight
     # registry itself — the only repo input is the wiring that installs it.
     "contracts": (".github/workflows/gameright.yml",),
-    # The workflow drift check (tools/workflow_drift.py, issue
-    # #2184): the correspondence between the checks the tree carries
-    # and the jobs .github/workflows/gameright.yml runs. Its inputs
-    # are the generator's inputs — the surface declarations and
-    # markers `gameright setup ci` detects (design/roadmap.yaml,
-    # design/code-map.md, design/routes.yaml, design/prove_rules.yaml,
-    # design/status.yaml, the changelog's mode, the scenario and
-    # deps declarations if they ever land, any .gd file for the
-    # script-cap surface) — plus the workflow itself, the check, and
-    # the coupling traces that name the judging generator.
-    "workflow_drift": (".github/workflows/gameright.yml",
-                       "design/roadmap.yaml", "design/code-map.md",
-                       "design/routes.yaml", "design/prove_rules.yaml",
-                       "design/status.yaml", "changelog/mode",
-                       "CHANGELOG.md", "SETUP_NOTES.md", "deps.toml",
-                       "design/tasks/", "tools/showcase.py", "site/",
-                       "benchmarks/", "*.gd",
-                       "tools/workflow_drift.py", "tools/coupling.py",
-                       "coupling.toml"),
 }
 
 # A change to the guard machinery itself — the selector, the PR runner, or

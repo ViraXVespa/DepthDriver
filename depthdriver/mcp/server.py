@@ -417,13 +417,13 @@ def _data_tools() -> list[_Tool]:
                      id=_opt(_str("the new subject's id (default: the name as a slug)")),
                      template=_opt(_str("the id of a subject of the same type to copy"))),
               _h_create),
-        _Tool("set", "Set one facet field on one subject, for example lore.description or the tags facet; or one field of a step's own data as sections.<step>.<field>, for example sections.dialog.lines; or the subject's picture registry as pictures: the whole list of its picture rows, each row an object naming its file and its state — pending (registered, not yet judged; the state a row holds when it names none), approved (standing: the export, the dataset and the sheets read it), rejected (turned back, kept as the attempt record) or hidden (kept in the registry, off the standing lists) — with any keys the row keeps beside those, a note, its provenance, a pose; a picture the list does not name leaves the registry. Or the subject's chain edits as chain.edits: a list of change objects, each naming op and step — bypass, remove, move (to: the step to sit before, or null for the end), insert (step names the new step, of a kind; params, stage and label may ride along), params (the step's own settings), link (with: the step whose settings it takes) or unlink. The prompts block is legacy: it stays on the record and get shows it, but set does not write that block and a run does not read it. Not for changing everything a search matches, use set_many; not for the reference pool, use refs_add.",
+        _Tool("set", "Set one facet field on one subject, for example lore.description or the tags facet; or one field of a step's own data as sections.<step>.<field>, for example sections.dialog.lines; or the subject's picture registry as pictures: the whole list of its picture rows, each row an object naming its file and its state — pending (registered, not yet judged; the state a row holds when it names none), approved (standing: the export, the dataset and the sheets read it), rejected (turned back, kept as the attempt record) or hidden (kept in the registry, off the standing lists) — with any keys the row keeps beside those, a note, its provenance, a pose; a picture the list does not name leaves the registry. Or the subject's chain edits as chain.edits: a list of change objects, each naming op and step — bypass, remove, move (to: the step to sit before, or null for the end), insert (step names the new step, of a kind; params, stage and label may ride along), params (the step's own settings), link (with: the step whose settings it takes) or unlink. The prompts block is legacy: it stays on the record and get shows it, but set does not write that block and a run does not read it. Needs --write. Not for changing everything a search matches, use set_many; not for the reference pool, use refs_add.",
               _args("type", "id", "path", "value", type=_str("the subject type"), id=_str("the subject id"),
                      path=_str("facet.field, a list facet such as tags, sections.<step>.<field>, pictures, or chain.edits. Not prompts.detail or prompts.steps: that block is legacy — stored and shown, never read by a run"),
                      value=_any("the new value: words, a number, true/false, a list or an object"),
                      by=_opt(_str("who wrote it"))),
               _h_set),
-        _Tool("set_many", "Set one facet field on every subject a find matches (by type, tag or name), in order; stops at the first refusal. The prompts block is legacy: it stays on the record and get shows it, but set does not write that block and a run does not read it. Not for one subject only, use set.",
+        _Tool("set_many", "Set one facet field on every subject a find matches (by type, tag or name), in order; stops at the first refusal. The prompts block is legacy: it stays on the record and get shows it, but set does not write that block and a run does not read it. Needs --write. Not for one subject only, use set.",
               _args("path", "value", type=_opt(_str("only this type")), tag=_opt(_str("only subjects with this tag")),
                      name=_opt(_str("only subjects whose name holds these words")),
                      path=_str("facet.field, a list facet such as tags, sections.<step>.<field>, pictures, or chain.edits. Not prompts.detail or prompts.steps: that block is legacy — stored and shown, never read by a run"),
@@ -555,13 +555,11 @@ def _data_tools() -> list[_Tool]:
         _Tool("refs", "One subject's reference pool against its planned tree: the families that plan for its type, each slot's state (filled, gap, proposed) and entries, the loose pool, and the sample source. The plan is computed from the reference families, never stored. Not for the subject's generated pictures, use get; not for changing the pool, use refs_add, refs_place, refs_remove or refs_seed.",
               _args("type", "id", type=_str("the subject type"), id=_str("the subject id")),
               lambda s, a: ref_tree(s.backend.store, a["type"], a["id"])),
-        _Tool("refs_drift", "Measure one subject's reference pool — and any candidate pictures named — against its locked references (the sample source and the identity family): every current pool member and candidate is read on palette (colour-word shares), style register (the stylegate measures against the locked or derived profile), face identity (facereg reads against the master's) and — where the subject declares accessory regions — accessories (each region's colour, material-class shares and presence), and the report names where a picture departs, with the measures and bands, the classes no read can score named unmeasured (accessories among them, for a subject that declares no regions), and — with out, a folder path — a drift heatmap written for each drifting picture and cited in its row. Read-only. Not for the pool's planned tree, use refs; not for changing the pool, use refs_add, refs_place or refs_remove.",
+        _Tool("refs_drift", "Measure one subject's reference pool — and any candidate pictures named — against its locked references (the sample source and the identity family): every current pool member and candidate is read on palette (colour-word shares), style register (the stylegate measures against the locked or derived profile), face identity (facereg reads against the master's) and — where the subject declares accessory regions — accessories (each region's colour, material-class shares and presence), and the report names where a picture departs, with the measures and bands, the classes no read can score named unmeasured (accessories among them, for a subject that declares no regions), and — with out, a folder path (needs --write) — a drift heatmap written for each drifting picture and cited in its row. Read-only without out. Not for the pool's planned tree, use refs; not for changing the pool, use refs_add, refs_place or refs_remove.",
               _args("type", "id", type=_str("the subject type"), id=_str("the subject id"),
                     candidates=_opt(_strs("candidate pictures not in the pool, as paths on this machine, to measure against the locked references")),
-                    out=_opt(_str("a folder to write each drifting picture's heatmap into"))),
-              lambda s, a: ref_drift(s.backend.store, a["type"], a["id"],
-                                     candidates=a.get("candidates") or (),
-                                     out_dir=a.get("out"))),
+                    out=_opt(_str("a folder to write each drifting picture's heatmap into (needs --write)"))),
+              _h_refs_drift),
         _Tool("art_needs", "Everything one subject still needs, art-wise: each step's state and the artifact kind it is missing (picture, clip, mesh or sound), the prompt packet attached for every gap a generated picture can close, the needs no picture generation can satisfy named plainly as blockers — a step that needs a mesh, pictures waiting for a person's approval, fields that need words — and the reference pool's families and slots with their states (filled, gap, proposed, awaiting), each empty slot's fill words, and the filled slots whose picture predates a design change named stale, with the change's stamp. Read-only. Not for the reference pool alone, use refs; not for one step's packet on its own, use prompt; not for the game's whole build list, use build.",
               _args("type", "id", type=_str("the subject type"), id=_str("the subject id")),
               _h_art_needs),
@@ -887,6 +885,19 @@ def _h_links(server: "Server", args: dict) -> dict:
                       participation=args.get("participation"))
     page, total, limit, offset = _page(rows, args)
     return {"links": page, "total": total, "limit": limit, "offset": offset}
+
+
+def _h_refs_drift(server: "Server", args: dict) -> dict:
+    """refs_drift only measures — except `out`, which writes a heatmap
+    file for every drifting picture (issue #1843): that half is a
+    write, so it goes through the write gate like every other write,
+    and a read-only server creates nothing. Without `out` the call
+    only looks, and runs read-only."""
+    if args.get("out"):
+        server._need_write()
+    return ref_drift(server.backend.store, args["type"], args["id"],
+                     candidates=args.get("candidates") or (),
+                     out_dir=args.get("out"))
 
 
 def _h_pair(server: "Server", args: dict) -> dict:

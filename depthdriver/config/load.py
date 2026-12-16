@@ -276,6 +276,31 @@ def _resolve_field(fd: dict, presets: dict, lists: dict, where: str, problems: l
     return fd
 
 
+def _duplicate_field_keys(fields: list, where: str, problems: list[str]) -> None:
+    """A step's (or facet's) fields after resolution: two fields with one key
+    write the same value in the step's data, so a repeated key is a problem
+    naming the key — and both kinds when they differ, which is a kind change
+    through the back door. Judged on the resolved fields, so a preset `use`
+    and a plain `key` that land on the same key collide here too."""
+    seen: dict[str, dict] = {}
+    for f in fields:
+        if not isinstance(f, dict):
+            continue
+        k = f.get("key")
+        if not k:
+            continue
+        if k in seen:
+            first_kind, kind = seen[k].get("kind"), f.get("kind")
+            if first_kind and kind and first_kind != kind:
+                problems.append(f"{where}: field {k!r} is listed twice, as kind {first_kind!r} and as kind "
+                                f"{kind!r} — two fields with one key overwrite each other")
+            else:
+                problems.append(f"{where}: field {k!r} is listed twice — "
+                                "two fields with one key overwrite each other")
+        else:
+            seen[k] = f
+
+
 def normalize_loras(raw: object) -> list[dict]:
     """The style lock's LoRAs as {name, strength} (strength 1 when omitted), first entry winning a repeated name.
 
@@ -508,6 +533,13 @@ def _brick_values(game: Game, brick: dict, entry: dict, where: str, problems: li
     return values
 
 
+# What one step's override may set (bricks.md §1.3): an override relabels,
+# adds help, adds fields, or tightens required — nothing else. A key outside
+# this set is named as a problem, never silently passed over, or the author
+# believes an override worked that did nothing.
+_OVERRIDE_KEYS = ("label", "help", "fields", "required")
+
+
 def _expand_include(game: Game, entry: dict, type_id: str, problems: list[str], seen_as: set) -> list[dict]:
     """One `include:` line as the brick's steps, ids prefixed with the `as` name."""
     ref = entry.get("include")
@@ -546,9 +578,30 @@ def _expand_include(game: Game, entry: dict, type_id: str, problems: list[str], 
         if not isinstance(over, dict):
             problems.append(f"{where}: the override for {key!r} must be an object")
             continue
+        for bad in over:
+            if bad not in _OVERRIDE_KEYS:
+                problems.append(f"{where}: the override for {key!r} sets {bad!r}, which an override cannot do — "
+                                "it only relabels (label), adds help (help), adds fields (fields), "
+                                "or tightens required (required)")
         if over.get("label"):
             step["label"] = over["label"]
+        if over.get("help"):
+            step["help"] = over["help"]
         for extra in over.get("fields") or []:
+            if isinstance(extra, dict):
+                ekey = extra.get("key") or extra.get("use")
+                have = next((f for f in step["fields"] if isinstance(f, dict) and ekey
+                             and (f.get("key") or f.get("use")) == ekey), None)
+                if have is not None:
+                    have_kind, extra_kind = have.get("kind"), extra.get("kind")
+                    if have_kind and extra_kind and have_kind != extra_kind:
+                        problems.append(f"{where}: the override for {key!r} adds field {ekey!r} as kind "
+                                        f"{extra_kind!r}, but the step already has a field {ekey!r} of kind "
+                                        f"{have_kind!r} — an override cannot change a field's kind")
+                    else:
+                        problems.append(f"{where}: the override for {key!r} adds field {ekey!r}, "
+                                        "but the step already has a field with that key")
+                    continue
             step["fields"].append(extra)
         for fname, want in (over.get("required") or {}).items():
             field = next((f for f in step["fields"] if isinstance(f, dict) and f.get("key") == fname), None)
@@ -698,6 +751,7 @@ def load_game(root: Path) -> Game:
                 problems.append(f"{where}: step listed twice")
             seen.add(st["id"])
             st["fields"] = [_resolve_field(f, presets, game.lists, f"{where} field {f.get('key') or f.get('use')}", problems) for f in st["fields"]]
+            _duplicate_field_keys(st["fields"], where, problems)
             if not st["fields"]:
                 problems.append(f"{where}: no fields")
             st.setdefault("actions", [])
@@ -719,6 +773,7 @@ def load_game(root: Path) -> Game:
                     problems.append(f"{fwhere}: a list facet takes no fields")
             else:
                 fc["fields"] = [_resolve_field(f, presets, game.lists, f"{fwhere} field {f.get('key') or f.get('use')}", problems) for f in fc.get("fields") or []]
+                _duplicate_field_keys(fc["fields"], fwhere, problems)
                 if not fc["fields"]:
                     problems.append(f"{fwhere}: no fields")
             fc.setdefault("gated", False)

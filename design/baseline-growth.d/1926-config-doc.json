@@ -1,0 +1,1 @@
+[{"baseline":"design/docs-baseline.json","from":16885,"issue":"#1926","path":"docs/CONFIG.md","reason":"the [ops] allow comment now states the pkg:op shape keyed by the package's distribution name (issue #1926)","to":16969}]

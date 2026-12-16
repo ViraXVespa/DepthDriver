@@ -447,6 +447,12 @@ class WatchLock:
     def __init__(self, path: Path) -> None:
         self.path = path
         self.acquired = False
+        # The code stamp note_code was told, remembered before any
+        # write is attempted: _store folds it into every record this
+        # holder writes, so the stamp rides the next record that
+        # lands even when the code record's own write was the one
+        # denied (issue #2218).
+        self._code_stamp: str | None = None
 
     def _holder(self) -> dict:
         try:
@@ -556,7 +562,14 @@ class WatchLock:
 
     def _store(self, doc: dict) -> None:
         """Write the lock document atomically (a sibling temp file,
-        replaced over the lock) so a reader never sees a torn record."""
+        replaced over the lock) so a reader never sees a torn record.
+        A code stamp this holder has been told (see note_code) is
+        folded into the document first: the stamp rides every record
+        the holder writes, so it lands with the next write that
+        succeeds even when the code record's own write was denied
+        (issue #2218)."""
+        if self._code_stamp is not None and doc.get("code") != self._code_stamp:
+            doc["code"] = self._code_stamp
         tmp = self.path.with_suffix(".tmp")
         tmp.write_text(json.dumps(doc, indent=1) + "\n", encoding="utf-8")
         os.replace(tmp, self.path)
@@ -584,9 +597,14 @@ class WatchLock:
         page, via status()) can then name the watch's code beside the
         figures they computed with their own code — two surfaces on
         different code stop presenting as one contradiction with no
-        visible cause (issue #833)."""
+        visible cause (issue #833). The stamp is remembered before
+        the write is attempted (issue #2218): if this write is the
+        one denied, the stamp still rides the next record the holder
+        writes, folded in by _store — the record and the code are
+        no longer separate acts with separate fates."""
         if not self.acquired:
             return
+        self._code_stamp = stamp
         doc = self._holder()
         doc.update({"pid": os.getpid(), "code": stamp})
         self._store(doc)
@@ -1151,10 +1169,15 @@ class Watcher:
         # None, and the probe stays off — a watch then cannot make the
         # check and does not pretend to.
         self._remote_stamp = remote_stamp
-        # The code-record seam: a callable told the loaded stamp once
-        # at startup (the lock's note_code in production, so the
-        # lock's readers can name this watch's code); None silences it.
+        # The code-record seam: a callable told the loaded stamp at
+        # startup and retried at every cycle boundary until the
+        # record lands (the lock's note_code in production, so the
+        # lock's readers can name this watch's code); None silences
+        # it. _code_recorded stands once the seam has taken the
+        # stamp — until then every boundary re-attempts it (issue
+        # #2218).
         self._code_note = code_note
+        self._code_recorded = False
         # The set-aside record seam: a callable told the generation
         # set-asides once at startup and whenever they change (the
         # lock's note_set_asides in production, so the studio's
@@ -1215,6 +1238,33 @@ class Watcher:
             self.progress(f"smoke watch: I could not record what I am doing "
                           f"({type(exc).__name__}: {exc}); the studio cannot "
                           "show my present work until the record writes again")
+
+    def _note_code(self) -> None:
+        """Tell the code record (the lock, in production) the loaded
+        stamp, through the seam — at startup, and again at every
+        cycle boundary until the record lands (issue #2218). The
+        record used to be written once at startup: in the measured
+        incident a denied first write (the lock's replace refused
+        while a reader held it) left the lock codeless for the
+        process's whole life, while its activity records wrote on
+        without the field. A failed attempt is said in the log on
+        every cycle it stands, not once at startup — a watch whose
+        code cannot be recorded keeps saying so until it can. A
+        landed record is never re-told: the stamp cannot change
+        under a running process (a moved checkout is a re-exec,
+        whose fresh process records its own)."""
+        if self._code_note is None or self.loaded_stamp is None \
+                or self._code_recorded:
+            return
+        try:
+            self._code_note(self.loaded_stamp)
+        except Exception as exc:
+            self.progress(f"smoke watch: I could not record my code's "
+                          f"checkout in my lock ({type(exc).__name__}: "
+                          f"{exc}); surfaces that report on me cannot "
+                          "name my code until the record writes again")
+        else:
+            self._code_recorded = True
 
     def _note_set_asides(self) -> None:
         """Tell the set-aside record (the lock, in production) the
@@ -1875,14 +1925,9 @@ class Watcher:
                           "taken up once it has settled "
                           f"({int(self.settle_seconds)} s unchanged), and "
                           "only ever between cases")
-        if self._code_note is not None and self.loaded_stamp is not None:
-            try:
-                self._code_note(self.loaded_stamp)
-            except Exception as exc:
-                self.progress(f"smoke watch: I could not record my code's "
-                              f"checkout in my lock ({type(exc).__name__}: "
-                              f"{exc}); surfaces that report on me cannot "
-                              "name my code until the record writes again")
+        # The code record: told at startup, and retried at every
+        # cycle boundary until it lands (issue #2218) — see _note_code.
+        self._note_code()
         # The set-asides are on record from the start — empty at
         # startup — so a reader can tell "nothing set aside" apart
         # from a watch too old to record them at all (issue #1727).
@@ -1910,6 +1955,11 @@ class Watcher:
             # also earns, whose fresh process starts with clean sets
             # either way.
             self._return_review_set_asides()
+            # The code record retries at the boundary until it lands
+            # (issue #2218): a startup write denied leaves the lock
+            # codeless, and the boundary — never mid-case — is where
+            # the record is re-attempted.
+            self._note_code()
             # The cycle boundary is the only place staleness is acted on:
             # a case (or review) in flight always finishes on the code it
             # started with, so a reload can never corrupt a run. The
