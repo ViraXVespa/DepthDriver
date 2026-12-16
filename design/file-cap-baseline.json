@@ -51,7 +51,7 @@
   },
   {
     "path": "depthdriver/cli/main.py",
-    "bytes": 60701,
+    "bytes": 60907,
     "raises": [
       {
         "from": 51536,
@@ -94,6 +94,12 @@
         "to": 60701,
         "reason": "dd init mints the project's fixed id and writes it into the config at setup (issue #1959)",
         "issue": "#1959"
+      },
+      {
+        "from": 60701,
+        "to": 60907,
+        "reason": "the doctor names a kind the active profile leaves out, with the profile's reason, instead of the too-big catalog pick (issue #1775)",
+        "issue": "#1775"
       }
     ]
   },
@@ -293,13 +299,19 @@
   },
   {
     "path": "depthdriver/core/profiles.py",
-    "bytes": 11853,
+    "bytes": 13372,
     "raises": [
       {
         "from": 11702,
         "to": 11853,
         "reason": "design/file-cap-baseline.json,design/docs-baseline.json",
         "issue": "#1950"
+      },
+      {
+        "from": 11853,
+        "to": 13372,
+        "reason": "profiles.left_out names a profile's deliberate omission and pick honours it \u2014 no catalog fallback for a left-out kind (issue #1775)",
+        "issue": "#1775"
       }
     ]
   },
@@ -506,7 +518,7 @@
       {
         "from": 16329,
         "to": 16977,
-        "reason": "issues #2149, #2150, #2151, #2152: the checklist review's charge/settle agreement — one reply contract with no verdict field, the facing denomination and abstention, the frame-named scale charge",
+        "reason": "issues #2149, #2150, #2151, #2152: the checklist review's charge/settle agreement \u2014 one reply contract with no verdict field, the facing denomination and abstention, the frame-named scale charge",
         "issue": "#2149"
       }
     ]
@@ -518,14 +530,22 @@
       {
         "from": 30753,
         "to": 32984,
-        "reason": "issues #2149, #2150, #2151, #2152: the checklist review's charge/settle agreement — one reply contract with no verdict field, the facing denomination and abstention, the frame-named scale charge",
+        "reason": "issues #2149, #2150, #2151, #2152: the checklist review's charge/settle agreement \u2014 one reply contract with no verdict field, the facing denomination and abstention, the frame-named scale charge",
         "issue": "#2149"
       }
     ]
   },
   {
     "path": "depthdriver/drivers/run.py",
-    "bytes": 34375
+    "bytes": 35492,
+    "raises": [
+      {
+        "from": 34375,
+        "to": 35492,
+        "reason": "LeftOutError and choose's refusal: a run of a kind the active profile leaves out stops with the profile's reason (issue #1775)",
+        "issue": "#1775"
+      }
+    ]
   },
   {
     "path": "depthdriver/drivers/tune.py",
@@ -766,7 +786,7 @@
       {
         "from": 40546,
         "to": 51125,
-        "reason": "issue #2140: corroboration settler fixes — per-side counts, per-part pose and thinness, view denomination, word-grain features",
+        "reason": "issue #2140: corroboration settler fixes \u2014 per-side counts, per-part pose and thinness, view denomination, word-grain features",
         "issue": "#2140"
       }
     ]
@@ -835,7 +855,15 @@
   },
   {
     "path": "depthdriver/sizes/runner.py",
-    "bytes": 10230
+    "bytes": 10600,
+    "raises": [
+      {
+        "from": 10230,
+        "to": 10600,
+        "reason": "the sizes runner names a left-out kind's profile reason when it resolves setups (issue #1775)",
+        "issue": "#1775"
+      }
+    ]
   },
   {
     "path": "depthdriver/smoke/arbitrate.py",
@@ -915,7 +943,19 @@
     "path": "depthdriver/smoke/ledger.py",
     "bytes": 10645
   },
-  {"path": "depthdriver/smoke/media.py", "bytes": 19558, "note": "release-check: allow", "raises": [{"from": 17885, "to": 19558, "reason": "the mesh prompt floors (issues #2008-#2012): the part-inventory charge in review.py, the occupancy-leg decoupling in corroborate.py, the shared clay frame and right view in the smoke media module", "issue": "#2008"}]},
+  {
+    "path": "depthdriver/smoke/media.py",
+    "bytes": 19558,
+    "note": "release-check: allow",
+    "raises": [
+      {
+        "from": 17885,
+        "to": 19558,
+        "reason": "the mesh prompt floors (issues #2008-#2012): the part-inventory charge in review.py, the occupancy-leg decoupling in corroborate.py, the shared clay frame and right view in the smoke media module",
+        "issue": "#2008"
+      }
+    ]
+  },
   {
     "path": "depthdriver/smoke/notes.py",
     "bytes": 17115
@@ -978,7 +1018,7 @@
   },
   {
     "path": "depthdriver/smoke/runner.py",
-    "bytes": 86924,
+    "bytes": 87204,
     "raises": [
       {
         "from": 85088,
@@ -991,6 +1031,12 @@
         "to": 86924,
         "reason": "the review-words batch: the promptless action stand-in names the action and its inputs (review contract 7), and the runner derives setup roles from what the setup made",
         "issue": "#2051"
+      },
+      {
+        "from": 86924,
+        "to": 87204,
+        "reason": "the sweep's setup-block classifier recognises a left-out kind's refusal, so the case records blocked, not failed (issue #1775)",
+        "issue": "#1775"
       }
     ]
   },
@@ -1121,7 +1167,7 @@
       {
         "from": 89741,
         "to": 90146,
-        "reason": "issues #2149, #2150, #2151, #2152: the checklist review's charge/settle agreement — one reply contract with no verdict field, the facing denomination and abstention, the frame-named scale charge",
+        "reason": "issues #2149, #2150, #2151, #2152: the checklist review's charge/settle agreement \u2014 one reply contract with no verdict field, the facing denomination and abstention, the frame-named scale charge",
         "issue": "#2149"
       }
     ]
@@ -1385,7 +1431,7 @@
       {
         "from": 15578,
         "to": 17317,
-        "reason": "the triage page shrinks to its residual (the #2233 shrink): the machinery note asks the executable its own version, and the docstrings record that the derivation resolves its own repo — the render's honest words are longer than the environment scan they replace",
+        "reason": "the triage page shrinks to its residual (the #2233 shrink): the machinery note asks the executable its own version, and the docstrings record that the derivation resolves its own repo \u2014 the render's honest words are longer than the environment scan they replace",
         "issue": "#2233"
       }
     ]
