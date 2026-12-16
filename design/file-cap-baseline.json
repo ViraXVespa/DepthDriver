@@ -1135,6 +1135,18 @@
     ]
   },
   {
+    "path": "tools/run_batching.py",
+    "bytes": 13049,
+    "raises": [
+      {
+        "from": null,
+        "to": 13049,
+        "reason": "tools/run_batching.py enters the baseline as a new file: the run batching planner, its planner core and dry-run read (issue #2030)",
+        "issue": "#2030"
+      }
+    ]
+  },
+  {
     "path": "tools/verb_registration.py",
     "bytes": 30432
   },
