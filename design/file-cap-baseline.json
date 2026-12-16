@@ -836,7 +836,15 @@
   },
   {
     "path": "depthdriver/studio/tiles.py",
-    "bytes": 48056
+    "bytes": 48841,
+    "raises": [
+      {
+        "from": 48056,
+        "to": 48841,
+        "reason": "the guide-redraw loop names a scoreless try in the run's log and compares tries on guidecheck's overlap ordering (#1918)",
+        "issue": "#1918"
+      }
+    ]
   },
   {
     "path": "depthdriver/style/packs.py",

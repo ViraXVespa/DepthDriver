@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":48056,"issue":"#1918","path":"depthdriver/studio/tiles.py","reason":"the guide-redraw loop names a scoreless try in the run's log and compares tries on guidecheck's overlap ordering, so a blank try counts as the worse drawing instead of crashing the run","to":48841}]
