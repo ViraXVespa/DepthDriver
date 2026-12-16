@@ -255,7 +255,7 @@
   },
   {
     "path": "depthdriver/core/store.py",
-    "bytes": 56001,
+    "bytes": 56198,
     "raises": [
       {
         "from": 46812,
@@ -291,6 +291,12 @@
         "from": 56144,
         "to": 56341,
         "reason": "the fixed project id: Game.project_id, the init minting, the record stamp and the resolve caller (issue #1959)",
+        "issue": "#1959"
+      },
+      {
+        "from": 56001,
+        "to": 56198,
+        "reason": "Store.blank stamps the game's fixed project id; validate's project wording follows (issue #1959)",
         "issue": "#1959"
       }
     ]
