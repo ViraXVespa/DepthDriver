@@ -39,7 +39,15 @@
   },
   {
     "path": "depthdriver/catalog/scenarios.py",
-    "bytes": 29596
+    "bytes": 33768,
+    "raises": [
+      {
+        "from": 29596,
+        "to": 33768,
+        "reason": "Apply names the scenario link it does not make instead of dropping it in silence (issue #1917): the relation-refusal read and its plain-words ends, the rows the plan predicts and the result reports, and the skipped-outline row",
+        "issue": "#1917"
+      }
+    ]
   },
   {
     "path": "depthdriver/cli/main.py",
