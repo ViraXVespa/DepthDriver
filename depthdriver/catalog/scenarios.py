@@ -472,8 +472,28 @@ def makes_sentence(game, scenario: dict) -> str:
 
 # ---- find (§5.7) ------------------------------------------------------------------
 
-def _words(text: str) -> set[str]:
-    return set(re.findall(r"[a-z0-9]+", text.lower()))
+def _tokens(text: str) -> list[str]:
+    return re.findall(r"[a-z0-9]+", text.lower())
+
+
+# Filler words carry no route signal (§5.7): a label and a request that
+# share only these have not been shown to be about the same thing.
+_FILLER_WORDS = frozenset({
+    "a", "an", "the", "and", "or", "of", "to", "in", "on", "at", "by",
+    "for", "with", "as", "is", "are", "was", "were", "be", "been", "it",
+    "its", "who", "whom", "that", "this",
+})
+
+
+def _content_words(text: str) -> set[str]:
+    return {word for word in _tokens(text) if word not in _FILLER_WORDS}
+
+
+def _phrase_in(phrase: list[str], tokens: list[str]) -> bool:
+    """The phrase's words appear whole, in order, in the token list."""
+    size = len(phrase)
+    return size > 0 and any(tokens[start:start + size] == phrase
+                            for start in range(len(tokens) - size + 1))
 
 
 def find_scenarios(game, query: str, profile: dict | None = None,
@@ -484,13 +504,15 @@ def find_scenarios(game, query: str, profile: dict | None = None,
     first, then a label match, then measured evidence for this profile,
     then id order."""
     profile_id = (profile or {}).get("id")
+    query_tokens = _tokens(query)
+    query_words = _content_words(query)
     scored = []
     for scenario in list_scenarios(game.root)["scenarios"]:
         phrase_hits = sum(1 for ask in scenario.get("asks") or []
                           if isinstance(ask, str) and ask.strip()
-                          and ask.strip().lower() in query.lower())
-        label_words = _words(str(scenario.get("label") or ""))
-        shared = label_words & _words(query)
+                          and _phrase_in(_tokens(ask), query_tokens))
+        label_words = _content_words(str(scenario.get("label") or ""))
+        shared = label_words & query_words
         label_hit = 1 if shared and len(shared) >= min(2, len(label_words)) else 0
         if not phrase_hits and not label_hit:
             continue
