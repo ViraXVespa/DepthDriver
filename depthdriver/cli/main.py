@@ -625,6 +625,9 @@ def _doctor_picks(game, prof: dict | None, detected_gb: float | None = None) -> 
         wid, by = profiles.pick(kind, game.models, prof)
         w = catalog.workflow(wid) if wid else None
         if w is None:
+            why = profiles.left_out(kind, game.models, prof)
+            if why is not None:
+                _line(None, f"{kind}: no setup — your {prof['id']} hardware profile leaves {kind} out: {why}")
             continue
         f = profiles.fit(fit_prof, w)
         ok = True if f["state"] in ("fits", "tight") else None
