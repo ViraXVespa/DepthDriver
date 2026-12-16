@@ -181,7 +181,7 @@
   },
   {
     "path": "depthdriver/core/check.py",
-    "bytes": 12317,
+    "bytes": 12445,
     "raises": [
       {
         "from": 11150,
@@ -200,6 +200,12 @@
         "to": 12317,
         "reason": "issue #1960's single-pass check: store.py gains the snapshot machinery (the bulk read_all routing, the once-validated load cache, the degradable fill) and check.py gains the snapshot with-block around its fourteen sweeps",
         "issue": "#1960"
+      },
+      {
+        "from": 12317,
+        "to": 12445,
+        "reason": "issue #1952: the data layer gains the dialog/marker one-home machinery (the export lift, the retired-home check problems) and dd check gains the marker-home sweep",
+        "issue": "#1952"
       }
     ]
   },
@@ -273,7 +279,7 @@
   },
   {
     "path": "depthdriver/data/__init__.py",
-    "bytes": 171627,
+    "bytes": 178831,
     "raises": [
       {
         "from": 161972,
@@ -304,6 +310,12 @@
         "to": 171627,
         "reason": "the lookups answer from the index: the derived tag table and tag index on the SQLite backend, tags on the files index rows, and the index-row name comparison in find and resolve_subject (issue #1962)",
         "issue": "#1962"
+      },
+      {
+        "from": 171627,
+        "to": 178831,
+        "reason": "issue #1952: the data layer gains the dialog/marker one-home machinery (the export lift, the retired-home check problems) and dd check gains the marker-home sweep",
+        "issue": "#1952"
       }
     ]
   },

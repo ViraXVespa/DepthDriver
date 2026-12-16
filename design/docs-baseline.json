@@ -287,7 +287,15 @@
   },
   {
     "path": "docs/EXPORT.md",
-    "bytes": 19554
+    "bytes": 20220,
+    "raises": [
+      {
+        "from": 19554,
+        "to": 20220,
+        "reason": "issue #1952: EXPORT.md documents the data document's dialog lift and the retired dialog facet copy",
+        "issue": "#1952"
+      }
+    ]
   },
   {
     "path": "docs/GAMERIGHT.md",
