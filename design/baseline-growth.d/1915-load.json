@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":35645,"issue":"#1915","path":"depthdriver/config/load.py","reason":"the brick override pass reads help, names keys it cannot set, and refuses reused field keys; type validation gains the duplicate-field-key check","to":38760}]

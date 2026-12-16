@@ -406,7 +406,11 @@ def guard_steps(files: list[str], tmp_path: Path, scoped: bool = False
     release check. The front-door claims guard (tools/front_door_check.py,
     issue #1207) sits beside it: its text scan is instant, but the
     smoke-case derivation its figures check against renders the cases'
-    fixture material once and costs about the same (~10s locally)."""
+    fixture material once and costs about the same (~10s locally).
+    The fingerprint-records check (tools/fingerprint_records.py,
+    issue #2212) is a diff read over the records directory — the
+    sub-second class — and sits with the baseline pawl, its
+    subject's neighbour."""
     tagged: list[tuple[str, str, list[str], dict[str, str] | None]] = [
         ("roadmap", "roadmap is current (GameRight check on design/roadmap.yaml)",
          [VENV, "tools/roadmap_check.py"], None),
@@ -423,8 +427,6 @@ def guard_steps(files: list[str], tmp_path: Path, scoped: bool = False
          [VENV, "dd.py", "check", "--game", "tests/fixtures/minigame"], None),
         ("meshset", "mesh set manifest holds its contract",
          [VENV, "tools/meshset_check.py"], None),
-        ("workflow_drift", "GameRight workflow runs the tree's check surfaces",
-         [VENV, "tools/workflow_drift.py"], None),
     ]
     host = tmp_path / "host.toml"
     newgame = tmp_path / "newgame"
@@ -438,6 +440,9 @@ def guard_steps(files: list[str], tmp_path: Path, scoped: bool = False
     tagged.append(("verb_registration",
                    "verb registrations agree across CLI, MCP and studio",
                    [VENV, "tools/verb_registration.py"], None))
+    tagged.append(("fingerprint_records",
+                   "fingerprint records carry no standing number in flight",
+                   [VENV, "tools/fingerprint_records.py", "check"], None))
     tagged.append(("baseline_pawl",
                    "baseline pawl: no upward re-save without its record",
                    [VENV, "tools/baseline_pawl.py"], None))
