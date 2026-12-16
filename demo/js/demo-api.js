@@ -289,6 +289,9 @@
     // objects), empty sections, an empty reference pool, and no studio
     // block until something needs one.
     doc.template_of = null;
+    // The store stamps a revision on every save; a created record has
+    // been saved once, so it stands at revision 1.
+    doc.rev = 1;
     doc.project = (S.info.game || {}).name || doc.project;
     doc.prompts = { detail: "", steps: {} };
     doc.pair_records = [];

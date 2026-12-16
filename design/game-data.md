@@ -238,6 +238,24 @@ mostly prose in `design/`.
   guide is docs/STORAGE.md. (Revised 2026-12-07: the marks moved behind the same seam — a second
   document kind beside the records, `status.json` in a file store, a document in the database under
   SQLite with its changes in the change record. Vira's call, issue #193 overruling #188.)
+- **Concurrency (decided 2026-12-16, issue #1947; Vira's ruling of 2026-12-13).** The Studio, the
+  MCP server and the CLI are separate processes on one store, so the store carries a contract for
+  two writers at once. Every record carries a revision (`rev`, raised by one on every save; a record
+  written before revisions counts as revision 0). A save states the revision its writer read. If the
+  record still stands there, the save lands as it is. If the record moved since the read, the two
+  edits merge three-way against the version the writer read: a field only one side changed takes
+  that side's value (lists merge as sets of entries — an entry either side added is kept, an entry
+  one side removed and the other left alone is removed), and a field both sides changed to different
+  values refuses the whole save with a message naming the field and telling the writer to reload
+  and make the change again. A change is never silently overwritten, and a writer whose read the
+  store cannot produce a merge base for is refused the same way rather than allowed to guess. The
+  revision check is enforced where the write lands: the files backend writes the record and its
+  index row in one section under a cross-process lock (the job registry's lock file beside the
+  store, shared with #1847's coordinator) and compares the stored revision inside it; the SQLite
+  backend compares the revision inside its write transaction, with a busy timeout so a second
+  writer queues for the check instead of failing on a locked database. Temp files are unique per
+  writer, so no two writers ever write through one temp name. `save_many` reconciles every record
+  before writing any, so one refusal leaves the whole batch unwritten.
 - Localized text: the record holds the **source language** text and a stable key
   (`item.ash_bell.desc`); translations live in `.po` files that DepthDriver will read and write
   (`depthdriver/locale/<lang>.po`, or the game's own `scripts/data/locale/` via a path in `[locale]`) —
