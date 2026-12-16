@@ -1,34 +1,62 @@
 #!/usr/bin/env python3
-"""Fail when a VRAM figure restated in the hardware profiles or docs/VRAM.md
-disagrees with workflows/catalog.yaml.
+"""Keep the VRAM figures restated in the hardware profiles and docs/VRAM.md
+equal to workflows/catalog.yaml — written by machine, not restated by hand.
 
 The catalog is the one place a setup's peak lives: `vram_mib` when a real run
 measured it, `vram_est_mib` (the top of the estimate) while it is still an
 estimate. The profiles' why lines and docs/VRAM.md restate those numbers in
 prose, and the restatements drifted once already — the 12 GB and 24 GB
 profiles quoted a pre-int8 Direct3D peak long after the catalog moved on.
-This guard is the check that keeps the copies honest:
+Until issue #2110 the copies were maintained by hand, with this guard as the
+only thing keeping them honest; now the figures are generated:
 
-- Every figure is paired with the setup named nearest before it on the same
-  line (the alias table below is how prose names map to catalog ids).
-- A `N,NNN MiB` figure must equal the catalog number exactly.
-- A `N.N GB` figure passes when either reading of "GB" (MiB/1000 or
+- `python tools/vram_check.py --write` rewrites every restated MiB figure in
+  the profiles and docs/VRAM.md to the catalog's number, and recomputes the
+  Fits cells of the VRAM.md table (below). It then runs the check, so one
+  command leaves the tree agreeing, or names what it could not fix.
+- `python tools/vram_check.py` is the check (run by tools/check_pr.py): it
+  fails when a restated figure disagrees with the catalog, or a Fits cell
+  disagrees with the fit computation.
+
+Change the catalog, run the write, commit both — never restate a figure by
+hand. What the write owns, and what stays prose:
+
+- A `N,NNN MiB` figure is a restatement of the catalog integer: the write
+  renders it exactly and the check demands the exact number. Every figure is
+  paired with the setup named nearest before it on the same line (the alias
+  table below is how prose names map to catalog ids). A MiB figure on a line
+  that names no known setup fails: a peak that does not travel with its
+  setup's name is exactly how the drift hid. A figure paired with a setup
+  the catalog carries no number for fails too — the number was invented, or
+  the catalog row is missing its measurement. (Peak claims belong in MiB:
+  the profiles once stated Klein's peak as a GB figure in their still lines
+  while their multi-ref lines stated the same fact in MiB, and only the MiB
+  form is a restatement the write can own.)
+- A `N.N GB` figure is a prose reading, not a restatement: the write leaves
+  it alone, and the check passes it when either reading of "GB" (MiB/1000 or
   MiB/1024 — the prose has used both) lands within 3% of the catalog number.
   That absorbs the rounding in a two-decimal GB figure; the drift this guard
-  exists to catch is far larger.
+  exists to catch is far larger. VRAM.md writes Qwen3-VL as 12.5 GB, the
+  decimal reading of 12,502 MiB — a canonical render would falsify readings
+  like that, so they stay hand prose under the tolerance.
 - A `N-N GB` range is an estimate: its top end is compared the same way (the
-  catalog's estimate is the top of the range by convention).
-- A MiB figure on a line that names no known setup fails: a peak that does
-  not travel with its setup's name is exactly how the drift hid. A figure
-  paired with a setup the catalog carries no number for fails too — the
-  number was invented, or the catalog row is missing its measurement.
-
-Run by tools/check_pr.py; run it by hand with `python tools/vram_check.py`.
+  catalog's estimate is the top of the range by convention). The bottom end
+  has no catalog source, so the write leaves ranges alone too.
+- The VRAM.md table's Fits cells are the one derived verdict on the page:
+  docs/VRAM.md is the 16 GB page, so the cell after a row's peak figure must
+  read as profiles/16gb.toml's fit for that setup, computed by
+  depthdriver.core.profiles.fit — the runner's own computation, whose
+  TIGHT_SHARE exists to reproduce this table's labels (fits -> "Yes",
+  tight -> "Yes, tight", too_big -> "No"). A fit state with no word in the
+  table (a profile override naming one) exempts its row: the override is
+  the profile saying it in the open, and the cell stays editorial.
 """
 from __future__ import annotations
 
+import argparse
 import re
 import sys
+import tomllib
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
@@ -75,6 +103,9 @@ MIB_RE = re.compile(r"(\d{1,3}(?:,\d{3})+|\d+)\s*MiB")
 RANGE_RE = re.compile(r"(\d+(?:\.\d+)?)\s*[-–]\s*(\d+(?:\.\d+)?)\s*GB")
 GB_RE = re.compile(r"(\d+\.\d+)\s*GB")
 
+# The VRAM.md table's words for the 16 GB profile's fit states.
+FIT_CELLS = {"fits": "Yes", "tight": "Yes, tight", "too_big": "No"}
+
 
 def catalog_numbers() -> dict[str, int | None]:
     """Catalog id -> the number prose must agree with: the measured peak, or
@@ -84,6 +115,19 @@ def catalog_numbers() -> dict[str, int | None]:
     for row in doc["workflows"]:  # type: ignore[index]
         out[row["id"]] = row.get("vram_mib") or row.get("vram_est_mib")
     return out
+
+
+def catalog_rows() -> dict[str, dict]:
+    """Catalog id -> its row, as the fit computation reads it."""
+    doc = yamlio.load(REPO / "workflows" / "catalog.yaml")
+    return {row["id"]: row for row in doc["workflows"]}  # type: ignore[index]
+
+
+def baseline_profile() -> dict:
+    """profiles/16gb.toml parsed: docs/VRAM.md is the 16 GB page, so its
+    table's Fits cells judge against the baseline profile."""
+    with open(REPO / "profiles" / "16gb.toml", "rb") as fh:
+        return tomllib.load(fh)
 
 
 def _alias_table(numbers: dict[str, int | None]) -> list[tuple[str, str]]:
@@ -106,6 +150,17 @@ def _named_before(line: str, table: list[tuple[str, str]]) -> list[tuple[int, st
     return hits
 
 
+def _setup_lookup(line: str, table: list[tuple[str, str]]):
+    """setup_for(pos): the catalog id named nearest before a position."""
+    named = _named_before(line, table)
+
+    def setup_for(pos: int) -> str | None:
+        before = [(end, wid) for end, wid in named if end <= pos]
+        return max(before)[1] if before else None
+
+    return setup_for
+
+
 def _gb_agrees(gb: float, catalog_mib: int) -> bool:
     """Either reading of a prose GB figure within tolerance of the catalog."""
     return any(abs(gb * per - catalog_mib) <= GB_TOLERANCE * catalog_mib
@@ -116,11 +171,7 @@ def check_line(line: str, numbers: dict[str, int | None],
                table: list[tuple[str, str]]) -> list[str]:
     """The problems on one line (empty list = the line agrees with the catalog)."""
     problems: list[str] = []
-    named = _named_before(line, table)
-
-    def setup_for(pos: int) -> str | None:
-        before = [(end, wid) for end, wid in named if end <= pos]
-        return max(before)[1] if before else None
+    setup_for = _setup_lookup(line, table)
 
     def compare(wid: str | None, shown: str, agrees: bool) -> None:
         if wid is None:
@@ -160,6 +211,91 @@ def check_line(line: str, numbers: dict[str, int | None],
     return problems
 
 
+def sync_line(line: str, numbers: dict[str, int | None],
+              table: list[tuple[str, str]]) -> tuple[str, int]:
+    """The line with every restated MiB figure rendered from the catalog, and
+    how many figures were rewritten. GB figures and ranges are prose readings
+    and stay as written; a figure whose setup carries no catalog number stays
+    too — the check names it, the write cannot invent its number."""
+    setup_for = _setup_lookup(line, table)
+    edits: list[tuple[int, int, str]] = []
+    for m in MIB_RE.finditer(line):
+        want = numbers.get(setup_for(m.start()) or "")
+        if want is None:
+            continue
+        canon = f"{want:,}"
+        if m.group(1) != canon:
+            edits.append((m.start(1), m.end(1), canon))
+    out: list[str] = []
+    last = 0
+    for start, end, text in edits:
+        out.append(line[last:start])
+        out.append(text)
+        last = end
+    out.append(line[last:])
+    return "".join(out), len(edits)
+
+
+def _fits_expectation(line: str, numbers: dict[str, int | None],
+                      table: list[tuple[str, str]], profile: dict,
+                      rows: dict[str, dict]) -> tuple[int, str, str] | None:
+    """(Fits cell index, expected word, catalog id) for a VRAM.md table row,
+    or None when the line is not a judged row: not a table row, no MiB peak
+    figure, the peak's setup carries no catalog number, or its fit state has
+    no word in the table (an override naming one exempts the row)."""
+    if not line.lstrip().startswith("|"):
+        return None
+    m = MIB_RE.search(line)
+    if m is None:
+        return None
+    wid = _setup_lookup(line, table)(m.start())
+    if wid is None or numbers.get(wid) is None:
+        return None
+    from depthdriver.core import profiles as profile_mod
+
+    word = FIT_CELLS.get(profile_mod.fit(profile, rows[wid])["state"])
+    if word is None:
+        return None
+    return line[:m.start()].count("|") + 1, word, wid
+
+
+def check_fits(lines: list[str], numbers: dict[str, int | None],
+               table: list[tuple[str, str]], profile: dict,
+               rows: dict[str, dict]) -> list[str]:
+    """The Fits-cell problems in docs/VRAM.md's table (empty = every cell
+    reads as the 16 GB profile's fit for its row's setup)."""
+    out: list[str] = []
+    for lineno, line in enumerate(lines, 1):
+        exp = _fits_expectation(line, numbers, table, profile, rows)
+        if exp is None:
+            continue
+        idx, word, wid = exp
+        cells = line.split("|")
+        if idx >= len(cells):
+            continue
+        got = cells[idx].strip()
+        if got != word:
+            out.append(f"docs/VRAM.md:{lineno}: the Fits cell for {wid} reads "
+                       f"{got!r}, but the 16 GB profile's fit is {word!r} — "
+                       "run python tools/vram_check.py --write")
+    return out
+
+
+def sync_fits_cell(line: str, numbers: dict[str, int | None],
+                   table: list[tuple[str, str]], profile: dict,
+                   rows: dict[str, dict]) -> tuple[str, bool]:
+    """The line with its Fits cell recomputed, and whether it changed."""
+    exp = _fits_expectation(line, numbers, table, profile, rows)
+    if exp is None:
+        return line, False
+    idx, word, _wid = exp
+    cells = line.split("|")
+    if idx >= len(cells) or cells[idx].strip() == word:
+        return line, False
+    cells[idx] = f" {word} "
+    return "|".join(cells), True
+
+
 def check_file(path: Path, numbers: dict[str, int | None],
                table: list[tuple[str, str]]) -> list[str]:
     out: list[str] = []
@@ -169,13 +305,74 @@ def check_file(path: Path, numbers: dict[str, int | None],
     return out
 
 
+def restating_files() -> list[Path]:
+    return sorted((REPO / "profiles").glob("*.toml")) + [REPO / "docs" / "VRAM.md"]
+
+
+def all_problems(numbers: dict[str, int | None], table: list[tuple[str, str]],
+                 profile: dict, rows: dict[str, dict]) -> list[str]:
+    problems: list[str] = []
+    for path in restating_files():
+        problems += check_file(path, numbers, table)
+    vram_lines = (REPO / "docs" / "VRAM.md").read_text(encoding="utf-8").splitlines()
+    problems += check_fits(vram_lines, numbers, table, profile, rows)
+    return problems
+
+
+def sync_text(text: str, numbers: dict[str, int | None],
+              table: list[tuple[str, str]], profile: dict,
+              rows: dict[str, dict], fits: bool) -> tuple[str, int, int]:
+    """The text with every restated figure rendered from the catalog (and,
+    when fits is set, the table's Fits cells recomputed): the regenerated
+    text, how many figures were rewritten, how many Fits cells."""
+    figures = cells = 0
+    out: list[str] = []
+    for line in text.split("\n"):
+        line, n = sync_line(line, numbers, table)
+        figures += n
+        if fits:
+            line, changed = sync_fits_cell(line, numbers, table, profile, rows)
+            cells += 1 if changed else 0
+        out.append(line)
+    return "\n".join(out), figures, cells
+
+
+def write_all(numbers: dict[str, int | None], table: list[tuple[str, str]],
+              profile: dict, rows: dict[str, dict]) -> list[str]:
+    """Rewrite the restated figures (and VRAM.md's Fits cells) in place;
+    returns one note per file that changed."""
+    notes: list[str] = []
+    for path in restating_files():
+        text = path.read_text(encoding="utf-8")
+        new, figures, cells = sync_text(text, numbers, table, profile, rows,
+                                        fits=path.name == "VRAM.md")
+        if figures or cells:
+            path.write_text(new, encoding="utf-8")
+            parts = []
+            if figures:
+                parts.append(f"{figures} figure(s)")
+            if cells:
+                parts.append(f"{cells} Fits cell(s)")
+            notes.append(f"rewrote {' and '.join(parts)} in {path.relative_to(REPO)}")
+    return notes
+
+
 def main() -> int:
+    parser = argparse.ArgumentParser(
+        description="Check the restated VRAM figures against the catalog, "
+                    "or rewrite them from it.")
+    parser.add_argument("--write", action="store_true",
+                        help="rewrite the restated MiB figures and docs/VRAM.md's "
+                             "Fits cells from the catalog, then run the check")
+    args = parser.parse_args()
     numbers = catalog_numbers()
     table = _alias_table(numbers)
-    files = sorted((REPO / "profiles").glob("*.toml")) + [REPO / "docs" / "VRAM.md"]
-    problems: list[str] = []
-    for path in files:
-        problems += check_file(path, numbers, table)
+    profile = baseline_profile()
+    rows = catalog_rows()
+    if args.write:
+        for note in write_all(numbers, table, profile, rows):
+            print(f"vram_check: {note}")
+    problems = all_problems(numbers, table, profile, rows)
     for problem in problems:
         print(f"vram_check: {problem}")
     if problems:
