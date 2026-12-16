@@ -347,7 +347,7 @@
   },
   {
     "path": "depthdriver/data/__init__.py",
-    "bytes": 171777,
+    "bytes": 172548,
     "raises": [
       {
         "from": 161972,
@@ -384,6 +384,12 @@
         "to": 171777,
         "reason": "the fixed project id: Game.project_id, the init minting, the record stamp and the resolve caller (issue #1959)",
         "issue": "#1959"
+      },
+      {
+        "from": 171777,
+        "to": 172548,
+        "reason": "set_field refuses a step-named path with the sections path written out",
+        "issue": "#1913"
       }
     ]
   },
@@ -815,7 +821,7 @@
   },
   {
     "path": "depthdriver/smoke/cli.py",
-    "bytes": 20617,
+    "bytes": 20902,
     "raises": [
       {
         "from": 18860,
@@ -834,6 +840,12 @@
         "to": 20617,
         "reason": "the kept-run branch reads its flag through getattr so hand-built argument namespaces in the standing CLI tests keep working (#2037)",
         "issue": "#2037"
+      },
+      {
+        "from": 20617,
+        "to": 20902,
+        "reason": "the watch start wires the lock's wait from the startup-gate flag, and the --idle-seconds help and the _cmd_watch docstring name the lock wait (issue #2251)",
+        "issue": "#2251"
       }
     ]
   },
@@ -950,7 +962,7 @@
   },
   {
     "path": "depthdriver/smoke/watch.py",
-    "bytes": 116486,
+    "bytes": 121762,
     "raises": [
       {
         "from": 93191,
@@ -969,6 +981,12 @@
         "to": 116486,
         "reason": "the watcher code record lands (issue #2218): the lock folds its told stamp into every record it writes and the watch retries the record at every cycle boundary; the studio smoke payload names the code absence instead of serving no stamp",
         "issue": "#2218"
+      },
+      {
+        "from": 116486,
+        "to": 121762,
+        "reason": "the lock speaks (issue #2251): WatchLock's wait seams, the acquire wait over the startup window with its log lines, the takeover's break line naming the gone watch, and the class and method docstrings carrying the new contract",
+        "issue": "#2251"
       }
     ]
   },
@@ -994,7 +1012,7 @@
   },
   {
     "path": "depthdriver/studio/fastapi_server.py",
-    "bytes": 42822,
+    "bytes": 43633,
     "raises": [
       {
         "from": 32802,
@@ -1007,6 +1025,12 @@
         "to": 42822,
         "reason": "the PIN login attempt limit (#1842): the per-address throttle, its plain-words waits and the login handler's pause refusal live in the studio's FastAPI shell",
         "issue": "#1842"
+      },
+      {
+        "from": 42822,
+        "to": 43633,
+        "reason": "the chunked-body read (#1844): the streamed body read with its running-total cap lives in body_of in the studio's FastAPI shell",
+        "issue": "#1844"
       }
     ]
   },
@@ -1196,7 +1220,7 @@
   },
   {
     "path": "tools/affected_tests.py",
-    "bytes": 26268,
+    "bytes": 27036,
     "raises": [
       {
         "from": 25726,
@@ -1221,6 +1245,24 @@
         "to": 27488,
         "reason": "the fingerprint-records guard step and its GUARD_INPUTS registration (issue #2212)",
         "issue": "#2212"
+      },
+      {
+        "from": 26268,
+        "to": 27036,
+        "reason": "GameRight's baseline adjudication runs in the gate beside the pawl (issue #2241): the new baseline_gr_check guard, its check_pr step and guard inputs, and its code-map row",
+        "issue": "#2241"
+      }
+    ]
+  },
+  {
+    "path": "tools/baseline_gr_check.py",
+    "bytes": 10169,
+    "raises": [
+      {
+        "from": null,
+        "to": 10169,
+        "reason": "GameRight's baseline adjudication runs in the gate beside the pawl (issue #2241): the new baseline_gr_check guard, its check_pr step and guard inputs, and its code-map row",
+        "issue": "#2241"
       }
     ]
   },
@@ -1292,7 +1334,7 @@
   },
   {
     "path": "tools/check_pr.py",
-    "bytes": 33835,
+    "bytes": 34055,
     "raises": [
       {
         "from": 29729,
@@ -1317,6 +1359,12 @@
         "to": 33966,
         "reason": "the fingerprint-records guard step and its GUARD_INPUTS registration (issue #2212)",
         "issue": "#2212"
+      },
+      {
+        "from": 33835,
+        "to": 34055,
+        "reason": "GameRight's baseline adjudication runs in the gate beside the pawl (issue #2241): the new baseline_gr_check guard, its check_pr step and guard inputs, and its code-map row",
+        "issue": "#2241"
       }
     ]
   },
@@ -1358,7 +1406,7 @@
   },
   {
     "path": "tools/env_check.py",
-    "bytes": 17039,
+    "bytes": 15238,
     "raises": [
       {
         "from": 16667,
@@ -1370,7 +1418,7 @@
   },
   {
     "path": "tools/fingerprint_records.py",
-    "bytes": 20874,
+    "bytes": 24139,
     "raises": [
       {
         "from": null,
@@ -1382,6 +1430,12 @@
         "from": 11868,
         "to": 20874,
         "reason": "the verify verb (issue #2238): the landed read the fingerprint-records carry runs before and after the numbering \u2014 the fold and structural checks over the records set, in the tool that already carries check and land",
+        "issue": "#2238"
+      },
+      {
+        "from": 20874,
+        "to": 24160,
+        "reason": "the numbering read (issue #2238): check learns the pure numbering diff \u2014 the plan recomputed over the base's standing chain and each added record compared against the record it numbers",
         "issue": "#2238"
       }
     ]
