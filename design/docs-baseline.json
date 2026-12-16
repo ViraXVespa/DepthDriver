@@ -138,6 +138,12 @@
         "to": 13495,
         "reason": "the code-map row names the fingerprint-records tool (issue #2212)",
         "issue": "#2212"
+      },
+      {
+        "from": 13474,
+        "to": 13495,
+        "reason": "the code map rows for the remove-subject operation, the referential sweep and Store.remove",
+        "issue": "#1954"
       }
     ]
   },
@@ -235,6 +241,12 @@
       },
       {
         "from": 107384,
+        "to": 107651,
+        "reason": "the read-only section names refs_drift among the writes for its out argument and the refs_drift row carries the gate; the regenerated index carries the gated out clause (issue #1843)",
+        "issue": "#1843"
+      },
+      {
+        "from": 107651,
         "to": 108201,
         "reason": "the remove_subject row in the subjects table and its name in the read-only section's write list",
         "issue": "#1954"
@@ -315,6 +327,12 @@
       },
       {
         "from": 46471,
+        "to": 46487,
+        "reason": "the read-only section names refs_drift among the writes for its out argument and the refs_drift row carries the gate; the regenerated index carries the gated out clause (issue #1843)",
+        "issue": "#1843"
+      },
+      {
+        "from": 46487,
         "to": 46720,
         "reason": "the what-it-does index regenerates with the remove_subject operation (the subjects tool reaches 80 operations)",
         "issue": "#1954"

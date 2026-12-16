@@ -123,19 +123,25 @@
   },
   {
     "path": "depthdriver/config/load.py",
-    "bytes": 35645,
+    "bytes": 38760,
     "raises": [
       {
         "from": 35228,
         "to": 35645,
         "reason": "issue #1933 adds the palette-snap skip and its plain-words warning to the pack, check, load and pack-choice surfaces",
         "issue": "#1933"
+      },
+      {
+        "from": 35645,
+        "to": 38760,
+        "reason": "the brick override pass reads help, names keys it cannot set, and refuses reused field keys; type validation gains the duplicate-field-key check (issue #1915)",
+        "issue": "#1915"
       }
     ]
   },
   {
     "path": "depthdriver/core/backends.py",
-    "bytes": 28355,
+    "bytes": 34573,
     "raises": [
       {
         "from": 25841,
@@ -148,6 +154,18 @@
         "to": 28355,
         "reason": "issue #1960's single-pass check: store.py gains the snapshot machinery (the bulk read_all routing, the once-validated load cache, the degradable fill) and check.py gains the snapshot with-block around its fourteen sweeps",
         "issue": "#1960"
+      },
+      {
+        "from": 28355,
+        "to": 32364,
+        "reason": "the lookups answer from the index: the derived tag table and tag index on the SQLite backend, tags on the files index rows, and the index-row name comparison in find and resolve_subject (issue #1962)",
+        "issue": "#1962"
+      },
+      {
+        "from": 32364,
+        "to": 34573,
+        "reason": "delete on both store backends: the files backend takes the record file and its index row out, SQLite takes the row and records the removal in its change record",
+        "issue": "#1954"
       }
     ]
   },
@@ -169,7 +187,7 @@
   },
   {
     "path": "depthdriver/core/check.py",
-    "bytes": 12317,
+    "bytes": 12871,
     "raises": [
       {
         "from": 11150,
@@ -188,6 +206,12 @@
         "to": 12317,
         "reason": "issue #1960's single-pass check: store.py gains the snapshot machinery (the bulk read_all routing, the once-validated load cache, the degradable fill) and check.py gains the snapshot with-block around its fourteen sweeps",
         "issue": "#1960"
+      },
+      {
+        "from": 12317,
+        "to": 12871,
+        "reason": "run_check composes the referential sweep beside the subject-reference sweep",
+        "issue": "#1954"
       }
     ]
   },
@@ -225,7 +249,7 @@
   },
   {
     "path": "depthdriver/core/store.py",
-    "bytes": 55843,
+    "bytes": 56778,
     "raises": [
       {
         "from": 46812,
@@ -250,12 +274,24 @@
         "to": 55843,
         "reason": "issue #1960's single-pass check: store.py's snapshot hand-out copies records with a JSON-shaped copier instead of copy.deepcopy, whose general machinery cost more than the reads it saved on the SQLite backend",
         "issue": "#1960"
+      },
+      {
+        "from": 55843,
+        "to": 56144,
+        "reason": "the lookups answer from the index: the derived tag table and tag index on the SQLite backend, tags on the files index rows, and the index-row name comparison in find and resolve_subject (issue #1962)",
+        "issue": "#1962"
+      },
+      {
+        "from": 56144,
+        "to": 56778,
+        "reason": "Store.remove: the record removal the data layer's remove_subject builds on",
+        "issue": "#1954"
       }
     ]
   },
   {
     "path": "depthdriver/data/__init__.py",
-    "bytes": 170766,
+    "bytes": 184446,
     "raises": [
       {
         "from": 161972,
@@ -280,18 +316,36 @@
         "to": 170766,
         "reason": "set_fields applies its batch to one in-memory copy and saves once: the _apply_* split of set_field and its dispatched setters lands in the data module",
         "issue": "#1964"
+      },
+      {
+        "from": 170766,
+        "to": 171627,
+        "reason": "the lookups answer from the index: the derived tag table and tag index on the SQLite backend, tags on the files index rows, and the index-row name comparison in find and resolve_subject (issue #1962)",
+        "issue": "#1962"
+      },
+      {
+        "from": 171627,
+        "to": 184446,
+        "reason": "remove_subject and the referential sweep (referential_problems and the named-path walk) land in the data module",
+        "issue": "#1954"
       }
     ]
   },
   {
     "path": "depthdriver/data/cli.py",
-    "bytes": 103825,
+    "bytes": 105897,
     "raises": [
       {
         "from": 103812,
         "to": 103825,
         "reason": "the prompts block marked legacy on the surfaces that present it, and the set_fields refusal note",
         "issue": "#2062"
+      },
+      {
+        "from": 103825,
+        "to": 105897,
+        "reason": "the remove-subject verb and its report printing, and graph's missing-subject rendering",
+        "issue": "#1954"
       }
     ]
   },
@@ -553,7 +607,7 @@
   },
   {
     "path": "depthdriver/mcp/server.py",
-    "bytes": 192397,
+    "bytes": 193351,
     "raises": [
       {
         "from": 177543,
@@ -596,6 +650,18 @@
         "to": 192397,
         "reason": "issue #1933 adds the palette-snap skip and its plain-words warning to the pack, check, load and pack-choice surfaces",
         "issue": "#1933"
+      },
+      {
+        "from": 192397,
+        "to": 192894,
+        "reason": "refs_drift's out argument goes through the MCP write gate: the named _h_refs_drift handler, and the gate named in the refs_drift, set and set_many descriptions (issue #1843)",
+        "issue": "#1843"
+      },
+      {
+        "from": 192894,
+        "to": 193351,
+        "reason": "the remove_subject tool and its handler join the subjects family",
+        "issue": "#1954"
       }
     ]
   },
@@ -868,13 +934,19 @@
   },
   {
     "path": "depthdriver/studio/api.py",
-    "bytes": 24121,
+    "bytes": 24385,
     "raises": [
       {
         "from": 23790,
         "to": 24121,
         "reason": "the jobs registry takes one cross-process lock, caps retained events, and refuses a second GPU job while one is queued or running",
         "issue": "#1847"
+      },
+      {
+        "from": 24121,
+        "to": 24385,
+        "reason": "the POST /data/<type>/<id>/remove route delegating to remove_subject",
+        "issue": "#1954"
       }
     ]
   },
@@ -1040,7 +1112,7 @@
   },
   {
     "path": "tools/affected_tests.py",
-    "bytes": 27121,
+    "bytes": 26268,
     "raises": [
       {
         "from": 25726,
@@ -1059,6 +1131,12 @@
         "to": 27121,
         "reason": "the workflow drift check enters as a new tool over the cap, and the guard wiring grows check_pr.py and affected_tests.py",
         "issue": "#2184"
+      },
+      {
+        "from": 27121,
+        "to": 27488,
+        "reason": "the fingerprint-records guard step and its GUARD_INPUTS registration (issue #2212)",
+        "issue": "#2212"
       }
     ]
   },
@@ -1118,7 +1196,7 @@
   },
   {
     "path": "tools/check_pr.py",
-    "bytes": 33553,
+    "bytes": 33835,
     "raises": [
       {
         "from": 29729,
@@ -1137,6 +1215,12 @@
         "to": 33553,
         "reason": "the workflow drift check enters as a new tool over the cap, and the guard wiring grows check_pr.py and affected_tests.py",
         "issue": "#2184"
+      },
+      {
+        "from": 33553,
+        "to": 33966,
+        "reason": "the fingerprint-records guard step and its GUARD_INPUTS registration (issue #2212)",
+        "issue": "#2212"
       }
     ]
   },
@@ -1185,6 +1269,18 @@
         "to": 17039,
         "reason": "check_pr's scratch moves under a named root and its wheel smoke resolves venv layouts per platform; roadmap_check and env_check gain the sys.path bootstrap and platform-named remedies (issues #1741, #1838, #1851)",
         "issue": "#1741"
+      }
+    ]
+  },
+  {
+    "path": "tools/fingerprint_records.py",
+    "bytes": 11868,
+    "raises": [
+      {
+        "from": null,
+        "to": 11868,
+        "reason": "the fingerprint-records guard step and its GUARD_INPUTS registration (issue #2212)",
+        "issue": "#2212"
       }
     ]
   },
@@ -1356,17 +1452,13 @@
   },
   {
     "path": "tools/verb_registration.py",
-    "bytes": 30432
-  },
-  {
-    "path": "tools/workflow_drift.py",
-    "bytes": 10867,
+    "bytes": 30472,
     "raises": [
       {
-        "from": null,
-        "to": 10867,
-        "reason": "the workflow drift check enters as a new tool over the cap, and the guard wiring grows check_pr.py and affected_tests.py",
-        "issue": "#2184"
+        "from": 30432,
+        "to": 30472,
+        "reason": "remove_subject joins FUNCTION_VERBS for the studio /data route",
+        "issue": "#1954"
       }
     ]
   }
