@@ -10,14 +10,8 @@
       {
         "from": 28376,
         "to": 28383,
-        "reason": "the migration registry (issue #1948): the registry section in docs/STORAGE.md, the dd migrate row in docs/INDEX.md, and migrations.py in design/code-map.md",
-        "issue": "#1948"
-      },
-      {
-        "from": 28376,
-        "to": 28383,
-        "reason": "README.md and ROADMAP.md grew on main in the coupled-CI regeneration landing (PR #2210, issue #2199) without a docs re-save; recorded at size here so the baseline records the files as they stand (named in issue #1948's change only because its tree carries main)",
-        "issue": "#2199"
+        "reason": "the standing docs grew on main past their recorded sizes with the surface regenerations and triage dashboard rebuilds that followed the #2210 and #2229 landings, and no landing re-saved the docs baseline; the #2005 branch's merge of main surfaces the unreconciled growth in prove, and this save reconciles the baseline to the docs as they stand",
+        "issue": "#2005"
       }
     ]
   },
@@ -28,14 +22,8 @@
       {
         "from": 45915,
         "to": 46029,
-        "reason": "the migration registry (issue #1948): the registry section in docs/STORAGE.md, the dd migrate row in docs/INDEX.md, and migrations.py in design/code-map.md",
-        "issue": "#1948"
-      },
-      {
-        "from": 45915,
-        "to": 46029,
-        "reason": "README.md and ROADMAP.md grew on main in the coupled-CI regeneration landing (PR #2210, issue #2199) without a docs re-save; recorded at size here so the baseline records the files as they stand (named in issue #1948's change only because its tree carries main)",
-        "issue": "#2199"
+        "reason": "the standing docs grew on main past their recorded sizes with the surface regenerations and triage dashboard rebuilds that followed the #2210 and #2229 landings, and no landing re-saved the docs baseline; the #2005 branch's merge of main surfaces the unreconciled growth in prove, and this save reconciles the baseline to the docs as they stand",
+        "issue": "#2005"
       }
     ]
   },
@@ -169,6 +157,12 @@
       },
       {
         "from": 13474,
+        "to": 13566,
+        "reason": "the standing docs grew on main past their recorded sizes with the surface regenerations and triage dashboard rebuilds that followed the #2210 and #2229 landings, and no landing re-saved the docs baseline; the #2005 branch's merge of main surfaces the unreconciled growth in prove, and this save reconciles the baseline to the docs as they stand",
+        "issue": "#2005"
+      },
+      {
+        "from": 13566,
         "to": 13583,
         "reason": "the migration registry (issue #1948): the registry section in docs/STORAGE.md, the dd migrate row in docs/INDEX.md, and migrations.py in design/code-map.md",
         "issue": "#1948"

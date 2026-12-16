@@ -276,6 +276,27 @@ class SmokeMixin:
             raise ApiError(404, "no such note on this case")
         return note
 
+    def _smoke_note_accounting(self, case_id: str, notes_doc: dict) -> dict:
+        """The coverage layer's person verdict and flag for one case,
+        computed by the coverage layer's own functions from the store
+        as it stands after a note write — the same accounting the
+        payload carries on the case's row, returned with the write's
+        answer so a surface patching its held row from the answer
+        shows exactly what a refetch would (issue #2005: the surfaces
+        read the verdict off the row, so the write's answer carries
+        it; before, each surface re-derived it from the notes and the
+        two could disagree)."""
+        from depthdriver.smoke import coverage as smoke_coverage
+        from depthdriver.smoke import notes as smoke_notes
+
+        doc = self._smoke_doc()
+        case = next((c for c in self._smoke_cases() if c.id == case_id), None)
+        row = {"state": smoke_coverage.case_state(case, doc) if case else None,
+               "entry": (doc.get("cases") or {}).get(case_id),
+               "notes": smoke_notes.for_case(notes_doc, case_id)}
+        return {"person_fail": smoke_coverage.person_fail(row),
+                "person_flag": smoke_coverage.person_flag(row)}
+
     def smoke_note_add(self, case_id: str, body: dict) -> dict:
         """Leave a comment on one case's current result, optionally flagged
         ("this needs a look"). The note snapshots the run it was made on,
@@ -295,7 +316,8 @@ class SmokeMixin:
         except ValueError as exc:
             raise ApiError(400, str(exc)) from None
         self._save_smoke_notes_doc(doc)
-        return {"note": note, "notes": smoke_notes.for_case(doc, case_id)}
+        return {"note": note, "notes": smoke_notes.for_case(doc, case_id),
+                **self._smoke_note_accounting(case_id, doc)}
 
     def smoke_note_edit(self, case_id: str, note_id: str, body: dict) -> dict:
         """Change a note's words or lift/set its flag. What run it was made
@@ -313,7 +335,8 @@ class SmokeMixin:
         except ValueError as exc:
             raise ApiError(400, str(exc)) from None
         self._save_smoke_notes_doc(doc)
-        return {"note": note, "notes": smoke_notes.for_case(doc, case_id)}
+        return {"note": note, "notes": smoke_notes.for_case(doc, case_id),
+                **self._smoke_note_accounting(case_id, doc)}
 
     def smoke_note_resolve(self, case_id: str, note_id: str, body: dict) -> dict:
         """Mark a note done: what it pointed at has been addressed. The
@@ -333,7 +356,8 @@ class SmokeMixin:
         except ValueError as exc:
             raise ApiError(400, str(exc)) from None
         self._save_smoke_notes_doc(doc)
-        return {"note": note, "notes": smoke_notes.for_case(doc, case_id)}
+        return {"note": note, "notes": smoke_notes.for_case(doc, case_id),
+                **self._smoke_note_accounting(case_id, doc)}
 
     def smoke_note_delete(self, case_id: str, note_id: str) -> dict:
         from depthdriver.smoke import notes as smoke_notes
@@ -343,7 +367,8 @@ class SmokeMixin:
         self._smoke_note(doc, case_id, note_id)
         smoke_notes.remove(doc, case_id, note_id)
         self._save_smoke_notes_doc(doc)
-        return {"notes": smoke_notes.for_case(doc, case_id)}
+        return {"notes": smoke_notes.for_case(doc, case_id),
+                **self._smoke_note_accounting(case_id, doc)}
 
     def smoke_review(self, case_id: str, body: dict) -> dict:
         """Mark a case reviewed: a person has given its current run
