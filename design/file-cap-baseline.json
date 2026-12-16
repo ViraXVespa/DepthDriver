@@ -39,13 +39,19 @@
   },
   {
     "path": "depthdriver/catalog/scenarios.py",
-    "bytes": 33768,
+    "bytes": 34620,
     "raises": [
       {
         "from": 29596,
         "to": 33768,
         "reason": "Apply names the scenario link it does not make instead of dropping it in silence (issue #1917): the relation-refusal read and its plain-words ends, the rows the plan predicts and the result reports, and the skipped-outline row",
         "issue": "#1917"
+      },
+      {
+        "from": 33768,
+        "to": 34620,
+        "reason": "find_scenarios matches asks as whole-word token sequences and the label test on content words (issue #1912)",
+        "issue": "#1912"
       }
     ]
   },
