@@ -310,6 +310,45 @@ class Loading(unittest.TestCase):
         self.assertEqual(load_game(Path(os.environ["DD_EXTRA_GAME"])).problems, [])
 
 
+class HiddenNameCase(unittest.TestCase):
+    """Issue #1859: the [[hide]] gate judged the name as typed, with
+    case-sensitive matching, so on a case-insensitive host a hidden
+    file could be read by spelling its name in different letter case.
+    The comparison now follows the host's case rules; each host's rule
+    is simulated here in turn. The minigame hides the file
+    "secret.png" and the token "deadbeef"."""
+
+    def test_folding_host_judges_case_variants_as_the_hidden_file(self):
+        from unittest import mock
+
+        from depthdriver.config import load as load_mod
+
+        g = load_game(MINIGAME)
+        with mock.patch.object(load_mod, "host_folds_name_case", lambda: True):
+            self.assertTrue(g.hidden("SECRET.PNG"))
+            self.assertTrue(g.hidden("Secret.Png"))
+            self.assertTrue(g.hidden("x-DEADBEEF.png"))
+            # Folding widens nothing else: a different name that merely
+            # resembles a hidden one stays visible.
+            self.assertFalse(g.hidden("secrets.png"))
+            self.assertFalse(g.hidden("ordinary.png"))
+
+    def test_exact_host_keeps_the_standing_comparison(self):
+        from unittest import mock
+
+        from depthdriver.config import load as load_mod
+
+        g = load_game(MINIGAME)
+        with mock.patch.object(load_mod, "host_folds_name_case", lambda: False):
+            self.assertTrue(g.hidden("secret.png"))
+            self.assertTrue(g.hidden("x-deadbeef.png"))
+            # On an exact host a case-variant name is a different file,
+            # and a visible one: it is not hidden.
+            self.assertFalse(g.hidden("SECRET.PNG"))
+            self.assertFalse(g.hidden("Secret.png"))
+            self.assertFalse(g.hidden("secrets.png"))
+
+
 class SchemaKeywords(unittest.TestCase):
     """Issue #1268: the validator silently ignored minProperties and
     propertyNames, both of which shipped schemas rely on."""
