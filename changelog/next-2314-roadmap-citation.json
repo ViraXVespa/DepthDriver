@@ -1,5 +1,0 @@
-{
-  "issue": 2314,
-  "kind": "fix",
-  "summary": "Roadmap: the focused-test-set entry no longer derives a done from #778 (closed with no evidence on its record); it cites the live want #2314 at planned."
-}
