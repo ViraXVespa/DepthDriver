@@ -211,7 +211,7 @@
   },
   {
     "path": "depthdriver/core/check.py",
-    "bytes": 13068,
+    "bytes": 13551,
     "raises": [
       {
         "from": 11150,
@@ -236,6 +236,12 @@
         "to": 13068,
         "reason": "the migration registry (issue #1948): the new core/migrations.py, the dd migrate --dry-run wiring in cli/main.py, and the schema-upgrade offer in core/check.py",
         "issue": "#1948"
+      },
+      {
+        "from": 13068,
+        "to": 13551,
+        "reason": "the condition-key near-miss sweep (condition_key_notes in the data module), its dd check wiring and its progression design words land",
+        "issue": "#2121"
       }
     ]
   },
@@ -347,7 +353,7 @@
   },
   {
     "path": "depthdriver/data/__init__.py",
-    "bytes": 172548,
+    "bytes": 179811,
     "raises": [
       {
         "from": 161972,
@@ -390,6 +396,12 @@
         "to": 172548,
         "reason": "set_field refuses a step-named path with the sections path written out",
         "issue": "#1913"
+      },
+      {
+        "from": 172548,
+        "to": 179811,
+        "reason": "the condition-key near-miss sweep (condition_key_notes in the data module), its dd check wiring and its progression design words land",
+        "issue": "#2121"
       }
     ]
   },
@@ -417,7 +429,15 @@
   },
   {
     "path": "depthdriver/data/progression.py",
-    "bytes": 15309
+    "bytes": 15570,
+    "raises": [
+      {
+        "from": 15309,
+        "to": 15570,
+        "reason": "the condition-key near-miss sweep (condition_key_notes in the data module), its dd check wiring and its progression design words land",
+        "issue": "#2121"
+      }
+    ]
   },
   {
     "path": "depthdriver/data/refs.py",
