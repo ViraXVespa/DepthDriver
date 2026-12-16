@@ -11,6 +11,7 @@ level, so a module-level import back would be a cycle.
 
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 
 from depthdriver.core import profiles
@@ -97,14 +98,22 @@ class BenchmarksMixin:
 
         from depthdriver.bench import runner as bench_runner
         from depthdriver.bench import suite as bench_suite
-        from depthdriver.comfy.client import ComfyCancelled
+        from depthdriver.comfy.client import ComfyCancelled, ComfyError
         from depthdriver.studio.backend import ApiError
 
         state = self._bench_state()
         if state["running"]:
             raise ApiError(409, "A benchmark batch is already running — wait for it to finish.")
-        setups = [str(s) for s in body.get("setups") or []]
-        tasks = tuple(str(t) for t in body.get("tasks") or bench_suite.TASKS)
+        raw_setups = body.get("setups") or []
+        raw_tasks = body.get("tasks") or bench_suite.TASKS
+        if not isinstance(raw_setups, (list, tuple)) or \
+                not all(isinstance(s, str) for s in raw_setups):
+            raise ApiError(400, "Benchmark setups must be a list of setup names.")
+        if not isinstance(raw_tasks, (list, tuple)) or \
+                not all(isinstance(t, str) for t in raw_tasks):
+            raise ApiError(400, "Benchmark tasks must be a list of task names.")
+        setups = list(raw_setups)
+        tasks = tuple(raw_tasks)
         bad = [t for t in tasks if t not in bench_suite.TASKS]
         if bad:
             raise ApiError(400, f"Unknown benchmark task(s): {', '.join(bad)}. "
@@ -128,8 +137,15 @@ class BenchmarksMixin:
                 state["batch"] = batch["id"]
             except ComfyCancelled:
                 state["error"] = "The batch was cancelled; nothing was recorded."
-            except Exception as exc:  # noqa: BLE001 — the page reports it in plain words
-                state["error"] = f"{type(exc).__name__}: {exc}"
+            except (bench_runner.BenchError, ComfyError) as exc:
+                # The designed errors already speak in plain words; the
+                # page shows the message, never the class name (C6:
+                # error states are designed states).
+                state["error"] = str(exc)
+            except Exception:  # noqa: BLE001 — the page shows a designed sentence; the trace goes to the studio log
+                logging.getLogger(__name__).exception("benchmark batch failed")
+                state["error"] = ("The batch stopped on an unexpected problem; "
+                                  "nothing was recorded. The details are in the studio log.")
             finally:
                 state["running"] = False
 
