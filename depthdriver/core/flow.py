@@ -253,7 +253,13 @@ def states(game: Game, doc: dict, stills: list[dict], busy: dict[str, str] | Non
         grp = row["group"]
         gate = group_gate.setdefault(grp, blocked_by) if grp else blocked_by
         blocker, lack = (None, []) if (done_at or row.get("bypassed")) else _blocker(row, mine, data or {}, doc.get("facets"), doc)
-        out.append({**row, "status": status, "done_at": done_at or None, "available": gate is None and not row.get("bypassed"),
+        out.append({**row, "status": status, "done_at": done_at or None,
+                    # Who finished / reopened the step rides with its stamp
+                    # (#1946); a mark written before approvers were recorded
+                    # carries neither, and the row says None — approver
+                    # unknown, never a guessed name.
+                    "done_by": mark.get("done_by") or None, "reopened_by": mark.get("reopened_by") or None,
+                    "available": gate is None and not row.get("bypassed"),
                     "route": bodyroute.route_of(data) if bodyroute.route_field(row) else None,
                     "blocked_by": gate, "blocked_by_label": labels.get(gate) if gate else None,
                     "pictures": len(live), "pending": len(pending), "approved": len(approved),

@@ -806,6 +806,127 @@ class ListOneScan(GameCase):
         self.assertEqual(shown, standing)
 
 
+class ApprovalActor(GameCase):
+    """Issue #1946: an approval records who made it. Step finish and
+    reopen stamp the standing name on the step's mark, picture approve
+    and reject stamp it on the picture's registry entry, and the
+    reading surfaces (the step rows, the stills list) carry the name.
+    A record written before approvers were recorded carries no name
+    and reads as approver unknown — None on the row, never a guessed
+    name."""
+
+    def setUp(self):
+        super().setUp()
+        self.b = Backend(load_game(self.root))
+        self.b.create({"type": "hero", "name": "Mara", "id": "mara"})
+
+    def _named(self, name):
+        return mock.patch("depthdriver.studio.backend.who", lambda: name)
+
+    def _step_row(self, step):
+        doc = self.b.store.load("mara")
+        return next(s for s in self.b.step_states(doc) if s["id"] == step)
+
+    def _drop(self, name):
+        from PIL import Image
+        gen = self.b.wip() / "gen"
+        gen.mkdir(parents=True, exist_ok=True)
+        p = gen / name
+        Image.new("RGBA", (32, 32), (200, 40, 40, 255)).save(p)
+        return p
+
+    def _walk_to_body(self):
+        from tests.walk import sample
+        doc = self.b.store.load("mara")
+        for row in self.b.step_states(doc):
+            if row["id"] == "body":
+                break
+            if row["status"] == "done":
+                continue
+            if row["fields"]:
+                self.b.save_section("mara", row["id"],
+                                    {"data": {fd["key"]: sample(fd) for fd in row["fields"]}})
+            self.b.set_step("mara", row["id"], {"action": "finish"})
+
+    def test_finish_records_who_finished_on_the_mark_and_the_row(self):
+        with self._named("Vira"):
+            self.b.set_step("mara", "start", {"action": "finish"})
+        row = self._step_row("start")
+        self.assertEqual(row["status"], "done")
+        self.assertEqual(row["done_by"], "Vira")
+        mark = self.b.store.load("mara")["studio"]["steps"]["start"]
+        self.assertEqual(mark["done_by"], "Vira")
+        self.assertTrue(mark["done_at"])
+
+    def test_reopen_records_who_reopened_and_clears_the_finisher(self):
+        with self._named("Vira"):
+            self.b.set_step("mara", "start", {"action": "finish"})
+        with self._named("Marty"):
+            self.b.set_step("mara", "start", {"action": "reopen"})
+        row = self._step_row("start")
+        self.assertEqual(row["reopened_by"], "Marty")
+        self.assertIsNone(row["done_by"])
+        mark = self.b.store.load("mara")["studio"]["steps"]["start"]
+        self.assertNotIn("done_by", mark)
+        self.assertEqual(mark["reopened_by"], "Marty")
+
+    def test_a_step_finished_before_approvers_were_recorded_reads_unknown(self):
+        doc = self.b.store.load("mara")
+        doc.setdefault("studio", {}).setdefault("steps", {})["start"] = \
+            {"done_at": "2026-12-01T00:00:00"}
+        self.b.store.save(doc)
+        row = self._step_row("start")
+        self.assertEqual(row["status"], "done")
+        self.assertIsNone(row["done_by"])
+
+    def test_finish_with_no_name_standing_records_no_approver(self):
+        with self._named(None):
+            self.b.set_step("mara", "start", {"action": "finish"})
+        row = self._step_row("start")
+        self.assertEqual(row["status"], "done")
+        self.assertIsNone(row["done_by"])
+        mark = self.b.store.load("mara")["studio"]["steps"]["start"]
+        self.assertNotIn("done_by", mark)
+
+    def test_picture_approval_records_who_approved_on_the_entry_and_the_row(self):
+        from depthdriver.core import pictures as picreg
+        rel = self.b.rel(self._drop("mara-front.png"))
+        self._walk_to_body()
+        with self._named("Vira"):
+            out = self.b.set_still_state("mara", {"path": rel, "state": "approved"})
+        self.assertEqual(out["state_by"], "Vira")
+        doc = self.b.store.load("mara")
+        self.assertEqual(picreg.find_by_file(doc, rel)["state_by"], "Vira")
+        row = next(s for s in self.b.stills(doc) if s["path"] == rel)
+        self.assertEqual(row["state_by"], "Vira")
+
+    def test_a_rejection_by_another_name_replaces_the_approver(self):
+        rel = self.b.rel(self._drop("mara-front.png"))
+        self._walk_to_body()
+        with self._named("Vira"):
+            self.b.set_still_state("mara", {"path": rel, "state": "approved"})
+        with self._named("Marty"):
+            out = self.b.set_still_state("mara", {"path": rel, "state": "rejected"})
+        self.assertEqual(out["state_by"], "Marty")
+        doc = self.b.store.load("mara")
+        row = next(s for s in self.b.stills(doc) if s["path"] == rel)
+        self.assertEqual(row["state"], "rejected")
+        self.assertEqual(row["state_by"], "Marty")
+
+    def test_a_picture_judged_before_approvers_were_recorded_reads_unknown(self):
+        from depthdriver.core import pictures as picreg
+        rel = self.b.rel(self._drop("mara-front.png"))
+        self._walk_to_body()
+        with self._named("Vira"):
+            self.b.set_still_state("mara", {"path": rel, "state": "approved"})
+        doc = self.b.store.load("mara")
+        picreg.find_by_file(doc, rel).pop("state_by", None)
+        self.b.store.save(doc)
+        doc = self.b.store.load("mara")
+        row = next(s for s in self.b.stills(doc) if s.get("state") == "approved")
+        self.assertIsNone(row.get("state_by"))
+
+
 class Gates(GameCase):
     def setUp(self):
         super().setUp()
@@ -5370,6 +5491,124 @@ class Pin(unittest.TestCase):
         self.assertEqual(json.loads(data)["game"], "Minigame")
         self.assertEqual(self.req("GET", "/api/studio/info", cookie="dd_pin=forged")[0], 401)
         self.assertEqual(self.req("GET", "/api/studio/file?path=x", cookie="dd_pin=forged")[0], 401)
+
+
+class OwnOrigin(unittest.TestCase):
+    """The transport's boundary (#1841): the studio refuses requests that
+    do not come from itself — a cross-site POST, an API post not sent as
+    application/json, a Host header outside the served names — whether
+    or not a PIN is set, while its own flows (the page, the SPA's calls,
+    header-less tooling) answer exactly as before."""
+
+    def setUp(self):
+        self.root = fresh_game()
+        self.server = make_fastapi_server(load_game(self.root), host="127.0.0.1", port=0, simulate=True)
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.port = self.server.server_address[1]
+
+    def tearDown(self):
+        self.server.shutdown()
+        self.server.server_close()
+        cleanup(self.root)
+
+    def req(self, method, path, body=None, headers=None):
+        c = HTTPConnection("127.0.0.1", self.port, timeout=10)
+        c.request(method, path, body, headers or {})
+        r = c.getresponse()
+        data = r.read()
+        return r.status, data
+
+    def req_headers(self, method, path, headers):
+        c = HTTPConnection("127.0.0.1", self.port, timeout=10)
+        c.request(method, path, None, headers)
+        r = c.getresponse()
+        r.read()
+        return r.status, {k.lower(): v for k, v in r.getheaders()}
+
+    def create(self, headers):
+        return self.req("POST", "/api/studio/subjects",
+                        json.dumps({"type": "hero", "name": "csrf probe"}), headers)
+
+    def subject_names(self):
+        status, data = self.req("GET", "/api/studio/subjects")
+        self.assertEqual(status, 200)
+        return [s["name"] for s in json.loads(data)["subjects"]]
+
+    def test_cross_site_post_is_refused_and_writes_nothing(self):
+        # The issue's repro shape: a no-cors fetch from any page — an
+        # Origin that is not the studio's and a simple-request type.
+        status, data = self.create({"Origin": "http://evil.example",
+                                    "Content-Type": "text/plain"})
+        self.assertEqual(status, 403)
+        self.assertIn("did not come from this studio", json.loads(data)["error"])
+        self.assertNotIn("csrf probe", self.subject_names())
+
+    def test_cross_site_origin_is_refused_even_as_json(self):
+        status, _ = self.create({"Origin": "http://evil.example",
+                                 "Content-Type": "application/json"})
+        self.assertEqual(status, 403)
+        self.assertNotIn("csrf probe", self.subject_names())
+
+    def test_cross_site_referer_is_refused_without_an_origin(self):
+        status, _ = self.create({"Referer": "http://evil.example/page",
+                                 "Content-Type": "application/json"})
+        self.assertEqual(status, 403)
+        self.assertNotIn("csrf probe", self.subject_names())
+
+    def test_form_post_type_is_refused_and_writes_nothing(self):
+        status, data = self.create({"Content-Type": "text/plain"})
+        self.assertEqual(status, 415)
+        self.assertIn("application/json", json.loads(data)["error"])
+        self.assertNotIn("csrf probe", self.subject_names())
+
+    def test_foreign_host_is_refused_on_reads_and_writes(self):
+        status, data = self.req("GET", "/api/studio/subjects",
+                                headers={"Host": "attacker.example:18877"})
+        self.assertEqual(status, 403)
+        self.assertIn("does not answer to", json.loads(data)["error"])
+        # A refusal is still a studio answer: the contract's no-cache
+        # stamp lands on it like on every other response.
+        status, headers = self.req_headers("GET", "/api/studio/subjects",
+                                           {"Host": "attacker.example"})
+        self.assertEqual(status, 403)
+        self.assertEqual(headers.get("cache-control"), "no-cache")
+        status, _ = self.create({"Host": "attacker.example",
+                                 "Content-Type": "application/json"})
+        self.assertEqual(status, 403)
+        self.assertNotIn("csrf probe", self.subject_names())
+
+    def test_the_studios_own_flows_are_unchanged(self):
+        self.assertEqual(self.req("GET", "/")[0], 200)  # the page itself
+        own = f"http://127.0.0.1:{self.port}"
+        status, _ = self.create({"Origin": own, "Content-Type": "application/json"})
+        self.assertEqual(status, 200)  # the SPA's own call shape
+        status, _ = self.req("POST", "/api/studio/subjects",
+                             json.dumps({"type": "hero", "name": "tool made"}),
+                             {"Content-Type": "application/json"})
+        self.assertEqual(status, 200)  # no Origin at all: a tool, not a page
+        self.assertEqual(self.subject_names().count("csrf probe"), 1)
+        self.assertIn("tool made", self.subject_names())
+        # Host named as the machine names itself, and as localhost, answer.
+        import socket
+        self.assertEqual(self.req("GET", "/api/studio/subjects",
+                                  headers={"Host": f"{socket.gethostname()}:{self.port}"})[0], 200)
+        self.assertEqual(self.req("GET", "/api/studio/subjects",
+                                  headers={"Host": f"localhost:{self.port}"})[0], 200)
+
+    def test_the_boundary_holds_with_a_pin_set(self):
+        server = make_fastapi_server(load_game(self.root), host="127.0.0.1", port=0,
+                                     simulate=True, pin="2468")
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            port = server.server_address[1]
+            c = HTTPConnection("127.0.0.1", port, timeout=10)
+            c.request("GET", "/api/studio/subjects", None, {"Host": "attacker.example"})
+            r = c.getresponse()
+            r.read()
+            self.assertEqual(r.status, 403)  # the boundary, before the PIN gate
+        finally:
+            server.shutdown()
+            server.server_close()
 
 
 class LivePush(unittest.TestCase):

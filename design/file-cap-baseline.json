@@ -51,7 +51,7 @@
   },
   {
     "path": "depthdriver/cli/main.py",
-    "bytes": 59394,
+    "bytes": 60701,
     "raises": [
       {
         "from": 51536,
@@ -88,6 +88,12 @@
         "to": 59394,
         "reason": "the migration registry (issue #1948): the new core/migrations.py, the dd migrate --dry-run wiring in cli/main.py, and the schema-upgrade offer in core/check.py",
         "issue": "#1948"
+      },
+      {
+        "from": 59394,
+        "to": 60701,
+        "reason": "dd init mints the project's fixed id and writes it into the config at setup (issue #1959)",
+        "issue": "#1959"
       }
     ]
   },
@@ -135,7 +141,7 @@
   },
   {
     "path": "depthdriver/config/load.py",
-    "bytes": 38760,
+    "bytes": 39490,
     "raises": [
       {
         "from": 35228,
@@ -148,6 +154,12 @@
         "to": 38760,
         "reason": "the brick override pass reads help, names keys it cannot set, and refuses reused field keys; type validation gains the duplicate-field-key check (issue #1915)",
         "issue": "#1915"
+      },
+      {
+        "from": 38760,
+        "to": 39490,
+        "reason": "the fixed project id: Game.project_id, the init minting, the record stamp and the resolve caller (issue #1959)",
+        "issue": "#1959"
       }
     ]
   },
@@ -229,7 +241,15 @@
   },
   {
     "path": "depthdriver/core/flow.py",
-    "bytes": 13763
+    "bytes": 14171,
+    "raises": [
+      {
+        "from": 13763,
+        "to": 14171,
+        "reason": "Approvals record who made them: the actor stamps on step finish/reopen and picture judging, and the step rows that carry them",
+        "issue": "#1946"
+      }
+    ]
   },
   {
     "path": "depthdriver/core/jobs.py",
@@ -279,7 +299,7 @@
   },
   {
     "path": "depthdriver/core/store.py",
-    "bytes": 56523,
+    "bytes": 56720,
     "raises": [
       {
         "from": 46812,
@@ -310,12 +330,24 @@
         "to": 56144,
         "reason": "the lookups answer from the index: the derived tag table and tag index on the SQLite backend, tags on the files index rows, and the index-row name comparison in find and resolve_subject (issue #1962)",
         "issue": "#1962"
+      },
+      {
+        "from": 56144,
+        "to": 56341,
+        "reason": "the fixed project id: Game.project_id, the init minting, the record stamp and the resolve caller (issue #1959)",
+        "issue": "#1959"
+      },
+      {
+        "from": 56001,
+        "to": 56198,
+        "reason": "Store.blank stamps the game's fixed project id; validate's project wording follows (issue #1959)",
+        "issue": "#1959"
       }
     ]
   },
   {
     "path": "depthdriver/data/__init__.py",
-    "bytes": 171627,
+    "bytes": 171777,
     "raises": [
       {
         "from": 161972,
@@ -346,6 +378,12 @@
         "to": 171627,
         "reason": "the lookups answer from the index: the derived tag table and tag index on the SQLite backend, tags on the files index rows, and the index-row name comparison in find and resolve_subject (issue #1962)",
         "issue": "#1962"
+      },
+      {
+        "from": 171627,
+        "to": 171777,
+        "reason": "the fixed project id: Game.project_id, the init minting, the record stamp and the resolve caller (issue #1959)",
+        "issue": "#1959"
       }
     ]
   },
@@ -436,7 +474,7 @@
       {
         "from": 16329,
         "to": 16977,
-        "reason": "issues #2149, #2150, #2151, #2152: the checklist review's charge/settle agreement — one reply contract with no verdict field, the facing denomination and abstention, the frame-named scale charge",
+        "reason": "issues #2149, #2150, #2151, #2152: the checklist review's charge/settle agreement \u2014 one reply contract with no verdict field, the facing denomination and abstention, the frame-named scale charge",
         "issue": "#2149"
       }
     ]
@@ -448,7 +486,7 @@
       {
         "from": 30753,
         "to": 32984,
-        "reason": "issues #2149, #2150, #2151, #2152: the checklist review's charge/settle agreement — one reply contract with no verdict field, the facing denomination and abstention, the frame-named scale charge",
+        "reason": "issues #2149, #2150, #2151, #2152: the checklist review's charge/settle agreement \u2014 one reply contract with no verdict field, the facing denomination and abstention, the frame-named scale charge",
         "issue": "#2149"
       }
     ]
@@ -690,7 +728,7 @@
       {
         "from": 40546,
         "to": 51125,
-        "reason": "issue #2140: corroboration settler fixes — per-side counts, per-part pose and thinness, view denomination, word-grain features",
+        "reason": "issue #2140: corroboration settler fixes \u2014 per-side counts, per-part pose and thinness, view denomination, word-grain features",
         "issue": "#2140"
       }
     ]
@@ -827,7 +865,19 @@
     "path": "depthdriver/smoke/ledger.py",
     "bytes": 10645
   },
-  {"path": "depthdriver/smoke/media.py", "bytes": 19558, "note": "release-check: allow", "raises": [{"from": 17885, "to": 19558, "reason": "the mesh prompt floors (issues #2008-#2012): the part-inventory charge in review.py, the occupancy-leg decoupling in corroborate.py, the shared clay frame and right view in the smoke media module", "issue": "#2008"}]},
+  {
+    "path": "depthdriver/smoke/media.py",
+    "bytes": 19558,
+    "note": "release-check: allow",
+    "raises": [
+      {
+        "from": 17885,
+        "to": 19558,
+        "reason": "the mesh prompt floors (issues #2008-#2012): the part-inventory charge in review.py, the occupancy-leg decoupling in corroborate.py, the shared clay frame and right view in the smoke media module",
+        "issue": "#2008"
+      }
+    ]
+  },
   {
     "path": "depthdriver/smoke/notes.py",
     "bytes": 17115
@@ -956,7 +1006,15 @@
   },
   {
     "path": "depthdriver/studio/fastapi_server.py",
-    "bytes": 32802
+    "bytes": 37785,
+    "raises": [
+      {
+        "from": 32802,
+        "to": 37785,
+        "reason": "the #1841 transport boundary lands in the shell: the _OwnOrigin middleware, the served-hosts derivation and its docstring, and the module docstring's paragraph naming the deliberate break",
+        "issue": "#1841"
+      }
+    ]
   },
   {
     "path": "depthdriver/studio/feedback.py",
@@ -1001,7 +1059,7 @@
       {
         "from": 89741,
         "to": 90146,
-        "reason": "issues #2149, #2150, #2151, #2152: the checklist review's charge/settle agreement — one reply contract with no verdict field, the facing denomination and abstention, the frame-named scale charge",
+        "reason": "issues #2149, #2150, #2151, #2152: the checklist review's charge/settle agreement \u2014 one reply contract with no verdict field, the facing denomination and abstention, the frame-named scale charge",
         "issue": "#2149"
       }
     ]
@@ -1044,19 +1102,25 @@
   },
   {
     "path": "depthdriver/studio/steps.py",
-    "bytes": 21816,
+    "bytes": 22519,
     "raises": [
       {
         "from": 21244,
         "to": 21816,
         "reason": "splicing a subject's steps refuses a middle step that hands on a 3D model, a clip, a sound, or no picture",
         "issue": "#1928"
+      },
+      {
+        "from": 21816,
+        "to": 22519,
+        "reason": "Approvals record who made them: the actor stamps on step finish/reopen and picture judging, and the step rows that carry them",
+        "issue": "#1946"
       }
     ]
   },
   {
     "path": "depthdriver/studio/stills.py",
-    "bytes": 24246,
+    "bytes": 24312,
     "raises": [
       {
         "from": 17201,
@@ -1069,6 +1133,12 @@
         "to": 24246,
         "reason": "the one-scan scope's entry points (issue #1961): list_subjects and show each open the shared picture scan, so the subject list stops rescanning the scratch folders per subject",
         "issue": "#1961"
+      },
+      {
+        "from": 24246,
+        "to": 24312,
+        "reason": "Approvals record who made them: the actor stamps on step finish/reopen and picture judging, and the step rows that carry them",
+        "issue": "#1946"
       }
     ]
   },
@@ -1294,13 +1364,19 @@
   },
   {
     "path": "tools/fingerprint_records.py",
-    "bytes": 11868,
+    "bytes": 20874,
     "raises": [
       {
         "from": null,
         "to": 11868,
         "reason": "the fingerprint-records guard step and its GUARD_INPUTS registration (issue #2212)",
         "issue": "#2212"
+      },
+      {
+        "from": 11868,
+        "to": 20874,
+        "reason": "the verify verb (issue #2238): the landed read the fingerprint-records carry runs before and after the numbering \u2014 the fold and structural checks over the records set, in the tool that already carries check and land",
+        "issue": "#2238"
       }
     ]
   },
@@ -1310,13 +1386,19 @@
   },
   {
     "path": "tools/issue_sort.py",
-    "bytes": 20833,
+    "bytes": 22034,
     "raises": [
       {
         "from": null,
         "to": 20833,
         "reason": "issue #1901: the issue sorter is a new over-cap tool file, denominated in design/baseline-growth.d/",
         "issue": "#1901"
+      },
+      {
+        "from": 20833,
+        "to": 22034,
+        "reason": "the state-label consolidation: route.py gains derive_state and the sorter stops writing state labels",
+        "issue": "#2242"
       }
     ]
   },
@@ -1442,7 +1524,7 @@
   },
   {
     "path": "tools/route.py",
-    "bytes": 18045,
+    "bytes": 19097,
     "raises": [
       {
         "from": null,
@@ -1455,6 +1537,12 @@
         "to": 18045,
         "reason": "route derivation reads the board-finish denomination comment between the body birth field and the cache label, and the GitHub client reads an issue's comments as part of its record",
         "issue": "#2118"
+      },
+      {
+        "from": 18045,
+        "to": 19097,
+        "reason": "the state-label consolidation: route.py gains derive_state and the sorter stops writing state labels",
+        "issue": "#2242"
       }
     ]
   },
