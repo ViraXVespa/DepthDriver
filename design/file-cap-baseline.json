@@ -713,7 +713,7 @@
   },
   {
     "path": "depthdriver/mcp/server.py",
-    "bytes": 194476,
+    "bytes": 194511,
     "raises": [
       {
         "from": 177543,
@@ -768,6 +768,12 @@
         "to": 194476,
         "reason": "the #1919 mine-marking lands on all four surfaces at once: the CLI answer, the Studio data save and section save, and the MCP set answers with their flagged list",
         "issue": "#1919"
+      },
+      {
+        "from": 194476,
+        "to": 194511,
+        "reason": "issue #1891: the read-only voicecheck fix \u2014 the handler's refusal comment in server.py, re-based on the merged tree",
+        "issue": "#1891"
       }
     ]
   },
@@ -813,11 +819,27 @@
   },
   {
     "path": "depthdriver/ops/builtin.py",
-    "bytes": 58134
+    "bytes": 58210,
+    "raises": [
+      {
+        "from": 58134,
+        "to": 58210,
+        "reason": "recipe chains and review prepare pass the subject's type to Context.for_game (issue #1924)",
+        "issue": "#1924"
+      }
+    ]
   },
   {
     "path": "depthdriver/ops/chains.py",
-    "bytes": 15744
+    "bytes": 15762,
+    "raises": [
+      {
+        "from": 15744,
+        "to": 15762,
+        "reason": "recipe chains and review prepare pass the subject's type to Context.for_game (issue #1924)",
+        "issue": "#1924"
+      }
+    ]
   },
   {
     "path": "depthdriver/ops/cli.py",
@@ -825,13 +847,19 @@
   },
   {
     "path": "depthdriver/setup/cli.py",
-    "bytes": 16487,
+    "bytes": 16554,
     "raises": [
       {
         "from": 16106,
         "to": 16487,
         "reason": "design/file-cap-baseline.json,design/docs-baseline.json",
         "issue": "#1950"
+      },
+      {
+        "from": 16487,
+        "to": 16554,
+        "reason": "the setup picker's Enter offer names the tested fit (#1845): the naming offer line lives in _choose_profile in the setup CLI",
+        "issue": "#1845"
       }
     ]
   },
@@ -1248,7 +1276,7 @@
   },
   {
     "path": "depthdriver/studio/tiles.py",
-    "bytes": 48974,
+    "bytes": 49065,
     "raises": [
       {
         "from": 48056,
@@ -1261,6 +1289,12 @@
         "to": 48974,
         "reason": "issue #1916: the guide checker refuses a different-aspect frame instead of squeezing it, and the Studio loop's scoreless-try log names the outcome without asserting emptiness",
         "issue": "#1916"
+      },
+      {
+        "from": 48974,
+        "to": 49065,
+        "reason": "recipe chains and review prepare pass the subject's type to Context.for_game (issue #1924)",
+        "issue": "#1924"
       }
     ]
   },
@@ -1404,7 +1438,15 @@
   },
   {
     "path": "tools/build_triage_page.py",
-    "bytes": 15578
+    "bytes": 17317,
+    "raises": [
+      {
+        "from": 15578,
+        "to": 17317,
+        "reason": "the triage page shrinks to its residual (the #2233 shrink): the machinery note asks the executable its own version, and the docstrings record that the derivation resolves its own repo — the render's honest words are longer than the environment scan they replace",
+        "issue": "#2233"
+      }
+    ]
   },
   {
     "path": "tools/check_pr.py",
@@ -1468,13 +1510,25 @@
   },
   {
     "path": "tools/docs_check.py",
-    "bytes": 18454,
+    "bytes": 27369,
     "raises": [
       {
         "from": 15793,
         "to": 18454,
         "reason": "docs_check gains a relative-Markdown-link guard resolving every link target against the tracked files (issue #1865)",
         "issue": "#1865"
+      },
+      {
+        "from": 18454,
+        "to": 22227,
+        "reason": "docs_check gains the environment-override guard (issue #1929)",
+        "issue": "#1929"
+      },
+      {
+        "from": 22227,
+        "to": 27369,
+        "reason": "the TOOLS.md clip section gains the four missing tool rows, the audio-carry rule and the join manifest's audio disposition; docs_check.py gains the clip-tools guard",
+        "issue": "#1927"
       }
     ]
   },
@@ -1608,7 +1662,7 @@
   },
   {
     "path": "tools/pre_pr_gate.py",
-    "bytes": 16673,
+    "bytes": 17236,
     "raises": [
       {
         "from": 14734,
@@ -1627,6 +1681,12 @@
         "to": 16673,
         "reason": "tools/pre_pr_gate.py",
         "issue": "#2162"
+      },
+      {
+        "from": 16673,
+        "to": 17236,
+        "reason": "the gate's docstring records its residual nature (the #2233 shrink): the local runner for the declaration's direct steps, with the incapacity judgment retired from the step runner to the one landing-check consumption",
+        "issue": "#2233"
       }
     ]
   },

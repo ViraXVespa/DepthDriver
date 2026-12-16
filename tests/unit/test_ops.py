@@ -13,7 +13,7 @@ from PIL import Image, ImageDraw
 
 from depthdriver import ops
 from depthdriver.cli.main import main
-from depthdriver.config.load import load_game
+from depthdriver.config.load import load_game, set_style_pack
 from depthdriver.config.schema import validate
 from depthdriver.core import catalog
 from depthdriver.mesh import glb
@@ -271,6 +271,93 @@ class RecipeOps(GameCase):
         checks_items = (schema("checks")["properties"]["roles"]["additionalProperties"]
                         ["properties"]["prepare"]["items"])
         self.assertEqual(recipe_items, checks_items)
+
+
+class ContextPalette(GameCase):
+    """Issue #1924: Context.for_game reads the style lock's palette rule whole
+    (type, then game, then pack — style-packs.md §6.3) through Game.style_for,
+    the way the Studio actions already do, so a pack palette or a type palette
+    reaches snap chains, recipe chains and review prepare views. It used to
+    read only the game's raw [style] palette, so a pack-only palette read as
+    no palette at all and snap refused."""
+
+    PAL = "#000000,#ffffff,#ff0000"
+
+    def _pack(self, palette=PAL):
+        pack = self.root / "depthdriver" / "styles" / "palpack"
+        pack.mkdir(parents=True)
+        (pack / "style.yaml").write_text(
+            f'schema: dd.style/1\nid: palpack\nversion: "1"\npalette: "{palette}"\n', encoding="utf-8")
+        set_style_pack(self.root, "palpack@1")
+
+    def _game_palette(self, palette):
+        toml = (self.root / "depthdriver.toml").read_text(encoding="utf-8")
+        (self.root / "depthdriver.toml").write_text(
+            toml.replace('[style]\n', f'[style]\npalette = "{palette}"\n', 1), encoding="utf-8")
+
+    def _type_palette(self, type_id, palette):
+        with open(self.root / "depthdriver.toml", "a", encoding="utf-8") as fh:
+            fh.write(f'\n[style.types.{type_id}]\npalette = "{palette}"\n')
+
+    @staticmethod
+    def _colours(image):
+        return {px[:3] for px in image.convert("RGBA").getdata() if px[3]}
+
+    def test_the_pack_palette_reaches_a_snap_chain(self):
+        self._pack()
+        g = self.game()
+        self.assertEqual(g.problems, [])
+        ctx = core.Context.for_game(g)
+        self.assertEqual(ctx.palette, self.PAL)  # the issue's repro: this read as '' before
+        res = chains.run_chain([{"op": "snap"}], [figure()], ctx)
+        self.assertTrue(res.ok)
+        self.assertLessEqual(self._colours(res.items[0]), {(0, 0, 0), (255, 255, 255), (255, 0, 0)})
+
+    def test_the_type_palette_reaches_the_recipe_chain(self):
+        self._type_palette("hero", "#111111,#eeeeee")
+        self.write("depthdriver/recipes/hero/art.yaml", """\
+            schema: dd.recipe/1
+            role: isolated
+            prompt: One hero.
+            ops:
+            - {op: snap}
+            """)
+        g = self.game()
+        self.assertEqual(core.Context.for_game(g, "hero").palette, "#111111,#eeeeee")
+        self.assertEqual(core.Context.for_game(g, "slime").palette, "")  # no type palette, no game, no pack
+        res = chains.apply_recipe(g, "hero", "art", [figure()])
+        self.assertTrue(res.ok)
+        self.assertLessEqual(self._colours(res.items[0]), {(17, 17, 17), (238, 238, 238)})
+
+    def test_the_type_palette_reaches_review_prepare_views(self):
+        self._type_palette("hero", "#111111,#eeeeee")
+        self.write("depthdriver/recipes/hero/art.yaml", """\
+            schema: dd.recipe/1
+            role: isolated
+            prompt: One hero.
+            prepare:
+            - {name: snapped, ops: [{op: snap}]}
+            """)
+        out = chains.prepare_for_review(self.game(), [figure()], type_id="hero", step="art")
+        self.assertEqual([v.name for v in out["views"]], ["snapped"])
+        self.assertLessEqual(self._colours(out["views"][0].image), {(17, 17, 17), (238, 238, 238)})
+
+    def test_the_palette_rule_is_type_then_game_then_pack(self):
+        self._pack()
+        self.assertEqual(core.Context.for_game(self.game(), "hero").palette, self.PAL)  # the pack's, when nothing outranks it
+        self._game_palette("#010203,#040506")
+        self.assertEqual(core.Context.for_game(self.game(), "hero").palette, "#010203,#040506")  # the game's beats the pack's
+        self._type_palette("hero", "#111111,#eeeeee")
+        g = self.game()
+        self.assertEqual(core.Context.for_game(g, "hero").palette, "#111111,#eeeeee")   # the type's beats both
+        self.assertEqual(core.Context.for_game(g, "slime").palette, "#010203,#040506")  # another type still reads the game's
+        self.assertEqual(core.Context.for_game(g).palette, "#010203,#040506")           # no type known: game, then pack
+
+    def test_a_game_palette_only_reads_as_it_always_did(self):
+        self._game_palette("#010203,#040506")
+        g = self.game()
+        for ctx in (core.Context.for_game(g), core.Context.for_game(g, "hero"), core.Context.for_game(g, "coin")):
+            self.assertEqual(ctx.palette, "#010203,#040506")
 
 
 class Prepare(GameCase):
