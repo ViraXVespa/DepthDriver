@@ -147,7 +147,7 @@
   },
   {
     "path": "depthdriver/core/backends.py",
-    "bytes": 45892,
+    "bytes": 52777,
     "raises": [
       {
         "from": 25841,
@@ -172,6 +172,12 @@
         "to": 45892,
         "reason": "depthdriver/core/backends.py",
         "issue": "#1956"
+      },
+      {
+        "from": 45892,
+        "to": 52777,
+        "reason": "the files backend gains the index-versus-records sweep and the type-change move; run_check reports the sweep; Store.index_problems delegates it; migrate-store names the drift refusal (re-saved on the merged tree after #1956 and the evening landings moved the base)",
+        "issue": "#1957"
       }
     ]
   },
@@ -193,7 +199,7 @@
   },
   {
     "path": "depthdriver/core/check.py",
-    "bytes": 12317,
+    "bytes": 12802,
     "raises": [
       {
         "from": 11150,
@@ -212,6 +218,12 @@
         "to": 12317,
         "reason": "issue #1960's single-pass check: store.py gains the snapshot machinery (the bulk read_all routing, the once-validated load cache, the degradable fill) and check.py gains the snapshot with-block around its fourteen sweeps",
         "issue": "#1960"
+      },
+      {
+        "from": 12317,
+        "to": 12802,
+        "reason": "the files backend gains the index-versus-records sweep and the type-change move; run_check reports the sweep; Store.index_problems delegates it; migrate-store names the drift refusal (re-saved on the merged tree after #1956 and the evening landings moved the base)",
+        "issue": "#1957"
       }
     ]
   },
@@ -249,7 +261,7 @@
   },
   {
     "path": "depthdriver/core/store.py",
-    "bytes": 56001,
+    "bytes": 56523,
     "raises": [
       {
         "from": 46812,
@@ -280,6 +292,12 @@
         "to": 56144,
         "reason": "the lookups answer from the index: the derived tag table and tag index on the SQLite backend, tags on the files index rows, and the index-row name comparison in find and resolve_subject (issue #1962)",
         "issue": "#1962"
+      },
+      {
+        "from": 56001,
+        "to": 56523,
+        "reason": "the files backend gains the index-versus-records sweep and the type-change move; run_check reports the sweep; Store.index_problems delegates it; migrate-store names the drift refusal (re-saved on the merged tree after #1956 and the evening landings moved the base)",
+        "issue": "#1957"
       }
     ]
   },
@@ -321,13 +339,19 @@
   },
   {
     "path": "depthdriver/data/cli.py",
-    "bytes": 103825,
+    "bytes": 103922,
     "raises": [
       {
         "from": 103812,
         "to": 103825,
         "reason": "the prompts block marked legacy on the surfaces that present it, and the set_fields refusal note",
         "issue": "#2062"
+      },
+      {
+        "from": 103825,
+        "to": 103922,
+        "reason": "the files backend gains the index-versus-records sweep and the type-change move; run_check reports the sweep; Store.index_problems delegates it; migrate-store names the drift refusal (re-saved on the merged tree after #1956 and the evening landings moved the base)",
+        "issue": "#1957"
       }
     ]
   },
