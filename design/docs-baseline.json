@@ -41,7 +41,7 @@
   },
   {
     "path": "design/code-map.md",
-    "bytes": 13018,
+    "bytes": 13039,
     "raises": [
       {
         "from": 12272,
@@ -102,6 +102,12 @@
         "to": 13018,
         "reason": "the code-map's Repo tooling row names tools/baseline_growth.py",
         "issue": "#2179"
+      },
+      {
+        "from": 13018,
+        "to": 13039,
+        "reason": "the code-map's Repo tooling row names tools/workflow_drift.py",
+        "issue": "#2184"
       }
     ]
   },

@@ -236,5 +236,9 @@
 {"baseline": "design/file-cap-baseline.json", "from": 20869, "issue": "#2148", "path": "depthdriver/brand.py", "reason": "brand check glyph coverage: brand.py gains the sfnt cmap reader and the glyph-coverage leg of the prove check, judging a surface's rendered text against the faces that render it", "to": 29938},
 {"baseline": "design/file-cap-baseline.json", "path": "tools/affected_tests.py", "from": 25758, "to": 25901, "reason": "the baseline pawl's guard inputs gain the growth denominations and the growth renderer", "issue": "#2179"},
 {"baseline": "design/file-cap-baseline.json", "path": "tools/baseline_pawl.py", "from": null, "to": 12858, "reason": "the baseline pawl grows past the cap judging growth denominations and verifying the rendered ledger; it enters the baseline as recorded debt", "issue": "#2179"},
-{"baseline": "design/docs-baseline.json", "path": "design/code-map.md", "from": 12996, "to": 13018, "reason": "the code-map's Repo tooling row names tools/baseline_growth.py", "issue": "#2179"}
+{"baseline": "design/docs-baseline.json", "path": "design/code-map.md", "from": 12996, "to": 13018, "reason": "the code-map's Repo tooling row names tools/baseline_growth.py", "issue": "#2179"},
+{"baseline": "design/file-cap-baseline.json", "from": null, "issue": "#2184", "path": "tools/workflow_drift.py", "reason": "the workflow drift check enters as a new tool over the cap; it enters the baseline as recorded debt", "to": 10867},
+{"baseline": "design/file-cap-baseline.json", "from": 33333, "issue": "#2184", "path": "tools/check_pr.py", "reason": "the guard list gains the workflow drift step and its measured-duration note", "to": 33553},
+{"baseline": "design/file-cap-baseline.json", "from": 25901, "issue": "#2184", "path": "tools/affected_tests.py", "reason": "the guard registry gains the workflow drift guard's input list, the generator's inputs", "to": 27121},
+{"baseline": "design/docs-baseline.json", "from": 13018, "issue": "#2184", "path": "design/code-map.md", "reason": "the code-map's Repo tooling row names tools/workflow_drift.py", "to": 13039}
 ]
