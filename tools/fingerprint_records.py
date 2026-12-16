@@ -34,15 +34,31 @@ change against the base it names —
 - a standing record edited or removed: the chain is append-only,
   and a correction lands as a new record, never as an edit.
 
-The rule is absolute over a pull request's diff, with no
-exception for a numbering: the numbering never appears in a pull
-request at all (issue #2238). A change lands with its records
-still in flight form, and the carry workflow
-(.github/workflows/fingerprint-records.yml) runs `land` on main
-after the merge and pushes the assignment under the workflow's
-own token — the route the baseline growth ledger's render takes
-(issue #2211). land reads the standing chain's highest number
-from the base (origin/main, fetched — landing order is main's
+One change is read differently, exactly: a pure numbering, the
+landing's own mechanical assignment standing alone in a pull
+request (issue #2238). A change lands with its records still in
+flight form; the numbering then lands as its own pull request —
+a branch off current main, `land` run on it, the pull request
+carrying only the assignment — opened by the desk that landed
+the move as the last step of its landing sequence, the way the
+changelog's land step is a worker-run step. (The first shape
+tried was a carry workflow pushing the assignment to main
+directly, the baseline growth ledger's route; branch protection
+with its required status checks declines a direct push that
+brings no checks, so that route cannot land — the pull request
+is the route.) check accepts a numbering only when it is
+exactly the assignment `land` computes over the base's standing
+chain: every removed record an in-flight record standing at the
+base, nothing standing edited, each added record the removed
+record itself with only its `seq` written. Any deviation — a
+number the plan does not assign over the merge-base, a record
+whose contents moved with its number, another change riding
+along — is judged per file by the rules above, so a numbering
+computed against a stale base is refused and cured by running
+`land` again on the moved base, the changelog mode's collision
+cure confined to a pull request whose only content is the
+numbering. land reads the standing chain's highest number from
+the base (origin/main, fetched — landing order is main's
 order), assigns the next numbers to the in-flight records
 standing in the tree, renames the files, writes each record's
 `seq`, and commits the assignment as one mechanical commit. A
@@ -51,8 +67,7 @@ one move) share its number, as they do in the standing chain:
 companions are recognised by their stem — a trailing -territory
 or -workflow whose stem also stands in the in-flight set.
 Distinct moves in one landing take consecutive numbers in stem
-order. With no in-flight records, land is a no-op. Run by hand on
-a main checkout, land does exactly what the carry will do.
+order. With no in-flight records, land is a no-op.
 
 verify is the landed read, the baseline pawl's --landed in this
 surface's terms: over the records standing in the tree it names
@@ -62,11 +77,12 @@ values are not the values the fold held for those cases — it was
 written against the wrong base. Unless --allow-in-flight is
 given it also names a record still standing in flight form: on
 the landed tree the numbering has run, so nothing stands
-unnumbered. The carry runs it before the numbering with
---allow-in-flight (the pushed tree must already fold whole, in
-flight and all — the read the suite's own load makes) and after
-the numbering without (nothing in flight, the chain folds
-whole).
+unnumbered. It is the standalone whole-chain read — the suite's
+load judges the same contract inside tests/unit/test_smoke.py —
+run by whoever needs the verdict over a tree as it stands: a
+numbering's author before opening the pull request (with
+--allow-in-flight, the tree must already fold whole), and any
+read of main that asks whether a numbering is still owed.
 """
 from __future__ import annotations
 
@@ -104,11 +120,60 @@ def record_seq(text: str | None) -> tuple[int | None, str]:
     return seq, ""
 
 
+def _is_numbering(base_files: dict[str, str | None],
+                  head_files: dict[str, str | None]) -> bool:
+    """Whether the change is a pure numbering: every record it
+    removes is an in-flight record standing at the base, it edits
+    no record that stands on both sides, and the records it adds
+    are exactly the assignment plan_assignments computes over the
+    base's standing chain for those in-flight records — each added
+    record the removed record itself, its contents identical
+    apart from the `seq` the assignment writes. Anything else is
+    not a numbering, and check() judges it per file."""
+    removed = [name for name in base_files
+               if base_files[name] is not None
+               and head_files.get(name) is None]
+    if not removed or not all(IN_FLIGHT.match(name) for name in removed):
+        return False
+    if any(name in head_files and head_files[name] is not None
+           and base_files[name] is not None
+           and head_files[name] != base_files[name] for name in base_files):
+        return False
+    standing = set()
+    for name in base_files:
+        match = NUMBERED.match(name)
+        if match:
+            standing.add(int(match.group(1)))
+    plan = plan_assignments(standing, sorted(removed))
+    added = {name for name in head_files
+             if head_files[name] is not None
+             and base_files.get(name) is None}
+    if added != {landed for _old, landed, _seq in plan}:
+        return False
+    for old, landed, seq in plan:
+        try:
+            before = json.loads(base_files[old])
+            after = json.loads(head_files[landed])
+        except (ValueError, TypeError):
+            return False
+        if not isinstance(before, dict) or not isinstance(after, dict):
+            return False
+        before["seq"] = seq
+        if before != after:
+            return False
+    return True
+
+
 def check(base_files: dict[str, str | None],
           head_files: dict[str, str | None]) -> list[str]:
     """The gate's verdict over one change, as problem lines: the
     record files standing at the base and in the change, by name.
-    A file absent from a side does not stand on that side."""
+    A file absent from a side does not stand on that side. A pure
+    numbering (see _is_numbering) is the one change that may add a
+    numbered record and remove an in-flight one: it is the
+    landing's own mechanical assignment, read exactly."""
+    if _is_numbering(base_files, head_files):
+        return []
     problems: list[str] = []
     for name in sorted(set(base_files) | set(head_files)):
         base_text, head_text = base_files.get(name), head_files.get(name)
@@ -199,9 +264,11 @@ def verify_records(files: dict[str, str | None],
             elif not allow_in_flight:
                 problems.append(
                     f"{name}: a record still stands in flight form on "
-                    "the landed tree — the numbering carry has not "
-                    "taken it; the assignment is the carry workflow's, "
-                    "never a hand-numbered record in a pull request")
+                    "the landed tree — its numbering has not landed; "
+                    "the assignment lands as its own pull request "
+                    "(tools/fingerprint_records.py land, on a branch "
+                    "off main), never hand-numbered inside another "
+                    "change")
         else:
             problems.append(
                 f"{name}: a fingerprint record is named NNN-<slug>.json "
