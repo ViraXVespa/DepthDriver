@@ -194,22 +194,60 @@ def _worst_region(guide: np.ndarray, frame: np.ndarray) -> tuple[str, float]:
     return worst, worst_n / total
 
 
+def _aspect_matches(frame_size: tuple[int, int], guide_size: tuple[int, int]) -> bool:
+    """Whether resizing the frame onto the guide's canvas would be a
+    uniform scale, within a pixel of rounding: the height the frame
+    takes at the guide's width, and the width it takes at the guide's
+    height, both land within a pixel of the guide's own. Anything
+    further off is a genuinely different aspect, and a resize would
+    squeeze the drawing."""
+    fw, fh = frame_size
+    gw, gh = guide_size
+    return abs(fh * gw - gh * fw) <= min(fw, fh)
+
+
 def check_guide(guide: Image.Image, frame: Image.Image, *,
                 min_iou: float = MIN_IOU, min_box_iou: float = MIN_BOX_IOU,
                 max_centroid_shift: float = MAX_CENTROID_SHIFT) -> dict:
     """Fit `frame` onto `guide` (translation only — never a warp) and score
-    the agreement. Returns the Verify-shaped result dict."""
+    the agreement. Returns the Verify-shaped result dict.
+
+    A frame at the guide's aspect is scaled uniformly onto the guide's
+    canvas first, and the scale is reported in the fit. A frame at a
+    different aspect is refused, unmeasured, with both sizes named —
+    resizing it would squeeze the drawing, and a squeezed drawing is
+    not the drawing that was made."""
     guide_im = guide.convert("RGBA")
     frame_im = frame.convert("RGBA")
+    checked = ["silhouette overlap", "bounding-box agreement", "centroid agreement",
+               "where the disagreement is"]
+    scale = None
     if frame_im.size != guide_im.size:
-        # Read back on the guide's canvas: a plain resize to the canvas the
-        # guide defines (the sizing rule in docs/design/guide-redraw.md —
-        # frames are generated larger and derived, never trusted at size).
+        if not _aspect_matches(frame_im.size, guide_im.size):
+            # A different aspect is a different canvas, not a bigger or
+            # smaller copy of this one. The keyset loop adopted this
+            # rule for its own readback (issue #1703); it stands here in
+            # the shared checker so every caller shares it: the frame
+            # is not measured at all, the mismatch is named with both
+            # sizes, and the next step is a redraw at the guide's aspect.
+            fw, fh = frame_im.size
+            gw, gh = guide_im.size
+            return {"ok": False, "fail": True, "checked": checked,
+                    "message": f"The drawing is {fw}×{fh} but its guide is {gw}×{gh} — "
+                               "a different aspect, so it was not resized onto the "
+                               "guide's canvas: a resize would squeeze the drawing, "
+                               "and a squeezed drawing is not the drawing that was "
+                               "made. Redraw at the guide's aspect, or crop/pad "
+                               "the drawing to it first.",
+                    "next": "redraw", "notProven": not_proven(GUIDE_CHECK_NOT_PROVEN)}
+        # The same aspect at another size: read back on the guide's
+        # canvas by a uniform scale (the sizing rule in
+        # design/guide-redraw.md — frames are generated larger and
+        # derived, never trusted at size). No proportion changes.
+        scale = guide_im.size[0] / frame_im.size[0]
         frame_im = frame_im.resize(guide_im.size, Image.LANCZOS)
     g = _mask(guide_im)
     f = _mask(frame_im)
-    checked = ["silhouette overlap", "bounding-box agreement", "centroid agreement",
-               "where the disagreement is"]
     if not g.any() or not f.any():
         empty = "guide" if not g.any() else "frame"
         return {"ok": False, "fail": True, "checked": checked,
@@ -251,10 +289,15 @@ def check_guide(guide: Image.Image, frame: Image.Image, *,
         message = ("The drawing does not keep its guide: " + "; ".join(problems) +
                    f". The disagreement is concentrated in the {region} "
                    f"({region_share:.0%} of it). Redraw it — do not warp it to fit.")
+    fit = {"dx": dx, "dy": dy, "warped": False}
+    if scale is not None:
+        # The frame arrived at another size and was scaled uniformly
+        # onto the guide's canvas; the fit names the scale it applied.
+        fit["scale"] = round(scale, 4)
     return {"ok": ok, "fail": not ok, "checked": checked, "message": message,
             "iou": round(iou, 4), "box_iou": round(box_iou, 4),
             "centroid_shift": round(centroid_shift, 4),
-            "fit": {"dx": dx, "dy": dy, "warped": False},
+            "fit": fit,
             "worst_region": region,
             # The failure path of the whole flow: keep the drawing, or ask
             # for a redraw. There is deliberately no third option.

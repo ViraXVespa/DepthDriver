@@ -413,7 +413,15 @@
   },
   {
     "path": "depthdriver/imaging/guidecheck.py",
-    "bytes": 13564
+    "bytes": 15959,
+    "raises": [
+      {
+        "from": 13564,
+        "to": 15959,
+        "reason": "issue #1916: the guide checker refuses a different-aspect frame instead of squeezing it, and the Studio loop's scoreless-try log names the outcome without asserting emptiness",
+        "issue": "#1916"
+      }
+    ]
   },
   {
     "path": "depthdriver/imaging/key.py",
@@ -864,13 +872,19 @@
   },
   {
     "path": "depthdriver/studio/tiles.py",
-    "bytes": 48841,
+    "bytes": 48974,
     "raises": [
       {
         "from": 48056,
         "to": 48841,
         "reason": "the guide-redraw loop names a scoreless try in the run's log and compares tries on guidecheck's overlap ordering (#1918)",
         "issue": "#1918"
+      },
+      {
+        "from": 48841,
+        "to": 48974,
+        "reason": "issue #1916: the guide checker refuses a different-aspect frame instead of squeezing it, and the Studio loop's scoreless-try log names the outcome without asserting emptiness",
+        "issue": "#1916"
       }
     ]
   },

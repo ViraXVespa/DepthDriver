@@ -85,6 +85,13 @@ class SilhouetteBasis(unittest.TestCase):
         self.assertFalse(mask[4, 4])
 
 
+def _circle(size, box):
+    """A filled circle on transparency, at the given canvas and box."""
+    im = Image.new("RGBA", size, (0, 0, 0, 0))
+    ImageDraw.Draw(im).ellipse(box, fill=(200, 160, 120, 255))
+    return im
+
+
 class CheckGuide(unittest.TestCase):
     def test_matching_frame_passes(self):
         res = guidecheck.check_guide(_figure(), _figure())
@@ -140,6 +147,59 @@ class CheckGuide(unittest.TestCase):
         res = guidecheck.check_guide(_figure(), Image.new("RGBA", (128, 128), (0, 0, 0, 0)))
         self.assertTrue(res["fail"])
         self.assertIn("empty", res["message"])
+
+    def test_a_different_aspect_is_refused_unmeasured(self):
+        # Issue #1916's repro: the identical circle on a wider canvas.
+        # It used to be squeezed into an ellipse, scored at 50% overlap
+        # and reported with warped: False — a canvas problem read as a
+        # pose problem. Now the mismatch is named, with both sizes, and
+        # nothing is measured.
+        guide = _circle((256, 256), [64, 64, 192, 192])
+        frame = _circle((512, 256), [192, 64, 320, 192])
+        res = guidecheck.check_guide(guide, frame)
+        self.assertTrue(res["fail"])
+        self.assertFalse(res["ok"])
+        self.assertEqual(res["next"], "redraw")
+        self.assertIn("512×256", res["message"])
+        self.assertIn("256×256", res["message"])
+        self.assertIn("squeeze", res["message"])
+        self.assertNotIn("iou", res)
+        self.assertNotIn("fit", res)
+
+    def test_same_aspect_at_another_size_is_scaled_not_squeezed(self):
+        # The same drawing at twice the size: a uniform scale onto the
+        # guide's canvas, scored as itself, with the scale in the fit.
+        guide = _circle((256, 256), [64, 64, 192, 192])
+        frame = _circle((512, 512), [128, 128, 384, 384])
+        res = guidecheck.check_guide(guide, frame)
+        self.assertTrue(res["ok"], res["message"])
+        self.assertGreaterEqual(res["iou"], 0.99)
+        self.assertFalse(res["fit"]["warped"])
+        self.assertEqual(res["fit"]["scale"], 0.5)
+
+    def test_aspect_within_a_pixel_of_rounding_is_measured(self):
+        # One pixel wider than the guide: within rounding of the same
+        # aspect, so the frame is scaled and scored, not refused.
+        guide = _circle((256, 256), [64, 64, 192, 192])
+        frame = _circle((257, 256), [64, 64, 193, 192])
+        res = guidecheck.check_guide(guide, frame)
+        self.assertIn("iou", res)
+        self.assertGreater(res["iou"], 0.95)
+        self.assertFalse(res["fit"]["warped"])
+        self.assertEqual(res["fit"]["scale"], round(256 / 257, 4))
+
+    def test_better_of_a_wrong_aspect_drawing_loses(self):
+        # A refused frame carries no score, so in the keep-the-better
+        # ordering it loses to any drawing that was scored (#1311),
+        # whichever seat it sits in.
+        guide = _circle((256, 256), [64, 64, 192, 192])
+        wide = _circle((512, 256), [192, 64, 320, 192])
+        idx, kept, _other = guidecheck.better_of(guide, wide, guide)
+        self.assertEqual(idx, 1)
+        self.assertTrue(kept["ok"])
+        idx, kept, _other = guidecheck.better_of(guide, guide, wide)
+        self.assertEqual(idx, 0)
+        self.assertTrue(kept["ok"])
 
 
 class _Job:

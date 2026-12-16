@@ -263,13 +263,15 @@ class TilesMixin:
             check = guidecheck.check_guide(guide, frame)
             job.emit("log", f"guide check, try {tries}: {check['message']}")
             if "iou" not in check:
-                # The checker had nothing to fit, so this try carries no
-                # score: the denominated outcome is that it counts as the
-                # worse drawing and the loop redraws — never a crash on the
-                # missing key, which used to lose every try already made
-                # (issue #1918).
-                job.emit("log", f"guide-redraw, try {tries}: the drawing read as empty and "
-                                "carries no score — it counts as the worse drawing")
+                # The checker gave this try no score — an empty picture,
+                # or a canvas it refused (a different aspect is never
+                # squeezed to fit, issue #1916); its message above names
+                # which. The denominated outcome is that it counts as
+                # the worse drawing and the loop redraws — never a crash
+                # on the missing key, which used to lose every try
+                # already made (issue #1918).
+                job.emit("log", f"guide-redraw, try {tries}: the checker gave this try "
+                                "no score — it counts as the worse drawing")
             used = {"path": self.rel(made), "seed": plan.used.get("seed"),
                     "settings": {k: v for k, v in plan.used.items() if k != "seed"}}
             if plan.streams_excluded:
