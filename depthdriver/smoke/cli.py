@@ -79,7 +79,9 @@ def select(all_cases: list, doc: dict, *, names=(), all_: bool = False,
 def _cmd_watch(a) -> int:
     """`dd smoke --watch`: the resident idle-time mode (watch.py). Runs until
     SIGINT/SIGTERM; the stop interrupts the case in flight the same way a
-    yield does, and the lock beside the ledger keeps it single-instance.
+    yield does, and the lock beside the ledger keeps it single-instance —
+    a start that finds the lock held waits it out over the startup
+    window, saying the wait on the log, before it refuses (issue #2251).
     When the watcher finds its own code stale (the checkout moved under
     it), it stops between cases and this entry point re-execs the same
     command so the watch continues on current code. A watch that STARTS
@@ -97,7 +99,8 @@ def _cmd_watch(a) -> int:
 
     from . import watch as watch_mod
 
-    lock = watch_mod.WatchLock(watch_mod.lock_path())
+    lock = watch_mod.WatchLock(watch_mod.lock_path(),
+                               wait_seconds=a.idle_seconds)
     refusal = lock.acquire()
     if refusal:
         print(f"smoke watch: {refusal}")
@@ -394,7 +397,7 @@ def add_parser(sub) -> None:
     s.add_argument("--wait", type=float, default=900, help="seconds to wait for a busy ComfyUI queue before skipping a case (default 900)")
     s.add_argument("--no-wait", action="store_true", help="refuse to run while the ComfyUI queue is busy")
     s.add_argument("--watch", action="store_true", help="stay resident: work through the owed cases whenever ComfyUI is idle, yield to other work, and resume after a quiet window (Ctrl-C stops)")
-    s.add_argument("--idle-seconds", type=float, default=150, help="with --watch: seconds of continuous quiet ComfyUI needs before the watch's first case starts — the startup gate (default 150)")
+    s.add_argument("--idle-seconds", type=float, default=150, help="with --watch: seconds of continuous quiet ComfyUI needs before the watch's first case starts — the startup gate; also how long a start waits for a watch already holding the lock before refusing (default 150)")
     s.add_argument("--confirm-seconds", type=float, default=15, help="with --watch: seconds of continuous quiet that confirm the other work has cleared before a yielded case resumes — the post-yield re-entry (default 15)")
     s.add_argument("--settle-seconds", type=float, default=60, help="with --watch: seconds a fetched move of current main must stand unchanged before the watch moves its own checkout to it and restarts — the merge-burst debounce for the watch's self-fetch (default 60)")
     s.add_argument("--review", action="store_true", help="run only the VL review follow-up: send unreviewed picture results to the review model, record its answers on the entries and flag the failures (named cases, or every result owed a review; with --force, re-review results that already carry one)")

@@ -442,10 +442,31 @@ class WatchLock:
     refuses a second watch in plain words; a dead holder's lock is stale
     and taken over — and a lock whose pid a new process has recycled is
     stale the same way, because the start token no longer matches the
-    process holding the number (issue #1875)."""
+    process holding the number (issue #1875).
 
-    def __init__(self, path: Path) -> None:
+    Neither outcome is silent (issue #2251). The takeover is said on
+    the log with the gone watch named, and a live holder is not
+    refused on sight: the starter waits it out over the startup
+    window (wait_seconds — the watch's own idle window, wired from
+    the same flag), polling at the watch's poll step and saying the
+    wait and the holder on the log as it goes, in the idle gate's
+    announcement shape. The holder may be a watch in its last breath
+    — a restart hands over through this lock — and a successor that
+    refuses on sight kills a start that should simply have outwaited
+    it; the 2026-12-16 reload's successors instead stood alive and
+    wrote nothing for ten minutes, which from every surface looked
+    exactly like a watch that was running. A holder still alive when
+    the window closes is refused in the standing plain words."""
+
+    def __init__(self, path: Path, *, wait_seconds: float = DEFAULT_IDLE_SECONDS,
+                 poll_seconds: float = DEFAULT_POLL_SECONDS,
+                 clock=time.monotonic, sleep=time.sleep, log=print) -> None:
         self.path = path
+        self.wait_seconds = float(wait_seconds)
+        self.poll_seconds = float(poll_seconds)
+        self.clock = clock
+        self.sleep = sleep
+        self.log = log
         self.acquired = False
         # The code stamp note_code was told, remembered before any
         # write is attempted: _store folds it into every record this
@@ -476,23 +497,78 @@ class WatchLock:
             return text, {}
         return text, doc if isinstance(doc, dict) else {}
 
+    def _refusal(self, holder: dict) -> str:
+        """The standing plain words for a live holder: the second watch
+        does not start, and the holder is named."""
+        return (f"another smoke watch is already running (pid {holder.get('pid')}, "
+                f"started {holder.get('started', 'at an unknown time')}); "
+                f"not starting a second one. Its lock is {self.path}")
+
     def acquire(self) -> str | None:
-        """None when the lock is ours; otherwise plain words naming the holder."""
+        """None when the lock is ours; otherwise plain words naming the holder.
+
+        A stale lock is taken over at once (the takeover says itself
+        on the log — see _take_over_stale). A live holder is waited
+        out over the startup window before it is refused: the wait
+        polls at the watch's poll step, names the holder on the log
+        when it begins and counts the remainder down in 30 s steps
+        the way the idle gate announces its own waits, and a holder
+        that dies inside the wait leaves a stale lock the next poll
+        takes over like any other. A takeover the machine denies for
+        a moment (a reader holding the file — the denial issue #2218
+        measured on this path) is a wait of the same species, under
+        the same window, said once on the log. With wait_seconds at
+        zero the window is already closed: the refusal is instant,
+        as it was before the wait existed."""
         # The folder beside the ledger may not exist yet on a fresh machine
         # (nothing has run there); the ledger's own writes create it, and the
         # lock — often the first thing a watch does — must too.
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        for _attempt in (1, 2, 3):
+        deadline = self.clock() + self.wait_seconds
+        wait_named_for: tuple | None = None  # the holder the wait on the log names
+        last_step: int | None = None        # the 30 s step last announced
+        denial_named = False
+        while True:
             try:
                 fd = os.open(self.path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
             except FileExistsError:
                 text, holder = self._holder_snapshot()
                 if _holder_live(holder):
-                    pid = holder.get("pid")
-                    return (f"another smoke watch is already running (pid {pid}, "
-                            f"started {holder.get('started', 'at an unknown time')}); "
-                            f"not starting a second one. Its lock is {self.path}")
-                self._take_over_stale(text)  # stale: the holder is gone
+                    remaining = deadline - self.clock()
+                    if remaining <= 0:
+                        return self._refusal(holder)
+                    who = (holder.get("pid"), holder.get("started"))
+                    if wait_named_for != who:
+                        self.log(f"smoke watch: waiting — another smoke watch "
+                                 f"holds the lock (pid {who[0]}, started "
+                                 f"{who[1] or 'at an unknown time'}); waiting up "
+                                 f"to {int(self.wait_seconds)} s for it to finish")
+                        wait_named_for = who
+                        last_step = None
+                    step = int(remaining // 30)
+                    if last_step is None:
+                        last_step = step
+                    elif step < last_step:
+                        self.log(f"smoke watch: still waiting — the lock is "
+                                 f"held (pid {who[0]}); "
+                                 f"{int(remaining + 0.999)} s of the wait left")
+                        last_step = step
+                    self.sleep(min(self.poll_seconds, remaining))
+                    continue
+                if self._take_over_stale(text, holder):  # stale: the holder is gone
+                    continue
+                # The way did not clear: the takeover was denied, or the
+                # lock it moved was a fresh holder's and stands restored.
+                # Either way the next read decides — after a poll's wait,
+                # inside the same window, and said once on the log.
+                remaining = deadline - self.clock()
+                if remaining <= 0:
+                    return "the smoke watch lock kept changing hands; not starting"
+                if not denial_named:
+                    self.log("smoke watch: waiting — the lock changed while "
+                             "it was being taken over; reading it again")
+                    denial_named = True
+                self.sleep(min(self.poll_seconds, remaining))
                 continue
             with os.fdopen(fd, "w", encoding="utf-8") as fh:
                 json.dump({"pid": os.getpid(),
@@ -500,9 +576,9 @@ class WatchLock:
                            "started": datetime.now().astimezone().isoformat(timespec="seconds")}, fh)
             self.acquired = True
             return None
-        return "the smoke watch lock kept changing hands; not starting"
 
-    def _take_over_stale(self, read_text: str | None) -> bool:
+    def _take_over_stale(self, read_text: str | None,
+                         holder: dict | None = None) -> bool:
         """Clear a stale lock so this starter can create its own, and
         say whether the way stands clear (issue #1875). The rename is
         the atomic step the old unlink-and-retry lacked: exactly one
@@ -512,7 +588,11 @@ class WatchLock:
         holder released and a new watch started in the gap), the
         fresh lock is restored untouched and this starter goes back
         to reading, so two starters can never each clear the other's
-        fresh lock and both run."""
+        fresh lock and both run. A takeover that lands is said on the
+        log with the gone watch named (issue #2251): the break is
+        the moment a succession un-wedges, and a silent one left the
+        2026-12-16 reload's operators reading a standing lock with
+        no account of how it cleared."""
         tomb = self.path.with_name(f"{self.path.name}.stale-{os.getpid()}")
         try:
             os.replace(self.path, tomb)
@@ -525,6 +605,18 @@ class WatchLock:
         except OSError:
             moved_text = None
         if moved_text == read_text:
+            gone = holder if holder is not None else {}
+            if not gone and read_text:
+                try:
+                    parsed = json.loads(read_text)
+                except ValueError:
+                    parsed = None
+                gone = parsed if isinstance(parsed, dict) else {}
+            pid = gone.get("pid")
+            self.log(f"smoke watch: the lock's watch is gone (pid "
+                     f"{pid if isinstance(pid, int) else 'unknown'}, started "
+                     f"{gone.get('started') or 'at an unknown time'}); "
+                     f"taking over its lock")
             try:
                 tomb.unlink()
             except FileNotFoundError:
