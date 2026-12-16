@@ -166,9 +166,11 @@ def run_check(game, how: str = "") -> dict:
     for p in registry_problems():
         problem(p)
     from depthdriver.comfy.pairs import workflow_pair_problems
-    from depthdriver.comfy.variants import workflow_variant_problems
+    from depthdriver.comfy.variants import workflow_loader_problems, workflow_variant_problems
 
     for p in workflow_variant_problems():
+        problem(p)
+    for p in workflow_loader_problems():
         problem(p)
     for p in workflow_pair_problems():
         problem(p)
