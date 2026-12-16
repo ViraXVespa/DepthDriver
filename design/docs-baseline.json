@@ -41,7 +41,7 @@
   },
   {
     "path": "design/code-map.md",
-    "bytes": 13478,
+    "bytes": 13495,
     "raises": [
       {
         "from": 12272,
@@ -129,7 +129,13 @@
       },
       {
         "from": 13452,
-        "to": 13478,
+        "to": 13469,
+        "reason": "issue #1901: the sorting revision grows design/issue-organization.md and the code-map patch grows design/code-map.md, both denominated in design/baseline-growth.d/",
+        "issue": "#1901"
+      },
+      {
+        "from": 13469,
+        "to": 13495,
         "reason": "the code-map row names the fingerprint-records tool (issue #2212)",
         "issue": "#2212"
       }
@@ -165,7 +171,15 @@
   },
   {
     "path": "design/issue-organization.md",
-    "bytes": 13622
+    "bytes": 16922,
+    "raises": [
+      {
+        "from": 13622,
+        "to": 16922,
+        "reason": "issue #1901: the sorting revision grows design/issue-organization.md and the code-map patch grows design/code-map.md, both denominated in design/baseline-growth.d/",
+        "issue": "#1901"
+      }
+    ]
   },
   {
     "path": "design/mcp-server.md",

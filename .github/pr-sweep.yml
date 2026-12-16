@@ -3,3 +3,10 @@
 # check runs counts as a finding.
 label: ci-suppressed
 grace_minutes: 10
+# The cure axis (issue #2213): the label a stalled branch is named
+# cure-ready with, and the cure window in minutes — a conflicted (or
+# zero-runs past grace) non-draft head that has not moved within the
+# window is named for a cure worker. 30 minutes: three times the CI
+# grace above, and two hours ahead of the claim-release horizon.
+cure_label: cure-ready
+stale_minutes: 30

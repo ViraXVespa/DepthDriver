@@ -135,13 +135,19 @@
   },
   {
     "path": "depthdriver/core/backends.py",
-    "bytes": 27318,
+    "bytes": 28355,
     "raises": [
       {
         "from": 25841,
         "to": 27318,
         "reason": "the refresh partitions redo-flagged subjects before the batch export (issue #1963)",
         "issue": "#1963"
+      },
+      {
+        "from": 27318,
+        "to": 28355,
+        "reason": "issue #1960's single-pass check: store.py gains the snapshot machinery (the bulk read_all routing, the once-validated load cache, the degradable fill) and check.py gains the snapshot with-block around its fourteen sweeps",
+        "issue": "#1960"
       }
     ]
   },
@@ -163,7 +169,7 @@
   },
   {
     "path": "depthdriver/core/check.py",
-    "bytes": 11863,
+    "bytes": 12317,
     "raises": [
       {
         "from": 11150,
@@ -176,6 +182,12 @@
         "to": 11863,
         "reason": "issue #1933 adds the palette-snap skip and its plain-words warning to the pack, check, load and pack-choice surfaces",
         "issue": "#1933"
+      },
+      {
+        "from": 11863,
+        "to": 12317,
+        "reason": "issue #1960's single-pass check: store.py gains the snapshot machinery (the bulk read_all routing, the once-validated load cache, the degradable fill) and check.py gains the snapshot with-block around its fourteen sweeps",
+        "issue": "#1960"
       }
     ]
   },
@@ -213,7 +225,7 @@
   },
   {
     "path": "depthdriver/core/store.py",
-    "bytes": 50919,
+    "bytes": 55843,
     "raises": [
       {
         "from": 46812,
@@ -226,6 +238,18 @@
         "to": 50919,
         "reason": "the refresh partitions redo-flagged subjects before the batch export (issue #1963)",
         "issue": "#1963"
+      },
+      {
+        "from": 50919,
+        "to": 55194,
+        "reason": "issue #1960's single-pass check: store.py gains the snapshot machinery (the bulk read_all routing, the once-validated load cache, the degradable fill) and check.py gains the snapshot with-block around its fourteen sweeps",
+        "issue": "#1960"
+      },
+      {
+        "from": 55194,
+        "to": 55843,
+        "reason": "issue #1960's single-pass check: store.py's snapshot hand-out copies records with a JSON-shaped copier instead of copy.deepcopy, whose general machinery cost more than the reads it saved on the SQLite backend",
+        "issue": "#1960"
       }
     ]
   },
@@ -1181,6 +1205,18 @@
     "bytes": 21841
   },
   {
+    "path": "tools/issue_sort.py",
+    "bytes": 20833,
+    "raises": [
+      {
+        "from": null,
+        "to": 20833,
+        "reason": "issue #1901: the issue sorter is a new over-cap tool file, denominated in design/baseline-growth.d/",
+        "issue": "#1901"
+      }
+    ]
+  },
+  {
     "path": "tools/meshset/construct.py",
     "bytes": 10045
   },
@@ -1234,13 +1270,19 @@
   },
   {
     "path": "tools/pr_sweep.py",
-    "bytes": 13795,
+    "bytes": 20485,
     "raises": [
       {
         "from": null,
         "to": 13795,
         "reason": "the PR sweeper is one stdlib module in the claims tool's shape: the sweep logic, the structural directive scan, and the GitHub client (issue #2163)",
         "issue": "#2163"
+      },
+      {
+        "from": 13795,
+        "to": 20485,
+        "reason": "the sweeper gains the head-movement axis (issue #2213)",
+        "issue": "#2213"
       }
     ]
   },

@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":null,"issue":"#1901","path":"tools/issue_sort.py","reason":"the issue sorter: the birth rule's mechanical half in one stdlib tool \u2014 form-answer parsing, the state/desk/needs label fills, the row-and-door suggestion and the GitHub client, in the pr_sweep.py shape","to":20833}]
