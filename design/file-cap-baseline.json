@@ -986,7 +986,15 @@
   },
   {
     "path": "depthdriver/studio/fastapi_server.py",
-    "bytes": 32802
+    "bytes": 37785,
+    "raises": [
+      {
+        "from": 32802,
+        "to": 37785,
+        "reason": "the #1841 transport boundary lands in the shell: the _OwnOrigin middleware, the served-hosts derivation and its docstring, and the module docstring's paragraph naming the deliberate break",
+        "issue": "#1841"
+      }
+    ]
   },
   {
     "path": "depthdriver/studio/feedback.py",
