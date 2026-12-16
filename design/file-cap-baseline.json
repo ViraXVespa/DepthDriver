@@ -135,7 +135,7 @@
   },
   {
     "path": "depthdriver/core/backends.py",
-    "bytes": 28355,
+    "bytes": 32364,
     "raises": [
       {
         "from": 25841,
@@ -148,6 +148,12 @@
         "to": 28355,
         "reason": "issue #1960's single-pass check: store.py gains the snapshot machinery (the bulk read_all routing, the once-validated load cache, the degradable fill) and check.py gains the snapshot with-block around its fourteen sweeps",
         "issue": "#1960"
+      },
+      {
+        "from": 28355,
+        "to": 32364,
+        "reason": "the lookups answer from the index: the derived tag table and tag index on the SQLite backend, tags on the files index rows, and the index-row name comparison in find and resolve_subject (issue #1962)",
+        "issue": "#1962"
       }
     ]
   },
@@ -225,7 +231,7 @@
   },
   {
     "path": "depthdriver/core/store.py",
-    "bytes": 55843,
+    "bytes": 56144,
     "raises": [
       {
         "from": 46812,
@@ -250,12 +256,18 @@
         "to": 55843,
         "reason": "issue #1960's single-pass check: store.py's snapshot hand-out copies records with a JSON-shaped copier instead of copy.deepcopy, whose general machinery cost more than the reads it saved on the SQLite backend",
         "issue": "#1960"
+      },
+      {
+        "from": 55843,
+        "to": 56144,
+        "reason": "the lookups answer from the index: the derived tag table and tag index on the SQLite backend, tags on the files index rows, and the index-row name comparison in find and resolve_subject (issue #1962)",
+        "issue": "#1962"
       }
     ]
   },
   {
     "path": "depthdriver/data/__init__.py",
-    "bytes": 170766,
+    "bytes": 171627,
     "raises": [
       {
         "from": 161972,
@@ -280,6 +292,12 @@
         "to": 170766,
         "reason": "set_fields applies its batch to one in-memory copy and saves once: the _apply_* split of set_field and its dispatched setters lands in the data module",
         "issue": "#1964"
+      },
+      {
+        "from": 170766,
+        "to": 171627,
+        "reason": "the lookups answer from the index: the derived tag table and tag index on the SQLite backend, tags on the files index rows, and the index-row name comparison in find and resolve_subject (issue #1962)",
+        "issue": "#1962"
       }
     ]
   },
