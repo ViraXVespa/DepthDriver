@@ -1172,7 +1172,7 @@
     "raises": [
       {
         "from": null,
-        "to": 10194,
+        "to": 10169,
         "reason": "GameRight's baseline adjudication runs in the gate beside the pawl (issue #2241): the new baseline_gr_check guard, its check_pr step and guard inputs, and its code-map row",
         "issue": "#2241"
       }
