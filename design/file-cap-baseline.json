@@ -646,18 +646,6 @@
     "bytes": 42065
   },
   {
-    "path": "depthdriver/smoke/docissues.py",
-    "bytes": 10005,
-    "raises": [
-      {
-        "from": null,
-        "to": 10005,
-        "reason": "the documented-issue skip's deferral state, issue-state cache and owed-set exclusion land in the watcher (issue #2043)",
-        "issue": "#2043"
-      }
-    ]
-  },
-  {
     "path": "depthdriver/smoke/fixtures.py",
     "bytes": 43536
   },

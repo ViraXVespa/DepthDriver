@@ -41,7 +41,7 @@
   },
   {
     "path": "design/code-map.md",
-    "bytes": 13058,
+    "bytes": 13271,
     "raises": [
       {
         "from": 12272,
@@ -114,6 +114,12 @@
         "to": 13058,
         "reason": "the Repo tooling row names the new tools/run_batching.py, the run batching planner (issue #2030)",
         "issue": "#2030"
+      },
+      {
+        "from": 13058,
+        "to": 13271,
+        "reason": "the code-map's Smoke row names ghstate.py, split out of docissues.py under the file-cap cutback",
+        "issue": "#2023"
       }
     ]
   },
