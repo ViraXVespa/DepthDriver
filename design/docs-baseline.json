@@ -195,7 +195,7 @@
   },
   {
     "path": "design/game-data.md",
-    "bytes": 74364,
+    "bytes": 75972,
     "raises": [
       {
         "from": 73842,
@@ -208,6 +208,12 @@
         "to": 74364,
         "reason": "the fixed project id documented in the config key table and the game-data design record (issue #1959)",
         "issue": "#1959"
+      },
+      {
+        "from": 74364,
+        "to": 75972,
+        "reason": "issue #1954: the remove-subject operation and referential sweep are documented in the mcp-server and game-data designs and the docs index",
+        "issue": "#1954"
       }
     ]
   },
@@ -231,7 +237,7 @@
   },
   {
     "path": "design/mcp-server.md",
-    "bytes": 107651,
+    "bytes": 108380,
     "raises": [
       {
         "from": 99404,
@@ -280,6 +286,12 @@
         "to": 107651,
         "reason": "the read-only section names refs_drift among the writes for its out argument and the refs_drift row carries the gate; the regenerated index carries the gated out clause (issue #1843)",
         "issue": "#1843"
+      },
+      {
+        "from": 107651,
+        "to": 108380,
+        "reason": "issue #1954: the remove-subject operation and referential sweep are documented in the mcp-server and game-data designs and the docs index",
+        "issue": "#1954"
       }
     ]
   },
@@ -343,7 +355,7 @@
   },
   {
     "path": "docs/INDEX.md",
-    "bytes": 46594,
+    "bytes": 46843,
     "raises": [
       {
         "from": 44717,
@@ -380,6 +392,12 @@
         "to": 46594,
         "reason": "the migration registry (issue #1948): the registry section in docs/STORAGE.md, the dd migrate row in docs/INDEX.md, and migrations.py in design/code-map.md",
         "issue": "#1948"
+      },
+      {
+        "from": 46594,
+        "to": 46843,
+        "reason": "issue #1954: the remove-subject operation and referential sweep are documented in the mcp-server and game-data designs and the docs index",
+        "issue": "#1954"
       }
     ]
   },

@@ -165,7 +165,7 @@
   },
   {
     "path": "depthdriver/core/backends.py",
-    "bytes": 45892,
+    "bytes": 48101,
     "raises": [
       {
         "from": 25841,
@@ -190,6 +190,12 @@
         "to": 45892,
         "reason": "depthdriver/core/backends.py",
         "issue": "#1956"
+      },
+      {
+        "from": 45892,
+        "to": 48101,
+        "reason": "issue #1954: remove-subject operation and the referential sweep grow the store, its backends, the data module and the surfaces they feed",
+        "issue": "#1954"
       }
     ]
   },
@@ -211,7 +217,7 @@
   },
   {
     "path": "depthdriver/core/check.py",
-    "bytes": 13068,
+    "bytes": 13622,
     "raises": [
       {
         "from": 11150,
@@ -236,6 +242,12 @@
         "to": 13068,
         "reason": "the migration registry (issue #1948): the new core/migrations.py, the dd migrate --dry-run wiring in cli/main.py, and the schema-upgrade offer in core/check.py",
         "issue": "#1948"
+      },
+      {
+        "from": 13068,
+        "to": 13622,
+        "reason": "issue #1954: remove-subject operation and the referential sweep grow the store, its backends, the data module and the surfaces they feed",
+        "issue": "#1954"
       }
     ]
   },
@@ -299,7 +311,7 @@
   },
   {
     "path": "depthdriver/core/store.py",
-    "bytes": 56198,
+    "bytes": 56832,
     "raises": [
       {
         "from": 46812,
@@ -342,12 +354,18 @@
         "to": 56198,
         "reason": "Store.blank stamps the game's fixed project id; validate's project wording follows (issue #1959)",
         "issue": "#1959"
+      },
+      {
+        "from": 56198,
+        "to": 56832,
+        "reason": "issue #1954: remove-subject operation and the referential sweep grow the store, its backends, the data module and the surfaces they feed",
+        "issue": "#1954"
       }
     ]
   },
   {
     "path": "depthdriver/data/__init__.py",
-    "bytes": 171777,
+    "bytes": 184596,
     "raises": [
       {
         "from": 161972,
@@ -384,18 +402,30 @@
         "to": 171777,
         "reason": "the fixed project id: Game.project_id, the init minting, the record stamp and the resolve caller (issue #1959)",
         "issue": "#1959"
+      },
+      {
+        "from": 171777,
+        "to": 184596,
+        "reason": "issue #1954: remove-subject operation and the referential sweep grow the store, its backends, the data module and the surfaces they feed",
+        "issue": "#1954"
       }
     ]
   },
   {
     "path": "depthdriver/data/cli.py",
-    "bytes": 103825,
+    "bytes": 105897,
     "raises": [
       {
         "from": 103812,
         "to": 103825,
         "reason": "the prompts block marked legacy on the surfaces that present it, and the set_fields refusal note",
         "issue": "#2062"
+      },
+      {
+        "from": 103825,
+        "to": 105897,
+        "reason": "issue #1954: remove-subject operation and the referential sweep grow the store, its backends, the data module and the surfaces they feed",
+        "issue": "#1954"
       }
     ]
   },
@@ -657,7 +687,7 @@
   },
   {
     "path": "depthdriver/mcp/server.py",
-    "bytes": 192894,
+    "bytes": 193848,
     "raises": [
       {
         "from": 177543,
@@ -706,6 +736,12 @@
         "to": 192894,
         "reason": "refs_drift's out argument goes through the MCP write gate: the named _h_refs_drift handler, and the gate named in the refs_drift, set and set_many descriptions (issue #1843)",
         "issue": "#1843"
+      },
+      {
+        "from": 192894,
+        "to": 193848,
+        "reason": "issue #1954: remove-subject operation and the referential sweep grow the store, its backends, the data module and the surfaces they feed",
+        "issue": "#1954"
       }
     ]
   },
@@ -978,13 +1014,19 @@
   },
   {
     "path": "depthdriver/studio/api.py",
-    "bytes": 24121,
+    "bytes": 24385,
     "raises": [
       {
         "from": 23790,
         "to": 24121,
         "reason": "the jobs registry takes one cross-process lock, caps retained events, and refuses a second GPU job while one is queued or running",
         "issue": "#1847"
+      },
+      {
+        "from": 24121,
+        "to": 24385,
+        "reason": "issue #1954: remove-subject operation and the referential sweep grow the store, its backends, the data module and the surfaces they feed",
+        "issue": "#1954"
       }
     ]
   },
@@ -1548,6 +1590,14 @@
   },
   {
     "path": "tools/verb_registration.py",
-    "bytes": 30432
+    "bytes": 30472,
+    "raises": [
+      {
+        "from": 30432,
+        "to": 30472,
+        "reason": "issue #1954: remove-subject operation and the referential sweep grow the store, its backends, the data module and the surfaces they feed",
+        "issue": "#1954"
+      }
+    ]
   }
 ]
