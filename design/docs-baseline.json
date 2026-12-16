@@ -1,15 +1,39 @@
 [
   {
     "path": "CONTRIBUTING.md",
-    "bytes": 33345
+    "bytes": 33399,
+    "raises": [
+      {
+        "from": 33345,
+        "to": 33399,
+        "reason": "the [ops] allow wording in CONTRIBUTING.md, docs/TOOLS.md and docs/CONFIG.md now states the pkg:op shape keyed by distribution name, as issue #1926 rules it",
+        "issue": "#1926"
+      }
+    ]
   },
   {
     "path": "README.md",
-    "bytes": 28376
+    "bytes": 28383,
+    "raises": [
+      {
+        "from": 28376,
+        "to": 28383,
+        "reason": "ROADMAP.md,README.md,design/code-map.md",
+        "issue": "#1956"
+      }
+    ]
   },
   {
     "path": "ROADMAP.md",
-    "bytes": 45915
+    "bytes": 46029,
+    "raises": [
+      {
+        "from": 45915,
+        "to": 46029,
+        "reason": "ROADMAP.md,README.md,design/code-map.md",
+        "issue": "#1956"
+      }
+    ]
   },
   {
     "path": "design/README.md",
@@ -41,7 +65,7 @@
   },
   {
     "path": "design/code-map.md",
-    "bytes": 13566,
+    "bytes": 13583,
     "raises": [
       {
         "from": 12272,
@@ -142,8 +166,14 @@
       {
         "from": 13474,
         "to": 13566,
-        "reason": "the code map rows for the remove-subject operation, the referential sweep and Store.remove",
-        "issue": "#1954"
+        "reason": "ROADMAP.md,README.md,design/code-map.md",
+        "issue": "#1956"
+      },
+      {
+        "from": 13566,
+        "to": 13583,
+        "reason": "the migration registry (issue #1948): the registry section in docs/STORAGE.md, the dd migrate row in docs/INDEX.md, and migrations.py in design/code-map.md",
+        "issue": "#1948"
       }
     ]
   },
@@ -165,19 +195,13 @@
   },
   {
     "path": "design/game-data.md",
-    "bytes": 75801,
+    "bytes": 74193,
     "raises": [
       {
         "from": 73842,
         "to": 74193,
         "reason": "the prompts block marked legacy in the record spec and the MCP inventory",
         "issue": "#2062"
-      },
-      {
-        "from": 74193,
-        "to": 75801,
-        "reason": "the remove-subject operation and the referential sweep denominated in section 3.5",
-        "issue": "#1954"
       }
     ]
   },
@@ -195,7 +219,7 @@
   },
   {
     "path": "design/mcp-server.md",
-    "bytes": 108380,
+    "bytes": 107651,
     "raises": [
       {
         "from": 99404,
@@ -244,12 +268,6 @@
         "to": 107651,
         "reason": "the read-only section names refs_drift among the writes for its out argument and the refs_drift row carries the gate; the regenerated index carries the gated out clause (issue #1843)",
         "issue": "#1843"
-      },
-      {
-        "from": 107651,
-        "to": 108380,
-        "reason": "the remove_subject row in the subjects table and its name in the read-only section's write list",
-        "issue": "#1954"
       }
     ]
   },
@@ -279,7 +297,15 @@
   },
   {
     "path": "docs/CONFIG.md",
-    "bytes": 16885
+    "bytes": 16969,
+    "raises": [
+      {
+        "from": 16885,
+        "to": 16969,
+        "reason": "the [ops] allow wording in CONTRIBUTING.md, docs/TOOLS.md and docs/CONFIG.md now states the pkg:op shape keyed by distribution name, as issue #1926 rules it",
+        "issue": "#1926"
+      }
+    ]
   },
   {
     "path": "docs/EXPORT.md",
@@ -299,7 +325,7 @@
   },
   {
     "path": "docs/INDEX.md",
-    "bytes": 46736,
+    "bytes": 46594,
     "raises": [
       {
         "from": 44717,
@@ -333,9 +359,9 @@
       },
       {
         "from": 46487,
-        "to": 46736,
-        "reason": "the what-it-does index regenerates with the remove_subject operation (the subjects tool reaches 80 operations)",
-        "issue": "#1954"
+        "to": 46594,
+        "reason": "the migration registry (issue #1948): the registry section in docs/STORAGE.md, the dd migrate row in docs/INDEX.md, and migrations.py in design/code-map.md",
+        "issue": "#1948"
       }
     ]
   },
@@ -366,8 +392,28 @@
     ]
   },
   {
+    "path": "docs/STORAGE.md",
+    "bytes": 9131,
+    "raises": [
+      {
+        "from": null,
+        "to": 9131,
+        "reason": "the migration registry (issue #1948): the registry section in docs/STORAGE.md, the dd migrate row in docs/INDEX.md, and migrations.py in design/code-map.md",
+        "issue": "#1948"
+      }
+    ]
+  },
+  {
     "path": "docs/TOOLS.md",
-    "bytes": 25883
+    "bytes": 26004,
+    "raises": [
+      {
+        "from": 25883,
+        "to": 26004,
+        "reason": "the [ops] allow wording in CONTRIBUTING.md, docs/TOOLS.md and docs/CONFIG.md now states the pkg:op shape keyed by distribution name, as issue #1926 rules it",
+        "issue": "#1926"
+      }
+    ]
   },
   {
     "path": "docs/VRAM.md",

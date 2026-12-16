@@ -200,12 +200,28 @@ export function Smoke() {
       };
     });
   };
-  const applyNotes = (row: SmokeRow, notes: SmokeNote[]) =>
+  // A note write's answer carries the case's notes as they now stand
+  // and the coverage layer's accounting for the row — its person
+  // verdict and flag (issue #2005) — recomputed by the server from
+  // the store the write landed in: the held row takes all of it, so
+  // the re-render shows exactly what a refetch would, in the same
+  // beat. An answer without the accounting (an older server) leaves
+  // the held fields standing until the next full read.
+  const applyNotes = (
+    row: SmokeRow,
+    answer: {
+      notes: SmokeNote[];
+      person_fail?: SmokeNote | null;
+      person_flag?: SmokeNote | null;
+    },
+  ) =>
     patchRow(caseId(row), (r) => ({
       ...r,
-      notes,
-      flagged: notes.filter((n) => n.flagged && !n.resolution).length,
-      vl_flagged: notes.filter(
+      notes: answer.notes,
+      ...(answer.person_fail !== undefined ? { person_fail: answer.person_fail } : {}),
+      ...(answer.person_flag !== undefined ? { person_flag: answer.person_flag } : {}),
+      flagged: answer.notes.filter((n) => n.flagged && !n.resolution).length,
+      vl_flagged: answer.notes.filter(
         (n) =>
           n.flagged &&
           !n.resolution &&
@@ -275,12 +291,17 @@ export function Smoke() {
   const saveNote: SmokeUi["saveNote"] = async (row, text, flagged, opts) => {
     try {
       const words = opts?.groupLabel && text ? `In the ${opts.groupLabel} group — ${text}` : text;
-      const res = await post<{ note: SmokeNote; notes: SmokeNote[] }>("/smoke/notes", {
+      const res = await post<{
+        note: SmokeNote;
+        notes: SmokeNote[];
+        person_fail: SmokeNote | null;
+        person_flag: SmokeNote | null;
+      }>("/smoke/notes", {
         case: caseId(row),
         text: words,
         flagged,
       });
-      applyNotes(row, res.notes);
+      applyNotes(row, res);
       return res;
     } catch (e) {
       fail(e);
@@ -289,22 +310,30 @@ export function Smoke() {
   };
   const editNote: SmokeUi["editNote"] = async (row, note, text) => {
     try {
-      const res = await post<{ notes: SmokeNote[] }>(`/smoke/notes/${note.id}/edit`, {
+      const res = await post<{
+        notes: SmokeNote[];
+        person_fail: SmokeNote | null;
+        person_flag: SmokeNote | null;
+      }>(`/smoke/notes/${note.id}/edit`, {
         case: caseId(row),
         text,
       });
-      applyNotes(row, res.notes);
+      applyNotes(row, res);
     } catch (e) {
       fail(e);
     }
   };
   const resolveNote: SmokeUi["resolveNote"] = async (row, note, resolution) => {
     try {
-      const res = await post<{ notes: SmokeNote[] }>(`/smoke/notes/${note.id}/resolve`, {
+      const res = await post<{
+        notes: SmokeNote[];
+        person_fail: SmokeNote | null;
+        person_flag: SmokeNote | null;
+      }>(`/smoke/notes/${note.id}/resolve`, {
         case: caseId(row),
         resolution,
       });
-      applyNotes(row, res.notes);
+      applyNotes(row, res);
       show("Note closed out.", "done");
     } catch (e) {
       fail(e);
@@ -312,10 +341,14 @@ export function Smoke() {
   };
   const deleteNote: SmokeUi["deleteNote"] = async (row, note) => {
     try {
-      const res = await post<{ notes: SmokeNote[] }>(`/smoke/notes/${note.id}/delete`, {
+      const res = await post<{
+        notes: SmokeNote[];
+        person_fail: SmokeNote | null;
+        person_flag: SmokeNote | null;
+      }>(`/smoke/notes/${note.id}/delete`, {
         case: caseId(row),
       });
-      applyNotes(row, res.notes);
+      applyNotes(row, res);
     } catch (e) {
       fail(e);
     }

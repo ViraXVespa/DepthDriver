@@ -51,7 +51,7 @@
   },
   {
     "path": "depthdriver/cli/main.py",
-    "bytes": 58307,
+    "bytes": 59394,
     "raises": [
       {
         "from": 51536,
@@ -82,6 +82,12 @@
         "to": 58307,
         "reason": "design/file-cap-baseline.json,design/docs-baseline.json",
         "issue": "#1950"
+      },
+      {
+        "from": 58307,
+        "to": 59394,
+        "reason": "the migration registry (issue #1948): the new core/migrations.py, the dd migrate --dry-run wiring in cli/main.py, and the schema-upgrade offer in core/check.py",
+        "issue": "#1948"
       }
     ]
   },
@@ -111,13 +117,19 @@
   },
   {
     "path": "depthdriver/config/host.py",
-    "bytes": 12431,
+    "bytes": 12536,
     "raises": [
       {
         "from": 12180,
         "to": 12431,
         "reason": "dd init trims the starter relations/streams to a --types subset so the scaffolded game passes dd check, and dd doctor detects the machine's GPU and judges fit against the card actually present (issues #1776, #1849)",
         "issue": "#1849"
+      },
+      {
+        "from": 12431,
+        "to": 12536,
+        "reason": "the [ops] allow comment now states the pkg:op shape keyed by the package's distribution name, as issue #1926 rules it",
+        "issue": "#1926"
       }
     ]
   },
@@ -141,7 +153,7 @@
   },
   {
     "path": "depthdriver/core/backends.py",
-    "bytes": 34573,
+    "bytes": 45892,
     "raises": [
       {
         "from": 25841,
@@ -163,9 +175,9 @@
       },
       {
         "from": 32364,
-        "to": 34573,
-        "reason": "delete on both store backends: the files backend takes the record file and its index row out, SQLite takes the row and records the removal in its change record",
-        "issue": "#1954"
+        "to": 45892,
+        "reason": "depthdriver/core/backends.py",
+        "issue": "#1956"
       }
     ]
   },
@@ -187,7 +199,7 @@
   },
   {
     "path": "depthdriver/core/check.py",
-    "bytes": 12871,
+    "bytes": 13068,
     "raises": [
       {
         "from": 11150,
@@ -209,9 +221,9 @@
       },
       {
         "from": 12317,
-        "to": 12871,
-        "reason": "run_check composes the referential sweep beside the subject-reference sweep",
-        "issue": "#1954"
+        "to": 13068,
+        "reason": "the migration registry (issue #1948): the new core/migrations.py, the dd migrate --dry-run wiring in cli/main.py, and the schema-upgrade offer in core/check.py",
+        "issue": "#1948"
       }
     ]
   },
@@ -228,6 +240,24 @@
         "to": 21908,
         "reason": "the jobs registry takes one cross-process lock, caps retained events, and refuses a second GPU job while one is queued or running",
         "issue": "#1847"
+      }
+    ]
+  },
+  {
+    "path": "depthdriver/core/migrations.py",
+    "bytes": 19077,
+    "raises": [
+      {
+        "from": null,
+        "to": 18559,
+        "reason": "the migration registry (issue #1948): the new core/migrations.py, the dd migrate --dry-run wiring in cli/main.py, and the schema-upgrade offer in core/check.py",
+        "issue": "#1948"
+      },
+      {
+        "from": 18559,
+        "to": 19077,
+        "reason": "the registry reads the marks document through the backend read, never Store.load_marks (which moves legacy marks in as a side effect of reading) \u2014 the enumeration comment and the regression test (issue #1948)",
+        "issue": "#1948"
       }
     ]
   },
@@ -249,7 +279,7 @@
   },
   {
     "path": "depthdriver/core/store.py",
-    "bytes": 56778,
+    "bytes": 56001,
     "raises": [
       {
         "from": 46812,
@@ -280,18 +310,12 @@
         "to": 56144,
         "reason": "the lookups answer from the index: the derived tag table and tag index on the SQLite backend, tags on the files index rows, and the index-row name comparison in find and resolve_subject (issue #1962)",
         "issue": "#1962"
-      },
-      {
-        "from": 56144,
-        "to": 56778,
-        "reason": "Store.remove: the record removal the data layer's remove_subject builds on",
-        "issue": "#1954"
       }
     ]
   },
   {
     "path": "depthdriver/data/__init__.py",
-    "bytes": 184446,
+    "bytes": 171627,
     "raises": [
       {
         "from": 161972,
@@ -322,30 +346,18 @@
         "to": 171627,
         "reason": "the lookups answer from the index: the derived tag table and tag index on the SQLite backend, tags on the files index rows, and the index-row name comparison in find and resolve_subject (issue #1962)",
         "issue": "#1962"
-      },
-      {
-        "from": 171627,
-        "to": 184446,
-        "reason": "remove_subject and the referential sweep (referential_problems and the named-path walk) land in the data module",
-        "issue": "#1954"
       }
     ]
   },
   {
     "path": "depthdriver/data/cli.py",
-    "bytes": 105897,
+    "bytes": 103825,
     "raises": [
       {
         "from": 103812,
         "to": 103825,
         "reason": "the prompts block marked legacy on the surfaces that present it, and the set_fields refusal note",
         "issue": "#2062"
-      },
-      {
-        "from": 103825,
-        "to": 105897,
-        "reason": "the remove-subject verb and its report printing, and graph's missing-subject rendering",
-        "issue": "#1954"
       }
     ]
   },
@@ -607,7 +619,7 @@
   },
   {
     "path": "depthdriver/mcp/server.py",
-    "bytes": 193848,
+    "bytes": 192894,
     "raises": [
       {
         "from": 177543,
@@ -656,12 +668,6 @@
         "to": 192894,
         "reason": "refs_drift's out argument goes through the MCP write gate: the named _h_refs_drift handler, and the gate named in the refs_drift, set and set_many descriptions (issue #1843)",
         "issue": "#1843"
-      },
-      {
-        "from": 192894,
-        "to": 193848,
-        "reason": "the remove_subject tool and its handler join the subjects family",
-        "issue": "#1954"
       }
     ]
   },
@@ -934,19 +940,13 @@
   },
   {
     "path": "depthdriver/studio/api.py",
-    "bytes": 24385,
+    "bytes": 24121,
     "raises": [
       {
         "from": 23790,
         "to": 24121,
         "reason": "the jobs registry takes one cross-process lock, caps retained events, and refuses a second GPU job while one is queued or running",
         "issue": "#1847"
-      },
-      {
-        "from": 24121,
-        "to": 24385,
-        "reason": "the POST /data/<type>/<id>/remove route delegating to remove_subject",
-        "issue": "#1954"
       }
     ]
   },
@@ -1020,7 +1020,7 @@
   },
   {
     "path": "depthdriver/studio/smoke.py",
-    "bytes": 46221,
+    "bytes": 47699,
     "raises": [
       {
         "from": 42632,
@@ -1033,6 +1033,12 @@
         "to": 46221,
         "reason": "the watcher code record lands (issue #2218): the lock folds its told stamp into every record it writes and the watch retries the record at every cycle boundary; the studio smoke payload names the code absence instead of serving no stamp",
         "issue": "#2218"
+      },
+      {
+        "from": 46221,
+        "to": 47699,
+        "reason": "the note-write accounting: _smoke_note_accounting computes the coverage layer's person verdict and flag for one case from the store a note write landed in, and the four note endpoints carry it in their answers",
+        "issue": "#2005"
       }
     ]
   },
@@ -1050,19 +1056,33 @@
   },
   {
     "path": "depthdriver/studio/stills.py",
-    "bytes": 19889,
+    "bytes": 24246,
     "raises": [
       {
         "from": 17201,
         "to": 19889,
         "reason": "the stills scan settles a file on the longest subject id its name carries and the listing and judging paths read the picture registry across subjects, so one subject's pictures are never another's candidate",
         "issue": "#1953"
+      },
+      {
+        "from": 19889,
+        "to": 24246,
+        "reason": "the one-scan scope's entry points (issue #1961): list_subjects and show each open the shared picture scan, so the subject list stops rescanning the scratch folders per subject",
+        "issue": "#1961"
       }
     ]
   },
   {
     "path": "depthdriver/studio/subjects.py",
-    "bytes": 12011
+    "bytes": 12677,
+    "raises": [
+      {
+        "from": 12011,
+        "to": 12677,
+        "reason": "the one-scan scope's entry points (issue #1961): list_subjects and show each open the shared picture scan, so the subject list stops rescanning the scratch folders per subject",
+        "issue": "#1961"
+      }
+    ]
   },
   {
     "path": "depthdriver/studio/tiles.py",
@@ -1452,14 +1472,6 @@
   },
   {
     "path": "tools/verb_registration.py",
-    "bytes": 30472,
-    "raises": [
-      {
-        "from": 30432,
-        "to": 30472,
-        "reason": "remove_subject joins FUNCTION_VERBS for the studio /data route",
-        "issue": "#1954"
-      }
-    ]
+    "bytes": 30432
   }
 ]

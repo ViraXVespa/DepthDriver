@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":12431,"issue":"#1926","path":"depthdriver/config/host.py","reason":"the [ops] allow comment in the host-file template now states the pkg:op shape keyed by the package's distribution name (issue #1926)","to":12536}]

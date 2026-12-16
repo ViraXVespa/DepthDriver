@@ -4,9 +4,10 @@ An op written by a person is Python code, and it runs inside DepthDriver with th
 sandboxed. That risk is accepted on the record (issue #974): a sandbox would be a later, opt-in step if it ever
 comes, and until then the mitigations below are the standing controls — both ways in are OFF by default and are
 enabled only from the machine's host file (never in a game repo), so a cloned repo cannot enable its own code;
-package ops load only for the ids the host file lists, and are not even imported otherwise; a module that fails
-to load, or whose OPS is not a list of Op, is reported and skipped, and an op id a built-in already uses is
-refused. Each control is pinned by the ThirdParty tests in tests/unit/test_ops.py:
+package ops load only for the ``pkg:op`` entries the host file lists, and a package it does not name is not
+even imported; a module that fails to load, or whose OPS is not a list of Op, is reported and skipped, and an
+op id a built-in already uses is refused. Each control is pinned by the ThirdParty tests in
+tests/unit/test_ops.py:
 
   game folder    ``<game>/depthdriver/ops/*.py`` is loaded only when the host file has
 
@@ -15,12 +16,13 @@ refused. Each control is pinned by the ThirdParty tests in tests/unit/test_ops.p
 
                  A leftover ``[ops] folder = true`` in the game's depthdriver.toml is ignored; ``dd check`` and
                  ``dd doctor`` say so.
-  packages       a package that registers an entry point in the group ``depthdriver.ops`` admits only the op
-                 ids listed in the host file (an entry point's name is not an op id; every op it provides
-                 that is not listed is skipped with a note):
+  packages       a package that registers an entry point in the group ``depthdriver.ops`` is imported only
+                 when the host file names its distribution, and admits only the op ids listed for that
+                 distribution (an entry point's name is not an op id; every op it provides that is not
+                 listed for its package is skipped with a note):
 
                      [ops]
-                     allow = ["my_op_id"]
+                     allow = ["my_package:my_op_id"]
 
 Each module (or entry point) provides ``OPS``: a list of ``depthdriver.ops.Op``. An op id may not be one a built-in
 already uses. A module that fails to load is reported and skipped; it never stops DepthDriver. An op sees only the
@@ -29,6 +31,7 @@ already uses. A module that fails to load is reported and skipped; it never stop
 from __future__ import annotations
 
 import importlib.util
+import re
 from importlib import metadata
 from . import core
 from .core import Op
@@ -96,15 +99,49 @@ def load_folder(game, notes: list[str]) -> dict[str, Op]:
     return found
 
 
+def _dist_key(name: str) -> str:
+    """A distribution name the way the packaging rules compare them (PEP 503): case and the
+    separator characters -, _ and . do not distinguish two names."""
+    return re.sub(r"[-_.]+", "-", name).lower()
+
+
+def _parse_allow(allow: list[str], notes: list[str]) -> dict[str, set[str]]:
+    """Split [ops] allow entries into {distribution: the op ids listed for it}.
+
+    An entry is "pkg:op" — the distribution name, a colon, the op id (issue #1926, the
+    Author's ruling of 2026-12-13). An entry without that shape names no package, so it
+    allows nothing; it is noted, because a host file still carrying the old bare op ids
+    would otherwise go quiet while every package op stops loading."""
+    wanted: dict[str, set[str]] = {}
+    for entry in allow:
+        pkg, sep, op_id = entry.partition(":")
+        if not sep or not pkg.strip() or not op_id.strip():
+            notes.append(
+                f"[ops] allow entry {entry!r} names no package; entries are \"pkg:op\" "
+                "(the package's distribution name, a colon, the op id), so it allows nothing"
+            )
+            continue
+        wanted.setdefault(_dist_key(pkg.strip()), set()).add(op_id.strip())
+    return wanted
+
+
 def load_packages(allow: list[str], notes: list[str]) -> dict[str, Op]:
     found: dict[str, Op] = {}
     if not allow:
+        return found
+    wanted = _parse_allow(allow, notes)
+    if not wanted:
         return found
     try:
         eps = metadata.entry_points(group=GROUP)
     except TypeError:  # pragma: no cover - older importlib.metadata
         eps = metadata.entry_points().get(GROUP, [])
     for ep in eps:
+        dist_name = getattr(getattr(ep, "dist", None), "name", None)
+        if not isinstance(dist_name, str) or _dist_key(dist_name) not in wanted:
+            continue  # the host file does not name this package: it is not imported at all
+        listed = wanted[_dist_key(dist_name)]
+        before, noted = len(found), len(notes)
         try:
             obj = ep.load()
         except Exception as e:
@@ -114,11 +151,16 @@ def load_packages(allow: list[str], notes: list[str]) -> dict[str, Op]:
         items = ops_list if isinstance(ops_list, (list, tuple)) else [ops_list]
         kept = []
         for item in items:
-            if isinstance(item, Op) and item.id not in allow:
+            if isinstance(item, Op) and item.id not in listed:
                 notes.append(f"package op {ep.name}: op {item.id!r} skipped, not in [ops] allow in the host file")
                 continue
             kept.append(item)
         _take(kept, f"package ({ep.value})", found, notes, f"package op {ep.name}")
+        if len(found) == before and len(notes) == noted:
+            notes.append(
+                f"package op {ep.name}: loaded because {dist_name} is named in [ops] allow, "
+                "but it contributed no allowed op"
+            )
     return found
 
 

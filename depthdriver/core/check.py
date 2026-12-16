@@ -16,6 +16,7 @@ from __future__ import annotations
 from depthdriver import NAME
 from depthdriver.config.schema import validate
 from depthdriver.core import catalog, chain
+from depthdriver.core.migrations import pending_upgrades
 from depthdriver.core.notproven import CHECK_NOT_PROVEN, not_proven
 from depthdriver.core.status import Status
 from depthdriver.core.store import Layout, Store
@@ -259,6 +260,17 @@ def run_check(game, how: str = "") -> dict:
                 note(n)
             for p in export_problems(store):
                 problem(p)
+        # Schema upgrades (#1948): check offers, never applies. A pending
+        # upgrade is a note naming the run that applies it; a document the
+        # registry refuses (newer than this build knows, or no upgrade
+        # path) is a problem in the refusal's own words.
+        pending, refusals, _mig_warnings = pending_upgrades(game, store)
+        for p in pending:
+            note(f"schema upgrade waiting: {p.doc.label} is at dd.{p.doc.kind}/{p.doc.version}; "
+                 f"dd migrate upgrades it to dd.{p.doc.kind}/{p.target} "
+                 f"(dd migrate --dry-run lists the steps) — dd check never applies upgrades")
+        for r in refusals:
+            problem(r)
     except ValueError as exc:
         problem(exc)
     status = Status(game, Store(game, Layout.real(game)))

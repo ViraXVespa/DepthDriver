@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":58307,"issue":"#1948","path":"depthdriver/cli/main.py","reason":"dd migrate gains --dry-run and runs the registry upgrades before the one-off movers (issue #1948)","to":59394}]

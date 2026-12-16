@@ -68,7 +68,7 @@ _COMMENTS = {
     ("telemetry", "enabled"): "share anonymous usage numbers (models run, VRAM, speed, pass/fail) — see docs/TELEMETRY.md",
     ("telemetry", "endpoint"): "where reports are posted; the default is DepthDriver's own collector",
     ("github", "repo"): "owner/name of the GitHub repo whose issues Smoke review items attach to; the studio reads an attached issue's state from it, so a case parked as a known issue comes back for a fresh look when its issue closes",
-    ("ops", "allow"): "op ids an installed package (entry point group depthdriver.ops) may add",
+    ("ops", "allow"): "\"pkg:op\" entries: the ops an installed package (entry point group depthdriver.ops) may add, keyed by the package's distribution name; a package no entry names is not imported",
     ("ops", "folder"): "load this game's <content>/ops/*.py",
 }
 
