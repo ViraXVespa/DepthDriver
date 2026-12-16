@@ -799,23 +799,39 @@ def cmd_status(args) -> int:
 
 
 def cmd_migrate(args) -> int:
-    """Move a pre-unification status.json's marks into the store, move old
+    """Upgrade the project's versioned documents through the migration
+    registry (#1948: computed whole before anything is written, backed
+    up first; --dry-run lists the upgrades and changes nothing), move a
+    pre-unification status.json's marks into the store, move old
     type/step/pixel action marks to the pixelate kind mark (S3), remove
     the mirrored link copies the old store wrote (the data layer stores a
     link once and computes the inverse when reading), and rewrite
-    map-shaped lists as key arrays (the #1417 pin's old shape, #1672)."""
+    map-shaped lists as key arrays (the #1417 pin's old shape, #1672).
+    The one-off moves are not version upgrades and are not previewed by
+    --dry-run."""
+    from depthdriver.core import migrations
     from depthdriver.core.compat import rewrite_dict_lists
     from depthdriver.core.status import migrate_pixel_marks
     from depthdriver.data import migrate_mirrored_links
 
     game, _ = _game(args)
     store = Store(game, Layout.real(game))
+    report = migrations.apply_upgrades(game, store, dry_run=args.dry_run)
+    for line in report.lines:
+        print(line)
+    if report.refused:
+        return 1
+    if args.dry_run:
+        print("The one-off moves (marks into the store, old marks to their new homes, "
+              "mirrored links, map-shaped lists) are not version upgrades and are not "
+              "previewed; run dd migrate without --dry-run to apply everything.")
+        return 0
     moved = store.migrate_marks()
     moved += migrate_pixel_marks(game, store)
     moved += migrate_mirrored_links(store)
     moved += rewrite_dict_lists(game)
-    if not moved:
-        print("Nothing to migrate: no marks to move into the store, no type/step/pixel marks, no mirrored links and no map-shaped lists left.")
+    if not moved and not report.applied:
+        print("Nothing to migrate: no schema upgrades waiting, no marks to move into the store, no type/step/pixel marks, no mirrored links and no map-shaped lists left.")
         return 0
     for line in moved:
         print(line)
@@ -1070,11 +1086,14 @@ def build_parser() -> argparse.ArgumentParser:
                         "no longer fits them — the read a schema pin owes the stores on "
                         "this machine (issue #1672)")
     s.set_defaults(fn=cmd_check)
-    for name, fn, text in (("doctor", cmd_doctor, "check this machine and the game; runs nothing"),
-                           ("migrate", cmd_migrate, "move pre-unification marks into the store, move old marks to their new homes, remove mirrored link copies and rewrite map-shaped lists as key arrays")):
-        s = sub.add_parser(name, help=text)
-        s.add_argument("--game")
-        s.set_defaults(fn=fn)
+    s = sub.add_parser("doctor", help="check this machine and the game; runs nothing")
+    s.add_argument("--game")
+    s.set_defaults(fn=cmd_doctor)
+    s = sub.add_parser("migrate", help="upgrade the project's versioned documents through the migration registry (list them first with --dry-run), move pre-unification marks into the store, move old marks to their new homes, remove mirrored link copies and rewrite map-shaped lists as key arrays")
+    s.add_argument("--game")
+    s.add_argument("--dry-run", action="store_true",
+                   help="list the schema upgrades the project needs and change nothing")
+    s.set_defaults(fn=cmd_migrate)
     s = sub.add_parser("profiles", help="list the hardware profiles and what each one runs")
     s.add_argument("--check", action="store_true", help="validate every profile file and exit")
     s.set_defaults(fn=cmd_profiles)
