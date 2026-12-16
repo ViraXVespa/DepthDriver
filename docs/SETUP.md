@@ -21,8 +21,14 @@ downloaded to a guessed location.
 
 ## The default flow
 
-1. **Poll.** Setup reads your card with `nvidia-smi` (the same read
-   `dd doctor` makes): model and total video memory.
+1. **Poll.** Setup reads your GPU — model and total memory — the same
+   read `dd doctor` makes. DepthDriver supports NVIDIA, AMD and Apple
+   GPUs: when ComfyUI is running, the card is read from ComfyUI, which
+   reports any vendor's device; when it is not, setup asks the vendor's
+   own tool (`nvidia-smi`, `rocm-smi`, or the macOS system report).
+   On Apple silicon the figure is the machine's unified memory, shared
+   between the CPU and the GPU. When no supported GPU answers, setup
+   says so and names the supported vendors.
 2. **Pick.** The verified (actually tested) hardware profile whose size is
    within 2 GB of your card is taken automatically, and written to the host
    file (`[gpu] profile`, with your card's size recorded beside it).
@@ -54,6 +60,17 @@ setup writes it on only when you answer yes.
 If your card is **smaller than every shipped profile** (beyond 2 GB of the
 smallest), setup does not force a pick: the route is a new hardware profile
 built around your card, in the Studio's hardware profile setup.
+
+## Measured on this hardware — or not
+
+Every profile records the hardware its picks were measured on (its
+`measured_on` line). The 16 GB baseline was measured on an NVIDIA GeForce
+RTX 3080 Laptop GPU; the community profiles have been measured nowhere
+yet. If setup picks a profile that was measured on another vendor's
+hardware — an AMD or Apple machine taking the NVIDIA-measured baseline
+because its size fits — it says so in the open: the picks rest on the
+catalog's measured peaks, which depend on the model far more than on the
+card, but no run has measured that profile on your hardware yet.
 
 ## License-gated models
 

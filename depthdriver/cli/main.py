@@ -446,24 +446,21 @@ def _doctor_machine(host) -> dict | None:
     blender = _blender(host["blender"].get("path") or "")
     _line(bool(blender), f"Blender: {blender or 'not found (needed from M5: rigging and animation)'}")
     _doctor_rig(host, bool(blender))
-    smi = shutil.which("nvidia-smi")
+    # The detected card is a fact the fit checks below compare against
+    # (issue #1849): doctor used to print memory.total and never read
+    # it, so the profile's word was the only one. The read is setup's
+    # shared poll (issue #1950): ComfyUI's /system_stats or the vendor
+    # tools — NVIDIA, AMD or Apple — and every card it sees is printed.
+    from depthdriver.setup import core as setup_core
+    gpu = setup_core.poll_gpu(runner=subprocess.run, comfy_url=host["comfy"]["url"])
     detected_gb = None
-    if smi:
-        try:
-            out = subprocess.run([smi, "--query-gpu=name,memory.total", "--format=csv,noheader"], capture_output=True, text=True, timeout=5).stdout.strip()
-            _line(True, f"GPU: {out}")
-            # The detected card is a fact the fit checks below compare
-            # against (issue #1849): doctor used to print memory.total
-            # and never read it, so the profile's word was the only one.
-            import re
-
-            m = re.search(r"([\d,]+)\s*MiB", out)
-            if m:
-                detected_gb = int(m.group(1).replace(",", "")) / 1024
-        except (OSError, subprocess.SubprocessError):
-            _line(False, "GPU: nvidia-smi did not answer")
+    if gpu is not None:
+        _line(True, f"GPU: {gpu['name']}, {gpu['vram_mib']} MiB")
+        for other in gpu.get("others") or []:
+            _line(True, f"GPU: {other['name']}, {other['vram_mib']} MiB")
+        detected_gb = gpu["vram_gb"]
     else:
-        _line(None, "GPU: nvidia-smi not found")
+        _line(None, "GPU: no supported GPU answered (NVIDIA, AMD or Apple)")
     port = int(host["studio"]["port"])
     with socket.socket() as s:
         free = s.connect_ex(("127.0.0.1", port)) != 0
@@ -563,6 +560,9 @@ def _doctor_profile(host: dict, detected_gb: float | None = None) -> dict | None
         _line(False, f"hardware profile {pid!r} is not in profiles/ (set [gpu] profile to one of: {have})")
         return None
     _line(True, f"hardware profile {pid}: {prof['label']}, {prof['ram_gb']} GB RAM ({'[gpu] profile' if host['_exists'] else 'default'})")
+    measured = prof.get("measured_on") or []
+    if measured:
+        _line(None, f"profile {pid} was measured on: {', '.join(measured)}")
     if prof["status"] != "reference":
         _line(None, f"profile {pid} is a community recommendation, untested: the official baseline is 16 GB. Your peaks are wanted (CONTRIBUTING.md).")
     card = (host.get("gpu") or {}).get("vram_gb")

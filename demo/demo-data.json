@@ -2271,6 +2271,7 @@
             "why": "Left out: Wan 2.2 5B measured 13,809 MiB."
           }
         ],
+        "measured_on": [],
         "offload": {
           "free_between_families": true,
           "lowvram": true,
@@ -2364,6 +2365,7 @@
             "why": "Left out: Wan 2.2 5B measured 13,809 MiB, over 12 GB."
           }
         ],
+        "measured_on": [],
         "offload": {
           "free_between_families": true,
           "lowvram": false,
@@ -2461,6 +2463,9 @@
         "id": "16gb",
         "label": "16 GB GPU (baseline)",
         "left_out": [],
+        "measured_on": [
+          "NVIDIA GeForce RTX 3080 Laptop GPU"
+        ],
         "offload": {
           "free_between_families": true,
           "lowvram": false,
@@ -2584,6 +2589,7 @@
         "id": "24gb",
         "label": "24 GB GPU (community)",
         "left_out": [],
+        "measured_on": [],
         "offload": {
           "free_between_families": true,
           "lowvram": false,

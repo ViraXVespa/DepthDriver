@@ -203,6 +203,20 @@ class MadeProfiles(unittest.TestCase):
             self.assertFalse((where / "5gb.toml").exists())
             self.assertEqual([p.name for p in where.glob("*.toml")], [])
 
+    def test_render_keeps_measured_on(self):
+        # Issue #1950: a profile's measurement record (the vendors and
+        # devices its picks were measured on) survives the render, so a
+        # made profile can carry it like the shipped 16 GB one does.
+        doc = {**self.DOC, "measured_on": ["NVIDIA GeForce RTX 3080 Laptop GPU"]}
+        text = profiles.render_profile(doc)
+        self.assertIn('measured_on = ["NVIDIA GeForce RTX 3080 Laptop GPU"]', text)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "6gb.toml"
+            path.write_text(text, encoding="utf-8")
+            landed = profiles._read(path)
+            self.assertEqual(profiles.problems(path), [])
+        self.assertEqual(landed["measured_on"], doc["measured_on"])
+
     def test_render_round_trips(self):
         text = profiles.render_profile(self.DOC, studio=True)
         self.assertIn(profiles.STUDIO_MARKER, text)
