@@ -111,6 +111,37 @@ class McpGuardCatchesDrift(unittest.TestCase):
         broken = text + "\n| `nope_tool` | — | — |\n"
         self.assertEqual(self.check_broken(broken), 1)
 
+    def test_a_paging_exemption_dropped_fails_the_check(self):
+        # The paging half of the guard (issue #1925): the contract's
+        # exemption list is the only licence for an unpaged list
+        # operation — drop a name from it and the check fails.
+        text = mcp_doc.DOC.read_text(encoding="utf-8")
+        broken = text.replace("`graph`, `suggest_tags`", "`suggest_tags`")
+        self.assertEqual(self.check_broken(broken), 1)
+
+    def test_an_unlisted_exemption_fails_the_check(self):
+        text = mcp_doc.DOC.read_text(encoding="utf-8")
+        broken = text.replace("`graph`, `suggest_tags`",
+                              "`graph`, `suggest_tags`, `flags`")
+        self.assertEqual(self.check_broken(broken), 1)
+
+
+class McpPagingClassification(unittest.TestCase):
+    def test_every_list_operation_is_paged_or_exempt(self):
+        # The recorded classification and the served schemas agree, and
+        # the doc's exemption list is exactly the recorded exemption set:
+        # paged ∪ exempt covers every list operation, with no overlap.
+        text = mcp_doc.DOC.read_text(encoding="utf-8")
+        self.assertEqual(mcp_doc.check_paging(text), [])
+        paged = mcp_doc.paged_ops()
+        exempt = set(mcp_doc.LIST_OPS) - paged
+        self.assertEqual(paged | exempt, set(mcp_doc.LIST_OPS))
+        self.assertFalse(paged & exempt)
+        for name in ("flags", "conditions", "refs_families", "refs_rules",
+                     "refs_associations", "refs_fills", "voice_rules",
+                     "catalog_types", "smoke_coverage", "bench_report", "status"):
+            self.assertIn(name, paged, name)
+
 
 class McpInventoryCarry(unittest.TestCase):
     def test_main_carries_the_table_and_does_not_retrigger(self):
