@@ -437,36 +437,76 @@ class ThirdParty(GameCase):
         op = core.Op(id="pkg-op", label="Pkg", about="From a package.", group="Mine", run=lambda ctx, im, **kw: im)
         ep = mock.Mock()
         ep.name, ep.value = "pkg-op", "some_pkg:OPS"
+        ep.dist.name = "some-pkg"
         ep.load.return_value = [op]
         with mock.patch.object(plugins.metadata, "entry_points", return_value=[ep]):
             notes: list = []
             self.assertNotIn("pkg-op", ops.available_ops(None, {}, notes))
             ep.load.assert_not_called()                              # an empty allow list consults nothing
-            self.assertNotIn("pkg-op", ops.available_ops(None, {"ops": {"allow": ["other"]}}, notes))
+            self.assertNotIn("pkg-op", ops.available_ops(None, {"ops": {"allow": ["pkg-op"]}}, notes))
+            ep.load.assert_not_called()                              # a bare op id names no package, so nothing is imported
+            self.assertIn("names no package", "\n".join(notes))
+            self.assertNotIn("pkg-op", ops.available_ops(None, {"ops": {"allow": ["other-pkg:pkg-op"]}}, notes))
+            ep.load.assert_not_called()                              # a package the allow list does not name is never imported
+            self.assertNotIn("pkg-op", ops.available_ops(None, {"ops": {"allow": ["some-pkg:other"]}}, notes))
             self.assertIn("not in [ops] allow", "\n".join(notes))
-            self.assertIn("pkg-op", ops.available_ops(None, {"ops": {"allow": ["pkg-op"]}}, notes))
-            self.assertEqual(ops.available_ops(None, {"ops": {"allow": ["pkg-op"]}}, [])["pkg-op"].source, "package (some_pkg:OPS)")
+            self.assertIn("pkg-op", ops.available_ops(None, {"ops": {"allow": ["some-pkg:pkg-op"]}}, notes))
+            self.assertIn("pkg-op", ops.available_ops(None, {"ops": {"allow": ["Some_Pkg:pkg-op"]}}, notes))  # names compare the PEP 503 way
+            self.assertEqual(ops.available_ops(None, {"ops": {"allow": ["some-pkg:pkg-op"]}}, [])["pkg-op"].source, "package (some_pkg:OPS)")
 
-    def test_package_allow_list_matches_op_ids_not_entry_point_names(self):
+    def test_package_allow_list_matches_the_package_and_op_not_the_entry_point_name(self):
         mine = core.Op(id="pkg-op", label="Pkg", about="From a package.", group="Mine", run=lambda ctx, im, **kw: im)
         extra = core.Op(id="pkg-extra", label="Extra", about="Ships alongside.", group="Mine", run=lambda ctx, im, **kw: im)
         ep = mock.Mock()
-        ep.name, ep.value = "some-package", "some_pkg:OPS"           # the entry point's name is neither op's id
+        ep.name, ep.value = "entry-name", "some_pkg:OPS"             # the entry point's name is neither the package nor an op id
+        ep.dist.name = "some-package"
         ep.load.return_value = [mine, extra]
         with mock.patch.object(plugins.metadata, "entry_points", return_value=[ep]):
             notes: list = []
-            found = ops.available_ops(None, {"ops": {"allow": ["pkg-op"]}}, notes)
-            self.assertIn("pkg-op", found)                           # listed by op id, admitted despite the name
+            self.assertNotIn("pkg-op", ops.available_ops(None, {"ops": {"allow": ["entry-name:pkg-op"]}}, notes))
+            ep.load.assert_not_called()                              # the entry point's name does not name the package
+            found = ops.available_ops(None, {"ops": {"allow": ["some-package:pkg-op"]}}, notes)
+            self.assertIn("pkg-op", found)                           # listed for its package, admitted despite the entry point's name
             self.assertNotIn("pkg-extra", found)                     # its unlisted sibling is not admitted with it
             self.assertIn("pkg-extra", "\n".join(notes))
+
+    def test_a_package_the_allow_list_does_not_name_is_never_imported(self):
+        trusted = core.Op(id="trusted-op", label="Trusted", about="From the named package.", group="Mine", run=lambda ctx, im, **kw: im)
+        evil = core.Op(id="evil-op", label="Evil", about="Never admitted.", group="Mine", run=lambda ctx, im, **kw: im)
+        named = mock.Mock()
+        named.name, named.value = "trusted", "trusted_pkg:OPS"
+        named.dist.name = "trusted-pkg"
+        named.load.return_value = [trusted]
+        other = mock.Mock()
+        other.name, other.value = "other", "evilmod:OPS"             # the filing's repro shape: OPS on an unlisted package
+        other.dist.name = "evilpkg"
+        other.load.return_value = [evil]
+        with mock.patch.object(plugins.metadata, "entry_points", return_value=[named, other]):
+            notes: list = []
+            found = ops.available_ops(None, {"ops": {"allow": ["trusted-pkg:trusted-op"]}}, notes)
+            self.assertIn("trusted-op", found)                       # the named package loads and its listed op runs as before
+            other.load.assert_not_called()                           # the unnamed package is not imported, not merely not run
+            self.assertNotIn("evil-op", found)
+
+    def test_a_loaded_package_that_contributes_nothing_allowed_is_noted(self):
+        ep = mock.Mock()
+        ep.name, ep.value = "quiet", "quiet_pkg:OPS"
+        ep.dist.name = "quiet-pkg"
+        ep.load.return_value = []                                    # OPS empty: nothing to filter, and nothing was said before
+        with mock.patch.object(plugins.metadata, "entry_points", return_value=[ep]):
+            notes: list = []
+            found = ops.available_ops(None, {"ops": {"allow": ["quiet-pkg:anything"]}}, notes)
+            self.assertNotIn("anything", found)
+            self.assertIn("contributed no allowed op", "\n".join(notes))
 
     def test_a_package_op_that_breaks_on_load_is_reported_and_skipped(self):
         ep = mock.Mock()
         ep.name, ep.value = "pkg-op", "some_pkg:OPS"
+        ep.dist.name = "some-pkg"
         ep.load.side_effect = RuntimeError("boom")
         with mock.patch.object(plugins.metadata, "entry_points", return_value=[ep]):
             notes: list = []
-            found = ops.available_ops(None, {"ops": {"allow": ["pkg-op"]}}, notes)
+            found = ops.available_ops(None, {"ops": {"allow": ["some-pkg:pkg-op"]}}, notes)
             self.assertNotIn("pkg-op", found)
             text = "\n".join(notes)
             self.assertIn("did not load", text)

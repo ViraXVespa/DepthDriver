@@ -1,0 +1,1 @@
+[{"baseline":"design/docs-baseline.json","from":33345,"issue":"#1926","path":"CONTRIBUTING.md","reason":"the third-party ops paragraph now states the pkg:op allow shape and that a package no entry names is not imported (issue #1926)","to":33399}]

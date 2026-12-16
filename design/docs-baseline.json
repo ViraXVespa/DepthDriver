@@ -1,7 +1,15 @@
 [
   {
     "path": "CONTRIBUTING.md",
-    "bytes": 33345
+    "bytes": 33399,
+    "raises": [
+      {
+        "from": 33345,
+        "to": 33399,
+        "reason": "the [ops] allow wording in CONTRIBUTING.md, docs/TOOLS.md and docs/CONFIG.md now states the pkg:op shape keyed by distribution name, as issue #1926 rules it",
+        "issue": "#1926"
+      }
+    ]
   },
   {
     "path": "README.md",
@@ -283,7 +291,15 @@
   },
   {
     "path": "docs/CONFIG.md",
-    "bytes": 16885
+    "bytes": 16969,
+    "raises": [
+      {
+        "from": 16885,
+        "to": 16969,
+        "reason": "the [ops] allow wording in CONTRIBUTING.md, docs/TOOLS.md and docs/CONFIG.md now states the pkg:op shape keyed by distribution name, as issue #1926 rules it",
+        "issue": "#1926"
+      }
+    ]
   },
   {
     "path": "docs/EXPORT.md",
@@ -365,7 +381,15 @@
   },
   {
     "path": "docs/TOOLS.md",
-    "bytes": 25883
+    "bytes": 26004,
+    "raises": [
+      {
+        "from": 25883,
+        "to": 26004,
+        "reason": "the [ops] allow wording in CONTRIBUTING.md, docs/TOOLS.md and docs/CONFIG.md now states the pkg:op shape keyed by distribution name, as issue #1926 rules it",
+        "issue": "#1926"
+      }
+    ]
   },
   {
     "path": "docs/VRAM.md",
