@@ -7039,9 +7039,17 @@ class TerritoryCaseTests(unittest.TestCase):
     # -- the records home (issue #1239) --
 
     def _records_dir_copy(self, tmp):
+        """The standing chain alone: the base every synthetic scenario
+        here forks from is the landed record set, as a branch off main
+        finds it. A record still in flight on this branch (next-*.json,
+        issue #2212) is not part of that base — each in-flight scenario
+        adds its own — and one standing in the real directory must not
+        interpose its move between the base and the scenario's own."""
         dst = Path(tmp) / "smoke_fingerprints"
         dst.mkdir()
         for path in sorted(FINGERPRINT_RECORDS_DIR.glob("*.json")):
+            if path.name.startswith("next-"):
+                continue
             (dst / path.name).write_text(path.read_text())
         return dst
 
@@ -7049,6 +7057,17 @@ class TerritoryCaseTests(unittest.TestCase):
         return {"seq": seq, "pin": pin, "issues": ["#9001"],
                 "note": "a synthetic move for the records tests",
                 "supersedes": {case: old}, "values": {case: new}}
+
+    def _standing_fold(self):
+        """The baseline the standing chain alone folds to — the base
+        a synthetic move extends in the scenarios below. The class
+        baseline folds in any record still in flight on this branch
+        (issue #2212); a move recorded against those values could
+        never fold inside the standing chain it is added to."""
+        records = [r for r in _load_fingerprint_records(FINGERPRINT_RECORDS_DIR)
+                   if r["seq"] is not None]
+        baseline, _pins = _fold_fingerprint_records(records)
+        return baseline
 
     def test_the_records_fold_to_the_pins(self):
         """The derived attributes are the record set's fold: the
@@ -7078,9 +7097,10 @@ class TerritoryCaseTests(unittest.TestCase):
         renumbered the other's, nor its own); and the two moves
         commute, folding to the same baseline and pins in either
         order."""
-        base = self.BASELINE_ACTION_FINGERPRINTS
+        base = self._standing_fold()
         nxt = max(r["seq"] for r in
-                  _load_fingerprint_records(FINGERPRINT_RECORDS_DIR)) + 1
+                  _load_fingerprint_records(FINGERPRINT_RECORDS_DIR)
+                  if r["seq"] is not None) + 1
         move_a = self._synthetic_record(
             nxt, "PRE_9001_ACTION_FINGERPRINTS", "action:tile",
             base["action:tile"], "aaaa0000aaaa0000")
@@ -7149,7 +7169,7 @@ class TerritoryCaseTests(unittest.TestCase):
         chain — where the landing's number will put it — and its
         pin view is its superseded values, exactly as a standing
         record's is."""
-        base = self.BASELINE_ACTION_FINGERPRINTS
+        base = self._standing_fold()
         move = self._synthetic_record(
             None, "PRE_9005_ACTION_FINGERPRINTS", "action:tile",
             base["action:tile"], "eeee0000eeee0000")
@@ -7172,9 +7192,10 @@ class TerritoryCaseTests(unittest.TestCase):
         folds to the same baseline and pins with the chain whole —
         neither landing renumbers anything by hand, and no number
         is ever carried in flight to interpose."""
-        base = self.BASELINE_ACTION_FINGERPRINTS
+        base = self._standing_fold()
         nxt = max(r["seq"] for r in
-                  _load_fingerprint_records(FINGERPRINT_RECORDS_DIR)) + 1
+                  _load_fingerprint_records(FINGERPRINT_RECORDS_DIR)
+                  if r["seq"] is not None) + 1
 
         def landed(tmp, order):
             records_dir = self._records_dir_copy(tmp)
