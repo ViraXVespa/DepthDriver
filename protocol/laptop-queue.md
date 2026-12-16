@@ -132,10 +132,23 @@ not a check.
   and `--priority`). The entry lands in `queue\feeder\staged.json`
   on the laptop; a `--script` payload is uploaded at stage time to
   `queue\feeder\scripts\`. The priority number is the triage plan's
-  staging order, set by the staging desk — the feeder executes that
-  order and never re-decides it. `laptop-queue.py staged` reads the
-  registry and the feeder's state back; `unstage <entry-id>` marks
-  an undispatched entry withdrawn.
+  staging order, derived from the issue's priority label (next
+  bullet) — the feeder executes that order and never re-decides
+  it. `laptop-queue.py staged` reads the registry and the feeder's
+  state back; `unstage <entry-id>` marks an undispatched entry
+  withdrawn.
+- **The feeder number derives from the issue's `priority:*`
+  label.** Two priority scales exist — this numeric one and the
+  issues' `priority:critical/high/medium/low` labels — and the
+  number is a translation of the label, declared once, here:
+  `priority:critical` stages at feeder 4, `priority:high` at 3,
+  `priority:medium` at 2, `priority:low` at 1. An issue carrying
+  no priority label stages at 2 until triage denominates it.
+  Within a band, the feeder's standing order governs — priority
+  first, then age. The staging desk reads the label and writes
+  the number the mapping gives; the number is never set by hand.
+  The mapping governs new stagings: entries already standing in
+  the registry keep the numbers they were staged with.
 - **The feeder dispatches causally.** `tools/gpu_feeder.py` (in the
   repo; stdlib-only) runs on the laptop as the `Muse\GpuFeeder`
   scheduled task — a sibling cadence task in the substrate family
@@ -326,3 +339,9 @@ hidden consoles and were verified windowless by the same sampling.
   plan-ordered next entry whenever the queue stands idle —
   productive work reaches the card causally, not by hand-staging,
   and background verification fills only the gaps that remain.
+- 2026-12-16 (#2240): a staged job's feeder priority derives
+  from its issue's `priority:*` label (critical 4, high 3,
+  medium 2, low 1; an unlabelled issue stages at 2). The two
+  priority scales are one system with the mapping declared in
+  the feeder section above; staging no longer sets the number
+  by hand.

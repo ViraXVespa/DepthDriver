@@ -33,10 +33,10 @@
  },
  {
   "baseline": "design/docs-baseline.json",
-  "from": null,
+  "from": 9131,
   "issue": "#1947",
   "path": "docs/STORAGE.md",
-  "reason": "STORAGE.md gains the two-writers-at-once section (issue #1947): different-field edits merge, only a same-field clash is refused with a reload message, and the revision number is how the store tells",
-  "to": 8032
+  "reason": "STORAGE.md as merged: its two-writers-at-once section (issue #1947) \u2014 different-field edits merge, only a same-field clash is refused with a reload message, and the revision number is how the store tells \u2014 standing with the migration registry's section (issue #1948, landed on main while this change was in flight); the move recorded here is this change's half of the merged file",
+  "to": 9855
  }
 ]

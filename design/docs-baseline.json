@@ -65,7 +65,7 @@
   },
   {
     "path": "design/code-map.md",
-    "bytes": 13566,
+    "bytes": 13583,
     "raises": [
       {
         "from": 12272,
@@ -168,6 +168,12 @@
         "to": 13566,
         "reason": "ROADMAP.md,README.md,design/code-map.md",
         "issue": "#1956"
+      },
+      {
+        "from": 13566,
+        "to": 13583,
+        "reason": "the migration registry (issue #1948): the registry section in docs/STORAGE.md, the dd migrate row in docs/INDEX.md, and migrations.py in design/code-map.md",
+        "issue": "#1948"
       }
     ]
   },
@@ -200,7 +206,7 @@
       {
         "from": 74193,
         "to": 75928,
-        "reason": "the cross-process concurrency contract (issue #1947) is stated in game-data.md and STORAGE.md: revisions, the three-way merge, the same-field refusal, and where each backend enforces the check",
+        "reason": "STORAGE.md as merged: the two-writers-at-once section (issue #1947) standing with the migration registry's section (issue #1948)",
         "issue": "#1947"
       }
     ]
@@ -325,7 +331,7 @@
   },
   {
     "path": "docs/INDEX.md",
-    "bytes": 46487,
+    "bytes": 46594,
     "raises": [
       {
         "from": 44717,
@@ -356,6 +362,12 @@
         "to": 46487,
         "reason": "the read-only section names refs_drift among the writes for its out argument and the refs_drift row carries the gate; the regenerated index carries the gated out clause (issue #1843)",
         "issue": "#1843"
+      },
+      {
+        "from": 46487,
+        "to": 46594,
+        "reason": "the migration registry (issue #1948): the registry section in docs/STORAGE.md, the dd migrate row in docs/INDEX.md, and migrations.py in design/code-map.md",
+        "issue": "#1948"
       }
     ]
   },
@@ -387,12 +399,18 @@
   },
   {
     "path": "docs/STORAGE.md",
-    "bytes": 8032,
+    "bytes": 9855,
     "raises": [
       {
         "from": null,
-        "to": 8032,
-        "reason": "the cross-process concurrency contract (issue #1947) is stated in game-data.md and STORAGE.md: revisions, the three-way merge, the same-field refusal, and where each backend enforces the check",
+        "to": 9131,
+        "reason": "the migration registry (issue #1948): the registry section in docs/STORAGE.md, the dd migrate row in docs/INDEX.md, and migrations.py in design/code-map.md",
+        "issue": "#1948"
+      },
+      {
+        "from": 9131,
+        "to": 9855,
+        "reason": "STORAGE.md as merged: the two-writers-at-once section (issue #1947) standing with the migration registry's section (issue #1948)",
         "issue": "#1947"
       }
     ]
