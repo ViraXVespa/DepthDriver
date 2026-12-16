@@ -344,6 +344,30 @@ class DataLayer(GameCase):
         with self.assertRaisesRegex(ValueError, "any allowed shape"):
             load_relations(load_game(self.root))
 
+    def test_relations_inverse_colliding_with_another_id_is_refused(self):
+        path = Path(self.root) / "depthdriver" / "relations.yaml"
+        path.write_text("schema: dd.relations/1\nrelations:\n"
+                        "- {id: drops, from: [slime], to: [coin], inverse: dropped_by}\n"
+                        "- {id: wears, from: [hero], to: [coin], inverse: drops}\n")
+        with self.assertRaisesRegex(ValueError, "relation 'wears' has inverse 'drops', which is relation 'drops' itself"):
+            load_relations(load_game(self.root))
+
+    def test_relations_inverse_shared_by_two_relations_is_refused(self):
+        path = Path(self.root) / "depthdriver" / "relations.yaml"
+        path.write_text("schema: dd.relations/1\nrelations:\n"
+                        "- {id: wears, from: [hero], to: [coin], inverse: worn_by}\n"
+                        "- {id: bears, from: [hero], to: [coin], inverse: worn_by}\n")
+        with self.assertRaisesRegex(ValueError, "relations 'wears' and 'bears' share the inverse 'worn_by'"):
+            load_relations(load_game(self.root))
+
+    def test_relations_symmetric_inverse_stays_allowed(self):
+        path = Path(self.root) / "depthdriver" / "relations.yaml"
+        path.write_text("schema: dd.relations/1\nrelations:\n"
+                        "- {id: drops, from: [slime], to: [coin], inverse: dropped_by}\n"
+                        "- {id: related, from: [lore], to: [lore], inverse: related}\n")
+        doc = load_relations(load_game(self.root))
+        self.assertEqual([r["id"] for r in doc["relations"]], ["drops", "related"])
+
     def test_old_record_without_facets_loads(self):
         doc = self.store.load("hero")
         del doc["facets"]

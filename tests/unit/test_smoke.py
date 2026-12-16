@@ -4930,6 +4930,7 @@ class TerritoryCaseTests(unittest.TestCase):
     PRE_2153_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2153_ACTION_FINGERPRINTS"]
     PRE_2153_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_2153_WORKFLOW_FINGERPRINTS"]
     PRE_2153_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2153_TERRITORY_ACTION_FINGERPRINTS"]
+    PRE_1921_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1921_ACTION_FINGERPRINTS"]
 
     # The fingerprint action:variant carried until the card judge
     # learned to read each region's colour as a number beside the
@@ -6157,6 +6158,19 @@ class TerritoryCaseTests(unittest.TestCase):
         code moved. The cases stand outside the tracked baseline, so
         the move's record is the only home their old values have."""
         old = self.PRE_1072_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_entries_recorded_before_the_1921_inverse_name_check_read_stale(self):
+        """Entries for the twenty-four action cases from before
+        load_relations learned to refuse a colliding inverse name
+        (issue #1921) read stale: the data module is part of every
+        action case's fingerprint, and that code moved."""
+        old = self.PRE_1921_ACTION_FINGERPRINTS
         doc = {"schema": ledger_mod.SCHEMA, "cases": {
             case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
         self.assertEqual(ledger_mod.validate_doc(doc), [])
