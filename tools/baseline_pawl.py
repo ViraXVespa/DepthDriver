@@ -20,10 +20,16 @@ each size baseline at the merge base and in the change, and:
 
 The ledger (design/baseline-growth.json) is not hand-carried
 (issue #2179, GameRight #739's shape): it renders at landing
-from the union of landed denominations (tools/baseline_growth.py),
-so the pawl verifies the tree's ledger is a render of
-denominations — the landed ones, or the change's own once
-rendered — instead of adjudicating a hand-carried copy.
+from the union of landed denominations (tools/baseline_growth.py).
+And a change does not carry it at all (issue #2211): the pawl
+fails any change in which the ledger differs from the ledger
+at the base — a record carried in it, or a render of the
+change's own denominations, alike — instead of adjudicating a
+branch's copy. The render lives on main only, carried there
+by the landing workflow; the pawl's judgements of a change run
+on its denominations alone. (The base ledger is still read: a
+record the change carries into denominations that already
+stands in it is history, not a new record.)
 
 The change read has a blind side (issue #2187): it judges a
 change against its base, so a record hand-carried into the
@@ -220,17 +226,23 @@ def check(base: dict[str, dict[str, int] | None],
                 f"in {DENOM_DIR}/ — record the move (path, from, to, "
                 "reason, issue) as a denomination in the same change, or "
                 "bring the file down instead")
-    # The ledger renders at landing: in the change it must be a
-    # render of denominations — the base's (not yet re-rendered)
-    # or the change's own (rendered). Anything else is a
-    # hand-carried copy, and no hand adjudicates it any more.
-    if head_ledger != base_records and head_ledger != head_records:
+    # The ledger is not carried by a change (issue #2211): it
+    # renders on main, from the landed denominations, by the
+    # landing carry — so in a change it must stand exactly as
+    # it stood at the base. A ledger that differs is named,
+    # never adjudicated: the change's records stand as
+    # denominations, and the judgements above ran on those
+    # alone.
+    if head_ledger != base_ledger:
         problems.append(
-            f"{LEDGER}: the ledger in this change is not the render of "
-            f"the denominations in {DENOM_DIR}/ (neither the landed "
-            "ones nor this change's) — it renders at landing from the "
-            "union of landed denominations, mechanically; do not edit "
-            "it by hand, and do not carry records in it")
+            f"{LEDGER}: the ledger in this change differs from the "
+            "ledger at the base — a change does not carry the "
+            "ledger: it renders on main from the landed "
+            "denominations, so neither a record carried in it nor "
+            "a render of the change's own denominations is "
+            f"adjudicated here. Carry the records as denominations "
+            f"in {DENOM_DIR}/ and leave the ledger as it stood "
+            "at the base")
     return problems
 
 
@@ -272,9 +284,8 @@ def check_landed(head_denoms: list[list[dict]], head_ledger: list[dict],
                 f"{LEDGER}: the record ({_describe(by_canon[canon])}) "
                 f"stands in {DENOM_DIR}/ but not in the ledger — the "
                 "ledger renders at landing from the union of landed "
-                "denominations; let the landing carry render it, or "
-                "re-render by hand (python tools/baseline_growth.py "
-                "--write) and land the render with the denomination")
+                "denominations; let the landing carry render it "
+                "(a change does not carry the render, issue #2211)")
     if ledger_count == rendered_count and head_ledger != rendered:
         problems.append(
             f"{LEDGER}: the ledger holds the denominations' records "

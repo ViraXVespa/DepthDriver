@@ -8,9 +8,10 @@ at the base edited or removed, failed. Since #2179 the record
 is a denomination in design/baseline-growth.d/ — the ledger
 renders at landing from the union of denominations — so these
 tests plant the PR shapes in those terms: a move covered by a
-denomination the change adds, the ledger standing as the
-render of the landed denominations (or of the change's own),
-and a hand-carried ledger refused.
+denomination the change adds, the ledger standing untouched
+as it stood at the base, and any change to the ledger — a
+hand-carried record or the branch's own render — refused
+(issue #2211).
 
 Since #2187 the pawl also reads a tree as it stands, no base
 (the landed read): the ledger against the render of its own
@@ -170,25 +171,42 @@ class TheLedger(unittest.TestCase):
     def test_a_hand_carried_ledger_record_fails(self):
         # The pre-#2179 shape: the record appended to the ledger
         # itself, no denomination. The move is uncovered and the
-        # ledger is no render of denominations — two failures.
+        # ledger differs from the base's — two failures.
         base, head = maps(fc_base={"tools/x.py": 100},
                           fc_head={"tools/x.py": 200})
         found = verdict(base, head, ledger=[record()])
         self.assertTrue(any("rose 100 -> 200" in p for p in found))
-        self.assertTrue(any("not the render" in p for p in found))
+        self.assertTrue(any("differs from the ledger at the base"
+                            in p for p in found))
 
-    def test_the_ledger_rendered_over_the_changes_denominations_passes(self):
+    def test_a_branch_rendered_ledger_fails(self):
+        # The #2179–#2211 shape, retired: the branch re-rendered
+        # the ledger over its own denominations. The render is a
+        # true render and the move is covered — and the change
+        # still fails, because a branch does not carry the
+        # ledger at all (issue #2211).
         base, head = maps(fc_base={"tools/x.py": 100},
                           fc_head={"tools/x.py": 200})
-        self.assertEqual(verdict(base, head, head_denoms=[[record()]],
-                                 ledger=[record()]), [])
+        found = verdict(base, head, head_denoms=[[record()]],
+                        ledger=[record()])
+        self.assertEqual(len(found), 1)
+        self.assertIn("differs from the ledger at the base", found[0])
+        self.assertIn("does not carry the ledger", found[0])
 
-    def test_a_ledger_that_matches_no_render_fails(self):
+    def test_any_ledger_change_fails_even_a_well_formed_one(self):
         base, head = maps(fc_base={"tools/x.py": 100},
                           fc_head={"tools/x.py": 100})
         found = verdict(base, head, ledger=[record()])
         self.assertEqual(len(found), 1)
-        self.assertIn("not the render", found[0])
+        self.assertIn("differs from the ledger at the base", found[0])
+
+    def test_a_deleted_ledger_fails(self):
+        base, head = maps(fc_base={"tools/x.py": 100},
+                          fc_head={"tools/x.py": 100})
+        found = verdict(base, head, base_denoms=[],
+                        base_ledger=[record()], ledger=[])
+        self.assertEqual(len(found), 1)
+        self.assertIn("differs from the ledger at the base", found[0])
 
 
 class TheMigration(unittest.TestCase):
@@ -196,7 +214,7 @@ class TheMigration(unittest.TestCase):
         # The #2179 migration's shape: the base has a ledger and
         # no denominations; the change carries the ledger's
         # records into a denomination file, verbatim, and the
-        # ledger stands as their render.
+        # ledger stands untouched, exactly as at the base.
         base, head = maps(fc_base={"tools/x.py": 100},
                           fc_head={"tools/x.py": 100})
         stood = record()
@@ -283,9 +301,14 @@ class TheLandedRead(unittest.TestCase):
 class TheLandedReadOnTheStandingTree(unittest.TestCase):
     """The standing tree itself, read whole: the migration's
     records (design/baseline-growth.d/0000-ledger.json) and
-    every denomination since stand in the committed ledger,
+    every landed denomination stand in the committed ledger,
     and the ledger is their render — the state the landed
-    read must pass, or it would fail every landing."""
+    read must pass, or it would fail every landing. A branch
+    carrying denominations not yet landed (issue #2211) is
+    the one permitted difference: its records stand
+    unrendered until the carry renders them, so the bare
+    read may name only those, and the read with unrendered
+    permitted passes whole."""
 
     def _ledger(self):
         ledger, problem = bp.parse_records(
@@ -296,7 +319,11 @@ class TheLandedReadOnTheStandingTree(unittest.TestCase):
     def test_the_standing_tree_passes_whole(self):
         groups, problems = bp._head_denoms()
         self.assertEqual(problems, [])
-        self.assertEqual(bp.check_landed(groups, self._ledger()), [])
+        ledger = self._ledger()
+        self.assertEqual(
+            bp.check_landed(groups, ledger, allow_unrendered=True), [])
+        for problem in bp.check_landed(groups, ledger):
+            self.assertIn("but not in the ledger", problem)
 
     def test_the_migrations_records_stand_in_the_ledger(self):
         migration, problem = bp.parse_records(
