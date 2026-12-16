@@ -236,13 +236,17 @@ class TestPackGameIntegration(TempDirCase):
         self.assertEqual(snap["params"]["palette"], str(pack_dir / "pal.txt"))
 
     def test_chain_steps_resolve_params_and_dedup(self):
+        # With a palette set, the snap step is in the chain (issue #1933 covers the skip).
         set_style_pack(self.root, "pixel-art@1")
+        toml = (self.root / "depthdriver.toml").read_text(encoding="utf-8")
+        (self.root / "depthdriver.toml").write_text(
+            toml.replace('[style]\n', '[style]\npalette = "gamepal"\n', 1), encoding="utf-8")
         game = load_game(self.root)
         steps = packs.chain_steps(game.pack, game, "hero")
         self.assertEqual([(s["stage"], s["step"]) for s in steps],
                          [("finish", "pixelate"), ("finish", "palette-snap")])
         self.assertEqual(steps[0]["params"]["to"], 64)  # the game's canvas, not the pack's 128
-        self.assertEqual(steps[1]["params"]["palette"], "")
+        self.assertEqual(steps[1]["params"]["palette"], "gamepal")
         # coin and hero already offer pixel: the pack's pixelate is their step, not a second one.
         for t in ("coin", "hero"):
             finish = [s for s in chain.chain_for(game, t)["stages"] if s["id"] == "finish"][0]
@@ -252,6 +256,42 @@ class TestPackGameIntegration(TempDirCase):
         self.assertEqual([s["id"] for s in finish["steps"]],
                          ["pack:finish:pixelate", "pack:finish:palette-snap", "export"])
         self.assertEqual(chain.check_chains(game), [])
+
+    def test_no_palette_skips_the_snap_step_and_warns(self):
+        # Issue #1933: the minigame has no palette anywhere, so the pixel-art
+        # pack's palette-snap step cannot run — it is skipped, and the user is
+        # warned in plain words where the pack is chosen and in `dd check`.
+        from depthdriver.core.check import run_check
+
+        set_style_pack(self.root, "pixel-art@1")
+        game = load_game(self.root)
+        self.assertEqual(game.problems, [])
+        for t in ("hero", "slime", "coin"):
+            steps = packs.chain_steps(game.pack, game, t)
+            self.assertNotIn("palette-snap", [s["step"] for s in steps])
+            finish = [s for s in chain.chain_for(game, t)["stages"] if s["id"] == "finish"][0]
+            self.assertNotIn("pack:finish:palette-snap", [s["id"] for s in finish["steps"]])
+        self.assertIn(packs.PALETTE_SNAP_WARNING, game.warnings)
+        result = run_check(game)
+        self.assertTrue(result["ok"])
+        self.assertIn(packs.PALETTE_SNAP_WARNING, result["notes"])
+        self.assertEqual(chain.check_chains(game), [])
+
+    def test_a_palette_keeps_the_snap_step_and_no_warning(self):
+        # Issue #1933: a game WITH a palette still gets the step, and no warning.
+        from depthdriver.core.check import run_check
+
+        set_style_pack(self.root, "pixel-art@1")
+        toml = (self.root / "depthdriver.toml").read_text(encoding="utf-8")
+        (self.root / "depthdriver.toml").write_text(
+            toml.replace('[style]\n', '[style]\npalette = "gamepal"\n', 1), encoding="utf-8")
+        game = load_game(self.root)
+        self.assertEqual(game.problems, [])
+        self.assertEqual(game.warnings, [])
+        snap = [s for s in packs.chain_steps(game.pack, game, "slime") if s["step"] == "palette-snap"]
+        self.assertEqual(len(snap), 1)
+        self.assertEqual(snap[0]["params"]["palette"], "gamepal")
+        self.assertNotIn(packs.PALETTE_SNAP_WARNING, run_check(game)["notes"])
 
 
 class TestPackStepsInThePlan(TempDirCase):
@@ -263,6 +303,11 @@ class TestPackStepsInThePlan(TempDirCase):
         self.root = Path(self.td.name) / "game"
         shutil.copytree(FIXTURE, self.root)
         set_style_pack(self.root, "pixel-art@1")
+        # A palette, so the pack's palette-snap step is in the chain (its
+        # no-palette skip is issue #1933, covered in TestPackGameIntegration).
+        toml = (self.root / "depthdriver.toml").read_text(encoding="utf-8")
+        (self.root / "depthdriver.toml").write_text(
+            toml.replace('[style]\n', '[style]\npalette = "gamepal"\n', 1), encoding="utf-8")
         self.game = load_game(self.root)
 
     def test_plan_rows_include_pack_steps(self):
@@ -277,7 +322,7 @@ class TestPackStepsInThePlan(TempDirCase):
         self.assertEqual(snap["actions"], ["palette-snap"])
         self.assertEqual(snap["stage"], "finish")
         self.assertEqual(snap["fields"], [])
-        self.assertEqual(snap["params"], {"palette": ""})
+        self.assertEqual(snap["params"], {"palette": "gamepal"})
         # hero's own pixel step IS the pack's pixelate: only palette-snap is added.
         hero = flow.plan(self.game, "hero")
         self.assertEqual([r["id"] for r in hero if r["source"] == "pack"], ["pack:finish:palette-snap"])
@@ -331,6 +376,14 @@ class TestPackStudio(TempDirCase):
         self.assertEqual([p["id"] for p in reg["packs"]["packs"]], ["flat-finish", "pixel-art"])
         self.assertEqual(reg["packs"]["broken"], [])
         self.assertIsNone(reg["pack"])
+
+    def test_set_pack_warns_when_the_game_has_no_palette(self):
+        # Issue #1933: the warning appears where the pack is chosen.
+        result = self.backend.set_pack({"pack": "pixel-art@1"})
+        self.assertIn(packs.PALETTE_SNAP_WARNING, result["warnings"])
+        self.backend.set_pack({"pack": None})
+        result = self.backend.set_pack({"pack": "flat-finish@1"})
+        self.assertIn(packs.PALETTE_SNAP_WARNING, result["warnings"])
 
     def test_set_pack_in_practice_mode_stays_in_practice(self):
         self.backend.set_pack({"pack": "pixel-art@1"})

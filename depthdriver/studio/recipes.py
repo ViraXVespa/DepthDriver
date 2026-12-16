@@ -180,7 +180,10 @@ class RecipesMixin:
             write_pack(self.game.root, ref)
             self.game.config.setdefault("style", {})["pack"] = ref
             self.game.pack = packs_mod.resolve_pack(self.game.root, ref) if ref else None
-        return {"registry": self.registry()}
+        # The warning belongs where the pack is chosen: a palette-snapping
+        # pack on a game with no palette runs without its snap step (#1933).
+        return {"registry": self.registry(),
+                "warnings": packs_mod.missing_palette_warnings(self.active_pack(), self.game)}
 
     def _set_practice_pack(self, ref: str | None) -> None:
         from depthdriver.studio.backend import ApiError

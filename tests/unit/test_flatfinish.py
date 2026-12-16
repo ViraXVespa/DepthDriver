@@ -374,6 +374,11 @@ class TestFlatFinishPack(unittest.TestCase):
             root = Path(tmp) / "game"
             shutil.copytree(FIXTURE, root)
             set_style_pack(root, "flat-finish@1")
+            # A palette, so the pack's palette-snap step is in the chain (its
+            # no-palette skip is issue #1933, covered in test_packs.py).
+            toml = (root / "depthdriver.toml").read_text(encoding="utf-8")
+            (root / "depthdriver.toml").write_text(
+                toml.replace('[style]\n', '[style]\npalette = "gamepal"\n', 1), encoding="utf-8")
             game = load_game(root)
             self.assertEqual(game.problems, [])
             steps = packs.chain_steps(game.pack, game, "slime")
