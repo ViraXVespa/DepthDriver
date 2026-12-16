@@ -387,7 +387,7 @@
   },
   {
     "path": "docs/INDEX.md",
-    "bytes": 46594,
+    "bytes": 46634,
     "raises": [
       {
         "from": 44717,
@@ -424,6 +424,12 @@
         "to": 46594,
         "reason": "the migration registry (issue #1948): the registry section in docs/STORAGE.md, the dd migrate row in docs/INDEX.md, and migrations.py in design/code-map.md",
         "issue": "#1948"
+      },
+      {
+        "from": 46594,
+        "to": 46634,
+        "reason": "issue #1935: docs/INDEX.md regenerated from its sources after the dd init reference line changed",
+        "issue": "#1935"
       }
     ]
   },
