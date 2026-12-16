@@ -1,7 +1,15 @@
 [
   {
     "path": "CONTRIBUTING.md",
-    "bytes": 33345
+    "bytes": 33399,
+    "raises": [
+      {
+        "from": 33345,
+        "to": 33399,
+        "reason": "the [ops] allow wording in CONTRIBUTING.md, docs/TOOLS.md and docs/CONFIG.md now states the pkg:op shape keyed by distribution name, as issue #1926 rules it",
+        "issue": "#1926"
+      }
+    ]
   },
   {
     "path": "README.md",
@@ -10,8 +18,8 @@
       {
         "from": 28376,
         "to": 28383,
-        "reason": "the standing docs grew on main past their recorded sizes with the surface regenerations and triage dashboard rebuilds that followed the #2210 and #2229 landings, and no landing re-saved the docs baseline; the #2005 branch's merge of main surfaces the unreconciled growth in prove, and this save reconciles the baseline to the docs as they stand",
-        "issue": "#2005"
+        "reason": "ROADMAP.md,README.md,design/code-map.md",
+        "issue": "#1956"
       }
     ]
   },
@@ -22,8 +30,8 @@
       {
         "from": 45915,
         "to": 46029,
-        "reason": "the standing docs grew on main past their recorded sizes with the surface regenerations and triage dashboard rebuilds that followed the #2210 and #2229 landings, and no landing re-saved the docs baseline; the #2005 branch's merge of main surfaces the unreconciled growth in prove, and this save reconciles the baseline to the docs as they stand",
-        "issue": "#2005"
+        "reason": "ROADMAP.md,README.md,design/code-map.md",
+        "issue": "#1956"
       }
     ]
   },
@@ -158,8 +166,8 @@
       {
         "from": 13474,
         "to": 13566,
-        "reason": "the standing docs grew on main past their recorded sizes with the surface regenerations and triage dashboard rebuilds that followed the #2210 and #2229 landings, and no landing re-saved the docs baseline; the #2005 branch's merge of main surfaces the unreconciled growth in prove, and this save reconciles the baseline to the docs as they stand",
-        "issue": "#2005"
+        "reason": "ROADMAP.md,README.md,design/code-map.md",
+        "issue": "#1956"
       },
       {
         "from": 13566,
@@ -289,7 +297,15 @@
   },
   {
     "path": "docs/CONFIG.md",
-    "bytes": 16885
+    "bytes": 16969,
+    "raises": [
+      {
+        "from": 16885,
+        "to": 16969,
+        "reason": "the [ops] allow wording in CONTRIBUTING.md, docs/TOOLS.md and docs/CONFIG.md now states the pkg:op shape keyed by distribution name, as issue #1926 rules it",
+        "issue": "#1926"
+      }
+    ]
   },
   {
     "path": "docs/EXPORT.md",
@@ -389,7 +405,15 @@
   },
   {
     "path": "docs/TOOLS.md",
-    "bytes": 25883
+    "bytes": 26004,
+    "raises": [
+      {
+        "from": 25883,
+        "to": 26004,
+        "reason": "the [ops] allow wording in CONTRIBUTING.md, docs/TOOLS.md and docs/CONFIG.md now states the pkg:op shape keyed by distribution name, as issue #1926 rules it",
+        "issue": "#1926"
+      }
+    ]
   },
   {
     "path": "docs/VRAM.md",

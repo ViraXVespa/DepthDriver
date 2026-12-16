@@ -294,8 +294,8 @@ from an op. Ops that need an optional program list it in `needs`. An op id is fi
    in [docs/TOOLS.md](docs/TOOLS.md).
 
 **Third-party ops** are a module with `OPS = [Op(...), ...]`, loaded only when the **host file** turns them on: `[ops]
-folder = true` loads the current game's `<content>/ops/*.py`, and `[ops] allow` lists op ids from an installed package
-(entry point group `depthdriver.ops`). Both switches live in the host file, never in a game repo, so a cloned repo cannot
+folder = true` loads the current game's `<content>/ops/*.py`, and `[ops] allow` lists `"pkg:op"` entries from an installed
+package (entry point group `depthdriver.ops`); a package no entry names is not imported. Both switches live in the host file, never in a game repo, so a cloned repo cannot
 enable its own code. A leftover `[ops] folder` in `depthdriver.toml` is ignored and noted by `dd check` and `dd doctor`.
 They run in process with your permissions, so they are off by default and the docs say so; an id that a built-in uses is
 refused, and a module that fails to load is reported and skipped. Do not add a loading path that runs code without one of

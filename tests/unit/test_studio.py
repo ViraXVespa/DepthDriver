@@ -704,6 +704,108 @@ class StillOwnership(GameCase):
         self.assertEqual(out["state"], "approved")
 
 
+class ListOneScan(GameCase):
+    """Issue #1961: the subject list reads every subject's pending
+    count, and each subject's stills used to rescan the whole scratch
+    folders — the list was quadratic in store size (27.7 s at 800
+    subjects). The list now opens a one-scan scope: the folders are
+    listed once and bucketed by owner, the registry's owners are read
+    in one pass, and the rows are the standing rows exactly,
+    including the prefix-colliding and registry-owned cases #1953
+    pinned."""
+
+    def setUp(self):
+        super().setUp()
+        self.b = Backend(load_game(self.root))
+        self.b.create({"type": "hero", "name": "Mara", "id": "mara"})
+        self.b.create({"type": "hero", "name": "Mara Vell", "id": "mara-vell"})
+        for i in range(10):
+            self.b.create({"type": "hero", "name": f"Subject {i}", "id": f"subj-{i:02d}"})
+
+    def _drop(self, name, folder="gen"):
+        base = self.b.wip() / folder
+        base.mkdir(parents=True, exist_ok=True)
+        p = base / name
+        p.write_bytes(b"\x89PNG\r\n\x1a\n")
+        return p
+
+    def _populate(self):
+        for i in range(10):
+            for j in range(3):
+                self._drop(f"subj-{i:02d}-pic{j}.png")
+        self._drop("mara-vell-front.png")
+        self._drop("mara-front.png")
+        self._drop("mara_vell_side.png")
+        self._drop("subj-03-check.png", folder="review")
+        ref = self.b.wip() / "ref" / "subj-04"
+        ref.mkdir(parents=True, exist_ok=True)
+        (ref / "guide.png").write_bytes(b"\x89PNG\r\n\x1a\n")
+        # Registered to mara-vell under a name that reads as mara's:
+        # the registry, not the name, settles the candidate (#1953).
+        from depthdriver.core.jobs import Job
+        p = self._drop("mara-side.png")
+        self.b.register("mara-vell", [p],
+                        Job("generate", "mara-vell", {}, gpu=True, simulated=True))
+
+    def test_the_folders_are_listed_once_for_the_whole_list(self):
+        self._populate()
+        counts = {"gen": 0, "review": 0}
+        real_iterdir = Path.iterdir
+
+        def counting(path):
+            if path.name in counts and path.parent.name == "wip":
+                counts[path.name] += 1
+            return real_iterdir(path)
+
+        Path.iterdir = counting
+        try:
+            rows = self.b.list_subjects()
+        finally:
+            Path.iterdir = real_iterdir
+        self.assertEqual(len(rows), 12)
+        self.assertEqual(counts, {"gen": 1, "review": 1},
+                         "one listing of each picture folder serves the whole list")
+
+    def test_the_rows_are_the_standing_rows(self):
+        self._populate()
+        # The standing rows, built the pre-#1961 way: each subject's
+        # pending count from its own stills read, no scan shared.
+        expected = {}
+        for row in self.b.store.list_subjects():
+            doc = self.b.store.load(row["id"])
+            expected[row["id"]] = {
+                **row, "hard": len(doc["dirty"]["hard"]),
+                "soft": len(doc["dirty"]["soft"]),
+                "exported_at": doc.get("exported_at"),
+                "pending": self.b._pending(doc)}
+        rows = {row["id"]: row for row in self.b.list_subjects()}
+        self.assertEqual(rows, expected)
+        self.assertEqual(rows["mara"]["pending"], 2,
+                         "mara-front and mara_vell_side are mara's; the vell "
+                         "file and the registered one are not")
+        self.assertEqual(rows["mara-vell"]["pending"], 2,
+                         "its front picture and the picture registered to it")
+        self.assertEqual(rows["subj-03"]["pending"], 4,
+                         "three gen pictures and the review one")
+        self.assertEqual(rows["subj-04"]["pending"], 4,
+                         "three gen pictures and the ref folder's guide")
+
+    def test_the_shared_scan_settles_each_subject_as_the_single_scan_does(self):
+        self._populate()
+        ids = [row["id"] for row in self.b.store.list_subjects()]
+        standing = {sid: [self.b.rel(p) for p in self.b._scan(sid)] for sid in ids}
+        with self.b._one_scan():
+            shared = {sid: [self.b.rel(p) for p in self.b._scan(sid)] for sid in ids}
+        self.assertEqual(shared, standing)
+
+    def test_show_rides_the_scope_and_reads_the_same_stills(self):
+        self._populate()
+        doc = self.b.store.load("mara-vell")
+        standing = [s["path"] for s in self.b.stills(doc)]
+        shown = [s["path"] for s in self.b.show("mara-vell")["stills"]]
+        self.assertEqual(shown, standing)
+
+
 class Gates(GameCase):
     def setUp(self):
         super().setUp()

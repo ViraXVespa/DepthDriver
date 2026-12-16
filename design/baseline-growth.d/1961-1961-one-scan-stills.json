@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":19889,"issue":"#1961","path":"depthdriver/studio/stills.py","reason":"the one-scan machinery (issue #1961): the shared scan scope, the bucketed single listing of the scratch folders, and the one-pass registry owners map the subject list and subject page read through","to":24246}]
