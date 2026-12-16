@@ -225,13 +225,54 @@ def resolve_symbols(value: object, game, pack: dict, type_id: str) -> object:
     return value
 
 
+PALETTE_SNAP_WARNING = ("This style snaps to a palette, but this game doesn't have one yet; "
+                        "set a palette to turn this step on.")
+
+
+def _snaps_from_style_or_game(step: object) -> bool:
+    """One raw chain step is a palette-snap that takes its palette from the style lock."""
+    return (isinstance(step, dict) and step.get("step") == "palette-snap"
+            and step.get("palette") == "from_style_or_game")
+
+
+def pack_snaps_to_palette(pack: dict | None) -> bool:
+    """The pack's chain snaps to the style lock's palette (so it needs one to exist)."""
+    if not pack:
+        return False
+    return any(_snaps_from_style_or_game(step)
+               for steps in (pack.get("chain") or {}).values() for step in steps)
+
+
+def missing_palette_warnings(pack: dict | None, game) -> list[str]:
+    """The plain-words warning for a palette-snapping pack on a game with no palette.
+
+    Empty when the pack does not snap, or when a palette resolves for every type
+    (type, then game, then pack — the style lock's own rule, asked of `style_for`).
+    One type with no palette is enough: that type's snap step is the one skipped."""
+    if not pack_snaps_to_palette(pack):
+        return []
+    type_ids = list(game.type_ids()) if hasattr(game, "type_ids") else []
+    if type_ids:
+        missing = any(not (game.style_for(t, pack=pack).get("palette") or "") for t in type_ids)
+    else:
+        style = game.config.get("style") or {}
+        missing = not (style.get("palette") or pack.get("palette"))
+    return [PALETTE_SNAP_WARNING] if missing else []
+
+
 def chain_steps(pack: dict, game, type_id: str) -> list[dict]:
-    """The pack's default chain steps for a type, in order, with their params resolved: {stage, step, params}."""
+    """The pack's default chain steps for a type, in order, with their params resolved: {stage, step, params}.
+
+    A palette-snap step whose palette comes from the style lock is skipped when the
+    lock resolves no palette for this type: the step cannot run without one (issue
+    #1933). `missing_palette_warnings` carries the warning that goes with the skip."""
     out: list[dict] = []
     for stage, steps in (pack.get("chain") or {}).items():
         for step in steps:
             if not isinstance(step, dict) or not step.get("step"):
                 continue
-            out.append({"stage": stage, "step": step["step"],
-                        "params": {k: resolve_symbols(v, game, pack, type_id) for k, v in step.items() if k != "step"}})
+            params = {k: resolve_symbols(v, game, pack, type_id) for k, v in step.items() if k != "step"}
+            if _snaps_from_style_or_game(step) and not params.get("palette"):
+                continue
+            out.append({"stage": stage, "step": step["step"], "params": params})
     return out

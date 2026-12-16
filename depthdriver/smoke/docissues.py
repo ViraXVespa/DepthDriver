@@ -30,9 +30,10 @@ deliberate statement that the case's failure, whatever shape the
 courts gave it, is the documented one.
 
 The issue's *state* is not stored in the map. It is read live from
-GitHub (issue_state below, the studio's known-issue read in another
-dress): a link defers only while its issue reads open, and releases
-when a read says closed — a close for any reason, the fix landing or
+GitHub (issue_state, in ghstate.py beside this module — the
+studio's known-issue read in another dress): a link defers only
+while its issue reads open, and releases when a read says
+closed — a close for any reason, the fix landing or
 a not-planned verdict, because either way the documentation no
 longer stands between the case and a fresh run. An unreadable state
 is unknown, and unknown changes nothing: it neither defers a case
@@ -41,13 +42,10 @@ that was draining nor releases one that was deferred.
 from __future__ import annotations
 
 import json
-import urllib.request
 from pathlib import Path
-from urllib.error import URLError
-
-from depthdriver.config.host import load_host
 
 from . import ledger as ledger_mod
+from .ghstate import github_repo, issue_state
 
 SCHEMA = "dd.smoke-documented/1"
 MAP_NAME = "documented-issues.json"
@@ -186,39 +184,3 @@ def deferred(cases: list, ledger_doc: dict, map_doc: dict, state_of) -> dict[str
     deferred) over the same primitives."""
     return {case_id: issue for case_id, issue in candidates(cases, ledger_doc, map_doc).items()
             if state_of(issue) == "open"}
-
-
-def github_repo(host: dict | None = None) -> str:
-    """The GitHub repo documented issues live in — the host file's
-    [github] repo, as owner/name (the studio's rule). Empty when
-    unset or not in that shape: links still record, but no state
-    can be read, so nothing defers or releases on its own."""
-    host = host if host is not None else load_host()
-    repo = str((host.get("github") or {}).get("repo") or "").strip()
-    parts = repo.split("/")
-    if len(parts) != 2 or not all(parts) or any(c.isspace() for c in repo):
-        return ""
-    return repo
-
-
-def issue_state(number: int, *, repo: str | None = None) -> str | None:
-    """An issue's live state — "open" or "closed" — read from
-    GitHub's API, or None when no state can be read: no repo
-    configured, an unreachable or refusing API, no such issue.
-    None means *unknown*, and unknown changes nothing (see the
-    module's head). The studio's known-issue read is this same
-    read; the two surfaces cannot drift apart on what a state is."""
-    repo = github_repo() if repo is None else repo
-    if not repo:
-        return None
-    url = f"https://api.github.com/repos/{repo}/issues/{number}"
-    req = urllib.request.Request(url, headers={
-        "User-Agent": "DepthDriver", "Accept": "application/vnd.github+json"})
-    try:
-        with urllib.request.urlopen(req, timeout=5) as resp:
-            doc = json.loads(resp.read().decode("utf-8"))
-    except (OSError, URLError, ValueError):
-        return None
-    if not isinstance(doc, dict) or doc.get("state") not in ("open", "closed"):
-        return None
-    return doc["state"]

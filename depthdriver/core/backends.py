@@ -314,6 +314,27 @@ class FilesBackend:
         index["subjects"] = rows
         _write(self._index_path(), index)
 
+    def write_many(self, docs: list[dict]) -> None:
+        """Write many records with the subjects index written once.
+
+        `write` re-reads and rewrites `index.json` for every record, so
+        a batch save (an export run stamping many records, say) paid the
+        whole index per record — quadratic bytes in the batch's size.
+        Here the record files are written first and the index rows are
+        merged in one read-modify-write: the same rows `write` would
+        have left, from one index write.
+        """
+        if not docs:
+            return
+        for doc in docs:
+            _write(self._path(doc["type"], doc["id"]), doc)
+        index = self.load_index()
+        rows = {r["id"]: r for r in index["subjects"]}
+        for doc in docs:
+            rows[doc["id"]] = _row(doc)
+        index["subjects"] = [rows[k] for k in sorted(rows)]
+        _write(self._index_path(), index)
+
     def changes(self) -> list[dict]:
         raise ValueError("the files store keeps no change record: its history is the git "
                          "history of its record files, which is the readable changelog")
@@ -423,20 +444,35 @@ class SqliteBackend:
 
     def write(self, doc: dict) -> None:
         with self._lock, self._connect() as con:
-            row = con.execute("SELECT doc FROM subjects WHERE id = ?", (doc["id"],)).fetchone()
-            old = json.loads(row[0]) if row else None
-            con.execute("INSERT INTO subjects (id, type, name, updated, doc) VALUES (?, ?, ?, ?, ?) "
-                        "ON CONFLICT(id) DO UPDATE SET type = excluded.type, name = excluded.name,"
-                        " updated = excluded.updated, doc = excluded.doc",
-                        (doc["id"], doc["type"], doc["name"], doc["updated"],
-                         json.dumps(doc, indent=2) + "\n"))
-            # The append-only change record, in the same transaction: a save
-            # and its history can never disagree, and nothing ever rewrites
-            # or deletes a row here (roll-up state lives in meta, apart).
-            con.execute("INSERT INTO changes (at, subject, type, name, by_name, lines)"
-                        " VALUES (?, ?, ?, ?, ?, ?)",
-                        (doc["updated"], doc["id"], doc["type"], doc["name"],
-                         doc.get("updated_by") or None, json.dumps(_summarize(old, doc))))
+            self._write_doc(con, doc)
+
+    def write_many(self, docs: list[dict]) -> None:
+        """Write many records in one transaction: the batch form of
+        `write`, for a save that stamps many records at once (an export
+        run). Each record still gets its own change-record entry, in the
+        same transaction, so a record and its history never disagree."""
+        if not docs:
+            return
+        with self._lock, self._connect() as con:
+            for doc in docs:
+                self._write_doc(con, doc)
+
+    @staticmethod
+    def _write_doc(con: sqlite3.Connection, doc: dict) -> None:
+        row = con.execute("SELECT doc FROM subjects WHERE id = ?", (doc["id"],)).fetchone()
+        old = json.loads(row[0]) if row else None
+        con.execute("INSERT INTO subjects (id, type, name, updated, doc) VALUES (?, ?, ?, ?, ?) "
+                    "ON CONFLICT(id) DO UPDATE SET type = excluded.type, name = excluded.name,"
+                    " updated = excluded.updated, doc = excluded.doc",
+                    (doc["id"], doc["type"], doc["name"], doc["updated"],
+                     json.dumps(doc, indent=2) + "\n"))
+        # The append-only change record, in the same transaction: a save
+        # and its history can never disagree, and nothing ever rewrites
+        # or deletes a row here (roll-up state lives in meta, apart).
+        con.execute("INSERT INTO changes (at, subject, type, name, by_name, lines)"
+                    " VALUES (?, ?, ?, ?, ?, ?)",
+                    (doc["updated"], doc["id"], doc["type"], doc["name"],
+                     doc.get("updated_by") or None, json.dumps(_summarize(old, doc))))
 
     # ---- marks -------------------------------------------------------------------
     def read_marks(self) -> dict | None:

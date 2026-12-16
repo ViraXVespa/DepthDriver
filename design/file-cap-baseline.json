@@ -109,15 +109,29 @@
   },
   {
     "path": "depthdriver/config/load.py",
-    "bytes": 35228
+    "bytes": 35645,
+    "raises": [
+      {
+        "from": 35228,
+        "to": 35645,
+        "reason": "issue #1933 adds the palette-snap skip and its plain-words warning to the pack, check, load and pack-choice surfaces",
+        "issue": "#1933"
+      }
+    ]
   },
   {
     "path": "depthdriver/core/backends.py",
-    "bytes": 26878,
+    "bytes": 28355,
     "raises": [
       {
         "from": 25841,
-        "to": 26878,
+        "to": 27318,
+        "reason": "the refresh partitions redo-flagged subjects before the batch export (issue #1963)",
+        "issue": "#1963"
+      },
+      {
+        "from": 27318,
+        "to": 28355,
         "reason": "issue #1960's single-pass check: store.py gains the snapshot machinery (the bulk read_all routing, the once-validated load cache, the degradable fill) and check.py gains the snapshot with-block around its fourteen sweeps",
         "issue": "#1960"
       }
@@ -141,7 +155,7 @@
   },
   {
     "path": "depthdriver/core/check.py",
-    "bytes": 11860,
+    "bytes": 12317,
     "raises": [
       {
         "from": 11150,
@@ -151,7 +165,13 @@
       },
       {
         "from": 11406,
-        "to": 11860,
+        "to": 11863,
+        "reason": "issue #1933 adds the palette-snap skip and its plain-words warning to the pack, check, load and pack-choice surfaces",
+        "issue": "#1933"
+      },
+      {
+        "from": 11863,
+        "to": 12317,
         "reason": "issue #1960's single-pass check: store.py gains the snapshot machinery (the bulk read_all routing, the once-validated load cache, the degradable fill) and check.py gains the snapshot with-block around its fourteen sweeps",
         "issue": "#1960"
       }
@@ -183,7 +203,7 @@
   },
   {
     "path": "depthdriver/core/store.py",
-    "bytes": 52402,
+    "bytes": 55843,
     "raises": [
       {
         "from": 46812,
@@ -193,13 +213,19 @@
       },
       {
         "from": 47478,
-        "to": 51753,
+        "to": 50919,
+        "reason": "the refresh partitions redo-flagged subjects before the batch export (issue #1963)",
+        "issue": "#1963"
+      },
+      {
+        "from": 50919,
+        "to": 55194,
         "reason": "issue #1960's single-pass check: store.py gains the snapshot machinery (the bulk read_all routing, the once-validated load cache, the degradable fill) and check.py gains the snapshot with-block around its fourteen sweeps",
         "issue": "#1960"
       },
       {
-        "from": 51753,
-        "to": 52402,
+        "from": 55194,
+        "to": 55843,
         "reason": "issue #1960's single-pass check: store.py's snapshot hand-out copies records with a JSON-shaped copier instead of copy.deepcopy, whose general machinery cost more than the reads it saved on the SQLite backend",
         "issue": "#1960"
       }
@@ -365,7 +391,15 @@
   },
   {
     "path": "depthdriver/godot/trial.py",
-    "bytes": 17797
+    "bytes": 18226,
+    "raises": [
+      {
+        "from": 17797,
+        "to": 18226,
+        "reason": "the refresh partitions redo-flagged subjects before the batch export (issue #1963)",
+        "issue": "#1963"
+      }
+    ]
   },
   {
     "path": "depthdriver/golden/runner.py",
@@ -417,7 +451,15 @@
   },
   {
     "path": "depthdriver/imaging/guidecheck.py",
-    "bytes": 13564
+    "bytes": 15959,
+    "raises": [
+      {
+        "from": 13564,
+        "to": 15959,
+        "reason": "issue #1916: the guide checker refuses a different-aspect frame instead of squeezing it, and the Studio loop's scoreless-try log names the outcome without asserting emptiness",
+        "issue": "#1916"
+      }
+    ]
   },
   {
     "path": "depthdriver/imaging/key.py",
@@ -489,7 +531,7 @@
   },
   {
     "path": "depthdriver/mcp/server.py",
-    "bytes": 192334,
+    "bytes": 192397,
     "raises": [
       {
         "from": 177543,
@@ -526,6 +568,12 @@
         "to": 192334,
         "reason": "the eleven unpaged MCP list operations take the contract's limit/offset paging (issue #1925)",
         "issue": "#1925"
+      },
+      {
+        "from": 192334,
+        "to": 192397,
+        "reason": "issue #1933 adds the palette-snap skip and its plain-words warning to the pack, check, load and pack-choice surfaces",
+        "issue": "#1933"
       }
     ]
   },
@@ -640,18 +688,6 @@
   {
     "path": "depthdriver/smoke/coverage.py",
     "bytes": 42065
-  },
-  {
-    "path": "depthdriver/smoke/docissues.py",
-    "bytes": 10005,
-    "raises": [
-      {
-        "from": null,
-        "to": 10005,
-        "reason": "the documented-issue skip's deferral state, issue-state cache and owed-set exclusion land in the watcher (issue #2043)",
-        "issue": "#2043"
-      }
-    ]
   },
   {
     "path": "depthdriver/smoke/fixtures.py",
@@ -868,19 +904,33 @@
   },
   {
     "path": "depthdriver/studio/tiles.py",
-    "bytes": 48841,
+    "bytes": 48974,
     "raises": [
       {
         "from": 48056,
         "to": 48841,
         "reason": "the guide-redraw loop names a scoreless try in the run's log and compares tries on guidecheck's overlap ordering (#1918)",
         "issue": "#1918"
+      },
+      {
+        "from": 48841,
+        "to": 48974,
+        "reason": "issue #1916: the guide checker refuses a different-aspect frame instead of squeezing it, and the Studio loop's scoreless-try log names the outcome without asserting emptiness",
+        "issue": "#1916"
       }
     ]
   },
   {
     "path": "depthdriver/style/packs.py",
-    "bytes": 11208
+    "bytes": 13152,
+    "raises": [
+      {
+        "from": 11208,
+        "to": 13152,
+        "reason": "issue #1933 adds the palette-snap skip and its plain-words warning to the pack, check, load and pack-choice surfaces",
+        "issue": "#1933"
+      }
+    ]
   },
   {
     "path": "depthdriver/telemetry.py",
