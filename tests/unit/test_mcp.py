@@ -502,16 +502,16 @@ class McpCase(GameCase):
                     "provenance": {"source": "run 12"}}]
         doc = self.call("set", {"type": "hero", "id": "hero", "path": "pictures",
                                 "value": entries}, write=True)
-        landed = list(doc["pictures"].values())
+        landed = list(doc["subject"]["pictures"].values())
         self.assertEqual([(e["file"], e["state"], e["provenance"]) for e in landed],
                          [("pictures/hero-idle.png", "pending", {"source": "run 12"})])
         got = self.call("get", {"type": "hero", "id": "hero"})
-        self.assertEqual(got["pictures"], doc["pictures"])
+        self.assertEqual(got["pictures"], doc["subject"]["pictures"])
         got = self.call("set", {"type": "hero", "id": "hero", "path": "pictures",
                                 "value": [{"state": "pending"}]}, write=True)
         self.assertTrue(got.get("isError"))
         self.assertIn("each picture needs its file", got["text"])
-        self.assertEqual(self.store.load("hero")["pictures"], doc["pictures"],
+        self.assertEqual(self.store.load("hero")["pictures"], doc["subject"]["pictures"],
                          "a refused set writes nothing")
 
     def test_create_lands_a_readable_subject(self):
