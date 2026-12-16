@@ -8,7 +8,11 @@ name: PR sweep
 # pull requests through the API: a head at zero check runs past its
 # grace window, or a head whose message carries a directive, gets a
 # named block comment and the ci-suppressed label (settings:
-# .github/pr-sweep.yml). Uses only the built-in GITHUB_TOKEN. The script
+# .github/pr-sweep.yml). The same pass reads a second axis, head
+# movement (issue #2213): a conflicted or unverifiable non-draft head
+# that has not moved within the cure window is named cure-ready for a
+# cure worker, the owner's activity notwithstanding. Uses only the
+# built-in GITHUB_TOKEN. The script
 # runs from the default branch and never checks out or runs code from a
 # pull request.
 
