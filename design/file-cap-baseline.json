@@ -1310,13 +1310,19 @@
   },
   {
     "path": "tools/issue_sort.py",
-    "bytes": 20833,
+    "bytes": 22034,
     "raises": [
       {
         "from": null,
         "to": 20833,
         "reason": "issue #1901: the issue sorter is a new over-cap tool file, denominated in design/baseline-growth.d/",
         "issue": "#1901"
+      },
+      {
+        "from": 20833,
+        "to": 22034,
+        "reason": "the state-label consolidation: route.py gains derive_state and the sorter stops writing state labels",
+        "issue": "#2242"
       }
     ]
   },
@@ -1442,7 +1448,7 @@
   },
   {
     "path": "tools/route.py",
-    "bytes": 18045,
+    "bytes": 19097,
     "raises": [
       {
         "from": null,
@@ -1455,6 +1461,12 @@
         "to": 18045,
         "reason": "route derivation reads the board-finish denomination comment between the body birth field and the cache label, and the GitHub client reads an issue's comments as part of its record",
         "issue": "#2118"
+      },
+      {
+        "from": 18045,
+        "to": 19097,
+        "reason": "the state-label consolidation: route.py gains derive_state and the sorter stops writing state labels",
+        "issue": "#2242"
       }
     ]
   },
