@@ -249,6 +249,82 @@ steps:
         finally:
             cleanup(root)
 
+    def test_override_help_lands_on_the_step_and_on_added_fields(self):
+        root = self._game('- include: gadget@1\n  as: gad\n  with: {must_have: x}\n'
+                          '  override:\n    gad.parts:\n      help: Mind the sizes\n'
+                          '      fields: [{key: extra, label: Extra, kind: text, help: Say it plainly}]\n')
+        try:
+            game = load_game(root)
+            self.assertEqual(game.problems, [], game.problems)
+            spec = game.step_spec("gadgeteer", "gad.parts")
+            self.assertEqual(spec["help"], "Mind the sizes")
+            self.assertEqual(spec["fields"][1]["help"], "Say it plainly")
+        finally:
+            cleanup(root)
+
+    def test_override_keys_it_cannot_set_are_named(self):
+        root = self._game('- include: gadget@1\n  as: gad\n  with: {must_have: x}\n'
+                          '  override:\n    gad.moves:\n      actions: []\n      kind: text\n      labl: Moves\n')
+        try:
+            game = load_game(root)
+            for bad in ("'actions'", "'kind'", "'labl'"):
+                self.assertTrue(any(bad in p and "cannot do" in p for p in game.problems),
+                                (bad, game.problems))
+            self.assertEqual(game.step_spec("gadgeteer", "gad.moves")["actions"], ["sheet"])
+        finally:
+            cleanup(root)
+
+    def test_override_adding_a_field_the_step_already_has_is_refused(self):
+        cases = [
+            # a different kind: both kinds are named — a kind change through the back door
+            ('fields: [{key: parts, label: Parts again, kind: text}]\n',
+             ("'parts'", "'text'", "'multi'", "cannot change a field's kind")),
+            # the same kind: the key alone is the refusal
+            ('fields: [{key: parts, label: Parts again, kind: multi}]\n',
+             ("'parts'", "already has a field with that key")),
+        ]
+        for fields_yaml, want in cases:
+            root = self._game('- include: gadget@1\n  as: gad\n  with: {must_have: x}\n'
+                              '  override:\n    gad.parts:\n      ' + fields_yaml)
+            try:
+                game = load_game(root)
+                for bit in want:
+                    self.assertTrue(any(bit in p for p in game.problems), (bit, game.problems))
+                spec = game.step_spec("gadgeteer", "gad.parts")
+                self.assertEqual([(f["key"], f["kind"]) for f in spec["fields"]], [("parts", "multi")])
+            finally:
+                cleanup(root)
+
+    def test_override_adding_the_same_new_field_twice_keeps_one(self):
+        root = self._game('- include: gadget@1\n  as: gad\n  with: {must_have: x}\n'
+                          '  override:\n    gad.parts:\n'
+                          '      fields: [{key: extra, label: Extra, kind: text}, '
+                          '{key: extra, label: Extra again, kind: bool}]\n')
+        try:
+            game = load_game(root)
+            self.assertTrue(any("'extra'" in p and "'text'" in p and "'bool'" in p
+                                for p in game.problems), game.problems)
+            spec = game.step_spec("gadgeteer", "gad.parts")
+            self.assertEqual([f["key"] for f in spec["fields"]], ["parts", "extra"])
+        finally:
+            cleanup(root)
+
+    def test_override_adding_a_preset_the_step_already_uses_is_refused(self):
+        brick = ("schema: dd.bricks/1\nid: gadget\nversion: 1.2.0\nlabel: Gadget making\n"
+                 "steps:\n- id: parts\n  label: Parts\n  fields:\n  - {use: summary}\n")
+        for added in ('{use: summary}', '{key: summary, label: Summary, kind: long}'):
+            root = self._game('- include: gadget@1\n  as: gad\n'
+                              '  override:\n    gad.parts:\n'
+                              f'      fields: [{added}]\n', brick=brick)
+            try:
+                game = load_game(root)
+                self.assertTrue(any("'summary'" in p and "already has" in p for p in game.problems),
+                                (added, game.problems))
+                spec = game.step_spec("gadgeteer", "gad.parts")
+                self.assertEqual([f["key"] for f in spec["fields"]], ["summary"])
+            finally:
+                cleanup(root)
+
     def test_a_yaml_syntax_error_in_an_include_is_a_load_problem(self):
         root = self._game('- include: gadget@1\n  as: gad\n  with: {must_have: x}\n',
                           brick="schema: [\n")
