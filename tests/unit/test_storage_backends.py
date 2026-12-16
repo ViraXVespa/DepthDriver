@@ -28,6 +28,7 @@ from pathlib import Path
 from depthdriver.cli.main import main
 from depthdriver.config.load import load_game
 from depthdriver.core.backends import FilesBackend, SqliteBackend, copy_store, db_path_for
+from depthdriver.core.check import run_check
 from depthdriver.core.status import Status
 from depthdriver.core.store import Layout, Store
 from depthdriver.data import (add_link, export_data, find, get, graph, set_field, set_many,
@@ -431,6 +432,179 @@ class Migration(unittest.TestCase):
             self.assertIn("both stores hold marks", out.getvalue())
             self.assertEqual(SqliteBackend(db_path_for(game, lay)).rows(), [],
                              "nothing was copied before the refusal")
+        finally:
+            cleanup(root)
+
+
+class FilesIndexDrift(unittest.TestCase):
+    """Issue #1957: the files store's `index.json` is a copy of each
+    record's id, type, name and updated stamp, and the copy can drift —
+    a hand edit or a git merge leaves it stale, and a type change used
+    to leave a second copy of the record at the old path. `dd check`
+    names every disagreement; a save moves the record instead."""
+
+    def _files_store(self) -> tuple[Path, object, Store]:
+        root = game_with("files")
+        game = load_game(root)
+        return root, game, Store(game, Layout.real(game))
+
+    def _edit_record(self, store: Store, sid: str, **changes) -> Path:
+        """Hand-edit a record file, the way a person or a merge would."""
+        path = next(store.lay.subjects.glob(f"*/{sid}.json"))
+        doc = json.loads(path.read_text(encoding="utf-8"))
+        doc.update(changes)
+        path.write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8")
+        return path
+
+    def _check_problems(self, game, needle: str) -> list[str]:
+        return [p for p in run_check(game, "test")["problems"] if needle in p]
+
+    def test_check_names_a_stale_name(self):
+        root, game, store = self._files_store()
+        try:
+            store.create("slime", "N5", "n5")
+            self._edit_record(store, "n5", name="Renamed By Hand")
+            self.assertEqual(store.list_subjects()[0]["name"], "N5",
+                             "the listing still trusts the stale index — that is the drift")
+            named = self._check_problems(game, "n5")
+            self.assertTrue(any("index says n5's name is 'N5'" in p and "Renamed By Hand" in p
+                                for p in named), named)
+        finally:
+            cleanup(root)
+
+    def test_check_names_a_stale_updated_stamp(self):
+        root, game, store = self._files_store()
+        try:
+            store.create("slime", "N5", "n5")
+            self._edit_record(store, "n5", updated="2000-01-01T00:00:00+00:00")
+            named = self._check_problems(game, "n5")
+            self.assertTrue(any("n5's updated" in p for p in named), named)
+        finally:
+            cleanup(root)
+
+    def test_check_names_a_record_file_with_no_index_row(self):
+        root, game, store = self._files_store()
+        try:
+            store.create("slime", "N5", "n5")
+            doc = store.load_raw("n5")
+            doc.update({"id": "n7", "name": "N7"})
+            (store.lay.subjects / "slime" / "n7.json").write_text(
+                json.dumps(doc, indent=2) + "\n", encoding="utf-8")
+            named = self._check_problems(game, "n7")
+            self.assertTrue(any("has no row in the subjects index" in p for p in named), named)
+        finally:
+            cleanup(root)
+
+    def test_check_names_an_index_row_with_no_record_file(self):
+        root, game, store = self._files_store()
+        try:
+            store.create("slime", "N5", "n5")
+            (store.lay.subjects / "slime" / "n5.json").unlink()
+            named = self._check_problems(game, "n5")
+            self.assertTrue(any("no record file stands at subjects/slime/n5.json" in p
+                                for p in named), named)
+        finally:
+            cleanup(root)
+
+    def test_check_names_two_files_for_one_id(self):
+        root, game, store = self._files_store()
+        try:
+            store.create("slime", "N6", "n6")
+            doc = store.load_raw("n6")
+            doc["type"] = "coin"
+            (store.lay.subjects / "coin").mkdir(exist_ok=True)
+            (store.lay.subjects / "coin" / "n6.json").write_text(
+                json.dumps(doc, indent=2) + "\n", encoding="utf-8")
+            named = self._check_problems(game, "n6")
+            self.assertTrue(any("two record files claim subject n6" in p for p in named), named)
+        finally:
+            cleanup(root)
+
+    def test_a_type_change_moves_the_record(self):
+        root, _game, store = self._files_store()
+        try:
+            store.create("slime", "N6", "n6")
+            doc = store.load("n6")
+            doc["type"] = "coin"
+            store.save(doc)
+            subjects = store.lay.subjects
+            self.assertEqual([str(p.relative_to(subjects)) for p in subjects.glob("*/n6.json")],
+                             ["coin/n6.json"], "exactly one copy, at the new type's path")
+            self.assertEqual(store.load("n6")["type"], "coin")
+            self.assertEqual([r["type"] for r in store.list_subjects()], ["coin"])
+            self.assertEqual(store.index_problems(), [])
+        finally:
+            cleanup(root)
+
+    def test_a_type_change_moves_in_a_batch_save(self):
+        root, _game, store = self._files_store()
+        try:
+            store.create("slime", "N6", "n6")
+            store.create("slime", "N7", "n7")
+            moved = store.load("n6")
+            moved["type"] = "coin"
+            stayed = store.load("n7")
+            store.save_many([moved, stayed])
+            subjects = store.lay.subjects
+            self.assertEqual([str(p.relative_to(subjects)) for p in subjects.glob("*/n6.json")],
+                             ["coin/n6.json"])
+            self.assertEqual([str(p.relative_to(subjects)) for p in subjects.glob("*/n7.json")],
+                             ["slime/n7.json"])
+            self.assertEqual(store.index_problems(), [])
+        finally:
+            cleanup(root)
+
+    def test_a_save_leaves_a_file_that_does_not_claim_the_id(self):
+        """The move removes only a file whose own document claims the id:
+        a misplaced file is the sweep's to name, never a save's to delete."""
+        root, _game, store = self._files_store()
+        try:
+            store.create("hero", "Hero", "hero")
+            stray = store.lay.subjects / "coin" / "hero.json"
+            stray.parent.mkdir(exist_ok=True)
+            stray.write_text('{"id": "nope", "type": "coin", "name": "Not Hero"}\n',
+                             encoding="utf-8")
+            doc = store.load("hero")
+            doc["name"] = "Hero Renamed"
+            store.save(doc)
+            self.assertTrue(stray.is_file())
+            self.assertTrue(any("coin/hero.json says id 'nope'" in p
+                                for p in store.index_problems()))
+        finally:
+            cleanup(root)
+
+    def test_migrate_store_refuses_a_drifted_files_store(self):
+        root, game, store = self._files_store()
+        try:
+            store.create("slime", "N5", "n5")
+            self._edit_record(store, "n5", name="Renamed By Hand")
+            out = io.StringIO()
+            with redirect_stdout(out):
+                code = main(["data", "migrate-store", "--to", "sqlite", "--game", str(root)])
+            self.assertEqual(code, 1)
+            self.assertIn("index disagrees with its record files", out.getvalue())
+            self.assertIn("Renamed By Hand", out.getvalue())
+            lay = Layout.real(game)
+            self.assertEqual(SqliteBackend(db_path_for(game, lay)).rows(), [],
+                             "nothing was copied before the refusal")
+        finally:
+            cleanup(root)
+
+    def test_a_sound_store_reports_no_index_problems(self):
+        root, game, store = self._files_store()
+        try:
+            exercise(store)
+            self.assertEqual(store.index_problems(), [])
+            self.assertEqual(self._check_problems(game, "subjects index"), [])
+        finally:
+            cleanup(root)
+        root = game_with("sqlite")
+        try:
+            game = load_game(root)
+            store = Store(game, Layout.real(game))
+            store.create("hero", "Hero", "hero")
+            self.assertEqual(store.index_problems(), [],
+                             "the SQLite store's rows are its records' own table — nothing to sweep")
         finally:
             cleanup(root)
 
