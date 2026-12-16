@@ -1157,6 +1157,18 @@
     "bytes": 21841
   },
   {
+    "path": "tools/issue_sort.py",
+    "bytes": 20833,
+    "raises": [
+      {
+        "from": null,
+        "to": 20833,
+        "reason": "issue #1901: the issue sorter is a new over-cap tool file, denominated in design/baseline-growth.d/",
+        "issue": "#1901"
+      }
+    ]
+  },
+  {
     "path": "tools/meshset/construct.py",
     "bytes": 10045
   },
