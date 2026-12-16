@@ -2909,8 +2909,8 @@ def _content_condition_keys(doc: dict) -> list[tuple[str, str, str]]:
     a scene script's beats, decisions and options, on variant sets, and
     a scene's trigger. `what` names the key's home in plain words
     ("beat 2", "decision 'caught'", "the scene's trigger"). Blank and
-    malformed values name nothing — the tables' own shapes are
-    dialog_problems' to judge."""
+    malformed values name nothing — the tables' own shapes are a
+    dialog check's to judge."""
     out: list[tuple[str, str, str]] = []
 
     def take(section: str, what: str, value: object) -> None:

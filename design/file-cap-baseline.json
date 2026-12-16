@@ -211,7 +211,7 @@
   },
   {
     "path": "depthdriver/core/check.py",
-    "bytes": 13068,
+    "bytes": 13551,
     "raises": [
       {
         "from": 11150,
@@ -236,6 +236,12 @@
         "to": 13068,
         "reason": "the migration registry (issue #1948): the new core/migrations.py, the dd migrate --dry-run wiring in cli/main.py, and the schema-upgrade offer in core/check.py",
         "issue": "#1948"
+      },
+      {
+        "from": 13068,
+        "to": 13551,
+        "reason": "the condition-key near-miss sweep (condition_key_notes in the data module), its dd check wiring and its progression design words land",
+        "issue": "#2121"
       }
     ]
   },
@@ -347,7 +353,7 @@
   },
   {
     "path": "depthdriver/data/__init__.py",
-    "bytes": 171777,
+    "bytes": 179040,
     "raises": [
       {
         "from": 161972,
@@ -384,6 +390,12 @@
         "to": 171777,
         "reason": "the fixed project id: Game.project_id, the init minting, the record stamp and the resolve caller (issue #1959)",
         "issue": "#1959"
+      },
+      {
+        "from": 171777,
+        "to": 179040,
+        "reason": "the condition-key near-miss sweep (condition_key_notes in the data module), its dd check wiring and its progression design words land",
+        "issue": "#2121"
       }
     ]
   },
@@ -405,7 +417,15 @@
   },
   {
     "path": "depthdriver/data/progression.py",
-    "bytes": 15309
+    "bytes": 15570,
+    "raises": [
+      {
+        "from": 15309,
+        "to": 15570,
+        "reason": "the condition-key near-miss sweep (condition_key_notes in the data module), its dd check wiring and its progression design words land",
+        "issue": "#2121"
+      }
+    ]
   },
   {
     "path": "depthdriver/data/refs.py",
