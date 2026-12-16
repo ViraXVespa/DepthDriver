@@ -63,7 +63,9 @@ The full flag set:
 - **The watch** — `--watch` stays resident and works through the owed
   cases whenever ComfyUI is idle; `--idle-seconds SECONDS` sets how
   much continuous quiet it needs before a case starts or resumes
-  (default 150).
+  (default 150), and `--review-timeout-seconds SECONDS` sets how
+  long one VL review may run before the watch calls it timed out
+  (default 1920; see "Reviews are bounded too" below).
 
 Exit codes: 0 = everything selected passed (or ran unjudged), 1 = a
 case failed, was blocked by a busy queue, or was flagged by its VL
@@ -229,6 +231,22 @@ in on its own while the machine would otherwise sit idle.
   that species announces itself instead of presenting as frozen
   counts. Fixing the setup (installing the extra, setting the env
   var the reason names) and restarting the watch returns the case.
+- **Reviews are bounded too.** A review's waits are each bounded —
+  the review model is asked at most twice, an ask waits at most
+  twice, one wait gives up after 480 seconds — but a review whose
+  collection never lands (its prompt gone from the server's
+  history, say) used to burn every wait to its full timeout in
+  turn and sit in `reviewing` for an hour with nothing outstanding
+  anywhere, presenting as ordinary activity while the card idled
+  (issue #2018). A review now carries a deadline of its own —
+  1920 seconds by default, that same arithmetic
+  (2 × 2 × 480), settable with `--review-timeout-seconds`. At the
+  deadline the wait the review is in is cancelled, the timeout is
+  recorded on the case's entry (its review reads could-not-run, so
+  the case stays owed), and the case is set aside for the session
+  the way a review that could not run is — it returns when the
+  review code changes or the watch restarts. A yield or a stop
+  inside the bound keeps its standing meaning.
 
 To run it in the background, start it detached with its output going to a
 log file — on Windows, a scheduled task running
