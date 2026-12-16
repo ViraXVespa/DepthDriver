@@ -333,7 +333,13 @@ def coverage(doc: dict | None = None, notes_doc: dict | None = None,
     every case declares one since issue #1076) — so every surface
     that shows a result can state the intent it is judged against.
     An action with no case of its own falls back to its catalog
-    `about`, the only plain-words statement it has."""
+    `about`, the only plain-words statement it has. Action and
+    territory rows also carry `promptless` — whether the action's
+    declared shape takes no text prompt (its catalog declaration
+    carries `prompt: false`, issue #2146) — so a surface showing
+    the case's ask can present the purpose as the case's charge in
+    the prompt's place, denominated as the action's own shape,
+    instead of an empty prompt."""
     doc = doc if doc is not None else ledger_mod.load()
     notes_doc = notes_doc if notes_doc is not None else {}
     # The code these figures are computed with (issue #833): the
@@ -401,6 +407,7 @@ def coverage(doc: dict | None = None, notes_doc: dict | None = None,
         entry = (doc.get("cases") or {}).get(case.id) if case else None
         actions.append({"id": aid, "label": spec.get("label", aid), "state": state,
                         "case": case.id if case else None, "ask": None,
+                        "promptless": spec.get("prompt") is False,
                         "purpose": (case.purpose or None) if case
                                    else spec.get("about") or None,
                         "proof": cases_mod.proof_division(case) if case else None,
@@ -411,7 +418,10 @@ def coverage(doc: dict | None = None, notes_doc: dict | None = None,
         territory.append({"id": case.id, "label": case.label,
                           "action": case.run["action"], "type": case.run["type"],
                           "step": case.run["step"], "state": case_state(case, doc),
-                          "case": case.id, "ask": None, "purpose": case.purpose or None,
+                          "case": case.id, "ask": None,
+                          "promptless": (catalog.actions().get(case.run["action"])
+                                         or {}).get("prompt") is False,
+                          "purpose": case.purpose or None,
                           "proof": cases_mod.proof_division(case),
                           "entry": entry, "entry_current": _entry_current(case, entry)})
     ops = []

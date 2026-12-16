@@ -5,6 +5,7 @@ import atexit
 import os
 import shutil
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -69,8 +70,71 @@ def _remove_live_roots() -> None:
     _LIVE_ROOTS.clear()
 
 
+# The reaper (issue #2205): atexit fires only on a clean exit, so a run
+# that is killed or times out leaves its roots standing forever — a
+# build night of them filled /tmp (~40MB and ~5,000 files a root). So
+# before a process creates its first root it reaps the corpses: a root
+# whose newest content is older than REAP_AGE is a dead run's, because a
+# live run keeps writing into its trees, and the age is read off the
+# newest file, never the root's own stamp, so a neighbour's long-lived
+# but active tree is never taken. The bound doubles as the diagnosis
+# window: a failed run's trees stand until it passes, then the next run
+# reclaims them. Reaping is best-effort throughout — a failure to reap
+# never fails a test run.
+REAP_AGE_SECONDS = 6 * 60 * 60
+_REAPED = False
+
+
+def _touched_since(root: Path, cutoff: float) -> bool:
+    """True when anything in the tree was modified at or after cutoff."""
+    try:
+        if root.stat().st_mtime >= cutoff:
+            return True
+        for dirpath, _dirs, files in os.walk(root):
+            if os.stat(dirpath).st_mtime >= cutoff:
+                return True
+            for name in files:
+                try:
+                    if os.stat(os.path.join(dirpath, name)).st_mtime >= cutoff:
+                        return True
+                except OSError:
+                    continue
+    except OSError:
+        # A root that cannot be read is not this run's to judge; treat it
+        # as live and leave it standing.
+        return True
+    return False
+
+
+def reap_stale_roots(now: float | None = None,
+                     base: Path | None = None) -> list[Path]:
+    """Remove dd-test-* roots under the temp dir whose newest content is
+    older than REAP_AGE_SECONDS. Roots this process holds live are never
+    touched. Returns the roots actually removed."""
+    now = time.time() if now is None else now
+    base = Path(tempfile.gettempdir()) if base is None else base
+    cutoff = now - REAP_AGE_SECONDS
+    removed: list[Path] = []
+    try:
+        candidates = sorted(base.glob("dd-test-*"))
+    except OSError:
+        return removed
+    for root in candidates:
+        if root in _LIVE_ROOTS or root.is_symlink() or not root.is_dir():
+            continue
+        if _touched_since(root, cutoff):
+            continue
+        shutil.rmtree(root, ignore_errors=True)
+        if not root.exists():
+            removed.append(root)
+    return removed
+
+
 def fresh_game(src: Path = MINIGAME) -> Path:
-    global _ATEXIT_HOOKED
+    global _ATEXIT_HOOKED, _REAPED
+    if not _REAPED:
+        _REAPED = True
+        reap_stale_roots()
     tmp = Path(tempfile.mkdtemp(prefix="dd-test-"))
     if not _ATEXIT_HOOKED:
         atexit.register(_remove_live_roots)

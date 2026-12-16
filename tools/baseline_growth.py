@@ -38,11 +38,13 @@ until it landed, a worker hand-wrote the change's
 denomination and hand-checked the chain — the record's "from"
 is the baseline entry's value at the base, its "to" the
 entry's standing value, byte-exact — and the form was learned
-from failing reads. `--append` writes the denomination,
-re-renders the ledger (the render is canonical, so the
-appended record's line is the only new byte in it), and
+from failing reads. `--append` writes the denomination and
 verifies the chain before anything is written; a malformed
-record is refused with the expected form named.
+record is refused with the expected form named. It does not
+write the ledger (issue #2211): a branch carries denominations
+only, and the ledger renders on main at landing — the union
+the checks judge is computed from the denominations, never
+read from a branch's copy of the ledger.
 """
 from __future__ import annotations
 
@@ -199,8 +201,9 @@ def append_record(root: Path, *, path: str, to: int, reason: str, issue: str,
                   slug: str, baseline: str | None = None,
                   frm: int | None = None, new_entry: bool = False,
                   base_ref: str = "HEAD") -> tuple[dict, str]:
-    """Write the record's denomination under root and re-render
-    the ledger; returns (record, denomination file name).
+    """Write the record's denomination under root; returns
+    (record, denomination file name). The ledger is not
+    written: it renders on main at landing (issue #2211).
     Raises Refusal — nothing written — on any problem."""
     if frm is not None and new_entry:
         raise Refusal("--from and --new-entry name two different records: "
@@ -252,7 +255,9 @@ def append_record(root: Path, *, path: str, to: int, reason: str, issue: str,
     all_records, problems = collect(root)
     if problems:
         raise Refusal("; ".join(problems))
-    (root / LEDGER).write_text(render_text(all_records), encoding="utf-8")
+    if record not in all_records:
+        raise Refusal("the appended record does not stand in the "
+                      "union of the tree's denominations")
     return record, name
 
 
@@ -261,8 +266,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--write", action="store_true",
                     help="re-render the ledger from its denominations")
     ap.add_argument("--append", action="store_true",
-                    help="append one record: write its denomination and "
-                         "re-render the ledger, the chain verified")
+                    help="append one record: write its denomination, "
+                         "the chain verified; the ledger is not written "
+                         "(it renders on main at landing)")
     ap.add_argument("--path", "--file", dest="path",
                     help="the baselined file whose entry rose")
     ap.add_argument("--to", "--bytes", dest="to", type=int,
@@ -303,8 +309,9 @@ def main(argv: list[str] | None = None) -> int:
             print(f"baseline_growth: refused — {exc}", file=sys.stderr)
             return 1
         print(f"baseline_growth: {record['path']} {record['from']} -> "
-              f"{record['to']} recorded in {DENOM_DIR}/{name}; the ledger "
-              "re-rendered, the chain verifies, no other byte changed")
+              f"{record['to']} recorded in {DENOM_DIR}/{name}; the chain "
+              "verifies, and the ledger is left as it stood — it renders "
+              "on main at landing from the landed denominations")
         return 0
     records, problems = collect(REPO)
     if problems:
@@ -323,7 +330,10 @@ def main(argv: list[str] | None = None) -> int:
         print(f"baseline_growth: {LEDGER} is not the render of the "
               f"denominations in {DENOM_DIR}/ — it renders at landing, "
               "not by hand; run `python tools/baseline_growth.py --write` "
-              "over the landed denominations to see the rendered form")
+              "over the landed denominations to see the rendered form. "
+              "On a branch this difference is the expected state until "
+              "landing (issue #2211): the ledger stands as it stood at "
+              "the base, and the pawl judges the branch's denominations")
         return 1
     print(f"baseline_growth: {LEDGER} is the render of its "
           f"{len(records)} denomination records")
