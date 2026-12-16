@@ -1,0 +1,1 @@
+[{"baseline":"design/docs-baseline.json","from":13583,"issue":"#2241","path":"design/code-map.md","reason":"GameRight's baseline adjudication runs in the gate beside the pawl (issue #2241): the new baseline_gr_check guard, its check_pr step and guard inputs, and its code-map row","to":13607}]

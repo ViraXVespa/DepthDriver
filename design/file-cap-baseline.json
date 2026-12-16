@@ -1132,7 +1132,7 @@
   },
   {
     "path": "tools/affected_tests.py",
-    "bytes": 26268,
+    "bytes": 27036,
     "raises": [
       {
         "from": 25726,
@@ -1157,6 +1157,24 @@
         "to": 27488,
         "reason": "the fingerprint-records guard step and its GUARD_INPUTS registration (issue #2212)",
         "issue": "#2212"
+      },
+      {
+        "from": 26268,
+        "to": 27036,
+        "reason": "GameRight's baseline adjudication runs in the gate beside the pawl (issue #2241): the new baseline_gr_check guard, its check_pr step and guard inputs, and its code-map row",
+        "issue": "#2241"
+      }
+    ]
+  },
+  {
+    "path": "tools/baseline_gr_check.py",
+    "bytes": 10194,
+    "raises": [
+      {
+        "from": null,
+        "to": 10194,
+        "reason": "GameRight's baseline adjudication runs in the gate beside the pawl (issue #2241): the new baseline_gr_check guard, its check_pr step and guard inputs, and its code-map row",
+        "issue": "#2241"
       }
     ]
   },
@@ -1216,7 +1234,7 @@
   },
   {
     "path": "tools/check_pr.py",
-    "bytes": 33835,
+    "bytes": 34055,
     "raises": [
       {
         "from": 29729,
@@ -1241,6 +1259,12 @@
         "to": 33966,
         "reason": "the fingerprint-records guard step and its GUARD_INPUTS registration (issue #2212)",
         "issue": "#2212"
+      },
+      {
+        "from": 33835,
+        "to": 34055,
+        "reason": "GameRight's baseline adjudication runs in the gate beside the pawl (issue #2241): the new baseline_gr_check guard, its check_pr step and guard inputs, and its code-map row",
+        "issue": "#2241"
       }
     ]
   },
