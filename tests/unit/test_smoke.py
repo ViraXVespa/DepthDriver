@@ -12408,6 +12408,67 @@ class WatchTests(TempDirCase):
         watcher.run()
         self.assertEqual(recorded, ["f" * 40])
 
+    def test_a_denied_code_record_is_retried_at_the_boundary_and_lands(self):
+        """Issue #2218: the code record was one-shot — a denied first
+        write (the measured incident: the lock's replace refused at
+        the watch's restart) left the lock codeless for the process's
+        whole life. The record is now retried at every cycle
+        boundary until it lands: the startup attempt is denied here,
+        the first boundary's attempt takes the stamp, and no attempt
+        follows the landing."""
+        attempts: list[str] = []
+        recorded: list[str] = []
+
+        def flaky_note(stamp):
+            attempts.append(stamp)
+            if len(attempts) == 1:
+                raise PermissionError("Access is denied")
+            recorded.append(stamp)
+
+        watcher = self._make_watcher(stamp=lambda: "f" * 40,
+                                     code_note=flaky_note)
+        self._only(watcher, "workflow:qwen-int8")
+
+        def progress(line):
+            self._progress(line)
+            if "checking again later" in line:
+                watcher.stop()
+
+        watcher.progress = progress
+        watcher.run()
+        self.assertEqual(attempts, ["f" * 40, "f" * 40])
+        self.assertEqual(recorded, ["f" * 40])
+        denied = [line for line in self.lines
+                  if "could not record my code's" in line]
+        self.assertEqual(len(denied), 1, self.lines)
+        doc = ledger_mod.load(self.ledger_file)
+        self.assertEqual(doc["cases"]["workflow:qwen-int8"]["verdict"], "pass")
+
+    def test_an_unlandable_code_record_is_named_on_every_cycle(self):
+        """Issue #2218's other half: a code record that never lands
+        is said in the log on every cycle it stands — not once at
+        startup — and the failure never blocks the work: the record
+        is a courtesy to the surfaces, the cases are the work."""
+        def denied_note(stamp):
+            raise PermissionError("Access is denied")
+
+        watcher = self._make_watcher(stamp=lambda: "f" * 40,
+                                     code_note=denied_note)
+        self._only(watcher, "workflow:qwen-int8")
+
+        def progress(line):
+            self._progress(line)
+            if "checking again later" in line:
+                watcher.stop()
+
+        watcher.progress = progress
+        watcher.run()
+        denied = [line for line in self.lines
+                  if "could not record my code's" in line]
+        self.assertGreaterEqual(len(denied), 2, self.lines)
+        doc = ledger_mod.load(self.ledger_file)
+        self.assertEqual(doc["cases"]["workflow:qwen-int8"]["verdict"], "pass")
+
 
 class DocumentedSkipTests(TempDirCase):
     """Issue #2043: the documented-issue skip. A case whose standing
@@ -13199,6 +13260,39 @@ class LockTests(TempDirCase):
         doc = json.loads(self.path.read_text(encoding="utf-8"))
         self.assertEqual(doc["code"], "e" * 40)
         self.assertEqual(doc["activity"]["kind"], "waiting")
+        self.assertEqual(watch_mod.status(ledger)["code"], "e" * 40)
+        lock.release()
+
+    def test_a_denied_code_write_still_lands_with_the_next_record(self):
+        """Issue #2218, the measured incident's exact shape: the code
+        record's own write is denied at the watch's restart (the
+        lock's replace refused, WinError 5), and the watch's next
+        record — its activity, written minutes later — succeeds.
+        The stamp note_code was told is remembered before the write
+        is attempted and folded into that next record, so the lock
+        names the watch's code within its first cycle instead of
+        standing codeless for the process's life."""
+        ledger = Path(self.td.name) / "smoke.json"
+        lock = watch_mod.WatchLock(self.path)
+        self.assertIsNone(lock.acquire())
+        real_store = lock._store
+        attempts = []
+
+        def flaky_store(doc):
+            attempts.append(1)
+            if len(attempts) == 1:
+                raise PermissionError("Access is denied")
+            return real_store(doc)
+
+        lock._store = flaky_store
+        with self.assertRaises(PermissionError):
+            lock.note_code("e" * 40)
+        lock.note_activity({"kind": "running", "case": "workflow:qwen-int8",
+                            "label": "Qwen image, int8",
+                            "since": "2026-12-16T00:06:39-06:00"})
+        doc = json.loads(self.path.read_text(encoding="utf-8"))
+        self.assertEqual(doc["code"], "e" * 40)
+        self.assertEqual(doc["activity"]["kind"], "running")
         self.assertEqual(watch_mod.status(ledger)["code"], "e" * 40)
         lock.release()
 
