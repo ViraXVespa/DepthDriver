@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":12317,"issue":"#1948","path":"depthdriver/core/check.py","reason":"dd check offers pending schema upgrades and names the registry's refusals (issue #1948)","to":13068}]
