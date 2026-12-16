@@ -1012,13 +1012,19 @@
   },
   {
     "path": "depthdriver/studio/fastapi_server.py",
-    "bytes": 37785,
+    "bytes": 42822,
     "raises": [
       {
         "from": 32802,
         "to": 37785,
         "reason": "the #1841 transport boundary lands in the shell: the _OwnOrigin middleware, the served-hosts derivation and its docstring, and the module docstring's paragraph naming the deliberate break",
         "issue": "#1841"
+      },
+      {
+        "from": 37785,
+        "to": 42822,
+        "reason": "the PIN login attempt limit (#1842): the per-address throttle, its plain-words waits and the login handler's pause refusal live in the studio's FastAPI shell",
+        "issue": "#1842"
       }
     ]
   },
