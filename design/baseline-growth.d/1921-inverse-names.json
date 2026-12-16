@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":166706,"issue":"#1921","path":"depthdriver/data/__init__.py","reason":"the inverse-name collision check (_check_inverse_names) and its load_relations wiring land in the data module","to":168790}]

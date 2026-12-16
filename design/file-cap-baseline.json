@@ -181,7 +181,7 @@
   },
   {
     "path": "depthdriver/data/__init__.py",
-    "bytes": 166706,
+    "bytes": 168790,
     "raises": [
       {
         "from": 161972,
@@ -194,6 +194,12 @@
         "to": 166706,
         "reason": "the scene panel-graph check (_scene_panel_problems) and its dialog_problems wiring land in the data module",
         "issue": "#2120"
+      },
+      {
+        "from": 166706,
+        "to": 168790,
+        "reason": "the inverse-name collision check (_check_inverse_names) and its load_relations wiring land in the data module",
+        "issue": "#1921"
       }
     ]
   },
