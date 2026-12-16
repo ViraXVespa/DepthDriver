@@ -121,13 +121,19 @@
   },
   {
     "path": "depthdriver/core/backends.py",
-    "bytes": 27318,
+    "bytes": 40847,
     "raises": [
       {
         "from": 25841,
         "to": 27318,
         "reason": "the refresh partitions redo-flagged subjects before the batch export (issue #1963)",
         "issue": "#1963"
+      },
+      {
+        "from": 27318,
+        "to": 40847,
+        "reason": "depthdriver/core/backends.py",
+        "issue": "#1956"
       }
     ]
   },
@@ -191,7 +197,7 @@
   },
   {
     "path": "depthdriver/core/store.py",
-    "bytes": 50919,
+    "bytes": 50776,
     "raises": [
       {
         "from": 46812,
