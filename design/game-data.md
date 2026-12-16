@@ -38,7 +38,9 @@ mostly prose in `design/`.
   No second store.
 - **A record states its project (shipped, #1244).** One store can hold one character's records for
   several projects, so a record carries `project`: the project its design belongs to. A new record is
-  stamped with the store's own project (the game's name); a record filed for another project says so
+  stamped with the store's own project — the game's fixed id (#1959), written once at setup, so
+  renaming the project never moves the stamp (a game carrying no id yet stamps its display name, the
+  identity it has always used); a record filed for another project says so
   through the data layer (the `project` set path, §3.5), and a record written before the field existed
   states none. Binding a name to a record (the data layer's `resolve_subject` — the binding a
   generation or anchoring step acts on) binds the caller's project's record and states the binding:
@@ -411,7 +413,7 @@ mostly prose in `design/`.
 - A subject's step changes are data too: `dd data set <type>/<id> chain.edits '<json list>'` replaces the
   subject's chain edits (the same list the studio's steps editor writes), checked against the chain before
   anything is written; `dd check` sweeps every subject's edits and names the ones that no longer fit.
-- A record's project is a set path too: `dd data set <type>/<id> project "<name>"` states the project
+- A record's project is a set path too: `dd data set <type>/<id> project "<id>"` states the project
   the record's design belongs to (shipped, #1244; §3.3). Creation stamps the store's own project, so
   this is how a record filed for another project says so; an empty value clears the statement.
 - A step's own data is writable too: `dd data set <type>/<id> sections.<step>.<field> <value>` sets one

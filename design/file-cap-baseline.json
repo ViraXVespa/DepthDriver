@@ -51,7 +51,7 @@
   },
   {
     "path": "depthdriver/cli/main.py",
-    "bytes": 59394,
+    "bytes": 60701,
     "raises": [
       {
         "from": 51536,
@@ -88,6 +88,12 @@
         "to": 59394,
         "reason": "the migration registry (issue #1948): the new core/migrations.py, the dd migrate --dry-run wiring in cli/main.py, and the schema-upgrade offer in core/check.py",
         "issue": "#1948"
+      },
+      {
+        "from": 59394,
+        "to": 60701,
+        "reason": "dd init mints the project's fixed id and writes it into the config at setup (issue #1959)",
+        "issue": "#1959"
       }
     ]
   },
@@ -135,7 +141,7 @@
   },
   {
     "path": "depthdriver/config/load.py",
-    "bytes": 38760,
+    "bytes": 39490,
     "raises": [
       {
         "from": 35228,
@@ -148,6 +154,12 @@
         "to": 38760,
         "reason": "the brick override pass reads help, names keys it cannot set, and refuses reused field keys; type validation gains the duplicate-field-key check (issue #1915)",
         "issue": "#1915"
+      },
+      {
+        "from": 38760,
+        "to": 39490,
+        "reason": "the fixed project id: Game.project_id, the init minting, the record stamp and the resolve caller (issue #1959)",
+        "issue": "#1959"
       }
     ]
   },
@@ -279,7 +291,7 @@
   },
   {
     "path": "depthdriver/core/store.py",
-    "bytes": 56001,
+    "bytes": 56198,
     "raises": [
       {
         "from": 46812,
@@ -310,12 +322,24 @@
         "to": 56144,
         "reason": "the lookups answer from the index: the derived tag table and tag index on the SQLite backend, tags on the files index rows, and the index-row name comparison in find and resolve_subject (issue #1962)",
         "issue": "#1962"
+      },
+      {
+        "from": 56144,
+        "to": 56341,
+        "reason": "the fixed project id: Game.project_id, the init minting, the record stamp and the resolve caller (issue #1959)",
+        "issue": "#1959"
+      },
+      {
+        "from": 56001,
+        "to": 56198,
+        "reason": "Store.blank stamps the game's fixed project id; validate's project wording follows (issue #1959)",
+        "issue": "#1959"
       }
     ]
   },
   {
     "path": "depthdriver/data/__init__.py",
-    "bytes": 171627,
+    "bytes": 171777,
     "raises": [
       {
         "from": 161972,
@@ -346,6 +370,12 @@
         "to": 171627,
         "reason": "the lookups answer from the index: the derived tag table and tag index on the SQLite backend, tags on the files index rows, and the index-row name comparison in find and resolve_subject (issue #1962)",
         "issue": "#1962"
+      },
+      {
+        "from": 171627,
+        "to": 171777,
+        "reason": "the fixed project id: Game.project_id, the init minting, the record stamp and the resolve caller (issue #1959)",
+        "issue": "#1959"
       }
     ]
   },
