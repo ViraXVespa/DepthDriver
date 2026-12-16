@@ -141,7 +141,7 @@
   },
   {
     "path": "depthdriver/core/backends.py",
-    "bytes": 32364,
+    "bytes": 40389,
     "raises": [
       {
         "from": 25841,
@@ -160,6 +160,12 @@
         "to": 32364,
         "reason": "the lookups answer from the index: the derived tag table and tag index on the SQLite backend, tags on the files index rows, and the index-row name comparison in find and resolve_subject (issue #1962)",
         "issue": "#1962"
+      },
+      {
+        "from": 32364,
+        "to": 40389,
+        "reason": "the cross-process concurrency contract (issue #1947): records carry a revision, saves reconcile and merge against the version read, and the backends compare the revision inside the write lock/transaction",
+        "issue": "#1947"
       }
     ]
   },
@@ -237,7 +243,7 @@
   },
   {
     "path": "depthdriver/core/store.py",
-    "bytes": 56144,
+    "bytes": 68718,
     "raises": [
       {
         "from": 46812,
@@ -268,6 +274,12 @@
         "to": 56144,
         "reason": "the lookups answer from the index: the derived tag table and tag index on the SQLite backend, tags on the files index rows, and the index-row name comparison in find and resolve_subject (issue #1962)",
         "issue": "#1962"
+      },
+      {
+        "from": 56144,
+        "to": 68718,
+        "reason": "the cross-process concurrency contract (issue #1947): records carry a revision, saves reconcile and merge against the version read, and the backends compare the revision inside the write lock/transaction",
+        "issue": "#1947"
       }
     ]
   },
@@ -334,6 +346,18 @@
   {
     "path": "depthdriver/data/sheet.py",
     "bytes": 14160
+  },
+  {
+    "path": "depthdriver/data/travel.py",
+    "bytes": 10243,
+    "raises": [
+      {
+        "from": null,
+        "to": 10243,
+        "reason": "the cross-process concurrency contract (issue #1947): records carry a revision, saves reconcile and merge against the version read, and the backends compare the revision inside the write lock/transaction",
+        "issue": "#1947"
+      }
+    ]
   },
   {
     "path": "depthdriver/data/voice.py",
