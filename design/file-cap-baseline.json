@@ -163,7 +163,7 @@
   },
   {
     "path": "depthdriver/core/check.py",
-    "bytes": 11863,
+    "bytes": 12141,
     "raises": [
       {
         "from": 11150,
@@ -176,6 +176,12 @@
         "to": 11863,
         "reason": "issue #1933 adds the palette-snap skip and its plain-words warning to the pack, check, load and pack-choice surfaces",
         "issue": "#1933"
+      },
+      {
+        "from": 11863,
+        "to": 12141,
+        "reason": "the store judges a sent subject's export against its record and dd check names the stale surfaces (issue #1955)",
+        "issue": "#1955"
       }
     ]
   },
@@ -213,7 +219,7 @@
   },
   {
     "path": "depthdriver/core/store.py",
-    "bytes": 50919,
+    "bytes": 54722,
     "raises": [
       {
         "from": 46812,
@@ -226,6 +232,12 @@
         "to": 50919,
         "reason": "the refresh partitions redo-flagged subjects before the batch export (issue #1963)",
         "issue": "#1963"
+      },
+      {
+        "from": 50919,
+        "to": 54722,
+        "reason": "the store judges a sent subject's export against its record and dd check names the stale surfaces (issue #1955)",
+        "issue": "#1955"
       }
     ]
   },
