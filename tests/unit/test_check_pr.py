@@ -142,6 +142,21 @@ class GuardSteps(unittest.TestCase):
         self.assertNotIn("fingerprint records carry no standing number "
                          "in flight", names)
 
+    def test_app_bundle_step_judges_carriage_on_the_pr_path(self):
+        # Issue #2107: the bundle is machine-carried. On the PR path
+        # (scoped) the step is the carriage judge, which reads the
+        # change's shape and pays the build only for a pure carry;
+        # unscoped the step stays the tree-whole freshness build.
+        change = ["depthdriver/studio/app/src/main.tsx"]
+        scoped = {name: cmd for name, cmd, _env in
+                  cp.guard_steps(change, Path("/tmp/x"), scoped=True)}
+        self.assertEqual(scoped["studio app bundle is current"],
+                         [cp.VENV, "tools/app_bundle_check.py"])
+        unscoped = {name: cmd for name, cmd, _env in
+                    cp.guard_steps(change, Path("/tmp/x"))}
+        self.assertEqual(unscoped["studio app bundle is current"],
+                         [cp.VENV, "tools/build_app.py", "--check"])
+
     def test_the_fresh_init_chain_stays_together(self):
         names = step_names(cp.guard_steps(["depthdriver/templates/game/depthdriver.toml"],
                                           Path("/tmp/x"), scoped=True))

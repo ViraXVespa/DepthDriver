@@ -71,7 +71,7 @@
   },
   {
     "path": "design/code-map.md",
-    "bytes": 13607,
+    "bytes": 13630,
     "raises": [
       {
         "from": 12272,
@@ -186,12 +186,26 @@
         "to": 13607,
         "reason": "GameRight's baseline adjudication runs in the gate beside the pawl (issue #2241): the new baseline_gr_check guard, its check_pr step and guard inputs, and its code-map row",
         "issue": "#2241"
+      },
+      {
+        "from": 13607,
+        "to": 13630,
+        "reason": "issue #2107: check_pr.py's bundle step gains the carriage judge's scoped form; the code-map row gains tools/app_bundle_check.py",
+        "issue": "#2107"
       }
     ]
   },
   {
     "path": "design/contributor-protocol.md",
-    "bytes": 28639
+    "bytes": 28812,
+    "raises": [
+      {
+        "from": 28639,
+        "to": 28812,
+        "reason": "the pin ruling's last standing prescriptions come off design/contributor-protocol.md (issue #2294): the entry path and the appendix now name the coupled GameRight route instead of 'the version this repo pins', which grows the doc by 173 bytes over its recorded size",
+        "issue": "#2294"
+      }
+    ]
   },
   {
     "path": "design/dialogue-choices.md",
@@ -489,7 +503,7 @@
   },
   {
     "path": "docs/TOOLS.md",
-    "bytes": 28032,
+    "bytes": 28746,
     "raises": [
       {
         "from": 25883,
@@ -502,6 +516,12 @@
         "to": 28032,
         "reason": "the TOOLS.md clip section gains the four missing tool rows, the audio-carry rule and the join manifest's audio disposition; docs_check.py gains the clip-tools guard",
         "issue": "#1927"
+      },
+      {
+        "from": 28032,
+        "to": 28746,
+        "reason": "docs/TOOLS.md",
+        "issue": "#2077"
       }
     ]
   },

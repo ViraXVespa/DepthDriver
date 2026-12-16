@@ -110,6 +110,21 @@ KEYSET_NOT_PROVEN = [
     "Whether the conditioning the attempt-feedback ladder reaches for — a raised conditioning strength, the guide's silhouette form — makes the generator follow a guide it was ignoring: the loop records what it changed per attempt and the read that caused it, but only a live run's guide-overlap numbers can say the change worked.",
 ]
 
+# The key-set composition entry (drivers/keyset.py compose_keyset,
+# issue #1698): the same loop entered below the conditioning step, a
+# prior pass's drawing fed to generation unwarped. Its list restates
+# the shared items in the composition's own terms and adds the one
+# question only a composition raises — whether the drawing it builds
+# on deserved to be built on.
+KEYSET_COMPOSE_NOT_PROVEN = [
+    "Whether the master skeleton itself is right — every drawing is measured against it, so a wrong master makes a uniformly wrong set that passes every gate in the loop.",
+    "Whether the prior pass's drawing deserved to be built on — the loop measures each new drawing against the prior drawing it was fed and against the master, but whether the prior drawing was itself true to the pose's original guide is the caller's read, taken outside the loop; a composition that faithfully refines a wrong drawing passes every gate here.",
+    "Whether a kept drawing is the right drawing beyond the two measurements — the guide check scores silhouette agreement with the prior drawing and the landmark gate reads four rows of the silhouette; identity, drawn detail and style inside those numbers are the vision review's and the person's to judge.",
+    "Whether the model actually drew over the prior drawing's geometry in the places neither check reads — the gates measure the drawing's outline against the prior drawing and its landmarks against the master, not every interior shape.",
+    "Whether the keys' horizontal proportions agree — the landmark gate reads vertical shares only; a key drawn too wide or too narrow for its height is not measured here (the same limit the proportion check states).",
+    "Whether the conditioning the attempt-feedback ladder reaches for — a raised conditioning strength, the prior drawing's silhouette form — makes the generator follow a prior drawing it was ignoring: the loop records what it changed per attempt and the read that caused it, but only a live run's guide-overlap numbers can say the change worked.",
+]
+
 # The prop-set gate (imaging/propset.py): the pieces of one tracked
 # object measured against the set's declared spec — silhouettes apart,
 # colours as declared, stations as declared, whole and split.
