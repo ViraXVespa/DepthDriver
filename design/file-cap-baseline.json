@@ -1282,7 +1282,7 @@
   },
   {
     "path": "tools/env_check.py",
-    "bytes": 17039,
+    "bytes": 15238,
     "raises": [
       {
         "from": 16667,

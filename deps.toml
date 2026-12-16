@@ -60,4 +60,4 @@ required = false
 env = "DD_LAPTOP_QUEUE"
 home_glob = "workspace/laptop-queue.py"
 needed_by = "live proof on the reference PC only — the queue tool is how proof jobs reach it"
-get = "The queue tool lives in the house workspace (~/workspace/laptop-queue.py); point DD_LAPTOP_QUEUE at it on a machine that runs live proof."
+get = "The queue tool is part of the house workspace tooling, beside the checkouts; point DD_LAPTOP_QUEUE at it on a machine that runs live proof."
