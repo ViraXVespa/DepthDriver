@@ -595,7 +595,15 @@
   },
   {
     "path": "depthdriver/glyphs.py",
-    "bytes": 25639
+    "bytes": 25816,
+    "raises": [
+      {
+        "from": 25639,
+        "to": 25816,
+        "reason": "the glyphs CLI handlers gain their ValueError catches (issue #1836): _cmd_render and _cmd_add print the one-line refusal and return 1 instead of letting the traceback escape",
+        "issue": "#1836"
+      }
+    ]
   },
   {
     "path": "depthdriver/godot/deliver.py",
