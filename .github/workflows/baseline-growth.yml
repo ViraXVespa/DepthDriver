@@ -46,6 +46,12 @@ name: Baseline growth ledger
 # denomination: any landing that moves either side of the
 # comparison gets the whole comparison at its own landing.
 #
+# This carry is the denomination's self-judged case (issue
+# #2133, the table in tools/carry_guard.py): the surface it
+# moves — the ledger against its denominations — is read by
+# the pawl in this job, before and after the render, so no
+# later change inherits an unjudged move from it.
+#
 # GameRight's landed read of the same comparison stands at
 # the end of the job (issue #2241, the #1939 adoption):
 # `gameright prove baselines --ledger-base <the pre-push
