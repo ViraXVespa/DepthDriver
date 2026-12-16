@@ -12,6 +12,7 @@ must flag with the reviewer silent — the structural source speaking —
 and a machine-failed case must record corroboration's agreement
 without gaining a second flag.
 """
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -297,6 +298,63 @@ class MeshReview(TempDirCase):
         self.assertIn("two legs", charge)
         self.assertIn("the same overall form and proportions", charge)
         self.assertNotIn("is answered by a part inventory", charge)
+
+    def test_the_proportion_leg_is_charged_where_bands_stand(self):
+        # Issue #2176: the charge asked only for a count, so a
+        # proportion defect no reviewer was asked to name could
+        # never be raised — the #2042 aggregate measured both
+        # proportion entries uncaught while the settle side stood
+        # armed. The charge now carries a proportion leg exactly
+        # where settlement stands behind it: declared parts with
+        # declared bands, in both presentation variants, its
+        # No-trigger in the count's own sentence family.
+        declared = ["head", "leg", "calf"]
+        for charge in (review_mod._inventory_charge(declared),
+                       review_mod._inventory_charge(declared, reference=False)):
+            self.assertIn("compare the size of each declared part", charge)
+            self.assertIn("heads, legs and calves", charge)
+            self.assertIn("reads clearly off-size", charge)
+            self.assertIn("makes the answer to the second question No", charge)
+        # The reference variant charges the comparison against the
+        # reference figure; the reference-less variant charges it
+        # against the figure's own frame, where the gates leg
+        # settles it without a reference.
+        self.assertIn("against the reference figure",
+                      review_mod._inventory_charge(declared))
+        self.assertIn("against the figure's own frame",
+                      review_mod._inventory_charge(declared, reference=False))
+        # Without bands there is no band settlement behind the
+        # parts, and without declared parts there is nothing for
+        # the leg to name: it stands in neither shape.
+        for charge in (review_mod._inventory_charge(declared, bands=False),
+                       review_mod._inventory_charge([]),
+                       review_mod._inventory_charge(declared, bands=False,
+                                                    reference=False),
+                       review_mod._inventory_charge([], reference=False)):
+            self.assertNotIn("compare the size of each declared part", charge)
+
+    def test_the_proportion_leg_speaks_the_courts_vocabulary(self):
+        # Issue #2176: the leg instructs the size words classify()
+        # reads as a proportion claim, so a defect named in the
+        # instructed form lands on the proportion check that
+        # settles it — one sentence per instructed word, each
+        # classifying to the claim with its direction. And the leg
+        # never instructs "thin": that word names the thinness
+        # class, a different claim with its own check.
+        leg = review_mod._proportion_leg("heads, legs and calves",
+                                         reference=True)
+        self.assertNotIn("thin", re.findall(r"[a-z]+", leg))
+        for word in ("wide", "thick", "big", "large", "oversized",
+                     "broad", "long"):
+            claims = cor.classify(f"The head is too {word} for the figure.")
+            self.assertEqual(
+                [(c["class"], c["part"], c["direction"]) for c in claims],
+                [("proportion", "head", "high")], word)
+        for word in ("narrow", "small", "short"):
+            claims = cor.classify(f"The head is too {word} for the figure.")
+            self.assertEqual(
+                [(c["class"], c["part"], c["direction"]) for c in claims],
+                [("proportion", "head", "low")], word)
 
     def test_a_whole_body_passes_clean_and_raises_nothing(self):
         case_id = "action:body"

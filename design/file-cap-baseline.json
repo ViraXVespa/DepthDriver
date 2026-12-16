@@ -39,11 +39,19 @@
   },
   {
     "path": "depthdriver/catalog/scenarios.py",
-    "bytes": 29596
+    "bytes": 33768,
+    "raises": [
+      {
+        "from": 29596,
+        "to": 33768,
+        "reason": "Apply names the scenario link it does not make instead of dropping it in silence (issue #1917): the relation-refusal read and its plain-words ends, the rows the plan predicts and the result reports, and the skipped-outline row",
+        "issue": "#1917"
+      }
+    ]
   },
   {
     "path": "depthdriver/cli/main.py",
-    "bytes": 58143,
+    "bytes": 58307,
     "raises": [
       {
         "from": 51536,
@@ -68,6 +76,12 @@
         "to": 58143,
         "reason": "brand assets coverage: depthdriver/brand.py lands (the declaration, the derivation, the prove check behind dd brand), and cli/main.py registers the brand command beside glyphs",
         "issue": "#2084"
+      },
+      {
+        "from": 58143,
+        "to": 58307,
+        "reason": "design/file-cap-baseline.json,design/docs-baseline.json",
+        "issue": "#1950"
       }
     ]
   },
@@ -187,7 +201,15 @@
   },
   {
     "path": "depthdriver/core/profiles.py",
-    "bytes": 11702
+    "bytes": 11853,
+    "raises": [
+      {
+        "from": 11702,
+        "to": 11853,
+        "reason": "design/file-cap-baseline.json,design/docs-baseline.json",
+        "issue": "#1950"
+      }
+    ]
   },
   {
     "path": "depthdriver/core/store.py",
@@ -607,7 +629,27 @@
   },
   {
     "path": "depthdriver/setup/cli.py",
-    "bytes": 16106
+    "bytes": 16487,
+    "raises": [
+      {
+        "from": 16106,
+        "to": 16487,
+        "reason": "design/file-cap-baseline.json,design/docs-baseline.json",
+        "issue": "#1950"
+      }
+    ]
+  },
+  {
+    "path": "depthdriver/setup/core.py",
+    "bytes": 10648,
+    "raises": [
+      {
+        "from": null,
+        "to": 10648,
+        "reason": "design/file-cap-baseline.json,design/docs-baseline.json",
+        "issue": "#1950"
+      }
+    ]
   },
   {
     "path": "depthdriver/sizes/report.py",
@@ -696,7 +738,7 @@
   },
   {
     "path": "depthdriver/smoke/review.py",
-    "bytes": 104122,
+    "bytes": 106966,
     "raises": [
       {
         "from": 87525,
@@ -727,6 +769,12 @@
         "to": 104122,
         "reason": "the J7 meshset charge/presentation fix: the charge seam in review.py, plural-reference enrolment in harvest.py, presentation scoping and plural fabrication in run.py, the references/prompt contract in setlib.py",
         "issue": "#2155"
+      },
+      {
+        "from": 104122,
+        "to": 106966,
+        "reason": "the proportion leg of the inventory charge: the size question the bands settlement promises, charged where declared parts stand with their bands",
+        "issue": "#2176"
       }
     ]
   },
@@ -800,7 +848,15 @@
   },
   {
     "path": "depthdriver/studio/hardware.py",
-    "bytes": 14976
+    "bytes": 15103,
+    "raises": [
+      {
+        "from": 14976,
+        "to": 15103,
+        "reason": "design/file-cap-baseline.json,design/docs-baseline.json",
+        "issue": "#1950"
+      }
+    ]
   },
   {
     "path": "depthdriver/studio/marks.py",
@@ -872,7 +928,15 @@
   },
   {
     "path": "depthdriver/studio/stills.py",
-    "bytes": 17201
+    "bytes": 19889,
+    "raises": [
+      {
+        "from": 17201,
+        "to": 19889,
+        "reason": "the stills scan settles a file on the longest subject id its name carries and the listing and judging paths read the picture registry across subjects, so one subject's pictures are never another's candidate",
+        "issue": "#1953"
+      }
+    ]
   },
   {
     "path": "depthdriver/studio/subjects.py",

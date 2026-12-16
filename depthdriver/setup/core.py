@@ -17,6 +17,7 @@ from urllib.request import Request, urlopen
 
 from depthdriver import __version__
 from depthdriver.core import catalog, profiles
+from depthdriver.setup import gpu
 
 NEAR_GB = 2  # Vira's rule: a profile counts as covering a card within 2 GB of its size.
 HF_BASE = "https://huggingface.co"
@@ -24,42 +25,23 @@ HF_BASE = "https://huggingface.co"
 
 # ---- hardware poll ----------------------------------------------------------------
 
-def poll_gpu(runner=subprocess.run) -> dict | None:
-    """The NVIDIA card setup profiles for: {name, vram_mib, vram_gb, others}.
-    None when no card answers.
+def poll_gpu(runner=subprocess.run, opener=urlopen, comfy_url: str | None = None) -> dict | None:
+    """The GPU setup profiles for: {name, vram_mib, vram_gb, vendor,
+    unified, others}. None when no supported GPU answers.
 
-    nvidia-smi answers one line per card, and a machine can hold several —
-    a small display card beside a larger compute card is a common
-    arrangement. Setup profiles for the card with the most video memory
-    (the first such card when several tie), never silently for whichever
-    card happens to be listed first (issue #1362): `others` names every
-    other card that answered ({name, vram_mib, vram_gb} each, in
-    nvidia-smi's order) so the caller can say in the open that they were
-    seen and not profiled for. The same nvidia-smi read `dd doctor`
-    makes — the doctor prints every line; setup needs them as data.
+    The discovery itself lives in setup.gpu and is vendor-neutral
+    (issue #1950): ComfyUI's /system_stats first when its URL is known,
+    then the vendor tools (nvidia-smi, rocm-smi, the macOS system
+    report). A machine can hold several cards — a small display card
+    beside a larger compute card is a common arrangement — so setup
+    profiles for the card with the most memory (the first such card
+    when several tie), never silently for whichever card happens to be
+    listed first (issue #1362): `others` names every other card that
+    answered, so the caller can say in the open that they were seen and
+    not profiled for. The same read `dd doctor` makes — the doctor
+    prints every card; setup needs them as data.
     """
-    smi = shutil.which("nvidia-smi")
-    if not smi:
-        return None
-    try:
-        out = runner([smi, "--query-gpu=name,memory.total", "--format=csv,noheader"],
-                     capture_output=True, text=True, timeout=5).stdout.strip()
-    except (OSError, subprocess.SubprocessError):
-        return None
-    cards = []
-    for line in out.splitlines():
-        name, _, mem = line.rpartition(",")
-        try:
-            mib = int(mem.strip().split()[0])
-        except (ValueError, IndexError):
-            continue
-        cards.append({"name": name.strip(), "vram_mib": mib, "vram_gb": mib / 1024})
-    if not cards:
-        return None
-    top = max(range(len(cards)), key=lambda i: cards[i]["vram_mib"])
-    card = dict(cards[top])
-    card["others"] = [c for i, c in enumerate(cards) if i != top]
-    return card
+    return gpu.poll(runner=runner, opener=opener, comfy_url=comfy_url)
 
 
 def comfy_up(url: str, opener=urlopen) -> bool:
@@ -78,6 +60,30 @@ def is_verified(profile: dict) -> bool:
     size of card. Only the reference profile carries that status today; every
     community profile is an untested recommendation until someone's runs land."""
     return profile.get("status") == "reference"
+
+
+def measured_note(profile: dict, gpu_card: dict | None) -> str | None:
+    """The plain-words note owed when the picked profile was measured on
+    other hardware than this machine's — or None when no note is owed.
+
+    A profile denominates the vendors and devices it was measured on
+    (its `measured_on` record). A card of another vendor hears, in the
+    open, that the profile has never been measured on a card like it:
+    an NVIDIA-measured profile is never silently applied to an AMD or
+    Apple machine (issue #1950). No note when the profile carries no
+    measurement record — community profiles are untested on any card,
+    and the flow already says so — or when this machine's vendor is
+    among the measured."""
+    measured = profile.get("measured_on") or []
+    if not measured or not gpu_card:
+        return None
+    vendor = gpu_card.get("vendor") or "unknown"
+    if vendor == "unknown" or any(vendor in entry.lower() for entry in measured):
+        return None
+    return (f"Note: the {profile['id']} profile was measured on {', '.join(measured)} — "
+            f"never on a card like yours ({gpu_card['name']}). Its picks rest on the "
+            "catalog's measured peaks, which depend on the model far more than on "
+            "the card, but no run has measured this profile on your hardware yet.")
 
 
 def assess(vram_gb: float, all_profiles: dict[str, dict] | None = None) -> dict:

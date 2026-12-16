@@ -47,8 +47,48 @@ class StillsMixin:
     NotWired) while this surface's methods live in their own module,
     unchanged."""
 
+    def _name_owner(self, name: str, subject_ids: list[str]) -> str | None:
+        """The subject a scratch file's name settles on, for the files
+        no registry entry covers: the longest subject id the name
+        carries as its first segment (`<id>-...` or `<id>_...`). A name
+        that continues a longer existing id belongs to that id, never
+        to its prefix — `mara-vell-front.png` is mara-vell's, though it
+        starts with `mara-` (#1953)."""
+        best = None
+        for sid in subject_ids:
+            if name.startswith((sid + "-", sid + "_")) and (best is None or len(sid) > len(best)):
+                best = sid
+        return best
+
+    def _picture_owners(self, rels: list[str]) -> dict[str, str]:
+        """Which subject's picture registry holds each of these files,
+        in one pass over the store. Registration is the record of who
+        a picture was made for (#1951), so it outranks any reading of
+        a file's name: a file registered to one subject is never
+        another's candidate, however it is named (#1953)."""
+        from depthdriver.core import pictures as picreg
+        wanted = set(rels)
+        out: dict[str, str] = {}
+        for row in self.store.list_subjects():
+            if not wanted:
+                break
+            sid = row["id"]
+            try:
+                doc = self.store.load(sid)
+            except ValueError:
+                continue
+            for rel in list(wanted):
+                if picreg.find_by_file(doc, rel) is not None:
+                    out[rel] = sid
+                    wanted.discard(rel)
+        return out
+
+    def _picture_owner(self, rel: str) -> str | None:
+        return self._picture_owners([rel]).get(rel)
+
     def _scan(self, subject_id: str) -> list[Path]:
         from depthdriver.studio.backend import STILL_EXT
+        ids = [row["id"] for row in self.store.list_subjects()]
         out = []
         for folder in ("gen", "review", "ref/" + subject_id):
             base = self.wip() / folder
@@ -56,7 +96,7 @@ class StillsMixin:
                 continue
             for p in base.iterdir():
                 if p.is_file() and p.suffix.lower() in STILL_EXT | MESH_EXT | SOUND_EXT | VIDEO_EXT and not self.hidden(p.name):
-                    if folder.startswith("ref/") or p.name.startswith((subject_id + "-", subject_id + "_")):
+                    if folder.startswith("ref/") or self._name_owner(p.name, ids) == subject_id:
                         out.append(p)
         return out
 
@@ -102,9 +142,18 @@ class StillsMixin:
                 row["path"] = str(entry["kept"])
                 row["kept_from"] = rel
                 rows[str(entry["kept"])] = row
-        for p in self._scan(doc["id"]):
-            if self.rel(p) not in registered:
-                rows.setdefault(self.rel(p), {"path": self.rel(p)})
+        candidates = [self.rel(p) for p in self._scan(doc["id"])]
+        candidates = [rel for rel in candidates if rel not in registered]
+        if candidates:
+            owners = self._picture_owners(candidates)
+            for rel in candidates:
+                owner = owners.get(rel)
+                if owner is not None and owner != doc["id"]:
+                    # Registered to another subject: it is that
+                    # subject's picture, never this one's candidate,
+                    # however the file is named (#1953).
+                    continue
+                rows.setdefault(rel, {"path": rel})
         out = []
         for rel, row in rows.items():
             p = self.root / rel
@@ -228,6 +277,13 @@ class StillsMixin:
         rel, state = str(body.get("path") or ""), body.get("state")
         if state not in picreg.STATES:
             raise ApiError(400, "state is approved, rejected, pending or hidden")
+        owner = subject_id if picreg.find_by_file(doc, rel) is not None \
+            else self._picture_owner(rel)
+        if owner is not None and owner != subject_id:
+            # A picture is judged on the subject it was made for; the
+            # registry names that subject, and no reading of the file's
+            # name moves it (#1953).
+            raise ApiError(400, f"that picture belongs to {owner}, not to {subject_id}")
         current = next((s for s in self.stills(doc) if s["path"] == rel), None)
         if current is None:
             raise ApiError(404, "no such still on this subject")

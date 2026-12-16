@@ -212,6 +212,40 @@ class Harness(unittest.TestCase):
         self.assertEqual(judged["suspicions"][0]["outcome"], cor.REFUTED)
         self.assertFalse(judged["flag_written"])
 
+    def test_an_instructed_proportion_fail_flags_a_gated_entry(self):
+        # Issue #2176: the judging path end to end — a fail
+        # explanation in the charge's instructed form ("too wide
+        # for the figure") classifies to a proportion claim and
+        # settles corroborated against the entry's declared bands,
+        # flagging the gated entry whose head the proportion_break
+        # construction drove past its band. The diagnosis proved
+        # this shape by hand on the enrolled entries; this pins it.
+        d = Path(self.dir.name)
+        home = d / "home-proportion"
+        (home / "meshes").mkdir(parents=True)
+        (home / "refs").mkdir(parents=True)
+        points, faces = figure()
+        base = glb.write_glb(d / "prop-base.glb", points, faces)
+        reference = _front_reference(points, faces, d / "prop-reference.png")
+        gates = proportion.gates_for(
+            {"measures": [{"id": "head", "view": "front", "min": 0.2, "max": 0.6}]})
+        built = construct.build("proportion_break", base, d / "prop-broken.glb",
+                                gates=gates)
+        entry = _entry("defect-proportion", kind="defect",
+                       expected={"verdict": "flagged", "claims": ["proportion"]},
+                       gates=gates)
+        (home / "meshes" / "defect-proportion.glb").write_bytes(
+            Path(built).read_bytes())
+        (home / "refs" / "defect-proportion.png").write_bytes(
+            Path(reference).read_bytes())
+        judged = run.judge_reading(
+            entry, _fail_review("The head is too wide for the figure."), home)
+        self.assertEqual(judged["state"], "flagged")
+        self.assertTrue(any(
+            s["source"] == "vl" and s["class"] == "proportion"
+            and s["outcome"] == cor.CORROBORATED
+            for s in judged["suspicions"]), judged["suspicions"])
+
     def test_the_structural_source_flags_a_headless_mesh_with_the_reviewer_silent(self):
         judged = run.judge_reading(self.defect, _pass_review(), self.headless_home)
         self.assertEqual(judged["state"], "flagged")
@@ -782,6 +816,34 @@ class PresentationAgreement(unittest.TestCase):
         # reference is presented, exactly as before the seam.
         standing = review_mod.assemble_prompt(case, entry, [], result_count=1)
         self.assertIn("This case declares no part measures", standing)
+
+    def test_the_assembled_charge_solicits_the_size_comparison(self):
+        # Issue #2176: the two proportion entries' assembled
+        # charges must ask the size question their settlement
+        # answers. Both enrol declared parts with bands; the body
+        # entry presents its reference, and the smooth entry's
+        # charge also solicits in its reference-less form, where
+        # the comparison's term is the figure's own frame.
+        import types
+        from depthdriver.smoke import review as review_mod
+        case = types.SimpleNamespace(kind="action", judge="mesh",
+                                     scenario="The scenario.", run={"data": {}})
+        entry = {"request": {"prompt": "the ask"}}
+        body = review_mod.assemble_prompt(
+            case, entry, [], result_count=1,
+            declared_parts=["head", "leg", "calf"], declared_bands=True,
+            reference_present=True)
+        self.assertIn("compare the size of each declared part "
+                      "against the reference figure", body)
+        self.assertIn("their proportions against the declared bands", body)
+        smooth = review_mod.assemble_prompt(
+            case, entry, [], result_count=1,
+            declared_parts=["head", "leg", "calf"], declared_bands=True,
+            reference_present=False)
+        self.assertIn("compare the size of each declared part "
+                      "against the figure's own frame", smooth)
+        self.assertIn("settled against the mesh itself, "
+                      "against the declared bands", smooth)
 
 
 if __name__ == "__main__":

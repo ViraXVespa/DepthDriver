@@ -57,6 +57,13 @@ Direct3D stages capped at 1536. Picture sizes are not a hardware setting: they c
 Community profiles reuse the 16 GB peaks (a model's peak depends on the model and settings far more than on the
 card) and leave out what cannot fit. Nobody has run them; each `why` line says what the pick rests on.
 
+**Which devices the profiles were measured on.** The 16 GB baseline's numbers were measured on an NVIDIA
+GeForce RTX 3080 Laptop GPU, and the profile records that in its `measured_on` line; the community profiles
+record nothing, because nobody has run them anywhere. AMD and Apple machines are in scope (Vira's ruling,
+2026-12-13): detection reads those GPUs too, and when setup picks a profile for one it says plainly that the
+profile has not been measured on that hardware. No profile has been measured on an AMD or Apple device yet —
+those runs are wanted the same way other sizes' runs are.
+
 **How fit is worked out.** A workflow's peak is `vram_mib` from the catalog (measured) or, when nothing is
 measured, `vram_est_mib` (the top of the estimate above, labeled "estimate"). Against a profile with `vram_gb` V:
 
