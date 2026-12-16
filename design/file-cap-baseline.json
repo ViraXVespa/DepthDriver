@@ -51,7 +51,7 @@
   },
   {
     "path": "depthdriver/cli/main.py",
-    "bytes": 59614,
+    "bytes": 59394,
     "raises": [
       {
         "from": 51536,
@@ -85,9 +85,9 @@
       },
       {
         "from": 58307,
-        "to": 59614,
-        "reason": "the fixed project id: Game.project_id, the init minting, the record stamp and the resolve caller (issue #1959)",
-        "issue": "#1959"
+        "to": 59394,
+        "reason": "the migration registry (issue #1948): the new core/migrations.py, the dd migrate --dry-run wiring in cli/main.py, and the schema-upgrade offer in core/check.py",
+        "issue": "#1948"
       }
     ]
   },
@@ -205,7 +205,7 @@
   },
   {
     "path": "depthdriver/core/check.py",
-    "bytes": 12317,
+    "bytes": 13068,
     "raises": [
       {
         "from": 11150,
@@ -224,6 +224,12 @@
         "to": 12317,
         "reason": "issue #1960's single-pass check: store.py gains the snapshot machinery (the bulk read_all routing, the once-validated load cache, the degradable fill) and check.py gains the snapshot with-block around its fourteen sweeps",
         "issue": "#1960"
+      },
+      {
+        "from": 12317,
+        "to": 13068,
+        "reason": "the migration registry (issue #1948): the new core/migrations.py, the dd migrate --dry-run wiring in cli/main.py, and the schema-upgrade offer in core/check.py",
+        "issue": "#1948"
       }
     ]
   },
@@ -240,6 +246,24 @@
         "to": 21908,
         "reason": "the jobs registry takes one cross-process lock, caps retained events, and refuses a second GPU job while one is queued or running",
         "issue": "#1847"
+      }
+    ]
+  },
+  {
+    "path": "depthdriver/core/migrations.py",
+    "bytes": 19077,
+    "raises": [
+      {
+        "from": null,
+        "to": 18559,
+        "reason": "the migration registry (issue #1948): the new core/migrations.py, the dd migrate --dry-run wiring in cli/main.py, and the schema-upgrade offer in core/check.py",
+        "issue": "#1948"
+      },
+      {
+        "from": 18559,
+        "to": 19077,
+        "reason": "the registry reads the marks document through the backend read, never Store.load_marks (which moves legacy marks in as a side effect of reading) \u2014 the enumeration comment and the regression test (issue #1948)",
+        "issue": "#1948"
       }
     ]
   },

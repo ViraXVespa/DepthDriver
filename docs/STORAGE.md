@@ -126,6 +126,41 @@ deleted. A damaged file is reported and left exactly where it was. The
 move runs once and reports itself through `dd migrate`. A files store
 needs no move: its `status.json` is already home.
 
+## Schema versions and the migration registry
+
+Every versioned document a project carries stamps its shape —
+`schema = "dd.config/1"` in depthdriver.toml, `schema: dd.type/1` in
+each type file, the same stamp on the lists, relations and recipe
+documents, and `dd.status/1` on the marks document. The shipped JSON
+schema for each kind pins the current version, so the schemas are the
+one list of record for what "current" means.
+
+From the January 1, 2027 release, a shape change that renames or
+reshapes a document registers an upgrade step in the migration
+registry (`depthdriver/core/migrations.py`), in the same change that
+bumps its kind's schema. Before that release there are no steps:
+renames remove the old names outright and each change updates project
+files itself.
+
+- `dd migrate --dry-run` lists the upgrades a project needs, each
+  step named with the versions it carries between.
+- `dd migrate` applies them. The run computes every upgrade before
+  writing anything: a document written by a newer DepthDriver, a
+  missing step in a chain, or a step that fails refuses the whole run
+  and names where it stopped — nothing is written. When a run does
+  apply, every document it changes is first copied into
+  `migration-backups/<stamp>/` in the game folder, its path mirrored
+  from the game root (the marks document is backed up as
+  `store/status.json`), and the report names that folder.
+- `dd check` offers pending upgrades as notes and names too-new
+  documents as problems. It never applies an upgrade.
+
+The config document is the one special case: depthdriver.toml is only
+ever edited surgically in this house, never rewritten, so a config
+step works on the file's text (a key rename that leaves comments and
+every other line exactly as they are) and the registry bumps its
+`schema =` line in place.
+
 ## What is not in the store
 
 Whichever backend a game picks, these stay plain files, because they are
