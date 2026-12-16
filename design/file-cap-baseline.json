@@ -347,7 +347,7 @@
   },
   {
     "path": "depthdriver/data/__init__.py",
-    "bytes": 172548,
+    "bytes": 173415,
     "raises": [
       {
         "from": 161972,
@@ -390,18 +390,30 @@
         "to": 172548,
         "reason": "set_field refuses a step-named path with the sections path written out",
         "issue": "#1913"
+      },
+      {
+        "from": 172548,
+        "to": 173415,
+        "reason": "the decision-name index (#1911): the export contract docs now state what data.json carries \u2014 the index, where the full tables live, and the staleness that covers the names",
+        "issue": "#1911"
       }
     ]
   },
   {
     "path": "depthdriver/data/cli.py",
-    "bytes": 103825,
+    "bytes": 103850,
     "raises": [
       {
         "from": 103812,
         "to": 103825,
         "reason": "the prompts block marked legacy on the surfaces that present it, and the set_fields refusal note",
         "issue": "#2062"
+      },
+      {
+        "from": 103825,
+        "to": 103850,
+        "reason": "the decision-name index (#1911): the export contract docs now state what data.json carries \u2014 the index, where the full tables live, and the staleness that covers the names",
+        "issue": "#1911"
       }
     ]
   },
@@ -663,7 +675,7 @@
   },
   {
     "path": "depthdriver/mcp/server.py",
-    "bytes": 192894,
+    "bytes": 192919,
     "raises": [
       {
         "from": 177543,
@@ -712,6 +724,12 @@
         "to": 192894,
         "reason": "refs_drift's out argument goes through the MCP write gate: the named _h_refs_drift handler, and the gate named in the refs_drift, set and set_many descriptions (issue #1843)",
         "issue": "#1843"
+      },
+      {
+        "from": 192894,
+        "to": 192919,
+        "reason": "the decision-name index (#1911): the export contract docs now state what data.json carries \u2014 the index, where the full tables live, and the staleness that covers the names",
+        "issue": "#1911"
       }
     ]
   },

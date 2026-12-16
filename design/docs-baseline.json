@@ -195,19 +195,25 @@
   },
   {
     "path": "design/dialogue-choices.md",
-    "bytes": 31700,
+    "bytes": 32034,
     "raises": [
       {
         "from": 31695,
         "to": 31700,
         "reason": "the dialogue-choices design doc's export link now points at ../docs/EXPORT.md (issue #1865)",
         "issue": "#1865"
+      },
+      {
+        "from": 31700,
+        "to": 32034,
+        "reason": "the decision-name index (#1911): the export contract docs now state what data.json carries \u2014 the index, where the full tables live, and the staleness that covers the names",
+        "issue": "#1911"
       }
     ]
   },
   {
     "path": "design/game-data.md",
-    "bytes": 74418,
+    "bytes": 74703,
     "raises": [
       {
         "from": 73842,
@@ -226,6 +232,12 @@
         "to": 74418,
         "reason": "\u00a73.5's worked dd data examples corrected to the forms that run; the bulk-form note points at set_many",
         "issue": "#1913"
+      },
+      {
+        "from": 74418,
+        "to": 74703,
+        "reason": "the decision-name index (#1911): the export contract docs now state what data.json carries \u2014 the index, where the full tables live, and the staleness that covers the names",
+        "issue": "#1911"
       }
     ]
   },
@@ -249,7 +261,7 @@
   },
   {
     "path": "design/mcp-server.md",
-    "bytes": 107651,
+    "bytes": 107701,
     "raises": [
       {
         "from": 99404,
@@ -298,6 +310,18 @@
         "to": 107651,
         "reason": "the read-only section names refs_drift among the writes for its out argument and the refs_drift row carries the gate; the regenerated index carries the gated out clause (issue #1843)",
         "issue": "#1843"
+      },
+      {
+        "from": 107651,
+        "to": 107676,
+        "reason": "the decision-name index (#1911): the export contract docs now state what data.json carries \u2014 the index, where the full tables live, and the staleness that covers the names",
+        "issue": "#1911"
+      },
+      {
+        "from": 107676,
+        "to": 107701,
+        "reason": "the decision-name index (#1911): the MCP doc inventory regenerated from the registry (tools/mcp_doc.py --write), as the gate requires",
+        "issue": "#1911"
       }
     ]
   },
@@ -311,7 +335,15 @@
   },
   {
     "path": "design/story-scenes.md",
-    "bytes": 20357
+    "bytes": 20731,
+    "raises": [
+      {
+        "from": 20357,
+        "to": 20731,
+        "reason": "the decision-name index (#1911): the export contract docs now state what data.json carries \u2014 the index, where the full tables live, and the staleness that covers the names",
+        "issue": "#1911"
+      }
+    ]
   },
   {
     "path": "design/studio-rebuild.md",
@@ -345,7 +377,15 @@
   },
   {
     "path": "docs/EXPORT.md",
-    "bytes": 19554
+    "bytes": 20511,
+    "raises": [
+      {
+        "from": 19554,
+        "to": 20511,
+        "reason": "the decision-name index (#1911): the export contract docs now state what data.json carries \u2014 the index, where the full tables live, and the staleness that covers the names",
+        "issue": "#1911"
+      }
+    ]
   },
   {
     "path": "docs/GAMERIGHT.md",
@@ -367,7 +407,7 @@
   },
   {
     "path": "docs/INDEX.md",
-    "bytes": 46594,
+    "bytes": 46619,
     "raises": [
       {
         "from": 44717,
@@ -404,6 +444,12 @@
         "to": 46594,
         "reason": "the migration registry (issue #1948): the registry section in docs/STORAGE.md, the dd migrate row in docs/INDEX.md, and migrations.py in design/code-map.md",
         "issue": "#1948"
+      },
+      {
+        "from": 46594,
+        "to": 46619,
+        "reason": "the decision-name index (#1911): the MCP doc inventory regenerated from the registry (tools/mcp_doc.py --write), as the gate requires",
+        "issue": "#1911"
       }
     ]
   },
