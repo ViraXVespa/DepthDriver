@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """GameRight's baseline adjudication, run beside the baseline pawl.
 
-The pawl (tools/baseline_pawl.py, issue #1730) fails a change
+The pawl (issue #1730) fails a change
 whose size baseline re-saves upward without its record — the
 record being a denomination under design/baseline-growth.d/.
 GameRight's prove machinery carries the same adjudication in
@@ -57,8 +57,8 @@ located, not imported: $GAMERIGHT_BIN, then `gameright` on
 PATH, then the prescribed per-user venv
 (~/.venvs/gameright), which holds editable installs of the
 coupled GameRight checkout — the gate judges with the live
-tree and names its version, exactly as tools/roadmap_check.py
-does for the roadmap gate. When no nameable install is found
+tree and names its version, exactly as the roadmap gate's
+wrapper does for the roadmap. When no nameable install is found
 the gate says so in plain words and passes; CI sets
 BASELINE_GR_REQUIRED=1 on the check steps, where "cannot
 run here" is a failure, not a pass (the roadmap gate's

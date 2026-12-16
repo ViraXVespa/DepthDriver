@@ -1168,7 +1168,7 @@
   },
   {
     "path": "tools/baseline_gr_check.py",
-    "bytes": 10194,
+    "bytes": 10169,
     "raises": [
       {
         "from": null,
