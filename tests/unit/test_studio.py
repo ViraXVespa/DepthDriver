@@ -8096,5 +8096,48 @@ class RecipeDoor(GameCase):
         self.assertEqual(len(practice), 1)
 
 
+class SectionSaveFlagAnswers(GameCase):
+    """Issue #1919: a Studio section save answered with the flagged list
+    but no `mine` marks — it called linked_flags without the signer. A
+    store save raises its flags under the record's standing signature
+    (the `_flag_linked` rule), so the answer now marks with that name:
+    the flags the save raised read as the editor's own, and an unsigned
+    record's flags stand unmarked rather than invented."""
+
+    def setUp(self):
+        super().setUp()
+        from depthdriver.data import add_link
+        self.b = Backend(load_game(self.root))
+        self.b.create({"type": "hero", "name": "Hero", "id": "hero"})
+        self.b.create({"type": "coin", "name": "Gold", "id": "gold"})
+        add_link(self.b.store, "hero", "hero", "carries", "coin/gold")
+        self.b.set_step("hero", "start", {"action": "finish"})
+        self.clear_gold()
+
+    def clear_gold(self):
+        self.b.store.clear_flag("gold", kind="soft", all_soft=True)
+
+    def test_a_section_save_marks_the_flags_it_raised(self):
+        from depthdriver.data import set_field
+        set_field(self.b.store, "hero", "hero", "lore.description",
+                  "A brave keeper.", by="Alice")
+        self.clear_gold()
+        out = self.b.save_section("hero", "details", {"data": {}})
+        (row,) = out["flagged"]
+        self.assertEqual(row["id"], "gold")
+        self.assertEqual(row["soft"][0]["by"], "Alice",
+                         "the save raised its flag under the record's signature")
+        self.assertTrue(row["soft"][0]["mine"],
+                        "the answer marks that flag as the editor's own")
+
+    def test_an_unsigned_records_flags_stand_unmarked(self):
+        out = self.b.save_section("hero", "details", {"data": {}})
+        (row,) = out["flagged"]
+        self.assertEqual(row["id"], "gold")
+        self.assertNotIn("by", row["soft"][0], "no name known, none invented")
+        self.assertNotIn("mine", row["soft"][0],
+                         "an unmarked answer, not a guessed one")
+
+
 if __name__ == "__main__":
     unittest.main()

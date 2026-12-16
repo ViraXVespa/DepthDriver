@@ -399,7 +399,11 @@ class StepsMixin:
             saved = self.store.save(doc)
         except ValueError as exc:
             raise ApiError(400, str(exc)) from None
-        return {"subject": saved, "flagged": linked_flags(self.store, saved["id"])}
+        # The save raised its flags under the record's standing signature
+        # (the store's `_flag_linked` rule), so the answer marks the
+        # editor's own flags with that same name (issue #1919).
+        return {"subject": saved,
+                "flagged": linked_flags(self.store, saved["id"], by=saved.get("updated_by"))}
 
     def link(self, subject_id: str, body: dict) -> dict:
         from depthdriver.studio.backend import ApiError
