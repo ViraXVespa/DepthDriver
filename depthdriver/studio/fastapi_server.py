@@ -632,11 +632,28 @@ def make_fastapi_app(game: Game, *, simulate: bool, pin: str = "",
     async def body_of(request: Request) -> dict | Response:
         """The request body's read: the contract's size cap and its two
         400s, in its order (a malformed body is answered before the PIN
-        is checked)."""
-        length = int(request.headers.get("Content-Length", 0) or 0)
+        is checked). The body is read however it arrives — a declared
+        Content-Length or chunked (#1844) — and the cap is enforced on
+        the bytes actually read, with a running total, so a streamed
+        body is never dropped for lacking a length header and never
+        slips past the cap for the same reason."""
+        try:
+            length = int(request.headers.get("Content-Length", 0) or 0)
+        except ValueError:
+            length = 0  # an unparseable length declares nothing; the read decides
         if length > MAX_BODY:
             return _json(413, {"error": "request too large"})
-        raw = await request.body() if length else b""
+        chunks: list[bytes] = []
+        total = 0
+        try:
+            async for chunk in request.stream():
+                total += len(chunk)
+                if total > MAX_BODY:
+                    return _json(413, {"error": "request too large"})
+                chunks.append(chunk)
+        except Exception:
+            return _json(400, {"error": "the request body could not be read"})
+        raw = b"".join(chunks)
         try:
             body = json.loads(raw.decode("utf-8") or "{}")
         except (UnicodeDecodeError, json.JSONDecodeError):
