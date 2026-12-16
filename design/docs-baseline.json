@@ -71,7 +71,7 @@
   },
   {
     "path": "design/code-map.md",
-    "bytes": 13583,
+    "bytes": 13607,
     "raises": [
       {
         "from": 12272,
@@ -180,6 +180,12 @@
         "to": 13583,
         "reason": "the migration registry (issue #1948): the registry section in docs/STORAGE.md, the dd migrate row in docs/INDEX.md, and migrations.py in design/code-map.md",
         "issue": "#1948"
+      },
+      {
+        "from": 13583,
+        "to": 13607,
+        "reason": "GameRight's baseline adjudication runs in the gate beside the pawl (issue #2241): the new baseline_gr_check guard, its check_pr step and guard inputs, and its code-map row",
+        "issue": "#2241"
       }
     ]
   },
@@ -349,13 +355,19 @@
   },
   {
     "path": "docs/GAMERIGHT.md",
-    "bytes": 29321,
+    "bytes": 35539,
     "raises": [
       {
         "from": 29126,
         "to": 29366,
         "reason": "the roadmap re-render for the current board, the GAMERIGHT.md install block rewritten for both platforms, and the code-map row naming tools/venv_paths.py (issues #1741, #1838, #1851)",
         "issue": "#1851"
+      },
+      {
+        "from": 29321,
+        "to": 35539,
+        "reason": "the public-surface sweep adoption record (issue #2232): the dated section records the verdict-equivalence proof and the denomination that gameright sweep is the standing tool for GitHub-surface sweeps while the local guards stand",
+        "issue": "#2232"
       }
     ]
   },

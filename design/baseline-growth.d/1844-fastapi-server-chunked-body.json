@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":42822,"issue":"#1844","path":"depthdriver/studio/fastapi_server.py","reason":"the chunked-body read (#1844): the streamed body read with its running-total cap lives in body_of in the studio's FastAPI shell","to":43633}]

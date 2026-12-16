@@ -22,12 +22,19 @@ on more than one file standing once — in one canonical form,
 so two renders of the same denominations agree byte for byte
 and a second render changes nothing.
 
-The landing carry (.github/workflows/baseline-growth.yml)
-runs this on pushes to main that move a denomination and
-commits the rendered ledger; the baseline pawl
-(tools/baseline_pawl.py) verifies a change's denominations
-and that the ledger in the tree is a render of landed
-denominations, instead of adjudicating a hand-carried copy.
+The render lands as its own pull request (issue #2256):
+when a landing leaves denominations unrendered on main,
+the landing desk runs this on a branch off current main
+and opens the render as the last step of its landing
+sequence. (Until this issue a workflow carried the render
+onto main by direct push; branch protection declines those
+pushes, GH006, so the carry was removed and the route
+became a pull request.) The baseline pawl
+(tools/baseline_pawl.py) verifies a change's denominations,
+and accepts a ledger difference only as that render —
+the baselines and denominations standing as they stood at
+the base, the ledger standing as this tool's render of
+them — instead of adjudicating a hand-carried copy.
 
 By hand: `python tools/baseline_growth.py` verifies the
 committed ledger matches its denominations;
