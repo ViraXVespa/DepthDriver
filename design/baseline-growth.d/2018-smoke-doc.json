@@ -1,0 +1,1 @@
+[{"baseline":"design/docs-baseline.json","from":53949,"issue":"#2018","path":"docs/SMOKE.md","reason":"the watch section's 'Reviews are bounded too' bullet and the --review-timeout-seconds naming in the --watch option summary (issue #2018)","to":55127}]

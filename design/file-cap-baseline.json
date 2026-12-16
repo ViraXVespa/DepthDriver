@@ -395,13 +395,19 @@
   },
   {
     "path": "depthdriver/data/cli.py",
-    "bytes": 103825,
+    "bytes": 104160,
     "raises": [
       {
         "from": 103812,
         "to": 103825,
         "reason": "the prompts block marked legacy on the surfaces that present it, and the set_fields refusal note",
         "issue": "#2062"
+      },
+      {
+        "from": 103825,
+        "to": 104160,
+        "reason": "the #1919 mine-marking lands on all four surfaces at once: the CLI answer, the Studio data save and section save, and the MCP set answers with their flagged list",
+        "issue": "#1919"
       }
     ]
   },
@@ -663,7 +669,7 @@
   },
   {
     "path": "depthdriver/mcp/server.py",
-    "bytes": 192894,
+    "bytes": 194476,
     "raises": [
       {
         "from": 177543,
@@ -712,6 +718,12 @@
         "to": 192894,
         "reason": "refs_drift's out argument goes through the MCP write gate: the named _h_refs_drift handler, and the gate named in the refs_drift, set and set_many descriptions (issue #1843)",
         "issue": "#1843"
+      },
+      {
+        "from": 192894,
+        "to": 194476,
+        "reason": "the #1919 mine-marking lands on all four surfaces at once: the CLI answer, the Studio data save and section save, and the MCP set answers with their flagged list",
+        "issue": "#1919"
       }
     ]
   },
@@ -996,13 +1008,19 @@
   },
   {
     "path": "depthdriver/studio/api.py",
-    "bytes": 24121,
+    "bytes": 24156,
     "raises": [
       {
         "from": 23790,
         "to": 24121,
         "reason": "the jobs registry takes one cross-process lock, caps retained events, and refuses a second GPU job while one is queued or running",
         "issue": "#1847"
+      },
+      {
+        "from": 24121,
+        "to": 24156,
+        "reason": "the #1919 mine-marking lands on all four surfaces at once: the CLI answer, the Studio data save and section save, and the MCP set answers with their flagged list",
+        "issue": "#1919"
       }
     ]
   },
@@ -1120,7 +1138,7 @@
   },
   {
     "path": "depthdriver/studio/steps.py",
-    "bytes": 22519,
+    "bytes": 22770,
     "raises": [
       {
         "from": 21244,
@@ -1133,6 +1151,12 @@
         "to": 22519,
         "reason": "Approvals record who made them: the actor stamps on step finish/reopen and picture judging, and the step rows that carry them",
         "issue": "#1946"
+      },
+      {
+        "from": 22519,
+        "to": 22770,
+        "reason": "the #1919 mine-marking lands on all four surfaces at once: the CLI answer, the Studio data save and section save, and the MCP set answers with their flagged list",
+        "issue": "#1919"
       }
     ]
   },
@@ -1268,7 +1292,7 @@
   },
   {
     "path": "tools/baseline_growth.py",
-    "bytes": 15834,
+    "bytes": 16216,
     "raises": [
       {
         "from": null,
@@ -1281,12 +1305,18 @@
         "to": 15834,
         "reason": "CI programme item 1: branches stop carrying the rendered baseline-growth ledger \u2014 the pawl names any ledger that differs from the base's and the append writes denominations only; both tools grow past the cap and the growth stands as recorded debt",
         "issue": "#2211"
+      },
+      {
+        "from": 15834,
+        "to": 16216,
+        "reason": "the growth ledger render's route to main (issue #2256): the pawl learns the pure render diff, the renderer's docstring names the route",
+        "issue": "#2256"
       }
     ]
   },
   {
     "path": "tools/baseline_pawl.py",
-    "bytes": 18505,
+    "bytes": 24143,
     "raises": [
       {
         "from": null,
@@ -1305,6 +1335,12 @@
         "to": 18580,
         "reason": "CI programme item 1: branches stop carrying the rendered baseline-growth ledger \u2014 the pawl names any ledger that differs from the base's and the append writes denominations only; both tools grow past the cap and the growth stands as recorded debt",
         "issue": "#2211"
+      },
+      {
+        "from": 18505,
+        "to": 24143,
+        "reason": "the growth ledger render's route to main (issue #2256): the pawl learns the pure render diff, the renderer's docstring names the route",
+        "issue": "#2256"
       }
     ]
   },

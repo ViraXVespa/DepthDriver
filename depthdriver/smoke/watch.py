@@ -1910,7 +1910,7 @@ class Watcher:
     def _run_one_review(self, case) -> bool:
         """Review one case's freshest run. True when a review was
         recorded; a review that could not run is set aside for the
-        session (see __init__), one the yield interrupted stays
+        session (see the constructor), one the yield interrupted stays
         owed, and one that runs past the review deadline is set
         aside as timed out, its timeout recorded on the case (issue
         #2018) — all False, and none is the case's fault."""
