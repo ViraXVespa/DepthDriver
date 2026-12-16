@@ -1,0 +1,66 @@
+name: Issue sort
+
+# The birth rule's mechanical half (issue #1901). design/issue-organization.md
+# asks every issue to be born organized, but form dropdowns are body text —
+# no label ever followed from them — and CLI/API filings skip forms entirely.
+# The Author's rulings on #1901 settle the enforcement as a sorting step after
+# filing: the mechanical half runs automatically (this workflow: on each new
+# issue, plus an hourly sweep for misses), the judgment half runs when she
+# asks an agent. The sorter (tools/issue_sort.py) copies the form's answers
+# into the state:/desk:/needs: labels, applies the standing defaults where
+# no form supplied an axis (settings: .github/issue-sort.yml), and posts the
+# suggested row and door as a comment — a suggestion, never the record.
+#
+# The script runs from the default branch and never checks out or runs code
+# from an issue; it only reads the issue's own text through the API. The
+# code-map read is GameRight's exact parser, installed from the coupled
+# GameRight checkout the same way .github/workflows/gameright.yml installs
+# it (issue #2112's coupling form).
+
+on:
+  issues:
+    types: [opened, edited]
+  schedule:
+    # Hourly, off the top of the hour; the issues leg above keeps a new
+    # filing sorted long before the sweep would reach it.
+    - cron: "45 * * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Only print what the sorter would do (true or false)"
+        default: "false"
+
+permissions: {}
+
+jobs:
+  sort:
+    if: github.event_name != 'issues' || github.event.issue.pull_request == null
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    concurrency:
+      group: issue-sort
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - uses: actions/checkout@v4
+        with:
+          repository: ViraXVespa/GameRight
+          ref: main
+          path: .coupling/GameRight
+
+      - name: Install gameright (coupled tree)
+        run: python3 tools/coupling.py setup --partner-path .coupling/GameRight --current --no-config
+
+      - name: Sort
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 tools/issue_sort.py ${{ github.event_name == 'issues' && 'sort-one' || 'sweep' }}

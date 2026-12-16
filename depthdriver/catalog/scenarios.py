@@ -504,6 +504,52 @@ def find_scenarios(game, query: str, profile: dict | None = None,
 
 # ---- apply (§5.8 preview, §5.3 step 4) ---------------------------------------------
 
+def _ends_words(type_ids) -> str:
+    """A relation's declared ends in plain words: 'a slime', 'a slime or a coin'."""
+    words = [f"a {t}" for t in type_ids or []]
+    if not words:
+        return "nothing"
+    if len(words) == 1:
+        return words[0]
+    return ", ".join(words[:-1]) + f" or {words[-1]}"
+
+
+def _link_refusal(relations: dict, src_type: str, rel_name: str, dst_type: str) -> str | None:
+    """Why this game's relations refuse the link src -rel-> dst, in plain
+    words — or None when the link fits, or when no relation declares the
+    name (the link is then untyped and any ends go).
+
+    Mirrors the choice Apply makes: the relation the name declares first,
+    then the one that declares the name as its inverse — that link is
+    stored under the declaring relation, from the target, so its ends
+    must fit the other way round."""
+    rows = relations.get("relations") or []
+    declared = next((r for r in rows if r.get("id") == rel_name), None)
+    if declared is not None:
+        if src_type in (declared.get("from") or []) and dst_type in (declared.get("to") or []):
+            return None
+        return (f"this game's '{rel_name}' goes from {_ends_words(declared.get('from'))} "
+                f"to {_ends_words(declared.get('to'))}, not from a {src_type} to a {dst_type}")
+    inverse = next((r for r in rows if r.get("inverse") == rel_name), None)
+    if inverse is not None:
+        if dst_type in (inverse.get("from") or []) and src_type in (inverse.get("to") or []):
+            return None
+        return (f"this game's '{inverse.get('id')}' goes from {_ends_words(inverse.get('from'))} "
+                f"to {_ends_words(inverse.get('to'))}, so '{rel_name}' does not link "
+                f"a {src_type} to a {dst_type}")
+    return None
+
+
+def _relations_of(game) -> dict:
+    """The game's relations for a link read; an unreadable file reads as
+    none declared, the same fallback validate and Apply already use."""
+    from depthdriver.data import load_relations
+    try:
+        return load_relations(game)
+    except ValueError:
+        return {"relations": []}
+
+
 def provenance(scenario: dict) -> str:
     """The stamp Apply writes on each subject it creates (OQ1)."""
     return f"{scenario.get('id')}@{scenario.get('version')}"
@@ -518,6 +564,8 @@ def plan_apply(game, scenario: dict, name: str, keep_mine: bool = False,
     only, and an outline whose type the game does not have is not a subject
     the preview names. Conflicts (§5.7) ride along as choices: keeping yours
     leaves the differing feature out and relabels the route untested.
+    A link the game's relations refuse is named in `links_not_made`, the
+    same rows Apply reports when it does not make the link.
 
     `report` is a resolve report the caller already computed for this same
     game and scenario (Apply does, for its would-add bricks): resolving is
@@ -551,7 +599,27 @@ def plan_apply(game, scenario: dict, name: str, keep_mine: bool = False,
                          "link": outline.get("link")})
         files.append({"path": f"subjects/{outline.get('type')}/<new>.json",
                       "words": f"New {label.lower()}: {subject_name}"})
+    # A link this game's relations refuse is named here, in the preview,
+    # as the row Apply will report — never discovered after the fact
+    # (issue #1917). Only links between subjects the preview names can be
+    # judged; a link to an outline Apply skips is that skip's own story.
+    links_not_made: list[dict] = []
+    planned = {str(s["as"]): s for s in subjects}
+    relations = _relations_of(game)
+    for subject in subjects:
+        link = subject.get("link")
+        if not link:
+            continue
+        target = planned.get(str(link.get("to")))
+        if target is None:
+            continue
+        reason = _link_refusal(relations, str(subject["type"]),
+                               str(link.get("rel") or ""), str(target["type"]))
+        if reason:
+            links_not_made.append({"as": subject["as"], "rel": str(link.get("rel") or ""),
+                                   "to": link.get("to"), "reason": reason})
     return {"scenario": scenario_summary(scenario), "files": files, "subjects": subjects,
+            "links_not_made": links_not_made,
             "conflicts": report["conflicts"], "not_available": report["not_available"],
             "route_label": UNTESTED_LABEL if (report["conflicts"] and keep_mine) or report["route_label"] else "",
             "provenance": provenance(scenario)}
@@ -563,7 +631,10 @@ def apply_scenario(game, store, scenario: dict, name: str, keep_mine: bool = Fal
     Returns the plan plus the created subjects. A scenario with problems in
     the file itself cannot be applied (§5.6); features that are simply
     missing do not stop it — those outlines whose type the game does not
-    have are named in `skipped`, never silently dropped."""
+    have are named in `skipped`, never silently dropped. A link that is
+    not made — the game's relations refuse it, or an outline it joins was
+    skipped — is named in `links_not_made` with the reason, never silently
+    dropped either (issue #1917)."""
     problems = validate_scenario(game, scenario)
     fatal = [p for p in problems if "links to" in p or "does not pin" in p or "is empty" in p]
     if fatal:
@@ -599,22 +670,27 @@ def apply_scenario(game, store, scenario: dict, name: str, keep_mine: bool = Fal
         by_as[str(outline.get("as"))] = doc
         created.append({"id": doc["id"], "type": type_id, "name": doc["name"], "scenario": stamp})
     # Links come after every outline exists, stored once on the from record.
+    # A link that is not made is named in the result with its reason —
+    # both subjects still stand created, but the drop is never silent.
+    links_not_made: list[dict] = []
     for outline in scenario.get("makes") or []:
         link = outline.get("link")
         if not link:
             continue
         src_doc = by_as.get(str(outline.get("as")))
         dst_doc = by_as.get(str(link.get("to")))
+        rel_name = str(link.get("rel"))
         if src_doc is None or dst_doc is None:
+            absent = outline.get("as") if src_doc is None else link.get("to")
+            links_not_made.append({"as": outline.get("as"), "rel": rel_name,
+                                   "to": link.get("to"),
+                                   "reason": f"the {absent!r} outline was not created, "
+                                             f"so this link has nothing to join"})
             continue
         # The scenario's link names the outline it belongs to (`to`); the record
         # stores the link once, under the declared relation id, on the `from` record.
-        from depthdriver.data import add_link, load_relations
-        rel_name = str(link.get("rel"))
-        try:
-            relations = load_relations(game)
-        except ValueError:
-            relations = {"relations": []}
+        from depthdriver.data import add_link
+        relations = _relations_of(game)
         declared = next((r for r in relations.get("relations") or [] if r.get("id") == rel_name), None)
         inverse = next((r for r in relations.get("relations") or [] if r.get("inverse") == rel_name), None)
         try:
@@ -627,7 +703,11 @@ def apply_scenario(game, store, scenario: dict, name: str, keep_mine: bool = Fal
             else:
                 add_link(store, src_doc["type"], src_doc["id"], rel_name,
                          f"{dst_doc['type']}/{dst_doc['id']}")
-        except ValueError:
-            pass  # a link that does not fit still leaves both subjects created
+        except ValueError as exc:
+            reason = _link_refusal(relations, src_doc["type"], rel_name,
+                                   dst_doc["type"]) or str(exc)
+            links_not_made.append({"as": outline.get("as"), "rel": rel_name,
+                                   "to": link.get("to"), "reason": reason})
     return {**plan, "created": created, "skipped": skipped, "copied": copied,
+            "links_not_made": links_not_made,
             "files_written": copied + [f"subjects/{c['type']}/{c['id']}.json" for c in created]}

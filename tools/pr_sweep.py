@@ -30,6 +30,20 @@ stop. The block is lifted only when a later head reads clean and has
 check runs. State lives on the PR itself: the label and small hidden
 markers inside the sweeper's own comments, so nothing else needs
 storing, and a repeat pass over an unchanged head changes nothing.
+
+A second axis runs beside the block (issue #2213): HEAD MOVEMENT. A
+blocked-or-conflicted pull request whose owner is visibly active can
+still be going nowhere — the activity is a polling loop while the
+branch itself never moves, and CI can never start on a conflicted
+head. So a non-draft pull request that is conflicted (or at zero
+check runs past the same grace) AND whose head commit is older than
+the cure window (settings: `stale_minutes`) is named CURE-READY: a
+comment puts the head's last movement time on its face and the
+`cure-ready` label (settings: `cure_label`) marks the branch for a
+cure worker under the standing claim machinery. The sweeper
+denominates and dispatches nothing itself; dispatching the cure is
+the desks' act. The cure naming lifts when the head moves or the
+stall otherwise clears.
 """
 from __future__ import annotations
 
@@ -51,6 +65,8 @@ MARK = "dd-pr-sweep"
 DEFAULTS = {
     "label": "ci-suppressed",
     "grace_minutes": 10,
+    "cure_label": "cure-ready",
+    "stale_minutes": 30,
 }
 MARKER = re.compile(r"<!--\s*" + MARK + r":(\w+)((?:\s+\w+=\S+)*)\s*-->")
 
@@ -91,8 +107,12 @@ def parse_config(text: str) -> dict:
             cfg[key] = val.strip("'\"")
     if not cfg["label"]:
         raise ValueError("pr-sweep.yml: label must not be empty")
+    if not cfg["cure_label"]:
+        raise ValueError("pr-sweep.yml: cure_label must not be empty")
     if cfg["grace_minutes"] < 0:
         raise ValueError("pr-sweep.yml: grace_minutes must be 0 or more")
+    if cfg["stale_minutes"] < 0:
+        raise ValueError("pr-sweep.yml: stale_minutes must be 0 or more")
     return cfg
 
 
@@ -156,6 +176,8 @@ class PrSweep:
         self.now = now or datetime.now(timezone.utc)
         self.label = cfg["label"]
         self.grace = timedelta(minutes=cfg["grace_minutes"])
+        self.cure_label = cfg.get("cure_label", DEFAULTS["cure_label"])
+        self.stale = timedelta(minutes=cfg.get("stale_minutes", DEFAULTS["stale_minutes"]))
 
     # -- the standing block, read back from the sweeper's own comments
     def _block_state(self, comments: list[dict]) -> tuple[str | None, bool]:
@@ -203,6 +225,58 @@ class PrSweep:
                 f"**Block lifted by the PR sweeper.** The head (`{head[:7]}`) now "
                 f"reads clean and has check runs, so the `{self.label}` label comes off.")
 
+    # -- the cure naming, read back from the sweeper's own comments
+    def _cure_state(self, comments: list[dict]) -> tuple[str | None, bool]:
+        """(head of the latest cure naming, whether a lift answered it).
+        Only the sweeper's own (bot) comments count, as for the block."""
+        cured_head, lifted = None, False
+        for c in comments:
+            kind = read_marker(c["body"])
+            if not kind or not is_bot(c.get("user")):
+                continue
+            if kind[0] == "cure":
+                cured_head, lifted = kind[1].get("head"), False
+            elif kind[0] == "curelift":
+                lifted = True
+        return cured_head, lifted
+
+    def _cure_text(self, pr: dict, moved: datetime, idle: timedelta,
+                   conflicted: bool, zero_past_grace: bool) -> str:
+        head = pr["head_sha"]
+        reasons = []
+        if conflicted:
+            reasons.append(
+                "- It stands **in conflict with its base** (mergeable state: "
+                "dirty), so no CI can start on it at all.")
+        if zero_past_grace:
+            reasons.append(
+                f"- Its head stands at **zero check runs** past the grace "
+                f"window ({self.cfg['grace_minutes']} minutes), so nothing is "
+                f"verifying it.")
+        return (f"{marker('cure', head=head, moved=fmt_time(moved))}\n"
+                f"**Cure-ready (PR sweeper): this branch has stopped moving "
+                f"and cannot land itself.**\n\n"
+                f"- Its head commit (`{head[:7]}`) is dated "
+                f"**{fmt_time(moved)}** — {age_words(idle)} ago. The head has "
+                f"not moved within the cure window "
+                f"({self.cfg['stale_minutes']} minutes); comments and other "
+                f"activity on the pull request are not branch movement.\n"
+                + "\n".join(reasons) +
+                f"\n\nThe `{self.cure_label}` label names this branch for a "
+                f"cure worker under the standing claim machinery — the owner's "
+                f"activity does not hold it. The sweeper denominates and "
+                f"dispatches nothing itself; dispatching the cure is the "
+                f"desks' act. Push a head that clears the stall and the "
+                f"sweeper lifts this naming on its next pass. The design is "
+                f"issue #2213; the sweeper's block is issue #2163's guard.")
+
+    def _cure_lift_text(self, pr: dict) -> str:
+        head = pr["head_sha"]
+        return (f"{marker('curelift', head=head)}\n"
+                f"**Cure-ready lifted by the PR sweeper.** The head "
+                f"(`{head[:7]}`) has moved or the stall has otherwise "
+                f"cleared, so the `{self.cure_label}` label comes off.")
+
     def evaluate(self, pr: dict, dry_run: bool = False) -> str:
         number, head = pr["number"], pr["head_sha"]
         commit = self.gh.head_commit(head)
@@ -213,9 +287,30 @@ class PrSweep:
             stamps.append(parse_time(commit["date"]))
         age = self.now - max(stamps)
         zero_past_grace = runs == 0 and not pr["draft"] and age >= self.grace
-        finding = directive or zero_past_grace
+        comments = self.gh.pr_comments(number)
 
-        blocked_head, lifted = self._block_state(self.gh.pr_comments(number))
+        # Head movement is the head commit's own date: a push that moves
+        # the branch replaces the head, while comments, labels and polls
+        # — the owner's activity — never do.
+        moved = parse_time(commit["date"]) if commit.get("date") else None
+        idle = (self.now - moved) if moved is not None else None
+        conflicted = pr.get("mergeable_state") == "dirty"
+        cure_ready = (not pr["draft"] and (conflicted or zero_past_grace)
+                      and idle is not None and idle >= self.stale)
+
+        block = self._block_leg(pr, comments, runs, directive,
+                                zero_past_grace, age, dry_run)
+        cure = self._cure_leg(pr, comments, cure_ready, moved, idle,
+                              conflicted, zero_past_grace, dry_run)
+        parts = [p for p in (block, cure) if p and p != "clean"]
+        return "+".join(parts) if parts else "clean"
+
+    def _block_leg(self, pr: dict, comments: list[dict], runs: int,
+                   directive: bool, zero_past_grace: bool, age: timedelta,
+                   dry_run: bool) -> str:
+        number, head = pr["number"], pr["head_sha"]
+        finding = directive or zero_past_grace
+        blocked_head, lifted = self._block_state(comments)
         standing = blocked_head is not None and not lifted
 
         if finding:
@@ -237,6 +332,36 @@ class PrSweep:
             # act, not the sweeper's to lift.
             return "label-not-ours"
         return "clean"
+
+    def _cure_leg(self, pr: dict, comments: list[dict], cure_ready: bool,
+                  moved: datetime | None, idle: timedelta | None,
+                  conflicted: bool, zero_past_grace: bool,
+                  dry_run: bool) -> str | None:
+        number, head = pr["number"], pr["head_sha"]
+        cured_head, lifted = self._cure_state(comments)
+        standing = cured_head is not None and not lifted
+
+        if cure_ready:
+            if standing and cured_head == head:
+                return "already-cure-ready"
+            if not dry_run:
+                self.gh.comment(number, self._cure_text(pr, moved, idle,
+                                                        conflicted,
+                                                        zero_past_grace))
+                if self.cure_label not in pr["labels"]:
+                    self.gh.add_label(number, self.cure_label)
+            return "cure-ready"
+        if standing:
+            if not dry_run:
+                self.gh.comment(number, self._cure_lift_text(pr))
+                if self.cure_label in pr["labels"]:
+                    self.gh.remove_label(number, self.cure_label)
+            return "cure-lifted"
+        if self.cure_label in pr["labels"]:
+            # The label without the sweeper's naming under it is a
+            # person's act, not the sweeper's to lift.
+            return "cure-label-not-ours"
+        return None
 
     def sweep(self, dry_run: bool = False) -> list[tuple[int, str]]:
         return [(pr["number"], self.evaluate(pr, dry_run)) for pr in self.gh.open_prs()]
@@ -275,6 +400,7 @@ class Gh:
     def open_prs(self) -> list[dict]:
         return [{"number": p["number"], "draft": bool(p.get("draft")),
                  "head_sha": p["head"]["sha"],
+                 "mergeable_state": p.get("mergeable_state"),
                  "labels": [l["name"] for l in p["labels"]],
                  "updated_at": p["updated_at"],
                  "author": p["user"]["login"]}

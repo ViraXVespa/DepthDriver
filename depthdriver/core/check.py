@@ -194,67 +194,71 @@ def run_check(game, how: str = "") -> dict:
         problem(p)
     try:
         store = Store(game, Layout.real(game))
-        for p in progression_problems(store):
-            problem(p)
-        for p in dialog_problems(store):
-            problem(p)
-        for p in subject_reference_problems(store):
-            problem(p)
-        # Referential integrity (#1954): the store's own references —
-        # a stored link's target, a copy's template, an approval's kept
-        # file — named when the thing they point at is gone; a file in a
-        # subject's folder no record names is a note.
-        ref_problems, ref_notes = referential_problems(store)
-        for p in ref_problems:
-            problem(p)
-        for n in ref_notes:
-            note(n)
-        # Reference pools (#737): an entry naming a file that is not there
-        # is a problem; a picture in a pool folder no entry names is a note.
-        for p in ref_pool_problems(store):
-            problem(p)
-        for n in ref_pool_notes(store):
-            note(n)
-        # Primary references (#1245): a subject with refs but none seated
-        # in the identity family is pool-only — a note here, at filing
-        # time, instead of a surprise at generation time.
-        for n in ref_primary_notes(store):
-            note(n)
-        # Image fields: the write path judges the value's shape (words
-        # that name a picture); a named picture that is not there is this
-        # sweep's problem, the same division as the pools above.
-        for p in image_field_problems(store):
-            problem(p)
-        for p in subject_chain_problems(store):
-            problem(p)
-        for p in subject_schema_problems(store):
-            problem(p)
-        for pair in find_mirrored_links(store):
-            problem(f"{pair['drop']} holds a mirrored copy of the {pair['rel']} link "
-                    f"from {pair['keep']} — run dd migrate")
-        fit_problems, fit_notes = stored_link_fit(store)
-        for p in fit_problems:
-            problem(p)
-        for n in fit_notes:
-            note(n)
-        # Pair records (#838): the sweep's pair-record pass — shape,
-        # vocabulary, and the contradiction rule (a record beside a link
-        # asserting the pair names both; neither is trumped).
-        pair_problems, pair_notes = stored_pair_fit(store)
-        for p in pair_problems:
-            problem(p)
-        for n in pair_notes:
-            note(n)
-        # Link qualifiers (#839): the sweep's qualifier pass — a stored
-        # link's `about` naming a missing subject or one of the link's
-        # own ends is a problem; aboutness is well-formed or it isn't.
-        qualifier_problems, qualifier_notes = stored_qualifier_fit(store)
-        for p in qualifier_problems:
-            problem(p)
-        for n in qualifier_notes:
-            note(n)
-        for p in export_problems(store):
-            problem(p)
+        # One pass over the records for all fourteen sweeps (issue #1960):
+        # the snapshot reads each record once and every sweep reads
+        # from it, where each sweep used to read the whole store again.
+        with store.snapshot():
+            for p in progression_problems(store):
+                problem(p)
+            for p in dialog_problems(store):
+                problem(p)
+            for p in subject_reference_problems(store):
+                problem(p)
+            # Referential integrity (#1954): the store's own references —
+            # a stored link's target, a copy's template, an approval's kept
+            # file — named when the thing they point at is gone; a file in a
+            # subject's folder no record names is a note.
+            ref_problems, ref_notes = referential_problems(store)
+            for p in ref_problems:
+                problem(p)
+            for n in ref_notes:
+                note(n)
+            # Reference pools (#737): an entry naming a file that is not there
+            # is a problem; a picture in a pool folder no entry names is a note.
+            for p in ref_pool_problems(store):
+                problem(p)
+            for n in ref_pool_notes(store):
+                note(n)
+            # Primary references (#1245): a subject with refs but none seated
+            # in the identity family is pool-only — a note here, at filing
+            # time, instead of a surprise at generation time.
+            for n in ref_primary_notes(store):
+                note(n)
+            # Image fields: the write path judges the value's shape (words
+            # that name a picture); a named picture that is not there is this
+            # sweep's problem, the same division as the pools above.
+            for p in image_field_problems(store):
+                problem(p)
+            for p in subject_chain_problems(store):
+                problem(p)
+            for p in subject_schema_problems(store):
+                problem(p)
+            for pair in find_mirrored_links(store):
+                problem(f"{pair['drop']} holds a mirrored copy of the {pair['rel']} link "
+                        f"from {pair['keep']} — run dd migrate")
+            fit_problems, fit_notes = stored_link_fit(store)
+            for p in fit_problems:
+                problem(p)
+            for n in fit_notes:
+                note(n)
+            # Pair records (#838): the sweep's pair-record pass — shape,
+            # vocabulary, and the contradiction rule (a record beside a link
+            # asserting the pair names both; neither is trumped).
+            pair_problems, pair_notes = stored_pair_fit(store)
+            for p in pair_problems:
+                problem(p)
+            for n in pair_notes:
+                note(n)
+            # Link qualifiers (#839): the sweep's qualifier pass — a stored
+            # link's `about` naming a missing subject or one of the link's
+            # own ends is a problem; aboutness is well-formed or it isn't.
+            qualifier_problems, qualifier_notes = stored_qualifier_fit(store)
+            for p in qualifier_problems:
+                problem(p)
+            for n in qualifier_notes:
+                note(n)
+            for p in export_problems(store):
+                problem(p)
     except ValueError as exc:
         problem(exc)
     status = Status(game, Store(game, Layout.real(game)))

@@ -1,0 +1,36 @@
+{
+  "seq": 71,
+  "pin": "PRE_2176_ACTION_FINGERPRINTS",
+  "issues": [
+    "#2176"
+  ],
+  "note": "The inventory charge gains its proportion leg (issue #2176): where declared parts stand with their bands the charge now asks the size question \u2014 each declared part compared against the reference figure, or against the figure's own frame where no reference is presented, in the corroboration court's own size words \u2014 that its settlement sentence always promised to settle, and an off-size declared part becomes a charged ground for the count question's No; the review contract moves to version 8. review.py stands in the review closure every reviewed case hashes, so the reviewed population's fingerprints move. Recorded concurrently with the batch-export move (#1963, same seq, landed first) and re-recorded on the merged tree: the values superseded here are the merged fold's \u2014 the batch export's values for the cases both moves touch.",
+  "supersedes": {
+    "action:body": "4bff33f316e4d1d8",
+    "action:cutout": "7165c2ec338b3936",
+    "action:flatanim": "86569c1eed45bade",
+    "action:generate": "8c373527ef29ee6b",
+    "action:i2v": "36bff7068ad835b8",
+    "action:icon": "ac1ceba0e1194a4c",
+    "action:preview": "651ac09058fb1b47",
+    "action:smooth": "674409d26c47888f",
+    "action:sound": "cf1e96e790aa5e7d",
+    "action:tile": "0c1cff0e19d47bda",
+    "action:variant": "e5c889ac1f7831b8",
+    "action:wang": "9935eabe959c6f06"
+  },
+  "values": {
+    "action:body": "8a1555fd9c85cad5",
+    "action:cutout": "579e0d312c6d9286",
+    "action:flatanim": "ac438b48843a1776",
+    "action:generate": "11b87d73c697ca3f",
+    "action:i2v": "830727d56f72d577",
+    "action:icon": "f315e7b86362726e",
+    "action:preview": "23870cb5aa18252d",
+    "action:smooth": "6758f2e042ab296a",
+    "action:sound": "02bac630c0c6fece",
+    "action:tile": "036412e1317c65f7",
+    "action:variant": "b53b4e34b35503b2",
+    "action:wang": "87712bfebedb3a7a"
+  }
+}

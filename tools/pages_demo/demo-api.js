@@ -410,6 +410,11 @@
     });
     var sum = scenarioSummary(id);
     return { scenario: sum || rep.scenario, files: files, subjects: subjects,
+      // The backend names a link its relations refuse in links_not_made
+      // (issue #1917); the snapshot carries no relations table to judge
+      // a refusal from, and the demo scenario's link fits, so the row
+      // set is empty here.
+      links_not_made: [],
       conflicts: rep.conflicts || [], not_available: rep.not_available || [],
       route_label: (((rep.conflicts || []).length && keepMine) || rep.route_label)
         ? "Built from parts, untested together" : "",

@@ -855,9 +855,14 @@ function heartbeat(d, rows, c) {
   // The watch's code rides its heartbeat when its lock records it
   // (issue #833): named beside the page's own code line above, a
   // watcher running different code from the page is visible as
-  // exactly that. A watch from before code recording records no
-  // stamp; the line then names nothing for it, as it stands.
-  if (d.watcher && d.watcher.code)
+  // exactly that. A lock that carries no stamp — its code record
+  // was denied at startup, or the watch predates code recording —
+  // names the absence on the payload (issue #2218), and the line
+  // words it as the absence: a line that named nothing once left
+  // room for a stale stamp to stand in for a live watch's code.
+  if (d.watcher && d.watcher.code === "code unrecorded")
+    text += " Its code is unrecorded.";
+  else if (d.watcher && d.watcher.code)
     text += ` Its code is from checkout ${d.watcher.code.slice(0, 12)}.`;
   return h("p", { class: "small smoke-heartbeat" + (warn ? " warn" : " muted") }, text);
 }

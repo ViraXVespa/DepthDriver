@@ -271,7 +271,30 @@ OUTCOMES = ("pass", "fail", "unparseable")
 # recorded inputs rather than in this file. A review that failed
 # to judge under version 6 is owed a fresh ask under the new
 # words.
-CONTRACT_VERSION = 7
+# Version 8 (issue #2176): the inventory charge gains a proportion
+# leg where declared parts stand with their bands — the charge
+# asks the size question its settlement sentence has always
+# promised to settle, in the corroboration vocabulary's own size
+# words, and a declared part reading clearly off-size becomes a
+# charged ground for the second question's No. Until this version
+# the charge asked only for a count, so a proportion defect no
+# reviewer was asked to name could never be raised, let alone
+# settled — the #2042 known-answer aggregate measured it: both
+# proportion entries uncaught, the good side clean. A mesh
+# review that failed to judge under version 7 is owed a fresh
+# ask under the new words.
+# Version 9 (issue #2146): a promptless-declared action run's slot
+# presents the case's purpose as its charge, in the prompt's
+# place — the standing words said the action ran without a
+# prompt and what it was fed, but carried no charge, so the case
+# read as asking nothing (the Author's flag on action:preview-run:
+# "This doesn't ask it to do anything."). A promptless-declared
+# case that declares no purpose names that absence as the case's
+# defect instead of standing blank. An action that takes a prompt
+# keeps the standing words for a run that recorded none. A
+# review that failed to judge under version 8 is owed a fresh ask
+# under the new words.
+CONTRACT_VERSION = 9
 
 # The review prompt. The scenario and the verbatim prompt are filled
 # per case; the reference section appears only when the run was given
@@ -367,6 +390,38 @@ def _listing(parts: list[str]) -> str:
     return ", ".join(parts[:-1]) + f" and {parts[-1]}"
 
 
+def _proportion_leg(named: str, *, reference: bool) -> str:
+    """The proportion leg of the inventory charge (issue #2176): the
+    instruction that asks the size question the charge's settlement
+    sentence has always promised to settle. It is charged exactly
+    where that settlement stands behind it — declared parts with
+    declared bands — and in the court's own size vocabulary
+    (corroborate's _SIZE_HIGH / _SIZE_LOW), so a defect named in
+    the instructed form classifies to the proportion claim that
+    settles it. "thin" is deliberately not instructed: it names
+    the thinness class, a different claim with its own check, and
+    the charge keeps the two vocabularies separate. With a
+    reference the comparison's term is the reference figure;
+    without one it is the figure's own frame — the gates leg
+    settles a proportion claim against the mesh's own declared
+    bands, so the question stands without a reference to compare
+    against."""
+    if reference:
+        terms = "the reference figure"
+        frame = ""
+    else:
+        terms = "the figure's own frame"
+        frame = (" — the head against the shoulders and the body it "
+                 "sits on, each part against the whole it belongs to")
+    return (f" Then compare the size of each declared part against "
+            f"{terms}{frame}: {named}. Name any of those parts that "
+            f"reads off-size for the figure — too wide, thick, big, "
+            f"large, oversized, broad or long, or too narrow, small "
+            f"or short — and name the direction it is off in. A "
+            f"declared part that reads clearly off-size against "
+            f"{terms} makes the answer to the second question No.")
+
+
 def _inventory_charge(declared_parts: list[str], *, bands: bool = True,
                       reference: bool = True) -> str:
     """The part-inventory charge: what the reviewer is asked to count,
@@ -377,10 +432,14 @@ def _inventory_charge(declared_parts: list[str], *, bands: bool = True,
     reads the mesh against the reference — the head's width step),
     and `reference` says whether a reference figure is presented at
     all (without one there is nothing to count against, and no check
-    reads an absence, so a missing claim can never settle). The
-    production call passes neither: its cases declare their measures
-    with their bands and present a reference, and its text is the
-    standing one."""
+    reads an absence, so a missing claim can never settle). Where
+    declared parts stand with their bands, the charge also carries
+    the proportion leg (_proportion_leg): the size question asked
+    in the court's vocabulary, so the settlement the bands sentence
+    promises is one the charge actually solicits (issue #2176).
+    The production call passes neither: its cases declare their
+    measures with their bands and present a reference, and its
+    text is the standing one."""
     listing = _listing([_part_plural(part) for part in _INVENTORY_PARTS])
     extra = " or ".join(_part_plural(part) for part in _INVENTORY_WHERE_SHOWN)
     if not reference:
@@ -400,6 +459,7 @@ def _inventory_charge(declared_parts: list[str], *, bands: bool = True,
                 f"either makes the answer to the second question No.")
         if declared_parts and bands:
             named = _listing([_part_plural(part) for part in declared_parts])
+            text += _proportion_leg(named, reference=False)
             text += (f" This entry declares measures for {named}: a proportion "
                      f"claim about those parts is settled against the mesh itself, "
                      f"against the declared bands, and a duplicated claim about them "
@@ -439,6 +499,7 @@ def _inventory_charge(declared_parts: list[str], *, bands: bool = True,
             f"to the second question No.")
     if declared_parts and bands:
         named = _listing([_part_plural(part) for part in declared_parts])
+        text += _proportion_leg(named, reference=True)
         text += (f" This case declares measures for {named}: a missing or "
                  f"duplicated claim about those parts is settled against the "
                  f"mesh itself, and their proportions against the declared "
@@ -707,6 +768,15 @@ def build_strip_sheet(panels: list[Path], out: Path, *, captions: list[str] | No
 
 # ---- the prompt -------------------------------------------------------------------------
 
+def _declared_promptless(action: str) -> bool:
+    """Whether the action's declared shape is promptless: its catalog
+    declaration carries `prompt: false` — the action takes no text
+    prompt by design, as distinct from an action that takes one whose
+    run happened to record none."""
+    spec = catalog.actions().get(action) or {}
+    return spec.get("prompt") is False
+
+
 def _promptless_words(case, entry: dict, panel_words: list[str]) -> str | None:
     """What fills the prompt slot for an action case that sent no
     text prompt. For the animation cases (issue #877) no generation
@@ -718,8 +788,16 @@ def _promptless_words(case, entry: dict, panel_words: list[str]) -> str | None:
     #2052) the stand-in's words misdescribe the run in the same way
     — a body or edit run is not a workflow run — so the slot names
     the action that ran and what it was fed, the run's recorded
-    inputs, in the same honest shape. Returns None for non-action
-    cases, which keep the stand-in: for a workflow it is the truth."""
+    inputs, in the same honest shape. An action whose declared
+    shape is promptless (issue #2146) carries its charge in the
+    slot instead: the case's purpose, presented as the charge in
+    the prompt's place — the words that said only that the action
+    ran without a prompt left the case reading as asking nothing,
+    which was the Author's flag on action:preview-run. A
+    promptless-declared case that declares no purpose names that
+    absence as the case's defect, never a blank slot. Returns None
+    for non-action cases, which keep the stand-in: for a workflow
+    it is the truth."""
     if case.kind != "action":
         return None
     request = entry.get("request") or {}
@@ -735,6 +813,19 @@ def _promptless_words(case, entry: dict, panel_words: list[str]) -> str | None:
         else:
             worked = ("It was fed no reference media — it worked "
                       "from its subject and its saved settings.")
+        if _declared_promptless(action):
+            purpose = (case.purpose or "").strip()
+            if purpose:
+                return (f"No text prompt was sent for this run — the {action} "
+                        f"action takes no prompt, by its declared shape. The "
+                        f"charge in the prompt's place is the case's purpose: "
+                        f"{purpose} {worked}")
+            return (f"No text prompt was sent for this run — the {action} "
+                    f"action takes no prompt, by its declared shape, and the "
+                    f"case declares no purpose to stand in the prompt's place: "
+                    f"nothing states what this run was for, and that absence "
+                    f"is a defect in the case, not a charge a review can "
+                    f"judge against. {worked}")
         return (f"No text prompt was sent for this run — the {action} "
                 f"action ran without one. {worked}")
     if action == "animate":

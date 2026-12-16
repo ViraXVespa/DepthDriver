@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":12858,"issue":"#2187","path":"tools/baseline_pawl.py","reason":"the pawl gains its landed read (issue #2187): the whole-ledger comparison, its two CLI flags and the landed pass lines","to":17992}]

@@ -6,7 +6,10 @@ the render's rules — files in name order, records in file
 order, a record standing twice standing once, one canonical
 form — and the check that the committed ledger in this tree is
 that render, so a hand-edited ledger fails here as it does at
-the pawl.
+the pawl. Since #2211 the append writes the denomination only
+and leaves the tree's ledger as it stood: a branch carries
+denominations, and the render the checks judge is computed
+from them.
 """
 import importlib.util
 import json
@@ -72,11 +75,26 @@ class Collect(unittest.TestCase):
 
 
 class TheCommittedTree(unittest.TestCase):
-    def test_the_committed_ledger_is_the_render_of_its_denominations(self):
+    def test_no_record_stands_in_the_ledger_that_no_denomination_carries(self):
+        # The ledger is a render of landed denominations: on
+        # main, once the carry has run, it is the render of the
+        # whole union; on a branch (or on main between a landing
+        # and its carry) it is the render of the denominations
+        # landed so far. Either way every record in it stands in
+        # the computed render of the tree's denominations, in
+        # the render's order — a record no denomination carries
+        # (the hand-carried shape) fails here, as does a shuffle.
+        # Byte-equality with the whole union is the carry's own
+        # check on main, not a branch invariant (issue #2211).
         records, problems = bg.collect(REPO)
         self.assertEqual(problems, [])
-        ledger = (REPO / bg.LEDGER).read_text(encoding="utf-8-sig")
-        self.assertEqual(ledger, bg.render_text(records))
+        ledger = json.loads((REPO / bg.LEDGER).read_text(
+            encoding="utf-8-sig"))
+        standing = [bg.render_text([r]) for r in records]
+        carried = [bg.render_text([r]) for r in ledger]
+        self.assertTrue(all(c in standing for c in carried))
+        positions = [standing.index(c) for c in carried]
+        self.assertEqual(positions, sorted(positions))
 
     def test_every_committed_record_is_well_formed(self):
         # The pawl's record grammar, applied to the whole union:
@@ -134,7 +152,12 @@ def _root(tmp, head_bytes=250):
 
 
 class Append(unittest.TestCase):
-    def test_append_changes_no_other_byte_of_the_ledger(self):
+    def test_append_writes_the_denomination_and_leaves_the_ledger(self):
+        # Issue #2211: the append writes the denomination only.
+        # The tree's ledger stands byte for byte as it stood;
+        # the computed render of the tree's denominations — the
+        # render the checks judge — gains exactly the record's
+        # line.
         with tempfile.TemporaryDirectory() as tmp:
             root = _root(tmp)
             before = (root / bg.LEDGER).read_text(encoding="utf-8")
@@ -144,18 +167,24 @@ class Append(unittest.TestCase):
                 slug="wiring", frm=200)
             self.assertEqual(rec, growth())
             self.assertEqual(name, "2034-wiring.json")
-            after = (root / bg.LEDGER).read_text(encoding="utf-8")
-            line = ledger_line(after, rec)
-            self.assertEqual(after.replace(line + ",\n", "", 1)
-                             .replace(",\n" + line, "", 1), before)
+            self.assertEqual((root / bg.LEDGER).read_text(encoding="utf-8"),
+                             before)
             denom = json.loads((root / bg.DENOM_DIR / name)
                                .read_text(encoding="utf-8"))
             self.assertEqual(denom, [rec])
+            records, problems = bg.collect(root)
+            self.assertEqual(problems, [])
+            rendered = bg.render_text(records)
+            line = ledger_line(rendered, rec)
+            self.assertEqual(rendered.replace(line + ",\n", "", 1)
+                             .replace(",\n" + line, "", 1), before)
 
     def test_append_against_mains_bytes(self):
-        # The standing tree's denominations and ledger, copied:
-        # the render of the copy is main's ledger byte for byte,
-        # and the append adds exactly the record's line to it.
+        # The standing tree's denominations, copied, with the
+        # ledger standing as a landed main's does: the render of
+        # the copied denominations, byte for byte. The append
+        # leaves that ledger untouched, and the computed render
+        # gains exactly the record's line.
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root / "design").mkdir(parents=True)
@@ -163,19 +192,24 @@ class Append(unittest.TestCase):
             shutil.copytree(REPO / bg.DENOM_DIR, root / bg.DENOM_DIR)
             for rel in (FC, "design/docs-baseline.json"):
                 shutil.copy(REPO / rel, root / rel)
-            before = (REPO / bg.LEDGER).read_text(encoding="utf-8-sig")
             records, problems = bg.collect(root)
             self.assertEqual(problems, [])
-            self.assertEqual(bg.render_text(records), before)
+            (root / bg.LEDGER).write_text(bg.render_text(records),
+                                          encoding="utf-8")
+            before = (root / bg.LEDGER).read_text(encoding="utf-8")
             entries = bg.parse_entries((root / FC).read_text(
                 encoding="utf-8"), FC)
             path, head = next(iter(entries.items()))
             rec, _ = bg.append_record(
                 root, path=path, to=head, reason="the test move",
                 issue="#2034", slug="test-move", frm=head - 5)
-            after = (root / bg.LEDGER).read_text(encoding="utf-8")
-            line = ledger_line(after, rec)
-            self.assertEqual(after.replace(line + ",\n", "", 1)
+            self.assertEqual((root / bg.LEDGER).read_text(encoding="utf-8"),
+                             before)
+            records, problems = bg.collect(root)
+            self.assertEqual(problems, [])
+            rendered = bg.render_text(records)
+            line = ledger_line(rendered, rec)
+            self.assertEqual(rendered.replace(line + ",\n", "", 1)
                              .replace(",\n" + line, "", 1), before)
 
 

@@ -2271,6 +2271,7 @@
             "why": "Left out: Wan 2.2 5B measured 13,809 MiB."
           }
         ],
+        "measured_on": [],
         "offload": {
           "free_between_families": true,
           "lowvram": true,
@@ -2364,6 +2365,7 @@
             "why": "Left out: Wan 2.2 5B measured 13,809 MiB, over 12 GB."
           }
         ],
+        "measured_on": [],
         "offload": {
           "free_between_families": true,
           "lowvram": false,
@@ -2461,6 +2463,9 @@
         "id": "16gb",
         "label": "16 GB GPU (baseline)",
         "left_out": [],
+        "measured_on": [
+          "NVIDIA GeForce RTX 3080 Laptop GPU"
+        ],
         "offload": {
           "free_between_families": true,
           "lowvram": false,
@@ -2584,6 +2589,7 @@
         "id": "24gb",
         "label": "24 GB GPU (community)",
         "left_out": [],
+        "measured_on": [],
         "offload": {
           "free_between_families": true,
           "lowvram": false,
@@ -15270,6 +15276,7 @@
         "notes": [],
         "person_fail": null,
         "person_flag": null,
+        "promptless": true,
         "proof": {
           "machine": [
             "the picture exists and decodes",
@@ -15308,6 +15315,7 @@
         "notes": [],
         "person_fail": null,
         "person_flag": null,
+        "promptless": false,
         "proof": {
           "machine": [
             "the mesh file exists and parses",
@@ -15344,6 +15352,7 @@
         "notes": [],
         "person_fail": null,
         "person_flag": null,
+        "promptless": true,
         "proof": {
           "machine": [
             "the missed check's fix reached the workflow's prompt and negative"
@@ -15374,6 +15383,7 @@
         "notes": [],
         "person_fail": null,
         "person_flag": null,
+        "promptless": true,
         "proof": {
           "machine": [
             "the picture exists and decodes",
@@ -15413,6 +15423,7 @@
         "notes": [],
         "person_fail": null,
         "person_flag": null,
+        "promptless": false,
         "proof": {
           "machine": [
             "the mesh file exists and parses",
@@ -15449,6 +15460,7 @@
         "notes": [],
         "person_fail": null,
         "person_flag": null,
+        "promptless": true,
         "proof": {
           "machine": [
             "the send wrote the subject's document in the export shape",
@@ -15480,6 +15492,7 @@
         "notes": [],
         "person_fail": null,
         "person_flag": null,
+        "promptless": false,
         "proof": {
           "machine": [
             "the sheet exists and decodes",
@@ -15521,6 +15534,7 @@
         "notes": [],
         "person_fail": null,
         "person_flag": null,
+        "promptless": true,
         "proof": {
           "machine": [
             "the picture sits centred on the canvas at canvas size",
@@ -15552,6 +15566,7 @@
         "notes": [],
         "person_fail": null,
         "person_flag": null,
+        "promptless": false,
         "proof": {
           "machine": [
             "the picture exists and decodes",
@@ -15591,6 +15606,7 @@
         "notes": [],
         "person_fail": null,
         "person_flag": null,
+        "promptless": false,
         "proof": {
           "machine": [
             "the redraw exists and decodes",
@@ -15631,6 +15647,7 @@
         "notes": [],
         "person_fail": null,
         "person_flag": null,
+        "promptless": true,
         "proof": {
           "machine": [
             "the picture exists and decodes",
@@ -15670,6 +15687,7 @@
         "notes": [],
         "person_fail": null,
         "person_flag": null,
+        "promptless": false,
         "proof": {
           "machine": [
             "the picture exists and decodes",
@@ -15709,6 +15727,7 @@
         "notes": [],
         "person_fail": null,
         "person_flag": null,
+        "promptless": true,
         "proof": {
           "machine": [
             "the picture exists and decodes",
@@ -15749,6 +15768,7 @@
         "notes": [],
         "person_fail": null,
         "person_flag": null,
+        "promptless": true,
         "proof": {
           "machine": [
             "the picture exists and decodes",
@@ -15787,6 +15807,7 @@
         "notes": [],
         "person_fail": null,
         "person_flag": null,
+        "promptless": true,
         "proof": {
           "machine": [
             "the planted strays were repainted and none is left in the output",
@@ -15819,6 +15840,7 @@
         "notes": [],
         "person_fail": null,
         "person_flag": null,
+        "promptless": true,
         "proof": {
           "machine": [
             "the result keeps the source's size",
@@ -15850,6 +15872,7 @@
         "notes": [],
         "person_fail": null,
         "person_flag": null,
+        "promptless": true,
         "proof": {
           "machine": [
             "the set is complete \u2014 height, roughness, emissive and the lit preview",
@@ -15883,6 +15906,7 @@
         "notes": [],
         "person_fail": null,
         "person_flag": null,
+        "promptless": true,
         "proof": {
           "machine": [
             "the check's numbers are recorded \u2014 vertices, largest piece's share, piece count",
@@ -15914,6 +15938,7 @@
         "notes": [],
         "person_fail": null,
         "person_flag": null,
+        "promptless": true,
         "proof": {
           "machine": [
             "the flat areas' interiors carry the flat normal",
@@ -15946,6 +15971,7 @@
         "notes": [],
         "person_fail": null,
         "person_flag": null,
+        "promptless": true,
         "proof": {
           "machine": [
             "the ring was drawn in the derived outline colour",
@@ -15977,6 +16003,7 @@
         "notes": [],
         "person_fail": null,
         "person_flag": null,
+        "promptless": true,
         "proof": {
           "machine": [
             "the picture exists and decodes",
@@ -16016,6 +16043,7 @@
         "notes": [],
         "person_fail": null,
         "person_flag": null,
+        "promptless": true,
         "proof": {
           "machine": [
             "every colour in the output is one of the palette's"
@@ -16046,6 +16074,7 @@
         "notes": [],
         "person_fail": null,
         "person_flag": null,
+        "promptless": true,
         "proof": {
           "machine": [
             "the result exists and decodes",
@@ -16081,6 +16110,7 @@
         "notes": [],
         "person_fail": null,
         "person_flag": null,
+        "promptless": true,
         "proof": {
           "machine": [
             "the preview sheet exists and decodes",
@@ -16120,6 +16150,7 @@
         "notes": [],
         "person_fail": null,
         "person_flag": null,
+        "promptless": true,
         "proof": {
           "machine": [
             "the clip exists"
@@ -16153,6 +16184,7 @@
         "notes": [],
         "person_fail": null,
         "person_flag": null,
+        "promptless": true,
         "proof": {
           "machine": [
             "the picture's measured proportions are the ones the check reported",
@@ -16184,6 +16216,7 @@
         "notes": [],
         "person_fail": null,
         "person_flag": null,
+        "promptless": true,
         "proof": {
           "machine": [
             "a description came back and was stored on the subject's record"
@@ -16214,6 +16247,7 @@
         "notes": [],
         "person_fail": null,
         "person_flag": null,
+        "promptless": true,
         "proof": {
           "machine": [
             "the review's verdict is the pass its ok claims, with no failed check standing against it"
@@ -16244,6 +16278,7 @@
         "notes": [],
         "person_fail": null,
         "person_flag": null,
+        "promptless": true,
         "proof": {
           "machine": [
             "the report answers the probe \u2014 its status agrees with its own rigger facts",
@@ -16275,6 +16310,7 @@
         "notes": [],
         "person_fail": null,
         "person_flag": null,
+        "promptless": true,
         "proof": {
           "machine": [
             "each colour stepped to another colour already in the picture \u2014 none invented"
@@ -16305,6 +16341,7 @@
         "notes": [],
         "person_fail": null,
         "person_flag": null,
+        "promptless": true,
         "proof": {
           "machine": [
             "the sheet exists and decodes",
@@ -16347,6 +16384,7 @@
         "notes": [],
         "person_fail": null,
         "person_flag": null,
+        "promptless": false,
         "proof": {
           "machine": [
             "the mesh file exists and parses",
@@ -16383,6 +16421,7 @@
         "notes": [],
         "person_fail": null,
         "person_flag": null,
+        "promptless": false,
         "proof": {
           "machine": [
             "the sound exists and decodes",
@@ -16418,6 +16457,7 @@
         "notes": [],
         "person_fail": null,
         "person_flag": null,
+        "promptless": false,
         "proof": {
           "machine": [
             "the tile exists and decodes",
@@ -16460,6 +16500,7 @@
         "notes": [],
         "person_fail": null,
         "person_flag": null,
+        "promptless": false,
         "proof": {
           "machine": [
             "the tune loop's report ends in the pass its ok claims, with its turns on record"
@@ -16490,6 +16531,7 @@
         "notes": [],
         "person_fail": null,
         "person_flag": null,
+        "promptless": false,
         "proof": {
           "machine": [
             "the picture exists and decodes",
@@ -16529,6 +16571,7 @@
         "notes": [],
         "person_fail": null,
         "person_flag": null,
+        "promptless": true,
         "proof": {
           "machine": [
             "the fake's grid was found",
@@ -16560,6 +16603,7 @@
         "notes": [],
         "person_fail": null,
         "person_flag": null,
+        "promptless": false,
         "proof": {
           "machine": [
             "the card exists and decodes",
@@ -16602,6 +16646,7 @@
         "notes": [],
         "person_fail": null,
         "person_flag": null,
+        "promptless": true,
         "proof": {
           "machine": [
             "the picture exists and decodes",
@@ -18465,6 +18510,7 @@
         "notes": [],
         "person_fail": null,
         "person_flag": null,
+        "promptless": false,
         "proof": {
           "machine": [
             "the picture exists and decodes",
@@ -18507,6 +18553,7 @@
         "notes": [],
         "person_fail": null,
         "person_flag": null,
+        "promptless": true,
         "proof": {
           "machine": [
             "the report answers the probe \u2014 its status agrees with its own rigger facts",
@@ -18541,6 +18588,7 @@
         "notes": [],
         "person_fail": null,
         "person_flag": null,
+        "promptless": false,
         "proof": {
           "machine": [
             "the mesh file exists and parses",
@@ -18580,6 +18628,7 @@
         "notes": [],
         "person_fail": null,
         "person_flag": null,
+        "promptless": false,
         "proof": {
           "machine": [
             "the mesh file exists and parses",
@@ -18619,6 +18668,7 @@
         "notes": [],
         "person_fail": null,
         "person_flag": null,
+        "promptless": false,
         "proof": {
           "machine": [
             "the mesh file exists and parses",
@@ -18658,6 +18708,7 @@
         "notes": [],
         "person_fail": null,
         "person_flag": null,
+        "promptless": false,
         "proof": {
           "machine": [
             "the mesh file exists and parses",
@@ -18697,6 +18748,7 @@
         "notes": [],
         "person_fail": null,
         "person_flag": null,
+        "promptless": false,
         "proof": {
           "machine": [
             "the mesh file exists and parses",
@@ -18736,6 +18788,7 @@
         "notes": [],
         "person_fail": null,
         "person_flag": null,
+        "promptless": false,
         "proof": {
           "machine": [
             "the mesh file exists and parses",
@@ -18775,6 +18828,7 @@
         "notes": [],
         "person_fail": null,
         "person_flag": null,
+        "promptless": false,
         "proof": {
           "machine": [
             "the mesh file exists and parses",
@@ -18814,6 +18868,7 @@
         "notes": [],
         "person_fail": null,
         "person_flag": null,
+        "promptless": false,
         "proof": {
           "machine": [
             "the mesh file exists and parses",
@@ -18853,6 +18908,7 @@
         "notes": [],
         "person_fail": null,
         "person_flag": null,
+        "promptless": false,
         "proof": {
           "machine": [
             "the picture exists and decodes",
@@ -18895,6 +18951,7 @@
         "notes": [],
         "person_fail": null,
         "person_flag": null,
+        "promptless": false,
         "proof": {
           "machine": [
             "the picture exists and decodes",
@@ -18937,6 +18994,7 @@
         "notes": [],
         "person_fail": null,
         "person_flag": null,
+        "promptless": false,
         "proof": {
           "machine": [
             "the picture exists and decodes",
@@ -18979,6 +19037,7 @@
         "notes": [],
         "person_fail": null,
         "person_flag": null,
+        "promptless": false,
         "proof": {
           "machine": [
             "the picture exists and decodes",
@@ -19021,6 +19080,7 @@
         "notes": [],
         "person_fail": null,
         "person_flag": null,
+        "promptless": false,
         "proof": {
           "machine": [
             "the picture exists and decodes",
@@ -19063,6 +19123,7 @@
         "notes": [],
         "person_fail": null,
         "person_flag": null,
+        "promptless": false,
         "proof": {
           "machine": [
             "the picture exists and decodes",
@@ -19105,6 +19166,7 @@
         "notes": [],
         "person_fail": null,
         "person_flag": null,
+        "promptless": false,
         "proof": {
           "machine": [
             "the picture exists and decodes",
@@ -19147,6 +19209,7 @@
         "notes": [],
         "person_fail": null,
         "person_flag": null,
+        "promptless": false,
         "proof": {
           "machine": [
             "the mesh file exists and parses",
@@ -19186,6 +19249,7 @@
         "notes": [],
         "person_fail": null,
         "person_flag": null,
+        "promptless": false,
         "proof": {
           "machine": [
             "the mesh file exists and parses",
