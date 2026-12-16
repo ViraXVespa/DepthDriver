@@ -243,7 +243,7 @@
   },
   {
     "path": "depthdriver/core/store.py",
-    "bytes": 68718,
+    "bytes": 68719,
     "raises": [
       {
         "from": 46812,
@@ -279,6 +279,12 @@
         "from": 56144,
         "to": 68718,
         "reason": "the cross-process concurrency contract (issue #1947): records carry a revision, saves reconcile and merge against the version read, and the backends compare the revision inside the write lock/transaction",
+        "issue": "#1947"
+      },
+      {
+        "from": 68718,
+        "to": 68719,
+        "reason": "the diff-stale cure's rewording of the merge-base docstrings (issue #1947)",
         "issue": "#1947"
       }
     ]
