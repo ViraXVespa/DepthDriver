@@ -821,7 +821,7 @@
   },
   {
     "path": "depthdriver/smoke/cli.py",
-    "bytes": 20617,
+    "bytes": 20902,
     "raises": [
       {
         "from": 18860,
@@ -840,6 +840,12 @@
         "to": 20617,
         "reason": "the kept-run branch reads its flag through getattr so hand-built argument namespaces in the standing CLI tests keep working (#2037)",
         "issue": "#2037"
+      },
+      {
+        "from": 20617,
+        "to": 20902,
+        "reason": "the watch start wires the lock's wait from the startup-gate flag, and the --idle-seconds help and the _cmd_watch docstring name the lock wait (issue #2251)",
+        "issue": "#2251"
       }
     ]
   },
@@ -956,7 +962,7 @@
   },
   {
     "path": "depthdriver/smoke/watch.py",
-    "bytes": 116486,
+    "bytes": 121762,
     "raises": [
       {
         "from": 93191,
@@ -975,6 +981,12 @@
         "to": 116486,
         "reason": "the watcher code record lands (issue #2218): the lock folds its told stamp into every record it writes and the watch retries the record at every cycle boundary; the studio smoke payload names the code absence instead of serving no stamp",
         "issue": "#2218"
+      },
+      {
+        "from": 116486,
+        "to": 121762,
+        "reason": "the lock speaks (issue #2251): WatchLock's wait seams, the acquire wait over the startup window with its log lines, the takeover's break line naming the gone watch, and the class and method docstrings carrying the new contract",
+        "issue": "#2251"
       }
     ]
   },
