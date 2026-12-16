@@ -4,9 +4,9 @@
 problems, the catalogs validated, the recipe ops, the relations file, the
 streams file, the subject records (each validated against the
 published subject schema, their chain edits swept, authored
-dialog decisions, their named subject references, mirrored links,
-stored links swept against the relation declarations and the data
-export) and the marks file.
+dialog decisions, their named subject references, their referential
+integrity, mirrored links, stored links swept against the relation
+declarations and the data export) and the marks file.
 It returns the result as data (counts, problems, notes, ok) with
 the entries in print order, so the CLI prints from it and the MCP `check`
 tool returns it — neither holds its own copy of the composition.
@@ -23,7 +23,8 @@ from depthdriver.core.subjectschema import subject_schema_problems
 from depthdriver.data import (dialog_problems, export_problems, find_mirrored_links,
                               image_field_problems, known_relations, load_relations,
                               load_streams, ref_pool_notes, ref_pool_problems,
-                              ref_primary_notes, stored_link_fit, stored_pair_fit,
+                              ref_primary_notes, referential_problems,
+                              stored_link_fit, stored_pair_fit,
                               stored_qualifier_fit,
                               subject_reference_problems)
 from depthdriver.data.progression import load_progression, progression_problems
@@ -190,6 +191,15 @@ def run_check(game, how: str = "") -> dict:
             problem(p)
         for p in subject_reference_problems(store):
             problem(p)
+        # Referential integrity (#1954): the store's own references —
+        # a stored link's target, a copy's template, an approval's kept
+        # file — named when the thing they point at is gone; a file in a
+        # subject's folder no record names is a note.
+        ref_problems, ref_notes = referential_problems(store)
+        for p in ref_problems:
+            problem(p)
+        for n in ref_notes:
+            note(n)
         # Reference pools (#737): an entry naming a file that is not there
         # is a problem; a picture in a pool folder no entry names is a note.
         for p in ref_pool_problems(store):

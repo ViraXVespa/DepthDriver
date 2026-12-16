@@ -408,6 +408,24 @@ mostly prose in `design/`.
   truth-maintenance system: no
   inference, no transitivity, no auto-expiry, and no "undecided" claim word — a record is a
   finished check, not a parking lot for an unmade modelling decision.
+- **Removing a subject, and the referential sweep (shipped, #1954).** A subject leaves the
+  game through the data layer — `remove_subject`, wrapped by `dd data remove-subject`, the
+  MCP `remove_subject` tool and the Studio's `POST /data/<type>/<id>/remove` — never by
+  deleting its record by hand. The removal is never refused because other records name the
+  subject: the links pointing at it come off the records that hold them, the pair records
+  naming it come off with them, and a link that was *about* it keeps its ends and loses
+  only its about. Every former neighbour — the records edited, and the subjects the removed
+  record itself linked to or pair-checked — is flagged "Might need a look" with a soft flag
+  naming the removal. Two things stand: a copy's `template_of` naming the removed subject
+  (provenance, not a live reference), and the subject's folder — its art is a person's, not
+  the record's; the removal report names the folder and its file count instead of deleting
+  it. What removal leaves behind is what `dd check`'s referential sweep judges: a stored
+  link whose target is not in the store, a `template_of` naming no subject, and a picture
+  approval whose `kept` file is not there are problems naming the record, the reference and
+  what it pointed at; a picture or video file in a subject's folder that no record names —
+  not its pool, its sample, its fills, its picture registry or its image fields — is a
+  note. (Pair records naming a missing subject and links about one stay the pair and
+  qualifier fits' to name; the sweep does not name them twice.)
 - A subject's step changes are data too: `dd data set <type>/<id> chain.edits '<json list>'` replaces the
   subject's chain edits (the same list the studio's steps editor writes), checked against the chain before
   anything is written; `dd check` sweeps every subject's edits and names the ones that no longer fit.

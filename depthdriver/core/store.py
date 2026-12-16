@@ -633,6 +633,18 @@ class Store:
             doc = self.blank(type_name, subject_id, name.strip())
         return self.save(doc, propagate=False)
 
+    def remove(self, subject_id: str, *, by: str | None = None) -> dict:
+        """Remove one subject's record from the store, returning it as it
+        stood. The record only: what the removal does to the records that
+        named this subject — the links, the pair records, the flags — is
+        the data layer's remove_subject, which builds the ruled behaviour
+        on this. The subject's folder is not the record and stays."""
+        doc = self.backend.read(subject_id)
+        if doc is None:
+            raise ValueError(f"no subject {subject_id}")
+        self.backend.delete(subject_id, by=by)
+        return doc
+
     def link(self, subject_id: str, rel: str, other_id: str) -> dict:
         if not rel.strip():
             raise ValueError("rel is required")
