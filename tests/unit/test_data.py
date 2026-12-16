@@ -6,13 +6,14 @@ from pathlib import Path
 
 from depthdriver.cli.main import main
 from depthdriver.config.load import load_game
+from depthdriver.core.backends import FilesBackend, SqliteBackend, db_path_for
 from depthdriver.core.store import Layout, Store
 from depthdriver.data import (add_link, add_pair_record, create_subject, data_export_path,
                               export_data, export_problems, find, find_links, find_mirrored_links,
                               find_pair_records, get, graph, linked_flags, load_relations,
                               migrate_mirrored_links,
-                              remove_link, remove_pair_record, resolve_subject, set_field, set_fields,
-                              set_many,
+                              remove_link, remove_pair_record, resolve_subject, row, set_field,
+                              set_fields, set_many,
                               set_project, set_section_field,
                               stored_link_fit, stored_pair_fit, stored_qualifier_fit, tag_pool,
                               update_link, upload_lore, write_data_export)
@@ -3403,6 +3404,153 @@ class ProjectIdentity(GameCase):
         out = resolve_subject(self.store, "Old Token")
         self.assertEqual(out["record"]["id"], "old-token")
         self.assertIsNone(out["project"])
+
+
+class CountingBackend:
+    """A backend wrapper that counts record reads — the evidence shape
+    issue #1962 names: a lookup is proved by how few records it loads,
+    not by how the code reads. Everything but `read` delegates."""
+
+    def __init__(self, inner):
+        self.inner = inner
+        self.reads = 0
+
+    def read(self, subject_id):
+        self.reads += 1
+        return self.inner.read(subject_id)
+
+    def __getattr__(self, name):
+        return getattr(self.inner, name)
+
+
+def _find_as_before(store, type_id=None, tag=None, name=None):
+    """`find` as it stood before #1962: every record loaded, the filters
+    read off the documents. The identity reference the fixed lookups are
+    compared against, row for row."""
+    out = []
+    for entry in store.list_subjects():
+        if type_id is not None and entry["type"] != type_id:
+            continue
+        doc = store.load(entry["id"])
+        if tag is not None and tag not in ((doc.get("facets") or {}).get("tags") or []):
+            continue
+        if name is not None and name.lower() not in doc["name"].lower():
+            continue
+        out.append(row(doc))
+    return out
+
+
+class IndexLookups(unittest.TestCase):
+    """Issue #1962: name, tag and type lookups answer from the index —
+    the name compared on the index row, the tag from the backend's tag
+    index — and load only the records they return, with results
+    identical to the load-everything behaviour they replace."""
+
+    def _store(self, kind: str, count: int):
+        root = fresh_game()
+        game = load_game(root)
+        lay = Layout.real(game)
+        inner = (SqliteBackend(db_path_for(game, lay)) if kind == "sqlite"
+                 else FilesBackend(lay.subjects))
+        counting = CountingBackend(inner)
+        store = Store(game, lay, backend=counting)
+        for i in range(count):
+            doc = store.blank("hero", f"knight-{i:04d}", f"Knight {i:04d}")
+            if i % 100 == 0:
+                doc["facets"]["tags"] = ["guard", "royal"]
+            elif i % 10 == 0:
+                doc["facets"]["tags"] = ["guard"]
+            inner.write(doc)
+        counting.reads = 0
+        return root, store, counting
+
+    def test_lookups_load_only_the_matches_on_an_800_store(self):
+        for kind in ("files", "sqlite"):
+            with self.subTest(kind=kind):
+                root, store, counting = self._store(kind, 800)
+                try:
+                    found = find(store, name="knight 042")
+                    self.assertEqual([r["id"] for r in found],
+                                     [f"knight-{i:04d}" for i in range(420, 430)])
+                    self.assertEqual(counting.reads, len(found))
+
+                    counting.reads = 0
+                    found = find(store, tag="guard")
+                    self.assertEqual(len(found), 80)
+                    self.assertEqual(counting.reads, 80)
+
+                    counting.reads = 0
+                    found = find(store, tag="royal")
+                    self.assertEqual(len(found), 8)
+                    self.assertEqual(counting.reads, 8)
+
+                    counting.reads = 0
+                    bound = resolve_subject(store, "Knight 0420")
+                    self.assertEqual(bound["record"]["id"], "knight-0420")
+                    self.assertEqual(counting.reads, 1)
+
+                    counting.reads = 0
+                    found = find(store, type_id="hero", name="knight 042", tag="guard")
+                    self.assertEqual([r["id"] for r in found], ["knight-0420"])
+                    self.assertEqual(counting.reads, 1)
+
+                    counting.reads = 0
+                    self.assertEqual(find(store, name="no such words"), [])
+                    self.assertEqual(counting.reads, 0)
+                finally:
+                    cleanup(root)
+
+    def test_find_returns_the_rows_it_returned_before(self):
+        combos = [
+            {}, {"type_id": "hero"}, {"type_id": "slime"},
+            {"name": "knight"}, {"name": "knight 01"}, {"name": "KNIGHT 011"},
+            {"name": "absent"}, {"tag": "guard"}, {"tag": "royal"}, {"tag": "absent"},
+            {"type_id": "hero", "name": "knight 01"}, {"type_id": "hero", "tag": "guard"},
+            {"name": "knight 01", "tag": "guard"},
+            {"type_id": "hero", "name": "knight 01", "tag": "guard"},
+            {"type_id": "slime", "tag": "guard"},
+        ]
+        for kind in ("files", "sqlite"):
+            with self.subTest(kind=kind):
+                root, store, _counting = self._store(kind, 120)
+                try:
+                    for combo in combos:
+                        self.assertEqual(find(store, **combo), _find_as_before(store, **combo),
+                                         msg=f"{kind} {combo}")
+                finally:
+                    cleanup(root)
+
+    def test_resolve_and_set_many_behave_as_before(self):
+        for kind in ("files", "sqlite"):
+            with self.subTest(kind=kind):
+                root, store, counting = self._store(kind, 60)
+                try:
+                    # A second record with one name, in another project:
+                    # resolution loads the two candidates and no others.
+                    doc = store.blank("hero", "knight-0042-elsewhere", "Knight 0042")
+                    doc["project"] = "Elsewhere"
+                    store.backend.inner.write(doc)
+                    counting.reads = 0
+                    bound = resolve_subject(store, "Knight 0042")
+                    self.assertEqual(bound["record"]["id"], "knight-0042")
+                    self.assertIn("passed over", bound["note"])
+                    self.assertEqual(counting.reads, 2)
+                    with self.assertRaisesRegex(ValueError, "no subject named"):
+                        resolve_subject(store, "Nobody")
+
+                    expected = _find_as_before(store, tag="guard")
+                    out = set_many(store, tag="guard", path="lore.description",
+                                   value="On guard.")
+                    self.assertEqual(out["applied"],
+                                     [{"type": r["type"], "id": r["id"]} for r in expected])
+                    self.assertIsNone(out["refused"])
+                    for r in expected:
+                        self.assertEqual(store.load(r["id"])["facets"]["lore"]["description"],
+                                         "On guard.")
+                    untouched = store.load("knight-0001")
+                    self.assertEqual(untouched["facets"]["lore"], {})
+                finally:
+                    cleanup(root)
 
 
 if __name__ == "__main__":
