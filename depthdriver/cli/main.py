@@ -535,6 +535,7 @@ def cmd_doctor(args) -> int:
         _line(None, ops_plugins.GAME_FOLDER_NOTE)
     _doctor_picks(game, prof, detected_gb)
     _doctor_nodes(host, game, prof)
+    _doctor_bricks(game)
     missing = [w["label"] for w in catalog.workflows() if catalog.workflow_file_state(w) == "missing"]
     _line(None, f"{len(missing)} of {len(catalog.workflows())} saved workflows are not in {NAME} yet (they arrive with later milestones)")
     print("OK" if not _FIX[0] else f"{_FIX[0]} thing(s) to fix")
@@ -631,6 +632,23 @@ def _doctor_picks(game, prof: dict | None, detected_gb: float | None = None) -> 
         peak = f", {f['peak_mib']:,} MiB {f['source']}" if f["peak_mib"] else ""
         words = profiles.FIT_WORDS[f["state"]]
         _line(ok, f"{kind}: {w['id']} ({by} pick): {words}{peak}")
+
+
+def _doctor_bricks(game) -> None:
+    """Included bricks whose `requires` this machine has not met
+    (bricks.md §1.2): the Build list's "Bricks not set up" read, spoken
+    here — each unmet brick is a thing to fix, named with what it still
+    needs and the types that include it. Silent when the game includes
+    no bricks at all."""
+    from depthdriver.catalog import bricks as bricks_mod
+
+    rows = bricks_mod.setup_rows(game)
+    for row in rows:
+        _line(False, f"brick {row['id']!r} ({row['label']}) is not set up yet: "
+                     + "; ".join(m["words"] for m in row["missing"])
+                     + f" — included by {', '.join(row['types'])}")
+    if game.brick_uses and not rows:
+        _line(True, "bricks: every included brick's requires are set up")
 
 
 def _doctor_nodes(host: dict, game, prof: dict | None) -> None:
