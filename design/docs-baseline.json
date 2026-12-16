@@ -10,8 +10,8 @@
       {
         "from": 28376,
         "to": 28383,
-        "reason": "Main-side growth carried by this landing: the triage dashboard rebuilds regenerated README.md and design/code-map.md on main without re-saving the recorded docs baseline; the re-save records the files as they stand on main.",
-        "issue": "#1696"
+        "reason": "the standing docs grew on main past their recorded sizes with the surface regenerations and triage dashboard rebuilds that followed the #2210 and #2229 landings, and no landing re-saved the docs baseline; the #2005 branch's merge of main surfaces the unreconciled growth in prove, and this save reconciles the baseline to the docs as they stand",
+        "issue": "#2005"
       }
     ]
   },
@@ -22,8 +22,8 @@
       {
         "from": 45915,
         "to": 46029,
-        "reason": "Main-side growth carried by this landing: the triage dashboard rebuilds regenerated README.md and design/code-map.md on main without re-saving the recorded docs baseline; the re-save records the files as they stand on main.",
-        "issue": "#1696"
+        "reason": "the standing docs grew on main past their recorded sizes with the surface regenerations and triage dashboard rebuilds that followed the #2210 and #2229 landings, and no landing re-saved the docs baseline; the #2005 branch's merge of main surfaces the unreconciled growth in prove, and this save reconciles the baseline to the docs as they stand",
+        "issue": "#2005"
       }
     ]
   },
@@ -158,8 +158,8 @@
       {
         "from": 13474,
         "to": 13566,
-        "reason": "Main-side growth carried by this landing: the triage dashboard rebuilds regenerated README.md and design/code-map.md on main without re-saving the recorded docs baseline; the re-save records the files as they stand on main.",
-        "issue": "#1696"
+        "reason": "the standing docs grew on main past their recorded sizes with the surface regenerations and triage dashboard rebuilds that followed the #2210 and #2229 landings, and no landing re-saved the docs baseline; the #2005 branch's merge of main surfaces the unreconciled growth in prove, and this save reconciles the baseline to the docs as they stand",
+        "issue": "#2005"
       }
     ]
   },

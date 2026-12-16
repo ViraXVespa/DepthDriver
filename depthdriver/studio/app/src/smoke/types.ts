@@ -186,6 +186,14 @@ export interface SmokeRow {
   skip: QueueRecord | null;
   known: KnownRecord | null;
   proof_failed: boolean;
+  /** The person's verdict on a passed case, as the coverage layer's
+   * one accounting judged it where the payload was built (#849):
+   * the note itself, or null. Both surfaces read this field — neither
+   * re-derives the verdict from the notes (issue #2005). */
+  person_fail: SmokeNote | null;
+  /** The person's flag standing on the case, from the same
+   * accounting (#1691): the note itself, or null. */
+  person_flag: SmokeNote | null;
 }
 
 export interface WatcherActivity {
