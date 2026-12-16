@@ -7,7 +7,8 @@ name: Issue sort
 # filing: the mechanical half runs automatically (this workflow: on each new
 # issue, plus an hourly sweep for misses), the judgment half runs when she
 # asks an agent. The sorter (tools/issue_sort.py) copies the form's answers
-# into the state:/desk:/needs: labels, applies the standing defaults where
+# into the desk:/needs: labels (and awaiting-verdict for a gated birth),
+# applies the standing default where
 # no form supplied an axis (settings: .github/issue-sort.yml), and posts the
 # suggested row and door as a comment — a suggestion, never the record.
 #
