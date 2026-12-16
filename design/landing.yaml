@@ -42,7 +42,7 @@
 checks:
   prove:
     run: gameright prove prove --root . --range origin/main...HEAD
-    fix: re-save grown baselines at size and record each as a denomination in design/baseline-growth.d/ (the ledger renders at landing)
+    fix: re-save grown baselines at size through the baselines save (gameright prove baselines --save --allow-raise "<reason>" --raise-issue #<issue> — the save records the raise on the entry) and record each raise as a denomination in design/baseline-growth.d/ (the ledger renders at landing)
     timeout: 900
   changelog:
     run: gameright doc changelog check --root . --range origin/main...HEAD --base-ref origin/main
