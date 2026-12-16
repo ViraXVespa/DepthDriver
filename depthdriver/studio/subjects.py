@@ -32,6 +32,13 @@ class SubjectsMixin:
     this surface's methods live in their own module, unchanged."""
 
     def list_subjects(self) -> list[dict]:
+        # One picture scan serves every subject's pending count
+        # (#1961); without it each subject's stills rescan the whole
+        # scratch folders and the list is quadratic in store size.
+        with self._one_scan():
+            return self._list_subjects()
+
+    def _list_subjects(self) -> list[dict]:
         rows = []
         for row in self.store.list_subjects():
             try:
@@ -121,6 +128,13 @@ class SubjectsMixin:
         return sum(1 for s in self.stills(doc) if s["state"] == "pending")
 
     def show(self, subject_id: str, busy: dict[str, str] | None = None) -> dict:
+        # The page's stills read rides the one-scan scope (#1961), so
+        # its candidate ownership is settled in one pass over the
+        # store instead of a fresh subject-search.
+        with self._one_scan():
+            return self._show(subject_id, busy)
+
+    def _show(self, subject_id: str, busy: dict[str, str] | None = None) -> dict:
         from depthdriver.studio.backend import UI_KEY
         doc = self._load(subject_id)
         # Links are stored once, on the record that made them; the page shows

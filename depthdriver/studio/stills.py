@@ -19,6 +19,7 @@ true homes.
 
 from __future__ import annotations
 
+import contextlib
 import re
 import shutil
 from pathlib import Path
@@ -60,12 +61,98 @@ class StillsMixin:
                 best = sid
         return best
 
+    @contextlib.contextmanager
+    def _one_scan(self):
+        """One picture scan shared by every stills read inside the
+        block (#1961): the scratch folders are listed once and
+        bucketed by owner, and the registry's owners are read in one
+        pass over the store, so a page that reads every subject's
+        stills costs one scan instead of one per subject. Outside the
+        block every read scans for itself, exactly as before; a nested
+        block rides the outer one's scan. The memo holds reads only —
+        nothing inside a block writes the store or the folders — so a
+        memo shared or dropped early under concurrent requests can
+        cost time, never a different answer."""
+        if getattr(self, "_scan_memo", None) is not None:
+            yield
+            return
+        self._scan_memo = {"buckets": None, "owners": None}
+        try:
+            yield
+        finally:
+            self._scan_memo = None
+
+    def _scan_buckets(self) -> dict[str, list[Path]]:
+        """Every scratch picture, bucketed by the subject it belongs
+        to, from one listing of each folder (#1961): a gen/review file
+        settles on the longest subject id it carries as its first
+        segment — the rule `_name_owner` reads one file at a time,
+        taken here from the name's own `-`/`_` boundaries so a file
+        costs its boundaries, not the whole subject list — and a ref
+        file belongs to the subject whose folder holds it. Each
+        subject's bucket keeps the standing scan's order: gen files,
+        then review files, then its ref files, each in folder order."""
+        from depthdriver.studio.backend import STILL_EXT
+        exts = STILL_EXT | MESH_EXT | SOUND_EXT | VIDEO_EXT
+        ids = {row["id"] for row in self.store.list_subjects()}
+        buckets: dict[str, list[Path]] = {}
+        for folder in ("gen", "review"):
+            base = self.wip() / folder
+            if not base.is_dir():
+                continue
+            for p in base.iterdir():
+                if not (p.is_file() and p.suffix.lower() in exts and not self.hidden(p.name)):
+                    continue
+                owner = None
+                for i, ch in enumerate(p.name):
+                    if ch in "-_" and p.name[:i] in ids:
+                        owner = p.name[:i]  # boundaries grow, so the last hit is the longest id
+                if owner is not None:
+                    buckets.setdefault(owner, []).append(p)
+        ref = self.wip() / "ref"
+        if ref.is_dir():
+            for sub in ref.iterdir():
+                if not sub.is_dir():
+                    continue
+                for p in sub.iterdir():
+                    if p.is_file() and p.suffix.lower() in exts and not self.hidden(p.name):
+                        buckets.setdefault(sub.name, []).append(p)
+        return buckets
+
+    def _owners_map(self) -> dict[str, str]:
+        """Every registered picture's owner, read in one pass over
+        the store (#1961): the first subject in list order whose
+        registry holds the file, by its registered file or its kept
+        copy — `find_by_file`'s rule, answered for every file at
+        once instead of one subject-search per candidate list."""
+        from depthdriver.core import pictures as picreg
+        out: dict[str, str] = {}
+        for row in self.store.list_subjects():
+            sid = row["id"]
+            try:
+                doc = self.store.load(sid)
+            except ValueError:
+                continue
+            for entry in picreg.registry(doc).values():
+                if not isinstance(entry, dict):
+                    continue
+                for key in ("file", "kept"):
+                    if entry.get(key):
+                        out.setdefault(str(entry[key]), sid)
+        return out
+
     def _picture_owners(self, rels: list[str]) -> dict[str, str]:
         """Which subject's picture registry holds each of these files,
         in one pass over the store. Registration is the record of who
         a picture was made for (#1951), so it outranks any reading of
         a file's name: a file registered to one subject is never
         another's candidate, however it is named (#1953)."""
+        memo = getattr(self, "_scan_memo", None)
+        if memo is not None:
+            if memo["owners"] is None:
+                memo["owners"] = self._owners_map()
+            owners = memo["owners"]
+            return {rel: owners[rel] for rel in rels if rel in owners}
         from depthdriver.core import pictures as picreg
         wanted = set(rels)
         out: dict[str, str] = {}
@@ -87,6 +174,11 @@ class StillsMixin:
         return self._picture_owners([rel]).get(rel)
 
     def _scan(self, subject_id: str) -> list[Path]:
+        memo = getattr(self, "_scan_memo", None)
+        if memo is not None:
+            if memo["buckets"] is None:
+                memo["buckets"] = self._scan_buckets()
+            return list(memo["buckets"].get(subject_id, ()))
         from depthdriver.studio.backend import STILL_EXT
         ids = [row["id"] for row in self.store.list_subjects()]
         out = []

@@ -1,7 +1,15 @@
 [
   {
     "path": "CONTRIBUTING.md",
-    "bytes": 33345
+    "bytes": 33399,
+    "raises": [
+      {
+        "from": 33345,
+        "to": 33399,
+        "reason": "the [ops] allow wording in CONTRIBUTING.md, docs/TOOLS.md and docs/CONFIG.md now states the pkg:op shape keyed by distribution name, as issue #1926 rules it",
+        "issue": "#1926"
+      }
+    ]
   },
   {
     "path": "README.md",
@@ -10,8 +18,8 @@
       {
         "from": 28376,
         "to": 28383,
-        "reason": "the cross-process concurrency contract (issue #1947) is stated in game-data.md and STORAGE.md: revisions, the three-way merge, the same-field refusal, and where each backend enforces the check",
-        "issue": "#1947"
+        "reason": "ROADMAP.md,README.md,design/code-map.md",
+        "issue": "#1956"
       }
     ]
   },
@@ -22,8 +30,8 @@
       {
         "from": 45915,
         "to": 46029,
-        "reason": "the cross-process concurrency contract (issue #1947) is stated in game-data.md and STORAGE.md: revisions, the three-way merge, the same-field refusal, and where each backend enforces the check",
-        "issue": "#1947"
+        "reason": "ROADMAP.md,README.md,design/code-map.md",
+        "issue": "#1956"
       }
     ]
   },
@@ -158,8 +166,8 @@
       {
         "from": 13474,
         "to": 13566,
-        "reason": "the cross-process concurrency contract (issue #1947) is stated in game-data.md and STORAGE.md: revisions, the three-way merge, the same-field refusal, and where each backend enforces the check",
-        "issue": "#1947"
+        "reason": "ROADMAP.md,README.md,design/code-map.md",
+        "issue": "#1956"
       }
     ]
   },
@@ -289,7 +297,15 @@
   },
   {
     "path": "docs/CONFIG.md",
-    "bytes": 16885
+    "bytes": 16969,
+    "raises": [
+      {
+        "from": 16885,
+        "to": 16969,
+        "reason": "the [ops] allow wording in CONTRIBUTING.md, docs/TOOLS.md and docs/CONFIG.md now states the pkg:op shape keyed by distribution name, as issue #1926 rules it",
+        "issue": "#1926"
+      }
+    ]
   },
   {
     "path": "docs/EXPORT.md",
@@ -383,7 +399,15 @@
   },
   {
     "path": "docs/TOOLS.md",
-    "bytes": 25883
+    "bytes": 26004,
+    "raises": [
+      {
+        "from": 25883,
+        "to": 26004,
+        "reason": "the [ops] allow wording in CONTRIBUTING.md, docs/TOOLS.md and docs/CONFIG.md now states the pkg:op shape keyed by distribution name, as issue #1926 rules it",
+        "issue": "#1926"
+      }
+    ]
   },
   {
     "path": "docs/VRAM.md",

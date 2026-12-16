@@ -111,13 +111,19 @@
   },
   {
     "path": "depthdriver/config/host.py",
-    "bytes": 12431,
+    "bytes": 12536,
     "raises": [
       {
         "from": 12180,
         "to": 12431,
         "reason": "dd init trims the starter relations/streams to a --types subset so the scaffolded game passes dd check, and dd doctor detects the machine's GPU and judges fit against the card actually present (issues #1776, #1849)",
         "issue": "#1849"
+      },
+      {
+        "from": 12431,
+        "to": 12536,
+        "reason": "the [ops] allow comment now states the pkg:op shape keyed by the package's distribution name, as issue #1926 rules it",
+        "issue": "#1926"
       }
     ]
   },
@@ -141,7 +147,7 @@
   },
   {
     "path": "depthdriver/core/backends.py",
-    "bytes": 40389,
+    "bytes": 53925,
     "raises": [
       {
         "from": 25841,
@@ -163,8 +169,14 @@
       },
       {
         "from": 32364,
-        "to": 40389,
-        "reason": "the cross-process concurrency contract (issue #1947): records carry a revision, saves reconcile and merge against the version read, and the backends compare the revision inside the write lock/transaction",
+        "to": 45892,
+        "reason": "depthdriver/core/backends.py",
+        "issue": "#1956"
+      },
+      {
+        "from": 45892,
+        "to": 53925,
+        "reason": "the cross-process concurrency contract (issue #1947) as merged with the reverse-link index (issue #1956): both backends compare the revision inside the write's lock or transaction, and the files backend maintains the links file inside the same cross-process section",
         "issue": "#1947"
       }
     ]
@@ -243,7 +255,7 @@
   },
   {
     "path": "depthdriver/core/store.py",
-    "bytes": 68719,
+    "bytes": 68576,
     "raises": [
       {
         "from": 46812,
@@ -276,15 +288,9 @@
         "issue": "#1962"
       },
       {
-        "from": 56144,
-        "to": 68718,
-        "reason": "the cross-process concurrency contract (issue #1947): records carry a revision, saves reconcile and merge against the version read, and the backends compare the revision inside the write lock/transaction",
-        "issue": "#1947"
-      },
-      {
-        "from": 68718,
-        "to": 68719,
-        "reason": "the diff-stale cure's rewording of the merge-base docstrings (issue #1947)",
+        "from": 56001,
+        "to": 68576,
+        "reason": "the cross-process concurrency contract (issue #1947) as merged with the reverse-link index (issue #1956): both backends compare the revision inside the write's lock or transaction, and the files backend maintains the links file inside the same cross-process section",
         "issue": "#1947"
       }
     ]
@@ -360,7 +366,7 @@
       {
         "from": null,
         "to": 10243,
-        "reason": "the cross-process concurrency contract (issue #1947): records carry a revision, saves reconcile and merge against the version read, and the backends compare the revision inside the write lock/transaction",
+        "reason": "the cross-process concurrency contract (issue #1947) as merged with the reverse-link index (issue #1956): both backends compare the revision inside the write's lock or transaction, and the files backend maintains the links file inside the same cross-process section",
         "issue": "#1947"
       }
     ]
@@ -1044,19 +1050,33 @@
   },
   {
     "path": "depthdriver/studio/stills.py",
-    "bytes": 19889,
+    "bytes": 24246,
     "raises": [
       {
         "from": 17201,
         "to": 19889,
         "reason": "the stills scan settles a file on the longest subject id its name carries and the listing and judging paths read the picture registry across subjects, so one subject's pictures are never another's candidate",
         "issue": "#1953"
+      },
+      {
+        "from": 19889,
+        "to": 24246,
+        "reason": "the one-scan scope's entry points (issue #1961): list_subjects and show each open the shared picture scan, so the subject list stops rescanning the scratch folders per subject",
+        "issue": "#1961"
       }
     ]
   },
   {
     "path": "depthdriver/studio/subjects.py",
-    "bytes": 12011
+    "bytes": 12677,
+    "raises": [
+      {
+        "from": 12011,
+        "to": 12677,
+        "reason": "the one-scan scope's entry points (issue #1961): list_subjects and show each open the shared picture scan, so the subject list stops rescanning the scratch folders per subject",
+        "issue": "#1961"
+      }
+    ]
   },
   {
     "path": "depthdriver/studio/tiles.py",
