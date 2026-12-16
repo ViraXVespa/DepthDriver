@@ -65,6 +65,7 @@ import hashlib
 import hmac
 import html
 import json
+import logging
 import mimetypes
 import os
 import posixpath
@@ -343,6 +344,87 @@ def _template(pattern: str) -> str:
 _LIVE_TICK = 0.5  # seconds between change checks on one connection
 
 
+# ---- the PIN login's attempt limit (#1842) --------------------------------
+#
+# The PIN is the studio's only access control when it is bound to the
+# network for phone use, and in practice it is a short number: without a
+# limit, every 10,000 four-digit PINs can be tried in minutes. So wrong
+# PINs are counted per client address, and past the free count each
+# further failure pauses login from that address for a wait that
+# doubles per failure, capped. The count is per address on purpose: a
+# guesser pauses only their own address, never the owner's — the
+# owner's phone and the guesser's machine are different addresses, and
+# a global pause would hand the guesser a way to lock the owner out.
+# The state lives in this process, beside the session token; a server
+# restart clears it, which is fine for a control whose job is to make
+# guessing slow, not to keep a record.
+
+LOGIN_FREE_FAILURES = 5    # wrong PINs answered as plain 401s before any pause
+LOGIN_FIRST_WAIT = 30      # seconds the first pause lasts
+LOGIN_MAX_WAIT = 900       # seconds no pause ever exceeds (15 minutes)
+
+
+def _wait_words(seconds: int) -> str:
+    """A wait in plain words, the way the login page will read it out."""
+    if seconds < 60:
+        return f"{seconds} second" if seconds == 1 else f"{seconds} seconds"
+    minutes = -(-seconds // 60)
+    return f"{minutes} minute" if minutes == 1 else f"{minutes} minutes"
+
+
+class _LoginThrottle:
+    """Failed-PIN counting and the pauses it imposes, per client
+    address. Pure bookkeeping over an injectable clock, so the shape
+    (when the pause engages, how it grows, when a success clears it)
+    is testable without a server or a wait."""
+
+    def __init__(self, *, free_failures: int | None = None,
+                 first_wait: int | None = None,
+                 max_wait: int | None = None, now=time.monotonic):
+        # The limits default to the module constants, read here at
+        # construction (not bound at def time) so a test or a future
+        # config can restate them before the app is built.
+        self._free = LOGIN_FREE_FAILURES if free_failures is None else free_failures
+        self._first_wait = LOGIN_FIRST_WAIT if first_wait is None else first_wait
+        self._max_wait = LOGIN_MAX_WAIT if max_wait is None else max_wait
+        self._now = now
+        self._state: dict[str, list] = {}  # address -> [failures, paused_until]
+
+    def wait_for(self, source: str) -> int:
+        """Seconds of pause left for this address, 0 when it may try."""
+        entry = self._state.get(source)
+        if not entry:
+            return 0
+        left = entry[1] - self._now()
+        if left <= 0:
+            return 0
+        whole = int(left)
+        return whole + (1 if left > whole else 0)  # round up: never understate a wait
+
+    def failures(self, source: str) -> int:
+        entry = self._state.get(source)
+        return entry[0] if entry else 0
+
+    def record_failure(self, source: str) -> int:
+        """Count one wrong PIN from this address; returns the pause it
+        imposes (0 while the address is still inside its free count).
+        Attempts made during a pause never reach this — the login
+        handler refuses them first — so a pause is never extended by
+        knocking on it."""
+        entry = self._state.setdefault(source, [0, 0.0])
+        entry[0] += 1
+        over = entry[0] - self._free
+        if over <= 0:
+            return 0
+        wait = min(self._max_wait, self._first_wait * 2 ** (over - 1))
+        entry[1] = self._now() + wait
+        return wait
+
+    def record_success(self, source: str) -> None:
+        """A right PIN clears the address's count entirely."""
+        self._state.pop(source, None)
+
+
 def _fingerprint(payload) -> str:
     return hashlib.sha256(
         json.dumps(payload, sort_keys=True, default=str).encode("utf-8")).hexdigest()
@@ -535,6 +617,8 @@ def make_fastapi_app(game: Game, *, simulate: bool, pin: str = "",
     # server 404'd it. The shell must not invent pages the studio never had.
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     app.state.api = api  # the handle FastAPIServer.api exposes (below)
+    throttle = _LoginThrottle()
+    app.state.login_throttle = throttle  # the login attempt limit (#1842)
 
     def authed(request: Request) -> bool:
         if not pin:
@@ -548,11 +632,28 @@ def make_fastapi_app(game: Game, *, simulate: bool, pin: str = "",
     async def body_of(request: Request) -> dict | Response:
         """The request body's read: the contract's size cap and its two
         400s, in its order (a malformed body is answered before the PIN
-        is checked)."""
-        length = int(request.headers.get("Content-Length", 0) or 0)
+        is checked). The body is read however it arrives — a declared
+        Content-Length or chunked (#1844) — and the cap is enforced on
+        the bytes actually read, with a running total, so a streamed
+        body is never dropped for lacking a length header and never
+        slips past the cap for the same reason."""
+        try:
+            length = int(request.headers.get("Content-Length", 0) or 0)
+        except ValueError:
+            length = 0  # an unparseable length declares nothing; the read decides
         if length > MAX_BODY:
             return _json(413, {"error": "request too large"})
-        raw = await request.body() if length else b""
+        chunks: list[bytes] = []
+        total = 0
+        try:
+            async for chunk in request.stream():
+                total += len(chunk)
+                if total > MAX_BODY:
+                    return _json(413, {"error": "request too large"})
+                chunks.append(chunk)
+        except Exception:
+            return _json(400, {"error": "the request body could not be read"})
+        raw = b"".join(chunks)
         try:
             body = json.loads(raw.decode("utf-8") or "{}")
         except (UnicodeDecodeError, json.JSONDecodeError):
@@ -584,8 +685,29 @@ def make_fastapi_app(game: Game, *, simulate: bool, pin: str = "",
             return body
         if not pin:
             return _json(200, {"ok": True, "pin_required": False})
+        # The attempt limit (#1842): while this address is paused, the
+        # PIN is not even compared — a right one is refused with the
+        # wait, exactly like a wrong one, so the pause leaks nothing.
+        # (proxy_headers is off in the server config, so client.host is
+        # the real peer address, not a header a caller can spoof.)
+        source = request.client.host if request.client else "unknown"
+        wait = throttle.wait_for(source)
+        if wait:
+            response = _json(429, {
+                "error": "Too many wrong PINs from this address. Login is "
+                         f"paused — try again in {_wait_words(wait)}.",
+                "pin_required": True, "retry_after": wait})
+            response.headers["Retry-After"] = str(wait)
+            return response
         if not hmac.compare_digest(str(body.get("pin") or ""), pin):
+            imposed = throttle.record_failure(source)
+            if imposed:
+                logging.getLogger(__name__).warning(
+                    "studio login: %d failed PIN attempts from %s; login "
+                    "from that address is paused for %s",
+                    throttle.failures(source), source, _wait_words(imposed))
             return _json(401, {"error": "That PIN is not right.", "pin_required": True})
+        throttle.record_success(source)
         response = _json(200, {"ok": True})
         response.headers["Set-Cookie"] = (
             f"{COOKIE}={token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=2592000")

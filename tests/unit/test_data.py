@@ -1,8 +1,10 @@
 import io
 import json
+import os
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
+from unittest import mock
 
 from depthdriver.cli.main import main
 from depthdriver.config.load import load_game
@@ -3171,6 +3173,72 @@ class LinkedFlagAttribution(GameCase):
                         "tags", "brave, keeper", "--by", "Alice")
         self.assertEqual(code, 0, out)
         self.assertIn("Gold might need a look: linked Hero changed (unattributed)", out)
+
+
+class LinkedFlagSurfaceAnswers(GameCase):
+    """Issue #1919: the flags are attributed correctly on every surface,
+    but only the CLI with an explicit --by marked the answer's own flags
+    `mine` — the Studio answers passed no signer at all, and MCP's set
+    tools returned no flagged list. Every surface now answers with the
+    signer its save used: the CLI's resolved [me] name, the Studio's
+    body.by or who(), a section save's standing signature, and MCP's
+    args.by or server.by — and MCP set/set_fields/set_many carry the
+    flagged list the other surfaces already returned."""
+
+    def setUp(self):
+        super().setUp()
+        self.game = load_game(self.root)
+        self.store = Store(self.game, Layout.real(self.game))
+        self.store.create("hero", "Hero", "hero")
+        self.store.create("slime", "Green Slime", "green-slime")
+        self.store.create("coin", "Gold", "gold")
+        self.store.create("lore", "The Fall", "the-fall")
+        add_link(self.store, "hero", "hero", "carries", "coin/gold")
+        add_link(self.store, "lore", "the-fall", "describes", "hero/hero")
+        for sid in ("hero", "green-slime", "gold", "the-fall"):
+            self.store.clear_flag(sid, kind="soft", all_soft=True)
+
+    def test_cli_marks_the_flags_the_me_name_raised(self):
+        with mock.patch.dict(os.environ, {"DD_ME_NAME": "Alice"}):
+            code, out = run("data", "set", "--game", str(self.root), "hero/hero",
+                            "lore.description", "A brave keeper.")
+        self.assertEqual(code, 0, out)
+        self.assertIn("Gold might need a look: linked Hero changed (raised by Alice) — your change",
+                      out, "the [me] fallback signs the save, so its flags are the answer's own")
+
+    def test_cli_does_not_mark_another_editors_flags(self):
+        with mock.patch.dict(os.environ, {"DD_ME_NAME": "Alice"}):
+            code, out = run("data", "set", "--game", str(self.root), "hero/hero",
+                            "lore.description", "A brave keeper.")
+        self.assertEqual(code, 0, out)
+        with mock.patch.dict(os.environ, {"DD_ME_NAME": "Bob"}):
+            code, out = run("data", "set", "--game", str(self.root), "hero/hero",
+                            "tags", "brave, keeper")
+        self.assertEqual(code, 0, out)
+        self.assertIn("Gold might need a look: linked Hero changed (raised by Alice)", out)
+        self.assertNotIn("your change", out, "Alice's flag is not presented as Bob's own")
+
+    def test_studio_api_marks_the_savers_own_flags(self):
+        w = Walk(make_api(load_game(self.root), False), "data")
+        code, saved = w.call("POST", "/data/hero/hero",
+                             {"path": "lore.description", "value": "A brave keeper.",
+                              "by": "Alice"})
+        self.assertEqual(code, 200, saved)
+        rows = {row["id"]: row for row in saved["flagged"]}
+        self.assertEqual(rows["gold"]["soft"][0]["by"], "Alice")
+        self.assertTrue(rows["gold"]["soft"][0]["mine"],
+                        "the Studio answer marks the flag the saver raised as their own")
+        # The same mark reads identically from the data layer.
+        mine = linked_flags(self.store, "hero", by="Alice")
+        self.assertTrue(mine[0]["soft"][0]["mine"])
+        # Another editor's answer over the same standing flag marks nothing.
+        code, saved = w.call("POST", "/data/hero/hero",
+                             {"path": "tags", "value": "brave, keeper", "by": "Bob"})
+        self.assertEqual(code, 200, saved)
+        rows = {row["id"]: row for row in saved["flagged"]}
+        self.assertEqual(rows["gold"]["soft"][0]["by"], "Alice")
+        self.assertFalse(rows["gold"]["soft"][0]["mine"],
+                         "Alice's flag is not presented as Bob's own")
 
 
 class DataExport(GameCase):

@@ -110,8 +110,11 @@ class EnvCheckWorld(unittest.TestCase):
         self.assertIn("env-check", by_name["Worktree"].detail)
         self.assertEqual(by_name["Shared checkout"].status, "ok")
         # The optional facts never hold the verdict hostage.
-        self.assertFalse(by_name["Godot (optional)"].required)
         self.assertFalse(by_name["Live-proof queue (optional)"].required)
+        # The machine's external programs are prove deps' facts now
+        # (issue #2231): this check no longer reports git or Godot.
+        self.assertNotIn("git", by_name)
+        self.assertNotIn("Godot (optional)", by_name)
 
     def test_the_wrong_interpreter_is_named(self):
         items = self.world.collect(prefix="/usr")
@@ -194,26 +197,6 @@ class OptionalFacts(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.home = Path(tmp.name).resolve()
-
-    def test_godot_bin_pointing_at_a_real_binary_is_ok(self):
-        binary = self.home / "godot"
-        binary.touch()
-        runner = FakeRun([(lambda c: c[1:] == ["--version"], (0, "4.7.2.stable\n"))])
-        item = env_check.check_godot({"GODOT_BIN": str(binary)}, self.home, runner)
-        self.assertEqual(item.status, "ok")
-        self.assertIn("4.7.2", item.detail)
-        self.assertFalse(item.required)
-
-    def test_godot_bin_pointing_nowhere_is_a_note_not_a_failure(self):
-        item = env_check.check_godot({"GODOT_BIN": str(self.home / "gone")},
-                                     self.home, FakeRun([]), which=lambda name: None)
-        self.assertEqual(item.status, "note")
-        self.assertIn("missing file", item.detail)
-
-    def test_no_godot_anywhere_is_a_note(self):
-        item = env_check.check_godot({}, self.home, FakeRun([]), which=lambda name: None)
-        self.assertEqual(item.status, "note")
-        self.assertIn("game-side", item.detail)
 
     def test_the_queue_tool_is_found_by_its_usual_place(self):
         tool = self.home / "workspace" / "laptop-queue.py"

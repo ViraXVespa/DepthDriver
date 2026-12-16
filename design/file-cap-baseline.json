@@ -217,7 +217,7 @@
   },
   {
     "path": "depthdriver/core/check.py",
-    "bytes": 13068,
+    "bytes": 13551,
     "raises": [
       {
         "from": 11150,
@@ -242,6 +242,12 @@
         "to": 13068,
         "reason": "the migration registry (issue #1948): the new core/migrations.py, the dd migrate --dry-run wiring in cli/main.py, and the schema-upgrade offer in core/check.py",
         "issue": "#1948"
+      },
+      {
+        "from": 13068,
+        "to": 13551,
+        "reason": "the condition-key near-miss sweep (condition_key_notes in the data module), its dd check wiring and its progression design words land",
+        "issue": "#2121"
       }
     ]
   },
@@ -359,7 +365,7 @@
   },
   {
     "path": "depthdriver/data/__init__.py",
-    "bytes": 171777,
+    "bytes": 179811,
     "raises": [
       {
         "from": 161972,
@@ -396,18 +402,36 @@
         "to": 171777,
         "reason": "the fixed project id: Game.project_id, the init minting, the record stamp and the resolve caller (issue #1959)",
         "issue": "#1959"
+      },
+      {
+        "from": 171777,
+        "to": 172548,
+        "reason": "set_field refuses a step-named path with the sections path written out",
+        "issue": "#1913"
+      },
+      {
+        "from": 172548,
+        "to": 179811,
+        "reason": "the condition-key near-miss sweep (condition_key_notes in the data module), its dd check wiring and its progression design words land",
+        "issue": "#2121"
       }
     ]
   },
   {
     "path": "depthdriver/data/cli.py",
-    "bytes": 103825,
+    "bytes": 104160,
     "raises": [
       {
         "from": 103812,
         "to": 103825,
         "reason": "the prompts block marked legacy on the surfaces that present it, and the set_fields refusal note",
         "issue": "#2062"
+      },
+      {
+        "from": 103825,
+        "to": 104160,
+        "reason": "the #1919 mine-marking lands on all four surfaces at once: the CLI answer, the Studio data save and section save, and the MCP set answers with their flagged list",
+        "issue": "#1919"
       }
     ]
   },
@@ -417,7 +441,15 @@
   },
   {
     "path": "depthdriver/data/progression.py",
-    "bytes": 15309
+    "bytes": 15570,
+    "raises": [
+      {
+        "from": 15309,
+        "to": 15570,
+        "reason": "the condition-key near-miss sweep (condition_key_notes in the data module), its dd check wiring and its progression design words land",
+        "issue": "#2121"
+      }
+    ]
   },
   {
     "path": "depthdriver/data/refs.py",
@@ -681,7 +713,7 @@
   },
   {
     "path": "depthdriver/mcp/server.py",
-    "bytes": 192894,
+    "bytes": 194476,
     "raises": [
       {
         "from": 177543,
@@ -730,6 +762,12 @@
         "to": 192894,
         "reason": "refs_drift's out argument goes through the MCP write gate: the named _h_refs_drift handler, and the gate named in the refs_drift, set and set_many descriptions (issue #1843)",
         "issue": "#1843"
+      },
+      {
+        "from": 192894,
+        "to": 194476,
+        "reason": "the #1919 mine-marking lands on all four surfaces at once: the CLI answer, the Studio data save and section save, and the MCP set answers with their flagged list",
+        "issue": "#1919"
       }
     ]
   },
@@ -787,13 +825,19 @@
   },
   {
     "path": "depthdriver/setup/cli.py",
-    "bytes": 16487,
+    "bytes": 16554,
     "raises": [
       {
         "from": 16106,
         "to": 16487,
         "reason": "design/file-cap-baseline.json,design/docs-baseline.json",
         "issue": "#1950"
+      },
+      {
+        "from": 16487,
+        "to": 16554,
+        "reason": "the setup picker's Enter offer names the tested fit (#1845): the naming offer line lives in _choose_profile in the setup CLI",
+        "issue": "#1845"
       }
     ]
   },
@@ -839,7 +883,7 @@
   },
   {
     "path": "depthdriver/smoke/cli.py",
-    "bytes": 20617,
+    "bytes": 20902,
     "raises": [
       {
         "from": 18860,
@@ -858,6 +902,12 @@
         "to": 20617,
         "reason": "the kept-run branch reads its flag through getattr so hand-built argument namespaces in the standing CLI tests keep working (#2037)",
         "issue": "#2037"
+      },
+      {
+        "from": 20617,
+        "to": 20902,
+        "reason": "the watch start wires the lock's wait from the startup-gate flag, and the --idle-seconds help and the _cmd_watch docstring name the lock wait (issue #2251)",
+        "issue": "#2251"
       }
     ]
   },
@@ -974,7 +1024,7 @@
   },
   {
     "path": "depthdriver/smoke/watch.py",
-    "bytes": 116486,
+    "bytes": 121762,
     "raises": [
       {
         "from": 93191,
@@ -993,6 +1043,12 @@
         "to": 116486,
         "reason": "the watcher code record lands (issue #2218): the lock folds its told stamp into every record it writes and the watch retries the record at every cycle boundary; the studio smoke payload names the code absence instead of serving no stamp",
         "issue": "#2218"
+      },
+      {
+        "from": 116486,
+        "to": 121762,
+        "reason": "the lock speaks (issue #2251): WatchLock's wait seams, the acquire wait over the startup window with its log lines, the takeover's break line naming the gone watch, and the class and method docstrings carrying the new contract",
+        "issue": "#2251"
       }
     ]
   },
@@ -1002,13 +1058,19 @@
   },
   {
     "path": "depthdriver/studio/api.py",
-    "bytes": 24121,
+    "bytes": 24156,
     "raises": [
       {
         "from": 23790,
         "to": 24121,
         "reason": "the jobs registry takes one cross-process lock, caps retained events, and refuses a second GPU job while one is queued or running",
         "issue": "#1847"
+      },
+      {
+        "from": 24121,
+        "to": 24156,
+        "reason": "the #1919 mine-marking lands on all four surfaces at once: the CLI answer, the Studio data save and section save, and the MCP set answers with their flagged list",
+        "issue": "#1919"
       }
     ]
   },
@@ -1018,13 +1080,25 @@
   },
   {
     "path": "depthdriver/studio/fastapi_server.py",
-    "bytes": 37785,
+    "bytes": 43633,
     "raises": [
       {
         "from": 32802,
         "to": 37785,
         "reason": "the #1841 transport boundary lands in the shell: the _OwnOrigin middleware, the served-hosts derivation and its docstring, and the module docstring's paragraph naming the deliberate break",
         "issue": "#1841"
+      },
+      {
+        "from": 37785,
+        "to": 42822,
+        "reason": "the PIN login attempt limit (#1842): the per-address throttle, its plain-words waits and the login handler's pause refusal live in the studio's FastAPI shell",
+        "issue": "#1842"
+      },
+      {
+        "from": 42822,
+        "to": 43633,
+        "reason": "the chunked-body read (#1844): the streamed body read with its running-total cap lives in body_of in the studio's FastAPI shell",
+        "issue": "#1844"
       }
     ]
   },
@@ -1114,7 +1188,7 @@
   },
   {
     "path": "depthdriver/studio/steps.py",
-    "bytes": 22519,
+    "bytes": 22770,
     "raises": [
       {
         "from": 21244,
@@ -1127,6 +1201,12 @@
         "to": 22519,
         "reason": "Approvals record who made them: the actor stamps on step finish/reopen and picture judging, and the step rows that carry them",
         "issue": "#1946"
+      },
+      {
+        "from": 22519,
+        "to": 22770,
+        "reason": "the #1919 mine-marking lands on all four surfaces at once: the CLI answer, the Studio data save and section save, and the MCP set answers with their flagged list",
+        "issue": "#1919"
       }
     ]
   },
@@ -1214,7 +1294,7 @@
   },
   {
     "path": "tools/affected_tests.py",
-    "bytes": 26268,
+    "bytes": 27036,
     "raises": [
       {
         "from": 25726,
@@ -1239,12 +1319,30 @@
         "to": 27488,
         "reason": "the fingerprint-records guard step and its GUARD_INPUTS registration (issue #2212)",
         "issue": "#2212"
+      },
+      {
+        "from": 26268,
+        "to": 27036,
+        "reason": "GameRight's baseline adjudication runs in the gate beside the pawl (issue #2241): the new baseline_gr_check guard, its check_pr step and guard inputs, and its code-map row",
+        "issue": "#2241"
+      }
+    ]
+  },
+  {
+    "path": "tools/baseline_gr_check.py",
+    "bytes": 10169,
+    "raises": [
+      {
+        "from": null,
+        "to": 10169,
+        "reason": "GameRight's baseline adjudication runs in the gate beside the pawl (issue #2241): the new baseline_gr_check guard, its check_pr step and guard inputs, and its code-map row",
+        "issue": "#2241"
       }
     ]
   },
   {
     "path": "tools/baseline_growth.py",
-    "bytes": 15834,
+    "bytes": 16216,
     "raises": [
       {
         "from": null,
@@ -1257,12 +1355,18 @@
         "to": 15834,
         "reason": "CI programme item 1: branches stop carrying the rendered baseline-growth ledger \u2014 the pawl names any ledger that differs from the base's and the append writes denominations only; both tools grow past the cap and the growth stands as recorded debt",
         "issue": "#2211"
+      },
+      {
+        "from": 15834,
+        "to": 16216,
+        "reason": "the growth ledger render's route to main (issue #2256): the pawl learns the pure render diff, the renderer's docstring names the route",
+        "issue": "#2256"
       }
     ]
   },
   {
     "path": "tools/baseline_pawl.py",
-    "bytes": 18505,
+    "bytes": 24143,
     "raises": [
       {
         "from": null,
@@ -1281,6 +1385,12 @@
         "to": 18580,
         "reason": "CI programme item 1: branches stop carrying the rendered baseline-growth ledger \u2014 the pawl names any ledger that differs from the base's and the append writes denominations only; both tools grow past the cap and the growth stands as recorded debt",
         "issue": "#2211"
+      },
+      {
+        "from": 18505,
+        "to": 24143,
+        "reason": "the growth ledger render's route to main (issue #2256): the pawl learns the pure render diff, the renderer's docstring names the route",
+        "issue": "#2256"
       }
     ]
   },
@@ -1294,11 +1404,19 @@
   },
   {
     "path": "tools/build_triage_page.py",
-    "bytes": 15578
+    "bytes": 17317,
+    "raises": [
+      {
+        "from": 15578,
+        "to": 17317,
+        "reason": "the triage page shrinks to its residual (the #2233 shrink): the machinery note asks the executable its own version, and the docstrings record that the derivation resolves its own repo — the render's honest words are longer than the environment scan they replace",
+        "issue": "#2233"
+      }
+    ]
   },
   {
     "path": "tools/check_pr.py",
-    "bytes": 33835,
+    "bytes": 34055,
     "raises": [
       {
         "from": 29729,
@@ -1323,6 +1441,12 @@
         "to": 33966,
         "reason": "the fingerprint-records guard step and its GUARD_INPUTS registration (issue #2212)",
         "issue": "#2212"
+      },
+      {
+        "from": 33835,
+        "to": 34055,
+        "reason": "GameRight's baseline adjudication runs in the gate beside the pawl (issue #2241): the new baseline_gr_check guard, its check_pr step and guard inputs, and its code-map row",
+        "issue": "#2241"
       }
     ]
   },
@@ -1352,19 +1476,25 @@
   },
   {
     "path": "tools/docs_check.py",
-    "bytes": 18454,
+    "bytes": 22227,
     "raises": [
       {
         "from": 15793,
         "to": 18454,
         "reason": "docs_check gains a relative-Markdown-link guard resolving every link target against the tracked files (issue #1865)",
         "issue": "#1865"
+      },
+      {
+        "from": 18454,
+        "to": 22227,
+        "reason": "docs_check gains the environment-override guard (issue #1929)",
+        "issue": "#1929"
       }
     ]
   },
   {
     "path": "tools/env_check.py",
-    "bytes": 17039,
+    "bytes": 15238,
     "raises": [
       {
         "from": 16667,
@@ -1376,7 +1506,7 @@
   },
   {
     "path": "tools/fingerprint_records.py",
-    "bytes": 20874,
+    "bytes": 24139,
     "raises": [
       {
         "from": null,
@@ -1395,6 +1525,12 @@
         "to": 23054,
         "reason": "the cross-process concurrency contract (issue #1947) as merged with the reverse-link index (issue #1956) and the fixed-id binding (issue #1959): both backends compare the revision inside the write's lock or transaction, the files backend maintains the links file inside the same cross-process section, and the SQLite save face reads its row directly",
         "issue": "#1947"
+      },
+      {
+        "from": 20874,
+        "to": 24160,
+        "reason": "the numbering read (issue #2238): check learns the pure numbering diff \u2014 the plan recomputed over the base's standing chain and each added record compared against the record it numbers",
+        "issue": "#2238"
       }
     ]
   },
@@ -1492,7 +1628,7 @@
   },
   {
     "path": "tools/pre_pr_gate.py",
-    "bytes": 16673,
+    "bytes": 17236,
     "raises": [
       {
         "from": 14734,
@@ -1511,6 +1647,12 @@
         "to": 16673,
         "reason": "tools/pre_pr_gate.py",
         "issue": "#2162"
+      },
+      {
+        "from": 16673,
+        "to": 17236,
+        "reason": "the gate's docstring records its residual nature (the #2233 shrink): the local runner for the declaration's direct steps, with the incapacity judgment retired from the step runner to the one landing-check consumption",
+        "issue": "#2233"
       }
     ]
   },
