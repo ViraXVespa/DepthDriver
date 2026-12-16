@@ -43,7 +43,7 @@
   },
   {
     "path": "design/README.md",
-    "bytes": 9056,
+    "bytes": 8876,
     "raises": [
       {
         "from": 8201,
@@ -62,12 +62,6 @@
         "to": 8876,
         "reason": "the design index gains the checklist-coverage row for the articulation and identity checks",
         "issue": "#2113"
-      },
-      {
-        "from": 8876,
-        "to": 9056,
-        "reason": "issue #2091: the region-patch format lands \u2014 composed onto current main, the doc surfaces that name the tool re-raised at their composed sizes",
-        "issue": "#2091"
       }
     ]
   },
@@ -77,7 +71,7 @@
   },
   {
     "path": "design/code-map.md",
-    "bytes": 13648,
+    "bytes": 13630,
     "raises": [
       {
         "from": 12272,
@@ -198,12 +192,6 @@
         "to": 13630,
         "reason": "issue #2107: check_pr.py's bundle step gains the carriage judge's scoped form; the code-map row gains tools/app_bundle_check.py",
         "issue": "#2107"
-      },
-      {
-        "from": 13630,
-        "to": 13648,
-        "reason": "issue #2091: the region-patch format lands \u2014 composed onto current main, the doc surfaces that name the tool re-raised at their composed sizes",
-        "issue": "#2091"
       }
     ]
   },
@@ -275,7 +263,7 @@
   },
   {
     "path": "design/mcp-server.md",
-    "bytes": 108230,
+    "bytes": 107992,
     "raises": [
       {
         "from": 99404,
@@ -330,12 +318,6 @@
         "to": 107992,
         "reason": "issue #1891: the read-only voicecheck fix \u2014 the handler's refusal comment in server.py, and the design doc's operation-table correction plus the read-only section's no-caller-named-program sentence",
         "issue": "#1891"
-      },
-      {
-        "from": 107992,
-        "to": 108230,
-        "reason": "issue #2091: the region-patch format lands \u2014 composed onto current main, the doc surfaces that name the tool re-raised at their composed sizes",
-        "issue": "#2091"
       }
     ]
   },
@@ -411,7 +393,7 @@
   },
   {
     "path": "docs/INDEX.md",
-    "bytes": 46832,
+    "bytes": 46594,
     "raises": [
       {
         "from": 44717,
@@ -448,12 +430,6 @@
         "to": 46594,
         "reason": "the migration registry (issue #1948): the registry section in docs/STORAGE.md, the dd migrate row in docs/INDEX.md, and migrations.py in design/code-map.md",
         "issue": "#1948"
-      },
-      {
-        "from": 46594,
-        "to": 46832,
-        "reason": "issue #2091: the region-patch format lands \u2014 composed onto current main, the doc surfaces that name the tool re-raised at their composed sizes",
-        "issue": "#2091"
       }
     ]
   },
@@ -515,7 +491,7 @@
   },
   {
     "path": "docs/TOOLS.md",
-    "bytes": 28895,
+    "bytes": 28746,
     "raises": [
       {
         "from": 25883,
@@ -531,9 +507,9 @@
       },
       {
         "from": 28032,
-        "to": 28895,
-        "reason": "issue #2091: the region-patch format lands \u2014 composed onto current main, the doc surfaces that name the tool re-raised at their composed sizes",
-        "issue": "#2091"
+        "to": 28746,
+        "reason": "docs/TOOLS.md",
+        "issue": "#2077"
       }
     ]
   },
