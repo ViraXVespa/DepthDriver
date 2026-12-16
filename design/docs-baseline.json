@@ -5,11 +5,27 @@
   },
   {
     "path": "README.md",
-    "bytes": 28376
+    "bytes": 28383,
+    "raises": [
+      {
+        "from": 28376,
+        "to": 28383,
+        "reason": "Main-side growth carried by this landing: the triage dashboard rebuilds regenerated README.md and design/code-map.md on main without re-saving the recorded docs baseline; the re-save records the files as they stand on main.",
+        "issue": "#1696"
+      }
+    ]
   },
   {
     "path": "ROADMAP.md",
-    "bytes": 45915
+    "bytes": 46029,
+    "raises": [
+      {
+        "from": 45915,
+        "to": 46029,
+        "reason": "Main-side growth carried by this landing: the triage dashboard rebuilds regenerated README.md and design/code-map.md on main without re-saving the recorded docs baseline; the re-save records the files as they stand on main.",
+        "issue": "#1696"
+      }
+    ]
   },
   {
     "path": "design/README.md",
@@ -41,7 +57,7 @@
   },
   {
     "path": "design/code-map.md",
-    "bytes": 13474,
+    "bytes": 13566,
     "raises": [
       {
         "from": 12272,
@@ -138,6 +154,12 @@
         "to": 13495,
         "reason": "the code-map row names the fingerprint-records tool (issue #2212)",
         "issue": "#2212"
+      },
+      {
+        "from": 13474,
+        "to": 13566,
+        "reason": "Main-side growth carried by this landing: the triage dashboard rebuilds regenerated README.md and design/code-map.md on main without re-saving the recorded docs baseline; the re-save records the files as they stand on main.",
+        "issue": "#1696"
       }
     ]
   },
