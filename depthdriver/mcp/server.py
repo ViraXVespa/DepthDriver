@@ -547,11 +547,11 @@ def _data_tools() -> list[_Tool]:
                     exclude=_opt(_strs("stream names to leave out of the subject this run reads"))),
               _h_prompt),
         _Tool("flags", "The game's progression flags from progression.yaml: plain marks and stage flags (stages in order). Definitions only — which flags a playthrough has set is the game's save state, not held here. Not for the conditions built on them, use conditions.",
-              _args(),
-              lambda s, a: {"flags": load_progression(s.backend.store.game)["flags"]}),
+              _args(**_paging({})),
+              _h_flags),
         _Tool("conditions", "The game's named compound conditions from progression.yaml: check trees (all/any/not over flag, history, picked and game-key checks) that content names by key and the game evaluates at runtime. Not for the flags themselves, use flags.",
-              _args(),
-              lambda s, a: {"conditions": load_progression(s.backend.store.game)["conditions"]}),
+              _args(**_paging({})),
+              _h_conditions),
         _Tool("refs", "One subject's reference pool against its planned tree: the families that plan for its type, each slot's state (filled, gap, proposed) and entries, the loose pool, and the sample source. The plan is computed from the reference families, never stored. Not for the subject's generated pictures, use get; not for changing the pool, use refs_add, refs_place, refs_remove or refs_seed.",
               _args("type", "id", type=_str("the subject type"), id=_str("the subject id")),
               lambda s, a: ref_tree(s.backend.store, a["type"], a["id"])),
@@ -706,8 +706,8 @@ def _data_tools() -> list[_Tool]:
                     by=_opt(_str("who wrote it"))),
               _h_refs_signature_remove),
         _Tool("refs_families", "The reference families in force for the game: the shipped set and the families the game itself declares, each with its origin (shipped, game, or game-replaces), the types it plans for, and its slots. Read-only. Not for one subject's pool against the plan, use refs; not for changing a family, use refs_family_set or refs_family_remove.",
-              _args(),
-              lambda s, a: {"families": families_with_origin(s.backend.store.game)}),
+              _args(**_paging({})),
+              _h_refs_families),
         _Tool("refs_family_set", "Declare one reference family in the game's own ref-families.yaml: the family object carries an id, a label, the types it plans for (a list of the game's types, or \"all\"), and its slots (each an id, a label, optional core mark and fill words). A new id adds a family; an id the game already declares is replaced whole; a shipped family's id replaces the shipped one whole for this game. The shipped catalog is never written. Needs --write. Not for a subject's pool, use refs_add or refs_place.",
               _args("family", family=_obj("the family declaration: {\"id\": ..., \"label\": ..., \"types\": [...] or \"all\", \"slots\": [{\"id\": ..., \"label\": ..., \"core\": true, \"words\": ...}]}")),
               _h_refs_family_set),
@@ -724,7 +724,8 @@ def _data_tools() -> list[_Tool]:
                     by=_opt(_str("who wrote it"))),
               _h_refs_ingest),
         _Tool("refs_rules", "A subject's Situations (selection rules): its own and its type's, each read in words with the pictures it would feed from the subject's pool right now. Not for the pool itself, use refs; not for changing the rules, use refs_rule_add or refs_rule_remove.",
-              _args("type", "id", type=_str("the subject type"), id=_str("the subject id")),
+              _args("type", "id", type=_str("the subject type"), id=_str("the subject id"),
+                    **_paging({})),
               _h_refs_rules),
         _Tool("refs_rule_add", "Add one Situation to a subject: when names the run it is for (step, kind and/or workflow — at least one), use names the families or slots of its pool to feed, in order. Every name is checked against the type's steps, the kinds of run and the pool's families, and a refusal says in words what does not exist. Needs --write.",
               _args("type", "id", "when", "use", type=_str("the subject type"), id=_str("the subject id"),
@@ -742,11 +743,13 @@ def _data_tools() -> list[_Tool]:
                     id=_opt(_str("the subject id")),
                     workflow=_opt(_str("one workflow's declaration, by id")),
                     brick=_opt(_str("one brick's declaration, by name (paperdoll or paperdoll@1)")),
-                    step=_opt(_str("with brick: one named step's declaration instead of the whole brick's"))),
+                    step=_opt(_str("with brick: one named step's declaration instead of the whole brick's")),
+                    **_paging({})),
               _h_refs_associations),
         _Tool("refs_fills", "A subject's generated fills: the ones waiting for the user's word, the ones approved into the pool, and the attempts that were turned back (rejected with their reason, failed or unjudged by the checks), each with the picture it made. Not for the pool itself, use refs; not for making fills, use refs_fill.",
-              _args("type", "id", type=_str("the subject type"), id=_str("the subject id")),
-              lambda s, a: {"fills": subject_fills(s.backend.store, a["type"], a["id"])}),
+              _args("type", "id", type=_str("the subject type"), id=_str("the subject id"),
+                    **_paging({})),
+              _h_refs_fills),
         _Tool("refs_fill", "Grow a subject's planned ref tree from its sample source: every gap worth filling is generated (identity through the views machinery from the sample, other families as variants from the identity front), judged by the shipped ref-fill checks with the tune repair chance, and lands as a PROPOSED fill for the user to approve. Identity gaps are always worth filling; other families only when a Situation names them, unless only names the families or slots to fill. Only families the game's config sets to auto-accept land straight in the pool, and identity never auto-accepts. Runs real generation against ComfyUI and can take a while. Needs --write. Not for approving a waiting fill, use refs_fill_approve; not for adding your own picture, use refs_add.",
               _args("type", "id", type=_str("the subject type"), id=_str("the subject id"),
                     only=_opt(_strs("the families or family/slot names to fill (default: every gap worth filling; naming a slot is also the way back into one whose fill was rejected)")),
@@ -790,7 +793,8 @@ def _data_tools() -> list[_Tool]:
                     by=_opt(_str("who wrote it"))),
               _h_voice_recast),
         _Tool("voice_rules", "A subject's voice Situations (selection rules): each read in words with the voice references it would feed from the subject's block right now. Not for the block itself, use voice; not for changing the rules, use voice_rule_add or voice_rule_remove.",
-              _args("type", "id", type=_str("the subject type"), id=_str("the subject id")),
+              _args("type", "id", type=_str("the subject type"), id=_str("the subject id"),
+                    **_paging({})),
               _h_voice_rules),
         _Tool("voice_rule_add", "Add one voice Situation to a subject: when names the run it is for (step, kind and/or workflow — at least one), use names the voice families or slots to feed, in order (enrolment, or enrolment/anchor). Every name is checked, and a refusal says in words what does not exist. Needs --write.",
               _args("type", "id", "when", "use", type=_str("the subject type"), id=_str("the subject id"),
@@ -857,6 +861,18 @@ def _h_find(server: "Server", args: dict) -> dict:
     rows = find(server.backend.store, args.get("type"), args.get("tag"), args.get("name"))
     page, total, limit, offset = _page(rows, args)
     return {"subjects": page, "total": total, "limit": limit, "offset": offset}
+
+
+def _h_flags(server: "Server", args: dict) -> dict:
+    rows = load_progression(server.backend.store.game)["flags"]
+    page, total, limit, offset = _page(rows, args)
+    return {"flags": page, "total": total, "limit": limit, "offset": offset}
+
+
+def _h_conditions(server: "Server", args: dict) -> dict:
+    rows = load_progression(server.backend.store.game)["conditions"]
+    page, total, limit, offset = _page(rows, args)
+    return {"conditions": page, "total": total, "limit": limit, "offset": offset}
 
 
 def _h_links(server: "Server", args: dict) -> dict:
@@ -1038,6 +1054,12 @@ def _h_refs_ingest(server: "Server", args: dict) -> dict:
                                catalog.parent, by=args.get("by") or server.by)
 
 
+def _h_refs_families(server: "Server", args: dict) -> dict:
+    rows = families_with_origin(server.backend.store.game)
+    page, total, limit, offset = _page(rows, args)
+    return {"families": page, "total": total, "limit": limit, "offset": offset}
+
+
 def _h_refs_rules(server: "Server", args: dict) -> dict:
     store = server.backend.store
     type_id, subject_id = args["type"], args["id"]
@@ -1048,8 +1070,16 @@ def _h_refs_rules(server: "Server", args: dict) -> dict:
                 "would_feed": [e["name"] for e in feed["fed"]],
                 "empty": feed["empty"], "missing": feed["missing"]}
 
-    return {"subject": [shown(r) for r in subject_ref_rules(store, type_id, subject_id)],
-            "type": [shown(r) for r in type_ref_rules(store.game, type_id)]}
+    # The window is cut before the rules are read in words, so a page
+    # never pays the feed read for rules it does not return; each list
+    # is windowed on its own, with its own total.
+    subject_rows, subject_total, limit, offset = _page(
+        subject_ref_rules(store, type_id, subject_id), args)
+    type_rows, type_total, _, _ = _page(type_ref_rules(store.game, type_id), args)
+    return {"subject": [shown(r) for r in subject_rows],
+            "type": [shown(r) for r in type_rows],
+            "subject_total": subject_total, "type_total": type_total,
+            "limit": limit, "offset": offset}
 
 
 def _h_refs_rule_add(server: "Server", args: dict) -> dict:
@@ -1080,17 +1110,22 @@ def _h_refs_associations(server: "Server", args: dict) -> dict:
     if args.get("workflow"):
         decl = workflow_ref_declaration(game, args["workflow"])
         if decl is None:
-            return {"associations": [], "note": f"the {args['workflow']} workflow declares "
-                                                f"no refs — runs through it bring no pictures "
-                                                f"of their own"}
+            note = (f"the {args['workflow']} workflow declares no refs — runs through "
+                    f"it bring no pictures of their own")
+            page, total, limit, offset = _page([], args)
+            return {"associations": page, "note": note,
+                    "total": total, "limit": limit, "offset": offset}
         w = catalog_mod.workflow(args["workflow"])
         rows = [({"decl": decl, "via": f"workflow:{args['workflow']}",
                   "name": f"the {(w or {}).get('label') or args['workflow']} workflow"}, None)]
     elif args.get("brick"):
         decl = brick_ref_declaration(game, args["brick"], args.get("step"))
         if decl is None:
-            return {"associations": [], "note": "that brick declares no refs — runs through "
-                                                "it bring no pictures of their own"}
+            note = ("that brick declares no refs — runs through it bring no pictures "
+                    "of their own")
+            page, total, limit, offset = _page([], args)
+            return {"associations": page, "note": note,
+                    "total": total, "limit": limit, "offset": offset}
         doc = resolve_brick(game.root, args["brick"])
         label = doc.get("label") or doc.get("id")
         via = f"brick:{doc.get('id')}" + (f"/{args['step']}" if args.get("step") else "")
@@ -1098,8 +1133,11 @@ def _h_refs_associations(server: "Server", args: dict) -> dict:
         rows = [({"decl": decl, "via": via, "name": name}, None)]
     else:
         rows = all_associations(game)
+    # The window is cut before the rows are read in words, so a page
+    # never pays the feed read for rows it does not return.
+    page_rows, total, limit, offset = _page(rows, args)
     out = []
-    for assoc, refusal in rows:
+    for assoc, refusal in page_rows:
         row = {"via": assoc["via"], "decl": assoc["decl"],
                "words": association_words(game, subject[0] if subject else "", assoc)}
         if refusal:
@@ -1110,7 +1148,13 @@ def _h_refs_associations(server: "Server", args: dict) -> dict:
             row["empty"] = feed["empty"]
             row["missing"] = feed["missing"]
         out.append(row)
-    return {"associations": out}
+    return {"associations": out, "total": total, "limit": limit, "offset": offset}
+
+
+def _h_refs_fills(server: "Server", args: dict) -> dict:
+    rows = subject_fills(server.backend.store, args["type"], args["id"])
+    page, total, limit, offset = _page(rows, args)
+    return {"fills": page, "total": total, "limit": limit, "offset": offset}
 
 
 def _h_refs_fill(server: "Server", args: dict) -> dict:
@@ -1196,7 +1240,12 @@ def _h_voice_rules(server: "Server", args: dict) -> dict:
                 "would_feed": [f["citation"] for f in feed["fed"]],
                 "empty": feed["empty"]}
 
-    return {"subject": [shown(r) for r in subject_voice_rules(store, type_id, subject_id)]}
+    # The window is cut before the rules are read in words, as in
+    # _h_refs_rules: a page never pays the feed read for rules it
+    # does not return.
+    rows, total, limit, offset = _page(subject_voice_rules(store, type_id, subject_id), args)
+    return {"subject": [shown(r) for r in rows],
+            "total": total, "limit": limit, "offset": offset}
 
 
 def _h_voice_rule_add(server: "Server", args: dict) -> dict:
@@ -1692,7 +1741,7 @@ def _catalog_tools() -> list[_Tool]:
                      **_paging({})),
               _h_catalog_workflows),
         _Tool("catalog_types", "The game's subject types: id, label, steps and facets.",
-              _args(), _h_catalog_types),
+              _args(**_paging({})), _h_catalog_types),
         _Tool("brick", "Load one brick file and return it in the new spelling. Not for listing all bricks, use bricks.",
               _args("path", path=_str("the brick file, for example bricks/paperdoll/brick.yaml")),
               lambda s, a: {"brick": bricks_mod.load_brick(a["path"])}),
@@ -1817,7 +1866,8 @@ def _h_catalog_types(server: "Server", args: dict) -> dict:
         out.append({"id": t, "label": spec.get("label", ""), "note": spec.get("note", ""),
                     "steps": [s["id"] for s in flow.plan(game, t)],
                     "facets": [f["id"] for f in spec.get("facets") or [] if f.get("id")]})
-    return {"types": out}
+    page, total, limit, offset = _page(out, args)
+    return {"types": page, "total": total, "limit": limit, "offset": offset}
 
 
 def _build_tools() -> list[_Tool]:
@@ -1898,7 +1948,7 @@ def _check_tools() -> list[_Tool]:
         _Tool("check", "Validate the game and its catalogs: counts, problems, notes, ok. Not for the pending Verify checks, use verify.",
               _args(), _h_check),
         _Tool("smoke_coverage", "Live smoke coverage: which workflows, actions and models carry a fresh passing smoke run on this machine, and which are stale, failed or never run. Rows also carry a person's comments on the results, and a flagged count — a flag means someone looked at a result and objected to it, so flagged rows are triage input even when the run passed. The counts split outstanding flags by author: vl_flagged counts the flags the VL review follow-up raised when its model answered No on a result (each entry also carries its review record — the three answers and the explanation). A note that carries a resolution has been addressed and no longer counts as flagged. Not for running the smoke cases, use the dd smoke command; not for the game's own checks, use check.",
-              _args(), _h_smoke_coverage),
+              _args(**_paging({})), _h_smoke_coverage),
         _Tool("generation_report", "Generation accounting (issue #1111): this machine's recorded generation attempts read back as true success rates — attempts, judged and unjudged counts, first-attempt pass rate, passes by attempt index, and the failure-mode histogram in the gates' own failure classes. Optionally one route's or one subject's, or a time window (since/until as ISO dates or datetimes). Attempts no gate judged are counted as unjudged, never folded into a rate; an empty window is an absence of record, not a zero rate. Machine state, not game state, like smoke_coverage — the attempts live in this machine's smoke ledger. Not for running generation, use the dd commands; not for smoke rigging coverage, use smoke_coverage.",
               _args(route=_opt(_str("only this route's attempts (a workflow or driver id)")),
                     subject=_opt(_str("only this subject's attempts")),
@@ -1913,7 +1963,7 @@ def _check_tools() -> list[_Tool]:
                     by=_opt(_str("who resolved it"))),
               _h_smoke_note_resolve),
         _Tool("bench_report", "The latest benchmark batch's scores per model setup: accuracy, median seconds, peak VRAM, consistency and style-lock adherence, tune turns to approval for editors, the smallest hardware profile each measured peak fits, and the Working/Broken mark each setup is a candidate for. Benchmarks measure performance against fixed seeds and prompts; they are not the smoke rigging record — for whether a setup works at all, use smoke_coverage. Not for running a batch, use the dd bench command or the studio's Benchmarks page.",
-              _args(), _h_bench_report),
+              _args(**_paging({})), _h_bench_report),
     ]
 
 
@@ -1943,6 +1993,19 @@ def _h_smoke_coverage(server: "Server", args: dict) -> dict:
     cov = smoke_coverage.coverage(notes_doc=notes_doc)
     for row in cov["workflows"] + cov["actions"]:
         row.pop("entry", None)
+    # Every row list is windowed with the call's limit/offset; the
+    # counts, review standings and flag totals stay whole-report, as
+    # verify's counts stay whole beside its page. `total` is the
+    # report's row total across the six lists.
+    total = 0
+    limit = offset = 0
+    for key in ("workflows", "actions", "territory", "ops", "commands", "models"):
+        page, n, limit, offset = _page(cov[key], args)
+        cov[key] = page
+        total += n
+    cov["total"] = total
+    cov["limit"] = limit
+    cov["offset"] = offset
     return cov
 
 
@@ -1984,8 +2047,9 @@ def _h_bench_report(server: "Server", args: dict) -> dict:
         raise ValueError(f"the benchmark store is damaged, so the report "
                          f"cannot be read from it: {exc}") from None
     batch = bench_store.latest(doc)
+    page, total, limit, offset = _page(bench_report.rows(batch), args)
     return {"batch": None if batch is None else {k: batch.get(k) for k in ("id", "at", "machine", "profile", "seeds")},
-            "rows": bench_report.rows(batch)}
+            "rows": page, "total": total, "limit": limit, "offset": offset}
 
 
 def _h_smoke_note_resolve(server: "Server", args: dict) -> dict:
@@ -2142,7 +2206,8 @@ def _status_tools() -> list[_Tool]:
     return [
         _Tool("status", "The game's existing Working / Broken marks and notes, with counts by state. Not for leaving a mark, use mark; not for pending checks, use verify.",
               _args(scope=_opt({"type": "string", "enum": list(status_mod.SCOPES),
-                                "description": "only marks in this scope"})),
+                                "description": "only marks in this scope"}),
+                    **_paging({})),
               _h_status),
         _Tool("mark", "Mark one workflow, action, step, kind or instance working or broken, with an optional note. Not for listing the marks that already exist, use status; not for deleting a note, use mark_note_delete.",
               _args("scope", "key", "state",
@@ -2179,9 +2244,26 @@ def _h_status(server: "Server", args: dict) -> dict:
                 counts["broken"] += 1
             counts["notes"] += len(row.get("notes") or [])
     scope = args.get("scope")
-    if scope:
-        return {"marks": {scope: marks.get(scope, {})}, "counts": counts}
-    return {"marks": marks, "counts": counts}
+    # The marks are windowed as one flat sequence — scopes in the
+    # marks file's own order, keys in each scope's order — and the
+    # page is folded back into the marks shape; the counts stay
+    # whole-game, as the doc's row states.
+    flat = []
+    for sc, scope_rows in marks.items():
+        if scope and sc != scope:
+            continue
+        if not isinstance(scope_rows, dict):
+            continue
+        for key, row in scope_rows.items():
+            flat.append((sc, key, row))
+    page, total, limit, offset = _page(flat, args)
+    windowed: dict = {scope: {}} if scope else {}
+    if not scope and "schema" in marks:
+        windowed["schema"] = marks["schema"]
+    for sc, key, row in page:
+        windowed.setdefault(sc, {})[key] = row
+    return {"marks": windowed, "counts": counts,
+            "total": total, "limit": limit, "offset": offset}
 
 
 def _h_mark(server: "Server", args: dict) -> dict:

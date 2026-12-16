@@ -463,7 +463,7 @@
   },
   {
     "path": "depthdriver/mcp/server.py",
-    "bytes": 188660,
+    "bytes": 192334,
     "raises": [
       {
         "from": 177543,
@@ -494,6 +494,12 @@
         "to": 188660,
         "reason": "the agent-route tune exposure (#2065): run_tune's standing lines in tune.py, and the MCP tune family (tune_start/tune_answer/tune_status) in server.py",
         "issue": "#2065"
+      },
+      {
+        "from": 188660,
+        "to": 192334,
+        "reason": "the eleven unpaged MCP list operations take the contract's limit/offset paging (issue #1925)",
+        "issue": "#1925"
       }
     ]
   },

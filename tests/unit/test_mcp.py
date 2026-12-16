@@ -1274,6 +1274,173 @@ class McpCase(GameCase):
             self.assertEqual(row["error"]["message"], "the diagnosis")
 
 
+class ListPagingCase(McpCase):
+    """Issue #1925: the pagination contract (design/mcp-server.md) says
+    every list operation is paged, but eleven returned whole dumps. Each
+    test below holds one of the eleven to the contract: limit/offset
+    window the list, and the answer carries total, limit and offset."""
+
+    def test_flags_and_conditions_page(self):
+        (self.game.content / "progression.yaml").write_text(
+            "schema: dd.progression/1\n"
+            "flags:\n- {id: f-one}\n- {id: f-two}\n- {id: f-three}\n"
+            "conditions:\n- {id: c-one, flag: f-one}\n- {id: c-two, flag: f-two}\n",
+            encoding="utf-8")
+        page = self.call("flags", {"limit": 2})
+        self.assertEqual([f["id"] for f in page["flags"]], ["f-one", "f-two"])
+        self.assertEqual((page["total"], page["limit"], page["offset"]), (3, 2, 0))
+        rest = self.call("flags", {"limit": 2, "offset": 2})
+        self.assertEqual([f["id"] for f in rest["flags"]], ["f-three"])
+        whole = self.call("flags", {})
+        self.assertEqual((whole["total"], whole["limit"], whole["offset"]), (3, 50, 0))
+        conds = self.call("conditions", {"limit": 1})
+        self.assertEqual([c["id"] for c in conds["conditions"]], ["c-one"])
+        self.assertEqual(conds["total"], 2)
+
+    def test_refs_families_and_catalog_types_page(self):
+        for op, key in (("refs_families", "families"), ("catalog_types", "types")):
+            with self.subTest(op=op):
+                whole = self.call(op, {})
+                self.assertGreater(whole["total"], 2)
+                self.assertEqual(len(whole[key]), whole["total"])
+                first = self.call(op, {"limit": 2})
+                second = self.call(op, {"limit": 2, "offset": 2})
+                self.assertEqual([r["id"] for r in first[key] + second[key]],
+                                 [r["id"] for r in whole[key][:4]])
+                self.assertEqual((first["total"], first["limit"], first["offset"]),
+                                 (whole["total"], 2, 0))
+
+    def test_refs_rules_pages_each_list_on_its_own(self):
+        from depthdriver.data import set_ref_rules
+
+        set_ref_rules(self.store, "hero", "hero", [
+            {"when": {"step": "body"}, "use": ["identity"]},
+            {"when": {"step": "details"}, "use": ["detail"]},
+            {"when": {"step": "body"}, "use": ["detail"]},
+        ])
+        page = self.call("refs_rules", {"type": "hero", "id": "hero", "limit": 2})
+        self.assertEqual((page["subject_total"], page["type_total"]), (3, 0))
+        self.assertEqual(len(page["subject"]), 2)
+        self.assertEqual(page["type"], [])
+        self.assertEqual((page["limit"], page["offset"]), (2, 0))
+        rest = self.call("refs_rules", {"type": "hero", "id": "hero",
+                                        "limit": 2, "offset": 2})
+        self.assertEqual(len(rest["subject"]), 1)
+        self.assertEqual(rest["subject"][0]["rule"],
+                         {"when": {"step": "body"}, "use": ["detail"]})
+
+    def test_voice_rules_page(self):
+        from depthdriver.data import set_voice_ref_rules
+
+        set_voice_ref_rules(self.store, "hero", "hero", [
+            {"when": {"step": "body"}, "use": ["enrolment"]},
+            {"when": {"step": "details"}, "use": ["performance"]},
+            {"when": {"step": "body"}, "use": ["reference"]},
+        ])
+        page = self.call("voice_rules", {"type": "hero", "id": "hero", "limit": 2})
+        self.assertEqual(page["total"], 3)
+        self.assertEqual(len(page["subject"]), 2)
+        rest = self.call("voice_rules", {"type": "hero", "id": "hero",
+                                         "limit": 2, "offset": 2})
+        self.assertEqual(len(rest["subject"]), 1)
+
+    def test_refs_fills_page(self):
+        from depthdriver.data import record_fill
+
+        for i in range(3):
+            record_fill(self.store, "hero", "hero",
+                        {"family": "identity", "slot": "front", "state": "proposed",
+                         "path": f"refs/fill-{i}.png"})
+        page = self.call("refs_fills", {"type": "hero", "id": "hero", "limit": 2})
+        self.assertEqual(page["total"], 3)
+        self.assertEqual([f["path"] for f in page["fills"]],
+                         ["refs/fill-0.png", "refs/fill-1.png"])
+        rest = self.call("refs_fills", {"type": "hero", "id": "hero",
+                                        "limit": 2, "offset": 2})
+        self.assertEqual([f["path"] for f in rest["fills"]], ["refs/fill-2.png"])
+
+    def test_refs_associations_pages_and_the_note_form_rides(self):
+        out = self.call("refs_associations", {})
+        self.assertEqual(out["associations"], [])
+        self.assertEqual((out["total"], out["limit"], out["offset"]), (0, 50, 0))
+        note = self.call("refs_associations", {"workflow": "klein-base-4b"})
+        self.assertIn("declares no refs", note["note"])
+        self.assertEqual((note["total"], note["limit"], note["offset"]), (0, 50, 0))
+        bad = self.call("refs_associations", {"limit": 0})
+        self.assertIn("limit must be a whole number from 1 to 200",
+                      bad["error"]["message"])
+
+    def test_status_pages_the_marks_and_keeps_counts_whole(self):
+        for wid in ("klein-base-4b", "qwen-int8", "klein-base-4b-edit"):
+            self.call("mark", {"scope": "workflows", "key": wid, "state": "working"},
+                      write=True)
+        page = self.call("status", {"limit": 2})
+        self.assertEqual(page["total"], 3)
+        self.assertEqual(sum(len(s) for s in page["marks"].values()
+                             if isinstance(s, dict)), 2)
+        rest = self.call("status", {"limit": 2, "offset": 2})
+        seen = set()
+        for out in (page, rest):
+            seen |= set(out["marks"]["workflows"])
+            self.assertEqual(out["counts"]["working"], 3)
+        self.assertEqual(seen, {"klein-base-4b", "qwen-int8", "klein-base-4b-edit"})
+        scoped = self.call("status", {"scope": "workflows", "limit": 1, "offset": 1})
+        self.assertEqual(scoped["total"], 3)
+        self.assertEqual(len(scoped["marks"]["workflows"]), 1)
+
+    def test_smoke_coverage_pages_each_row_list(self):
+        import os
+
+        with tempfile.TemporaryDirectory() as td:
+            env = {"DD_SMOKE_FILE": str(Path(td) / "smoke.json"),
+                   "DD_SMOKE_NOTES": str(Path(td) / "notes.json"),
+                   "DD_SMOKE_FLAGS": str(Path(td) / "flags.json")}
+            with mock.patch.dict(os.environ, env):
+                page = self.call("smoke_coverage", {"limit": 2})
+                whole = self.call("smoke_coverage", {"limit": 200})
+        lists = ("workflows", "actions", "territory", "ops", "commands", "models")
+        for key in lists:
+            self.assertLessEqual(len(page[key]), 2, key)
+        self.assertEqual(page["total"], sum(len(whole[key]) for key in lists))
+        self.assertEqual(page["counts"], whole["counts"])
+        self.assertEqual((page["limit"], page["offset"]), (2, 0))
+
+    def test_bench_report_pages_the_rows(self):
+        import os
+
+        from depthdriver.bench import store as bench_store
+
+        scores = {"runs": 1, "judged": 1, "passed": 1, "accuracy": 1.0,
+                  "peak_vram_mib": 4000}
+        batch = {"id": "bench-x", "at": "2026-12-08T00:00:00-06:00", "by": None,
+                 "machine": "testbox", "profile": "16gb", "fingerprint": "f",
+                 "seeds": [101],
+                 "setups": {sid: {"make": {"runs": [], "scores": dict(scores)}}
+                            for sid in ("klein-base-4b", "qwen-int8",
+                                        "klein-base-4b-edit")}}
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / "benchmarks.json"
+            bench_store.record(batch, path)
+            with mock.patch.dict(os.environ, {"DD_BENCH_FILE": str(path)}):
+                page = self.call("bench_report", {"limit": 2})
+                rest = self.call("bench_report", {"limit": 2, "offset": 2})
+        self.assertEqual(page["batch"]["id"], "bench-x")
+        self.assertEqual(page["total"], 3)
+        self.assertEqual(len(page["rows"]), 2)
+        self.assertEqual(len(rest["rows"]), 1)
+        self.assertEqual({r["id"] for r in page["rows"] + rest["rows"]},
+                         {"klein-base-4b", "qwen-int8", "klein-base-4b-edit"})
+
+    def test_paging_arguments_are_validated(self):
+        for op, args in (("flags", {"limit": 0}), ("flags", {"limit": 201}),
+                         ("status", {"offset": -1}),
+                         ("catalog_types", {"limit": "many"})):
+            with self.subTest(op=op, args=args):
+                out = self.call(op, args)
+                self.assertIn("error", out)
+                self.assertIn("must be a whole number", out["error"]["message"])
+
+
 class SetFieldsCase(McpCase):
     """Issue #1211: writing one subject took a create plus a set per
     field — a long chain of independent calls with no atomicity, so

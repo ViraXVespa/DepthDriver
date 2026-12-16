@@ -145,7 +145,7 @@
   },
   {
     "path": "design/mcp-server.md",
-    "bytes": 104939,
+    "bytes": 107384,
     "raises": [
       {
         "from": 99404,
@@ -182,6 +182,12 @@
         "to": 104939,
         "reason": "the agent-route tune exposure (#2065): the tune family's section in mcp-server.md and agent_tune.py's line in the code map",
         "issue": "#2065"
+      },
+      {
+        "from": 104939,
+        "to": 107384,
+        "reason": "the pagination contract made true of the surface: the eleven operations' rows carry their paging shape and the exemption list is named (issue #1925)",
+        "issue": "#1925"
       }
     ]
   },
