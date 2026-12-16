@@ -505,6 +505,12 @@ jobs:
   # tree. The job is wired when the declaration consumes
   # gameright-godot.
 
+  # No deps job, deliberately (issue #361): `gameright prove deps`
+  # proves a machine is set up for the tools — the declared external
+  # programs actually installed — and a stock CI runner is never that
+  # machine, so the job would be red from its first run without saying
+  # anything about this tree. Run it on a set-up machine instead.
+
   prove:
     if: github.event_name == 'pull_request'
     # Full history on purpose: the umbrella reads the

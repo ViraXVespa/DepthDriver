@@ -67,10 +67,16 @@ python -m playwright install chromium              # or pass --chrome /path/to/c
 Python 3.11 or newer. No GPU, ComfyUI or Blender is needed for development: practice mode fakes every job.
 
 Not sure the machine in front of you is set up — or an agent brief sent you here?
-`python tools/env_check.py` reports each setup fact (the venv and its Python,
-Playwright and its browser, git, gh, your worktree, the shared checkout's state)
-as found or missing, in plain words, with the fix for every miss. It only
-reports; it never installs or repairs anything.
+The cold-start read is three commands, each reporting its own half as found or
+missing, in plain words, with the fix for every miss — and each only reports;
+none installs or repairs anything. Through the prescribed GameRight venv
+(docs/GAMERIGHT.md): `gameright setup install-check` judges the GameRight
+install against the coupled checkout, and `gameright prove deps` judges the
+machine's external programs (git, Godot, the interpreter floor) from the
+toolsets' own manifests — this repo's declarations stand in `deps.toml`.
+`python tools/env_check.py` then reports the DepthDriver discipline facts the
+deps gate cannot express: the venv and its Python, Playwright and its browser,
+gh's sign-in, your worktree, the shared checkout's state.
 
 ```
 python dd.py studio --game tests/fixtures/minigame --simulate --host 127.0.0.1
