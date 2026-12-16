@@ -61,3 +61,4 @@ direct:
   contracts: a prove-family check — the declared prove umbrella selects it over the change set; CI carries it as its own input-gated job
   load-graph: a prove-family check — the declared prove umbrella selects it over the change set; CI carries it as its own input-gated job
   file-cap: a prove-family check — the declared prove umbrella carries it (its growth records stand as denominations in design/baseline-growth.d/, rendered into design/baseline-growth.json at landing); CI carries it as its own input-gated job
+  script-cap: a prove-family check — the declared prove umbrella selects it over the change set; CI carries it as its own job (the generated workflow wires it directly, not through the umbrella's selection, since the coupled-tree regeneration in issue #2199)
