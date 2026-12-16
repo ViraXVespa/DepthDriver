@@ -978,7 +978,7 @@
   },
   {
     "path": "depthdriver/studio/smoke.py",
-    "bytes": 46221,
+    "bytes": 47699,
     "raises": [
       {
         "from": 42632,
@@ -991,6 +991,12 @@
         "to": 46221,
         "reason": "the watcher code record lands (issue #2218): the lock folds its told stamp into every record it writes and the watch retries the record at every cycle boundary; the studio smoke payload names the code absence instead of serving no stamp",
         "issue": "#2218"
+      },
+      {
+        "from": 46221,
+        "to": 47699,
+        "reason": "the note-write accounting: _smoke_note_accounting computes the coverage layer's person verdict and flag for one case from the store a note write landed in, and the four note endpoints carry it in their answers",
+        "issue": "#2005"
       }
     ]
   },
