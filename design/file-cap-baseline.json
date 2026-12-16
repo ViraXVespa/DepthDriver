@@ -51,7 +51,7 @@
   },
   {
     "path": "depthdriver/cli/main.py",
-    "bytes": 60701,
+    "bytes": 61325,
     "raises": [
       {
         "from": 51536,
@@ -94,6 +94,12 @@
         "to": 60701,
         "reason": "dd init mints the project's fixed id and writes it into the config at setup (issue #1959)",
         "issue": "#1959"
+      },
+      {
+        "from": 60701,
+        "to": 61325,
+        "reason": "issue #1745: plan_files judges presence at the recorded folder \u2014 the dest-anchored presence read in setup's download plan",
+        "issue": "#1745"
       }
     ]
   },
@@ -108,6 +114,18 @@
   {
     "path": "depthdriver/comfy/client.py",
     "bytes": 28750
+  },
+  {
+    "path": "depthdriver/comfy/variants.py",
+    "bytes": 13535,
+    "raises": [
+      {
+        "from": null,
+        "to": 13535,
+        "reason": "issue #1745: plan_files judges presence at the recorded folder \u2014 the dest-anchored presence read in setup's download plan",
+        "issue": "#1745"
+      }
+    ]
   },
   {
     "path": "depthdriver/comfy/workflows.py",
@@ -211,7 +229,7 @@
   },
   {
     "path": "depthdriver/core/check.py",
-    "bytes": 13551,
+    "bytes": 13637,
     "raises": [
       {
         "from": 11150,
@@ -242,6 +260,12 @@
         "to": 13551,
         "reason": "the condition-key near-miss sweep (condition_key_notes in the data module), its dd check wiring and its progression design words land",
         "issue": "#2121"
+      },
+      {
+        "from": 13551,
+        "to": 13637,
+        "reason": "issue #1745: plan_files judges presence at the recorded folder \u2014 the dest-anchored presence read in setup's download plan",
+        "issue": "#1745"
       }
     ]
   },
@@ -841,13 +865,19 @@
   },
   {
     "path": "depthdriver/setup/core.py",
-    "bytes": 10648,
+    "bytes": 11081,
     "raises": [
       {
         "from": null,
         "to": 10648,
         "reason": "design/file-cap-baseline.json,design/docs-baseline.json",
         "issue": "#1950"
+      },
+      {
+        "from": 10648,
+        "to": 11081,
+        "reason": "issue #1745: plan_files judges presence at the recorded folder \u2014 the dest-anchored presence read in setup's download plan",
+        "issue": "#1745"
       }
     ]
   },
