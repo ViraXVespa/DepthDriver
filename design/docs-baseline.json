@@ -41,7 +41,7 @@
   },
   {
     "path": "design/code-map.md",
-    "bytes": 13495,
+    "bytes": 13512,
     "raises": [
       {
         "from": 12272,
@@ -138,6 +138,12 @@
         "to": 13495,
         "reason": "the code-map row names the fingerprint-records tool (issue #2212)",
         "issue": "#2212"
+      },
+      {
+        "from": 13495,
+        "to": 13512,
+        "reason": "the migration registry (issue #1948): the registry section in docs/STORAGE.md, the dd migrate row in docs/INDEX.md, and migrations.py in design/code-map.md",
+        "issue": "#1948"
       }
     ]
   },
@@ -275,7 +281,7 @@
   },
   {
     "path": "docs/INDEX.md",
-    "bytes": 46471,
+    "bytes": 46578,
     "raises": [
       {
         "from": 44717,
@@ -300,6 +306,12 @@
         "to": 46471,
         "reason": "brand assets coverage: the code map's Package shell row names brand.py, the design index gains the brand.md row, and the what-it-does index regenerates with the brand command's row",
         "issue": "#2084"
+      },
+      {
+        "from": 46471,
+        "to": 46578,
+        "reason": "the migration registry (issue #1948): the registry section in docs/STORAGE.md, the dd migrate row in docs/INDEX.md, and migrations.py in design/code-map.md",
+        "issue": "#1948"
       }
     ]
   },
@@ -326,6 +338,18 @@
         "to": 53949,
         "reason": "SMOKE.md documents the kept-run read in the command list and the reads list (#2037)",
         "issue": "#2037"
+      }
+    ]
+  },
+  {
+    "path": "docs/STORAGE.md",
+    "bytes": 9131,
+    "raises": [
+      {
+        "from": null,
+        "to": 9131,
+        "reason": "the migration registry (issue #1948): the registry section in docs/STORAGE.md, the dd migrate row in docs/INDEX.md, and migrations.py in design/code-map.md",
+        "issue": "#1948"
       }
     ]
   },
