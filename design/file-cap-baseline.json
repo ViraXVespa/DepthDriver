@@ -858,7 +858,7 @@
   },
   {
     "path": "depthdriver/smoke/watch.py",
-    "bytes": 113767,
+    "bytes": 116486,
     "raises": [
       {
         "from": 93191,
@@ -871,6 +871,12 @@
         "to": 113767,
         "reason": "the documented-issue skip's deferral state, issue-state cache and owed-set exclusion land in the watcher (issue #2043)",
         "issue": "#2043"
+      },
+      {
+        "from": 113767,
+        "to": 116486,
+        "reason": "the watcher code record lands (issue #2218): the lock folds its told stamp into every record it writes and the watch retries the record at every cycle boundary; the studio smoke payload names the code absence instead of serving no stamp",
+        "issue": "#2218"
       }
     ]
   },
@@ -960,13 +966,19 @@
   },
   {
     "path": "depthdriver/studio/smoke.py",
-    "bytes": 45044,
+    "bytes": 46221,
     "raises": [
       {
         "from": 42632,
         "to": 45044,
         "reason": "the documented-issue skip's deferral state, issue-state cache and owed-set exclusion land in the watcher (issue #2043)",
         "issue": "#2043"
+      },
+      {
+        "from": 45044,
+        "to": 46221,
+        "reason": "the watcher code record lands (issue #2218): the lock folds its told stamp into every record it writes and the watch retries the record at every cycle boundary; the studio smoke payload names the code absence instead of serving no stamp",
+        "issue": "#2218"
       }
     ]
   },
