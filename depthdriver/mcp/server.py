@@ -620,8 +620,7 @@ def _data_tools() -> list[_Tool]:
               _h_audio_embed),
         _Tool("audio_voicecheck", "The voice consistency read: build a profile-to-be from enrolment span citations of one voice (at least two, each cited as audio-id@MM:SS-MM:SS) and score the take's span against it, publishing both cosines — to the profile centroid, and to the profile's least-similar enrolment span — with the verdict band and the judge's identity. The profile is left proposed; a span with too little speech, and any cross-embedder comparison, read as UNMEASURED with the remedy named, never as a number. Uses the embedding provider the host file configures (its [embedder] command). Read-only: nothing is written. Not for embedding one source by itself, use audio_embed; not for reading a record back, use audio_source.",
               _args("take", "enrol", take=_str("the take's span citation (audio-id@MM:SS-MM:SS)"),
-                    enrol=_strs("the enrolment span citations of one voice (audio-id@MM:SS-MM:SS each)"),
-                    command=_opt(_str("the embedding command template for this run ({audio} and {out} are replaced); default: the host file's [embedder] command"))),
+                    enrol=_strs("the enrolment span citations of one voice (audio-id@MM:SS-MM:SS each)")),
               _h_audio_voicecheck),
         _Tool("audio_diarize", "Run the diarization step for one ingested audio source: its speaker turns — spans with boundaries and a label per turn (SPEAKER_00, SPEAKER_01, …), never names — written on the audio's record with the diarizer that produced them named. The step uses the diarization provider the host file configures (its [diarizer] command); with light=true it runs the light diarizer instead — the record's own speech spans, embedded through the [embedder] command and clustered — and with no provider at all, the record says so and no turn is invented. Needs --write. Not for reading a record back, use audio_source; not for saying who a turn is, use audio_attribute.",
               _args("id", id=_str("the ingested audio's id"),
@@ -1670,11 +1669,14 @@ def _h_audio_embed(server: "Server", args: dict) -> dict:
 
 
 def _h_audio_voicecheck(server: "Server", args: dict) -> dict:
-    from depthdriver.voice_embed import CommandEmbedder, voicecheck
-    provider = CommandEmbedder(args["command"]) if args.get("command") else None
+    # No caller-supplied provider: this read is look-only, so the
+    # embedding command can only be the host file's [embedder] one —
+    # a command named by the caller would run on a read-only server
+    # (issue #1891). The schema carries no command argument, so a
+    # caller passing one is refused by validation before this runs.
+    from depthdriver.voice_embed import voicecheck
     return voicecheck(server.backend.store.game, args["take"],
-                      enrol=args.get("enrol") or [], embedder=provider,
-                      by=server.by)
+                      enrol=args.get("enrol") or [], by=server.by)
 
 
 def _h_audio_diarize(server: "Server", args: dict) -> dict:

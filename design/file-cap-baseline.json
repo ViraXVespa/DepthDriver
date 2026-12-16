@@ -689,7 +689,7 @@
   },
   {
     "path": "depthdriver/mcp/server.py",
-    "bytes": 194476,
+    "bytes": 194511,
     "raises": [
       {
         "from": 177543,
@@ -744,6 +744,12 @@
         "to": 194476,
         "reason": "the #1919 mine-marking lands on all four surfaces at once: the CLI answer, the Studio data save and section save, and the MCP set answers with their flagged list",
         "issue": "#1919"
+      },
+      {
+        "from": 194476,
+        "to": 194511,
+        "reason": "issue #1891: the read-only voicecheck fix \u2014 the handler's refusal comment in server.py, re-based on the merged tree",
+        "issue": "#1891"
       }
     ]
   },
