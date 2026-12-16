@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":16211,"issue":"#2077","path":"depthdriver/clip/cli.py","reason":"cli.py gains the mix tool: its argument shape (duck/attack/release/hit/hit-db/hit-dur), the registry entry and the result's audio account","to":18340}]

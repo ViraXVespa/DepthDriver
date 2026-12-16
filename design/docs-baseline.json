@@ -465,7 +465,7 @@
   },
   {
     "path": "docs/TOOLS.md",
-    "bytes": 28032,
+    "bytes": 28746,
     "raises": [
       {
         "from": 25883,
@@ -478,6 +478,12 @@
         "to": 28032,
         "reason": "the TOOLS.md clip section gains the four missing tool rows, the audio-carry rule and the join manifest's audio disposition; docs_check.py gains the clip-tools guard",
         "issue": "#1927"
+      },
+      {
+        "from": 28032,
+        "to": 28746,
+        "reason": "docs/TOOLS.md",
+        "issue": "#2077"
       }
     ]
   },
