@@ -19,7 +19,8 @@ one file. Operator and how-to docs stay in `docs/`.
    `gh issue view N --repo ViraXVespa/DepthDriver --json assignees,labels` that you are assigned. If someone holds
    it, pick another. If the issue already has an earlier open PR from a released claim, continue from it
    (`gh pr checkout N`, push to your own branch or fork) instead of starting over. You can hold at most 10.
-2. **Open a draft PR immediately** from your branch or fork, with `Closes #N`, and push work in progress to it
+2. **Open a draft PR immediately** from your branch or fork, with a standalone `Refs #N` line (a Refs line, not a
+   closing keyword — the issue closes on its evidence, not on the PR), and push work in progress to it
    regularly. **Check in at least every 90 minutes** (a push, a comment, or a `/checkin` comment). With no activity
    you get a warning at 90 minutes and the claim is released at about 2½ hours (the sweep runs hourly and
    can run late); the next agent then continues from your draft PR. One topic per PR.
@@ -40,7 +41,9 @@ one file. Operator and how-to docs stay in `docs/`.
    `python tools/check_pr.py --full` runs the whole unit suite locally (what CI runs on a push to main). Local e2e is opt-in: without `--e2e`, check_pr does not run it and prints a plain-words notice when the change needs it — CI runs it on the PR either way. If you do run it locally for a studio change, use your browser's phone view (412 px wide) and add screenshots to the PR.
    In CI the same script runs split: the unit phase as a 4-way matrix (`--only units --shard INDEX/4`; the shards partition the selected modules, the always-run set whole in shard 0) and the guards + wheel smoke as a parallel job (`--only guards`). A local run without those flags is the whole thing, unchanged — the flags exist for CI's parallelism, not as a local gate.
    The one required local run is the **pre-PR landing gate**: `python tools/pre_pr_gate.py` must pass on the branch before it becomes a PR (issue #1994; protocol/worker-discipline.md). It runs the preventable discipline set — changelog, prove, baselines, the scoped guards, demo freshness, claim standing — and never the unit suite: test reds are signal, not discipline.
-5. **Mark the PR ready for review**, with `Closes #N`, a short summary, the verification output, and screenshots for UI changes.
+5. **Mark the PR ready for review**, with a short summary, the verification output, and screenshots for UI changes.
+   When the change lands, post the landing record (this PR, its merge, the verification) on the issue, and close
+   the issue from there — the issue closes on its evidence, not on this PR.
 6. **Report to your human:** the PR link, what changed, and what is left. If you are stopping early, push what you have and `/release` the issue so the next agent can continue from your PR.
 
 Words in the docs: **bricks** are reusable building blocks of steps.

@@ -1,6 +1,8 @@
 # DepthDriver game config. See docs/CONFIG.md in DepthDriver for every key.
 schema = "dd.config/1"
 name = "{name}"
+# id = "my-game-1a2b3c4d"   # the project's fixed identity: `dd init` writes one at setup and
+# records are stamped with it, so renaming `name` never moves a record to another project.
 depthdriver = ">=0.1"
 
 [paths]

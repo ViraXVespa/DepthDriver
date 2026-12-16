@@ -47,8 +47,29 @@ MARK = "dd-route"
 MARKER = re.compile(r"<!--\s*" + MARK + r":(\w+)((?:\s+\w+=\S+)*)\s*-->")
 DESKS = ("hq", "timelapse", "video-a", "video-b", "isekai", "cutter",
          "marketing", "hub", "pool")
-STATES = ("buildable", "gated", "standing", "in-flight", "blocked",
-          "design-owed", "decision-owed")
+STATES = ("blocked", "needs-design-decision", "awaiting-verdict",
+          "waiting-external", "claimed", "buildable")
+
+
+def derive_state(labels: list[str]) -> str:
+    """An issue's state, derived from its labels (the Author's ruling,
+    2026-12-16: the state axis speaks the cross-repo vocabulary).
+
+    The state labels are the cross-repo spellings — `blocked`,
+    `needs-design-decision`, `awaiting-verdict`, `waiting-external` —
+    plus the claim's own `claimed`. An issue carrying none of them is
+    buildable: a state this derivation answers by query, never a label
+    anything writes. Where several state labels stand together, the
+    first in STATES order is the operative state — a wait outranks a
+    claim (claimed work can still be blocked), and the waits keep the
+    vocabulary's own order. The retired `state:*` spellings are not
+    read here; an issue still carrying one derives from its
+    consolidated labels alone.
+    """
+    for state in STATES[:-1]:
+        if state in labels:
+            return state
+    return "buildable"
 
 # Words a birth field may use for a system that the code-map names in full.
 ROW_ALIASES = {"tools": "repo-tooling"}
@@ -248,7 +269,7 @@ class Router:
             if note:
                 named.append(f"#{n}: {note}")
             labels = issue["labels"]
-            state = next((l[6:] for l in labels if l.startswith("state:")), None)
+            state = derive_state(labels)
             desk = next((l[5:] for l in labels if l.startswith("desk:")), None)
             if sel.get("row"):
                 if kind == "programme":
@@ -359,7 +380,9 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--row", help="select on the derived row (a code-map system slug, e.g. smoke)")
     ap.add_argument("--door", help="select on a door (design/routes.yaml), by its exception or its systems join")
-    ap.add_argument("--state", choices=STATES, help="select on the state: label")
+    ap.add_argument("--state", choices=STATES,
+                    help="select on the derived state (the consolidated vocabulary; "
+                         "buildable is derived from the labels, never a label itself)")
     ap.add_argument("--desk", choices=DESKS, help="select on the current desk: label")
     ap.add_argument("--needs", help="select on a needs: label (e.g. gpu)")
     ap.add_argument("--to-desk", required=True, choices=DESKS, help="the destination desk the batch is routed to")

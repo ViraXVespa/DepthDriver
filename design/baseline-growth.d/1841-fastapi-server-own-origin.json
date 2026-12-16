@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":32802,"issue":"#1841","path":"depthdriver/studio/fastapi_server.py","reason":"the #1841 transport boundary lands in the shell: the _OwnOrigin middleware, the served-hosts derivation and its docstring, and the module docstring's paragraph naming the deliberate break","to":37785}]

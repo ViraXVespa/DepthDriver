@@ -40,6 +40,15 @@ like the stdlib handler read them — no range or streaming yet. Those
 are later slices' unlocks, landed on purpose, not smuggled into a
 substitution that promises identical answers.
 
+One deliberate break with the retired handler (#1841): the shell now
+refuses requests that do not come from the studio itself — a Host
+header outside the machine's served names, a POST whose Origin is
+another site's, an API post not sent as application/json (the
+_OwnOrigin middleware). The retired handler checked none of these, so
+any web page on the machine could write to a PIN-less studio and a
+DNS-rebinding page could read it; byte-parity never covered answers
+to requests the studio should never have taken.
+
 Run story: `dd studio` starts this shell (uvicorn, ONE worker — the
 jobs registry lives in this process, exactly as it did under the stdlib
 server; several workers would split it in two). The StudioServer task
@@ -62,6 +71,7 @@ import os
 import posixpath
 import re
 import secrets
+import socket
 import sys
 import time
 from datetime import datetime, timezone
@@ -512,7 +522,92 @@ class _NoCache:
         await self.app(scope, receive, send_with_header)
 
 
-def make_fastapi_app(game: Game, *, simulate: bool, pin: str = "") -> FastAPI:
+def _served_hosts(bind_host: str = "") -> frozenset:
+    """The names and addresses this machine's studio answers to (#1841):
+    the loopback names, the bind address when it names one place, and the
+    machine's own host names and interface addresses. A Host header
+    outside this set is a DNS-rebinding page's, not a reader's."""
+    hosts = {"localhost", "127.0.0.1", "::1"}
+    bind = (bind_host or "").strip().lower()
+    if bind and bind not in ("0.0.0.0", "::"):
+        hosts.add(bind)
+    try:
+        name = socket.gethostname()
+        hosts.add(name.lower())
+        hosts.add(socket.getfqdn().lower())
+        for info in socket.getaddrinfo(name, None):
+            hosts.add(str(info[4][0]).lower())
+    except OSError:
+        pass  # a machine that cannot name itself still serves loopback
+    return frozenset(hosts)
+
+
+def _host_name(host_header: str) -> str:
+    """A Host header's name part: the port dropped, an IPv6 literal's
+    brackets dropped, case folded (host names are case-insensitive)."""
+    host = (host_header or "").strip().lower()
+    if host.startswith("["):
+        return host[1:].split("]", 1)[0]
+    return host.rsplit(":", 1)[0] if ":" in host else host
+
+
+class _OwnOrigin:
+    """The transport's boundary (#1841): the studio answers only requests
+    that come from itself, whether or not a PIN is set — the PIN is an
+    authentication control, not this boundary. Three refusals, all before
+    any route runs:
+
+    - a Host header outside the served set (see _served_hosts), on HTTP
+      and on the live channel's handshake alike: a DNS-rebinding page
+      arrives under its own name, and a reader of the studio never does;
+    - a POST whose Origin (or Referer, when there is no Origin) is not
+      the studio's own origin: any web page the user visits can send a
+      cross-site POST, and this is the check that refuses it. A request
+      carrying neither header is not a browser's and passes — the
+      studio's own tools (curl, the house's reads) send neither;
+    - a POST to the JSON API whose Content-Type is not application/json:
+      a cross-site form post cannot set that type without a preflight,
+      so requiring it makes the simple-request shape impossible.
+
+    Refusals are plain-words JSON, in the contract's error shape."""
+
+    def __init__(self, app, *, served_hosts: frozenset):
+        self.app = app
+        self.served_hosts = served_hosts
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] not in ("http", "websocket"):
+            await self.app(scope, receive, send)
+            return
+        headers = MutableHeaders(scope=scope)
+        host = headers.get("Host") or ""
+        arrived = str((scope.get("server") or ("", 0))[0]).lower()
+        if _host_name(host) not in self.served_hosts and _host_name(host) != arrived:
+            if scope["type"] == "websocket":
+                await send({"type": "websocket.close", "code": 4403})
+            else:
+                await _json(403, {"error": "the studio does not answer to "
+                                  f"{host or 'that name'} — open it at an "
+                                  "address it is served on"})(scope, receive, send)
+            return
+        if scope["type"] == "http" and scope.get("method") == "POST":
+            origin = headers.get("Origin") or headers.get("Referer") or ""
+            if origin and urlparse(origin).netloc.lower() != host.lower():
+                await _json(403, {"error": "that request did not come from "
+                                  "this studio — cross-site posts are "
+                                  "refused"})(scope, receive, send)
+                return
+            if scope.get("path", "").startswith("/api/"):
+                ctype = (headers.get("Content-Type") or "").split(";", 1)[0].strip().lower()
+                if ctype != "application/json":
+                    await _json(415, {"error": "the studio API only accepts "
+                                      "posts sent as application/json"})(scope, receive, send)
+                    return
+        await self.app(scope, receive, send)
+
+
+def make_fastapi_app(game: Game, *, simulate: bool, pin: str = "",
+                     bind_host: str = "") -> FastAPI:
     pin = str(pin or "")
     token = hashlib.sha256((pin + secrets.token_hex(16)).encode()).hexdigest() if pin else ""
     api: Api = make_api(game, simulate)
@@ -758,6 +853,9 @@ def make_fastapi_app(game: Game, *, simulate: bool, pin: str = "") -> FastAPI:
     app.add_api_route("/smoke/", legacy_smoke_redirect, methods=["GET", "HEAD"])
     app.add_api_route("/{path:path}", static_route,
                       methods=["GET", "HEAD", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"])
+    # _OwnOrigin inside _NoCache: the guard refuses first, and the
+    # no-cache stamp still lands on its refusals (added later = outer).
+    app.add_middleware(_OwnOrigin, served_hosts=_served_hosts(bind_host))
     app.add_middleware(_NoCache)
     return app
 
@@ -810,6 +908,7 @@ def make_fastapi_server(game: Game, *, host: str, port: int, simulate: bool,
                         pin: str = "") -> FastAPIServer:
     """The studio's server: the arguments and the handle the stdlib
     make_server presented, over the FastAPI shell."""
-    return FastAPIServer(make_fastapi_app(game, simulate=simulate, pin=pin),
+    return FastAPIServer(make_fastapi_app(game, simulate=simulate, pin=pin,
+                                          bind_host=host),
                          host=host, port=port)
 
