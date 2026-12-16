@@ -5,7 +5,7 @@
   ],
   "note": "The fingerprints the thirty-seven workflow cases carried until a record's project became the project's fixed id (issue #1959), recorded late under issue #2293: move 077 recorded only the tracked view, so these values \u2014 the standings after move 076 \u2014 stood unrecorded until now, their only home a derivation against the tree the #1959 change forked from (2f22241ea), which reproduces them exactly. The store and the data module stand in these cases' closures, as they do in the tracked record of this move: records are stamped with the fixed id and resolved by it now. These cases stand outside the tracked baseline, so this record is the only home their old values have. Entries recorded under them read stale and are owed one re-run.",
   "pin": "PRE_1959_WORKFLOW_FINGERPRINTS",
-  "seq": null,
+  "seq": 79,
   "supersedes": {
     "workflow:ace-step-1.5-turbo": "afcc81df5e0b372f",
     "workflow:direct3d-v3-1536": "d2f7e7313a83ef3e",
