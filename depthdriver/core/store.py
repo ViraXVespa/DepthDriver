@@ -647,23 +647,18 @@ class Store:
     def linked_ids(self, subject_id: str) -> set[str]:
         """Every subject linked to this one, in either direction.
 
-        A link is stored once, on the record that made it; the other side is
-        found by reading the index, the same way `dd data graph` computes the
-        inverse. A link to a subject that no longer exists is skipped, and a
+        A link is stored once, on the record that made it; the other side
+        is read from the backend's reverse-link index (a links table kept
+        in the save's transaction on SQLite; a derived and checked file on
+        the files backend), never by reading every record in the store.
+        A link to a subject that no longer exists is skipped, and a
         subject that links to itself names itself.
         """
         out: set[str] = set()
         doc = self.backend.read(subject_id)
         if doc is not None:
             out.update(link["id"] for link in doc["links"])
-        for row in self.load_index()["subjects"]:
-            if row["id"] == subject_id:
-                continue
-            other = self.backend.read(row["id"])
-            if other is None:
-                continue
-            if any(link.get("id") == subject_id for link in other["links"]):
-                out.add(row["id"])
+        out.update(self.backend.inbound_ids(subject_id))
         return out
 
     def _flag_linked(self, doc: dict, by: str | None = None) -> list[str]:

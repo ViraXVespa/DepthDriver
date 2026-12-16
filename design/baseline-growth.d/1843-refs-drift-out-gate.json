@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":192397,"issue":"#1843","path":"depthdriver/mcp/server.py","reason":"refs_drift's out argument goes through the MCP write gate: the named _h_refs_drift handler, and the gate named in the refs_drift, set and set_many descriptions (issue #1843)","to":192894}]

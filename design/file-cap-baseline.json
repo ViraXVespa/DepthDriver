@@ -111,13 +111,19 @@
   },
   {
     "path": "depthdriver/config/host.py",
-    "bytes": 12431,
+    "bytes": 12536,
     "raises": [
       {
         "from": 12180,
         "to": 12431,
         "reason": "dd init trims the starter relations/streams to a --types subset so the scaffolded game passes dd check, and dd doctor detects the machine's GPU and judges fit against the card actually present (issues #1776, #1849)",
         "issue": "#1849"
+      },
+      {
+        "from": 12431,
+        "to": 12536,
+        "reason": "the [ops] allow comment now states the pkg:op shape keyed by the package's distribution name, as issue #1926 rules it",
+        "issue": "#1926"
       }
     ]
   },
@@ -141,7 +147,7 @@
   },
   {
     "path": "depthdriver/core/backends.py",
-    "bytes": 39237,
+    "bytes": 45892,
     "raises": [
       {
         "from": 25841,
@@ -163,9 +169,9 @@
       },
       {
         "from": 32364,
-        "to": 39237,
-        "reason": "the files backend gains the index-versus-records sweep and the type-change move; run_check reports the sweep; Store.index_problems delegates it; migrate-store names the drift refusal (re-saved on the merged tree after main moved)",
-        "issue": "#1957"
+        "to": 45892,
+        "reason": "depthdriver/core/backends.py",
+        "issue": "#1956"
       }
     ]
   },
@@ -187,7 +193,7 @@
   },
   {
     "path": "depthdriver/core/check.py",
-    "bytes": 12802,
+    "bytes": 12317,
     "raises": [
       {
         "from": 11150,
@@ -206,12 +212,6 @@
         "to": 12317,
         "reason": "issue #1960's single-pass check: store.py gains the snapshot machinery (the bulk read_all routing, the once-validated load cache, the degradable fill) and check.py gains the snapshot with-block around its fourteen sweeps",
         "issue": "#1960"
-      },
-      {
-        "from": 12317,
-        "to": 12802,
-        "reason": "the files backend gains the index-versus-records sweep and the type-change move; run_check reports the sweep; Store.index_problems delegates it; migrate-store names the drift refusal (re-saved on the merged tree after main moved)",
-        "issue": "#1957"
       }
     ]
   },
@@ -249,7 +249,7 @@
   },
   {
     "path": "depthdriver/core/store.py",
-    "bytes": 56666,
+    "bytes": 56001,
     "raises": [
       {
         "from": 46812,
@@ -280,12 +280,6 @@
         "to": 56144,
         "reason": "the lookups answer from the index: the derived tag table and tag index on the SQLite backend, tags on the files index rows, and the index-row name comparison in find and resolve_subject (issue #1962)",
         "issue": "#1962"
-      },
-      {
-        "from": 56144,
-        "to": 56666,
-        "reason": "the files backend gains the index-versus-records sweep and the type-change move; run_check reports the sweep; Store.index_problems delegates it; migrate-store names the drift refusal (re-saved on the merged tree after main moved)",
-        "issue": "#1957"
       }
     ]
   },
@@ -327,19 +321,13 @@
   },
   {
     "path": "depthdriver/data/cli.py",
-    "bytes": 103922,
+    "bytes": 103825,
     "raises": [
       {
         "from": 103812,
         "to": 103825,
         "reason": "the prompts block marked legacy on the surfaces that present it, and the set_fields refusal note",
         "issue": "#2062"
-      },
-      {
-        "from": 103825,
-        "to": 103922,
-        "reason": "the files backend gains the index-versus-records sweep and the type-change move; run_check reports the sweep; Store.index_problems delegates it; migrate-store names the drift refusal (re-saved on the merged tree after main moved)",
-        "issue": "#1957"
       }
     ]
   },
@@ -601,7 +589,7 @@
   },
   {
     "path": "depthdriver/mcp/server.py",
-    "bytes": 192397,
+    "bytes": 192894,
     "raises": [
       {
         "from": 177543,
@@ -644,6 +632,12 @@
         "to": 192397,
         "reason": "issue #1933 adds the palette-snap skip and its plain-words warning to the pack, check, load and pack-choice surfaces",
         "issue": "#1933"
+      },
+      {
+        "from": 192397,
+        "to": 192894,
+        "reason": "refs_drift's out argument goes through the MCP write gate: the named _h_refs_drift handler, and the gate named in the refs_drift, set and set_many descriptions (issue #1843)",
+        "issue": "#1843"
       }
     ]
   },
@@ -996,7 +990,7 @@
   },
   {
     "path": "depthdriver/studio/smoke.py",
-    "bytes": 46221,
+    "bytes": 47699,
     "raises": [
       {
         "from": 42632,
@@ -1009,6 +1003,12 @@
         "to": 46221,
         "reason": "the watcher code record lands (issue #2218): the lock folds its told stamp into every record it writes and the watch retries the record at every cycle boundary; the studio smoke payload names the code absence instead of serving no stamp",
         "issue": "#2218"
+      },
+      {
+        "from": 46221,
+        "to": 47699,
+        "reason": "the note-write accounting: _smoke_note_accounting computes the coverage layer's person verdict and flag for one case from the store a note write landed in, and the four note endpoints carry it in their answers",
+        "issue": "#2005"
       }
     ]
   },
@@ -1026,19 +1026,33 @@
   },
   {
     "path": "depthdriver/studio/stills.py",
-    "bytes": 19889,
+    "bytes": 24246,
     "raises": [
       {
         "from": 17201,
         "to": 19889,
         "reason": "the stills scan settles a file on the longest subject id its name carries and the listing and judging paths read the picture registry across subjects, so one subject's pictures are never another's candidate",
         "issue": "#1953"
+      },
+      {
+        "from": 19889,
+        "to": 24246,
+        "reason": "the one-scan scope's entry points (issue #1961): list_subjects and show each open the shared picture scan, so the subject list stops rescanning the scratch folders per subject",
+        "issue": "#1961"
       }
     ]
   },
   {
     "path": "depthdriver/studio/subjects.py",
-    "bytes": 12011
+    "bytes": 12677,
+    "raises": [
+      {
+        "from": 12011,
+        "to": 12677,
+        "reason": "the one-scan scope's entry points (issue #1961): list_subjects and show each open the shared picture scan, so the subject list stops rescanning the scratch folders per subject",
+        "issue": "#1961"
+      }
+    ]
   },
   {
     "path": "depthdriver/studio/tiles.py",
@@ -1088,7 +1102,7 @@
   },
   {
     "path": "tools/affected_tests.py",
-    "bytes": 27488,
+    "bytes": 26268,
     "raises": [
       {
         "from": 25726,
@@ -1172,7 +1186,7 @@
   },
   {
     "path": "tools/check_pr.py",
-    "bytes": 33966,
+    "bytes": 33835,
     "raises": [
       {
         "from": 29729,
@@ -1429,17 +1443,5 @@
   {
     "path": "tools/verb_registration.py",
     "bytes": 30432
-  },
-  {
-    "path": "tools/workflow_drift.py",
-    "bytes": 10867,
-    "raises": [
-      {
-        "from": null,
-        "to": 10867,
-        "reason": "the workflow drift check enters as a new tool over the cap, and the guard wiring grows check_pr.py and affected_tests.py",
-        "issue": "#2184"
-      }
-    ]
   }
 ]

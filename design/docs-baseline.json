@@ -1,15 +1,39 @@
 [
   {
     "path": "CONTRIBUTING.md",
-    "bytes": 33345
+    "bytes": 33399,
+    "raises": [
+      {
+        "from": 33345,
+        "to": 33399,
+        "reason": "the [ops] allow wording in CONTRIBUTING.md, docs/TOOLS.md and docs/CONFIG.md now states the pkg:op shape keyed by distribution name, as issue #1926 rules it",
+        "issue": "#1926"
+      }
+    ]
   },
   {
     "path": "README.md",
-    "bytes": 28376
+    "bytes": 28383,
+    "raises": [
+      {
+        "from": 28376,
+        "to": 28383,
+        "reason": "ROADMAP.md,README.md,design/code-map.md",
+        "issue": "#1956"
+      }
+    ]
   },
   {
     "path": "ROADMAP.md",
-    "bytes": 45915
+    "bytes": 46029,
+    "raises": [
+      {
+        "from": 45915,
+        "to": 46029,
+        "reason": "ROADMAP.md,README.md,design/code-map.md",
+        "issue": "#1956"
+      }
+    ]
   },
   {
     "path": "design/README.md",
@@ -41,7 +65,7 @@
   },
   {
     "path": "design/code-map.md",
-    "bytes": 13495,
+    "bytes": 13566,
     "raises": [
       {
         "from": 12272,
@@ -138,6 +162,12 @@
         "to": 13495,
         "reason": "the code-map row names the fingerprint-records tool (issue #2212)",
         "issue": "#2212"
+      },
+      {
+        "from": 13474,
+        "to": 13566,
+        "reason": "ROADMAP.md,README.md,design/code-map.md",
+        "issue": "#1956"
       }
     ]
   },
@@ -183,7 +213,7 @@
   },
   {
     "path": "design/mcp-server.md",
-    "bytes": 107384,
+    "bytes": 107651,
     "raises": [
       {
         "from": 99404,
@@ -226,6 +256,12 @@
         "to": 107384,
         "reason": "the pagination contract made true of the surface: the eleven operations' rows carry their paging shape and the exemption list is named (issue #1925)",
         "issue": "#1925"
+      },
+      {
+        "from": 107384,
+        "to": 107651,
+        "reason": "the read-only section names refs_drift among the writes for its out argument and the refs_drift row carries the gate; the regenerated index carries the gated out clause (issue #1843)",
+        "issue": "#1843"
       }
     ]
   },
@@ -255,7 +291,15 @@
   },
   {
     "path": "docs/CONFIG.md",
-    "bytes": 16885
+    "bytes": 16969,
+    "raises": [
+      {
+        "from": 16885,
+        "to": 16969,
+        "reason": "the [ops] allow wording in CONTRIBUTING.md, docs/TOOLS.md and docs/CONFIG.md now states the pkg:op shape keyed by distribution name, as issue #1926 rules it",
+        "issue": "#1926"
+      }
+    ]
   },
   {
     "path": "docs/EXPORT.md",
@@ -275,7 +319,7 @@
   },
   {
     "path": "docs/INDEX.md",
-    "bytes": 46471,
+    "bytes": 46487,
     "raises": [
       {
         "from": 44717,
@@ -300,6 +344,12 @@
         "to": 46471,
         "reason": "brand assets coverage: the code map's Package shell row names brand.py, the design index gains the brand.md row, and the what-it-does index regenerates with the brand command's row",
         "issue": "#2084"
+      },
+      {
+        "from": 46471,
+        "to": 46487,
+        "reason": "the read-only section names refs_drift among the writes for its out argument and the refs_drift row carries the gate; the regenerated index carries the gated out clause (issue #1843)",
+        "issue": "#1843"
       }
     ]
   },
@@ -331,7 +381,15 @@
   },
   {
     "path": "docs/TOOLS.md",
-    "bytes": 25883
+    "bytes": 26004,
+    "raises": [
+      {
+        "from": 25883,
+        "to": 26004,
+        "reason": "the [ops] allow wording in CONTRIBUTING.md, docs/TOOLS.md and docs/CONFIG.md now states the pkg:op shape keyed by distribution name, as issue #1926 rules it",
+        "issue": "#1926"
+      }
+    ]
   },
   {
     "path": "docs/VRAM.md",

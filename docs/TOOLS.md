@@ -279,8 +279,9 @@ cloned repo cannot enable its own code.
 
 - A game folder: `<content>/ops/*.py` loads only when the host file has `[ops]` `folder = true`. A leftover
   `[ops] folder` in the game's `depthdriver.toml` is ignored; `dd check` and `dd doctor` say so.
-- An installed package: an entry point in the group `depthdriver.ops` loads only for op ids listed in the host file's
-  `[ops]` `allow = ["id", ...]`.
+- An installed package: an entry point in the group `depthdriver.ops` loads only for the `"pkg:op"` entries listed
+  in the host file's `[ops]` `allow = ["pkg:op", ...]` — the package's distribution name and the op id. A package
+  no entry names is not imported at all.
 
 A module provides `OPS = [Op(...), ...]` (see [CONTRIBUTING](../CONTRIBUTING.md#add-an-op)). An id that a built-in already
 uses is skipped; a module that fails to load is reported by `dd ops list` and `dd check` and skipped.
