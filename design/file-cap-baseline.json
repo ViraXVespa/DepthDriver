@@ -109,7 +109,15 @@
   },
   {
     "path": "depthdriver/config/load.py",
-    "bytes": 35228
+    "bytes": 35645,
+    "raises": [
+      {
+        "from": 35228,
+        "to": 35645,
+        "reason": "issue #1933 adds the palette-snap skip and its plain-words warning to the pack, check, load and pack-choice surfaces",
+        "issue": "#1933"
+      }
+    ]
   },
   {
     "path": "depthdriver/core/backends.py",
@@ -141,13 +149,19 @@
   },
   {
     "path": "depthdriver/core/check.py",
-    "bytes": 11406,
+    "bytes": 11863,
     "raises": [
       {
         "from": 11150,
         "to": 11406,
         "reason": "dd nodes lands (issue #2024): cli/main.py registers the nodes command beside setup, and core/check.py composes the registry's problems into dd check",
         "issue": "#2024"
+      },
+      {
+        "from": 11406,
+        "to": 11863,
+        "reason": "issue #1933 adds the palette-snap skip and its plain-words warning to the pack, check, load and pack-choice surfaces",
+        "issue": "#1933"
       }
     ]
   },
@@ -298,7 +312,7 @@
       {
         "from": 52498,
         "to": 55217,
-        "reason": "issue #2092: mesh judging bound \u2014 context reuse, welded raster, hooking piece labels",
+        "reason": "issue #2092: mesh judging bound — context reuse, welded raster, hooking piece labels",
         "issue": "#2092"
       }
     ]
@@ -485,7 +499,7 @@
   },
   {
     "path": "depthdriver/mcp/server.py",
-    "bytes": 192334,
+    "bytes": 192397,
     "raises": [
       {
         "from": 177543,
@@ -522,6 +536,12 @@
         "to": 192334,
         "reason": "the eleven unpaged MCP list operations take the contract's limit/offset paging (issue #1925)",
         "issue": "#1925"
+      },
+      {
+        "from": 192334,
+        "to": 192397,
+        "reason": "issue #1933 adds the palette-snap skip and its plain-words warning to the pack, check, load and pack-choice surfaces",
+        "issue": "#1933"
       }
     ]
   },
@@ -538,7 +558,7 @@
       {
         "from": 38545,
         "to": 40546,
-        "reason": "issue #2092: mesh judging bound \u2014 context reuse, welded raster, hooking piece labels",
+        "reason": "issue #2092: mesh judging bound — context reuse, welded raster, hooking piece labels",
         "issue": "#2092"
       },
       {
@@ -556,7 +576,7 @@
       {
         "from": 11776,
         "to": 13157,
-        "reason": "issue #2092: mesh judging bound \u2014 context reuse, welded raster, hooking piece labels",
+        "reason": "issue #2092: mesh judging bound — context reuse, welded raster, hooking piece labels",
         "issue": "#2092"
       }
     ]
@@ -665,7 +685,19 @@
     "path": "depthdriver/smoke/ledger.py",
     "bytes": 10645
   },
-  {"path": "depthdriver/smoke/media.py", "bytes": 19558, "note": "release-check: allow", "raises": [{"from": 17885, "to": 19558, "reason": "the mesh prompt floors (issues #2008-#2012): the part-inventory charge in review.py, the occupancy-leg decoupling in corroborate.py, the shared clay frame and right view in the smoke media module", "issue": "#2008"}]},
+  {
+    "path": "depthdriver/smoke/media.py",
+    "bytes": 19558,
+    "note": "release-check: allow",
+    "raises": [
+      {
+        "from": 17885,
+        "to": 19558,
+        "reason": "the mesh prompt floors (issues #2008-#2012): the part-inventory charge in review.py, the occupancy-leg decoupling in corroborate.py, the shared clay frame and right view in the smoke media module",
+        "issue": "#2008"
+      }
+    ]
+  },
   {
     "path": "depthdriver/smoke/notes.py",
     "bytes": 17115
@@ -876,7 +908,15 @@
   },
   {
     "path": "depthdriver/style/packs.py",
-    "bytes": 11208
+    "bytes": 13152,
+    "raises": [
+      {
+        "from": 11208,
+        "to": 13152,
+        "reason": "issue #1933 adds the palette-snap skip and its plain-words warning to the pack, check, load and pack-choice surfaces",
+        "issue": "#1933"
+      }
+    ]
   },
   {
     "path": "depthdriver/telemetry.py",
@@ -1059,7 +1099,7 @@
       {
         "from": 41626,
         "to": 42665,
-        "reason": "issue #2092: mesh judging bound \u2014 context reuse, welded raster, hooking piece labels",
+        "reason": "issue #2092: mesh judging bound — context reuse, welded raster, hooking piece labels",
         "issue": "#2092"
       },
       {

@@ -1,0 +1,1 @@
+[{"baseline": "design/file-cap-baseline.json", "from": 192334, "issue": "#1933", "path": "depthdriver/mcp/server.py", "reason": "the MCP set_pack handler returns the pack-choice warnings alongside the pack", "to": 192397}]
