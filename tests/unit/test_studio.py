@@ -5372,6 +5372,124 @@ class Pin(unittest.TestCase):
         self.assertEqual(self.req("GET", "/api/studio/file?path=x", cookie="dd_pin=forged")[0], 401)
 
 
+class OwnOrigin(unittest.TestCase):
+    """The transport's boundary (#1841): the studio refuses requests that
+    do not come from itself — a cross-site POST, an API post not sent as
+    application/json, a Host header outside the served names — whether
+    or not a PIN is set, while its own flows (the page, the SPA's calls,
+    header-less tooling) answer exactly as before."""
+
+    def setUp(self):
+        self.root = fresh_game()
+        self.server = make_fastapi_server(load_game(self.root), host="127.0.0.1", port=0, simulate=True)
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.port = self.server.server_address[1]
+
+    def tearDown(self):
+        self.server.shutdown()
+        self.server.server_close()
+        cleanup(self.root)
+
+    def req(self, method, path, body=None, headers=None):
+        c = HTTPConnection("127.0.0.1", self.port, timeout=10)
+        c.request(method, path, body, headers or {})
+        r = c.getresponse()
+        data = r.read()
+        return r.status, data
+
+    def req_headers(self, method, path, headers):
+        c = HTTPConnection("127.0.0.1", self.port, timeout=10)
+        c.request(method, path, None, headers)
+        r = c.getresponse()
+        r.read()
+        return r.status, {k.lower(): v for k, v in r.getheaders()}
+
+    def create(self, headers):
+        return self.req("POST", "/api/studio/subjects",
+                        json.dumps({"type": "hero", "name": "csrf probe"}), headers)
+
+    def subject_names(self):
+        status, data = self.req("GET", "/api/studio/subjects")
+        self.assertEqual(status, 200)
+        return [s["name"] for s in json.loads(data)["subjects"]]
+
+    def test_cross_site_post_is_refused_and_writes_nothing(self):
+        # The issue's repro shape: a no-cors fetch from any page — an
+        # Origin that is not the studio's and a simple-request type.
+        status, data = self.create({"Origin": "http://evil.example",
+                                    "Content-Type": "text/plain"})
+        self.assertEqual(status, 403)
+        self.assertIn("did not come from this studio", json.loads(data)["error"])
+        self.assertNotIn("csrf probe", self.subject_names())
+
+    def test_cross_site_origin_is_refused_even_as_json(self):
+        status, _ = self.create({"Origin": "http://evil.example",
+                                 "Content-Type": "application/json"})
+        self.assertEqual(status, 403)
+        self.assertNotIn("csrf probe", self.subject_names())
+
+    def test_cross_site_referer_is_refused_without_an_origin(self):
+        status, _ = self.create({"Referer": "http://evil.example/page",
+                                 "Content-Type": "application/json"})
+        self.assertEqual(status, 403)
+        self.assertNotIn("csrf probe", self.subject_names())
+
+    def test_form_post_type_is_refused_and_writes_nothing(self):
+        status, data = self.create({"Content-Type": "text/plain"})
+        self.assertEqual(status, 415)
+        self.assertIn("application/json", json.loads(data)["error"])
+        self.assertNotIn("csrf probe", self.subject_names())
+
+    def test_foreign_host_is_refused_on_reads_and_writes(self):
+        status, data = self.req("GET", "/api/studio/subjects",
+                                headers={"Host": "attacker.example:18877"})
+        self.assertEqual(status, 403)
+        self.assertIn("does not answer to", json.loads(data)["error"])
+        # A refusal is still a studio answer: the contract's no-cache
+        # stamp lands on it like on every other response.
+        status, headers = self.req_headers("GET", "/api/studio/subjects",
+                                           {"Host": "attacker.example"})
+        self.assertEqual(status, 403)
+        self.assertEqual(headers.get("cache-control"), "no-cache")
+        status, _ = self.create({"Host": "attacker.example",
+                                 "Content-Type": "application/json"})
+        self.assertEqual(status, 403)
+        self.assertNotIn("csrf probe", self.subject_names())
+
+    def test_the_studios_own_flows_are_unchanged(self):
+        self.assertEqual(self.req("GET", "/")[0], 200)  # the page itself
+        own = f"http://127.0.0.1:{self.port}"
+        status, _ = self.create({"Origin": own, "Content-Type": "application/json"})
+        self.assertEqual(status, 200)  # the SPA's own call shape
+        status, _ = self.req("POST", "/api/studio/subjects",
+                             json.dumps({"type": "hero", "name": "tool made"}),
+                             {"Content-Type": "application/json"})
+        self.assertEqual(status, 200)  # no Origin at all: a tool, not a page
+        self.assertEqual(self.subject_names().count("csrf probe"), 1)
+        self.assertIn("tool made", self.subject_names())
+        # Host named as the machine names itself, and as localhost, answer.
+        import socket
+        self.assertEqual(self.req("GET", "/api/studio/subjects",
+                                  headers={"Host": f"{socket.gethostname()}:{self.port}"})[0], 200)
+        self.assertEqual(self.req("GET", "/api/studio/subjects",
+                                  headers={"Host": f"localhost:{self.port}"})[0], 200)
+
+    def test_the_boundary_holds_with_a_pin_set(self):
+        server = make_fastapi_server(load_game(self.root), host="127.0.0.1", port=0,
+                                     simulate=True, pin="2468")
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            port = server.server_address[1]
+            c = HTTPConnection("127.0.0.1", port, timeout=10)
+            c.request("GET", "/api/studio/subjects", None, {"Host": "attacker.example"})
+            r = c.getresponse()
+            r.read()
+            self.assertEqual(r.status, 403)  # the boundary, before the PIN gate
+        finally:
+            server.shutdown()
+            server.server_close()
+
+
 class LivePush(unittest.TestCase):
     """Serving migration slice 3 (#755): the FastAPI shell's websocket at
     /api/studio/live pushes the live state — the jobs list, per-job views
