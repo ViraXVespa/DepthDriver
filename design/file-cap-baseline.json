@@ -178,12 +178,6 @@
         "to": 45892,
         "reason": "depthdriver/core/backends.py",
         "issue": "#1956"
-      },
-      {
-        "from": 45892,
-        "to": 52777,
-        "reason": "the files backend gains the index-versus-records sweep and the type-change move; run_check reports the sweep; Store.index_problems delegates it; migrate-store names the drift refusal (re-saved on the merged tree after #1956 and the evening landings moved the base)",
-        "issue": "#1957"
       }
     ]
   },
@@ -230,12 +224,6 @@
         "to": 13068,
         "reason": "the migration registry (issue #1948): the new core/migrations.py, the dd migrate --dry-run wiring in cli/main.py, and the schema-upgrade offer in core/check.py",
         "issue": "#1948"
-      },
-      {
-        "from": 13068,
-        "to": 13553,
-        "reason": "the files backend gains the index-versus-records sweep and the type-change move; run_check reports the sweep; Store.index_problems delegates it; migrate-store names the drift refusal (re-saved on the merged tree after #1956 and the evening landings moved the base)",
-        "issue": "#1957"
       }
     ]
   },
@@ -322,12 +310,6 @@
         "to": 56144,
         "reason": "the lookups answer from the index: the derived tag table and tag index on the SQLite backend, tags on the files index rows, and the index-row name comparison in find and resolve_subject (issue #1962)",
         "issue": "#1962"
-      },
-      {
-        "from": 56001,
-        "to": 56523,
-        "reason": "the files backend gains the index-versus-records sweep and the type-change move; run_check reports the sweep; Store.index_problems delegates it; migrate-store names the drift refusal (re-saved on the merged tree after #1956 and the evening landings moved the base)",
-        "issue": "#1957"
       }
     ]
   },
@@ -376,12 +358,6 @@
         "to": 103825,
         "reason": "the prompts block marked legacy on the surfaces that present it, and the set_fields refusal note",
         "issue": "#2062"
-      },
-      {
-        "from": 103825,
-        "to": 103922,
-        "reason": "the files backend gains the index-versus-records sweep and the type-change move; run_check reports the sweep; Store.index_problems delegates it; migrate-store names the drift refusal (re-saved on the merged tree after #1956 and the evening landings moved the base)",
-        "issue": "#1957"
       }
     ]
   },
@@ -460,7 +436,7 @@
       {
         "from": 16329,
         "to": 16977,
-        "reason": "issues #2149, #2150, #2151, #2152: the checklist review's charge/settle agreement \u2014 one reply contract with no verdict field, the facing denomination and abstention, the frame-named scale charge",
+        "reason": "issues #2149, #2150, #2151, #2152: the checklist review's charge/settle agreement — one reply contract with no verdict field, the facing denomination and abstention, the frame-named scale charge",
         "issue": "#2149"
       }
     ]
@@ -472,7 +448,7 @@
       {
         "from": 30753,
         "to": 32984,
-        "reason": "issues #2149, #2150, #2151, #2152: the checklist review's charge/settle agreement \u2014 one reply contract with no verdict field, the facing denomination and abstention, the frame-named scale charge",
+        "reason": "issues #2149, #2150, #2151, #2152: the checklist review's charge/settle agreement — one reply contract with no verdict field, the facing denomination and abstention, the frame-named scale charge",
         "issue": "#2149"
       }
     ]
@@ -714,7 +690,7 @@
       {
         "from": 40546,
         "to": 51125,
-        "reason": "issue #2140: corroboration settler fixes \u2014 per-side counts, per-part pose and thinness, view denomination, word-grain features",
+        "reason": "issue #2140: corroboration settler fixes — per-side counts, per-part pose and thinness, view denomination, word-grain features",
         "issue": "#2140"
       }
     ]
@@ -851,19 +827,7 @@
     "path": "depthdriver/smoke/ledger.py",
     "bytes": 10645
   },
-  {
-    "path": "depthdriver/smoke/media.py",
-    "bytes": 19558,
-    "note": "release-check: allow",
-    "raises": [
-      {
-        "from": 17885,
-        "to": 19558,
-        "reason": "the mesh prompt floors (issues #2008-#2012): the part-inventory charge in review.py, the occupancy-leg decoupling in corroborate.py, the shared clay frame and right view in the smoke media module",
-        "issue": "#2008"
-      }
-    ]
-  },
+  {"path": "depthdriver/smoke/media.py", "bytes": 19558, "note": "release-check: allow", "raises": [{"from": 17885, "to": 19558, "reason": "the mesh prompt floors (issues #2008-#2012): the part-inventory charge in review.py, the occupancy-leg decoupling in corroborate.py, the shared clay frame and right view in the smoke media module", "issue": "#2008"}]},
   {
     "path": "depthdriver/smoke/notes.py",
     "bytes": 17115
@@ -1037,7 +1001,7 @@
       {
         "from": 89741,
         "to": 90146,
-        "reason": "issues #2149, #2150, #2151, #2152: the checklist review's charge/settle agreement \u2014 one reply contract with no verdict field, the facing denomination and abstention, the frame-named scale charge",
+        "reason": "issues #2149, #2150, #2151, #2152: the checklist review's charge/settle agreement — one reply contract with no verdict field, the facing denomination and abstention, the frame-named scale charge",
         "issue": "#2149"
       }
     ]
