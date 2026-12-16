@@ -241,7 +241,15 @@
   },
   {
     "path": "depthdriver/core/flow.py",
-    "bytes": 13763
+    "bytes": 14171,
+    "raises": [
+      {
+        "from": 13763,
+        "to": 14171,
+        "reason": "Approvals record who made them: the actor stamps on step finish/reopen and picture judging, and the step rows that carry them",
+        "issue": "#1946"
+      }
+    ]
   },
   {
     "path": "depthdriver/core/jobs.py",
@@ -1082,19 +1090,25 @@
   },
   {
     "path": "depthdriver/studio/steps.py",
-    "bytes": 21816,
+    "bytes": 22519,
     "raises": [
       {
         "from": 21244,
         "to": 21816,
         "reason": "splicing a subject's steps refuses a middle step that hands on a 3D model, a clip, a sound, or no picture",
         "issue": "#1928"
+      },
+      {
+        "from": 21816,
+        "to": 22519,
+        "reason": "Approvals record who made them: the actor stamps on step finish/reopen and picture judging, and the step rows that carry them",
+        "issue": "#1946"
       }
     ]
   },
   {
     "path": "depthdriver/studio/stills.py",
-    "bytes": 24246,
+    "bytes": 24312,
     "raises": [
       {
         "from": 17201,
@@ -1107,6 +1121,12 @@
         "to": 24246,
         "reason": "the one-scan scope's entry points (issue #1961): list_subjects and show each open the shared picture scan, so the subject list stops rescanning the scratch folders per subject",
         "issue": "#1961"
+      },
+      {
+        "from": 24246,
+        "to": 24312,
+        "reason": "Approvals record who made them: the actor stamps on step finish/reopen and picture judging, and the step rows that carry them",
+        "issue": "#1946"
       }
     ]
   },
@@ -1332,13 +1352,19 @@
   },
   {
     "path": "tools/fingerprint_records.py",
-    "bytes": 11868,
+    "bytes": 20874,
     "raises": [
       {
         "from": null,
         "to": 11868,
         "reason": "the fingerprint-records guard step and its GUARD_INPUTS registration (issue #2212)",
         "issue": "#2212"
+      },
+      {
+        "from": 11868,
+        "to": 20874,
+        "reason": "the verify verb (issue #2238): the landed read the fingerprint-records carry runs before and after the numbering \u2014 the fold and structural checks over the records set, in the tool that already carries check and land",
+        "issue": "#2238"
       }
     ]
   },
@@ -1348,13 +1374,19 @@
   },
   {
     "path": "tools/issue_sort.py",
-    "bytes": 20833,
+    "bytes": 22034,
     "raises": [
       {
         "from": null,
         "to": 20833,
         "reason": "issue #1901: the issue sorter is a new over-cap tool file, denominated in design/baseline-growth.d/",
         "issue": "#1901"
+      },
+      {
+        "from": 20833,
+        "to": 22034,
+        "reason": "the state-label consolidation: route.py gains derive_state and the sorter stops writing state labels",
+        "issue": "#2242"
       }
     ]
   },
@@ -1480,7 +1512,7 @@
   },
   {
     "path": "tools/route.py",
-    "bytes": 18045,
+    "bytes": 19097,
     "raises": [
       {
         "from": null,
@@ -1493,6 +1525,12 @@
         "to": 18045,
         "reason": "route derivation reads the board-finish denomination comment between the body birth field and the cache label, and the GitHub client reads an issue's comments as part of its record",
         "issue": "#2118"
+      },
+      {
+        "from": 18045,
+        "to": 19097,
+        "reason": "the state-label consolidation: route.py gains derive_state and the sorter stops writing state labels",
+        "issue": "#2242"
       }
     ]
   },

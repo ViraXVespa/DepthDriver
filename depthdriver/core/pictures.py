@@ -100,10 +100,15 @@ def find_by_file(doc: dict, file: str) -> dict | None:
 
 
 def judge(doc: dict, entry: dict, state: str, *, view: object = ...,
-          step: object = ..., kept: object = ...) -> dict:
+          step: object = ..., kept: object = ..., by: object = ...) -> dict:
     """Set one picture's standing: its state, and the view, step and
     kept copy the judgement names (left as they stand when not given).
-    The judgement's stamp rides as `state_at`."""
+    The judgement's stamp rides as `state_at`, and who made it as
+    `state_by` (#1946): a named judge is recorded, an unnamed one
+    clears any earlier name rather than leaving it on a state it did
+    not make, and a judgement that never names its judge leaves the
+    entry with no `state_by` at all — read as approver unknown, never
+    as a guessed name."""
     from depthdriver.core.store import now
 
     if state not in STATES:
@@ -116,6 +121,11 @@ def judge(doc: dict, entry: dict, state: str, *, view: object = ...,
         entry["step"] = step
     if kept is not ...:
         entry["kept"] = kept
+    if by is not ...:
+        if by:
+            entry["state_by"] = by
+        else:
+            entry.pop("state_by", None)
     return entry
 
 

@@ -364,7 +364,7 @@ class StillsMixin:
 
     def set_still_state(self, subject_id: str, body: dict) -> dict:
         from depthdriver.core import pictures as picreg
-        from depthdriver.studio.backend import ApiError, infer_view, normalize_view
+        from depthdriver.studio.backend import ApiError, infer_view, normalize_view, who
         doc = self._load(subject_id)
         rel, state = str(body.get("path") or ""), body.get("state")
         if state not in picreg.STATES:
@@ -416,10 +416,11 @@ class StillsMixin:
         picreg.judge(doc, entry, state,
                      view=view if has_view else entry.get("view"),
                      step=step or entry.get("step"),
-                     kept=kept)
+                     kept=kept, by=who())
         self.store.save(doc, propagate=False)
         return {"path": rel, "state": state, "view": entry.get("view") or infer_view(rel),
-                "kept": entry.get("kept") if state == "approved" else None}
+                "kept": entry.get("kept") if state == "approved" else None,
+                "state_by": entry.get("state_by")}
 
     def kept_dir(self, doc: dict) -> Path:
         """Approved files live next to the record: subjects/<type>/<id>/ (committed; scratch is not)."""
