@@ -280,6 +280,11 @@ def _img_writes(name: str, ns: argparse.Namespace) -> bool:
         return not ns.list
     if name == "style-profile":
         return bool(ns.out)
+    if name == "patch":
+        # The region-hash read and the verify audit write nothing; an
+        # apply writes its output file. (design/region-patches.md)
+        return bool(ns.out and not ns.verify
+                    and (ns.patch or ns.patch_file or ns.patch_stdin))
     return True
 
 

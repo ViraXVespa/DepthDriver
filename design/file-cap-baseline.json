@@ -763,7 +763,7 @@
   },
   {
     "path": "depthdriver/mcp/server.py",
-    "bytes": 194511,
+    "bytes": 194788,
     "raises": [
       {
         "from": 177543,
@@ -824,6 +824,12 @@
         "to": 194511,
         "reason": "issue #1891: the read-only voicecheck fix \u2014 the handler's refusal comment in server.py, re-based on the merged tree",
         "issue": "#1891"
+      },
+      {
+        "from": 194511,
+        "to": 194788,
+        "reason": "issue #2091: patch classified in the MCP write gate \u2014 its conditional case in _img_writes",
+        "issue": "#2091"
       }
     ]
   },
