@@ -277,7 +277,14 @@ def documents(game: Game, store=None) -> tuple[list[Document], list[str]]:
 
     if store is not None:
         try:
-            marks = store.load_marks()
+            # The backend read, never Store.load_marks: that seam moves a
+            # pre-unification status.json into the store as a side effect
+            # of reading, and an enumeration must change nothing — a dry
+            # run that moved the marks would lie, and dd migrate's own
+            # report of the move belongs to the mover, which runs after
+            # the registry. A store holding no marks yet (the legacy file
+            # unmoved) simply has no marks document for the registry.
+            marks = store.backend.read_marks()
         except Exception as exc:
             warnings.append(f"the marks document: could not be read ({exc}); not upgraded")
         else:

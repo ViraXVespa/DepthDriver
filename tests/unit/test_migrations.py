@@ -223,6 +223,36 @@ class TestStatusBothBackends(RegistryCase):
                 backups = list((root / "migration-backups").glob("*/store/status.json"))
                 self.assertEqual(len(backups), 1)
 
+    def test_enumeration_never_moves_legacy_marks_in(self):
+        # A sqlite store whose marks still live in the pre-unification
+        # status.json beside the store: reading through the registry —
+        # pending or dry-run — must change nothing. Store.load_marks
+        # performs that move as a side effect; the registry reads the
+        # backend instead, so the mover still owns (and reports) it.
+        import json
+
+        root = template_game("MigLegacy", backend="sqlite")
+        self.addCleanup(cleanup, root)
+        game = self.game(root)
+        store = Store(game, Layout.real(game))
+        legacy_doc = {"schema": "dd.status/1",
+                      "workflows": {"qwen": {"state": "working"}},
+                      "actions": {}, "steps": {}, "kinds": {}, "instances": {}}
+        legacy = root / "depthdriver" / "status.json"
+        legacy.write_text(json.dumps(legacy_doc), encoding="utf-8")
+        self.assertIsNone(store.backend.read_marks())
+        pending, refused, _warnings = migrations.pending_upgrades(game, store)
+        self.assertEqual(refused, [])
+        self.assertNotIn("the marks document", [p.label for p in pending])
+        report = migrations.apply_upgrades(game, store, dry_run=True)
+        self.assertEqual(report.refused, [])
+        self.assertIsNone(store.backend.read_marks(),
+                          "the enumeration moved the legacy marks in")
+        self.assertEqual(json.loads(legacy.read_text(encoding="utf-8")), legacy_doc)
+        moved = store.migrate_marks()
+        self.assertTrue(moved, "the mover no longer owns the move")
+        self.assertIsNotNone(store.backend.read_marks())
+
 
 class TestConfigStep(RegistryCase):
     def test_config_rename_is_surgical(self):
