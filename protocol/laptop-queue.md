@@ -170,6 +170,42 @@ not a check.
   state-file discipline as the substrate cadence, so a stale state
   file is how a dead feeder names itself.
 
+## Run batching (#2030)
+
+The feeder executes the staging order; it does not compute it.
+What order a cross-model set should be staged in — so each
+model's work runs as one batch and its load is paid once per
+batch, not once per run — is computed at staging time by
+`tools/run_batching.py` (in the repo; stdlib-only), from the
+#2029 audit's lesson: the #797 evaluation interleaved two models
+every three readings, and the discovery landed mid-run, hours
+in, when it was too expensive to fix. Staging time is where that
+discovery is free.
+
+- **Declare the models when staging.** An entry (or a directly
+  submitted job) carries a `models` list in its payload — the
+  model(s) its run drives, in the order it drives them —
+  supplied by the staging desk (`laptop-queue.py stage --models
+  a,b`, likewise `submit --models`). The feeder ignores the
+  field; it is the planner's input, not the dispatcher's. A run
+  with no declaration is unnamed: the planner names it, never
+  guesses it, and never groups it with declared work.
+- **Run the planner before staging a cross-model set.**
+  `python tools/run_batching.py --registry <staged.json>` (or
+  `--pending <folder>`, or `--set <file>`) prints the dry-run
+  read: the batches in computed order, the undeclared runs, and a
+  warning for every model the staged order would interleave,
+  naming the runs involved. Stage in the computed order; the
+  tool itself submits and reorders nothing.
+- **The composition rule.** Batching is a co-key within plan
+  order: it never crosses a priority band (priority is the
+  order a desk declares meaning in), and inside a band it groups
+  by the declared model tuple. A run declaring several models
+  batches only with runs declaring the same tuple; a model
+  shared across batches is named in the read as a load paid
+  again. The feeder's contract is unchanged — dispatch only
+  into a genuinely idle queue.
+
 ## The studio has its own checkout
 
 Since 2026-12-07 the studio no longer serves from the shared laptop
