@@ -199,7 +199,7 @@
   },
   {
     "path": "depthdriver/core/backends.py",
-    "bytes": 54415,
+    "bytes": 61300,
     "raises": [
       {
         "from": 25841,
@@ -230,6 +230,12 @@
         "to": 54415,
         "reason": "the cross-process concurrency contract (issue #1947): records carry a revision, saves reconcile against the stored record, and the backends compare the revision inside the write's lock or transaction",
         "issue": "#1947"
+      },
+      {
+        "from": 54415,
+        "to": 61300,
+        "reason": "the files store's index sweep and type-change move (issue #1957), composed on current main at the finishing pass",
+        "issue": "#1957"
       }
     ]
   },
@@ -251,7 +257,7 @@
   },
   {
     "path": "depthdriver/core/check.py",
-    "bytes": 13637,
+    "bytes": 14122,
     "raises": [
       {
         "from": 11150,
@@ -288,6 +294,12 @@
         "to": 13637,
         "reason": "issue #1745: plan_files judges presence at the recorded folder \u2014 the dest-anchored presence read in setup's download plan",
         "issue": "#1745"
+      },
+      {
+        "from": 13637,
+        "to": 14122,
+        "reason": "the files store's index sweep and type-change move (issue #1957), composed on current main at the finishing pass",
+        "issue": "#1957"
       }
     ]
   },
@@ -359,7 +371,7 @@
   },
   {
     "path": "depthdriver/core/store.py",
-    "bytes": 68758,
+    "bytes": 69280,
     "raises": [
       {
         "from": 46812,
@@ -408,6 +420,12 @@
         "to": 68758,
         "reason": "the cross-process concurrency contract (issue #1947): records carry a revision, saves reconcile against the stored record, and the backends compare the revision inside the write's lock or transaction",
         "issue": "#1947"
+      },
+      {
+        "from": 68758,
+        "to": 69280,
+        "reason": "the files store's index sweep and type-change move (issue #1957), composed on current main at the finishing pass",
+        "issue": "#1957"
       }
     ]
   },
@@ -467,7 +485,7 @@
   },
   {
     "path": "depthdriver/data/cli.py",
-    "bytes": 104160,
+    "bytes": 104257,
     "raises": [
       {
         "from": 103812,
@@ -480,6 +498,12 @@
         "to": 104160,
         "reason": "the #1919 mine-marking lands on all four surfaces at once: the CLI answer, the Studio data save and section save, and the MCP set answers with their flagged list",
         "issue": "#1919"
+      },
+      {
+        "from": 104160,
+        "to": 104257,
+        "reason": "the files store's index sweep and type-change move (issue #1957), composed on current main at the finishing pass",
+        "issue": "#1957"
       }
     ]
   },
