@@ -1,0 +1,1 @@
+[{"baseline":"design/docs-baseline.json","from":55127,"issue":"#2018","path":"docs/SMOKE.md","reason":"the merge join: main's DD_SMOKE_FILE sentence (issue #1929) landed in the same file while this branch stood open, and the merged file measures 55189 bytes; the rise is recorded at this landing, whose baselines derivation re-derived the entry from the merged tree","to":55189}]

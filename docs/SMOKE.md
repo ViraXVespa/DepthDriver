@@ -489,7 +489,8 @@ rigging works, never that a picture looks right.
 ## The ledger and coverage
 
 Results live in `smoke.json` beside this machine's host file (never in a
-repo): per case, the time, the machine, the server build the run ran
+repo; the `DD_SMOKE_FILE` environment variable points it elsewhere):
+per case, the time, the machine, the server build the run ran
 against — the ComfyUI version and the node packs it had loaded, read
 once per sweep, each left unknown when the server states nothing —
 the verdict, the key measurements, the wall time, the peak

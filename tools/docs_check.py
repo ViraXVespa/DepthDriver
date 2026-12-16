@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Fail when a hand-written copy of a fact drifts from the place that owns it.
 
-Seven copies are guarded here (the VRAM figures have their own guard,
+Eight copies are guarded here (the VRAM figures have their own guard,
 tools/vram_check.py, and the CLI table its generator, tools/cli_doc.py):
 
 - **Workflow notes.** The MarkdownNote inside a saved workflow cannot be kept
@@ -52,6 +52,16 @@ tools/vram_check.py, and the CLI table its generator, tools/cli_doc.py):
   resolved relative links, so nothing stopped the next one (issue
   #1865). Every relative `](...)` target in every tracked Markdown file
   must resolve to a tracked file (or a folder holding tracked files).
+- **Environment overrides.** docs/CONFIG.md's environment-override list
+  is the contract for the `DD_*` variables, and each variable stands in
+  the code as a quoted literal (the host loader's ENV map, an
+  environ.get, a program finder's argument). Four host overrides —
+  `DD_GODOT` and the voice tools' `*_CMD` variables — were honoured
+  for months with no doc naming them, so an env var set in the
+  environment silently won over the host file and nobody could see
+  why (issue #1929). Every variable the package reads must be named
+  in the list, or in the one doc home the table below assigns it;
+  the list may name only variables the code reads.
 
 Run by tools/check_pr.py; run it by hand with `python tools/docs_check.py`.
 """
@@ -358,10 +368,78 @@ def check_links() -> list[str]:
     return problems
 
 
+# Where a DD_* variable the code reads is documented, when its home is
+# not docs/CONFIG.md's environment-override list itself: the locators
+# are named in CONFIG.md's own prose, and each store-path override in
+# its subsystem's doc. A variable read in code with no place in the
+# list and no entry here fails check_env_overrides, so a new variable
+# cannot slip in undocumented (issue #1929).
+ENV_DOC_HOMES: dict[str, str] = {
+    "DD_HOST_FILE": "docs/CONFIG.md",
+    "DD_GAME": "docs/CONFIG.md",
+    "DD_BENCH_FILE": "docs/BENCHMARKS.md",
+    "DD_SIZES_FILE": "docs/SIZES.md",
+    "DD_GOLDEN_FILE": "docs/GOLDEN.md",
+    "DD_SMOKE_FILE": "docs/SMOKE.md",
+}
+
+_ENV_VAR_RE = re.compile(r"""["'](DD_[A-Z0-9_]+)["']""")
+
+
+def _code_env_vars() -> set[str]:
+    """Every DD_* name the package reads from the environment. Each one
+    stands in the code as a quoted literal: a key of the host loader's
+    ENV map, an environ.get argument, or the variable name a program
+    finder is handed."""
+    found: set[str] = set()
+    for path in sorted((REPO / "depthdriver").rglob("*.py")):
+        found |= set(_ENV_VAR_RE.findall(path.read_text(encoding="utf-8")))
+    return found
+
+
+def _config_env_list(doc: str) -> set[str]:
+    """The DD_* names in docs/CONFIG.md's environment-override paragraph."""
+    for paragraph in doc.split("\n\n"):
+        if paragraph.lstrip().startswith("Environment overrides:"):
+            return set(re.findall(r"DD_[A-Z0-9_]+", paragraph))
+    return set()
+
+
+def check_env_overrides() -> list[str]:
+    problems: list[str] = []
+    config = REPO / "docs" / "CONFIG.md"
+    if not config.is_file():
+        return ["docs/CONFIG.md: the config contract is missing"]
+    listed = _config_env_list(config.read_text(encoding="utf-8"))
+    if not listed:
+        problems.append("docs/CONFIG.md: the 'Environment overrides:' paragraph is missing")
+    homes: dict[str, str] = {}
+    for var, rel in ENV_DOC_HOMES.items():
+        home = REPO / rel
+        homes[var] = home.read_text(encoding="utf-8") if home.is_file() else ""
+    for var in sorted(_code_env_vars() - listed):
+        if var not in ENV_DOC_HOMES:
+            problems.append(
+                f"depthdriver: the code reads {var} from the environment but "
+                "docs/CONFIG.md's environment-override list never names it and "
+                "tools/docs_check.py holds no other doc home for it; name it in "
+                "the list or give it a home in ENV_DOC_HOMES")
+        elif var not in homes[var]:
+            problems.append(
+                f"depthdriver: the code reads {var} from the environment but "
+                f"{ENV_DOC_HOMES[var]}, its documented home, never names it")
+    for var in sorted(listed - _code_env_vars()):
+        problems.append(
+            f"docs/CONFIG.md: the environment-override list names {var}, but "
+            "no code in depthdriver/ reads it; remove it from the list or "
+            "restore the read")
+    return problems
+
+
 def main() -> int:
     problems = (check_notes() + check_models() + check_starters() + check_field_notes()
                 + check_workflow_titles() + check_telemetry() + check_checks_copy()
-                + check_links())
+                + check_links() + check_env_overrides())
     for problem in problems:
         print(f"docs_check: {problem}")
     if problems:
@@ -373,8 +451,10 @@ def main() -> int:
           f"({total} types, pixel in {with_pixel}), the field-notes routes, index, "
           f"and folder agree, the WORKFLOWS.md title table matches the catalog's "
           f"declared inputs, the TELEMETRY.md event list matches the code, "
-          f"the shipped checks.yaml matches the minigame fixture's copy, and "
-          f"every relative Markdown link resolves to a tracked file")
+          f"the shipped checks.yaml matches the minigame fixture's copy, "
+          f"every relative Markdown link resolves to a tracked file, and "
+          f"the CONFIG.md environment-override list matches the DD_* "
+          f"variables the code reads")
     return 0
 
 
