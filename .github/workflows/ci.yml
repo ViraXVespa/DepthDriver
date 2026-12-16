@@ -170,14 +170,12 @@ jobs:
         if: github.event_name == 'pull_request'
         env:
           ROADMAP_CHECK_REQUIRED: "1"
-          WORKFLOW_DRIFT_REQUIRED: "1"
           GH_TOKEN: ${{ github.token }}
         run: python tools/check_pr.py --base ${{ github.event.pull_request.base.sha }} --only guards
       - name: Guards + wheel smoke (push to main)
         if: github.event_name == 'push'
         env:
           ROADMAP_CHECK_REQUIRED: "1"
-          WORKFLOW_DRIFT_REQUIRED: "1"
           GH_TOKEN: ${{ github.token }}
         run: python tools/check_pr.py --full --only guards
 

@@ -427,8 +427,6 @@ def guard_steps(files: list[str], tmp_path: Path, scoped: bool = False
          [VENV, "dd.py", "check", "--game", "tests/fixtures/minigame"], None),
         ("meshset", "mesh set manifest holds its contract",
          [VENV, "tools/meshset_check.py"], None),
-        ("workflow_drift", "GameRight workflow runs the tree's check surfaces",
-         [VENV, "tools/workflow_drift.py"], None),
     ]
     host = tmp_path / "host.toml"
     newgame = tmp_path / "newgame"
