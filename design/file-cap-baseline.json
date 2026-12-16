@@ -289,7 +289,15 @@
   },
   {
     "path": "depthdriver/core/notproven.py",
-    "bytes": 21162
+    "bytes": 23233,
+    "raises": [
+      {
+        "from": 21162,
+        "to": 23233,
+        "reason": "the #1698 composition entry: compose_keyset beside generate_keyset over the shared _run_keyset core (the conditioning seam, the two entry wrappers, the composition docstrings), and the composition not-proven list",
+        "issue": "#1698"
+      }
+    ]
   },
   {
     "path": "depthdriver/core/profiles.py",
@@ -473,13 +481,19 @@
   },
   {
     "path": "depthdriver/drivers/keyset.py",
-    "bytes": 71172,
+    "bytes": 78813,
     "raises": [
       {
         "from": 69133,
         "to": 71172,
         "reason": "the #1879 pose-name validation: _validate_pose_names, its docstring, and the generate_keyset docstring paragraph",
         "issue": "#1879"
+      },
+      {
+        "from": 71172,
+        "to": 78813,
+        "reason": "the #1698 composition entry: compose_keyset beside generate_keyset over the shared _run_keyset core (the conditioning seam, the two entry wrappers, the composition docstrings), and the composition not-proven list",
+        "issue": "#1698"
       }
     ]
   },
