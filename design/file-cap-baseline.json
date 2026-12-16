@@ -652,7 +652,7 @@
   },
   {
     "path": "depthdriver/smoke/review.py",
-    "bytes": 104122,
+    "bytes": 106966,
     "raises": [
       {
         "from": 87525,
@@ -683,6 +683,12 @@
         "to": 104122,
         "reason": "the J7 meshset charge/presentation fix: the charge seam in review.py, plural-reference enrolment in harvest.py, presentation scoping and plural fabrication in run.py, the references/prompt contract in setlib.py",
         "issue": "#2155"
+      },
+      {
+        "from": 104122,
+        "to": 106966,
+        "reason": "the proportion leg of the inventory charge: the size question the bands settlement promises, charged where declared parts stand with their bands",
+        "issue": "#2176"
       }
     ]
   },
