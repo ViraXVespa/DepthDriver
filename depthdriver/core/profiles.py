@@ -31,8 +31,15 @@ FIT_WORDS = {
 
 
 def _read(path: Path) -> dict:
-    with open(path, "rb") as fh:
-        return tomllib.load(fh)
+    # utf-8-sig, as the game config is read (config/load.py): a byte-order
+    # mark an editor left in a profile is tolerated, and a file in another
+    # encoding entirely is a parse problem in plain words (issue #1855).
+    try:
+        text = path.read_bytes().decode("utf-8-sig")
+    except UnicodeDecodeError as exc:
+        raise tomllib.TOMLDecodeError(
+            "is not UTF-8 text (saved as UTF-16?) — save it as UTF-8 and try again") from exc
+    return tomllib.loads(text)
 
 
 @lru_cache(maxsize=None)

@@ -310,6 +310,94 @@ class Loading(unittest.TestCase):
         self.assertEqual(load_game(Path(os.environ["DD_EXTRA_GAME"])).problems, [])
 
 
+class Encodings(unittest.TestCase):
+    """Issue #1855: files saved by ordinary Windows tools carry a
+    byte-order mark (UTF-8 from Out-File -Encoding utf8 and older Notepad,
+    UTF-16 from PowerShell's `>` and Out-File defaults). A marked file is
+    the same file and loads as its unmarked twin; a file in an encoding no
+    mark explains is a problem in plain words — never a traceback, and
+    never the silently emptied game the BOM config once produced."""
+
+    def test_a_bom_config_loads_as_its_unmarked_twin(self):
+        game = fresh_game()
+        try:
+            cfg = game / "depthdriver.toml"
+            plain = load_game(game)
+            cfg.write_bytes(b"\xef\xbb\xbf" + cfg.read_bytes())
+            marked = load_game(game)
+            self.assertEqual(marked.problems, [])
+            self.assertEqual(marked.config, plain.config)
+            self.assertEqual(marked.type_ids(), plain.type_ids())
+        finally:
+            cleanup(game)
+
+    def test_a_utf16_config_is_a_problem_in_plain_words(self):
+        game = fresh_game()
+        try:
+            cfg = game / "depthdriver.toml"
+            cfg.write_bytes(b"\xff\xfe" + cfg.read_bytes().decode("utf-8").encode("utf-16-le"))
+            g = load_game(game)
+            self.assertEqual(len(g.problems), 1)
+            self.assertIn("depthdriver.toml: is not UTF-8 text (saved as UTF-16?)", g.problems[0])
+        finally:
+            cleanup(game)
+
+    def test_a_malformed_config_still_refuses_plainly(self):
+        game = fresh_game()
+        try:
+            (game / "depthdriver.toml").write_text("name = = not toml\n")
+            g = load_game(game)
+            self.assertEqual(len(g.problems), 1)
+            self.assertIn("depthdriver.toml", g.problems[0])
+        finally:
+            cleanup(game)
+
+    def test_a_marked_type_file_loads_as_its_unmarked_twin(self):
+        for bom, encoding in ((b"\xef\xbb\xbf", "utf-8"), (b"\xff\xfe", "utf-16-le"),
+                              (b"\xfe\xff", "utf-16-be"), (b"\xff\xfe\x00\x00", "utf-32-le")):
+            game = fresh_game()
+            try:
+                path = game / "depthdriver" / "types" / "hero.yaml"
+                text = path.read_bytes().decode("utf-8")
+                path.write_bytes(bom + text.encode(encoding))
+                g = load_game(game)
+                self.assertEqual(g.problems, [], f"{encoding} mark: {g.problems}")
+                self.assertIn("hero", g.type_ids())
+            finally:
+                cleanup(game)
+
+    def test_undecodable_content_is_a_problem_not_a_crash(self):
+        game = fresh_game()
+        try:
+            (game / "depthdriver" / "lists.yaml").write_bytes(b"\x80\x81\x82\x83")
+            g = load_game(game)
+            text = "\n".join(g.problems)
+            self.assertIn("lists.yaml: is not UTF-8 text (saved as UTF-16?)", text)
+            self.assertIsInstance(g.lists, dict)
+        finally:
+            cleanup(game)
+
+    def test_a_mark_inside_a_yaml_value_is_content_not_a_signature(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "doc.yaml"
+            path.write_text('name: "a\ufeffb"\n', encoding="utf-8")
+            self.assertEqual(yamlio.load(path), {"name": "a\ufeffb"})
+
+    def test_an_edit_reads_a_bom_config(self):
+        from depthdriver.config.load import read_config, set_model_pick
+
+        root = fresh_game()
+        try:
+            toml = root / "depthdriver.toml"
+            toml.write_bytes(b"\xef\xbb\xbf" + toml.read_bytes())
+            self.assertTrue(set_model_pick(root, "picture", "flux-klein"))
+            self.assertEqual(read_config(root)["models"]["picture"], "flux-klein")
+            self.assertFalse(toml.read_bytes().startswith(b"\xef\xbb\xbf"),
+                             "the edit writes plain UTF-8, retiring the mark")
+        finally:
+            cleanup(root)
+
+
 class SchemaKeywords(unittest.TestCase):
     """Issue #1268: the validator silently ignored minProperties and
     propertyNames, both of which shipped schemas rely on."""
