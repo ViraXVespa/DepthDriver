@@ -3192,6 +3192,8 @@ class DataExport(GameCase):
         self.assertEqual(doc["schema"], "dd.data-export/1")
         self.assertIn("do not edit", doc["generated"])
         self.assertEqual([s["id"] for s in doc["subjects"]], ["gold", "green-slime", "hero"])
+        self.assertEqual(doc["decisions"], {},
+                         "a game where no subject authors decisions exports an empty index")
         hero = [s for s in doc["subjects"] if s["id"] == "hero"][0]
         self.assertEqual(hero["facets"]["lore"]["description"], "A brave keeper.")
         self.assertEqual(hero["facets"]["tags"], ["brave", "keeper"])

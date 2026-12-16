@@ -542,7 +542,10 @@ there. Anything an agent may need to tune is made easy through a few CLI calls (
   entries). Generated files carry a "generated, do not edit" header, and CI fails when they are stale, like
   `BUILD.md`.
 - **Shipped** as `dd data export` (the name §3.5 already used): it writes one JSON file, `data.json`, in the
-  game's export folder, holding every subject's facets, links and pair records in id order (schema
+  game's export folder, holding every subject's facets, links and pair records in id order and a
+  top-level decision-name index — each authoring subject's decision and option ids, keyed by
+  `type/id`, so a `picked` leaf's target can be confirmed from the one document (the decision and
+  option tables themselves ride the per-subject documents; schema
   `dd.data-export/1`; the MCP server wraps it as `export_data`). Pair records ride under each subject's
   own `pair_records` key, beside its `links` and never inside them. The generated marker is a field in the document (JSON has no
   comments), and the document carries no timestamps, so an unchanged game exports the same bytes. `dd check`
@@ -585,8 +588,8 @@ summary:
   authors them and validates every reference in `dd check`. (Question 4: the game evaluates; authoring is
   the YAML file, like `relations.yaml`.)
 - **Agents and export** (question 5): `dd data flags` / `dd data conditions` (and the MCP `flags` /
-  `conditions` tools) read the definitions; `dd data export` carries `flags`, `conditions` and `relations`
-  as top-level keys of `data.json`, so a game's evaluator needs the one document it already loads.
+  `conditions` tools) read the definitions; `dd data export` carries `flags`, `conditions`, `relations`
+  and the `decisions` name index as top-level keys of `data.json`, so a game's evaluator needs the one document it already loads.
 - **Player decisions in dialogue** are designed in [dialogue-choices.md](dialogue-choices.md): decisions and
   their options are authored as tables on the dialog step beside the lines, and what the player picked is
   tested through a first-class `picked` leaf in the condition trees above — authored, validatable content,

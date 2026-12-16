@@ -815,7 +815,7 @@ def _data_tools() -> list[_Tool]:
                     step=_opt(_str("the step to take the read on (default body)")),
                     by=_opt(_str("who wrote it"))),
               _h_body_read),
-        _Tool("export_data", "Regenerate the game's data export (subjects, facets, links and pair records) in the export folder. Needs --write.",
+        _Tool("export_data", "Regenerate the game's data export (subjects, facets, links, pair records and the decision-name index) in the export folder. Needs --write.",
               _args(), _h_export_data),
         _Tool("export_dataset", "Build a LoRA training dataset from the game's approved pictures only: matte squares at native buckets, a caption per picture from its subject's record, and a manifest of what went in and what was left out and why. Needs --write.",
               _args(name=_opt(_str("the dataset's name (default: its trigger word)")),
