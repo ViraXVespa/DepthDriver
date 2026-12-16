@@ -141,7 +141,7 @@
   },
   {
     "path": "depthdriver/config/load.py",
-    "bytes": 39490,
+    "bytes": 40612,
     "raises": [
       {
         "from": 35228,
@@ -160,6 +160,12 @@
         "to": 39490,
         "reason": "the fixed project id: Game.project_id, the init minting, the record stamp and the resolve caller (issue #1959)",
         "issue": "#1959"
+      },
+      {
+        "from": 39490,
+        "to": 40612,
+        "reason": "the hidden-name gate learns the host's case rules (issue #1859): host_folds_name_case and the folding comparison in Game.hidden",
+        "issue": "#1859"
       }
     ]
   },
