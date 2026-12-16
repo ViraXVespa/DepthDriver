@@ -926,7 +926,7 @@
   },
   {
     "path": "tools/affected_tests.py",
-    "bytes": 27121,
+    "bytes": 25901,
     "raises": [
       {
         "from": 25726,
@@ -986,7 +986,7 @@
   },
   {
     "path": "tools/check_pr.py",
-    "bytes": 33553,
+    "bytes": 33422,
     "raises": [
       {
         "from": 29729,
@@ -1207,17 +1207,5 @@
   {
     "path": "tools/verb_registration.py",
     "bytes": 30432
-  },
-  {
-    "path": "tools/workflow_drift.py",
-    "bytes": 10867,
-    "raises": [
-      {
-        "from": null,
-        "to": 10867,
-        "reason": "the workflow drift check enters as a new tool over the cap, and the guard wiring grows check_pr.py and affected_tests.py",
-        "issue": "#2184"
-      }
-    ]
   }
 ]

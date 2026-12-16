@@ -141,7 +141,7 @@ class Selector(unittest.TestCase):
             "roadmap", "vram", "mcp_doc", "cli_doc", "index_doc", "showcase", "docs",
             "profiles", "game_list", "dd_check", "meshset", "fresh_init",
             "verb_registration", "floor", "front_door", "baseline_pawl", "app_bundle",
-            "wheel", "code_map", "load_graph", "file_cap", "contracts", "workflow_drift"})
+            "wheel", "code_map", "load_graph", "file_cap", "contracts"})
         self.assertEqual(at.ALL_GUARDS, set(at.GUARD_INPUTS) | {"release"})
 
     def test_release_guard_always_runs(self):
@@ -157,7 +157,7 @@ class Selector(unittest.TestCase):
                       "profiles", "game_list", "dd_check", "meshset",
                       "fresh_init", "verb_registration", "floor", "front_door",
                       "baseline_pawl", "app_bundle", "wheel", "code_map",
-                      "load_graph", "file_cap", "contracts", "workflow_drift"):
+                      "load_graph", "file_cap", "contracts"):
             self.assertNotIn(guard, needed, guard)
 
     def test_each_surface_runs_on_its_own_inputs(self):
@@ -192,10 +192,6 @@ class Selector(unittest.TestCase):
             (["design/baseline-growth.d/2179-x.json"], "baseline_pawl"),
             (["tools/baseline_pawl.py"], "baseline_pawl"),
             (["tools/baseline_growth.py"], "baseline_pawl"),
-            ([".github/workflows/gameright.yml"], "workflow_drift"),
-            (["design/prove_rules.yaml"], "workflow_drift"),
-            (["tools/workflow_drift.py"], "workflow_drift"),
-            (["tools/coupling.py"], "workflow_drift"),
         ]
         for files, guard in cases:
             self.assertTrue(at.guard_needed(guard, files), (files, guard))
