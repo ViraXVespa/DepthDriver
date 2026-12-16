@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":11868,"issue":"#2238","path":"tools/fingerprint_records.py","reason":"the verify verb (issue #2238): the landed read the fingerprint-records carry runs before and after the numbering — the fold and structural checks over the records set, in the tool that already carries check and land","to":20874}]

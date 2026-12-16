@@ -1352,13 +1352,19 @@
   },
   {
     "path": "tools/fingerprint_records.py",
-    "bytes": 11868,
+    "bytes": 20874,
     "raises": [
       {
         "from": null,
         "to": 11868,
         "reason": "the fingerprint-records guard step and its GUARD_INPUTS registration (issue #2212)",
         "issue": "#2212"
+      },
+      {
+        "from": 11868,
+        "to": 20874,
+        "reason": "the verify verb (issue #2238): the landed read the fingerprint-records carry runs before and after the numbering \u2014 the fold and structural checks over the records set, in the tool that already carries check and land",
+        "issue": "#2238"
       }
     ]
   },
