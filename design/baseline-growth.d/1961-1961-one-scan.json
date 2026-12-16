@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":12011,"issue":"#1961","path":"depthdriver/studio/subjects.py","reason":"the one-scan scope's entry points (issue #1961): list_subjects and show each open the shared picture scan, so the subject list stops rescanning the scratch folders per subject","to":12677}]
