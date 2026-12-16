@@ -649,6 +649,13 @@ def set_chain_edits(store: Store, type_id: str, subject_id: str, edits: object,
     chain), the same division as saving a record by hand.
     """
     doc = get(store, type_id, subject_id)
+    _apply_chain_edits(store, doc, type_id, edits, by=by)
+    return store.save(doc, propagate=False)
+
+
+def _apply_chain_edits(store: Store, doc: dict, type_id: str, edits: object,
+                       by: str | None = None) -> None:
+    """`set_chain_edits` without the save: validate and edit `doc` in memory."""
     if edits in (None, []):
         doc.pop("chain", None)
     else:
@@ -659,7 +666,6 @@ def set_chain_edits(store: Store, type_id: str, subject_id: str, edits: object,
             raise ValueError(problems[0])
         doc["chain"] = {"edits": copy.deepcopy(edits)}
     _sign(doc, by)
-    return store.save(doc, propagate=False)
 
 
 def set_pictures(store: Store, doc: dict, value: object,
@@ -680,6 +686,12 @@ def set_pictures(store: Store, doc: dict, value: object,
     one name is `state` now. Anything else malformed is refused the
     same way and nothing is written.
     """
+    _apply_pictures(doc, value, by=by)
+    return store.save(doc, propagate=False)
+
+
+def _apply_pictures(doc: dict, value: object, by: str | None = None) -> None:
+    """The pictures setter, without the save: validate and edit `doc` in memory."""
     from depthdriver.core import pictures as picreg
 
     if not isinstance(value, list) or any(not isinstance(e, dict) for e in value):
@@ -701,7 +713,6 @@ def set_pictures(store: Store, doc: dict, value: object,
         picreg.add_picture(scratch, merged)
     doc["pictures"] = scratch["pictures"]
     _sign(doc, by)
-    return store.save(doc, propagate=False)
 
 
 def set_section_field(store: Store, type_id: str, subject_id: str, step: str,
@@ -718,6 +729,14 @@ def set_section_field(store: Store, type_id: str, subject_id: str, step: str,
     (see `set_pictures`).
     """
     doc = get(store, type_id, subject_id)
+    _apply_section_field(store, doc, type_id, step, field_key, value, by=by)
+    return store.save(doc, propagate=False)
+
+
+def _apply_section_field(store: Store, doc: dict, type_id: str, step: str,
+                         field_key: str, value: object,
+                         by: str | None = None) -> None:
+    """`set_section_field` without the save: validate and edit `doc` in memory."""
     if step not in store.game.steps(type_id):
         if step == "pictures":
             raise ValueError("the pictures are the record's own registry now, "
@@ -740,7 +759,6 @@ def set_section_field(store: Store, type_id: str, subject_id: str, step: str,
         note_design_change(doc, "prose", f"sections.{step}.{field_key} was rewritten", by)
         note_voice_design_change(doc, "prose",
                                  f"sections.{step}.{field_key} was rewritten", by)
-    return store.save(doc, propagate=False)
 
 
 def set_field(store: Store, type_id: str, subject_id: str, path: str,
@@ -765,12 +783,40 @@ def set_field(store: Store, type_id: str, subject_id: str, path: str,
     the step's own prose fields) — so a path that starts with `prompts`
     is refused in plain words and nothing is written.
     """
+    doc = get(store, type_id, subject_id)
+    words_changed = _apply_field(store, doc, type_id, subject_id, path, value, by=by)
+    saved = store.save(doc, propagate=False)
+    if words_changed and store.game.flag_linked(type_id):
+        # The type opted in (game-data.md §3.6): the subjects linked to this
+        # one, in either direction, are told its words changed. Every facet
+        # edit goes through here — the CLI, the JSON API the studio uses,
+        # the MCP set tool, the bulk set and lore uploads — so they all flag
+        # the same way. Other facet edits flag nothing from this layer, the
+        # way they never did; the store's own saves still flag as before.
+        store.flag_linked(subject_id, by=by)
+    return saved
+
+
+def _apply_field(store: Store, doc: dict, type_id: str, subject_id: str,
+                 path: str, value: object, by: str | None = None) -> bool:
+    """`set_field` without the load or the save: validate one item and edit
+    `doc` in memory (issue #1964).
+
+    Returns True when the item changed a words field (the caller flags
+    linked subjects after its one save). A refusal raises `set_field`'s
+    own ValueError before the caller has written anything, so a caller
+    applying several items to one copy gets all-or-nothing from the
+    single save it makes at the end.
+    """
     if path and path.strip() == "chain.edits":
-        return set_chain_edits(store, type_id, subject_id, value, by=by)
+        _apply_chain_edits(store, doc, type_id, value, by=by)
+        return False
     if path and path.strip() == "pictures":
-        return set_pictures(store, get(store, type_id, subject_id), value, by=by)
+        _apply_pictures(doc, value, by=by)
+        return False
     if path and path.strip() == "project":
-        return set_project(store, type_id, subject_id, value, by=by)
+        _apply_project(doc, value, by=by)
+        return False
     if not path or not path.strip():
         raise ValueError("say which facet field to set, for example lore.description")
     parts = path.strip().split(".")
@@ -785,7 +831,8 @@ def set_field(store: Store, type_id: str, subject_id: str, path: str,
         if len(parts) != 3:
             raise ValueError(f"{path!r} does not name a section field: say sections.<step>.<field>, "
                              "for example sections.dialog.lines")
-        return set_section_field(store, type_id, subject_id, parts[1], parts[2], value, by=by)
+        _apply_section_field(store, doc, type_id, parts[1], parts[2], value, by=by)
+        return False
     if parts[0] == "facets":
         # The record stores facets under that key, so a path copied from
         # the JSON starts with it. The set grammar does not (issue #1219).
@@ -794,7 +841,6 @@ def set_field(store: Store, type_id: str, subject_id: str, path: str,
         raise ValueError(f"facets are addressed without the prefix: {shown}")
     if len(parts) > 2:
         raise ValueError(f"{path!r} is too deep: set one facet field, for example lore.description")
-    doc = get(store, type_id, subject_id)
     facet_id, field_key = parts[0], parts[1] if len(parts) == 2 else None
     spec = store.game.facet_spec(type_id, facet_id)
     if spec is None:
@@ -829,16 +875,7 @@ def set_field(store: Store, type_id: str, subject_id: str, path: str,
         note_design_change(doc, "prose", f"{facet_id}.{field_key} was rewritten", by)
         note_voice_design_change(doc, "prose",
                                  f"{facet_id}.{field_key} was rewritten", by)
-    saved = store.save(doc, propagate=False)
-    if words_changed and store.game.flag_linked(type_id):
-        # The type opted in (game-data.md §3.6): the subjects linked to this
-        # one, in either direction, are told its words changed. Every facet
-        # edit goes through here — the CLI, the JSON API the studio uses,
-        # the MCP set tool, the bulk set and lore uploads — so they all flag
-        # the same way. Other facet edits flag nothing from this layer, the
-        # way they never did; the store's own saves still flag as before.
-        store.flag_linked(subject_id, by=by)
-    return saved
+    return words_changed
 
 
 def set_project(store: Store, type_id: str, subject_id: str, value: object,
@@ -853,12 +890,17 @@ def set_project(store: Store, type_id: str, subject_id: str, value: object,
     written before the field existed. Anything that is not words is
     refused and nothing is written.
     """
+    doc = get(store, type_id, subject_id)
+    _apply_project(doc, value, by=by)
+    return store.save(doc, propagate=False)
+
+
+def _apply_project(doc: dict, value: object, by: str | None = None) -> None:
+    """`set_project` without the save: validate and edit `doc` in memory."""
     if value is not None and not isinstance(value, str):
         raise ValueError("project must be the name of the project the record belongs to, or nothing")
-    doc = get(store, type_id, subject_id)
     doc["project"] = value.strip() if isinstance(value, str) and value.strip() else None
     _sign(doc, by)
-    return store.save(doc, propagate=False)
 
 
 def linked_flags(store: Store, subject_id: str, by: str | None = None) -> list[dict]:
@@ -922,17 +964,18 @@ def set_fields(store: Store, type_id: str, subject_id: str, items: object,
     long chain of independent calls, so an interrupted writer left a
     partial record the next writer had to inventory and resume field
     by field. A batch takes the whole list of {"path", "value"} items
-    for one subject: each item goes through `set_field`, so every
-    refusal is set_field's own words, and if any item refuses, the
-    record is restored to the doc as it stood before the batch —
+    for one subject: each item goes through `set_field`'s validation
+    and in-memory edit (`_apply_field`), so every refusal is
+    set_field's own words, and the batch applies every item to one
+    in-memory copy and calls `store.save` once (issue #1964). If any
+    item refuses, the refusal returns before any write: no record
+    write, no change row, and no flag raised on a linked subject —
     the batch leaves nothing behind. The answer names the applied
     paths in order, or the refused item with its reason and the
     paths that were rolled back — and a refusal's answer carries a
     note saying in so many words that nothing was applied, so the
     empty applied list is never misread as partial success (issue
-    #2062). (A restore cannot un-raise a soft
-    "might need a look" flag a mid-batch save raised on a linked
-    subject; the record itself is exact.)
+    #2062).
     """
     if not isinstance(items, list) or not items:
         raise ValueError("a batch is a list of items, each {\"path\": ..., \"value\": ...}")
@@ -940,13 +983,15 @@ def set_fields(store: Store, type_id: str, subject_id: str, items: object,
         if not isinstance(item, dict) or not isinstance(item.get("path"), str) \
                 or "value" not in item:
             raise ValueError(f"batch item {i + 1} must be an object with a path and a value")
-    before = copy.deepcopy(get(store, type_id, subject_id))
+    doc = get(store, type_id, subject_id)
     applied: list[str] = []
+    words_changed = False
     for item in items:
         try:
-            set_field(store, type_id, subject_id, item["path"], item["value"], by=by)
+            words_changed = _apply_field(store, doc, type_id, subject_id,
+                                         item["path"], item["value"], by=by) \
+                or words_changed
         except ValueError as exc:
-            store.save(before, propagate=False)
             return {"subject": {"type": type_id, "id": subject_id},
                     "applied": [],
                     "refused": {"path": item["path"], "reason": str(exc)},
@@ -954,6 +999,9 @@ def set_fields(store: Store, type_id: str, subject_id: str, items: object,
                     "note": "nothing was applied: the batch is all-or-nothing, "
                             "so this refusal leaves the record exactly as it stood"}
         applied.append(item["path"])
+    store.save(doc, propagate=False)
+    if words_changed and store.game.flag_linked(type_id):
+        store.flag_linked(subject_id, by=by)
     return {"subject": {"type": type_id, "id": subject_id},
             "applied": applied, "refused": None, "rolled_back": []}
 

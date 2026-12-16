@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":168790,"issue":"#1964","path":"depthdriver/data/__init__.py","reason":"set_fields applies its batch to one in-memory copy and saves once: the _apply_* split of set_field and its dispatched setters lands in the data module","to":170766}]
