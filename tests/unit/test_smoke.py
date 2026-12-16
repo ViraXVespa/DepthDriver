@@ -4997,6 +4997,7 @@ class TerritoryCaseTests(unittest.TestCase):
     PRE_2146_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2146_ACTION_FINGERPRINTS"]
     PRE_2146_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_2146_WORKFLOW_FINGERPRINTS"]
     PRE_2146_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2146_TERRITORY_ACTION_FINGERPRINTS"]
+    PRE_1962_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1962_ACTION_FINGERPRINTS"]
 
     # The fingerprint action:variant carried until the card judge
     # learned to read each region's colour as a number beside the
@@ -6469,6 +6470,23 @@ class TerritoryCaseTests(unittest.TestCase):
         (issue #1921) read stale: the data module is part of every
         action case's fingerprint, and that code moved."""
         old = self.PRE_1921_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_entries_recorded_before_the_1962_index_lookups_read_stale(self):
+        """Entries for the twenty-four action cases from before the
+        name, tag and type lookups learned to answer from the index
+        (issue #1962) read stale: the data module is part of every
+        action case's fingerprint, and that code moved — find and
+        resolve_subject loaded every record to answer, and now
+        compare the name on the index row and take the tag from the
+        backend's tag index, loading only the matches. The answers
+        are unchanged; the code that produces them moved."""
+        old = self.PRE_1962_ACTION_FINGERPRINTS
         doc = {"schema": ledger_mod.SCHEMA, "cases": {
             case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
         self.assertEqual(ledger_mod.validate_doc(doc), [])
