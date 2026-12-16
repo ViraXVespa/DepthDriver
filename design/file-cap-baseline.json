@@ -123,19 +123,25 @@
   },
   {
     "path": "depthdriver/config/load.py",
-    "bytes": 35645,
+    "bytes": 38760,
     "raises": [
       {
         "from": 35228,
         "to": 35645,
         "reason": "issue #1933 adds the palette-snap skip and its plain-words warning to the pack, check, load and pack-choice surfaces",
         "issue": "#1933"
+      },
+      {
+        "from": 35645,
+        "to": 38760,
+        "reason": "the brick override pass reads help, names keys it cannot set, and refuses reused field keys; type validation gains the duplicate-field-key check (issue #1915)",
+        "issue": "#1915"
       }
     ]
   },
   {
     "path": "depthdriver/core/backends.py",
-    "bytes": 35228,
+    "bytes": 32364,
     "raises": [
       {
         "from": 25841,
@@ -151,9 +157,9 @@
       },
       {
         "from": 28355,
-        "to": 35228,
-        "reason": "issue #1957: the files store's index sweep and type-change move (backends), its run_check wiring (check), the Store seam (store), and the migrate-store refusal note (data/cli)",
-        "issue": "#1957"
+        "to": 32364,
+        "reason": "the lookups answer from the index: the derived tag table and tag index on the SQLite backend, tags on the files index rows, and the index-row name comparison in find and resolve_subject (issue #1962)",
+        "issue": "#1962"
       }
     ]
   },
@@ -175,7 +181,7 @@
   },
   {
     "path": "depthdriver/core/check.py",
-    "bytes": 12802,
+    "bytes": 12317,
     "raises": [
       {
         "from": 11150,
@@ -194,12 +200,6 @@
         "to": 12317,
         "reason": "issue #1960's single-pass check: store.py gains the snapshot machinery (the bulk read_all routing, the once-validated load cache, the degradable fill) and check.py gains the snapshot with-block around its fourteen sweeps",
         "issue": "#1960"
-      },
-      {
-        "from": 12317,
-        "to": 12802,
-        "reason": "issue #1957: the files store's index sweep and type-change move (backends), its run_check wiring (check), the Store seam (store), and the migrate-store refusal note (data/cli)",
-        "issue": "#1957"
       }
     ]
   },
@@ -237,7 +237,7 @@
   },
   {
     "path": "depthdriver/core/store.py",
-    "bytes": 56365,
+    "bytes": 56144,
     "raises": [
       {
         "from": 46812,
@@ -265,15 +265,15 @@
       },
       {
         "from": 55843,
-        "to": 56365,
-        "reason": "issue #1957: the files store's index sweep and type-change move (backends), its run_check wiring (check), the Store seam (store), and the migrate-store refusal note (data/cli)",
-        "issue": "#1957"
+        "to": 56144,
+        "reason": "the lookups answer from the index: the derived tag table and tag index on the SQLite backend, tags on the files index rows, and the index-row name comparison in find and resolve_subject (issue #1962)",
+        "issue": "#1962"
       }
     ]
   },
   {
     "path": "depthdriver/data/__init__.py",
-    "bytes": 170766,
+    "bytes": 171627,
     "raises": [
       {
         "from": 161972,
@@ -298,24 +298,24 @@
         "to": 170766,
         "reason": "set_fields applies its batch to one in-memory copy and saves once: the _apply_* split of set_field and its dispatched setters lands in the data module",
         "issue": "#1964"
+      },
+      {
+        "from": 170766,
+        "to": 171627,
+        "reason": "the lookups answer from the index: the derived tag table and tag index on the SQLite backend, tags on the files index rows, and the index-row name comparison in find and resolve_subject (issue #1962)",
+        "issue": "#1962"
       }
     ]
   },
   {
     "path": "depthdriver/data/cli.py",
-    "bytes": 103922,
+    "bytes": 103825,
     "raises": [
       {
         "from": 103812,
         "to": 103825,
         "reason": "the prompts block marked legacy on the surfaces that present it, and the set_fields refusal note",
         "issue": "#2062"
-      },
-      {
-        "from": 103825,
-        "to": 103922,
-        "reason": "issue #1957: the files store's index sweep and type-change move (backends), its run_check wiring (check), the Store seam (store), and the migrate-store refusal note (data/cli)",
-        "issue": "#1957"
       }
     ]
   },
@@ -1064,7 +1064,7 @@
   },
   {
     "path": "tools/affected_tests.py",
-    "bytes": 27121,
+    "bytes": 27488,
     "raises": [
       {
         "from": 25726,
@@ -1083,6 +1083,12 @@
         "to": 27121,
         "reason": "the workflow drift check enters as a new tool over the cap, and the guard wiring grows check_pr.py and affected_tests.py",
         "issue": "#2184"
+      },
+      {
+        "from": 27121,
+        "to": 27488,
+        "reason": "the fingerprint-records guard step and its GUARD_INPUTS registration (issue #2212)",
+        "issue": "#2212"
       }
     ]
   },
@@ -1142,7 +1148,7 @@
   },
   {
     "path": "tools/check_pr.py",
-    "bytes": 33553,
+    "bytes": 33966,
     "raises": [
       {
         "from": 29729,
@@ -1161,6 +1167,12 @@
         "to": 33553,
         "reason": "the workflow drift check enters as a new tool over the cap, and the guard wiring grows check_pr.py and affected_tests.py",
         "issue": "#2184"
+      },
+      {
+        "from": 33553,
+        "to": 33966,
+        "reason": "the fingerprint-records guard step and its GUARD_INPUTS registration (issue #2212)",
+        "issue": "#2212"
       }
     ]
   },
@@ -1209,6 +1221,18 @@
         "to": 17039,
         "reason": "check_pr's scratch moves under a named root and its wheel smoke resolves venv layouts per platform; roadmap_check and env_check gain the sys.path bootstrap and platform-named remedies (issues #1741, #1838, #1851)",
         "issue": "#1741"
+      }
+    ]
+  },
+  {
+    "path": "tools/fingerprint_records.py",
+    "bytes": 11868,
+    "raises": [
+      {
+        "from": null,
+        "to": 11868,
+        "reason": "the fingerprint-records guard step and its GUARD_INPUTS registration (issue #2212)",
+        "issue": "#2212"
       }
     ]
   },

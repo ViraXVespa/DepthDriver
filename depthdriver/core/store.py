@@ -199,6 +199,12 @@ class Store:
     def exists(self, subject_id: str) -> bool:
         return self.backend.read(subject_id) is not None
 
+    def ids_with_tag(self, tag: str) -> set[str]:
+        """The ids carrying one tag, answered from the backend's tag
+        index (the derived tag table on SQLite, the index rows on the
+        files backend) — no record is loaded (issue #1962)."""
+        return self.backend.ids_with_tag(tag)
+
     def changes(self) -> list[dict]:
         """The store's change record (SQLite backend only; the files backend
         refuses in plain words — its record files' git history is its record)."""
