@@ -1,0 +1,1 @@
+[{"baseline":"design/docs-baseline.json","from":29609,"issue":"#2078","path":"docs/TOOLS.md","reason":"TOOLS.md grows by the title tool's table row, example line and Python-list name: the clip family gains dd clip title (edit.title), the animated title card of issue #2078","to":30322}]

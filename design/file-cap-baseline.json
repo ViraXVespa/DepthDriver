@@ -105,25 +105,37 @@
   },
   {
     "path": "depthdriver/clip/cli.py",
-    "bytes": 18340,
+    "bytes": 20400,
     "raises": [
       {
         "from": 16211,
         "to": 18340,
         "reason": "docs/TOOLS.md",
         "issue": "#2077"
+      },
+      {
+        "from": 18340,
+        "to": 20400,
+        "reason": "TOOLS.md grows by the title tool's table row, example line and Python-list name: the clip family gains dd clip title (edit.title), the animated title card of issue #2078",
+        "issue": "#2078"
       }
     ]
   },
   {
     "path": "depthdriver/clip/edit.py",
-    "bytes": 104447,
+    "bytes": 110303,
     "raises": [
       {
         "from": 95995,
         "to": 104447,
         "reason": "docs/TOOLS.md",
         "issue": "#2077"
+      },
+      {
+        "from": 104447,
+        "to": 110303,
+        "reason": "TOOLS.md grows by the title tool's table row, example line and Python-list name: the clip family gains dd clip title (edit.title), the animated title card of issue #2078",
+        "issue": "#2078"
       }
     ]
   },

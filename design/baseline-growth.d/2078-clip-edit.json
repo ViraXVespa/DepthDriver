@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":104447,"issue":"#2078","path":"depthdriver/clip/edit.py","reason":"edit.py gains the title card: edit.title (the per-letter sprites, the three moves — reveal, tracking, slide — run through the stills side's easing names, the frames encoded by ffmpeg) and its section account","to":110303}]

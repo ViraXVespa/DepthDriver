@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":18340,"issue":"#2078","path":"depthdriver/clip/cli.py","reason":"cli.py gains the title tool's command line: t_title and its setup (the move, curve, tracking, size, fps and colour flags) and its TOOLS registry entry","to":20400}]

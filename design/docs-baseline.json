@@ -533,7 +533,7 @@
   },
   {
     "path": "docs/TOOLS.md",
-    "bytes": 29609,
+    "bytes": 30322,
     "raises": [
       {
         "from": 25883,
@@ -558,6 +558,12 @@
         "to": 29609,
         "reason": "issue #2091: the region-patch format lands \u2014 recomposed over the moved main, its doc surfaces re-raised at their composed sizes",
         "issue": "#2091"
+      },
+      {
+        "from": 29609,
+        "to": 30322,
+        "reason": "TOOLS.md grows by the title tool's table row, example line and Python-list name: the clip family gains dd clip title (edit.title), the animated title card of issue #2078",
+        "issue": "#2078"
       }
     ]
   },
