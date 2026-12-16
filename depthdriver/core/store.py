@@ -103,9 +103,9 @@ def _dig(doc: dict, dotted: str) -> object:
 
 # The fields a save manages itself, never a merge question (issue #1947):
 # the revision is the save's own bookkeeping, `updated` is stamped at
-# write time, and `updated_by` signs the merged record with the later
-# writer's name when they signed their edit (the _sign rule) — the other
-# writer's signature stands when the later writer signed nothing new.
+# write time, and the sign-off field carries the later writer's name
+# when they signed their edit (the _sign rule) — the other writer's
+# signature stands when the later writer signed nothing new.
 _SYSTEM_FIELDS = ("rev", "updated", "updated_by")
 
 
