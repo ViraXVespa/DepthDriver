@@ -7051,7 +7051,8 @@ class TerritoryCaseTests(unittest.TestCase):
         order."""
         base = self.BASELINE_ACTION_FINGERPRINTS
         nxt = max(r["seq"] for r in
-                  _load_fingerprint_records(FINGERPRINT_RECORDS_DIR)) + 1
+                  _load_fingerprint_records(FINGERPRINT_RECORDS_DIR)
+                  if r["seq"] is not None) + 1
         move_a = self._synthetic_record(
             nxt, "PRE_9001_ACTION_FINGERPRINTS", "action:tile",
             base["action:tile"], "aaaa0000aaaa0000")
@@ -7145,7 +7146,8 @@ class TerritoryCaseTests(unittest.TestCase):
         is ever carried in flight to interpose."""
         base = self.BASELINE_ACTION_FINGERPRINTS
         nxt = max(r["seq"] for r in
-                  _load_fingerprint_records(FINGERPRINT_RECORDS_DIR)) + 1
+                  _load_fingerprint_records(FINGERPRINT_RECORDS_DIR)
+                  if r["seq"] is not None) + 1
 
         def landed(tmp, order):
             records_dir = self._records_dir_copy(tmp)
