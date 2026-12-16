@@ -262,6 +262,14 @@ class TilesMixin:
                 raise ApiError(400, str(exc)) from None
             check = guidecheck.check_guide(guide, frame)
             job.emit("log", f"guide check, try {tries}: {check['message']}")
+            if "iou" not in check:
+                # The checker had nothing to fit, so this try carries no
+                # score: the denominated outcome is that it counts as the
+                # worse drawing and the loop redraws — never a crash on the
+                # missing key, which used to lose every try already made
+                # (issue #1918).
+                job.emit("log", f"guide-redraw, try {tries}: the drawing read as empty and "
+                                "carries no score — it counts as the worse drawing")
             used = {"path": self.rel(made), "seed": plan.used.get("seed"),
                     "settings": {k: v for k, v in plan.used.items() if k != "seed"}}
             if plan.streams_excluded:
@@ -270,7 +278,10 @@ class TilesMixin:
                 used["refs"] = [dict(r) for r in plan.refs_used]
             if plan.refs_dropped:
                 used["refs_dropped"] = [dict(r) for r in plan.refs_dropped]
-            if best is None or check["iou"] > best[1]["iou"]:
+            # _overlap is the checker's own ordering (#1311): a scoreless try
+            # reads below every scored one, so the comparison never reaches
+            # for a key an empty drawing does not carry.
+            if best is None or guidecheck._overlap(check) > guidecheck._overlap(best[1]):
                 if best is not None:
                     best[0].unlink(missing_ok=True)  # the worse drawing is discarded, never kept or warped
                 best = (made, check, used)

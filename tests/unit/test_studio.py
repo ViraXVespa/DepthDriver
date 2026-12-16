@@ -154,19 +154,27 @@ class AudioFakeComfy(FakeComfy):
 class GuideComfy(FakeComfy):
     """Answers guide-redraw runs with drawings of the guide checker's test figure:
     `failures` displaced-limb drawings first (the checker refuses those), then the
-    figure itself, which keeps its guide."""
+    figure itself, which keeps its guide. A run whose number is in `blanks` comes
+    back as a flat background plate instead — a model that returned just the
+    background, which the checker reads as empty: no silhouette, no score."""
 
-    def __init__(self, failures=0):
+    def __init__(self, failures=0, blanks=()):
         super().__init__()
         self.failures = failures
+        self.blanks = set(blanks)
 
     def save_all(self, item, folder, keys=("images",)):
+        from PIL import Image
+
         from tests.unit.test_guidecheck import _figure
 
         folder.mkdir(parents=True, exist_ok=True)
         self.runs += 1
         path = folder / f"fake-{self.runs}.png"
-        _figure(128, limb_dy=40 if self.runs <= self.failures else 0).save(path)
+        if self.runs in self.blanks:
+            Image.new("RGB", (128, 128), (128, 128, 128)).save(path)
+        else:
+            _figure(128, limb_dy=40 if self.runs <= self.failures else 0).save(path)
         return [path]
 
 
@@ -3262,12 +3270,12 @@ class GuideRedraw(LoadedGameCase):
     fixture's steps do not list the action."""
 
     def _run(self, failures, job_prompt=None, override_prompt="a knight in crimson armor",
-             facing="down"):
+             facing="down", blanks=()):
         from depthdriver.core.jobs import Job
 
         api = make_api(self.game, False)
         backend = api.b
-        fake = GuideComfy(failures=failures)
+        fake = GuideComfy(failures=failures, blanks=blanks)
         backend.comfy_client = fake
         backend.create({"type": "hero", "name": "Hero"})
         if override_prompt is not None:
@@ -3333,6 +3341,53 @@ class GuideRedraw(LoadedGameCase):
         self.assertEqual(res["next"], "redraw")
         self.assertEqual(len(res["added"]), 1, res)
         self.assertEqual(len(fake.queued), 3)
+
+    def test_a_blank_first_try_counts_as_the_worse_drawing_and_is_redrawn(self):
+        # Issue #1918: a try that comes back blank reads as empty to the
+        # checker and carries no iou; the loop used to reach for that key on
+        # the next try and crash, losing the run. The blank counts as the
+        # worse drawing: it is discarded and the redrawn drawing is kept.
+        backend, fake, res = self._run(failures=0, blanks={1})
+        self.assertTrue(res["ok"], res)
+        self.assertEqual(res["attempts"], 2, res)
+        self.assertTrue(res["verify"]["ok"], res)
+        self.assertEqual(res["next"], "keep")
+        self.assertEqual(len(fake.queued), 2)
+        folder = backend.wip() / "gen" / "hero-animation"
+        self.assertEqual(sorted(p.name for p in folder.iterdir()), ["fake-2.png"])
+        doc = backend.store.load("hero")
+        stills = [s for s in doc["pictures"].values() if s.get("cmd") == "guide-redraw"]
+        self.assertEqual([s["file"] for s in stills], [res["added"][0]["path"]])
+
+    def test_a_blank_try_after_a_drawing_is_discarded_and_the_loop_redraws(self):
+        # The other arm of #1918: a scored first try, then a blank — the
+        # crash reached for the blank's own missing key. The blank is
+        # discarded, the loop redraws, and the drawing that keeps its
+        # guide is the one kept.
+        backend, fake, res = self._run(failures=1, blanks={2})
+        self.assertTrue(res["ok"], res)
+        self.assertEqual(res["attempts"], 3, res)
+        self.assertTrue(res["verify"]["ok"], res)
+        self.assertEqual(res["next"], "keep")
+        self.assertEqual(len(fake.queued), 3)
+        folder = backend.wip() / "gen" / "hero-animation"
+        self.assertEqual(sorted(p.name for p in folder.iterdir()), ["fake-3.png"])
+
+    def test_when_every_try_comes_back_blank_the_best_is_kept_and_marked_redraw(self):
+        # All tries missing the measure: no crash, and the outcome is the
+        # loop's denominated one — the first blank stands as the best of
+        # what came back (later blanks tie it and are discarded), its
+        # verify reads as the empty failure it is, and next says redraw.
+        backend, fake, res = self._run(failures=0, blanks={1, 2, 3})
+        self.assertTrue(res["ok"], res)
+        self.assertEqual(res["attempts"], 3, res)
+        self.assertTrue(res["verify"]["fail"], res)
+        self.assertNotIn("iou", res["verify"], res)
+        self.assertEqual(res["next"], "redraw")
+        self.assertEqual(len(res["added"]), 1, res)
+        self.assertEqual(len(fake.queued), 3)
+        folder = backend.wip() / "gen" / "hero-animation"
+        self.assertEqual(sorted(p.name for p in folder.iterdir()), ["fake-1.png"])
 
     def test_the_facing_is_spoken_in_the_runs_words(self):
         # The stored panel words ride as before — and the facing the caller

@@ -19,6 +19,12 @@ def _parse_seeds(text: str | None) -> tuple[int, ...] | None:
         seeds = tuple(int(p) for p in text.split(",") if p.strip())
     except ValueError:
         return None
+    if len(set(seeds)) != len(seeds):
+        # A repeated seed writes its picture over the earlier run's kept
+        # file (both are seed-<n>.png) and counts again in the scores,
+        # so the batch's records would point several runs at one picture
+        # and the consistency measure would compare it with itself.
+        return None
     return seeds or None
 
 
@@ -62,7 +68,7 @@ def cmd_bench(a) -> int:
         return 0
     seeds = _parse_seeds(a.seeds)
     if seeds is None:
-        print("--seeds wants a comma list of integers, e.g. --seeds 101,202,303")
+        print("--seeds wants a comma list of integers, each seed once, e.g. --seeds 101,202,303")
         return 2
     tasks = _parse_tasks(a.tasks)
     if tasks is None:

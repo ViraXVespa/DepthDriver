@@ -463,7 +463,7 @@
   },
   {
     "path": "depthdriver/mcp/server.py",
-    "bytes": 188660,
+    "bytes": 192334,
     "raises": [
       {
         "from": 177543,
@@ -494,6 +494,12 @@
         "to": 188660,
         "reason": "the agent-route tune exposure (#2065): run_tune's standing lines in tune.py, and the MCP tune family (tune_start/tune_answer/tune_status) in server.py",
         "issue": "#2065"
+      },
+      {
+        "from": 188660,
+        "to": 192334,
+        "reason": "the eleven unpaged MCP list operations take the contract's limit/offset paging (issue #1925)",
+        "issue": "#1925"
       }
     ]
   },
@@ -842,7 +848,15 @@
   },
   {
     "path": "depthdriver/studio/tiles.py",
-    "bytes": 48056
+    "bytes": 48841,
+    "raises": [
+      {
+        "from": 48056,
+        "to": 48841,
+        "reason": "the guide-redraw loop names a scoreless try in the run's log and compares tries on guidecheck's overlap ordering (#1918)",
+        "issue": "#1918"
+      }
+    ]
   },
   {
     "path": "depthdriver/style/packs.py",
@@ -1129,6 +1143,18 @@
         "to": 18045,
         "reason": "route derivation reads the board-finish denomination comment between the body birth field and the cache label, and the GitHub client reads an issue's comments as part of its record",
         "issue": "#2118"
+      }
+    ]
+  },
+  {
+    "path": "tools/run_batching.py",
+    "bytes": 13049,
+    "raises": [
+      {
+        "from": null,
+        "to": 13049,
+        "reason": "tools/run_batching.py enters the baseline as a new file: the run batching planner, its planner core and dry-run read (issue #2030)",
+        "issue": "#2030"
       }
     ]
   },
