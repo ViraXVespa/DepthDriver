@@ -483,13 +483,19 @@
   },
   {
     "path": "docs/VRAM.md",
-    "bytes": 9342,
+    "bytes": 9558,
     "raises": [
       {
         "from": 8744,
         "to": 9342,
         "reason": "design/file-cap-baseline.json,design/docs-baseline.json",
         "issue": "#1950"
+      },
+      {
+        "from": 9342,
+        "to": 9558,
+        "reason": "the VRAM sync (issue #2110): vram_check gains the --write mode and the Fits judgement; VRAM.md's intro and the generated-files inventory row name the write",
+        "issue": "#2110"
       }
     ]
   },
@@ -511,7 +517,7 @@
   },
   {
     "path": "docs/field-notes/practice/generated-files.md",
-    "bytes": 11127,
+    "bytes": 11216,
     "raises": [
       {
         "from": 8167,
@@ -548,6 +554,12 @@
         "to": 11127,
         "reason": "the generated-files note gains the showcase page's carry row",
         "issue": "#2104"
+      },
+      {
+        "from": 11127,
+        "to": 11216,
+        "reason": "the VRAM sync (issue #2110): vram_check gains the --write mode and the Fits judgement; VRAM.md's intro and the generated-files inventory row name the write",
+        "issue": "#2110"
       }
     ]
   }

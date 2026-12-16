@@ -14,9 +14,9 @@ only thing keeping them honest; now the figures are generated:
   the profiles and docs/VRAM.md to the catalog's number, and recomputes the
   Fits cells of the VRAM.md table (below). It then runs the check, so one
   command leaves the tree agreeing, or names what it could not fix.
-- `python tools/vram_check.py` is the check (run by tools/check_pr.py): it
-  fails when a restated figure disagrees with the catalog, or a Fits cell
-  disagrees with the fit computation.
+- `python tools/vram_check.py` on its own is the check, and it runs on
+  every PR: it fails when a restated figure disagrees with the catalog, or
+  a Fits cell disagrees with the fit computation.
 
 Change the catalog, run the write, commit both — never restate a figure by
 hand. What the write owns, and what stays prose:
