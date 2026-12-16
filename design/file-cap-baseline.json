@@ -1164,7 +1164,7 @@
   },
   {
     "path": "depthdriver/studio/steps.py",
-    "bytes": 22770,
+    "bytes": 22826,
     "raises": [
       {
         "from": 21244,
@@ -1183,6 +1183,12 @@
         "to": 22770,
         "reason": "the #1919 mine-marking lands on all four surfaces at once: the CLI answer, the Studio data save and section save, and the MCP set answers with their flagged list",
         "issue": "#1919"
+      },
+      {
+        "from": 22770,
+        "to": 22826,
+        "reason": "mark names its error: the ApiError import every sibling carries (issue #1840)",
+        "issue": "#1840"
       }
     ]
   },
