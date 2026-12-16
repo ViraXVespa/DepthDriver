@@ -1,0 +1,1 @@
+[{"baseline":"design/docs-baseline.json","from":25883,"issue":"#1926","path":"docs/TOOLS.md","reason":"the third-party ops bullet now states the pkg:op allow shape and that a package no entry names is not imported at all (issue #1926)","to":26004}]
