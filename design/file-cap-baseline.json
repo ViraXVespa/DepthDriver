@@ -105,11 +105,27 @@
   },
   {
     "path": "depthdriver/clip/cli.py",
-    "bytes": 16211
+    "bytes": 18340,
+    "raises": [
+      {
+        "from": 16211,
+        "to": 18340,
+        "reason": "docs/TOOLS.md",
+        "issue": "#2077"
+      }
+    ]
   },
   {
     "path": "depthdriver/clip/edit.py",
-    "bytes": 95995
+    "bytes": 104447,
+    "raises": [
+      {
+        "from": 95995,
+        "to": 104447,
+        "reason": "docs/TOOLS.md",
+        "issue": "#2077"
+      }
+    ]
   },
   {
     "path": "depthdriver/comfy/client.py",
