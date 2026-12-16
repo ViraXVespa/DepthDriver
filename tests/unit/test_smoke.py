@@ -5996,7 +5996,7 @@ class TerritoryCaseTests(unittest.TestCase):
         """The workflow entries from before the store's record
         removal read stale, the same read as the tracked set.
         Their old values stand outside the tracked baseline, kept
-        only by record 073."""
+        only by this move's fingerprint record."""
         old = self.PRE_1954_WORKFLOW_FINGERPRINTS
         doc = {"schema": ledger_mod.SCHEMA, "cases": {
             case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
@@ -6025,8 +6025,9 @@ class TerritoryCaseTests(unittest.TestCase):
         """The untracked action and territory entries from before
         the store's record removal read stale, the same read as
         the baseline set. Their old values stand outside the
-        tracked baseline, kept only by record 073. A skipped case
-        reads skipped, ahead of any entry's freshness."""
+        tracked baseline, kept only by this move's fingerprint
+        record. A skipped case reads skipped, ahead of any
+        entry's freshness."""
         old = self.PRE_1954_TERRITORY_ACTION_FINGERPRINTS
         doc = {"schema": ledger_mod.SCHEMA, "cases": {
             case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
