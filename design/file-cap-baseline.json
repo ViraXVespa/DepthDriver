@@ -113,7 +113,15 @@
   },
   {
     "path": "depthdriver/core/backends.py",
-    "bytes": 25841
+    "bytes": 27318,
+    "raises": [
+      {
+        "from": 25841,
+        "to": 27318,
+        "reason": "the refresh partitions redo-flagged subjects before the batch export (issue #1963)",
+        "issue": "#1963"
+      }
+    ]
   },
   {
     "path": "depthdriver/core/buildlist.py",
@@ -169,13 +177,19 @@
   },
   {
     "path": "depthdriver/core/store.py",
-    "bytes": 47478,
+    "bytes": 50919,
     "raises": [
       {
         "from": 46812,
         "to": 47478,
         "reason": "subject names fold to an id through NFKD so accented letters keep a readable slug",
         "issue": "#1837"
+      },
+      {
+        "from": 47478,
+        "to": 50919,
+        "reason": "the refresh partitions redo-flagged subjects before the batch export (issue #1963)",
+        "issue": "#1963"
       }
     ]
   },
@@ -339,7 +353,15 @@
   },
   {
     "path": "depthdriver/godot/trial.py",
-    "bytes": 17797
+    "bytes": 18226,
+    "raises": [
+      {
+        "from": 17797,
+        "to": 18226,
+        "reason": "the refresh partitions redo-flagged subjects before the batch export (issue #1963)",
+        "issue": "#1963"
+      }
+    ]
   },
   {
     "path": "depthdriver/golden/runner.py",
