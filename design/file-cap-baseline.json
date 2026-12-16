@@ -1438,13 +1438,19 @@
   },
   {
     "path": "tools/docs_check.py",
-    "bytes": 18454,
+    "bytes": 22227,
     "raises": [
       {
         "from": 15793,
         "to": 18454,
         "reason": "docs_check gains a relative-Markdown-link guard resolving every link target against the tracked files (issue #1865)",
         "issue": "#1865"
+      },
+      {
+        "from": 18454,
+        "to": 22227,
+        "reason": "docs_check gains the environment-override guard (issue #1929)",
+        "issue": "#1929"
       }
     ]
   },
