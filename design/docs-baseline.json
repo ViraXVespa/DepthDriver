@@ -13,11 +13,27 @@
   },
   {
     "path": "README.md",
-    "bytes": 28376
+    "bytes": 28383,
+    "raises": [
+      {
+        "from": 28376,
+        "to": 28383,
+        "reason": "README.md and design/code-map.md grew on main after this branch's base (the triage dashboard rebuild and surface regeneration that landed with PR #2210) without a re-save; recorded here so the merged tree's baseline is true",
+        "issue": "#1926"
+      }
+    ]
   },
   {
     "path": "ROADMAP.md",
-    "bytes": 45915
+    "bytes": 46029,
+    "raises": [
+      {
+        "from": 45915,
+        "to": 46029,
+        "reason": "README.md and design/code-map.md grew on main after this branch's base (the triage dashboard rebuild and surface regeneration that landed with PR #2210) without a re-save; recorded here so the merged tree's baseline is true",
+        "issue": "#1926"
+      }
+    ]
   },
   {
     "path": "design/README.md",
@@ -49,7 +65,7 @@
   },
   {
     "path": "design/code-map.md",
-    "bytes": 13474,
+    "bytes": 13566,
     "raises": [
       {
         "from": 12272,
@@ -146,6 +162,12 @@
         "to": 13495,
         "reason": "the code-map row names the fingerprint-records tool (issue #2212)",
         "issue": "#2212"
+      },
+      {
+        "from": 13474,
+        "to": 13566,
+        "reason": "README.md and design/code-map.md grew on main after this branch's base (the triage dashboard rebuild and surface regeneration that landed with PR #2210) without a re-save; recorded here so the merged tree's baseline is true",
+        "issue": "#1926"
       }
     ]
   },

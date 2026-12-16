@@ -1,0 +1,1 @@
+[{"baseline":"design/docs-baseline.json","from":13474,"issue":"#1926","path":"design/code-map.md","reason":"grew on main after this branch's base (the triage dashboard rebuild and surface regeneration that landed with PR #2210) without a re-save; this branch's merge carries the re-save so the merged tree's record is true (issue #1926)","to":13566}]
