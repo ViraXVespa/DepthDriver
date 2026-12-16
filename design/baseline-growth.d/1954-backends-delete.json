@@ -1,1 +1,10 @@
-[{"baseline": "design/file-cap-baseline.json", "from": 32364, "issue": "#1954", "path": "depthdriver/core/backends.py", "reason": "delete on both store backends: the files backend takes the record file and its index row out, SQLite takes the row and records the removal in its change record", "to": 34573}]
+[
+ {
+  "baseline": "design/file-cap-baseline.json",
+  "from": 45892,
+  "issue": "#1954",
+  "path": "depthdriver/core/backends.py",
+  "reason": "delete on both store backends: the files backend takes the record file and its index row out, SQLite takes the row and records the removal in its change record",
+  "to": 48101
+ }
+]

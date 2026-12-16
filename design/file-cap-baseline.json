@@ -153,7 +153,7 @@
   },
   {
     "path": "depthdriver/core/backends.py",
-    "bytes": 45892,
+    "bytes": 48101,
     "raises": [
       {
         "from": 25841,
@@ -178,6 +178,12 @@
         "to": 45892,
         "reason": "depthdriver/core/backends.py",
         "issue": "#1956"
+      },
+      {
+        "from": 45892,
+        "to": 48101,
+        "reason": "issue #1954: remove-subject operation and the referential sweep grow the store, its backends, the data module and the surfaces they feed",
+        "issue": "#1954"
       }
     ]
   },
@@ -199,7 +205,7 @@
   },
   {
     "path": "depthdriver/core/check.py",
-    "bytes": 13068,
+    "bytes": 13622,
     "raises": [
       {
         "from": 11150,
@@ -224,6 +230,12 @@
         "to": 13068,
         "reason": "the migration registry (issue #1948): the new core/migrations.py, the dd migrate --dry-run wiring in cli/main.py, and the schema-upgrade offer in core/check.py",
         "issue": "#1948"
+      },
+      {
+        "from": 13068,
+        "to": 13622,
+        "reason": "issue #1954: remove-subject operation and the referential sweep grow the store, its backends, the data module and the surfaces they feed",
+        "issue": "#1954"
       }
     ]
   },
@@ -279,7 +291,7 @@
   },
   {
     "path": "depthdriver/core/store.py",
-    "bytes": 56001,
+    "bytes": 56635,
     "raises": [
       {
         "from": 46812,
@@ -310,12 +322,18 @@
         "to": 56144,
         "reason": "the lookups answer from the index: the derived tag table and tag index on the SQLite backend, tags on the files index rows, and the index-row name comparison in find and resolve_subject (issue #1962)",
         "issue": "#1962"
+      },
+      {
+        "from": 56001,
+        "to": 56635,
+        "reason": "issue #1954: remove-subject operation and the referential sweep grow the store, its backends, the data module and the surfaces they feed",
+        "issue": "#1954"
       }
     ]
   },
   {
     "path": "depthdriver/data/__init__.py",
-    "bytes": 171627,
+    "bytes": 184446,
     "raises": [
       {
         "from": 161972,
@@ -346,18 +364,30 @@
         "to": 171627,
         "reason": "the lookups answer from the index: the derived tag table and tag index on the SQLite backend, tags on the files index rows, and the index-row name comparison in find and resolve_subject (issue #1962)",
         "issue": "#1962"
+      },
+      {
+        "from": 171627,
+        "to": 184446,
+        "reason": "issue #1954: remove-subject operation and the referential sweep grow the store, its backends, the data module and the surfaces they feed",
+        "issue": "#1954"
       }
     ]
   },
   {
     "path": "depthdriver/data/cli.py",
-    "bytes": 103825,
+    "bytes": 105897,
     "raises": [
       {
         "from": 103812,
         "to": 103825,
         "reason": "the prompts block marked legacy on the surfaces that present it, and the set_fields refusal note",
         "issue": "#2062"
+      },
+      {
+        "from": 103825,
+        "to": 105897,
+        "reason": "issue #1954: remove-subject operation and the referential sweep grow the store, its backends, the data module and the surfaces they feed",
+        "issue": "#1954"
       }
     ]
   },
@@ -619,7 +649,7 @@
   },
   {
     "path": "depthdriver/mcp/server.py",
-    "bytes": 192894,
+    "bytes": 193848,
     "raises": [
       {
         "from": 177543,
@@ -668,6 +698,12 @@
         "to": 192894,
         "reason": "refs_drift's out argument goes through the MCP write gate: the named _h_refs_drift handler, and the gate named in the refs_drift, set and set_many descriptions (issue #1843)",
         "issue": "#1843"
+      },
+      {
+        "from": 192894,
+        "to": 193848,
+        "reason": "issue #1954: remove-subject operation and the referential sweep grow the store, its backends, the data module and the surfaces they feed",
+        "issue": "#1954"
       }
     ]
   },
@@ -940,13 +976,19 @@
   },
   {
     "path": "depthdriver/studio/api.py",
-    "bytes": 24121,
+    "bytes": 24385,
     "raises": [
       {
         "from": 23790,
         "to": 24121,
         "reason": "the jobs registry takes one cross-process lock, caps retained events, and refuses a second GPU job while one is queued or running",
         "issue": "#1847"
+      },
+      {
+        "from": 24121,
+        "to": 24385,
+        "reason": "issue #1954: remove-subject operation and the referential sweep grow the store, its backends, the data module and the surfaces they feed",
+        "issue": "#1954"
       }
     ]
   },
@@ -1472,6 +1514,14 @@
   },
   {
     "path": "tools/verb_registration.py",
-    "bytes": 30432
+    "bytes": 30472,
+    "raises": [
+      {
+        "from": 30432,
+        "to": 30472,
+        "reason": "issue #1954: remove-subject operation and the referential sweep grow the store, its backends, the data module and the surfaces they feed",
+        "issue": "#1954"
+      }
+    ]
   }
 ]
