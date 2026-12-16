@@ -309,7 +309,15 @@
   },
   {
     "path": "design/scenarios.md",
-    "bytes": 18909
+    "bytes": 21287,
+    "raises": [
+      {
+        "from": 18909,
+        "to": 21287,
+        "reason": "issue #1935: setup generates starter scenarios \u2014 the generator in catalog/scenarios.py, the init hook in cli/main.py, and the design record in design/scenarios.md",
+        "issue": "#1935"
+      }
+    ]
   },
   {
     "path": "design/signal-chain.md",

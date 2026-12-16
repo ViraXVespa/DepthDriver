@@ -1133,7 +1133,7 @@ def cmd_version(args) -> int:
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="dd", description=f"{NAME}: a phone studio and pipeline for game art made with ComfyUI.")
     sub = p.add_subparsers(dest="cmd", required=True)
-    s = sub.add_parser("init", help="set up a game: depthdriver.toml and starter types")
+    s = sub.add_parser("init", help="set up a game: depthdriver.toml, starter types, and a generated starter scenario per type")
     s.add_argument("path", nargs="?")
     s.add_argument("--name")
     s.add_argument("--types", nargs="*", help="only these starter types")

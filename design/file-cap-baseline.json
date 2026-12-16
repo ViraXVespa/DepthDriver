@@ -39,19 +39,25 @@
   },
   {
     "path": "depthdriver/catalog/scenarios.py",
-    "bytes": 33768,
+    "bytes": 40137,
     "raises": [
       {
         "from": 29596,
         "to": 33768,
         "reason": "Apply names the scenario link it does not make instead of dropping it in silence (issue #1917): the relation-refusal read and its plain-words ends, the rows the plan predicts and the result reports, and the skipped-outline row",
         "issue": "#1917"
+      },
+      {
+        "from": 33768,
+        "to": 40137,
+        "reason": "issue #1935: setup generates starter scenarios \u2014 the generator in catalog/scenarios.py, the init hook in cli/main.py, and the design record in design/scenarios.md",
+        "issue": "#1935"
       }
     ]
   },
   {
     "path": "depthdriver/cli/main.py",
-    "bytes": 60701,
+    "bytes": 62926,
     "raises": [
       {
         "from": 51536,
@@ -94,6 +100,12 @@
         "to": 60701,
         "reason": "dd init mints the project's fixed id and writes it into the config at setup (issue #1959)",
         "issue": "#1959"
+      },
+      {
+        "from": 60701,
+        "to": 62926,
+        "reason": "issue #1935: setup generates starter scenarios \u2014 the generator in catalog/scenarios.py, the init hook in cli/main.py, and the design record in design/scenarios.md",
+        "issue": "#1935"
       }
     ]
   },
