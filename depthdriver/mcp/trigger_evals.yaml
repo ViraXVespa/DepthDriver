@@ -152,6 +152,7 @@ prompts:
 - {prompt: "Count how many pixels are near a given colour or darker than a limit", type: should, expect: [img_count]}
 - {prompt: "Describe the subject row by row as runs of pixels and their colours", type: should, expect: [img_spans]}
 - {prompt: "Find the elements on a screen picture and check their layout for edges, overlaps and gaps", type: should, expect: [img_regions]}
+- {prompt: "Apply this patch to one declared region of the picture — fill and swap colours inside the badge area only, all of it or none of it, and prove with counts that nothing outside the region changed", type: should, expect: [img_patch]}
 - {prompt: "Measure the text contrast ratio inside a box, the WCAG way", type: should, expect: [img_contrast]}
 - {prompt: "Read the text inside a picture and rate how readable it is", type: should, expect: [img_ocr]}
 - {prompt: "Make an edge map or outline view of a picture to prepare it for a vision-model review", type: should, expect: [img_filter]}
