@@ -63,66 +63,51 @@ export function reviewNeedsLook(row) {
 // that is actually current.
 // ---- person fails (issue #849) ------------------------------------------------
 // A person's worded note on a case the checks passed is her verdict
-// on that run (the coverage layer's person_fail, mirrored here over
-// the same notes): the case stands failed on her words — in the
-// Failed band, the Reviewed pool, and the failed count — while its
-// run state stays pass, because the machine's record is not
-// rewritten by a person's judgement. The verdict is the words: any
-// unresolved note a person wrote, flagged or not (the notes she had
-// already written as plain comments count the same), on the run that
-// now stands passed. A wordless flag is not a verdict — flagging
-// says "needs another look" (issue #693) — and neither is a
-// machine's note: the VL review's and the mesh corroboration's notes
-// (their author names are smoke/review.py's, transcribed here as
-// views_smoke.js transcribes the corroboration's) keep their own
+// on that run: the case stands failed on her words — in the Failed
+// band, the Reviewed pool, and the failed count — while its run
+// state stays pass, because the machine's record is not rewritten
+// by a person's judgement. The verdict is read from the row, where
+// the coverage layer's one accounting (coverage.person_fail) put it
+// when the payload was built: this surface does not re-derive it
+// from the notes, and neither does the SPA — the two surfaces read
+// the one derivation, so their pools cannot split on it (issue
+// #2005; the SPA's hand-mirrored copy is what let them). What the
+// accounting judges: the verdict is the words — any unresolved note
+// a person wrote, flagged or not (the notes she had already written
+// as plain comments count the same), on the run that now stands
+// passed. A wordless flag is not a verdict — flagging says "needs
+// another look" (issue #693) — and neither is a machine's note: the
+// VL review's and the mesh corroboration's notes keep their own
 // standings. Resolving the note is the deliberate close-out: the
 // verdict lifts and the machine standing is all that remains. And
-// the verdict speaks for the run the note was written on, like
-// every verdict record in the store (the disposition read's match:
-// the run's time and fingerprint against the entry's, on a current
-// entry): a fresh run is judged on its own merits, and the note
-// rides forward only as a flag, if it was flagged.
-const CORROBORATION_AUTHOR = "Mesh corroboration";
-
+// the verdict speaks for the run the note was written on: a fresh
+// run is judged on its own merits, and the note rides forward only
+// as a flag, if it was flagged.
 export function personFailOf(row) {
-  if (row.state !== "pass" && row.state !== "workflow-only") return null;
-  const e = row.entry;
-  if (!e || !row.entry_current) return null;
-  for (const n of row.notes || []) {
-    if (n.by === VL_FLAG_AUTHOR || n.by === CORROBORATION_AUTHOR) continue;
-    if (n.resolution) continue;
-    if (!String(n.text || "").trim()) continue;
-    const run = n.run || {};
-    if (run.at !== e.at || run.fingerprint !== e.fingerprint) continue;
-    return n;
-  }
-  return null;
+  return row.person_fail || null;
 }
 
 // ---- person flags (issue #1691) ------------------------------------------------
-// A person's unresolved flag parks its case (the coverage layer's
-// person_flag, mirrored here over the same notes): the flag is her
-// word that the case has had her look and waits on the disposition
-// the burn-down owes it, so the queue stands it down into the
-// Flagged pool until the flag is dispositioned — resolving the
-// flag is what returns the case, and un-flagging or removing it
-// lifts the park the same way. A person-flag is an outstanding
-// flagged note (flagged, never resolved) whose author is a
-// person: not the VL review's and not the mesh corroboration's
-// (the machines' flags are the review follow-up's own work list
-// and keep queueing), and not an unattributed flag, which names
-// nobody whose look the queue would be repeating. Unlike her
-// verdict above, a flag is not about one run — flags are keyed
-// to the case and ride forward over its runs (issue #646) — so
-// no run match is read here: the park stands on every run the
-// case makes until the flag is dispositioned.
+// A person's unresolved flag parks its case: the flag is her word
+// that the case has had her look and waits on the disposition the
+// burn-down owes it, so the queue stands it down into the Flagged
+// pool until the flag is dispositioned — resolving the flag is what
+// returns the case, and un-flagging or removing it lifts the park
+// the same way. Like her verdict above, the flag is read from the
+// row, where the coverage layer's one accounting (coverage.
+// person_flag) put it when the payload was built — one derivation
+// for both surfaces (issue #2005). What the accounting judges: a
+// person-flag is an outstanding flagged note (flagged, never
+// resolved) whose author is a person: not the VL review's and not
+// the mesh corroboration's (the machines' flags are the review
+// follow-up's own work list and keep queueing), and not an
+// unattributed flag, which names nobody whose look the queue would
+// be repeating. Unlike her verdict, a flag is not about one run —
+// flags are keyed to the case and ride forward over its runs
+// (issue #646) — so the park stands on every run the case makes
+// until the flag is dispositioned.
 export function personFlagOf(row) {
-  for (const n of row.notes || []) {
-    if (!n.flagged || n.resolution) continue;
-    if (!n.by || n.by === VL_FLAG_AUTHOR || n.by === CORROBORATION_AUTHOR) continue;
-    return n;
-  }
-  return null;
+  return row.person_flag || null;
 }
 
 export function categoryOf(row) {
