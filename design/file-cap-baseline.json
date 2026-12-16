@@ -877,6 +877,18 @@
     ]
   },
   {
+    "path": "tools/baseline_growth.py",
+    "bytes": 15216,
+    "raises": [
+      {
+        "from": null,
+        "to": 15216,
+        "reason": "the baseline-growth append lands in the ledger tool (the record form, the chain check, the denomination write); the tool grows past the cap and enters the baseline as recorded debt",
+        "issue": "#2034"
+      }
+    ]
+  },
+  {
     "path": "tools/baseline_pawl.py",
     "bytes": 12858,
     "raises": [
