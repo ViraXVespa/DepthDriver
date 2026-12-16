@@ -195,7 +195,7 @@
   },
   {
     "path": "design/game-data.md",
-    "bytes": 74364,
+    "bytes": 76099,
     "raises": [
       {
         "from": 73842,
@@ -208,6 +208,12 @@
         "to": 74364,
         "reason": "the fixed project id documented in the config key table and the game-data design record (issue #1959)",
         "issue": "#1959"
+      },
+      {
+        "from": 74364,
+        "to": 76099,
+        "reason": "the cross-process concurrency contract (issue #1947) is stated in game-data.md and STORAGE.md: revisions, the three-way merge, the same-field refusal, and where each backend enforces the check",
+        "issue": "#1947"
       }
     ]
   },
@@ -411,13 +417,19 @@
   },
   {
     "path": "docs/STORAGE.md",
-    "bytes": 9131,
+    "bytes": 9855,
     "raises": [
       {
         "from": null,
         "to": 9131,
         "reason": "the migration registry (issue #1948): the registry section in docs/STORAGE.md, the dd migrate row in docs/INDEX.md, and migrations.py in design/code-map.md",
         "issue": "#1948"
+      },
+      {
+        "from": 9131,
+        "to": 9855,
+        "reason": "the cross-process concurrency contract (issue #1947) is stated in game-data.md and STORAGE.md: revisions, the three-way merge, the same-field refusal, and where each backend enforces the check",
+        "issue": "#1947"
       }
     ]
   },
