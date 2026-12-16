@@ -956,7 +956,15 @@
   },
   {
     "path": "depthdriver/studio/fastapi_server.py",
-    "bytes": 32802
+    "bytes": 37839,
+    "raises": [
+      {
+        "from": 32802,
+        "to": 37839,
+        "reason": "the PIN login attempt limit (#1842): the per-address throttle, its plain-words waits and the login handler's pause refusal live in the studio's FastAPI shell",
+        "issue": "#1842"
+      }
+    ]
   },
   {
     "path": "depthdriver/studio/feedback.py",

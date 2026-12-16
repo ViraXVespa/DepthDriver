@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":32802,"issue":"#1842","path":"depthdriver/studio/fastapi_server.py","reason":"the PIN login attempt limit (#1842): the per-address throttle, its plain-words waits and the login handler's pause refusal live in the studio's FastAPI shell","to":37839}]
