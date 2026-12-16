@@ -1300,7 +1300,15 @@
   },
   {
     "path": "tools/build_triage_page.py",
-    "bytes": 15578
+    "bytes": 17317,
+    "raises": [
+      {
+        "from": 15578,
+        "to": 17317,
+        "reason": "the triage page shrinks to its residual (the #2233 shrink): the machinery note asks the executable its own version, and the docstrings record that the derivation resolves its own repo — the render's honest words are longer than the environment scan they replace",
+        "issue": "#2233"
+      }
+    ]
   },
   {
     "path": "tools/check_pr.py",
@@ -1504,7 +1512,7 @@
   },
   {
     "path": "tools/pre_pr_gate.py",
-    "bytes": 16673,
+    "bytes": 17236,
     "raises": [
       {
         "from": 14734,
@@ -1523,6 +1531,12 @@
         "to": 16673,
         "reason": "tools/pre_pr_gate.py",
         "issue": "#2162"
+      },
+      {
+        "from": 16673,
+        "to": 17236,
+        "reason": "the gate's docstring records its residual nature (the #2233 shrink): the local runner for the declaration's direct steps, with the incapacity judgment retired from the step runner to the one landing-check consumption",
+        "issue": "#2233"
       }
     ]
   },
