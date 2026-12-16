@@ -20,6 +20,7 @@ dd smoke klein-base-4b tile   # named cases only (a full case id, or a bare work
 dd smoke --cpu          # run only the cases that need no ComfyUI (see below)
 dd smoke --coverage     # print the coverage report; run nothing
 dd smoke --why klein-base-4b   # for one case: which part of what it tests changed since its recorded run; run nothing
+dd smoke kept-run klein-base-4b   # for one case: its kept runs in one read — packet, outputs, card and graph; run nothing
 dd smoke --vram         # print the catalog's peaks next to this machine's measured peaks; run nothing
 dd smoke --generations  # print the generation accounting report (issue #1111); run nothing
 dd smoke --review       # run only the VL review follow-up over results that are owed one; run no cases
@@ -38,7 +39,12 @@ The full flag set:
   that exercise no workflow, load no model, and neither are nor walk
   through a GPU step — 41 of the 122 today; the nightly CI runs exactly
   this selection).
-- **The reads** — `--coverage`, `--why CASE`, `--vram`, and
+- **The reads** — `--coverage`, `--why CASE`, `--vram`,
+  `--kept-run CASE` (also spelled `dd smoke kept-run CASE`: one read
+  assembling a case's kept runs — the packet, the kept outputs, the
+  card the run was fed, and the filled workflow graph from the request
+  record — with every artefact location resolved from the kept store
+  and a missing artefact named as a gap, never silently skipped), and
   `--generations`, which prints the generation accounting report and
   takes `--route ID`, `--subject ID`, `--since WHEN` and `--until WHEN`
   (ISO dates or datetimes). The four are refused without
