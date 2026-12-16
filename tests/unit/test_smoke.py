@@ -5001,6 +5001,7 @@ class TerritoryCaseTests(unittest.TestCase):
     PRE_1956_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_1956_WORKFLOW_FINGERPRINTS"]
     PRE_1956_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1956_TERRITORY_ACTION_FINGERPRINTS"]
     PRE_1962_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1962_ACTION_FINGERPRINTS"]
+    PRE_1947_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1947_ACTION_FINGERPRINTS"]
 
     # The fingerprint action:variant carried until the card judge
     # learned to read each region's colour as a number beside the
@@ -6536,6 +6537,25 @@ class TerritoryCaseTests(unittest.TestCase):
         backend's tag index, loading only the matches. The answers
         are unchanged; the code that produces them moved."""
         old = self.PRE_1962_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_entries_recorded_before_the_1947_store_contract_read_stale(self):
+        """Entries for the twenty-four action cases from before the
+        subject store gained its cross-process concurrency contract
+        (issue #1947) read stale: the store is part of every action
+        case's fingerprint — the run path's source closure runs
+        through it — and that code moved: records carry a revision,
+        saves reconcile against the stored record, and the backends
+        compare the revision inside the write's lock or transaction.
+        The cases ask what they always asked; the code under every
+        action run changed, so their verdicts are re-proved under
+        the store as it now stands."""
+        old = self.PRE_1947_ACTION_FINGERPRINTS
         doc = {"schema": ledger_mod.SCHEMA, "cases": {
             case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
         self.assertEqual(ledger_mod.validate_doc(doc), [])
