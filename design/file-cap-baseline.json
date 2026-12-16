@@ -135,7 +135,7 @@
   },
   {
     "path": "depthdriver/core/backends.py",
-    "bytes": 28355,
+    "bytes": 35228,
     "raises": [
       {
         "from": 25841,
@@ -148,6 +148,12 @@
         "to": 28355,
         "reason": "issue #1960's single-pass check: store.py gains the snapshot machinery (the bulk read_all routing, the once-validated load cache, the degradable fill) and check.py gains the snapshot with-block around its fourteen sweeps",
         "issue": "#1960"
+      },
+      {
+        "from": 28355,
+        "to": 35228,
+        "reason": "issue #1957: the files store's index sweep and type-change move (backends), its run_check wiring (check), the Store seam (store), and the migrate-store refusal note (data/cli)",
+        "issue": "#1957"
       }
     ]
   },
@@ -169,7 +175,7 @@
   },
   {
     "path": "depthdriver/core/check.py",
-    "bytes": 12317,
+    "bytes": 12802,
     "raises": [
       {
         "from": 11150,
@@ -188,6 +194,12 @@
         "to": 12317,
         "reason": "issue #1960's single-pass check: store.py gains the snapshot machinery (the bulk read_all routing, the once-validated load cache, the degradable fill) and check.py gains the snapshot with-block around its fourteen sweeps",
         "issue": "#1960"
+      },
+      {
+        "from": 12317,
+        "to": 12802,
+        "reason": "issue #1957: the files store's index sweep and type-change move (backends), its run_check wiring (check), the Store seam (store), and the migrate-store refusal note (data/cli)",
+        "issue": "#1957"
       }
     ]
   },
@@ -225,7 +237,7 @@
   },
   {
     "path": "depthdriver/core/store.py",
-    "bytes": 55843,
+    "bytes": 56365,
     "raises": [
       {
         "from": 46812,
@@ -250,6 +262,12 @@
         "to": 55843,
         "reason": "issue #1960's single-pass check: store.py's snapshot hand-out copies records with a JSON-shaped copier instead of copy.deepcopy, whose general machinery cost more than the reads it saved on the SQLite backend",
         "issue": "#1960"
+      },
+      {
+        "from": 55843,
+        "to": 56365,
+        "reason": "issue #1957: the files store's index sweep and type-change move (backends), its run_check wiring (check), the Store seam (store), and the migrate-store refusal note (data/cli)",
+        "issue": "#1957"
       }
     ]
   },
@@ -285,13 +303,19 @@
   },
   {
     "path": "depthdriver/data/cli.py",
-    "bytes": 103825,
+    "bytes": 103922,
     "raises": [
       {
         "from": 103812,
         "to": 103825,
         "reason": "the prompts block marked legacy on the surfaces that present it, and the set_fields refusal note",
         "issue": "#2062"
+      },
+      {
+        "from": 103825,
+        "to": 103922,
+        "reason": "issue #1957: the files store's index sweep and type-change move (backends), its run_check wiring (check), the Store seam (store), and the migrate-store refusal note (data/cli)",
+        "issue": "#1957"
       }
     ]
   },
