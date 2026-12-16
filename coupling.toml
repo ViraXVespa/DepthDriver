@@ -11,6 +11,13 @@
 # who the partners are, where a fresh clone puts them by default,
 # and what this repo consumes from each.
 
+# The interpreter this tree's CI jobs run — the version its suite
+# tests (DD #2199, the consumer act of GameRight #806). The CI
+# generator reads this table (gameright.core.ciform); no other
+# declaration names this fact.
+[ci]
+python = "3.13"
+
 [[partner]]
 name = "gameright"
 url = "https://github.com/ViraXVespa/GameRight.git"
