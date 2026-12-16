@@ -292,6 +292,19 @@ class FilesBackend:
                     return _read(path)
         return None
 
+    def read_all(self) -> dict[str, dict]:
+        """Every record in the store, by id, in one pass over the index:
+        the index is read once and each record file once, where `read`
+        re-reads the index for every record it is asked for. A record
+        whose file is missing is absent, exactly as `read` returns None
+        for it."""
+        out: dict[str, dict] = {}
+        for row in self.rows():
+            path = self._path(row["type"], row["id"])
+            if path.is_file():
+                out[row["id"]] = _read(path)
+        return out
+
     def write(self, doc: dict) -> None:
         _write(self._path(doc["type"], doc["id"]), doc)
         index = self.load_index()
@@ -396,6 +409,17 @@ class SqliteBackend:
             row = self._connect().execute(
                 "SELECT doc FROM subjects WHERE id = ?", (subject_id,)).fetchone()
         return json.loads(row[0]) if row else None
+
+    def read_all(self) -> dict[str, dict]:
+        """Every record in the store, by id, in one SELECT: the whole
+        table's documents in a single query, where `read` pays one point
+        query per record."""
+        if not self.db_path.is_file():
+            return {}
+        with self._lock:
+            found = self._connect().execute(
+                "SELECT id, doc FROM subjects ORDER BY id").fetchall()
+        return {r[0]: json.loads(r[1]) for r in found}
 
     def write(self, doc: dict) -> None:
         with self._lock, self._connect() as con:

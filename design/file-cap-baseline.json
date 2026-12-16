@@ -113,7 +113,15 @@
   },
   {
     "path": "depthdriver/core/backends.py",
-    "bytes": 25841
+    "bytes": 26878,
+    "raises": [
+      {
+        "from": 25841,
+        "to": 26878,
+        "reason": "issue #1960's single-pass check: store.py gains the snapshot machinery (the bulk read_all routing, the once-validated load cache, the degradable fill) and check.py gains the snapshot with-block around its fourteen sweeps",
+        "issue": "#1960"
+      }
+    ]
   },
   {
     "path": "depthdriver/core/buildlist.py",
@@ -133,13 +141,19 @@
   },
   {
     "path": "depthdriver/core/check.py",
-    "bytes": 11406,
+    "bytes": 11860,
     "raises": [
       {
         "from": 11150,
         "to": 11406,
         "reason": "dd nodes lands (issue #2024): cli/main.py registers the nodes command beside setup, and core/check.py composes the registry's problems into dd check",
         "issue": "#2024"
+      },
+      {
+        "from": 11406,
+        "to": 11860,
+        "reason": "issue #1960's single-pass check: store.py gains the snapshot machinery (the bulk read_all routing, the once-validated load cache, the degradable fill) and check.py gains the snapshot with-block around its fourteen sweeps",
+        "issue": "#1960"
       }
     ]
   },
@@ -169,13 +183,25 @@
   },
   {
     "path": "depthdriver/core/store.py",
-    "bytes": 47478,
+    "bytes": 52402,
     "raises": [
       {
         "from": 46812,
         "to": 47478,
         "reason": "subject names fold to an id through NFKD so accented letters keep a readable slug",
         "issue": "#1837"
+      },
+      {
+        "from": 47478,
+        "to": 51753,
+        "reason": "issue #1960's single-pass check: store.py gains the snapshot machinery (the bulk read_all routing, the once-validated load cache, the degradable fill) and check.py gains the snapshot with-block around its fourteen sweeps",
+        "issue": "#1960"
+      },
+      {
+        "from": 51753,
+        "to": 52402,
+        "reason": "issue #1960's single-pass check: store.py's snapshot hand-out copies records with a JSON-shaped copier instead of copy.deepcopy, whose general machinery cost more than the reads it saved on the SQLite backend",
+        "issue": "#1960"
       }
     ]
   },
