@@ -141,6 +141,15 @@ def run_check(game, how: str = "") -> dict:
 
     for p in game.problems:
         problem(p)
+    # Warnings are notes, not problems: a palette-snapping pack on a game
+    # with no palette has its snap step skipped, and the user is warned in
+    # plain words here and where the pack is chosen (issue #1933).
+    warnings = list(getattr(game, "warnings", []) or [])
+    for w in packs_mod.missing_palette_warnings(getattr(game, "pack", None), game):
+        if w not in warnings:
+            warnings.append(w)
+    for w in warnings:
+        note(w)
     for p in chain.check_chains(game):
         problem(p)
     for b in packs_mod.list_packs(game.root)["broken"]:

@@ -1831,9 +1831,10 @@ def _h_packs(server: "Server", args: dict) -> dict:
 
 def _h_set_pack(server: "Server", args: dict) -> dict:
     server._need_write()
-    server.backend.set_pack({"pack": args.get("ref") or None})
+    result = server.backend.set_pack({"pack": args.get("ref") or None})
     pack = server.backend.active_pack()
-    return {"pack": packs_mod.public_pack(pack) if pack else None}
+    return {"pack": packs_mod.public_pack(pack) if pack else None,
+            "warnings": result.get("warnings") or []}
 
 
 def _h_bricks(server: "Server", args: dict) -> dict:

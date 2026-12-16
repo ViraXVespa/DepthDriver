@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":11406,"issue":"#1933","path":"depthdriver/core/check.py","reason":"dd check surfaces the game's warnings as notes, including the missing-palette warning","to":11863}]

@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":11208,"issue":"#1933","path":"depthdriver/style/packs.py","reason":"the palette-snap skip, the plain-words warning text, and the missing-palette warning helper land in the pack module","to":13152}]

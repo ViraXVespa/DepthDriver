@@ -34,6 +34,7 @@ class Game:
     recipes: dict[str, dict] = field(default_factory=dict)    # "type/step" -> recipe
     checks: dict = field(default_factory=dict)
     problems: list[str] = field(default_factory=list)
+    warnings: list[str] = field(default_factory=list)  # plain-words warnings (e.g. a skipped pack step), not problems
     pack: dict | None = None  # the resolved [style] pack (None when the game names none)
 
     # ---- paths ---------------------------------------------------------------
@@ -763,4 +764,8 @@ def load_game(root: Path) -> Game:
     for slot, wid in (config.get("models") or {}).items():
         if catalog.workflow(wid) is None:
             problems.append(f"[models].{slot}: no workflow {wid!r} in the catalog")
+    # A palette-snapping pack on a game with no palette: the snap step is
+    # skipped (packs.chain_steps), and the skip is warned here, where the
+    # pack is chosen — `dd check` surfaces the same warning (issue #1933).
+    game.warnings += packs_mod.missing_palette_warnings(game.pack, game)
     return game
