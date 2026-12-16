@@ -446,6 +446,10 @@ def guard_steps(files: list[str], tmp_path: Path, scoped: bool = False
     tagged.append(("baseline_pawl",
                    "baseline pawl: no upward re-save without its record",
                    [VENV, "tools/baseline_pawl.py"], None))
+    tagged.append(("baselines_gr",
+                   "GameRight baselines: no upward re-save without its "
+                   "raise record on the entry",
+                   [VENV, "tools/baseline_gr_check.py"], None))
     tagged.append(("floor",
                    "Python floor: no syntax or stdlib call newer than the floor",
                    [VENV, "tools/floor_check.py"], None))

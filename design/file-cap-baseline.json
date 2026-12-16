@@ -241,7 +241,15 @@
   },
   {
     "path": "depthdriver/core/flow.py",
-    "bytes": 13763
+    "bytes": 14171,
+    "raises": [
+      {
+        "from": 13763,
+        "to": 14171,
+        "reason": "Approvals record who made them: the actor stamps on step finish/reopen and picture judging, and the step rows that carry them",
+        "issue": "#1946"
+      }
+    ]
   },
   {
     "path": "depthdriver/core/jobs.py",
@@ -339,7 +347,7 @@
   },
   {
     "path": "depthdriver/data/__init__.py",
-    "bytes": 171777,
+    "bytes": 172548,
     "raises": [
       {
         "from": 161972,
@@ -376,6 +384,12 @@
         "to": 171777,
         "reason": "the fixed project id: Game.project_id, the init minting, the record stamp and the resolve caller (issue #1959)",
         "issue": "#1959"
+      },
+      {
+        "from": 171777,
+        "to": 172548,
+        "reason": "set_field refuses a step-named path with the sections path written out",
+        "issue": "#1913"
       }
     ]
   },
@@ -986,13 +1000,19 @@
   },
   {
     "path": "depthdriver/studio/fastapi_server.py",
-    "bytes": 37785,
+    "bytes": 42822,
     "raises": [
       {
         "from": 32802,
         "to": 37785,
         "reason": "the #1841 transport boundary lands in the shell: the _OwnOrigin middleware, the served-hosts derivation and its docstring, and the module docstring's paragraph naming the deliberate break",
         "issue": "#1841"
+      },
+      {
+        "from": 37785,
+        "to": 42822,
+        "reason": "the PIN login attempt limit (#1842): the per-address throttle, its plain-words waits and the login handler's pause refusal live in the studio's FastAPI shell",
+        "issue": "#1842"
       }
     ]
   },
@@ -1082,19 +1102,25 @@
   },
   {
     "path": "depthdriver/studio/steps.py",
-    "bytes": 21816,
+    "bytes": 22519,
     "raises": [
       {
         "from": 21244,
         "to": 21816,
         "reason": "splicing a subject's steps refuses a middle step that hands on a 3D model, a clip, a sound, or no picture",
         "issue": "#1928"
+      },
+      {
+        "from": 21816,
+        "to": 22519,
+        "reason": "Approvals record who made them: the actor stamps on step finish/reopen and picture judging, and the step rows that carry them",
+        "issue": "#1946"
       }
     ]
   },
   {
     "path": "depthdriver/studio/stills.py",
-    "bytes": 24246,
+    "bytes": 24312,
     "raises": [
       {
         "from": 17201,
@@ -1107,6 +1133,12 @@
         "to": 24246,
         "reason": "the one-scan scope's entry points (issue #1961): list_subjects and show each open the shared picture scan, so the subject list stops rescanning the scratch folders per subject",
         "issue": "#1961"
+      },
+      {
+        "from": 24246,
+        "to": 24312,
+        "reason": "Approvals record who made them: the actor stamps on step finish/reopen and picture judging, and the step rows that carry them",
+        "issue": "#1946"
       }
     ]
   },
@@ -1170,7 +1202,7 @@
   },
   {
     "path": "tools/affected_tests.py",
-    "bytes": 26268,
+    "bytes": 27036,
     "raises": [
       {
         "from": 25726,
@@ -1195,6 +1227,24 @@
         "to": 27488,
         "reason": "the fingerprint-records guard step and its GUARD_INPUTS registration (issue #2212)",
         "issue": "#2212"
+      },
+      {
+        "from": 26268,
+        "to": 27036,
+        "reason": "GameRight's baseline adjudication runs in the gate beside the pawl (issue #2241): the new baseline_gr_check guard, its check_pr step and guard inputs, and its code-map row",
+        "issue": "#2241"
+      }
+    ]
+  },
+  {
+    "path": "tools/baseline_gr_check.py",
+    "bytes": 10169,
+    "raises": [
+      {
+        "from": null,
+        "to": 10169,
+        "reason": "GameRight's baseline adjudication runs in the gate beside the pawl (issue #2241): the new baseline_gr_check guard, its check_pr step and guard inputs, and its code-map row",
+        "issue": "#2241"
       }
     ]
   },
@@ -1254,7 +1304,7 @@
   },
   {
     "path": "tools/check_pr.py",
-    "bytes": 33835,
+    "bytes": 34055,
     "raises": [
       {
         "from": 29729,
@@ -1279,6 +1329,12 @@
         "to": 33966,
         "reason": "the fingerprint-records guard step and its GUARD_INPUTS registration (issue #2212)",
         "issue": "#2212"
+      },
+      {
+        "from": 33835,
+        "to": 34055,
+        "reason": "GameRight's baseline adjudication runs in the gate beside the pawl (issue #2241): the new baseline_gr_check guard, its check_pr step and guard inputs, and its code-map row",
+        "issue": "#2241"
       }
     ]
   },
@@ -1320,7 +1376,7 @@
   },
   {
     "path": "tools/env_check.py",
-    "bytes": 17039,
+    "bytes": 15238,
     "raises": [
       {
         "from": 16667,
@@ -1332,13 +1388,25 @@
   },
   {
     "path": "tools/fingerprint_records.py",
-    "bytes": 11868,
+    "bytes": 24139,
     "raises": [
       {
         "from": null,
         "to": 11868,
         "reason": "the fingerprint-records guard step and its GUARD_INPUTS registration (issue #2212)",
         "issue": "#2212"
+      },
+      {
+        "from": 11868,
+        "to": 20874,
+        "reason": "the verify verb (issue #2238): the landed read the fingerprint-records carry runs before and after the numbering \u2014 the fold and structural checks over the records set, in the tool that already carries check and land",
+        "issue": "#2238"
+      },
+      {
+        "from": 20874,
+        "to": 24160,
+        "reason": "the numbering read (issue #2238): check learns the pure numbering diff \u2014 the plan recomputed over the base's standing chain and each added record compared against the record it numbers",
+        "issue": "#2238"
       }
     ]
   },
@@ -1348,13 +1416,19 @@
   },
   {
     "path": "tools/issue_sort.py",
-    "bytes": 20833,
+    "bytes": 22034,
     "raises": [
       {
         "from": null,
         "to": 20833,
         "reason": "issue #1901: the issue sorter is a new over-cap tool file, denominated in design/baseline-growth.d/",
         "issue": "#1901"
+      },
+      {
+        "from": 20833,
+        "to": 22034,
+        "reason": "the state-label consolidation: route.py gains derive_state and the sorter stops writing state labels",
+        "issue": "#2242"
       }
     ]
   },
@@ -1480,7 +1554,7 @@
   },
   {
     "path": "tools/route.py",
-    "bytes": 18045,
+    "bytes": 19097,
     "raises": [
       {
         "from": null,
@@ -1493,6 +1567,12 @@
         "to": 18045,
         "reason": "route derivation reads the board-finish denomination comment between the body birth field and the cache label, and the GitHub client reads an issue's comments as part of its record",
         "issue": "#2118"
+      },
+      {
+        "from": 18045,
+        "to": 19097,
+        "reason": "the state-label consolidation: route.py gains derive_state and the sorter stops writing state labels",
+        "issue": "#2242"
       }
     ]
   },

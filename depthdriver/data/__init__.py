@@ -786,7 +786,9 @@ def set_field(store: Store, type_id: str, subject_id: str, path: str,
     in plain words and nothing is written. A facet is addressed without a
     `facets.` prefix (`lore.description`, not `facets.lore.description`);
     a path that starts with that prefix is refused with the path written
-    the accepted way. The path `chain.edits` sets the subject's chain edits
+    the accepted way. A first part that names a step of the type rather
+    than a facet (`stats.hp`, where `stats` is a step) is refused with the
+    `sections.<step>.<field>` path written out. The path `chain.edits` sets the subject's chain edits
     instead (a list of changes; see `set_chain_edits`), the path `project`
     sets the project the record's design belongs to (see `set_project`),
     `sections.<step>.<field>` sets one field of a step's section (see
@@ -861,6 +863,14 @@ def _apply_field(store: Store, doc: dict, type_id: str, subject_id: str,
     facet_id, field_key = parts[0], parts[1] if len(parts) == 2 else None
     spec = store.game.facet_spec(type_id, facet_id)
     if spec is None:
+        if facet_id in store.game.steps(type_id):
+            # The first part names a step of the type, not a facet (issue
+            # #1913: the design's own tuning example wrote `stats.hp`).
+            # Refuse with the sections path written out, so the caller
+            # can copy the correction instead of guessing at the grammar.
+            field = field_key if field_key is not None else "<field>"
+            raise ValueError(f"{type_id} has no facet {facet_id!r}: {facet_id} is a step of "
+                             f"{type_id}, so set its fields as sections.{facet_id}.{field}")
         raise ValueError(f"{type_id} has no facet {facet_id!r}")
     facets = doc.setdefault("facets", {})
     words_changed = False

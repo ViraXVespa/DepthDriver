@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":20833,"issue":"#2242","path":"tools/issue_sort.py","reason":"the sorter stops writing state labels: a gated birth takes awaiting-verdict, buildable and standing write nothing (the state-label consolidation)","to":22034}]
