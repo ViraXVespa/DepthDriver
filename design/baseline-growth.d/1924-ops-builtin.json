@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":58134,"issue":"#1924","path":"depthdriver/ops/builtin.py","reason":"snap and snap-seq name the style lock's palette homes in their refusals and help (issue #1924): the palette an op falls back to is the lock's resolved palette (the type's, the game's or the pack's), not only the game's [style] palette","to":58210}]
