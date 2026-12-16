@@ -33,6 +33,19 @@ hundreds of little files are a nuisance, or when the studio and agents write
 at the same time and you want each write to land whole or not at all. Pick
 **files** when you want to read, diff and hand-edit records in git.
 
+## Two writers at once
+
+The studio, an agent working through the MCP server, and the command line
+are separate programs, and they may save the same subject at the same
+time. The store's rule for that (on both backends) is: edits that touch
+different fields are merged, and only a true clash — both writers changed
+the same field to different values — is refused, with a message naming the
+field and asking the later writer to reload the subject and make its
+change again. No save ever silently overwrites another writer's change.
+Each record carries a revision number (shown as `rev` in its file or
+record) that rises by one on every save; that number is how the store
+tells whether the record moved since you read it.
+
 ## Which backend a game uses
 
 - `[storage] backend` set: that backend, always.

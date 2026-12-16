@@ -40,6 +40,19 @@ game whose marks still sit in a `status.json` beside a SQLite store has
 them moved in — verified, the old file kept as a backup — the first time
 the store opens (see `Store.migrate_marks`).
 
+**The concurrency contract (issue #1947; Vira's ruling of 2026-12-13) is
+stated in design/game-data.md §3.4 and enforced here and in `Store`.** In
+short: the Studio, the MCP server and the CLI are separate processes on one
+store, so every record carries a revision (`rev`, raised by one on every
+save; a record written before revisions counts as 0). A save states the
+revision its writer read, and the write lands only if the stored record
+still stands at that revision — compared inside the files backend's
+cross-process lock (the job registry's lock, shared with #1847's fix as
+the issue suggested) and inside the SQLite write transaction. A record
+that moved under its writer is merged by `Store` against the version the
+writer read; only a field both writers changed refuses the save. Nothing
+is ever silently overwritten, and temp files are unique per writer.
+
 What does NOT live in either backend, in both cases: approved asset files and
 lore source files (they sit under `subjects/<type>/<id>/` and
 `subjects/lore/<id>.md` on disk), and generated artifacts (the export files,
@@ -47,15 +60,44 @@ the Build list, the GPU lock). Those stay files whichever backend a game picks.
 """
 from __future__ import annotations
 
+import contextlib
 import json
+import os
 import sqlite3
 import threading
+import uuid
 from datetime import datetime, timezone
 from pathlib import Path
+
+from depthdriver.core.jobs import _acquire_lock, _release_lock
 
 INDEX_SCHEMA = "dd.subjects.index/1"
 SQLITE_SCHEMA = "dd.store.sqlite/1"
 DEFAULT_DB_NAME = "subjects.sqlite"
+
+
+class RevisionConflict(ValueError):
+    """A conditional write found its record at another revision.
+
+    Raised by a backend when a write that stated the revision it read
+    (the concurrency contract, above) finds the stored record moved.
+    `Store` reads it as the race signal — re-read, re-merge, retry —
+    and only a true same-field clash refuses the save itself."""
+
+    def __init__(self, subject_id: str, expected: int, found: int) -> None:
+        self.subject_id = subject_id
+        self.expected = expected
+        self.found = found
+        super().__init__(f"subject {subject_id} is at revision {found}, not {expected}")
+
+
+def _rev_of(doc: dict | None) -> int:
+    """A stored record's revision: the `rev` its last save stamped, or 0
+    for a record written before revisions existed (issue #1947)."""
+    if not doc:
+        return 0
+    rev = doc.get("rev")
+    return rev if isinstance(rev, int) and not isinstance(rev, bool) else 0
 
 
 def _read(path: Path) -> dict:
@@ -64,7 +106,13 @@ def _read(path: Path) -> dict:
 
 def _write(path: Path, doc: dict, *, ensure_ascii: bool = True) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(path.suffix + ".tmp")
+    # The temp name is unique to this writer (process + random suffix):
+    # two processes writing the same file at once — the CLI beside the
+    # MCP server, two studio requests — must never write into one shared
+    # temp and replace the target with a blend (issue #1947). The
+    # replace is atomic, so a reader sees a whole old or a whole new
+    # document, never a torn one.
+    tmp = path.with_name(f"{path.name}.{os.getpid()}.{uuid.uuid4().hex[:12]}.tmp")
     tmp.write_text(json.dumps(doc, indent=2, ensure_ascii=ensure_ascii) + "\n", encoding="utf-8")
     tmp.replace(path)
 
@@ -233,6 +281,67 @@ class FilesBackend:
     def _path(self, type_name: str, subject_id: str) -> Path:
         return self.subjects / type_name / f"{subject_id}.json"
 
+    @contextlib.contextmanager
+    def _locked(self):
+        """The cross-process write lock: one writer at a time, machine-wide.
+
+        The lock file (`subjects.lock`) sits beside the subjects folder,
+        next to `status.json` and the SQLite database, and the lock itself
+        is the job registry's (#1847, depthdriver.core.jobs) — the one
+        machine-level coordinator issue #1947 names for both. It covers
+        the record-plus-index write as one section, so two processes can
+        never interleave a record write with another's index rewrite and
+        drop each other's rows. A writer that cannot get the lock inside
+        the registry's 30 seconds is refused in plain words rather than
+        left hanging."""
+        path = self.subjects.parent / (self.subjects.name + ".lock")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        fh = open(path, "a+b")
+        try:
+            try:
+                _acquire_lock(fh)
+            except TimeoutError:
+                raise ValueError("the subject store is locked by another writer and did not "
+                                 "free up in 30 seconds; try the save again") from None
+            try:
+                yield
+            finally:
+                _release_lock(fh)
+        finally:
+            fh.close()
+
+    def _stored(self, type_name: str, subject_id: str) -> dict | None:
+        """The record as stored, read from its file directly.
+
+        The read never goes through the index: a write's revision check
+        must not trip the index derivation's own refusals, because the
+        write's standing order is the record file first and the index
+        derivation's judgement after (issue #1264). A record whose file
+        sits under another type's folder (a drift the store's checks
+        name elsewhere) is still found, by its id."""
+        path = self._path(type_name, subject_id)
+        if path.is_file():
+            return _read(path)
+        if self.subjects.is_dir():
+            for other in sorted(self.subjects.glob(f"*/{subject_id}.json")):
+                return _read(other)
+        return None
+
+    def _check_rev(self, doc: dict, expect_rev: int) -> None:
+        """Refuse a conditional write whose record moved (issue #1947).
+
+        The caller holds the write lock, so the revision read here is the
+        revision the write lands on: no other writer can slip between
+        the comparison and the write it guards."""
+        found = _rev_of(self._stored(doc["type"], doc["id"]))
+        if found != expect_rev:
+            raise RevisionConflict(doc["id"], expect_rev, found)
+
+    def read_for_save(self, doc: dict) -> dict | None:
+        """The stored version a save reconciles against (issue #1947):
+        the record file itself, never the index — see `_stored`."""
+        return self._stored(doc["type"], doc["id"])
+
     def _rows_from_records(self) -> list[dict]:
         """Rows read from the record files when the index is not there.
 
@@ -305,16 +414,26 @@ class FilesBackend:
                 out[row["id"]] = _read(path)
         return out
 
-    def write(self, doc: dict) -> None:
-        _write(self._path(doc["type"], doc["id"]), doc)
-        index = self.load_index()
-        rows = [r for r in index["subjects"] if r["id"] != doc["id"]]
-        rows.append(_row(doc))
-        rows.sort(key=lambda r: r["id"])
-        index["subjects"] = rows
-        _write(self._index_path(), index)
+    def write(self, doc: dict, *, expect_rev: int | None = None) -> None:
+        """Write one record and its index row, under the write lock.
 
-    def write_many(self, docs: list[dict]) -> None:
+        With `expect_rev` the write is the concurrency contract's
+        conditional form (issue #1947): it lands only if the stored
+        record still stands at that revision, compared inside the lock.
+        Without it the write is unconditional, as direct callers (a
+        migration's copy) have always had it."""
+        with self._locked():
+            if expect_rev is not None:
+                self._check_rev(doc, expect_rev)
+            _write(self._path(doc["type"], doc["id"]), doc)
+            index = self.load_index()
+            rows = [r for r in index["subjects"] if r["id"] != doc["id"]]
+            rows.append(_row(doc))
+            rows.sort(key=lambda r: r["id"])
+            index["subjects"] = rows
+            _write(self._index_path(), index)
+
+    def write_many(self, docs: list[dict], *, expect_revs: list[int] | None = None) -> None:
         """Write many records with the subjects index written once.
 
         `write` re-reads and rewrites `index.json` for every record, so
@@ -322,18 +441,25 @@ class FilesBackend:
         whole index per record — quadratic bytes in the batch's size.
         Here the record files are written first and the index rows are
         merged in one read-modify-write: the same rows `write` would
-        have left, from one index write.
+        have left, from one index write. The whole batch is one lock
+        section, and with `expect_revs` every record's revision is
+        compared before any file is written, so a refused batch leaves
+        no record written (issue #1947).
         """
         if not docs:
             return
-        for doc in docs:
-            _write(self._path(doc["type"], doc["id"]), doc)
-        index = self.load_index()
-        rows = {r["id"]: r for r in index["subjects"]}
-        for doc in docs:
-            rows[doc["id"]] = _row(doc)
-        index["subjects"] = [rows[k] for k in sorted(rows)]
-        _write(self._index_path(), index)
+        with self._locked():
+            if expect_revs is not None:
+                for doc, expect in zip(docs, expect_revs):
+                    self._check_rev(doc, expect)
+            for doc in docs:
+                _write(self._path(doc["type"], doc["id"]), doc)
+            index = self.load_index()
+            rows = {r["id"]: r for r in index["subjects"]}
+            for doc in docs:
+                rows[doc["id"]] = _row(doc)
+            index["subjects"] = [rows[k] for k in sorted(rows)]
+            _write(self._index_path(), index)
 
     def changes(self) -> list[dict]:
         raise ValueError("the files store keeps no change record: its history is the git "
@@ -396,6 +522,12 @@ class SqliteBackend:
         if self._con is None:
             self.db_path.parent.mkdir(parents=True, exist_ok=True)
             con = sqlite3.connect(self.db_path, check_same_thread=False)
+            # A second process's write transaction makes this one wait
+            # (up to 5 s) instead of failing with "database is locked":
+            # the wait is what lets the writer reach the revision check
+            # inside its own transaction and be refused or merged on the
+            # contract's terms, not on a lock error (issue #1947).
+            con.execute("PRAGMA busy_timeout = 5000")
             con.execute("CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
             con.execute("CREATE TABLE IF NOT EXISTS subjects ("
                         "id TEXT PRIMARY KEY, type TEXT NOT NULL, name TEXT NOT NULL,"
@@ -431,6 +563,12 @@ class SqliteBackend:
                 "SELECT doc FROM subjects WHERE id = ?", (subject_id,)).fetchone()
         return json.loads(row[0]) if row else None
 
+    def read_for_save(self, doc: dict) -> dict | None:
+        """The stored version a save reconciles against (issue #1947):
+        the record row itself — the same read as `read`, named for the
+        seam so the two backends answer it the same way."""
+        return self.read(doc["id"])
+
     def read_all(self) -> dict[str, dict]:
         """Every record in the store, by id, in one SELECT: the whole
         table's documents in a single query, where `read` pays one point
@@ -442,25 +580,41 @@ class SqliteBackend:
                 "SELECT id, doc FROM subjects ORDER BY id").fetchall()
         return {r[0]: json.loads(r[1]) for r in found}
 
-    def write(self, doc: dict) -> None:
+    def write(self, doc: dict, *, expect_rev: int | None = None) -> None:
         with self._lock, self._connect() as con:
-            self._write_doc(con, doc)
+            # BEGIN IMMEDIATE takes the database's write lock up front,
+            # so the revision comparison and the update it guards are
+            # one section: no other process's write can land between
+            # them (issue #1947).
+            con.execute("BEGIN IMMEDIATE")
+            self._write_doc(con, doc, expect_rev)
 
-    def write_many(self, docs: list[dict]) -> None:
+    def write_many(self, docs: list[dict], *, expect_revs: list[int] | None = None) -> None:
         """Write many records in one transaction: the batch form of
         `write`, for a save that stamps many records at once (an export
         run). Each record still gets its own change-record entry, in the
-        same transaction, so a record and its history never disagree."""
+        same transaction, so a record and its history never disagree.
+        With `expect_revs` every record's revision is compared inside
+        the transaction, and one mismatch rolls the whole batch back —
+        a refused batch leaves no record written (issue #1947)."""
         if not docs:
             return
         with self._lock, self._connect() as con:
-            for doc in docs:
-                self._write_doc(con, doc)
+            con.execute("BEGIN IMMEDIATE")
+            for i, doc in enumerate(docs):
+                self._write_doc(con, doc, None if expect_revs is None else expect_revs[i])
 
     @staticmethod
-    def _write_doc(con: sqlite3.Connection, doc: dict) -> None:
+    def _write_doc(con: sqlite3.Connection, doc: dict, expect_rev: int | None = None) -> None:
         row = con.execute("SELECT doc FROM subjects WHERE id = ?", (doc["id"],)).fetchone()
         old = json.loads(row[0]) if row else None
+        if expect_rev is not None:
+            # The contract's revision check, inside the update's own
+            # transaction (issue #1947): the save lands only on the
+            # revision its writer read.
+            found = _rev_of(old)
+            if found != expect_rev:
+                raise RevisionConflict(doc["id"], expect_rev, found)
         con.execute("INSERT INTO subjects (id, type, name, updated, doc) VALUES (?, ?, ?, ?, ?) "
                     "ON CONFLICT(id) DO UPDATE SET type = excluded.type, name = excluded.name,"
                     " updated = excluded.updated, doc = excluded.doc",

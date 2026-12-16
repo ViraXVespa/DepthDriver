@@ -23,7 +23,8 @@ from pathlib import Path
 
 from depthdriver.config.load import Game
 from depthdriver.config.schema import validate as validate_schema
-from depthdriver.core.backends import INDEX_SCHEMA, _marks_rows, _read, _write, make_backend
+from depthdriver.core.backends import (INDEX_SCHEMA, RevisionConflict, _marks_rows, _read,
+                                       _rev_of, _write, make_backend)
 
 SCHEMA = "dd.subject/1"
 EXPORT_SCHEMA = "dd.export/1"
@@ -100,6 +101,105 @@ def _dig(doc: dict, dotted: str) -> object:
     return node
 
 
+# The fields a save manages itself, never a merge question (issue #1947):
+# the revision is the save's own bookkeeping, `updated` is stamped at
+# write time, and `updated_by` signs the merged record with the later
+# writer's name when they signed their edit (the _sign rule) — the other
+# writer's signature stands when the later writer signed nothing new.
+_SYSTEM_FIELDS = ("rev", "updated", "updated_by")
+
+
+def _merge_lists(base: list, mine: list, theirs: list) -> list:
+    """Merge two edits of one list as sets of entries (issue #1947).
+
+    An entry one side removed and the other left alone is removed; an
+    entry either side added is kept; the standing entries keep the
+    base's order, then the first writer's additions, then the second's.
+    An entry one side *changed* is a removal plus an addition under this
+    rule, so both versions stand rather than one silently winning."""
+    def canon(value: object) -> str:
+        return json.dumps(value, sort_keys=True, default=str)
+
+    base_keys = {canon(v) for v in base}
+    mine_keys = {canon(v) for v in mine}
+    theirs_keys = {canon(v) for v in theirs}
+    out: list = []
+    seen: set[str] = set()
+    for value in base:
+        key = canon(value)
+        if key in mine_keys and key in theirs_keys and key not in seen:
+            out.append(_json_copy(value))
+            seen.add(key)
+    for side in (mine, theirs):
+        for value in side:
+            key = canon(value)
+            if key not in base_keys and key not in seen:
+                out.append(_json_copy(value))
+                seen.add(key)
+    return out
+
+
+def _merge3(base, mine, theirs, path: str = "") -> tuple[object, list[str]]:
+    """Three-way merge of two edits made from one read (issue #1947).
+
+    Returns (merged, conflicts): the merged value, and the dotted field
+    paths both sides changed to different values. Objects merge field
+    by field; lists merge as sets of entries (`_merge_lists`); anything
+    else is one field — the side that changed it wins, and both sides
+    changing it to different values is a conflict. A field one side
+    deleted and the other changed is a conflict too: deleting is a
+    change, and neither may silently win."""
+    if mine == theirs:
+        return _json_copy(mine), []
+    if mine == base:
+        return _json_copy(theirs), []
+    if theirs == base:
+        return _json_copy(mine), []
+    if isinstance(base, dict) and isinstance(mine, dict) and isinstance(theirs, dict):
+        out: dict = {}
+        conflicts: list[str] = []
+        for key in sorted(set(base) | set(mine) | set(theirs)):
+            sub = f"{path}.{key}" if path else key
+            in_b, in_m, in_t = key in base, key in mine, key in theirs
+            if in_b and in_m and in_t:
+                value, clash = _merge3(base[key], mine[key], theirs[key], sub)
+                if clash:
+                    conflicts.extend(clash)
+                else:
+                    out[key] = value
+            elif in_m and in_t:
+                # Added by both writers: the same value is one addition;
+                # two objects merge against an empty base; anything else
+                # is both sides changing one new field differently.
+                if mine[key] == theirs[key]:
+                    out[key] = _json_copy(mine[key])
+                elif isinstance(mine[key], dict) and isinstance(theirs[key], dict):
+                    value, clash = _merge3({}, mine[key], theirs[key], sub)
+                    if clash:
+                        conflicts.extend(clash)
+                    else:
+                        out[key] = value
+                else:
+                    conflicts.append(sub)
+            elif in_b and in_m:
+                # The other writer deleted it: my unchanged copy follows
+                # the deletion; my edit against their deletion clashes.
+                if mine[key] != base[key]:
+                    conflicts.append(sub)
+            elif in_b and in_t:
+                if theirs[key] != base[key]:
+                    conflicts.append(sub)
+            elif in_m:
+                out[key] = _json_copy(mine[key])
+            elif in_t:
+                out[key] = _json_copy(theirs[key])
+            # In the base only: both writers deleted it.
+        return out, conflicts
+    if isinstance(base, list) and isinstance(mine, list) and isinstance(theirs, list):
+        return _merge_lists(base, mine, theirs), []
+    return _json_copy(mine), [path or "<record>"]
+
+
 def empty_refs() -> dict:
     """A record's reference pool before anything is in it: no pool entries,
     no selection rules, no subject-added slots, no sample source, no fills.
@@ -171,6 +271,10 @@ class Store:
         self._snap_raw: dict | None = None
         self._snap_loaded: dict = {}
         self._snap_failed = False
+        # The versions save-path reads handed out, by subject id, as
+        # (revision, copy) — the concurrency contract's merge base
+        # (issue #1947; see _note_base and _reconcile).
+        self._bases: dict[str, tuple[int, dict]] = {}
 
     def close(self) -> None:
         """Let the backend's resources go (the SQLite connection, today).
@@ -179,6 +283,20 @@ class Store:
         close = getattr(self.backend, "close", None)
         if close is not None:
             close()
+
+    def _note_base(self, doc: dict) -> None:
+        """Remember the version a save-path read handed out (issue #1947).
+
+        The concurrency contract's merge is computed against the version
+        the writer read, so a read that feeds a save — `load`, `load_raw`,
+        the link-flag sweep's reads, and every landed save itself — notes
+        its version here, keyed by the revision it carries. A listing or
+        a report never does: only a writer's own read can be a merge base.
+        A record too broken to name itself (a `load_raw` of a record with
+        no id) notes nothing — it can never be a merge base anyway."""
+        subject_id = doc.get("id")
+        if isinstance(subject_id, str):
+            self._bases[subject_id] = (_rev_of(doc), _json_copy(doc))
 
     # ---- index -------------------------------------------------------------------
     def load_index(self) -> dict:
@@ -577,7 +695,9 @@ class Store:
                 pictures.convert_legacy(loaded)
                 self.validate(loaded)
                 self._snap_loaded[subject_id] = loaded
-            return _json_copy(loaded)
+            out = _json_copy(loaded)
+            self._note_base(out)
+            return out
         doc = self.backend.read(subject_id)
         if doc is None:
             raise ValueError(f"no subject {subject_id}")
@@ -587,6 +707,7 @@ class Store:
 
         pictures.convert_legacy(doc)
         self.validate(doc)
+        self._note_base(doc)
         return doc
 
     def load_raw(self, subject_id: str) -> dict:
@@ -597,10 +718,13 @@ class Store:
             raw = snap.get(subject_id)
             if raw is None:
                 raise ValueError(f"no subject {subject_id}")
-            return _json_copy(raw)
+            out = _json_copy(raw)
+            self._note_base(out)
+            return out
         doc = self.backend.read(subject_id)
         if doc is None:
             raise ValueError(f"no subject {subject_id}")
+        self._note_base(doc)
         return doc
 
     def _soft(self, doc: dict, reason: str, source: str, by: str | None = None) -> bool:
@@ -666,6 +790,10 @@ class Store:
             other = self.backend.read(other_id)
             if other is None:
                 continue
+            # The save below writes this record back: note the version
+            # read, so a writer landing in between merges instead of
+            # refusing the flag raise (issue #1947).
+            self._note_base(other)
             if self._soft(other, f"linked {doc['id']} changed", doc["id"], by=name):
                 flagged.append(other_id)
             self.save(other, propagate=False)
@@ -677,6 +805,98 @@ class Store:
         design flags from there: a description or lore change on a type that
         opted in (`flag_linked` in the type file, game-data.md §3.6)."""
         return self._flag_linked(self.load(subject_id), by=by)
+
+    def _reconcile(self, doc: dict) -> tuple[dict, int]:
+        """Bring one save in line with the record as it stands (issue #1947).
+
+        Returns (the document to write, the revision it must land on).
+        The writer's document descends from the revision it carries: if
+        the stored record still stands there, the document writes as it
+        is. If the record moved, the two edits merge three-way against
+        the version the writer read (noted at load): a field only one
+        side changed takes that side's value, and a field both sides
+        changed to different values refuses the save in plain words. A
+        writer whose read this store never noted, whose revision no
+        longer matches, is refused the same way — without the version it
+        read, no honest merge exists, and a silent overwrite is the one
+        outcome the contract forbids."""
+        subject_id = doc["id"]
+        # The stored version comes through the backend's save face
+        # (read_for_save): on the files backend that is the record file
+        # itself, never the index, so a save's reconcile cannot trip the
+        # index derivation's refusals — the write's own index step is
+        # where those are judged (issue #1264's ordering). A backend
+        # handed in directly that predates the face is served by its
+        # plain read, the read_all precedent.
+        read_for_save = getattr(self.backend, "read_for_save", None)
+        stored = read_for_save(doc) if read_for_save is not None else self.backend.read(subject_id)
+        doc_rev = _rev_of(doc)
+        if stored is None:
+            if "rev" in doc:
+                raise ValueError(f"subject {subject_id} changed since you read it: it is not "
+                                 "in the store now. Reload the subject and make your change "
+                                 "again, so neither writer's change is lost")
+            return doc, 0
+        stored_rev = _rev_of(stored)
+        if stored_rev == doc_rev:
+            return doc, stored_rev
+        noted = self._bases.get(subject_id)
+        if noted is None or noted[0] != doc_rev:
+            if "rev" not in doc:
+                raise ValueError(f"subject {subject_id} already exists")
+            raise ValueError(f"subject {subject_id} changed since you read it (it is at "
+                             f"revision {stored_rev} now). Reload the subject and make your "
+                             "change again, so neither writer's change is lost")
+        base = noted[1]
+        mine = {k: v for k, v in doc.items() if k not in _SYSTEM_FIELDS}
+        theirs = {k: v for k, v in stored.items() if k not in _SYSTEM_FIELDS}
+        base_fields = {k: v for k, v in base.items() if k not in _SYSTEM_FIELDS}
+        merged, conflicts = _merge3(base_fields, mine, theirs)
+        if conflicts:
+            names = ", ".join(conflicts[:3])
+            if len(conflicts) > 3:
+                names += f" and {len(conflicts) - 3} more"
+            raise ValueError(f"subject {subject_id} changed since you read it: both writers "
+                             f"changed {names}. Reload the subject and make your change "
+                             "again, so neither writer's change is lost")
+        if doc.get("updated_by") != base.get("updated_by"):
+            if doc.get("updated_by") is not None:
+                merged["updated_by"] = doc["updated_by"]
+        elif stored.get("updated_by") is not None:
+            merged["updated_by"] = stored["updated_by"]
+        return merged, stored_rev
+
+    def _save_one(self, doc: dict) -> dict:
+        """Reconcile and write one prepared record, retrying the race.
+
+        The backend write is conditional on the revision the reconcile
+        read; another writer landing between the read and the write
+        raises RevisionConflict, and the reconcile simply runs again
+        against the new stored version — the merge decides, never the
+        race. Losing the race three times running refuses the save the
+        way a clash does. The write goes out as a copy, so a lost race
+        leaves the caller's document exactly as it was handed in; a
+        landed write is copied back into it (a merged record differs
+        from the one handed in), and the landed version becomes the
+        writer's new merge base."""
+        for _ in range(3):
+            final, expect = self._reconcile(doc)
+            if final is not doc:
+                self.validate(final)
+            to_write = _json_copy(final)
+            to_write["rev"] = expect + 1
+            to_write["updated"] = now()
+            try:
+                self.backend.write(to_write, expect_rev=expect)
+            except RevisionConflict:
+                continue
+            doc.clear()
+            doc.update(to_write)
+            self._note_base(doc)
+            return doc
+        raise ValueError(f"subject {doc['id']} kept changing while it was being saved. "
+                         "Reload the subject and make your change again, so neither "
+                         "writer's change is lost")
 
     def save(self, doc: dict, *, propagate: bool = True) -> dict:
         if isinstance(doc, ProjectedRecord):
@@ -691,8 +911,7 @@ class Store:
         pictures.convert_legacy(doc)
         self.validate(doc)
         doc["name"] = doc["name"].strip()
-        doc["updated"] = now()
-        self.backend.write(doc)
+        self._save_one(doc)
         if propagate:
             self._flag_linked(doc)
         return doc
@@ -706,7 +925,13 @@ class Store:
         once on the files backend, one transaction on SQLite), where
         `save` in a loop pays the index per record. Every record is
         prepared before any is written, so a record that refuses leaves
-        the batch unwritten."""
+        the batch unwritten. The concurrency contract (issue #1947)
+        holds per record exactly as in `save`: every record is
+        reconciled (merged against its read version, or refused)
+        before the batch writes, and the batch write itself is
+        conditional on the reconciled revisions — a race inside the
+        write re-runs the reconcile, and a refusal anywhere leaves
+        every record unwritten."""
         from depthdriver.core import pictures
 
         for doc in docs:
@@ -717,8 +942,32 @@ class Store:
             pictures.convert_legacy(doc)
             self.validate(doc)
             doc["name"] = doc["name"].strip()
-            doc["updated"] = now()
-        self.backend.write_many(docs)
+        written: list[dict] = []
+        for _ in range(3):
+            written = []
+            expects: list[int] = []
+            for doc in docs:
+                final, expect = self._reconcile(doc)
+                if final is not doc:
+                    self.validate(final)
+                to_write = _json_copy(final)
+                to_write["rev"] = expect + 1
+                to_write["updated"] = now()
+                written.append(to_write)
+                expects.append(expect)
+            try:
+                self.backend.write_many(written, expect_revs=expects)
+                break
+            except RevisionConflict:
+                continue
+        else:
+            raise ValueError("the store kept changing while these subjects were being saved. "
+                             "Reload them and make the change again, so no writer's change "
+                             "is lost")
+        for doc, final in zip(docs, written):
+            doc.clear()
+            doc.update(final)
+            self._note_base(doc)
         if propagate:
             for doc in docs:
                 self._flag_linked(doc)
@@ -739,6 +988,9 @@ class Store:
             if base["type"] != type_name:
                 raise ValueError(f"template {template} is a {base['type']}, not a {type_name}")
             doc = json.loads(json.dumps(base))
+            # The copy is a new record: the template's revision is the
+            # template's own history, not the copy's (issue #1947).
+            doc.pop("rev", None)
             doc.update({"id": subject_id, "name": name.strip(), "template_of": template, "exported_at": None,
                         "dirty": {"hard": [], "soft": []}, "review": {}, "pictures": {}})
         else:
