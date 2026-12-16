@@ -16,7 +16,7 @@ copied instead of guessed.
 CLI form asks a live local model and refuses in plain words without
 one, so the behaviour the doc promises (suggestions from the model,
 nothing saved) is exercised through the data layer with the repo's
-fake model — the shape tests/unit/test_suggest.py established.
+fake model, the shape the suggest tests established.
 """
 import io
 import json
