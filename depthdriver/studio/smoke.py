@@ -50,6 +50,16 @@ _UNSET = object()  # the loaded stamp's "not captured yet" marker
 # build would pay the derivation's cost on every beat until then.
 _FRESH_RETRY_SECONDS = 60.0
 
+# What the payload's watcher.code reads when the live watch's lock
+# carries no code stamp (issue #2218): the absence, named in the
+# payload itself — never a fallback, last-known, or neighbouring
+# stamp standing in for the watch's code. One missing field once
+# met two surfaces willing to invent answers for it (a stale scrub
+# tip served as a live watch's code; a null that read as a
+# malformed payload), and a heartbeat escalated the invention as
+# the watch judging under old rules.
+WATCHER_CODE_UNRECORDED = "code unrecorded"
+
 
 def loaded_stamp() -> str | None:
     """The checkout stamp of the code this process loaded, through
@@ -573,7 +583,16 @@ class SmokeMixin:
         A live watch from before activity recording holds a lock with
         no activity; the page words that absence as it stands rather
         than guessing. Practice mode has no watch to report: the banner
-        owns that fact, and the page hides the line."""
+        owns that fact, and the page hides the line.
+
+        The "code" is the lock's recorded stamp of the code the watch
+        is running (issue #833), carried exactly as recorded. A lock
+        that carries no stamp — the watch's code record was denied
+        at its startup (issue #2218), or the watch predates code
+        recording — reads as the named absence, WATCHER_CODE_UNRECORDED:
+        the payload never serves a fallback or last-known stamp as
+        the watch's code, so a reader can trust the field — a stamp
+        is the watch's own, and anything else says so."""
         if self.simulated:
             return None
         from depthdriver.smoke import watch as smoke_watch
@@ -581,8 +600,10 @@ class SmokeMixin:
         doc = smoke_watch.status()
         if doc is None:
             return None
+        code = doc.get("code")
         return {"started": doc.get("started"), "activity": doc.get("activity"),
-                "code": doc.get("code")}
+                "code": code if isinstance(code, str) and code
+                else WATCHER_CODE_UNRECORDED}
 
     def _blocked_set_asides(self) -> list:
         """The live watch's blocked set-asides (issue #1979), read
