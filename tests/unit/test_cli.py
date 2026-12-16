@@ -63,6 +63,30 @@ class Cli(unittest.TestCase):
             self.assertEqual(run("check", "--game", str(game))[0], 0)
             self.assertEqual(run("init", str(game))[0], 1)  # never overwrites
 
+    def test_init_writes_the_projects_fixed_id(self):
+        # Issue #1959: setup writes the project's fixed identity once,
+        # beside the display name. Records are stamped with the id, so a
+        # rename never moves them; two projects that share a display
+        # name still get different ids.
+        with tempfile.TemporaryDirectory() as tmp:
+            game = Path(tmp) / "g"
+            code, out = run("init", str(game), "--name", "My Game", "--no-host")
+            self.assertEqual(code, 0, out)
+            pid = load_game(game).project_id
+            self.assertTrue(pid.startswith("my-game-"), pid)
+            self.assertNotEqual(pid, "My Game")
+            self.assertEqual(run("check", "--game", str(game))[0], 0)
+            game2 = Path(tmp) / "g2"
+            code, out = run("init", str(game2), "--name", "My Game", "--no-host")
+            self.assertEqual(code, 0, out)
+            self.assertNotEqual(load_game(game2).project_id, pid)
+            cfg = game / "depthdriver.toml"
+            cfg.write_text(cfg.read_text(encoding="utf-8").replace(
+                'name = "My Game"', 'name = "Renamed"'), encoding="utf-8")
+            renamed = load_game(game)
+            self.assertEqual(renamed.name, "Renamed")
+            self.assertEqual(renamed.project_id, pid)
+
     def test_init_escapes_the_name_for_toml(self):
         # Issue #1869: a name with a quote, a backslash or a newline is
         # substituted already quoted, so the written config parses and

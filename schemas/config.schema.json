@@ -38,6 +38,10 @@
     "name": {
       "type": "string"
     },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_-]*$"
+    },
     "depthdriver": {
       "type": "string"
     },

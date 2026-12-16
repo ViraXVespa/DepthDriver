@@ -449,11 +449,14 @@ class Store:
             # can hold one character's records for several projects, and a
             # name alone does not say whose design a record is. A fresh
             # record is stamped with the store's own project — the game's
-            # name, the one identity the code already knows — and a record
-            # filed for another project says so through the data layer's
-            # `project` set path. A record written before the field existed
-            # carries none: unstated, never an error (see validate).
-            "project": self.game.name,
+            # fixed id (#1959), written once at setup, so renaming the
+            # project never moves the stamp (a game that carries no id
+            # yet stamps its display name, the identity it has always
+            # used) — and a record filed for another project says so
+            # through the data layer's `project` set path. A record
+            # written before the field existed carries none: unstated,
+            # never an error (see validate).
+            "project": self.game.project_id,
             "draw_scale": declared_scale if declared_scale == "exempt" else int(declared_scale or 1),
             "prompts": {"detail": "", "steps": {}},
             "links": [], "pair_records": [], "pictures": {}, "dirty": {"hard": [], "soft": []},
@@ -509,12 +512,13 @@ class Store:
             raise ValueError(f"unknown type {doc.get('type')!r}")
         if not isinstance(doc.get("name"), str) or not doc["name"].strip():
             raise ValueError("name is required")
-        # Project identity (#1244): words naming the project the record's
-        # design belongs to, or nothing. Absent is a record written before
-        # the field existed — unstated, and it loads as it always did.
+        # Project identity (#1244): the fixed id of the project the
+        # record's design belongs to (#1959), or nothing. Absent is a
+        # record written before the field existed — unstated, and it
+        # loads as it always did.
         project = doc.get("project")
         if project is not None and (not isinstance(project, str) or not project.strip()):
-            raise ValueError("project must be the name of the project the record belongs to, or nothing")
+            raise ValueError("project must be the id of the project the record belongs to, or nothing")
         if not isinstance(doc.get("id"), str) or not _ID.fullmatch(doc["id"]):
             raise ValueError(f"id must match {_ID.pattern}")
         if "chain" in doc:

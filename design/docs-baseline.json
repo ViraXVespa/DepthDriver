@@ -195,7 +195,7 @@
   },
   {
     "path": "design/game-data.md",
-    "bytes": 75928,
+    "bytes": 74364,
     "raises": [
       {
         "from": 73842,
@@ -205,21 +205,27 @@
       },
       {
         "from": 74193,
-        "to": 75928,
-        "reason": "STORAGE.md as merged: the two-writers-at-once section (issue #1947) standing with the migration registry's section (issue #1948)",
-        "issue": "#1947"
+        "to": 74364,
+        "reason": "the fixed project id documented in the config key table and the game-data design record (issue #1959)",
+        "issue": "#1959"
       }
     ]
   },
   {
     "path": "design/issue-organization.md",
-    "bytes": 16922,
+    "bytes": 20627,
     "raises": [
       {
         "from": 13622,
         "to": 16922,
         "reason": "issue #1901: the sorting revision grows design/issue-organization.md and the code-map patch grows design/code-map.md, both denominated in design/baseline-growth.d/",
         "issue": "#1901"
+      },
+      {
+        "from": 16922,
+        "to": 20627,
+        "reason": "the state-label consolidation: issue-organization.md restates the state axis in the consolidated vocabulary and records the consolidation revision",
+        "issue": "#2242"
       }
     ]
   },
@@ -303,13 +309,19 @@
   },
   {
     "path": "docs/CONFIG.md",
-    "bytes": 16969,
+    "bytes": 17237,
     "raises": [
       {
         "from": 16885,
         "to": 16969,
         "reason": "the [ops] allow wording in CONTRIBUTING.md, docs/TOOLS.md and docs/CONFIG.md now states the pkg:op shape keyed by distribution name, as issue #1926 rules it",
         "issue": "#1926"
+      },
+      {
+        "from": 16969,
+        "to": 17237,
+        "reason": "the config key table documents the fixed project id (issue #1959)",
+        "issue": "#1959"
       }
     ]
   },
@@ -399,19 +411,13 @@
   },
   {
     "path": "docs/STORAGE.md",
-    "bytes": 9855,
+    "bytes": 9131,
     "raises": [
       {
         "from": null,
         "to": 9131,
         "reason": "the migration registry (issue #1948): the registry section in docs/STORAGE.md, the dd migrate row in docs/INDEX.md, and migrations.py in design/code-map.md",
         "issue": "#1948"
-      },
-      {
-        "from": 9131,
-        "to": 9855,
-        "reason": "STORAGE.md as merged: the two-writers-at-once section (issue #1947) standing with the migration registry's section (issue #1948)",
-        "issue": "#1947"
       }
     ]
   },

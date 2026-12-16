@@ -86,7 +86,7 @@ def export_subject(store: Store, type_id: str, subject_id: str,
             dest.parent.mkdir(parents=True, exist_ok=True)
             dest.write_bytes(data)
     envelope = {"schema": BUNDLE_SCHEMA,
-                "provenance": {"source_project": doc.get("project") or store.game.name,
+                "provenance": {"source_project": doc.get("project") or store.game.project_id,
                                "source_game": store.game.name, "source_type": type_id,
                                "source_subject_id": subject_id, "exported_at": now()},
                 "subject": doc, "files": rows}

@@ -65,6 +65,19 @@ def finish_message(row: dict) -> str:
         "no_views": f"Approve a picture for the view(s): {lack}.",
     }.get(row.get("finish_blocker") or "", "Not ready yet.")
 
+def _stamp_actor(mark: dict, key: str, name: str | None) -> None:
+    """Record who acted on a step mark, under `key` (#1946): the
+    standing name when one stands, and no key at all when none does —
+    the marks' own convention (host.who: "None when it is unset, so
+    marks omit `by`"), so an unnamed act never inherits an earlier
+    actor's name, and a mark with no key reads as approver unknown,
+    never as a guessed name."""
+    if name:
+        mark[key] = name
+    else:
+        mark.pop(key, None)
+
+
 class StepsMixin:
     """The steps surface of the studio backend, held as a mixin so
     backend.py stays the one façade (Backend, ApiError, NotWired) while
@@ -112,7 +125,7 @@ class StepsMixin:
         return row
 
     def set_step(self, subject_id: str, step: str, body: dict) -> dict:
-        from depthdriver.studio.backend import ApiError
+        from depthdriver.studio.backend import ApiError, who
         doc = self._load(subject_id)
         action = body.get("action")
         row = self._step_row(doc, step)
@@ -124,7 +137,9 @@ class StepsMixin:
             if row["finish_blocker"]:
                 raise ApiError(409, finish_message(row), gate="finish", reason=row["finish_blocker"], missing=row["finish_missing"], step=step)
             mark["done_at"] = now()
+            _stamp_actor(mark, "done_by", who())
             mark.pop("reopened_at", None)
+            mark.pop("reopened_by", None)
         elif action == "autotune":
             mark["autotune"] = bool(body.get("on"))
         elif action == "reopen":
@@ -133,7 +148,9 @@ class StepsMixin:
             if not row["available"]:
                 raise ApiError(409, f"Finish {row['blocked_by_label']} first.", gate="steps", step=step, blocked_by=row["blocked_by"])
             mark.pop("done_at", None)
+            mark.pop("done_by", None)
             mark["reopened_at"] = now()
+            _stamp_actor(mark, "reopened_by", who())
         else:
             raise ApiError(400, "action is finish, reopen or autotune")
         self.store.save(doc, propagate=False)

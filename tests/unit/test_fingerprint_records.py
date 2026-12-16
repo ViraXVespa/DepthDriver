@@ -8,6 +8,14 @@ number already assigned is named by the check, a standing record
 edited or removed is named, an unnumbered record passes, and the
 assignment plan numbers moves in landing order — a move's
 companion views sharing its number, distinct moves consecutive.
+The numbering itself never appears in a pull request (issue
+#2238): the carry workflow runs the assignment on main after the
+merge, and verify — the landed read the carry runs before and
+after — is planted here too: a chain that folds whole passes, a
+record standing in flight form is named on the strict read and
+permitted on the in-flight one, a seq that disagrees with its
+name is named, a duplicate pin is named, and a record written
+against the wrong base is named by the fold.
 """
 import importlib.util
 import json
@@ -28,6 +36,32 @@ def record(seq, pin="PRE_9001_ACTION_FINGERPRINTS"):
          "supersedes": {"action:tile": "aaaa0000aaaa0000"},
          "values": {"action:tile": "bbbb0000bbbb0000"}},
         indent=2, sort_keys=True) + "\n"
+
+
+def move(seq, pin, supersedes, values):
+    return json.dumps(
+        {"seq": seq, "pin": pin, "issues": ["#9001"],
+         "note": "a synthetic move for the records tests",
+         "supersedes": supersedes, "values": values},
+        indent=2, sort_keys=True) + "\n"
+
+
+def chain():
+    """A two-move standing chain that folds whole: the first
+    move's superseded values are the baseline population, the
+    second move supersedes what the first one's values left."""
+    return {
+        "001-9001.json": move(
+            1, "PRE_9001_ACTION_FINGERPRINTS",
+            {"action:tile": "aaaa0000aaaa0000",
+             "action:wang": "cccc0000cccc0000"},
+            {"action:tile": "bbbb0000bbbb0000",
+             "action:wang": "dddd0000dddd0000"}),
+        "002-9002.json": move(
+            2, "PRE_9002_ACTION_FINGERPRINTS",
+            {"action:tile": "bbbb0000bbbb0000"},
+            {"action:tile": "eeee0000eeee0000"}),
+    }
 
 
 class CheckTests(unittest.TestCase):
@@ -145,6 +179,99 @@ class PlanTests(unittest.TestCase):
     def test_no_in_flight_records_plans_nothing(self):
         self.assertEqual(fr.plan_assignments({72}, []), [])
         self.assertEqual(fr.plan_assignments({72}, ["072-1933.json"]), [])
+
+    def test_the_1956_move_takes_076(self):
+        """The first proof of the carry route (issue #2238): the
+        #1956 records landed in flight form behind a standing
+        chain whose highest number is 75, and the assignment the
+        carry runs on main gives the move's three files 076."""
+        plan = fr.plan_assignments(
+            set(range(1, 76)),
+            ["next-1956-workflow.json", "next-1956.json",
+             "next-1956-territory.json"])
+        self.assertEqual(
+            plan,
+            [("next-1956.json", "076-1956.json", 76),
+             ("next-1956-territory.json", "076-1956-territory.json", 76),
+             ("next-1956-workflow.json", "076-1956-workflow.json", 76)])
+
+
+class VerifyTests(unittest.TestCase):
+    def test_a_chain_that_folds_whole_passes(self):
+        self.assertEqual(fr.verify_records(chain(), False), [])
+        self.assertEqual(fr.verify_records(chain(), True), [])
+
+    def test_an_in_flight_record_is_named_on_the_landed_read(self):
+        files = chain()
+        files["next-9003.json"] = move(
+            None, "PRE_9003_ACTION_FINGERPRINTS",
+            {"action:tile": "eeee0000eeee0000"},
+            {"action:tile": "ffff0000ffff0000"})
+        problems = fr.verify_records(files, False)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("next-9003.json", problems[0])
+        self.assertIn("in flight form", problems[0])
+        # Permitted on the before-read, where it folds after the
+        # standing chain, as the suite's load reads it.
+        self.assertEqual(fr.verify_records(files, True), [])
+
+    def test_a_seq_that_disagrees_with_its_name_is_named(self):
+        files = chain()
+        files["002-9002.json"] = move(
+            3, "PRE_9002_ACTION_FINGERPRINTS",
+            {"action:tile": "bbbb0000bbbb0000"},
+            {"action:tile": "eeee0000eeee0000"})
+        problems = fr.verify_records(files, True)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("002-9002.json", problems[0])
+        self.assertIn("the standing number its name carries", problems[0])
+
+    def test_a_duplicate_pin_is_named(self):
+        files = chain()
+        files["002-9002.json"] = move(
+            2, "PRE_9001_ACTION_FINGERPRINTS",
+            {"action:tile": "bbbb0000bbbb0000"},
+            {"action:tile": "eeee0000eeee0000"})
+        problems = fr.verify_records(files, True)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("already fed by 001-9001.json", problems[0])
+
+    def test_a_record_against_the_wrong_base_is_named(self):
+        files = chain()
+        files["002-9002.json"] = move(
+            2, "PRE_9002_ACTION_FINGERPRINTS",
+            {"action:tile": "aaaa0000aaaa0000"},
+            {"action:tile": "eeee0000eeee0000"})
+        problems = fr.verify_records(files, True)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("002-9002.json", problems[0])
+        self.assertIn("written against the wrong base", problems[0])
+
+    def test_a_move_that_changes_nothing_is_named(self):
+        files = chain()
+        files["002-9002.json"] = move(
+            2, "PRE_9002_ACTION_FINGERPRINTS",
+            {"action:tile": "bbbb0000bbbb0000"},
+            {"action:tile": "bbbb0000bbbb0000"})
+        problems = fr.verify_records(files, True)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("a move that changes nothing is not a move",
+                      problems[0])
+
+    def test_the_repos_own_records_verify_as_they_stand(self):
+        """The standing set, whatever stands in it: the before-read
+        passes whole, and the strict read names exactly the
+        records still in flight — the set the carry exists to
+        number. This holds before the first carry (the #1956
+        records) and after every later one (none standing)."""
+        records_dir = REPO / fr.RECORDS_DIR
+        files = {p.name: p.read_text(encoding="utf-8-sig")
+                 for p in sorted(records_dir.glob("*.json"))}
+        self.assertEqual(fr.verify_records(files, True), [])
+        in_flight = {n for n in files if fr.IN_FLIGHT.match(n)}
+        named = {p.split(":", 1)[0]
+                 for p in fr.verify_records(files, False)}
+        self.assertEqual(named, in_flight)
 
 
 if __name__ == "__main__":
