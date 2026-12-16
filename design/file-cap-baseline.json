@@ -1014,19 +1014,33 @@
   },
   {
     "path": "depthdriver/studio/stills.py",
-    "bytes": 19889,
+    "bytes": 24246,
     "raises": [
       {
         "from": 17201,
         "to": 19889,
         "reason": "the stills scan settles a file on the longest subject id its name carries and the listing and judging paths read the picture registry across subjects, so one subject's pictures are never another's candidate",
         "issue": "#1953"
+      },
+      {
+        "from": 19889,
+        "to": 24246,
+        "reason": "the one-scan scope's entry points (issue #1961): list_subjects and show each open the shared picture scan, so the subject list stops rescanning the scratch folders per subject",
+        "issue": "#1961"
       }
     ]
   },
   {
     "path": "depthdriver/studio/subjects.py",
-    "bytes": 12011
+    "bytes": 12677,
+    "raises": [
+      {
+        "from": 12011,
+        "to": 12677,
+        "reason": "the one-scan scope's entry points (issue #1961): list_subjects and show each open the shared picture scan, so the subject list stops rescanning the scratch folders per subject",
+        "issue": "#1961"
+      }
+    ]
   },
   {
     "path": "depthdriver/studio/tiles.py",
