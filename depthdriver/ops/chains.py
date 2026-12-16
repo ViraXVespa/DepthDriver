@@ -204,7 +204,7 @@ def apply_recipe(game, type_id: str, step: str, items: list, ops: dict[str, Op] 
     """Run the step's recipe `ops` on the pictures its action just made. With no `ops` the pictures come back unchanged."""
     chain = recipe_chain(game, type_id, step)
     ops = ops if ops is not None else available_ops(game)
-    return run_chain(chain, items, Context.for_game(game), presets_for(game), ops)
+    return run_chain(chain, items, Context.for_game(game, type_id), presets_for(game), ops)
 
 
 @dataclass
@@ -277,7 +277,7 @@ def prepare_for_review(game, items: list, role: str | None = None, type_id: str 
     specs, original = resolve_prepare(game, role, type_id, step)
     ops = ops if ops is not None else available_ops(game)
     pics = [_as_image(i) for i in items]
-    views = prepare_views(pics, specs, Context.for_game(game), presets_for(game), ops)
+    views = prepare_views(pics, specs, Context.for_game(game, type_id), presets_for(game), ops)
     kept = pics if original else []
     return {"original": kept, "views": views, "send": review_send(kept, views)}
 

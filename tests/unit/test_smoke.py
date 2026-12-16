@@ -5002,7 +5002,10 @@ class TerritoryCaseTests(unittest.TestCase):
     PRE_1956_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1956_TERRITORY_ACTION_FINGERPRINTS"]
     PRE_1962_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1962_ACTION_FINGERPRINTS"]
     PRE_1957_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1957_ACTION_FINGERPRINTS"]
+    PRE_1947_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1947_ACTION_FINGERPRINTS"]
     PRE_1959_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1959_ACTION_FINGERPRINTS"]
+    PRE_1959_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1959_TERRITORY_ACTION_FINGERPRINTS"]
+    PRE_1959_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_1959_WORKFLOW_FINGERPRINTS"]
 
     # The fingerprint action:variant carried until the card judge
     # learned to read each region's colour as a number beside the
@@ -6563,6 +6566,25 @@ class TerritoryCaseTests(unittest.TestCase):
         for case_id in old:
             self.assertEqual(cov["cases"][case_id], "stale", case_id)
 
+    def test_entries_recorded_before_the_1947_store_contract_read_stale(self):
+        """Entries for the twenty-four action cases from before the
+        subject store gained its cross-process concurrency contract
+        (issue #1947) read stale: the store is part of every action
+        case's fingerprint — the run path's source closure runs
+        through it — and that code moved: records carry a revision,
+        saves reconcile against the stored record, and the backends
+        compare the revision inside the write's lock or transaction.
+        The cases ask what they always asked; the code under every
+        action run changed, so their verdicts are re-proved under
+        the store as it now stands."""
+        old = self.PRE_1947_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
     def test_entries_recorded_before_the_1959_fixed_id_read_stale(self):
         """Entries for the twenty-four action cases from before a
         record's project became the project's fixed id (issue #1959)
@@ -6579,6 +6601,42 @@ class TerritoryCaseTests(unittest.TestCase):
         cov = coverage_mod.coverage(doc)
         for case_id in old:
             self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_workflow_entries_recorded_before_the_1959_fixed_id_read_stale(self):
+        """The workflow entries from before the fixed id read
+        stale, the same read as the tracked set. Their old values
+        stand outside the tracked baseline, kept only by move
+        077's late workflow record (issue #2293): the move
+        recorded only the tracked view, so the pre-1959 workflow
+        values stood unrecorded until that record was authored
+        from the derivation at the tree the change forked from."""
+        old = self.PRE_1959_WORKFLOW_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
+
+    def test_territory_entries_recorded_before_the_1959_fixed_id_read_stale(self):
+        """The untracked territory entries from before the fixed
+        id read stale, the same read as the baseline set. Their
+        old values stand outside the tracked baseline, kept only
+        by move 077's late territory record (issue #2293): the
+        move recorded only the tracked view, so the pre-1959
+        territory values stood unrecorded until that record was
+        authored from the derivation at the tree the change forked
+        from. A skipped case reads skipped, ahead of any entry's
+        freshness."""
+        old = self.PRE_1959_TERRITORY_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
 
     def test_entries_recorded_before_the_1077_one_body_line_read_stale(self):
         """action:body and action:smooth entries from before the mesh
@@ -12069,6 +12127,157 @@ class WatchTests(TempDirCase):
         self.assertIn("the review code changed under the watcher", returned[0])
         self.assertIn(tile.id, watcher.session_failed)
 
+    def test_the_review_deadline_poll_turns_at_the_bound(self):
+        """Issue #2018: the poll a review's waits make is the guard's,
+        plus the review's deadline — quiet before the bound, true at
+        it, so a wait whose collection never lands is cancelled by
+        its own poll instead of burning every one of its own
+        timeouts in turn while the activity record goes on saying
+        `reviewing`."""
+        watcher = self._make_watcher(review_timeout_seconds=60)
+        cancelled = watcher._review_cancelled(self.clock())
+        self.assertFalse(cancelled())
+        self.clock.sleep(59)
+        self.assertFalse(cancelled())
+        self.clock.sleep(1)
+        self.assertTrue(cancelled())
+
+    def test_a_hung_review_times_out_at_the_bound_and_is_set_aside(self):
+        """Issue #2018: a review whose wait never completes is
+        bounded the way a run is. The ask below stands in for the
+        production ask's wait at the moment the deadline's poll
+        cancels it: the whole bound has passed on the clock and the
+        wait raises its cancelled error — the state the real path
+        reaches when a collection never lands. The interrupt is
+        read as a timeout, not a yield: named in the log, recorded
+        on the case's entry (its review state reads could-not-run,
+        so the case stays owed), and the case is set aside for the
+        session, out of the review queue."""
+        watcher = self._make_watcher(review_timeout_seconds=60)
+        case = next(c for c in cases_mod.derive_cases() if c.id == "workflow:qwen-int8")
+        self._record_reviewable(case)
+
+        def hung(_picture, _text):
+            self.clock.sleep(3600)  # the wait consumed far past the bound
+            raise ComfyCancelled("Cancelled")
+
+        watcher.review_ask = hung
+        self.assertFalse(watcher._run_one_review(case))
+        named = [line for line in self.lines if "timed out" in line]
+        self.assertEqual(len(named), 1, self.lines)
+        self.assertIn(case.id, named[0])
+        self.assertIn("did not finish in 60 s", named[0])
+        self.assertFalse(any("yielded during the review" in line for line in self.lines),
+                         self.lines)
+        # the record carries the timeout, and the case stays owed
+        doc = ledger_mod.load(self.ledger_file)
+        entry = doc["cases"][case.id]
+        self.assertNotIn("review", entry)
+        problems = (entry.get("review_error") or {}).get("problems") or []
+        self.assertEqual(len(problems), 1, entry)
+        self.assertIn("timed out", problems[0])
+        self.assertIn("did not finish in 60 s", problems[0])
+        self.assertEqual(coverage_mod.review_state(case, doc), "could-not-run")
+        self.assertTrue(review_mod.review_owed(case, doc))
+        # set aside for the session: out of this watch's queue — but
+        # a fresh watch owes it again, so the drain re-earns it
+        # through the standing path once the set-aside lifts
+        self.assertIn(case.id, watcher.session_review_failed)
+        self.assertNotIn(case.id, [c.id for c in watcher.review_owed_cases()])
+        fresh = self._make_watcher()
+        self.assertIn(case.id, [c.id for c in fresh.review_owed_cases()])
+
+    def test_a_slow_review_inside_the_bound_judges_normally(self):
+        """Issue #2018: the bound names a hang, not a slow review.
+        A review that takes most of its bound and answers judges
+        exactly as before: the verdict is recorded, nothing is set
+        aside, and no timeout stands on the entry."""
+        watcher = self._make_watcher(review_timeout_seconds=60)
+        case = next(c for c in cases_mod.derive_cases() if c.id == "workflow:qwen-int8")
+        self._record_reviewable(case)
+
+        def slow(_picture, _text):
+            self.clock.sleep(45)  # most of the bound, inside it
+            return "1. Yes\n2. Yes\n3. Yes"
+
+        watcher.review_ask = slow
+        self.assertTrue(watcher._run_one_review(case))
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertEqual(entry["review"]["outcome"], "pass")
+        self.assertNotIn("review_error", entry)
+        self.assertNotIn(case.id, watcher.session_review_failed)
+        self.assertFalse(any("timed out" in line for line in self.lines), self.lines)
+
+    def test_a_yield_past_the_bound_is_still_a_yield(self):
+        """Issue #2018: the deadline names only what neither a stop
+        nor a yield explains. A review interrupted by foreign work
+        after the bound has passed is a yield — the standing words,
+        the case merely owed, no timeout on its record and no
+        set-aside: the interrupt's cause is the other work, not
+        the wait."""
+        watcher = self._make_watcher(review_timeout_seconds=60)
+        case = next(c for c in cases_mod.derive_cases() if c.id == "workflow:qwen-int8")
+        self._record_reviewable(case)
+
+        def yielded(_picture, _text):
+            self.clock.sleep(3600)  # past the bound, and past the guard's history throttle
+            self.fake.history.add("foreign-1")  # other work came and went on the card
+            watcher.guard.cancelled()  # the wait's poll sees it in history and yields
+            raise ComfyCancelled("Cancelled")
+
+        watcher.review_ask = yielded
+        self.assertFalse(watcher._run_one_review(case))
+        self.assertTrue(any("yielded during the review" in line for line in self.lines),
+                        self.lines)
+        self.assertFalse(any("timed out" in line for line in self.lines), self.lines)
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertNotIn("review_error", entry)
+        self.assertNotIn(case.id, watcher.session_review_failed)
+        self.assertIn(case.id, [c.id for c in watcher.review_owed_cases()])
+
+    def test_the_watch_moves_on_to_the_next_review_after_a_timeout(self):
+        """Issue #2018, end to end: the hung review costs its bound
+        and nothing more — the watch names the timeout, sets the
+        case aside, and reviews the next owed case in the same
+        session, instead of presenting the hang as activity until
+        someone restarts it."""
+        watcher = self._make_watcher(review_timeout_seconds=60)
+        for case_id in ("workflow:qwen-int8", "workflow:klein-base-4b"):
+            case = next(c for c in cases_mod.derive_cases() if c.id == case_id)
+            self._record_reviewable(case)
+        owed = watcher.review_owed_cases()
+        self.assertEqual(len(owed), 2, [c.id for c in owed])
+        hung_case, next_case = owed
+        calls = []
+
+        def ask(_picture, _text):
+            calls.append(1)
+            if len(calls) == 1:
+                self.clock.sleep(3600)  # the first review's wait never completes
+                raise ComfyCancelled("Cancelled")
+            return "1. Yes\n2. Yes\n3. Yes"
+
+        watcher.review_ask = ask
+        watcher.owed_cases = lambda: []  # generation is caught up; reviews are the work
+
+        def progress(line):
+            self._progress(line)
+            if "VL PASS" in line:
+                watcher.stop()
+
+        watcher.progress = progress
+        watcher.run()
+        doc = ledger_mod.load(self.ledger_file)
+        hung_entry = doc["cases"][hung_case.id]
+        problems = (hung_entry.get("review_error") or {}).get("problems") or []
+        self.assertEqual(len(problems), 1, hung_entry)
+        self.assertIn("timed out", problems[0])
+        self.assertIn(hung_case.id, watcher.session_review_failed)
+        self.assertEqual(doc["cases"][next_case.id]["review"]["outcome"], "pass")
+        timeout_at = next(i for i, line in enumerate(self.lines) if "timed out" in line)
+        pass_at = next(i for i, line in enumerate(self.lines) if "VL PASS" in line)
+        self.assertLess(timeout_at, pass_at)
+
     def test_a_contract_move_returns_a_failed_to_judge_case_to_the_watch(self):
         """Issue #812, end to end: a case whose review failed to judge
         before the review contract existed is owed again under the
@@ -13400,7 +13609,9 @@ class LockTests(TempDirCase):
     def test_second_watch_refused_while_holder_lives(self):
         first = watch_mod.WatchLock(self.path)
         self.assertIsNone(first.acquire())
-        second = watch_mod.WatchLock(self.path)
+        # A zero wait: this test judges the refusal, not the wait a
+        # start gives a live holder first (issue #2251's tests below).
+        second = watch_mod.WatchLock(self.path, wait_seconds=0)
         refusal = second.acquire()
         self.assertIsNotNone(refusal)
         self.assertIn("already running", refusal)
@@ -13477,7 +13688,7 @@ class LockTests(TempDirCase):
             doc = watch_mod.status(ledger)
             self.assertIsNotNone(doc)
             self.assertEqual(doc["pid"], proc.pid)
-            refusal = watch_mod.WatchLock(self.path).acquire()
+            refusal = watch_mod.WatchLock(self.path, wait_seconds=0).acquire()
             self.assertIsNotNone(refusal)
             self.assertIn("already running", refusal)
         finally:
@@ -13500,7 +13711,7 @@ class LockTests(TempDirCase):
                 {"pid": proc.pid, "started": "earlier"}), encoding="utf-8")
             self.assertIsNotNone(
                 watch_mod.status(Path(self.td.name) / "smoke.json"))
-            refusal = watch_mod.WatchLock(self.path).acquire()
+            refusal = watch_mod.WatchLock(self.path, wait_seconds=0).acquire()
             self.assertIsNotNone(refusal)
             self.assertIn("already running", refusal)
         finally:
@@ -13699,6 +13910,210 @@ class LockTests(TempDirCase):
                           "label": "Qwen image, int8", "since": "earlier"}}),
             encoding="utf-8")
         self.assertIsNone(watch_mod.status(Path(self.td.name) / "smoke.json"))
+
+    # -- issue #2251: the lock speaks -----------------------------------
+    # The 2026-12-16 reload wedge: a dead watch's lock stood, its
+    # successors stood alive beside it and wrote nothing anywhere —
+    # no lock write, no log line, no studio record — for ten minutes.
+    # These tests hold the lock to its new contract: a takeover is
+    # logged with the gone watch named, a live holder is waited out
+    # with the wait logged, and an uncontended start is untouched.
+
+    def _dead_pid(self):
+        """A pid naming no live process: a child spawned and reaped."""
+        proc = subprocess.Popen([sys.executable, "-c", "pass"])
+        proc.wait()
+        return proc.pid
+
+    def _fake_time(self):
+        now = [0.0]
+
+        def clock():
+            return now[0]
+
+        def sleep(seconds):
+            now[0] += seconds
+
+        return now, clock, sleep
+
+    def test_a_dead_watchs_lock_is_taken_over_and_the_break_is_logged(self):
+        """Issue #2251, the incident's own fixture: the lock stands
+        naming a watch that is gone (pid 41172's shape — a pid and
+        its start token, the process dead). The successor acquires,
+        and the break is on the log with the gone watch named."""
+        dead = self._dead_pid()
+        self.path.write_text(json.dumps(
+            {"pid": dead, "proc_start": 987654321,
+             "started": "2026-12-16T05:06:30-06:00"}), encoding="utf-8")
+        lines = []
+        lock = watch_mod.WatchLock(self.path, log=lines.append)
+        self.assertIsNone(lock.acquire())
+        doc = json.loads(self.path.read_text(encoding="utf-8"))
+        self.assertEqual(doc["pid"], os.getpid())
+        self.assertTrue(
+            any("the lock's watch is gone" in line
+                and str(dead) in line
+                and "2026-12-16T05:06:30-06:00" in line
+                for line in lines), lines)
+        lock.release()
+
+    def test_a_recycled_pid_lock_is_taken_over_and_the_break_is_logged(self):
+        """Issue #2251 with #1875's fixture: the pid is alive but it is
+        not the watch — an unrelated process holds the number with a
+        different start. That is a dead owner: the successor takes
+        the lock over, logs the break, and the unrelated process is
+        never touched."""
+        proc = subprocess.Popen(
+            [sys.executable, "-c", "import time; time.sleep(60)"])
+        try:
+            token = watch_mod._process_start(proc.pid)
+            self.assertIsNotNone(token)
+            self.path.write_text(json.dumps(
+                {"pid": proc.pid, "proc_start": token + 1,
+                 "started": "2026-12-16T05:06:30-06:00"}), encoding="utf-8")
+            lines = []
+            lock = watch_mod.WatchLock(self.path, log=lines.append)
+            self.assertIsNone(lock.acquire())
+            self.assertTrue(
+                any("the lock's watch is gone" in line
+                    and str(proc.pid) in line for line in lines), lines)
+            self.assertIsNone(proc.poll())  # the bystander is unharmed
+            lock.release()
+        finally:
+            proc.terminate()
+            proc.wait()
+
+    def test_a_live_holder_is_waited_out_then_refused_and_the_wait_is_logged(self):
+        """Issue #2251: a live holder still blocks — the second watch
+        never starts — but the block is a wait, not a silence: the
+        starter waits the whole window out, the log names the wait
+        and the holder when it begins and counts the wait down as
+        it goes, and only then is the standing refusal returned,
+        with the holder's lock untouched throughout."""
+        proc = subprocess.Popen(
+            [sys.executable, "-c", "import time; time.sleep(60)"])
+        try:
+            token = watch_mod._process_start(proc.pid)
+            self.assertIsNotNone(token)
+            fixture = json.dumps(
+                {"pid": proc.pid, "proc_start": token,
+                 "started": "2026-12-16T05:06:30-06:00"})
+            self.path.write_text(fixture, encoding="utf-8")
+            now, clock, sleep = self._fake_time()
+            lines = []
+            lock = watch_mod.WatchLock(
+                self.path, wait_seconds=90, poll_seconds=5,
+                clock=clock, sleep=sleep, log=lines.append)
+            refusal = lock.acquire()
+            self.assertIsNotNone(refusal)
+            self.assertIn("already running", refusal)
+            self.assertIn(str(proc.pid), refusal)
+            self.assertEqual(now[0], 90)  # the whole window was waited
+            self.assertIn("waiting", lines[0])
+            self.assertIn(str(proc.pid), lines[0])
+            self.assertIn("2026-12-16T05:06:30-06:00", lines[0])
+            self.assertTrue(
+                any("still waiting" in line for line in lines), lines)
+            self.assertTrue(
+                all(str(proc.pid) in line for line in lines), lines)
+            self.assertEqual(self.path.read_text(encoding="utf-8"), fixture)
+        finally:
+            proc.terminate()
+            proc.wait()
+
+    def test_a_holder_dying_during_the_wait_hands_the_lock_over(self):
+        """Issue #2251: the wait is the restart handover's friend — a
+        holder in its last breath (the old watch stopping as its
+        replacement starts) dies inside the window, and the starter
+        takes the lock over instead of refusing a start that only
+        needed to outwait the stop. Both halves are on the log: the
+        wait naming the holder, then the break naming it gone."""
+        proc = subprocess.Popen(
+            [sys.executable, "-c", "import time; time.sleep(60)"])
+        try:
+            token = watch_mod._process_start(proc.pid)
+            self.assertIsNotNone(token)
+            self.path.write_text(json.dumps(
+                {"pid": proc.pid, "proc_start": token,
+                 "started": "2026-12-16T05:06:30-06:00"}), encoding="utf-8")
+            now, clock, _sleep = self._fake_time()
+            calls = [0]
+
+            def sleep(seconds):
+                _sleep(seconds)
+                calls[0] += 1
+                if calls[0] == 2:
+                    proc.terminate()
+                    proc.wait()
+
+            lines = []
+            lock = watch_mod.WatchLock(
+                self.path, wait_seconds=90, poll_seconds=5,
+                clock=clock, sleep=sleep, log=lines.append)
+            self.assertIsNone(lock.acquire())
+            doc = json.loads(self.path.read_text(encoding="utf-8"))
+            self.assertEqual(doc["pid"], os.getpid())
+            self.assertIn("waiting", lines[0])
+            self.assertIn(str(proc.pid), lines[0])
+            self.assertTrue(
+                any("the lock's watch is gone" in line
+                    and str(proc.pid) in line for line in lines), lines)
+            lock.release()
+        finally:
+            if proc.poll() is None:
+                proc.terminate()
+                proc.wait()
+
+    def test_a_denied_takeover_is_retried_inside_the_wait(self):
+        """Issue #2251: a takeover the machine denies for a moment
+        (a reader holding the lock file — the denial issue #2218
+        measured on this path) no longer ends the start after three
+        instant attempts: the denial is a wait under the same
+        window, said once on the log, and the retry takes the lock
+        when the way clears."""
+        dead = self._dead_pid()
+        self.path.write_text(json.dumps(
+            {"pid": dead, "started": "2026-12-16T05:06:30-06:00"}),
+            encoding="utf-8")
+        now, clock, sleep = self._fake_time()
+        lines = []
+        lock = watch_mod.WatchLock(
+            self.path, wait_seconds=60, poll_seconds=5,
+            clock=clock, sleep=sleep, log=lines.append)
+        real_takeover = lock._take_over_stale
+        attempts = [0]
+
+        def flaky_takeover(text, holder=None):
+            attempts[0] += 1
+            if attempts[0] == 1:
+                return False
+            return real_takeover(text, holder)
+
+        lock._take_over_stale = flaky_takeover
+        self.assertIsNone(lock.acquire())
+        self.assertEqual(attempts[0], 2)
+        self.assertEqual(now[0], 5)  # one poll of waiting, no more
+        self.assertTrue(
+            any("reading it again" in line for line in lines), lines)
+        self.assertTrue(
+            any("the lock's watch is gone" in line for line in lines), lines)
+        lock.release()
+
+    def test_an_uncontended_acquire_is_quiet_and_unchanged(self):
+        """Issue #2251's bound: the ordinary start — no lock standing —
+        is exactly what it was: the same record written (pid, start
+        token, started), nothing on the log, no waiting."""
+        lines = []
+        lock = watch_mod.WatchLock(self.path, log=lines.append)
+        self.assertIsNone(lock.acquire())
+        self.assertEqual(lines, [])
+        doc = json.loads(self.path.read_text(encoding="utf-8"))
+        self.assertEqual(set(doc), {"pid", "proc_start", "started"})
+        self.assertEqual(doc["pid"], os.getpid())
+        self.assertEqual(doc["proc_start"],
+                         watch_mod._process_start(os.getpid()))
+        lock.release()
+        self.assertFalse(self.path.exists())
 
 
 class ReviewTests(TempDirCase):

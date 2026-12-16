@@ -592,3 +592,117 @@ harness's other Godot trees are judged by.
 
 This section's own growth past GAMERIGHT.md's recorded size
 is recorded in the same change, in the re-saved baseline.
+
+## The public-surface sweep: adopted for the surfaces it reads, the local guards stand (2026-12-16, issue #2232)
+
+The homebrew census paired two local tools to `gameright sweep`
+for retirement: `tools/release_check.py`, the pre-push guard over
+everything git would publish, and `tools/find_flagged.py`, the
+writer's diagnostic that names the exact spans in a text that trip
+the guard's game-word list. The adoption discipline is the
+census's own: a local form retires only when the replacement is
+adopted and proved in its place, verdict for verdict, on the
+standing tree and on planted carriers. That proof was run before
+this section was written, on a scratch copy of this tree (the
+plants never stood in the tree), and it does not carry the
+retirement. This section records what was proved, what is
+adopted, and what stands.
+
+What the sweep is: the mechanized form of the hand sweeps of
+2026-12-14 (GameRight issue #676). Given a corpus of literal
+patterns, each tagged by class, it enumerates the hits across a
+repo's issue and PR bodies and issue comments through the GitHub
+API, and — with `--history` — across committed files at the tip
+and through history, by grepping a local clone. It classifies
+each hit by shape, excises the one mechanical shape (a banned
+block standing alone), and queues the rest for a hand's
+judgement. It is a remediation tool: a completed run reports
+PASS with hits standing in its queue and its history report. It
+carries no fail-on-hit verdict, and it is a write on the surfaces
+it edits, so it cannot stand in a gate or in CI in a guard's
+place.
+
+What the local tools judge is a different surface with different
+semantics. The release check reads the would-publish file set
+(tracked plus untracked-but-not-ignored) and fails on: secrets
+(eight pattern classes), absolute machine paths, game words
+(a list kept hashed — `tools/denylist.sha256` — plus an optional
+local plain list, read as tokenized one-to-three-word groups
+under two readings, lowered and camelCase-split), project names
+(a second hashed list, enforced over the public-copy scope only
+— `README.md`, `ROADMAP.md`, `docs/`, `design/` — with a
+reasoned allowlist whose stale entries fail), saved-workflow
+shape, file-size and picture placement caps, environment and
+weights files, scratch directories, and the generated-surface
+and dependency-list agreements. A line that must keep a hit
+carries the `release-check: allow` marker and is listed with its
+reason. `find_flagged` is the same game-word guard read from the
+writer's side: pointed at files, a folder, `--text` or `--stdin`,
+it prints the exact spans (file, line, columns) that trip the
+list, so a writer whose line failed on a hashed word can see the
+words — quoted from their own text, never from the list.
+
+The planted-carrier proof, class by class (invented carriers
+only; the counts are the experiment's):
+
+- **Standing tree.** The release check reads OK over 1,981
+  files (17 hashed game words, 5 project names standing);
+  `find_flagged --all` names 22 spans, every one on an
+  allow-marked line, and fails nothing.
+- **Secrets and paths.** Two planted strings of one secret
+  class, differing in every character: the guard fails both —
+  it judges the class. A literal corpus names instances one by
+  one, so the sweep's file read caught the one the corpus
+  named and missed the other. The planted machine paths read
+  the same way: both fail the guard, one of two is a corpus hit.
+- **Game words.** The guard and `find_flagged` catch the exact
+  form, the camelCase-joined form, and the punctuation-split
+  form, and correctly pass a longer token that merely contains
+  the word. The corpus's substring read missed the camelCase
+  form (matching is literal and case-sensitive) and flagged
+  the longer token — a miss and a false hit against the
+  guard's token semantics, in the same carrier file.
+- **Project names.** The guard failed the name planted in the
+  public copy and passed the same name planted outside the
+  scope, as the scope rules say. The corpus has no scope: it
+  reported both alike.
+- **The allow marker.** The planted keeper line — a banned
+  phrase confessed with its reason — is listed by the guard
+  and by `find_flagged` and fails neither. The corpus read
+  reports it as a plain hit; the sweep has no marker semantics.
+- **The non-text classes.** The planted environment file,
+  weights file, oversized file, misplaced picture, scratch
+  file, and saved-workflow carriers each fail the guard; a
+  literal text corpus expresses none of them.
+
+And one bar stands before any of the matching questions: the
+game-word and project-name lists are hashed precisely so the
+words themselves are never published in this repo. A pattern
+corpus must carry its patterns literally, so a corpus naming
+the real lists' entries cannot be committed here — and the
+hashed lists cannot be turned back into one. The corpus for
+the guard's own classes cannot be assembled from the repo at
+all.
+
+The verdict: verdict-equivalence fails for every class the two
+tools enforce, so neither retires — `tools/release_check.py`
+stands for all its classes (run by `tools/check_pr.py`'s
+release leg, and in CI), and `tools/find_flagged.py` stands as
+its diagnostic. The gap is denominated on issue #2232, class by
+class, so the pairing is not re-proposed on the census's word
+alone: a future retirement needs a replacement that judges
+pattern classes over the would-publish set, reads hashed lists
+as token groups under both readings, honours the scope and the
+allow marker, and fails on a hit.
+
+What is adopted: for the job the sweep actually does — taking
+a banned literal class off this repo's GitHub surfaces (issue
+and PR bodies, comments) and enumerating it in committed
+history — `gameright sweep surface` is this repo's standing
+tool, the mechanized successor to the hand method of
+2026-12-14, its pattern corpus held outside the repo as the
+hand sweeps held theirs. When such a class must come off
+DepthDriver's public surfaces, the sweep runs; a hand pass is
+no longer the method. The commit-message door keeps its own
+guard (`tools/message_scan.py`, issue #2133): a different
+surface, untouched by this adoption.
