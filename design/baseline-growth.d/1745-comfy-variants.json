@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":null,"issue":"#1745","path":"depthdriver/comfy/variants.py","reason":"issue #1745: the loader-folder guard (LOADER_FOLDERS and workflow_loader_problems) beside the variant guard; the file crosses the cap with the addition and stands recorded","to":13535}]
