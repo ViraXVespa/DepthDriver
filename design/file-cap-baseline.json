@@ -1516,7 +1516,7 @@
   },
   {
     "path": "tools/fingerprint_records.py",
-    "bytes": 24139,
+    "bytes": 39395,
     "raises": [
       {
         "from": null,
@@ -1535,6 +1535,12 @@
         "to": 24160,
         "reason": "the numbering read (issue #2238): check learns the pure numbering diff \u2014 the plan recomputed over the base's standing chain and each added record compared against the record it numbers",
         "issue": "#2238"
+      },
+      {
+        "from": 24139,
+        "to": 39395,
+        "reason": "the draft verb: the PR-time derivation aid that fills a fingerprint move record's mechanical half \u2014 the fold and pin helpers, the per-view drafting, and the here/base derivations (issue #2100)",
+        "issue": "#2100"
       }
     ]
   },
