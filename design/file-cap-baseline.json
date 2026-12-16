@@ -607,7 +607,7 @@
   },
   {
     "path": "depthdriver/mcp/server.py",
-    "bytes": 193351,
+    "bytes": 193848,
     "raises": [
       {
         "from": 177543,
@@ -659,7 +659,7 @@
       },
       {
         "from": 192894,
-        "to": 193351,
+        "to": 193848,
         "reason": "the remove_subject tool and its handler join the subjects family",
         "issue": "#1954"
       }

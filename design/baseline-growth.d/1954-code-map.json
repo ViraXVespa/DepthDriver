@@ -1,1 +1,1 @@
-[{"baseline": "design/docs-baseline.json", "from": 13474, "issue": "#1954", "path": "design/code-map.md", "reason": "the code map rows for the remove-subject operation, the referential sweep and Store.remove", "to": 13495}]
+[{"baseline": "design/docs-baseline.json", "from": 13474, "issue": "#1954", "path": "design/code-map.md", "reason": "the code map rows for the remove-subject operation, the referential sweep and Store.remove", "to": 13566}]

@@ -41,7 +41,7 @@
   },
   {
     "path": "design/code-map.md",
-    "bytes": 13495,
+    "bytes": 13566,
     "raises": [
       {
         "from": 12272,
@@ -141,7 +141,7 @@
       },
       {
         "from": 13474,
-        "to": 13495,
+        "to": 13566,
         "reason": "the code map rows for the remove-subject operation, the referential sweep and Store.remove",
         "issue": "#1954"
       }
@@ -195,7 +195,7 @@
   },
   {
     "path": "design/mcp-server.md",
-    "bytes": 108201,
+    "bytes": 108380,
     "raises": [
       {
         "from": 99404,
@@ -247,7 +247,7 @@
       },
       {
         "from": 107651,
-        "to": 108201,
+        "to": 108380,
         "reason": "the remove_subject row in the subjects table and its name in the read-only section's write list",
         "issue": "#1954"
       }
@@ -299,7 +299,7 @@
   },
   {
     "path": "docs/INDEX.md",
-    "bytes": 46720,
+    "bytes": 46736,
     "raises": [
       {
         "from": 44717,
@@ -333,7 +333,7 @@
       },
       {
         "from": 46487,
-        "to": 46720,
+        "to": 46736,
         "reason": "the what-it-does index regenerates with the remove_subject operation (the subjects tool reaches 80 operations)",
         "issue": "#1954"
       }
