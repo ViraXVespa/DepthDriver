@@ -976,13 +976,19 @@
   },
   {
     "path": "tools/baseline_pawl.py",
-    "bytes": 12858,
+    "bytes": 17992,
     "raises": [
       {
         "from": null,
         "to": 12858,
         "reason": "the baseline pawl grows past the cap judging growth denominations and verifying the rendered ledger; it enters the baseline as recorded debt",
         "issue": "#2179"
+      },
+      {
+        "from": 12858,
+        "to": 17992,
+        "reason": "the pawl gains its landed read (issue #2187): the whole-ledger comparison, its two CLI flags and the landed pass lines",
+        "issue": "#2187"
       }
     ]
   },

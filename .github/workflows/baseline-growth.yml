@@ -26,16 +26,34 @@ name: Baseline growth ledger
 # adjudicates a pull request: a baseline raise whose change
 # carries no matching denomination fails there. This workflow
 # does not replace that check. It carries the ledger when main
-# itself moves. The last step runs the renderer's check, so a
-# ledger that was carried while its denominations still
-# disagree fails this job in the open.
+# itself moves.
+#
+# The pawl also reads the landed tree whole (issue #2187):
+# the ledger against the render of its own denominations, no
+# base, a record no denomination carries named with the
+# record identified. That read runs in this job twice. First,
+# before the render, on the pushed tree as it stands — a
+# record hand-carried into the ledger (the #2187 shape: it
+# stood unnamed until a later change's gate tripped over it)
+# fails the job in the open here, instead of being silently
+# rendered away by the step below; denomination records the
+# ledger does not yet carry are this job's own work, so the
+# first read permits them. Last, after the carry, whole —
+# so a ledger that was carried while its denominations still
+# disagree fails this job in the open, with the record named.
+# The job therefore also runs on pushes that move the ledger
+# itself or the pawl, not only on pushes that move a
+# denomination: any landing that moves either side of the
+# comparison gets the whole comparison at its own landing.
 
 on:
   push:
     branches: [main]
     paths:
       - "design/baseline-growth.d/**"
+      - "design/baseline-growth.json"
       - "tools/baseline_growth.py"
+      - "tools/baseline_pawl.py"
       - ".github/workflows/baseline-growth.yml"
   workflow_dispatch:
 
@@ -59,6 +77,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
+      # Before any render: the render would silently drop a
+      # hand-carried record, so the naming read goes first.
+      - name: No hand-carried record in the landed ledger
+        run: python tools/baseline_pawl.py --landed --allow-unrendered
       - name: Render the growth ledger
         run: python tools/baseline_growth.py --write
       - name: Commit the ledger if it changed
@@ -72,5 +94,5 @@ jobs:
           git add -- design/baseline-growth.json
           git diff --cached --quiet || git commit -m "Baseline growth ledger rebuild"
           git push
-      - name: The ledger still matches its denominations
-        run: python tools/baseline_growth.py
+      - name: The ledger is the render of its denominations, whole
+        run: python tools/baseline_pawl.py --landed
