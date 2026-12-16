@@ -1,5 +1,6 @@
 bump: patch
 ship: yes
+kind: fixed
 
 A hardware profile's left-out kinds are honoured now (issue #1775).
 The community profiles leave kinds out on purpose — a [why] line with
