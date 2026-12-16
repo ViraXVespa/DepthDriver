@@ -24,12 +24,20 @@ under triage/ is committed by that workflow and never edited by hand.
 The CLI budgets its stdout (the tool contract's Reporter): when a view
 overflows the budget the full body lands in the overflow file the
 contract names on stdout, and this tool reads the body from there.
+
+The residual discipline (issue #2233): this tool is only the local
+HTML render. The derivation, the repo it reads and the machinery's
+identity are the machinery's own — the listing resolves its repo
+from the root (an explicit --repo overrides it), and the page names
+the machinery in the executable's own words (its ``--version``),
+never from a scan of this builder's environment, whose packages are
+not necessarily the ones that ran. The one local read left is the
+checkout's origin, and it feeds only the render's link targets.
 """
 from __future__ import annotations
 
 import argparse
 import html
-import importlib.metadata
 import os
 import re
 import subprocess
@@ -277,27 +285,35 @@ footer { margin-top: 3rem; font-size: 0.85em; opacity: 0.8; }
 """.strip()
 
 
-def machinery_note(source_note: str | None) -> str:
-    """Name the machinery that produced the derivation, from the install."""
-    versions = []
-    for dist in ("gameright-doc", "gameright-core", "gameright"):
-        try:
-            versions.append(f"{dist} {importlib.metadata.version(dist)}")
-        except importlib.metadata.PackageNotFoundError:
-            continue
+def machinery_note(gameright: str, source_note: str | None) -> str:
+    """Name the machinery that produced the derivation, in its own words.
+
+    The executable that ran the listing is asked what it is
+    (``--version``); this builder's own environment is never scanned
+    for the answer — the packages visible here are not necessarily
+    the ones that ran. When the executable will not say, the note
+    says that instead. The source note (where the publishing
+    workflow installed the machinery from) rides along verbatim.
+    """
     parts = []
-    if versions:
-        parts.append(", ".join(versions))
-    if source_note:
-        parts.append(source_note)
+    try:
+        proc = subprocess.run([gameright, "--version"],
+                              capture_output=True, text=True, timeout=30)
+        said = (proc.stdout or "").strip().splitlines()
+        if proc.returncode == 0 and said:
+            parts.append(said[0].strip())
+    except (OSError, subprocess.SubprocessError):
+        pass
     if not parts:
         parts.append("gameright (version not reported by the install)")
+    if source_note:
+        parts.append(source_note)
     return "; ".join(parts)
 
 
 def render_page(views: list[View], provenance: list[str],
                 results: list[str], repo: str | None,
-                source_note: str | None, generated_at: str) -> str:
+                machinery: str, generated_at: str) -> str:
     prov = "\n".join(html.escape(line) for line in provenance)
     result_lines = "\n".join(html.escape(line) for line in results if line)
     sections = "\n".join(render_view(view, repo) for view in views)
@@ -323,7 +339,7 @@ Issues and labels are the source of truth; this page is a window onto
 them, regenerated on the board's cadence and never edited by hand.</p>
 <p id="generated-at">Generated {html.escape(generated_at)} by
 tools/build_triage_page.py from <code>gameright doc roadmap list
---triage</code> ({html.escape(machinery_note(source_note))}).</p>
+--triage</code> ({html.escape(machinery)}).</p>
 <div class="provenance">{prov}</div>
 <nav>{nav}</nav>
 {sections}
@@ -337,7 +353,12 @@ tools/build_triage_page.py from <code>gameright doc roadmap list
 
 
 def default_repo(root: Path) -> str | None:
-    """The OWNER/NAME slug of the tree's origin remote, when readable."""
+    """The OWNER/NAME slug of the tree's origin remote, when readable.
+
+    The render's link target only: the derivation resolves its own
+    repo from the root (the machinery's own read of this same
+    origin), and this slug never feeds it — it only says where the
+    page's issue links point."""
     try:
         proc = subprocess.run(
             ["git", "-C", str(root), "remote", "get-url", "origin"],
@@ -352,8 +373,13 @@ def default_repo(root: Path) -> str | None:
     return match.group(1) if match else None
 
 
-def build(out_dir: Path, root: Path, repo: str | None, gameright: str,
-          source_note: str | None) -> Path:
+def build(out_dir: Path, root: Path, gameright: str,
+          source_note: str | None, repo: str | None = None,
+          link_repo: str | None = None) -> Path:
+    """Render the page. ``repo`` is the derivation's explicit
+    override (None: the machinery resolves the repo from the root
+    itself); ``link_repo`` is where the page's issue links point
+    (defaulting to ``repo``)."""
     views: list[View] = []
     provenance: list[str] = []
     results: list[str] = []
@@ -369,7 +395,9 @@ def build(out_dir: Path, root: Path, repo: str | None, gameright: str,
             if result:
                 results.append(f"{axis}: {result}")
     generated_at = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
-    page = render_page(views, provenance, results, repo, source_note,
+    page = render_page(views, provenance, results,
+                       link_repo if link_repo is not None else repo,
+                       machinery_note(gameright, source_note),
                        generated_at)
     out_dir.mkdir(parents=True, exist_ok=True)
     target = out_dir / "index.html"
@@ -386,17 +414,19 @@ def main(argv: list[str] | None = None) -> int:
                         help="project root the derivation reads")
     parser.add_argument("--repo", default=None,
                         help="OWNER/NAME the derivation reads issues from "
-                             "(default: the root's origin remote)")
+                             "(default: the machinery resolves it from the "
+                             "root's origin remote; the page's issue links "
+                             "point at the root's origin remote either way)")
     parser.add_argument("--gameright", default=os.environ.get("GAMERIGHT", "gameright"),
                         help="the gameright executable to run")
     parser.add_argument("--source-note", default=os.environ.get("TRIAGE_GAMERIGHT_SOURCE"),
                         help="where the machinery was installed from, "
                              "named on the page")
     args = parser.parse_args(argv)
-    repo = args.repo or default_repo(args.root)
     try:
-        target = build(args.out, args.root, repo, args.gameright,
-                       args.source_note)
+        target = build(args.out, args.root, args.gameright,
+                       args.source_note, repo=args.repo,
+                       link_repo=args.repo or default_repo(args.root))
     except TriageError as exc:
         print(f"RESULT FAIL error={exc}", file=sys.stderr)
         return 1

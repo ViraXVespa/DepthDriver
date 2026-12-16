@@ -27,6 +27,16 @@ freshness, the scoped guards — a static declaration cannot name
 change's own files), so the gate runs those as direct steps; the
 declaration names them as such in its direct: section, where the
 coverage read landing-check prints accounts for them.
+
+That split is the file's whole nature (issue #2233): the local
+runner for the declaration's direct: steps, plus the one
+landing-check invocation that consumes the declared checks.
+Nothing the gate delegates is re-implemented here — a GameRight
+incapacity, in particular, is judged exactly once, in
+check_declared, where that invocation lives; the direct steps
+never judge an install. (Before the #2013 swap the step runner
+carried its own incapacity conversion for the checks it ran
+directly; that second judgment is retired.)
 """
 from __future__ import annotations
 
@@ -129,15 +139,16 @@ def _incapable(gr_version: str | None) -> str:
             "this check — install a current one (docs/GAMERIGHT.md)")
 
 
-def timed(name, cmd, env=None, fix=None, gr_version=None) -> Result:
-    """Run one check; with gr_version, an unanswering install is NOT RUN."""
+def timed(name, cmd, env=None, fix=None) -> Result:
+    """Run one direct step: a zero exit passes; a nonzero exit is a
+    MISS carrying the output's tail. A direct step never judges a
+    GameRight install — incapacity is judged once, where the
+    landing-check invocation lives (check_declared)."""
     rc, out, secs = _run(cmd, env)
     if rc is None:
         return Result(name, NOT_RUN, secs, [f"timed out after {TIMEOUT}s"])
     if rc == 0:
         return Result(name, PASS, secs)
-    if gr_version is not None and INCAPABLE.search(out):
-        return Result(name, NOT_RUN, secs, [_incapable(gr_version)])
     tail = [ln for ln in out.strip().splitlines() if ln.strip()][-6:]
     return Result(name, MISS, secs, tail, fix)
 
