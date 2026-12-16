@@ -128,6 +128,20 @@ class GuardSteps(unittest.TestCase):
                                           Path("/tmp/x"), scoped=True))
         self.assertIn("mesh set manifest holds its contract", names)
 
+    def test_scoped_records_change_runs_the_fingerprint_records_guard(self):
+        # Issue #2212: a change to the fingerprint records (or to the
+        # check itself) runs the check that names a standing number
+        # carried in flight; an unrelated change does not.
+        names = step_names(cp.guard_steps(
+            ["tests/unit/smoke_fingerprints/next-9001.json"],
+            Path("/tmp/x"), scoped=True))
+        self.assertIn("fingerprint records carry no standing number "
+                      "in flight", names)
+        names = step_names(cp.guard_steps(["docs/SMOKE.md"], Path("/tmp/x"),
+                                          scoped=True))
+        self.assertNotIn("fingerprint records carry no standing number "
+                         "in flight", names)
+
     def test_the_fresh_init_chain_stays_together(self):
         names = step_names(cp.guard_steps(["depthdriver/templates/game/depthdriver.toml"],
                                           Path("/tmp/x"), scoped=True))

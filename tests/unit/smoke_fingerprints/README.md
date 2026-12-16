@@ -27,22 +27,50 @@ chain check below until it is re-recorded on the merged tree, which is
 the designed read: that case's record was written against a base that
 has moved.
 
+The file's number is the chain's order, so it is assigned the same
+way the changelog's version is (issue #2212, the labelled mode of
+issue #2180): **never in flight, always at landing**. In flight a
+record is `next-<slug>.json` with its `seq` null; the landing runs
+`python tools/fingerprint_records.py land`, which reads the standing
+chain's highest number from main, assigns the next, renames the
+file, and commits the assignment as its own mechanical commit.
+Numbering in flight is what interposed PR #2203's records: two
+branches each took 071 off their own bases, a third forked behind
+one of them and took 072, and the second 071 landing under that 072
+broke the chain on the next branch's tree — the failure surfacing
+in a branch that had written none of the three records. An
+unnumbered record folds after the standing chain (below), where
+its number will put it, so a record written against a moved base
+is refused on its own branch instead. The gate
+(`tools/fingerprint_records.py check`, run by tools/check_pr.py)
+names a record added with a number already assigned, and a
+standing record edited or removed.
+
 ## Recording a move
 
-1. Land the change that moves the fingerprint(s), and read the new
+1. Make the change that moves the fingerprint(s), and read the new
    fingerprint of every case it moved from the derivation on the
-   merged tree (the `TerritoryCaseTests` pin test names them: it
+   change's tree (the `TerritoryCaseTests` pin test names them: it
    fails, listing each case whose live fingerprint differs from the
    folded baseline).
-2. Add ONE file, `NNN-<slug>.json`, where `NNN` is the next sequence
-   number (the highest existing `seq` + 1, zero-padded) and `<slug>`
-   is the issue number (or a short word for a multi-issue move:
-   `001-currency.json`, `005-judge.json`). If another move took the
-   same `seq` while yours was in flight, nothing is renumbered: the
-   fold orders the tie by pin, disjoint moves commute, and the chain
-   check below arbitrates the rest.
+2. Add ONE file, `next-<slug>.json`, where `<slug>` is the issue
+   number (or a short word for a multi-issue move:
+   `next-currency.json`). A move with several pin views adds one
+   file per view — `next-<slug>-territory.json`,
+   `next-<slug>-workflow.json` — and the landing gives the move's
+   files one shared number, as the standing companions share
+   theirs. At landing, run `python tools/fingerprint_records.py
+   land` on the branch: it assigns the next standing number (the
+   highest on main + 1), renames the file to `NNN-<slug>.json`,
+   writes the record's `seq`, and commits the assignment as its
+   own mechanical commit; then push and merge as usual. If another
+   move landed while yours was in flight, nothing is renumbered:
+   your record was never numbered, the fold has been reading it
+   after the standing chain all along, and the chain check below
+   arbitrates the rest.
 3. The record carries:
-   - `seq`: the next integer in landing order.
+   - `seq`: null in flight; the landing assigns the next integer
+     in landing order.
    - `pin`: the `PRE_*` view name the move feeds
      (`PRE_<issue>_ACTION_FINGERPRINTS`; `_WORKFLOW_` for a workflow
      case).
@@ -76,18 +104,26 @@ Two declared exceptions, both with standing examples in the set:
   with move 30, #1372). For the cases the earlier move also touched,
   `supersedes` holds the fork point's values, not the fold's; for
   every other case it chains normally. `values` are the merged
-  derivation, read once both changes stood on the tree.
+  derivation, read once both changes stood on the tree. The
+  declaration names the earlier move's standing number, so it is
+  written when the two are reconciled — by then the earlier move
+  has landed and its number stands.
 
 ## How the pins are derived
 
 `_load_fingerprint_records` and `_fold_fingerprint_records` in
-`test_smoke.py` read this directory at import. Records fold in `seq`
-order (ties by pin): each record's `values` overwrite the running
+`test_smoke.py` read this directory at import. Records fold in
+landing order: the standing records by `seq` (ties by pin), then
+any in-flight records by pin — an unnumbered record folds where
+its landing number will put it, after the standing chain. Each
+record's `values` overwrite the running
 fold; the final fold is `BASELINE_ACTION_FINGERPRINTS`, and each
 record's `supersedes` is its `PRE_*` view. The load refuses in plain
 words, naming the file, when a record is malformed (not JSON, a
 duplicate `pin`, key sets that differ, a value that is not a
-fingerprint, a no-op move) and when the chain breaks —
+fingerprint, a no-op move), when a landed record's `seq` is not
+the number its name carries or an in-flight record carries a
+number at all, and when the chain breaks —
 a record whose `supersedes` are not the values the fold held for
 those cases (its declared fork aside). A broken record therefore
 stops the suite loudly instead of reading as a pin.

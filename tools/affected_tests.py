@@ -239,6 +239,12 @@ GUARD_INPUTS: dict[str, tuple[str, ...]] = {
                       "design/baseline-growth.d/",
                       "tools/baseline_pawl.py",
                       "tools/baseline_growth.py"),
+    # The fingerprint-records check (tools/fingerprint_records.py,
+    # issue #2212): the change it judges is written in exactly these
+    # files — the records themselves, and the check that names a
+    # standing number carried in flight.
+    "fingerprint_records": ("tests/unit/smoke_fingerprints/",
+                            "tools/fingerprint_records.py"),
     # A fresh dd init, checked and build-listed: the templates and the
     # code that stamps, checks and lists a new game.
     "fresh_init": ("depthdriver/", "schemas/", "workflows/catalog.yaml", "dd.py"),

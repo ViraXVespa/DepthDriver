@@ -78,8 +78,19 @@ def _write(path: Path, doc: dict, *, ensure_ascii: bool = True) -> None:
     tmp.replace(path)
 
 
+def _tags_of(doc: dict) -> list:
+    """A record's tags, as a list: the tags facet's value when it is a
+    list, else none. (A record the store wrote always carries a list —
+    the facet is list-shaped — so anything else is a hand-damaged record
+    whose tags `dd check` names; the lookups treat it as untagged rather
+    than guessing at a shape.)"""
+    tags = (doc.get("facets") or {}).get("tags")
+    return list(tags) if isinstance(tags, list) else []
+
+
 def _row(doc: dict) -> dict:
-    return {"id": doc["id"], "type": doc["type"], "name": doc["name"], "updated": doc["updated"]}
+    return {"id": doc["id"], "type": doc["type"], "name": doc["name"], "updated": doc["updated"],
+            "tags": _tags_of(doc)}
 
 
 def _edges_of(doc: dict) -> set[tuple[str, str, str]]:
@@ -303,7 +314,8 @@ class FilesBackend:
                 problems.append(f"{rel} has no name")
                 continue
             updated = doc.get("updated") if isinstance(doc.get("updated"), str) else ""
-            rows.append({"id": doc["id"], "type": doc["type"], "name": doc["name"], "updated": updated})
+            rows.append({"id": doc["id"], "type": doc["type"], "name": doc["name"], "updated": updated,
+                         "tags": _tags_of(doc)})
         if problems:
             raise ValueError(
                 "these subject files do not match their paths, so no index was written: "
@@ -522,6 +534,22 @@ class FilesBackend:
                 out[row["id"]] = _read(path)
         return out
 
+    def ids_with_tag(self, tag: str) -> set[str]:
+        """The ids carrying one tag, from the index rows — the rows this
+        backend writes carry each record's tags, so no record is read.
+        A row written before rows carried tags has no tags to read: its
+        record is read to answer for it, the one fallback, so the answer
+        is the records' own either way."""
+        out: set[str] = set()
+        for row in self.rows():
+            tags = row.get("tags")
+            if tags is None:
+                doc = self.read(row["id"])
+                tags = _tags_of(doc) if doc is not None else []
+            if tag in tags:
+                out.add(row["id"])
+        return out
+
     def write(self, doc: dict) -> None:
         with self._lock:
             before = self._before_digest()
@@ -657,6 +685,27 @@ class SqliteBackend:
                             "INSERT OR IGNORE INTO links (from_id, rel, to_id) VALUES (?, ?, ?)",
                             sorted(_edges_of(json.loads(doc_text))))
                     con.execute("INSERT INTO meta (key, value) VALUES ('links_built', '1')")
+            # The derived tag table (issue #1962): one row per (subject,
+            # tag), so a lookup by tag reads only the tagged records
+            # instead of every document. `write` maintains it in the same
+            # transaction as the record; a database written before the
+            # table existed is derived from its documents once, here, and
+            # the meta marker says the derivation stands.
+            con.execute("CREATE TABLE IF NOT EXISTS subject_tags ("
+                        "subject_id TEXT NOT NULL, tag TEXT NOT NULL, pos INTEGER NOT NULL,"
+                        " PRIMARY KEY (subject_id, tag))")
+            con.execute("CREATE INDEX IF NOT EXISTS subject_tags_by_tag ON subject_tags (tag)")
+            con.execute("CREATE INDEX IF NOT EXISTS subjects_by_lower_name ON subjects (lower(name))")
+            marker = con.execute("SELECT value FROM meta WHERE key = 'subject_tags'").fetchone()
+            if marker is None:
+                with con:
+                    con.execute("DELETE FROM subject_tags")
+                    for (text,) in con.execute("SELECT doc FROM subjects").fetchall():
+                        doc = json.loads(text)
+                        con.executemany(
+                            "INSERT OR IGNORE INTO subject_tags (subject_id, tag, pos) VALUES (?, ?, ?)",
+                            [(doc["id"], tag, pos) for pos, tag in enumerate(_tags_of(doc))])
+                    con.execute("INSERT INTO meta (key, value) VALUES ('subject_tags', 'derived')")
             self._con = con
         return self._con
 
@@ -664,9 +713,16 @@ class SqliteBackend:
         if not self.db_path.is_file():
             return []
         with self._lock:
-            found = self._connect().execute(
+            con = self._connect()
+            found = con.execute(
                 "SELECT id, type, name, updated FROM subjects ORDER BY id").fetchall()
-        return [{"id": r[0], "type": r[1], "name": r[2], "updated": r[3]} for r in found]
+            tag_rows = con.execute(
+                "SELECT subject_id, tag FROM subject_tags ORDER BY subject_id, pos").fetchall()
+        tags: dict[str, list] = {}
+        for subject_id, tag in tag_rows:
+            tags.setdefault(subject_id, []).append(tag)
+        return [{"id": r[0], "type": r[1], "name": r[2], "updated": r[3],
+                 "tags": tags.get(r[0], [])} for r in found]
 
     def read(self, subject_id: str) -> dict | None:
         if not self.db_path.is_file():
@@ -686,6 +742,16 @@ class SqliteBackend:
             found = self._connect().execute(
                 "SELECT id, doc FROM subjects ORDER BY id").fetchall()
         return {r[0]: json.loads(r[1]) for r in found}
+
+    def ids_with_tag(self, tag: str) -> set[str]:
+        """The ids carrying one tag, from the derived tag table — the
+        index on `tag` answers it, and no document is read."""
+        if not self.db_path.is_file():
+            return set()
+        with self._lock:
+            found = self._connect().execute(
+                "SELECT subject_id FROM subject_tags WHERE tag = ?", (tag,)).fetchall()
+        return {r[0] for r in found}
 
     def write(self, doc: dict) -> None:
         with self._lock, self._connect() as con:
@@ -711,6 +777,12 @@ class SqliteBackend:
                     " updated = excluded.updated, doc = excluded.doc",
                     (doc["id"], doc["type"], doc["name"], doc["updated"],
                      json.dumps(doc, indent=2) + "\n"))
+        # The record's derived tag rows, replaced in the same
+        # transaction, so the tag table can never disagree with the
+        # record it was derived from (issue #1962).
+        con.execute("DELETE FROM subject_tags WHERE subject_id = ?", (doc["id"],))
+        con.executemany("INSERT OR IGNORE INTO subject_tags (subject_id, tag, pos) VALUES (?, ?, ?)",
+                        [(doc["id"], tag, pos) for pos, tag in enumerate(_tags_of(doc))])
         # The append-only change record, in the same transaction: a save
         # and its history can never disagree, and nothing ever rewrites
         # or deletes a row here (roll-up state lives in meta, apart).
