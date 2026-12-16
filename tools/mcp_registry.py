@@ -73,6 +73,49 @@ def registry_writers() -> set[str]:
     return {t.name for t in hand_tools() if "_need_write" in inspect.getsource(t.handler)}
 
 
+# The list operations (issue #1925): every hand-registered operation
+# whose result is an enumeration of a collection — the result's
+# payload is the rows. The pagination contract in design/mcp-server.md
+# holds each of them to one of two shapes: paged (its input schema
+# carries limit and offset, mechanically read by paged_ops()), or
+# named in the doc's exemption list, each bounded by its own ask, by
+# one subject, or as the account of the call's own act. A new
+# operation that enumerates a collection is added here in the same
+# change that registers it, and the prose check fails until this set
+# equals the paged set plus the doc's exemptions — so a list
+# operation can no longer land unpaged unnoticed, the way the eleven
+# of issue #1925 did. Single records and single report or verdict
+# objects (get, refs, voice, prompt, check, generation_report, ...)
+# are not list operations: their lists are fields of the one thing
+# returned, not an enumeration of a collection.
+LIST_OPS = frozenset({
+    # Paged since before the contract was audited.
+    "find", "pairs", "links", "video_sources", "audio_sources",
+    "catalog_actions", "catalog_workflows", "bricks", "packs",
+    "scenarios", "build_section", "roadmap", "jobs", "verify",
+    "feedback",
+    # Paged by issue #1925.
+    "flags", "conditions", "refs_families", "refs_rules",
+    "refs_associations", "refs_fills", "voice_rules",
+    "catalog_types", "smoke_coverage", "status", "bench_report",
+    # Exempt: named in design/mcp-server.md's pagination list.
+    "find_scenarios", "get_many", "set_many", "set_fields", "graph",
+    "suggest_tags", "tag_pool", "art_needs", "build",
+    "audio_diarize", "refs_ingest", "audio_batch", "audio_backfill",
+})
+
+
+def paged_ops() -> set[str]:
+    """The hand-registered operations whose input schema carries the
+    pagination contract's limit and offset arguments."""
+    out = set()
+    for t in hand_tools():
+        props = t.schema.get("properties", {})
+        if "limit" in props and "offset" in props:
+            out.add(t.name)
+    return out
+
+
 def img_classification() -> tuple[set[str], set[str]]:
     """(look-only, conditional) `dd img` tool names, from the server's own
     classification: the `IMG_LOOK_ONLY` set, and the names `_img_writes`

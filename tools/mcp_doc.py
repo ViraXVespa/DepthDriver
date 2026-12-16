@@ -33,8 +33,8 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from mcp_prose import HEADER, check_prose, prose_described, table_block  # noqa: E402
-from mcp_registry import hand_tools, img_classification, registry_ops, registry_tools, registry_writers  # noqa: E402
+from mcp_prose import HEADER, check_paging, check_prose, prose_described, table_block  # noqa: E402
+from mcp_registry import LIST_OPS, hand_tools, img_classification, paged_ops, registry_ops, registry_tools, registry_writers  # noqa: E402
 
 DOC = REPO / "design" / "mcp-server.md"
 

@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":188660,"issue":"#1925","path":"depthdriver/mcp/server.py","reason":"the eleven unpaged MCP list operations take the contract's limit/offset paging (issue #1925)","to":192334}]

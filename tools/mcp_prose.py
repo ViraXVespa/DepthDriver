@@ -18,7 +18,10 @@ tools/mcp_registry.py):
 - the read-only section's write list must name exactly the tools whose
   handlers call the server's `_need_write` gate, its look-only picture
   list exactly `IMG_LOOK_ONLY`, and its conditional list exactly the
-  names `_img_writes` branches on.
+  names `_img_writes` branches on;
+- the pagination contract (issue #1925): every list operation in the
+  registry's recorded classification is paged or named in the doc's
+  exemption list.
 
 The `img` operations need no prose of their own: the Picture tools section
 covers the family, and their arguments are the `dd img` tools' own.
@@ -40,7 +43,7 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from mcp_registry import hand_tools, img_classification, registry_ops, registry_tools, registry_writers  # noqa: E402
+from mcp_registry import LIST_OPS, hand_tools, img_classification, paged_ops, registry_ops, registry_tools, registry_writers  # noqa: E402
 
 HEADER = "| Tool | What it does |"
 
@@ -91,9 +94,47 @@ def _listed(text: str, anchor: str, terminator: str) -> set[str] | None:
     return set(re.findall(r"`([a-z0-9_/-]+)`", flat[i:j]))
 
 
+def check_paging(text: str) -> list[str]:
+    """The pagination contract (issue #1925), held against the registry:
+    every list operation (tools/mcp_registry.py's LIST_OPS, the recorded
+    classification) is either paged — its schema carries limit and
+    offset — or named in the doc's exemption list; an exemption that
+    grows paging arguments, and a paged operation the classification
+    never recorded, are both drift."""
+    problems: list[str] = []
+    paged = paged_ops()
+    exempt = _listed(text, "The operations that return a list without paging, each bounded "
+                     "by its own ask, by one subject, or as the account of the call's own "
+                     "act, are:", ". Every other list operation is paged")
+    if exempt is None:
+        problems.append("design/mcp-server.md: the pagination exemption list ('The operations "
+                        "that return a list without paging, ... are: ...') is missing")
+        return problems
+    hand = {t.name for t in hand_tools()}
+    for name in sorted(exempt - hand):
+        problems.append(
+            f"design/mcp-server.md: the pagination exemption list names {name}, which is "
+            "not a registered MCP operation")
+    for name in sorted(exempt & paged):
+        problems.append(
+            f"design/mcp-server.md: {name} is listed as a pagination exemption but its "
+            "schema carries limit and offset; a paged operation leaves the exemption list")
+    for name in sorted(LIST_OPS - paged - exempt):
+        problems.append(
+            f"design/mcp-server.md: {name} is a list operation (tools/mcp_registry.py's "
+            "LIST_OPS) but is neither paged nor named in the pagination exemption list; "
+            "page it through the server's _page helper or record its exemption")
+    for name in sorted(paged - LIST_OPS):
+        problems.append(
+            f"tools/mcp_registry.py: {name} carries limit and offset but is not recorded "
+            "in LIST_OPS; record the classification in the same change")
+    return problems
+
+
 def check_prose(text: str) -> list[str]:
     """The group sections and the read-only lists, held against the registry."""
     problems: list[str] = []
+    problems += check_paging(text)
     registered = {name for name, _ in registry_tools()}
     registered |= {op for _root, op, _description in registry_ops()}
     hand = {t.name for t in hand_tools()}
