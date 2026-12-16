@@ -1480,7 +1480,7 @@
   },
   {
     "path": "tools/docs_check.py",
-    "bytes": 22227,
+    "bytes": 27369,
     "raises": [
       {
         "from": 15793,
@@ -1493,6 +1493,12 @@
         "to": 22227,
         "reason": "docs_check gains the environment-override guard (issue #1929)",
         "issue": "#1929"
+      },
+      {
+        "from": 22227,
+        "to": 27369,
+        "reason": "the TOOLS.md clip section gains the four missing tool rows, the audio-carry rule and the join manifest's audio disposition; docs_check.py gains the clip-tools guard",
+        "issue": "#1927"
       }
     ]
   },

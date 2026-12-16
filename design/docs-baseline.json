@@ -465,13 +465,19 @@
   },
   {
     "path": "docs/TOOLS.md",
-    "bytes": 26004,
+    "bytes": 28032,
     "raises": [
       {
         "from": 25883,
         "to": 26004,
         "reason": "the [ops] allow wording in CONTRIBUTING.md, docs/TOOLS.md and docs/CONFIG.md now states the pkg:op shape keyed by distribution name, as issue #1926 rules it",
         "issue": "#1926"
+      },
+      {
+        "from": 26004,
+        "to": 28032,
+        "reason": "the TOOLS.md clip section gains the four missing tool rows, the audio-carry rule and the join manifest's audio disposition; docs_check.py gains the clip-tools guard",
+        "issue": "#1927"
       }
     ]
   },

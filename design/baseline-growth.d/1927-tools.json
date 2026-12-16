@@ -1,0 +1,1 @@
+[{"baseline":"design/docs-baseline.json","from":26004,"issue":"#1927","path":"docs/TOOLS.md","reason":"the Clips section gains rows for audiocheck, continuity, sigscan and seqextract, the audio-carry rule, the join manifest's audio disposition, and the full Python list","to":28032}]
