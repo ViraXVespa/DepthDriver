@@ -43,7 +43,7 @@
   },
   {
     "path": "design/README.md",
-    "bytes": 8876,
+    "bytes": 9056,
     "raises": [
       {
         "from": 8201,
@@ -62,6 +62,12 @@
         "to": 8876,
         "reason": "the design index gains the checklist-coverage row for the articulation and identity checks",
         "issue": "#2113"
+      },
+      {
+        "from": 8876,
+        "to": 9056,
+        "reason": "issue #2091: the region-patch format lands \u2014 the new imaging module at its size, the dd img patch verb in the CLI, and the doc surfaces that name it (TOOLS.md, the code-map row, the design index row, the MCP inventory)",
+        "issue": "#2091"
       }
     ]
   },
@@ -71,7 +77,7 @@
   },
   {
     "path": "design/code-map.md",
-    "bytes": 13607,
+    "bytes": 13625,
     "raises": [
       {
         "from": 12272,
@@ -186,6 +192,12 @@
         "to": 13607,
         "reason": "GameRight's baseline adjudication runs in the gate beside the pawl (issue #2241): the new baseline_gr_check guard, its check_pr step and guard inputs, and its code-map row",
         "issue": "#2241"
+      },
+      {
+        "from": 13607,
+        "to": 13625,
+        "reason": "issue #2091: the region-patch format lands \u2014 the new imaging module at its size, the dd img patch verb in the CLI, and the doc surfaces that name it (TOOLS.md, the code-map row, the design index row, the MCP inventory)",
+        "issue": "#2091"
       }
     ]
   },
@@ -249,7 +261,7 @@
   },
   {
     "path": "design/mcp-server.md",
-    "bytes": 107992,
+    "bytes": 108230,
     "raises": [
       {
         "from": 99404,
@@ -304,6 +316,12 @@
         "to": 107992,
         "reason": "issue #1891: the read-only voicecheck fix \u2014 the handler's refusal comment in server.py, and the design doc's operation-table correction plus the read-only section's no-caller-named-program sentence",
         "issue": "#1891"
+      },
+      {
+        "from": 107992,
+        "to": 108230,
+        "reason": "issue #2091: the region-patch format lands \u2014 the new imaging module at its size, the dd img patch verb in the CLI, and the doc surfaces that name it (TOOLS.md, the code-map row, the design index row, the MCP inventory)",
+        "issue": "#2091"
       }
     ]
   },
@@ -379,7 +397,7 @@
   },
   {
     "path": "docs/INDEX.md",
-    "bytes": 46594,
+    "bytes": 46832,
     "raises": [
       {
         "from": 44717,
@@ -416,6 +434,12 @@
         "to": 46594,
         "reason": "the migration registry (issue #1948): the registry section in docs/STORAGE.md, the dd migrate row in docs/INDEX.md, and migrations.py in design/code-map.md",
         "issue": "#1948"
+      },
+      {
+        "from": 46594,
+        "to": 46832,
+        "reason": "issue #2091: the region-patch format lands \u2014 the new imaging module at its size, the dd img patch verb in the CLI, and the doc surfaces that name it (TOOLS.md, the code-map row, the design index row, the MCP inventory)",
+        "issue": "#2091"
       }
     ]
   },
@@ -465,7 +489,7 @@
   },
   {
     "path": "docs/TOOLS.md",
-    "bytes": 28032,
+    "bytes": 28895,
     "raises": [
       {
         "from": 25883,
@@ -478,6 +502,12 @@
         "to": 28032,
         "reason": "the TOOLS.md clip section gains the four missing tool rows, the audio-carry rule and the join manifest's audio disposition; docs_check.py gains the clip-tools guard",
         "issue": "#1927"
+      },
+      {
+        "from": 28032,
+        "to": 28895,
+        "reason": "issue #2091: the region-patch format lands \u2014 the new imaging module at its size, the dd img patch verb in the CLI, and the doc surfaces that name it (TOOLS.md, the code-map row, the design index row, the MCP inventory)",
+        "issue": "#2091"
       }
     ]
   },

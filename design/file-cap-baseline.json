@@ -573,7 +573,15 @@
   },
   {
     "path": "depthdriver/imaging/cli.py",
-    "bytes": 118368
+    "bytes": 122307,
+    "raises": [
+      {
+        "from": 118368,
+        "to": 122307,
+        "reason": "issue #2091: the region-patch format lands \u2014 the new imaging module at its size, the dd img patch verb in the CLI, and the doc surfaces that name it (TOOLS.md, the code-map row, the design index row, the MCP inventory)",
+        "issue": "#2091"
+      }
+    ]
   },
   {
     "path": "depthdriver/imaging/color.py",
@@ -654,6 +662,18 @@
   {
     "path": "depthdriver/imaging/propset.py",
     "bytes": 17889
+  },
+  {
+    "path": "depthdriver/imaging/regionpatch.py",
+    "bytes": 15098,
+    "raises": [
+      {
+        "from": null,
+        "to": 15098,
+        "reason": "issue #2091: the region-patch format lands \u2014 the new imaging module at its size, the dd img patch verb in the CLI, and the doc surfaces that name it (TOOLS.md, the code-map row, the design index row, the MCP inventory)",
+        "issue": "#2091"
+      }
+    ]
   },
   {
     "path": "depthdriver/imaging/rewrite.py",

@@ -31,6 +31,9 @@ counted audit); the adversarial suite proves the line form
 round-trips through a real shell byte-exact, that menagerie
 content rides stdin as data with nothing executed, and that a
 refused patch leaves a standing output file untouched. Wiring the
-format across the full edit class and the MCP route, store-resolved
-part addressing, and the state-set form are denominated follow-on
-work on the issue.
+format's contract to more of the edit class as patch ops,
+store-resolved part addressing, and the state-set form are
+denominated follow-on work on the issue. The verb rides the MCP
+route as it stands: the server's img root serves every dd img
+operation, and its regenerated inventory names patch among its
+84 operations.

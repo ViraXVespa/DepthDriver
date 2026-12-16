@@ -130,15 +130,18 @@ Imaging row (`depthdriver/imaging/regionpatch.py`), the
 adversarial test suite — the line form round-tripped through a
 real shell byte-exact, menagerie content refused by name with
 nothing executed, atomic rollback proven against a standing output
-file.
+file. The verb also rides the MCP route with this landing: the MCP
+server's `img` root serves every `dd img` operation, so `patch`
+stands in its inventory (84 operations) with no MCP-side code —
+the route was already the road; the edit's home is the Imaging
+row, as the discovery denominated it.
 
 Denominated follow-on, filed as its own issue at this landing:
-wiring the format across the full non-generative edit class and
-the MCP route (the MCP server is the route, not the edit's home);
-resolving `part` addressing from the store's own records instead
-of a caller-supplied map; the state-set form (stacked patches,
-disable/revert one named patch); and the region-bounded generative
-construction above.
+bringing more of the non-generative edit class under the contract
+as patch ops; resolving `part` addressing from the store's own
+records instead of a caller-supplied map; the state-set form
+(stacked patches, disable/revert one named patch); and the
+region-bounded generative construction above.
 
 ## What does not transfer
 
