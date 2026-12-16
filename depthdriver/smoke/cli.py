@@ -155,6 +155,14 @@ def _cmd_watch(a) -> int:
 
 def cmd_smoke(a) -> int:
     _encode_safe_streams()
+    if a.cases[:1] == ["kept-run"]:
+        # `dd smoke kept-run <case>` (issue #2037): the subcommand form
+        # of --kept-run, so the read is spelled the way the issue names it.
+        if len(a.cases) != 2:
+            print("usage: dd smoke kept-run <case>")
+            return 2
+        a.kept_run = a.cases[1]
+        a.cases = []
     if not a.generations and (a.route or a.subject or a.since or a.until):
         # The four report flags are read only by the generation
         # accounting branch; anywhere else they were silently ignored
@@ -191,6 +199,17 @@ def cmd_smoke(a) -> int:
         from . import why as why_mod
 
         text, ok = why_mod.explain(a.why, doc, all_cases)
+        print(text)
+        return 0 if ok else 2
+    if getattr(a, "kept_run", None):
+        from . import keptrun as keptrun_mod
+
+        matches = cases_mod.case_name_matches(all_cases, a.kept_run)
+        if len(matches) > 1:
+            ids = ", ".join(c.id for c in matches)
+            print(f"'{a.kept_run}' matches more than one case: {ids}. Name the full id of the one you mean.")
+            return 2
+        text, ok = keptrun_mod.explain(a.kept_run, doc, all_cases)
         print(text)
         return 0 if ok else 2
     if a.vram:
@@ -370,6 +389,7 @@ def add_parser(sub) -> None:
     s.add_argument("--since", metavar="WHEN", help="with --generations: only attempts at or after this ISO date or datetime")
     s.add_argument("--until", metavar="WHEN", help="with --generations: only attempts at or before this ISO date or datetime")
     s.add_argument("--why", metavar="CASE", help="for one case, explain which part of what it tests changed since its recorded run (or that nothing did), and run nothing")
+    s.add_argument("--kept-run", metavar="CASE", help="for one case, assemble its kept runs in one read — packet, outputs, card and graph, locations resolved from the store, missing artefacts named as gaps (also spelled: dd smoke kept-run CASE); run nothing")
     s.add_argument("--vram", action="store_true", help="print the catalog's VRAM peaks next to what this machine's smoke runs measured, and run nothing")
     s.add_argument("--wait", type=float, default=900, help="seconds to wait for a busy ComfyUI queue before skipping a case (default 900)")
     s.add_argument("--no-wait", action="store_true", help="refuse to run while the ComfyUI queue is busy")

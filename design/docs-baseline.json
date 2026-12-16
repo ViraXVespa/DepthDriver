@@ -269,13 +269,19 @@
   },
   {
     "path": "docs/SMOKE.md",
-    "bytes": 53477,
+    "bytes": 53949,
     "raises": [
       {
         "from": 53412,
         "to": 53477,
         "reason": "the clay panel description updated for the five-side set drawn in one shared frame (issues #2009, #2012)",
         "issue": "#2012"
+      },
+      {
+        "from": 53477,
+        "to": 53949,
+        "reason": "SMOKE.md documents the kept-run read in the command list and the reads list (#2037)",
+        "issue": "#2037"
       }
     ]
   },
