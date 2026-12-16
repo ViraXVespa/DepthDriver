@@ -270,5 +270,6 @@
 {"baseline": "design/file-cap-baseline.json", "from": null, "issue": "#2184", "path": "tools/workflow_drift.py", "reason": "the workflow drift check enters as a new tool over the cap; it enters the baseline as recorded debt", "to": 10867},
 {"baseline": "design/file-cap-baseline.json", "from": 33333, "issue": "#2184", "path": "tools/check_pr.py", "reason": "the guard list gains the workflow drift step and its measured-duration note", "to": 33553},
 {"baseline": "design/file-cap-baseline.json", "from": 25901, "issue": "#2184", "path": "tools/affected_tests.py", "reason": "the guard registry gains the workflow drift guard's input list, the generator's inputs", "to": 27121},
-{"baseline": "design/docs-baseline.json", "from": 13018, "issue": "#2184", "path": "design/code-map.md", "reason": "the code-map's Repo tooling row names tools/workflow_drift.py", "to": 13039}
+{"baseline": "design/docs-baseline.json", "from": 13018, "issue": "#2184", "path": "design/code-map.md", "reason": "the code-map's Repo tooling row names tools/workflow_drift.py", "to": 13039},
+{"baseline": "design/file-cap-baseline.json", "from": 13795, "issue": "#2213", "path": "tools/pr_sweep.py", "reason": "the sweeper gains the head-movement axis: the cure-ready naming and lift beside the block leg, the mergeable-state read, and the cure window settings (issue #2213)", "to": 20485}
 ]
