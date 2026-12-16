@@ -1,1 +1,39 @@
-{"issues": ["#2176"],"note": "The untracked action and territory fingerprints from before the proportion leg (issue #2176), the same move as record 071: review.py's inventory charge stands in the review closure these cases hash. Their old values stand outside the tracked baseline, kept only by this record. Entries recorded under them read stale and are owed one re-run.","pin": "PRE_2176_TERRITORY_ACTION_FINGERPRINTS","seq": 71,"supersedes": {"action:animate": "34daeac28a760500","action:body@boss/model": "c6e18c3ad20f6db1","action:body@character/model": "ced986fdfc921a37","action:body@enemy/model": "f228c5688df45942","action:body@npc/body": "d0e289db86302846","action:body@sub-boss/model": "9bd1d5ae981e5ff0","action:edit": "bb31476cc049a4af","action:edit@character/model": "303abf55ff25fd9e","action:generate@biome/art": "4c217b0140a8e7ac","action:generate@building/views": "fbc7fe488f2cd4e8","action:generate@customization/piece": "9b530312e27edbab","action:generate@decoration/art": "287767360787430f","action:generate@projectile/art": "d1d783eb1b8ebf03","action:generate@resource/art": "80892e0a4d63845e","action:generate@story-scene/panels": "8b5d67089f74ffe1","action:generate@ui/art": "0c512c1bb32ec919","action:guide-redraw": "31902fff91d5acce","action:ingest": "babe5577f66035c0","action:keyframes": "e3745b5794ddb269","action:overlay": "06472503ac948d1a","action:preview-run": "fe87d8fe0436f1d7","action:sheet": "49266bcbdbf5a7e2","action:smooth@boss/model": "f36582176dcccc33","action:smooth@enemy/model": "602730055d241035","action:smooth@npc/body": "bf4b4d70248c4c75","action:smooth@sub-boss/model": "4b7a9c6b59caf505","action:turnaround": "d952edc5ec5739f3"},"values": {},"values_unrecorded": true}
+{
+  "seq": 71,
+  "pin": "PRE_2176_TERRITORY_ACTION_FINGERPRINTS",
+  "issues": [
+    "#2176"
+  ],
+  "note": "The inventory charge gains its proportion leg (issue #2176): where declared parts stand with their bands the charge now asks the size question \u2014 each declared part compared against the reference figure, or against the figure's own frame where no reference is presented, in the corroboration court's own size words \u2014 that its settlement sentence always promised to settle, and an off-size declared part becomes a charged ground for the count question's No; the review contract moves to version 8. review.py stands in the review closure every reviewed case hashes, so the reviewed population's fingerprints move. Recorded concurrently with the batch-export move (#1963, same seq, landed first) and re-recorded on the merged tree: the values superseded here are the merged fold's \u2014 the batch export's values for the cases both moves touch.",
+  "supersedes": {
+    "action:animate": "104cef98cd67e6dd",
+    "action:body@boss/model": "f64da7d0fa908031",
+    "action:body@character/model": "9ad8d96a12166e53",
+    "action:body@enemy/model": "e42f4f120aa1ae16",
+    "action:body@npc/body": "3511f021d7690cb0",
+    "action:body@sub-boss/model": "65e9fd812499a63f",
+    "action:edit": "794b07de76048ea8",
+    "action:edit@character/model": "5ca17e37a17dde8c",
+    "action:generate@biome/art": "2681c1c171c6930d",
+    "action:generate@building/views": "405310780b4d901b",
+    "action:generate@customization/piece": "a6abc41f3e5406f1",
+    "action:generate@decoration/art": "d5b3232dc5b1699d",
+    "action:generate@projectile/art": "40fa25345a8d7369",
+    "action:generate@resource/art": "2ecd0b831a2b23d9",
+    "action:generate@story-scene/panels": "bc3f08ec479cc3ff",
+    "action:generate@ui/art": "df213fb12ce9c75a",
+    "action:guide-redraw": "0c93924326bcb7df",
+    "action:ingest": "d8384fdcd0496411",
+    "action:keyframes": "c327d9dbdd822dba",
+    "action:overlay": "2852460e9d1811d7",
+    "action:preview-run": "a814e2a25ca85c0e",
+    "action:sheet": "9391364180257c00",
+    "action:smooth@boss/model": "4343926b72aa3586",
+    "action:smooth@enemy/model": "9318d49c6f14c1a3",
+    "action:smooth@npc/body": "2aa259d35c248f73",
+    "action:smooth@sub-boss/model": "b18e8cc80f9093e1",
+    "action:turnaround": "39a5e9c96ac959f5"
+  },
+  "values": {},
+  "values_unrecorded": true
+}
