@@ -201,7 +201,7 @@
   },
   {
     "path": "design/game-data.md",
-    "bytes": 74364,
+    "bytes": 74418,
     "raises": [
       {
         "from": 73842,
@@ -214,6 +214,12 @@
         "to": 74364,
         "reason": "the fixed project id documented in the config key table and the game-data design record (issue #1959)",
         "issue": "#1959"
+      },
+      {
+        "from": 74364,
+        "to": 74418,
+        "reason": "\u00a73.5's worked dd data examples corrected to the forms that run; the bulk-form note points at set_many",
+        "issue": "#1913"
       }
     ]
   },
