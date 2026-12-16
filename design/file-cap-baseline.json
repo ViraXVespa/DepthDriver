@@ -406,7 +406,7 @@
       {
         "from": 179811,
         "to": 180678,
-        "reason": "the decision-name index (#1911), re-based on the composed tree after main moved: export_decisions in the data module, the export descriptions on the CLI and MCP surfaces",
+        "reason": "the decision-name index (#1911), re-based on the composed tree after main moved again",
         "issue": "#1911"
       }
     ]
@@ -430,7 +430,7 @@
       {
         "from": 104160,
         "to": 104185,
-        "reason": "the decision-name index (#1911), re-based on the composed tree after main moved: export_decisions in the data module, the export descriptions on the CLI and MCP surfaces",
+        "reason": "the decision-name index (#1911), re-based on the composed tree after main moved again",
         "issue": "#1911"
       }
     ]
@@ -701,7 +701,7 @@
   },
   {
     "path": "depthdriver/mcp/server.py",
-    "bytes": 194501,
+    "bytes": 194536,
     "raises": [
       {
         "from": 177543,
@@ -759,8 +759,14 @@
       },
       {
         "from": 194476,
-        "to": 194501,
-        "reason": "the decision-name index (#1911), re-based on the composed tree after main moved: export_decisions in the data module, the export descriptions on the CLI and MCP surfaces",
+        "to": 194511,
+        "reason": "issue #1891: the read-only voicecheck fix \u2014 the handler's refusal comment in server.py, re-based on the merged tree",
+        "issue": "#1891"
+      },
+      {
+        "from": 194511,
+        "to": 194536,
+        "reason": "the decision-name index (#1911), re-based on the composed tree after main moved again",
         "issue": "#1911"
       }
     ]
@@ -807,11 +813,27 @@
   },
   {
     "path": "depthdriver/ops/builtin.py",
-    "bytes": 58134
+    "bytes": 58210,
+    "raises": [
+      {
+        "from": 58134,
+        "to": 58210,
+        "reason": "recipe chains and review prepare pass the subject's type to Context.for_game (issue #1924)",
+        "issue": "#1924"
+      }
+    ]
   },
   {
     "path": "depthdriver/ops/chains.py",
-    "bytes": 15744
+    "bytes": 15762,
+    "raises": [
+      {
+        "from": 15744,
+        "to": 15762,
+        "reason": "recipe chains and review prepare pass the subject's type to Context.for_game (issue #1924)",
+        "issue": "#1924"
+      }
+    ]
   },
   {
     "path": "depthdriver/ops/cli.py",
@@ -1242,7 +1264,7 @@
   },
   {
     "path": "depthdriver/studio/tiles.py",
-    "bytes": 48974,
+    "bytes": 49065,
     "raises": [
       {
         "from": 48056,
@@ -1255,6 +1277,12 @@
         "to": 48974,
         "reason": "issue #1916: the guide checker refuses a different-aspect frame instead of squeezing it, and the Studio loop's scoreless-try log names the outcome without asserting emptiness",
         "issue": "#1916"
+      },
+      {
+        "from": 48974,
+        "to": 49065,
+        "reason": "recipe chains and review prepare pass the subject's type to Context.for_game (issue #1924)",
+        "issue": "#1924"
       }
     ]
   },
@@ -1470,7 +1498,7 @@
   },
   {
     "path": "tools/docs_check.py",
-    "bytes": 22227,
+    "bytes": 27369,
     "raises": [
       {
         "from": 15793,
@@ -1483,6 +1511,12 @@
         "to": 22227,
         "reason": "docs_check gains the environment-override guard (issue #1929)",
         "issue": "#1929"
+      },
+      {
+        "from": 22227,
+        "to": 27369,
+        "reason": "the TOOLS.md clip section gains the four missing tool rows, the audio-carry rule and the join manifest's audio disposition; docs_check.py gains the clip-tools guard",
+        "issue": "#1927"
       }
     ]
   },
