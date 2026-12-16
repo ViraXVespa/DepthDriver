@@ -1360,6 +1360,139 @@ def continuity(path, rate: int = CONTINUITY_RATE) -> dict:
             "cuts": cuts, "segments": segments, "note": note}
 
 
+# ---------------------------------------------------------------- matching colour across a cut
+# Continuity reads a clip's palette drift and corrects none of it (issue #2076): mixed-source
+# footage — renders, generated plates, captures across builds — always drifts, and a read-only
+# proof beside a missing correction leaves the agent holding a measurement and a hand-rolled fix.
+# The match below is the stills' colour-lock discipline carried to moving footage: a reference
+# footing (a master when one is given — here a reference clip or frame — and the first scene when
+# none is), a correction computed from the measured palettes, and the read itself as the proof.
+# Each scene continuity finds is matched onto the footing by one per-channel affine — a gain and
+# an offset per channel — computed from the scene's measured mean and spread over continuity's own
+# sampled frames, so the numbers the correction is built from are the numbers the read reports.
+# The affine is applied as a per-channel lookup enabled on the scene's span; a transition span
+# (a blend, a palette shift) takes the correction of the scene it leads into, so every frame is
+# corrected exactly once. The result carries the account, measured off the delivered file over
+# the same spans — each scene's palette and its distance to the footing, before and after — never
+# the correction's own arithmetic. It is a statistics match, with a statistics match's limits:
+# it puts scenes on a shared footing (mean and spread per channel), it does not grade a scene's
+# internal shading, and two scenes of different content keep their difference — only the footing
+# they stand on is shared.
+
+MATCH_GAIN_LO, MATCH_GAIN_HI = 0.25, 4.0  # a scene's per-channel gain is clamped to this span: past it the "match" is manufacturing a picture
+MATCH_FLAT = 1.0  # a channel spread under this many levels has no spread to match: the channel takes the offset only
+
+
+def _span_stats(times, frames, start: float, end: float) -> tuple[np.ndarray, np.ndarray]:
+    """(mean, spread) per channel over the sampled frames whose time falls in [start, end) —
+    the same frames continuity reads, so the stats are the read's own. A span holding no sampled
+    frame is stood for by the frame nearest its start (continuity's own rule for a short scene)."""
+    sel = [k for k, t in enumerate(times) if start <= t < end]
+    if not sel:
+        sel = [min(range(len(times)), key=lambda k: abs(times[k] - start))]
+    px = frames[sel].reshape(-1, 3).astype(np.float64)
+    return px.mean(axis=0), px.std(axis=0)
+
+
+def _ref_stats(ref) -> tuple[np.ndarray, np.ndarray, str]:
+    """(mean, spread, where it came from) of a reference footing: a still's visible pixels, or a
+    clip's whole-clip palette over continuity's own sampling of it."""
+    ref = Path(ref)
+    arr = None
+    try:
+        with Image.open(ref) as im:
+            im.load()
+            arr = np.asarray(im.convert("RGBA"), dtype=np.float64)
+    except (OSError, ValueError):
+        arr = None
+    if arr is not None:
+        px = arr.reshape(-1, 4)
+        px = px[px[:, 3] > 0][:, :3]
+        if not len(px):
+            raise ValueError(f"{ref} is fully transparent — it holds no colour to match onto")
+        return px.mean(axis=0), px.std(axis=0), f"the frame {ref.name}"
+    times, frames = _continuity_frames(ref, CONTINUITY_RATE)
+    if not len(frames):
+        raise ClipError(f"cannot decode {ref} to read its colours")
+    px = frames.reshape(-1, 3).astype(np.float64)
+    return px.mean(axis=0), px.std(axis=0), f"the clip {ref.name}"
+
+
+def colourmatch(path, out, ref=None, strength: float = 1.0) -> tuple[Path, dict]:
+    """Bring a clip's scenes onto one colour footing and write the matched clip to `out`.
+
+    The scenes are continuity's own read of the clip. The footing is `ref` when one is given —
+    a reference clip (its whole-clip palette) or a still frame (its palette) — and the clip's
+    own first scene when none is, the stills' colour-lock discipline (a master when given, the
+    first frame when not). Each scene is matched by one affine per channel, `gain * in + offset`,
+    computed from the scene's measured mean and spread against the footing's; `strength` (0..1)
+    blends the match toward identity. A gain is clamped to [MATCH_GAIN_LO, MATCH_GAIN_HI], and a
+    channel whose scene spread is under MATCH_FLAT levels takes the offset only. A transition
+    span takes the correction of the scene it leads into. The soundtrack is carried through.
+    Returns (the output path, the measured account: the footing, and per scene the palette and
+    spread before, the gain and offset applied, and the palette and its distance to the footing
+    after — the after numbers measured off the delivered file, over the same spans)."""
+    if not 0.0 <= float(strength) <= 1.0:
+        raise ValueError("strength is how much of the match to apply: 0..1")
+    path = Path(path)
+    got = info(path)
+    read = continuity(path)
+    times, frames = _continuity_frames(path, CONTINUITY_RATE)
+    if not len(frames):
+        raise ClipError(f"cannot decode {path} to match its colours")
+    segments = read["segments"] or [{"start": 0.0, "end": float(got["sec"])}]
+    if ref is not None:
+        t_mean, t_std, t_how = _ref_stats(ref)
+    else:
+        t_mean, t_std = _span_stats(times, frames, segments[0]["start"], segments[0]["end"])
+        t_how = "the clip's first scene"
+    scenes, filters = [], []
+    for i, seg in enumerate(segments):
+        mean, std = _span_stats(times, frames, seg["start"], seg["end"])
+        gain, offset = [], []
+        for c in range(3):
+            g = 1.0 if std[c] < MATCH_FLAT else float(t_std[c] / std[c])
+            g = min(MATCH_GAIN_HI, max(MATCH_GAIN_LO, g))
+            gain.append(1.0 + strength * (g - 1.0))
+            offset.append(strength * float(t_mean[c] - g * mean[c]))
+        # A scene's filter span runs from the end of the scene before it to its own end (the
+        # last scene's runs to the clip's end): the transition behind a scene, which leads
+        # into it, is corrected with it, and the spans partition the clip, so each frame
+        # meets exactly one scene's lookup.
+        span_from = segments[i - 1]["end"] if i else 0.0
+        span_to = segments[i]["end"] if i + 1 < len(segments) else float(got["sec"])
+        if any(abs(g - 1.0) > 1e-9 or abs(o) > 1e-9 for g, o in zip(gain, offset)):
+            expr = ":".join(f"{ch}='clip(val*{gain[c]:.6f}{offset[c]:+.4f},0,255)'"
+                            for c, ch in enumerate("rgb"))
+            filters.append(f"lutrgb={expr}:enable='between(t,{span_from:.3f},{span_to:.3f})'")
+        scenes.append({"start": seg["start"], "end": seg["end"],
+                       "colour": [int(round(c)) for c in mean],
+                       "spread": [round(float(s), 1) for s in std],
+                       "gain": [round(g, 3) for g in gain],
+                       "offset": [round(o, 1) for o in offset],
+                       "dist": round(float(np.abs(mean - t_mean).mean()), 1)})
+    out_path = _out(out)
+    args = ["-i", str(path)]
+    if filters:
+        args += ["-vf", ",".join(filters)]
+    run([*args, *_carry(path), *H264, str(out_path)])
+    # The after numbers are read off the delivered file, over the input's own scene spans.
+    o_times, o_frames = _continuity_frames(out_path, CONTINUITY_RATE)
+    for scene in scenes:
+        mean, _std = _span_stats(o_times, o_frames, scene["start"], scene["end"])
+        scene["after_colour"] = [int(round(c)) for c in mean]
+        scene["after_dist"] = round(float(np.abs(mean - t_mean).mean()), 1)
+    worst_before = max(s["dist"] for s in scenes)
+    worst_after = max(s["after_dist"] for s in scenes)
+    note = (f"{len(scenes)} scene(s) matched onto {t_how}: the worst scene's palette distance "
+            f"to the footing went from {worst_before:g} to {worst_after:g}")
+    facts = {"target": {"colour": [int(round(c)) for c in t_mean],
+                        "spread": [round(float(s), 1) for s in t_std], "from": t_how},
+             "strength": float(strength), "scenes": scenes, "note": note,
+             "after_note": continuity(out_path)["note"]}
+    return out_path, facts
+
+
 # ---------------------------------------------------------------- a colour signature in every frame
 # "Prove this footage is clean of X" (issue #1088, the Video B production method recorded in
 # FIX-RECORD.md, "The banner, bounded"): a calibrated colour-class detector — the pixels within a

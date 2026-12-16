@@ -1085,6 +1085,122 @@ class SigScan(TempDirCase):
         self.assertTrue(json.loads(text)["clean"])
 
 
+def span_colour(path: Path, start: float, end: float) -> tuple[float, float, float]:
+    """The mean colour of a delivered file over [start, end), measured off its decode (thumbnails
+    at 8 a second, the continuity sampling) — the colourmatch tests read the file, never the
+    tool's own account of it."""
+    p = subprocess.run([clip.ffmpeg_path(), "-hide_banner", "-loglevel", "error", "-i", str(path),
+                        "-vf", "fps=8,scale=64:36,format=rgb24", "-f", "rawvideo", "-"],
+                       capture_output=True, check=True)
+    raw = np.frombuffer(p.stdout, dtype=np.uint8)
+    n = raw.size // (64 * 36 * 3)
+    frames = raw[:n * 64 * 36 * 3].reshape(n, 64 * 36, 3).astype(np.float64)
+    sel = [frames[k] for k in range(n) if start <= k / 8 < end]
+    return tuple(float(c) for c in np.mean(sel, axis=(0, 1)))
+
+
+@needs_ffmpeg
+class ClipsColourmatch(unittest.TestCase):
+    """Issue #2076: the colour match — continuity reads palette drift and corrects none of it.
+    The palettes are read off the delivered files (span_colour), never off the match's say-so."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls._tmp = tempfile.TemporaryDirectory()
+        cls.dir = Path(cls._tmp.name)
+        self = cls
+        a = make_scene(self.dir / "ca.mp4", colour="0x7A5A40")
+        b = make_scene(self.dir / "cb.mp4", colour="0x4A5A78", move="x=70:y='5+t*30'")
+        self.two = edit.join([a, b], self.dir / "two-drifted.mp4")
+        self.master = make_scene(self.dir / "master.mp4", colour="0x3F7A3F", sec=3)
+        img = Image.new("RGB", (64, 64), (200, 180, 60))
+        for x in range(32, 64):
+            for y in range(64):
+                img.putpixel((x, y), (40, 60, 120))
+        self.frame_ref = self.dir / "ref.png"
+        img.save(self.frame_ref)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls._tmp.cleanup()
+
+    def test_scenes_are_matched_onto_the_first_scene(self):
+        out, facts = edit.colourmatch(self.two, self.dir / "matched.mp4")
+        self.assertEqual(facts["target"]["from"], "the clip's first scene")
+        self.assertEqual(len(facts["scenes"]), 2, facts)
+        first, second = facts["scenes"]
+        self.assertLess(first["dist"], 1.0)          # the anchor stands on its own footing
+        self.assertGreater(second["dist"], 20.0)     # the drift was real, in the read's own numbers
+        # Measured off the delivered file: the second scene now stands where the first one does.
+        want = span_colour(out, 0.0, 2.0)
+        got = span_colour(out, 2.0, 4.0)
+        for c in range(3):
+            self.assertAlmostEqual(got[c], want[c], delta=9.0)
+        self.assertLess(second["after_dist"], 6.0)
+        self.assertLess(second["after_dist"], second["dist"])
+
+    def test_a_reference_clip_sets_the_footing(self):
+        out, facts = edit.colourmatch(self.two, self.dir / "to-master.mp4", ref=self.master)
+        self.assertEqual(facts["target"]["from"], f"the clip {self.master.name}")
+        want = span_colour(self.master, 0.0, 3.0)
+        for start in (0.0, 2.0):
+            got = span_colour(out, start, start + 2.0)
+            for c in range(3):
+                self.assertAlmostEqual(got[c], want[c], delta=9.0)
+        for scene in facts["scenes"]:
+            self.assertLess(scene["after_dist"], scene["dist"])
+
+    def test_a_reference_frame_sets_the_footing(self):
+        one = make_scene(self.dir / "one-scene.mp4", colour="0x7A5A40", sec=2)
+        out, facts = edit.colourmatch(one, self.dir / "to-frame.mp4", ref=self.frame_ref)
+        self.assertEqual(facts["target"]["colour"], [120, 120, 90])
+        got = span_colour(out, 0.0, 2.0)
+        for c, want in enumerate((120, 120, 90)):
+            self.assertAlmostEqual(got[c], want, delta=9.0)
+
+    def test_a_flat_scene_takes_the_offset_only(self):
+        # A solid scene has no spread to match: its gains stand at 1 and its mean still lands
+        # on the footing — an unclamped gain would manufacture spread out of codec noise.
+        flat = self.dir / "flat.mp4"
+        clip.run(["-f", "lavfi", "-i", "color=c=0xB03A2E:size=160x90:rate=12:duration=2",
+                  "-c:v", "libx264", "-qp", "0", "-pix_fmt", "yuv420p", str(flat)])
+        _out, facts = edit.colourmatch(flat, self.dir / "flat-matched.mp4", ref=self.master)
+        scene = facts["scenes"][0]
+        self.assertEqual(scene["gain"], [1.0, 1.0, 1.0], scene)
+        self.assertLess(scene["after_dist"], 6.0)
+
+    def test_strength_zero_is_identity_and_strength_is_bounded(self):
+        out, _facts = edit.colourmatch(self.two, self.dir / "untouched.mp4", strength=0.0)
+        before = span_colour(self.two, 2.0, 4.0)
+        after = span_colour(out, 2.0, 4.0)
+        for c in range(3):
+            self.assertAlmostEqual(after[c], before[c], delta=6.0)
+        for bad in (-0.1, 1.1):
+            with self.assertRaises(ValueError):
+                edit.colourmatch(self.two, self.dir / "x.mp4", strength=bad)
+
+    def test_a_blended_join_matches_its_settled_scenes(self):
+        a = make_scene(self.dir / "ba.mp4", colour="0x7A5A40")
+        b = make_scene(self.dir / "bb.mp4", colour="0x4A5A78", move="x=70:y='5+t*30'")
+        blended = edit.join([a, b], self.dir / "blended-drift.mp4", fade=0.5, transition="fade")
+        _out, facts = edit.colourmatch(blended, self.dir / "blended-matched.mp4")
+        self.assertEqual(len(facts["scenes"]), 2, facts)
+        for scene in facts["scenes"]:
+            self.assertLess(scene["after_dist"], 6.0, scene)
+
+    def test_the_soundtrack_is_carried(self):
+        tone = make_tone_clip(self.dir / "tone.mp4", sec=2)
+        out, _facts = edit.colourmatch(tone, self.dir / "tone-matched.mp4", ref=self.frame_ref)
+        self.assertTrue(edit.audio_info(out)["present"])
+
+    def test_the_cli_surfaces_it(self):
+        o, _ = cli("colourmatch", str(self.two), "--out", str(self.dir / "cli.mp4"), "--json")
+        got = json.loads(o)
+        self.assertEqual(len(got["scenes"]), 2, got)
+        self.assertTrue(Path(got["outputs"][0]).is_file())
+        cli("colourmatch", str(self.two), "--strength", "2", "--json", expect=2)
+
+
 def make_solid_segment(path: Path, frames_dir: Path, colour, count=24, size="160x90", rate=12) -> Path:
     """A segment of one flat colour, encoded losslessly — its decoded frames are that colour."""
     frames_dir.mkdir(parents=True, exist_ok=True)
