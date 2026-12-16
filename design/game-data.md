@@ -38,7 +38,9 @@ mostly prose in `design/`.
   No second store.
 - **A record states its project (shipped, #1244).** One store can hold one character's records for
   several projects, so a record carries `project`: the project its design belongs to. A new record is
-  stamped with the store's own project (the game's name); a record filed for another project says so
+  stamped with the store's own project — the game's fixed id (#1959), written once at setup, so
+  renaming the project never moves the stamp (a game carrying no id yet stamps its display name, the
+  identity it has always used); a record filed for another project says so
   through the data layer (the `project` set path, §3.5), and a record written before the field existed
   states none. Binding a name to a record (the data layer's `resolve_subject` — the binding a
   generation or anchoring step acts on) binds the caller's project's record and states the binding:
@@ -248,7 +250,7 @@ mostly prose in `design/`.
 
 - `dd data create <type> "Name" [--id slug] [--template <id>]` (a new subject, blank or copied from a
   template subject of the same type; the MCP `create` tool is the same call), `dd data get <type>/<id> [--json]`, `dd data find --type enemy --tag undead`, `dd data set <type>/<id>
-  lore.description "..."`, `dd data link enemy/wolf drops item/wolf-pelt --chance 0.25`, `dd data graph
+  lore.description "..."`, `dd data link enemy/wolf drops item/wolf-pelt --prop chance=0.25`, `dd data graph
   enemy/wolf` (neighbors), `dd data upload-lore fall.md` (a markdown file becomes a lore subject),
   `dd data tags <type>/<id>` (the tags a prompt can reference for one subject),
   `dd data suggest-tags <type>/<id>` (tag suggestions from the local model; saves nothing). Every write goes through the same validation the studio uses.
@@ -411,7 +413,7 @@ mostly prose in `design/`.
 - A subject's step changes are data too: `dd data set <type>/<id> chain.edits '<json list>'` replaces the
   subject's chain edits (the same list the studio's steps editor writes), checked against the chain before
   anything is written; `dd check` sweeps every subject's edits and names the ones that no longer fit.
-- A record's project is a set path too: `dd data set <type>/<id> project "<name>"` states the project
+- A record's project is a set path too: `dd data set <type>/<id> project "<id>"` states the project
   the record's design belongs to (shipped, #1244; §3.3). Creation stamps the store's own project, so
   this is how a record filed for another project says so; an empty value clears the statement.
 - A step's own data is writable too: `dd data set <type>/<id> sections.<step>.<field> <value>` sets one
@@ -476,9 +478,9 @@ mostly prose in `design/`.
   in plain words that the run read its subject with streams missing: an ablated run's output looks
   exactly like a whole one, so the record is the only place the ablation can be attributed.
 - **Tuning has to be a few calls** (question 13). Anything an agent may need to tune, stats and drop tables above
-  all, is editable with one or two commands: for example `dd data set enemy/wolf stats.hp 40`, `dd data link
-  enemy/wolf drops item/wolf-pelt --chance 0.3`, and a bulk form that applies one change to everything matching a
-  `find` (shape not designed yet). `dd data export` then regenerates the game's files.
+  all, is editable with one or two commands: for example `dd data set enemy/wolf sections.stats.hp 40`, `dd data link
+  enemy/wolf drops item/wolf-pelt --prop chance=0.3`, and a bulk form that applies one change to everything matching a
+  `find` (the MCP `set_many` tool, over the data layer's `set_many`). `dd data export` then regenerates the game's files.
 - The studio's JSON API gets `/data/...` routes with the same shapes. `dd img` (the image tools) is exposed the
   same way, so one JSON layer serves the CLI, the studio and agents.
 - **A thin MCP server, started early (question 17, decided).** Vira asked for whichever is more efficient long

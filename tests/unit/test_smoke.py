@@ -5002,6 +5002,7 @@ class TerritoryCaseTests(unittest.TestCase):
     PRE_1956_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1956_TERRITORY_ACTION_FINGERPRINTS"]
     PRE_1962_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1962_ACTION_FINGERPRINTS"]
     PRE_1952_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1952_ACTION_FINGERPRINTS"]
+    PRE_1959_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1959_ACTION_FINGERPRINTS"]
 
     # The fingerprint action:variant carried until the card judge
     # learned to read each region's colour as a number beside the
@@ -6553,6 +6554,16 @@ class TerritoryCaseTests(unittest.TestCase):
         The cases judge what they judged; the template they run
         through changed shape."""
         old = self.PRE_1952_ACTION_FINGERPRINTS
+    def test_entries_recorded_before_the_1959_fixed_id_read_stale(self):
+        """Entries for the twenty-four action cases from before a
+        record's project became the project's fixed id (issue #1959)
+        read stale: the store and the data module are part of every
+        action case's fingerprint, and that code moved — records are
+        stamped with the fixed id and resolved by it now, where both
+        read the display name before. The binding's answers for a
+        project that was never renamed are unchanged; the code that
+        produces them moved."""
+        old = self.PRE_1959_ACTION_FINGERPRINTS
         doc = {"schema": ledger_mod.SCHEMA, "cases": {
             case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
         self.assertEqual(ledger_mod.validate_doc(doc), [])
@@ -13380,7 +13391,9 @@ class LockTests(TempDirCase):
     def test_second_watch_refused_while_holder_lives(self):
         first = watch_mod.WatchLock(self.path)
         self.assertIsNone(first.acquire())
-        second = watch_mod.WatchLock(self.path)
+        # A zero wait: this test judges the refusal, not the wait a
+        # start gives a live holder first (issue #2251's tests below).
+        second = watch_mod.WatchLock(self.path, wait_seconds=0)
         refusal = second.acquire()
         self.assertIsNotNone(refusal)
         self.assertIn("already running", refusal)
@@ -13457,7 +13470,7 @@ class LockTests(TempDirCase):
             doc = watch_mod.status(ledger)
             self.assertIsNotNone(doc)
             self.assertEqual(doc["pid"], proc.pid)
-            refusal = watch_mod.WatchLock(self.path).acquire()
+            refusal = watch_mod.WatchLock(self.path, wait_seconds=0).acquire()
             self.assertIsNotNone(refusal)
             self.assertIn("already running", refusal)
         finally:
@@ -13480,7 +13493,7 @@ class LockTests(TempDirCase):
                 {"pid": proc.pid, "started": "earlier"}), encoding="utf-8")
             self.assertIsNotNone(
                 watch_mod.status(Path(self.td.name) / "smoke.json"))
-            refusal = watch_mod.WatchLock(self.path).acquire()
+            refusal = watch_mod.WatchLock(self.path, wait_seconds=0).acquire()
             self.assertIsNotNone(refusal)
             self.assertIn("already running", refusal)
         finally:
@@ -13679,6 +13692,210 @@ class LockTests(TempDirCase):
                           "label": "Qwen image, int8", "since": "earlier"}}),
             encoding="utf-8")
         self.assertIsNone(watch_mod.status(Path(self.td.name) / "smoke.json"))
+
+    # -- issue #2251: the lock speaks -----------------------------------
+    # The 2026-12-16 reload wedge: a dead watch's lock stood, its
+    # successors stood alive beside it and wrote nothing anywhere —
+    # no lock write, no log line, no studio record — for ten minutes.
+    # These tests hold the lock to its new contract: a takeover is
+    # logged with the gone watch named, a live holder is waited out
+    # with the wait logged, and an uncontended start is untouched.
+
+    def _dead_pid(self):
+        """A pid naming no live process: a child spawned and reaped."""
+        proc = subprocess.Popen([sys.executable, "-c", "pass"])
+        proc.wait()
+        return proc.pid
+
+    def _fake_time(self):
+        now = [0.0]
+
+        def clock():
+            return now[0]
+
+        def sleep(seconds):
+            now[0] += seconds
+
+        return now, clock, sleep
+
+    def test_a_dead_watchs_lock_is_taken_over_and_the_break_is_logged(self):
+        """Issue #2251, the incident's own fixture: the lock stands
+        naming a watch that is gone (pid 41172's shape — a pid and
+        its start token, the process dead). The successor acquires,
+        and the break is on the log with the gone watch named."""
+        dead = self._dead_pid()
+        self.path.write_text(json.dumps(
+            {"pid": dead, "proc_start": 987654321,
+             "started": "2026-12-16T05:06:30-06:00"}), encoding="utf-8")
+        lines = []
+        lock = watch_mod.WatchLock(self.path, log=lines.append)
+        self.assertIsNone(lock.acquire())
+        doc = json.loads(self.path.read_text(encoding="utf-8"))
+        self.assertEqual(doc["pid"], os.getpid())
+        self.assertTrue(
+            any("the lock's watch is gone" in line
+                and str(dead) in line
+                and "2026-12-16T05:06:30-06:00" in line
+                for line in lines), lines)
+        lock.release()
+
+    def test_a_recycled_pid_lock_is_taken_over_and_the_break_is_logged(self):
+        """Issue #2251 with #1875's fixture: the pid is alive but it is
+        not the watch — an unrelated process holds the number with a
+        different start. That is a dead owner: the successor takes
+        the lock over, logs the break, and the unrelated process is
+        never touched."""
+        proc = subprocess.Popen(
+            [sys.executable, "-c", "import time; time.sleep(60)"])
+        try:
+            token = watch_mod._process_start(proc.pid)
+            self.assertIsNotNone(token)
+            self.path.write_text(json.dumps(
+                {"pid": proc.pid, "proc_start": token + 1,
+                 "started": "2026-12-16T05:06:30-06:00"}), encoding="utf-8")
+            lines = []
+            lock = watch_mod.WatchLock(self.path, log=lines.append)
+            self.assertIsNone(lock.acquire())
+            self.assertTrue(
+                any("the lock's watch is gone" in line
+                    and str(proc.pid) in line for line in lines), lines)
+            self.assertIsNone(proc.poll())  # the bystander is unharmed
+            lock.release()
+        finally:
+            proc.terminate()
+            proc.wait()
+
+    def test_a_live_holder_is_waited_out_then_refused_and_the_wait_is_logged(self):
+        """Issue #2251: a live holder still blocks — the second watch
+        never starts — but the block is a wait, not a silence: the
+        starter waits the whole window out, the log names the wait
+        and the holder when it begins and counts the wait down as
+        it goes, and only then is the standing refusal returned,
+        with the holder's lock untouched throughout."""
+        proc = subprocess.Popen(
+            [sys.executable, "-c", "import time; time.sleep(60)"])
+        try:
+            token = watch_mod._process_start(proc.pid)
+            self.assertIsNotNone(token)
+            fixture = json.dumps(
+                {"pid": proc.pid, "proc_start": token,
+                 "started": "2026-12-16T05:06:30-06:00"})
+            self.path.write_text(fixture, encoding="utf-8")
+            now, clock, sleep = self._fake_time()
+            lines = []
+            lock = watch_mod.WatchLock(
+                self.path, wait_seconds=90, poll_seconds=5,
+                clock=clock, sleep=sleep, log=lines.append)
+            refusal = lock.acquire()
+            self.assertIsNotNone(refusal)
+            self.assertIn("already running", refusal)
+            self.assertIn(str(proc.pid), refusal)
+            self.assertEqual(now[0], 90)  # the whole window was waited
+            self.assertIn("waiting", lines[0])
+            self.assertIn(str(proc.pid), lines[0])
+            self.assertIn("2026-12-16T05:06:30-06:00", lines[0])
+            self.assertTrue(
+                any("still waiting" in line for line in lines), lines)
+            self.assertTrue(
+                all(str(proc.pid) in line for line in lines), lines)
+            self.assertEqual(self.path.read_text(encoding="utf-8"), fixture)
+        finally:
+            proc.terminate()
+            proc.wait()
+
+    def test_a_holder_dying_during_the_wait_hands_the_lock_over(self):
+        """Issue #2251: the wait is the restart handover's friend — a
+        holder in its last breath (the old watch stopping as its
+        replacement starts) dies inside the window, and the starter
+        takes the lock over instead of refusing a start that only
+        needed to outwait the stop. Both halves are on the log: the
+        wait naming the holder, then the break naming it gone."""
+        proc = subprocess.Popen(
+            [sys.executable, "-c", "import time; time.sleep(60)"])
+        try:
+            token = watch_mod._process_start(proc.pid)
+            self.assertIsNotNone(token)
+            self.path.write_text(json.dumps(
+                {"pid": proc.pid, "proc_start": token,
+                 "started": "2026-12-16T05:06:30-06:00"}), encoding="utf-8")
+            now, clock, _sleep = self._fake_time()
+            calls = [0]
+
+            def sleep(seconds):
+                _sleep(seconds)
+                calls[0] += 1
+                if calls[0] == 2:
+                    proc.terminate()
+                    proc.wait()
+
+            lines = []
+            lock = watch_mod.WatchLock(
+                self.path, wait_seconds=90, poll_seconds=5,
+                clock=clock, sleep=sleep, log=lines.append)
+            self.assertIsNone(lock.acquire())
+            doc = json.loads(self.path.read_text(encoding="utf-8"))
+            self.assertEqual(doc["pid"], os.getpid())
+            self.assertIn("waiting", lines[0])
+            self.assertIn(str(proc.pid), lines[0])
+            self.assertTrue(
+                any("the lock's watch is gone" in line
+                    and str(proc.pid) in line for line in lines), lines)
+            lock.release()
+        finally:
+            if proc.poll() is None:
+                proc.terminate()
+                proc.wait()
+
+    def test_a_denied_takeover_is_retried_inside_the_wait(self):
+        """Issue #2251: a takeover the machine denies for a moment
+        (a reader holding the lock file — the denial issue #2218
+        measured on this path) no longer ends the start after three
+        instant attempts: the denial is a wait under the same
+        window, said once on the log, and the retry takes the lock
+        when the way clears."""
+        dead = self._dead_pid()
+        self.path.write_text(json.dumps(
+            {"pid": dead, "started": "2026-12-16T05:06:30-06:00"}),
+            encoding="utf-8")
+        now, clock, sleep = self._fake_time()
+        lines = []
+        lock = watch_mod.WatchLock(
+            self.path, wait_seconds=60, poll_seconds=5,
+            clock=clock, sleep=sleep, log=lines.append)
+        real_takeover = lock._take_over_stale
+        attempts = [0]
+
+        def flaky_takeover(text, holder=None):
+            attempts[0] += 1
+            if attempts[0] == 1:
+                return False
+            return real_takeover(text, holder)
+
+        lock._take_over_stale = flaky_takeover
+        self.assertIsNone(lock.acquire())
+        self.assertEqual(attempts[0], 2)
+        self.assertEqual(now[0], 5)  # one poll of waiting, no more
+        self.assertTrue(
+            any("reading it again" in line for line in lines), lines)
+        self.assertTrue(
+            any("the lock's watch is gone" in line for line in lines), lines)
+        lock.release()
+
+    def test_an_uncontended_acquire_is_quiet_and_unchanged(self):
+        """Issue #2251's bound: the ordinary start — no lock standing —
+        is exactly what it was: the same record written (pid, start
+        token, started), nothing on the log, no waiting."""
+        lines = []
+        lock = watch_mod.WatchLock(self.path, log=lines.append)
+        self.assertIsNone(lock.acquire())
+        self.assertEqual(lines, [])
+        doc = json.loads(self.path.read_text(encoding="utf-8"))
+        self.assertEqual(set(doc), {"pid", "proc_start", "started"})
+        self.assertEqual(doc["pid"], os.getpid())
+        self.assertEqual(doc["proc_start"],
+                         watch_mod._process_start(os.getpid()))
+        lock.release()
+        self.assertFalse(self.path.exists())
 
 
 class ReviewTests(TempDirCase):

@@ -48,25 +48,25 @@ class FakeGh:
 
 def board():
     gh = FakeGh()
-    gh.add_issue(1, "smoke fix", labels=["row:smoke", "state:buildable", "desk:pool"],
+    gh.add_issue(1, "smoke fix", labels=["row:smoke", "desk:pool"],
                  body="1. **Predicted row:** Smoke\n2. **State at birth:** buildable")
-    gh.add_issue(2, "studio fix", labels=["row:studio", "state:buildable", "desk:pool"],
+    gh.add_issue(2, "studio fix", labels=["row:studio", "desk:pool"],
                  body="1. **Predicted row:** Studio")
-    gh.add_issue(3, "stale cache", labels=["row:studio", "state:buildable", "desk:pool"],
+    gh.add_issue(3, "stale cache", labels=["row:studio", "desk:pool"],
                  body="1. **Predicted row:** Smoke — the case surfaces")
-    gh.add_issue(4, "a programme", labels=["state:standing", "desk:hq"],
+    gh.add_issue(4, "a programme", labels=["desk:hq"],
                  body="1. **Predicted row:** programme — organized by its citation")
-    gh.add_issue(5, "a door item", labels=["state:gated", "desk:hq"],
+    gh.add_issue(5, "a door item", labels=["awaiting-verdict", "desk:hq"],
                  body="1. **Predicted row:** door:story-scenes (design-doc work)")
-    gh.add_issue(6, "gpu smoke", labels=["row:smoke", "state:buildable", "desk:pool", "needs:gpu"],
+    gh.add_issue(6, "gpu smoke", labels=["row:smoke", "desk:pool", "needs:gpu"],
                  body="Labels only; the cache is its derivation.")
-    gh.add_issue(7, "underived", labels=["state:buildable", "desk:pool"], body="No fields here.")
-    gh.add_issue(8, "denominated programme", labels=["state:buildable", "desk:pool"],
+    gh.add_issue(7, "underived", labels=["desk:pool"], body="No fields here.")
+    gh.add_issue(8, "denominated programme", labels=["desk:pool"],
                  body="No fields here either.",
                  comments=["Board finish (DD #2116) — derivation under the adopted "
                            "organization: **Predicted row: programme.** Organized by "
                            "its citation, not by an area key."])
-    gh.add_issue(9, "denominated smoke", labels=["state:buildable", "desk:pool"],
+    gh.add_issue(9, "denominated smoke", labels=["desk:pool"],
                  body="No fields here either.",
                  comments=["Board finish (DD #2116) — derivation under the adopted "
                            "organization: **Predicted row: Smoke.**"])
@@ -100,8 +100,10 @@ class SelectionTests(unittest.TestCase):
         self.assertEqual([m["number"] for m in members], [1, 3, 6, 9])
         members, _ = r.select({"row": "smoke", "needs": "gpu"})
         self.assertEqual([m["number"] for m in members], [6])
-        members, _ = r.select({"row": "smoke", "state": "gated"})
+        members, _ = r.select({"row": "smoke", "state": "awaiting-verdict"})
         self.assertEqual(members, [])
+        members, _ = r.select({"state": "awaiting-verdict"})
+        self.assertEqual([m["number"] for m in members], [5])
 
     def test_door_selection_by_exception_and_by_join(self):
         lines = []
@@ -153,6 +155,29 @@ class RouteActTests(unittest.TestCase):
         # the unselected keep their desk
         self.assertIn("desk:pool", gh.issues[2]["labels"])
         self.assertFalse(any(c.startswith("/route") for c in gh.issues[2]["comments"]))
+
+
+class DeriveStateTests(unittest.TestCase):
+    def test_no_state_label_derives_buildable(self):
+        self.assertEqual(rt.derive_state([]), "buildable")
+        self.assertEqual(rt.derive_state(["desk:pool", "row:smoke"]), "buildable")
+
+    def test_each_consolidated_label_is_its_state(self):
+        for label in ("blocked", "needs-design-decision", "awaiting-verdict",
+                      "waiting-external", "claimed"):
+            self.assertEqual(rt.derive_state([label]), label)
+
+    def test_a_wait_outranks_a_claim(self):
+        self.assertEqual(rt.derive_state(["claimed", "blocked"]), "blocked")
+        self.assertEqual(rt.derive_state(["claimed", "waiting-external"]),
+                         "waiting-external")
+        self.assertEqual(rt.derive_state(["awaiting-verdict", "needs-design-decision"]),
+                         "needs-design-decision")
+
+    def test_retired_spellings_are_not_read(self):
+        self.assertEqual(rt.derive_state(["state:buildable"]), "buildable")
+        self.assertEqual(rt.derive_state(["state:gated"]), "buildable")
+        self.assertEqual(rt.derive_state(["state:in-flight", "claimed"]), "claimed")
 
 
 class DeriveTests(unittest.TestCase):

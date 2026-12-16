@@ -239,6 +239,19 @@ GUARD_INPUTS: dict[str, tuple[str, ...]] = {
                       "design/baseline-growth.d/",
                       "tools/baseline_pawl.py",
                       "tools/baseline_growth.py"),
+    # GameRight's baseline adjudication (tools/baseline_gr_check.py,
+    # issues #1939/#2241): it judges the same moves the pawl judges,
+    # in GameRight's record form — the raise record standing on the
+    # entry — so it is scoped to exactly the pawl's inputs, plus its
+    # own tool. The pair run together until the equivalence #1939
+    # demands for the pawl's retirement stands across live landings.
+    "baselines_gr": ("design/file-cap-baseline.json",
+                     "design/docs-baseline.json",
+                     "design/baseline-growth.json",
+                     "design/baseline-growth.d/",
+                     "tools/baseline_pawl.py",
+                     "tools/baseline_growth.py",
+                     "tools/baseline_gr_check.py"),
     # The fingerprint-records check (tools/fingerprint_records.py,
     # issue #2212): the change it judges is written in exactly these
     # files — the records themselves, and the check that names a

@@ -1278,7 +1278,7 @@ export function hasOverrides(data, stepId) {
 // built"). The step's own finish_message is the blocker's plain words.
 function standingClause(data, s, next) {
   if (s.job) return "work is running on this step";
-  if (s.status === "done") return `approved ${when(s.done_at)}${next ? `; ${next.label} can start` : ""}`;
+  if (s.status === "done") return `approved ${when(s.done_at)} by ${s.done_by || "an unknown approver"}${next ? `; ${next.label} can start` : ""}`;
   const mine = (data.stills || []).filter((x) => x.step === s.id);
   const pending = mine.filter((x) => x.state === "pending").length;
   const approved = mine.filter((x) => x.state === "approved").length;
