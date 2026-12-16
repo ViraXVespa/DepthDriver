@@ -540,6 +540,101 @@ class StudioTests(unittest.TestCase):
         with self.assertRaises(ApiError):
             backend.resolve_bench_file("bench-practice", "klein-base-4b", "make", "seed-101.png")
 
+    def _finished_state(self, backend):
+        import time
+
+        state = backend._bench_state()
+        for _ in range(200):
+            if not state["running"]:
+                return state
+            time.sleep(0.025)
+        self.fail("the batch thread did not finish")
+
+    def _run_with(self, side_effect):
+        from depthdriver.studio.backend import Backend
+
+        backend = Backend(self.game)
+        backend.comfy_client = object()  # run_batch is mocked; no client is used
+        with mock.patch.object(runner, "run_batch", side_effect=side_effect):
+            backend.bench_run({})
+            return self._finished_state(backend)
+
+    def test_bench_run_refuses_a_string_for_tasks(self):
+        from depthdriver.studio.backend import ApiError, Backend
+
+        backend = Backend(self.game)
+        with self.assertRaises(ApiError) as caught:
+            backend.bench_run({"tasks": "make"})
+        self.assertEqual(caught.exception.status, 400)
+        self.assertIn("list", caught.exception.message)
+        self.assertFalse(backend._bench_state()["running"])
+
+    def test_bench_run_refuses_a_string_for_setups(self):
+        from depthdriver.studio.backend import ApiError, Backend
+
+        backend = Backend(self.game)
+        with self.assertRaises(ApiError) as caught:
+            backend.bench_run({"setups": "klein-base-4b"})
+        self.assertEqual(caught.exception.status, 400)
+        self.assertIn("list", caught.exception.message)
+        self.assertFalse(backend._bench_state()["running"])
+
+    def test_bench_run_refuses_non_string_names(self):
+        from depthdriver.studio.backend import ApiError, Backend
+
+        backend = Backend(self.game)
+        with self.assertRaises(ApiError) as caught:
+            backend.bench_run({"tasks": [7]})
+        self.assertEqual(caught.exception.status, 400)
+
+    def test_a_bench_error_shows_its_message_without_its_class_name(self):
+        state = self._run_with(runner.BenchError("no setup named 'x'"))
+        self.assertEqual(state["error"], "no setup named 'x'")
+
+    def test_a_comfy_error_shows_its_message_without_its_class_name(self):
+        from depthdriver.comfy.client import ComfyError
+
+        state = self._run_with(ComfyError("ComfyUI is not answering at http://localhost:8188"))
+        self.assertEqual(state["error"], "ComfyUI is not answering at http://localhost:8188")
+
+    def test_an_unexpected_error_shows_a_designed_sentence_and_logs_the_trace(self):
+        from depthdriver.studio.backend import Backend
+
+        backend = Backend(self.game)
+        backend.comfy_client = object()
+        with mock.patch.object(runner, "run_batch", side_effect=KeyError("x")):
+            with self.assertLogs("depthdriver.studio.benchmarks", level="ERROR"):
+                backend.bench_run({})
+                state = self._finished_state(backend)
+        self.assertNotIn("KeyError", state["error"])
+        self.assertNotIn("'x'", state["error"])
+        self.assertIn("studio log", state["error"])
+
+
+class SeedParseTests(unittest.TestCase):
+    def test_repeated_seeds_are_refused(self):
+        from depthdriver.bench.cli import _parse_seeds
+
+        self.assertIsNone(_parse_seeds("7,7,7"))
+        self.assertIsNone(_parse_seeds("101,202,101"))
+        self.assertEqual(_parse_seeds("101,202"), (101, 202))
+        self.assertEqual(_parse_seeds("7"), (7,))
+
+    def test_a_duplicate_seed_batch_exits_2_before_any_client_is_built(self):
+        # The refusal lands at parse time, the way a bad --tasks is
+        # refused: no client, no run, no picture written or overwritten.
+        from depthdriver.bench.cli import cmd_bench
+
+        args = SimpleNamespace(list_=False, report=False, seeds="7,7", tasks=None,
+                               setups=None, no_wait=True, wait=0)
+        buf = io.StringIO()
+        with mock.patch("depthdriver.comfy.client.Client.from_host") as from_host:
+            with redirect_stdout(buf):
+                code = cmd_bench(args)
+        self.assertEqual(code, 2)
+        self.assertIn("each seed once", buf.getvalue())
+        from_host.assert_not_called()
+
 
 class ExitTests(unittest.TestCase):
     def test_an_error_verdict_fails_the_batch(self):
