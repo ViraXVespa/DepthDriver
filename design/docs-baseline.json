@@ -343,13 +343,19 @@
   },
   {
     "path": "docs/GAMERIGHT.md",
-    "bytes": 29321,
+    "bytes": 35539,
     "raises": [
       {
         "from": 29126,
         "to": 29366,
         "reason": "the roadmap re-render for the current board, the GAMERIGHT.md install block rewritten for both platforms, and the code-map row naming tools/venv_paths.py (issues #1741, #1838, #1851)",
         "issue": "#1851"
+      },
+      {
+        "from": 29321,
+        "to": 35539,
+        "reason": "the public-surface sweep adoption record (issue #2232): the dated section records the verdict-equivalence proof and the denomination that gameright sweep is the standing tool for GitHub-surface sweeps while the local guards stand",
+        "issue": "#2232"
       }
     ]
   },
