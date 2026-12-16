@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":13763,"issue":"#1946","path":"depthdriver/core/flow.py","reason":"step state rows carry done_by and reopened_by beside done_at, so every surface reading a step approval can name its approver (issue #1946)","to":14171}]
