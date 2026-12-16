@@ -56,10 +56,12 @@ surfaces to main, and the derived surfaces its output can move:
 - triage (triage/): no standing surface — the page is rendered
   from the board's live data, not from repo files, and stands
   outside the doc set.
-- baseline-growth (design/baseline-growth.json): self-judged —
-  its own job runs the baseline pawl's landed reads before and
-  after its render, so the surface it moves is read in the open
-  at its own landing.
+- baseline-growth (design/baseline-growth.json): judged at
+  its own landing — the render once rode that workflow's own
+  push; since issue #2256 it lands as its own pull request
+  under the baseline pawl's learned shape, and the
+  landed-reads workflow names any hand-carried record at its
+  own landing. No unjudged landing stands on this surface.
 - gameright-autorender (README.md, ROADMAP.md, and the rest of
   its renders): the docs baseline in the same shape — both
   files stand baselined — but its renders are adjudicated
