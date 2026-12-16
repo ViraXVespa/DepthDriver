@@ -491,7 +491,7 @@
   },
   {
     "path": "docs/TOOLS.md",
-    "bytes": 28746,
+    "bytes": 29802,
     "raises": [
       {
         "from": 25883,
@@ -510,6 +510,12 @@
         "to": 28746,
         "reason": "docs/TOOLS.md",
         "issue": "#2077"
+      },
+      {
+        "from": 28746,
+        "to": 29802,
+        "reason": "the TOOLS.md Clips section gains the colourmatch row, its example line and its name in the Python list, as the docs_check clip-tools guard holds the section to the registry",
+        "issue": "#2076"
       }
     ]
   },

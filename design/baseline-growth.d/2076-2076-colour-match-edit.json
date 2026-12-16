@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":104447,"issue":"#2076","path":"depthdriver/clip/edit.py","reason":"edit.py gains the colour match: the per-scene palette statistics over continuity's sampled frames, the gain and offset derivation with its clamps, the per-scene lookup application, and the measured before/after account read off the delivered file","to":112692}]

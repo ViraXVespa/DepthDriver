@@ -1,0 +1,1 @@
+[{"baseline":"design/docs-baseline.json","from":28746,"issue":"#2076","path":"docs/TOOLS.md","reason":"the TOOLS.md Clips section gains the colourmatch row, its example line and its name in the Python list, as the docs_check clip-tools guard holds the section to the registry","to":29802}]
