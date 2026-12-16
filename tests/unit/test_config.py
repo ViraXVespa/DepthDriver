@@ -224,6 +224,60 @@ class Loading(unittest.TestCase):
         finally:
             cleanup(game)
 
+    def test_two_fields_with_one_key_in_a_step_are_a_problem(self):
+        game = fresh_game()
+        try:
+            (game / "depthdriver" / "types" / "slime.yaml").write_text(
+                "schema: dd.type/1\nid: slime\nlabel: Slime\nsteps:\n- id: look\n  fields:\n"
+                "  - {key: note, label: Note, kind: text}\n"
+                "  - {key: note, label: Note again, kind: number}\n")
+            g = load_game(game)
+            text = "\n".join(g.problems)
+            self.assertIn("'note'", text)
+            self.assertIn("'text'", text)
+            self.assertIn("'number'", text)
+            self.assertIn("listed twice", text)
+        finally:
+            cleanup(game)
+
+    def test_two_fields_with_one_key_and_one_kind_are_a_problem(self):
+        game = fresh_game()
+        try:
+            (game / "depthdriver" / "types" / "slime.yaml").write_text(
+                "schema: dd.type/1\nid: slime\nlabel: Slime\nsteps:\n- id: look\n  fields:\n"
+                "  - {key: note, label: Note, kind: text}\n"
+                "  - {key: note, label: Note once more, kind: text}\n")
+            g = load_game(game)
+            self.assertTrue(any("'note'" in p and "listed twice" in p for p in g.problems), g.problems)
+        finally:
+            cleanup(game)
+
+    def test_a_preset_and_a_plain_field_landing_on_one_key_are_a_problem(self):
+        game = fresh_game()
+        try:
+            (game / "depthdriver" / "types" / "slime.yaml").write_text(
+                "schema: dd.type/1\nid: slime\nlabel: Slime\nsteps:\n- id: look\n  fields:\n"
+                "  - {use: summary}\n"
+                "  - {key: summary, label: Summary, kind: long}\n")
+            g = load_game(game)
+            self.assertTrue(any("'summary'" in p and "listed twice" in p for p in g.problems), g.problems)
+        finally:
+            cleanup(game)
+
+    def test_two_fields_with_one_key_in_a_facet_are_a_problem(self):
+        game = fresh_game()
+        try:
+            (game / "depthdriver" / "types" / "slime.yaml").write_text(
+                "schema: dd.type/1\nid: slime\nlabel: Slime\nsteps:\n- id: look\n  fields:\n"
+                "  - {key: note, label: Note, kind: text}\n"
+                "facets:\n- id: lore\n  fields:\n"
+                "  - {key: tale, label: Tale, kind: long}\n"
+                "  - {key: tale, label: Tale again, kind: long}\n")
+            g = load_game(game)
+            self.assertTrue(any("'tale'" in p and "listed twice" in p for p in g.problems), g.problems)
+        finally:
+            cleanup(game)
+
     def test_unreadable_content_is_a_problem_not_a_crash(self):
         game = fresh_game()
         try:
