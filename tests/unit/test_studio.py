@@ -806,6 +806,127 @@ class ListOneScan(GameCase):
         self.assertEqual(shown, standing)
 
 
+class ApprovalActor(GameCase):
+    """Issue #1946: an approval records who made it. Step finish and
+    reopen stamp the standing name on the step's mark, picture approve
+    and reject stamp it on the picture's registry entry, and the
+    reading surfaces (the step rows, the stills list) carry the name.
+    A record written before approvers were recorded carries no name
+    and reads as approver unknown — None on the row, never a guessed
+    name."""
+
+    def setUp(self):
+        super().setUp()
+        self.b = Backend(load_game(self.root))
+        self.b.create({"type": "hero", "name": "Mara", "id": "mara"})
+
+    def _named(self, name):
+        return mock.patch("depthdriver.studio.backend.who", lambda: name)
+
+    def _step_row(self, step):
+        doc = self.b.store.load("mara")
+        return next(s for s in self.b.step_states(doc) if s["id"] == step)
+
+    def _drop(self, name):
+        from PIL import Image
+        gen = self.b.wip() / "gen"
+        gen.mkdir(parents=True, exist_ok=True)
+        p = gen / name
+        Image.new("RGBA", (32, 32), (200, 40, 40, 255)).save(p)
+        return p
+
+    def _walk_to_body(self):
+        from tests.walk import sample
+        doc = self.b.store.load("mara")
+        for row in self.b.step_states(doc):
+            if row["id"] == "body":
+                break
+            if row["status"] == "done":
+                continue
+            if row["fields"]:
+                self.b.save_section("mara", row["id"],
+                                    {"data": {fd["key"]: sample(fd) for fd in row["fields"]}})
+            self.b.set_step("mara", row["id"], {"action": "finish"})
+
+    def test_finish_records_who_finished_on_the_mark_and_the_row(self):
+        with self._named("Vira"):
+            self.b.set_step("mara", "start", {"action": "finish"})
+        row = self._step_row("start")
+        self.assertEqual(row["status"], "done")
+        self.assertEqual(row["done_by"], "Vira")
+        mark = self.b.store.load("mara")["studio"]["steps"]["start"]
+        self.assertEqual(mark["done_by"], "Vira")
+        self.assertTrue(mark["done_at"])
+
+    def test_reopen_records_who_reopened_and_clears_the_finisher(self):
+        with self._named("Vira"):
+            self.b.set_step("mara", "start", {"action": "finish"})
+        with self._named("Marty"):
+            self.b.set_step("mara", "start", {"action": "reopen"})
+        row = self._step_row("start")
+        self.assertEqual(row["reopened_by"], "Marty")
+        self.assertIsNone(row["done_by"])
+        mark = self.b.store.load("mara")["studio"]["steps"]["start"]
+        self.assertNotIn("done_by", mark)
+        self.assertEqual(mark["reopened_by"], "Marty")
+
+    def test_a_step_finished_before_approvers_were_recorded_reads_unknown(self):
+        doc = self.b.store.load("mara")
+        doc.setdefault("studio", {}).setdefault("steps", {})["start"] = \
+            {"done_at": "2026-12-01T00:00:00"}
+        self.b.store.save(doc)
+        row = self._step_row("start")
+        self.assertEqual(row["status"], "done")
+        self.assertIsNone(row["done_by"])
+
+    def test_finish_with_no_name_standing_records_no_approver(self):
+        with self._named(None):
+            self.b.set_step("mara", "start", {"action": "finish"})
+        row = self._step_row("start")
+        self.assertEqual(row["status"], "done")
+        self.assertIsNone(row["done_by"])
+        mark = self.b.store.load("mara")["studio"]["steps"]["start"]
+        self.assertNotIn("done_by", mark)
+
+    def test_picture_approval_records_who_approved_on_the_entry_and_the_row(self):
+        from depthdriver.core import pictures as picreg
+        rel = self.b.rel(self._drop("mara-front.png"))
+        self._walk_to_body()
+        with self._named("Vira"):
+            out = self.b.set_still_state("mara", {"path": rel, "state": "approved"})
+        self.assertEqual(out["state_by"], "Vira")
+        doc = self.b.store.load("mara")
+        self.assertEqual(picreg.find_by_file(doc, rel)["state_by"], "Vira")
+        row = next(s for s in self.b.stills(doc) if s["path"] == rel)
+        self.assertEqual(row["state_by"], "Vira")
+
+    def test_a_rejection_by_another_name_replaces_the_approver(self):
+        rel = self.b.rel(self._drop("mara-front.png"))
+        self._walk_to_body()
+        with self._named("Vira"):
+            self.b.set_still_state("mara", {"path": rel, "state": "approved"})
+        with self._named("Marty"):
+            out = self.b.set_still_state("mara", {"path": rel, "state": "rejected"})
+        self.assertEqual(out["state_by"], "Marty")
+        doc = self.b.store.load("mara")
+        row = next(s for s in self.b.stills(doc) if s["path"] == rel)
+        self.assertEqual(row["state"], "rejected")
+        self.assertEqual(row["state_by"], "Marty")
+
+    def test_a_picture_judged_before_approvers_were_recorded_reads_unknown(self):
+        from depthdriver.core import pictures as picreg
+        rel = self.b.rel(self._drop("mara-front.png"))
+        self._walk_to_body()
+        with self._named("Vira"):
+            self.b.set_still_state("mara", {"path": rel, "state": "approved"})
+        doc = self.b.store.load("mara")
+        picreg.find_by_file(doc, rel).pop("state_by", None)
+        self.b.store.save(doc)
+        doc = self.b.store.load("mara")
+        row = next(s for s in self.b.stills(doc) if s.get("state") == "approved")
+        self.assertIsNone(row.get("state_by"))
+
+
 class Gates(GameCase):
     def setUp(self):
         super().setUp()
