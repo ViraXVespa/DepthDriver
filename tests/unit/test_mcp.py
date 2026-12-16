@@ -698,6 +698,64 @@ class McpCase(GameCase):
         self.assertTrue(got.get("isError"))
         self.assertIn("read-only", got["text"])
 
+    def test_refs_drift_out_needs_write_and_writes_nothing(self):
+        # Issue #1843: refs_drift says "Read-only" and only measures —
+        # but its `out` argument wrote a heatmap file for every
+        # drifting picture, to any folder on the machine, with no
+        # write gate: a read-only server created folders and files
+        # wherever the caller named. Now `out` goes through the write
+        # gate like every other write: refused read-only, with the
+        # folder never created; the measurement itself still runs
+        # read-only without `out`, and with --write the heatmap lands
+        # and is cited in its row, as before.
+        from depthdriver.data import add_ref, seed_ref
+        from tests.unit.test_drift import figure
+        td = tempfile.TemporaryDirectory()
+        self.addCleanup(td.cleanup)
+        pics = Path(td.name) / "pics"
+        pics.mkdir()
+        front = pics / "front.png"
+        figure().save(front)
+        loose = pics / "loose.png"
+        figure().save(loose)
+        plaid = pics / "plaid.png"
+        figure(plaid=True).save(plaid)
+        add_ref(self.store, "hero", "hero", front, "identity", "front")
+        seed_ref(self.store, "hero", "hero", "front.png")
+        add_ref(self.store, "hero", "hero", loose)
+        out = Path(td.name) / "evil-out"  # any folder, outside the game
+        got = self.call("refs_drift", {"type": "hero", "id": "hero",
+                                       "candidates": [str(plaid)],
+                                       "out": str(out)})
+        self.assertTrue(got.get("isError"))
+        self.assertIn("read-only", got["text"])
+        self.assertFalse(out.exists())
+        report = self.call("refs_drift", {"type": "hero", "id": "hero",
+                                          "candidates": [str(plaid)]})
+        row = next(r for r in report["rows"] if "plaid" in r["name"])
+        self.assertTrue(row["drift"])
+        self.assertEqual(row["evidence"], [])
+        self.assertFalse(out.exists())
+        report = self.call("refs_drift", {"type": "hero", "id": "hero",
+                                          "candidates": [str(plaid)],
+                                          "out": str(out)}, write=True)
+        row = next(r for r in report["rows"] if "plaid" in r["name"])
+        self.assertTrue(row["drift"])
+        heatmap = out / "plaid-drift-heatmap.png"
+        self.assertTrue(heatmap.is_file())
+        self.assertEqual(row["evidence"], [str(heatmap)])
+
+    def test_set_descriptions_name_the_write_gate(self):
+        # Issue #1843's smaller point: `set` and `set_many` are gated
+        # writes whose descriptions omitted the "Needs --write" phrase
+        # their sibling write tools carry, so the tool list alone did
+        # not tell an agent they are gated.
+        from depthdriver.mcp.server import _data_tools
+        described = {tool.name: tool.description for tool in _data_tools()}
+        self.assertIn("Needs --write", described["set"])
+        self.assertIn("Needs --write", described["set_many"])
+        self.assertIn("needs --write", described["refs_drift"])
+
     def test_img_gate_reports_are_not_refused_read_only(self):
         # Issue #1355: the gate-report family (guide-check, anim-qa,
         # markers, style, anchors) writes nothing and takes no --out,
