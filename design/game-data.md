@@ -250,7 +250,7 @@ mostly prose in `design/`.
 
 - `dd data create <type> "Name" [--id slug] [--template <id>]` (a new subject, blank or copied from a
   template subject of the same type; the MCP `create` tool is the same call), `dd data get <type>/<id> [--json]`, `dd data find --type enemy --tag undead`, `dd data set <type>/<id>
-  lore.description "..."`, `dd data link enemy/wolf drops item/wolf-pelt --chance 0.25`, `dd data graph
+  lore.description "..."`, `dd data link enemy/wolf drops item/wolf-pelt --prop chance=0.25`, `dd data graph
   enemy/wolf` (neighbors), `dd data upload-lore fall.md` (a markdown file becomes a lore subject),
   `dd data tags <type>/<id>` (the tags a prompt can reference for one subject),
   `dd data suggest-tags <type>/<id>` (tag suggestions from the local model; saves nothing). Every write goes through the same validation the studio uses.
@@ -478,9 +478,9 @@ mostly prose in `design/`.
   in plain words that the run read its subject with streams missing: an ablated run's output looks
   exactly like a whole one, so the record is the only place the ablation can be attributed.
 - **Tuning has to be a few calls** (question 13). Anything an agent may need to tune, stats and drop tables above
-  all, is editable with one or two commands: for example `dd data set enemy/wolf stats.hp 40`, `dd data link
-  enemy/wolf drops item/wolf-pelt --chance 0.3`, and a bulk form that applies one change to everything matching a
-  `find` (shape not designed yet). `dd data export` then regenerates the game's files.
+  all, is editable with one or two commands: for example `dd data set enemy/wolf sections.stats.hp 40`, `dd data link
+  enemy/wolf drops item/wolf-pelt --prop chance=0.3`, and a bulk form that applies one change to everything matching a
+  `find` (the MCP `set_many` tool, over the data layer's `set_many`). `dd data export` then regenerates the game's files.
 - The studio's JSON API gets `/data/...` routes with the same shapes. `dd img` (the image tools) is exposed the
   same way, so one JSON layer serves the CLI, the studio and agents.
 - **A thin MCP server, started early (question 17, decided).** Vira asked for whichever is more efficient long
