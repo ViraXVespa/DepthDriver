@@ -6,7 +6,8 @@ streams file, the subject records (each validated against the
 published subject schema, their chain edits swept, authored
 dialog decisions, their named subject references, mirrored links,
 stored links swept against the relation declarations and the data
-export) and the marks file.
+export), the files store's index swept against its record files, and
+the marks file.
 It returns the result as data (counts, problems, notes, ok) with
 the entries in print order, so the CLI prints from it and the MCP `check`
 tool returns it — neither holds its own copy of the composition.
@@ -201,6 +202,13 @@ def run_check(game, how: str = "") -> dict:
         # the snapshot reads each record once and every sweep reads
         # from it, where each sweep used to read the whole store again.
         with store.snapshot():
+            # The files store's index against its record files (issue
+            # #1957): every sweep below reads through the index, so its
+            # disagreements are named first, before they can colour
+            # another sweep's read. The sweep reads the backend's files
+            # directly, not the snapshot — the index is what it judges.
+            for p in store.index_problems():
+                problem(p)
             for p in progression_problems(store):
                 problem(p)
             for p in dialog_problems(store):

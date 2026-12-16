@@ -1515,8 +1515,9 @@ def cmd_migrate_store(args) -> int:
 
     The marks document moves with the records — one storage system, nothing
     left behind in the old one. The source is only read; the copy refuses
-    when the target already holds subjects, or when both stores hold marks,
-    so two stores are never silently merged. Whichever store a game uses day
+    when the target already holds subjects, when both stores hold marks,
+    or when the source's index disagrees with its record files, so two
+    stores are never silently merged and drift is never carried silently. Whichever store a game uses day
     to day is still the game's `[storage]` choice — after migrating, set it
     (or rely on the rule that a store with data keeps its backend).
     """

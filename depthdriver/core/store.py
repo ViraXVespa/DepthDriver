@@ -306,6 +306,15 @@ class Store:
     def list_subjects(self) -> list[dict]:
         return list(self.load_index()["subjects"])
 
+    def index_problems(self) -> list[str]:
+        """The store's index against its records, named disagreement by
+        disagreement — for a backend whose index is a separate artifact
+        that can drift from the records (the files backend's `index.json`,
+        issue #1957). A backend whose index rows are the records' own
+        table (SQLite) cannot disagree with them and reports nothing."""
+        sweep = getattr(self.backend, "index_problems", None)
+        return sweep() if sweep is not None else []
+
     def exists(self, subject_id: str) -> bool:
         return self.backend.read(subject_id) is not None
 

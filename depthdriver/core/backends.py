@@ -441,6 +441,93 @@ class FilesBackend:
             raise ValueError(f"invalid subject index: {path}")
         return doc
 
+    def index_problems(self) -> list[str]:
+        """The written index against the record files, compared whole.
+
+        `index.json` is a derived copy of each record's id, type, name and
+        updated stamp, but reads trust it — so a hand edit or a git merge
+        that changes a record file leaves the index stale in silence:
+        listings, `find` and the export index show the old name, and no
+        surface compared the two (issue #1957). This sweep names every
+        disagreement, in plain words: an index row whose name, type or
+        updated stamp differs from its record file; a row with no record
+        file behind it; a record file with no row; two rows or two files
+        claiming one id; a record whose own id or type disagrees with the
+        path it sits at; a record file that cannot be read. It never
+        raises — a store too damaged to compare is named, not crashed on.
+
+        An absent index is not drift: it is rebuilt from the records (see
+        `load_index`), so only the duplicate-file disagreement can stand
+        then, and only that is named.
+        """
+        problems: list[str] = []
+        # The record files, by id: id -> [(folder, path, doc or None)].
+        files: dict[str, list[tuple[str, Path, dict | None]]] = {}
+        if self.subjects.is_dir():
+            for path in sorted(self.subjects.glob("*/*.json")):
+                folder, sid = path.parent.name, path.stem
+                doc: dict | None = None
+                try:
+                    read = _read(path)
+                except (ValueError, OSError) as exc:
+                    problems.append(f"subjects/{folder}/{path.name} cannot be read ({exc}), "
+                                    f"so the index cannot be checked against it")
+                else:
+                    if isinstance(read, dict):
+                        doc = read
+                    else:
+                        problems.append(f"subjects/{folder}/{path.name} is not a subject record, "
+                                        f"so the index cannot be checked against it")
+                files.setdefault(sid, []).append((folder, path, doc))
+        for sid, entries in files.items():
+            if len(entries) > 1:
+                places = " and ".join(f"subjects/{folder}/{path.name}" for folder, path, _ in entries)
+                problems.append(f"two record files claim subject {sid}: {places} — "
+                                f"one id stands in exactly one file")
+            for folder, path, doc in entries:
+                if doc is not None and (doc.get("id") != sid or doc.get("type") != folder):
+                    problems.append(f"subjects/{folder}/{path.name} says id {doc.get('id')!r} and "
+                                    f"type {doc.get('type')!r}, but it sits at {folder}/{sid}")
+        if not self._index_path().is_file():
+            return problems
+        try:
+            rows = self.load_index()["subjects"]
+        except (ValueError, OSError) as exc:
+            return problems + [f"the subjects index cannot be read ({exc}), "
+                               f"so it cannot be checked against the record files"]
+        by_id: dict[str, dict] = {}
+        for row in rows:
+            if not isinstance(row, dict) or not isinstance(row.get("id"), str):
+                problems.append("the subjects index holds a row with no id")
+                continue
+            if row["id"] in by_id:
+                problems.append(f"the subjects index holds two rows for subject {row['id']}")
+            by_id[row["id"]] = row
+        for sid, row in by_id.items():
+            entries = files.get(sid) or []
+            if not entries:
+                problems.append(f"the subjects index lists {sid} as a {row.get('type')}, "
+                                f"but no record file stands at subjects/{row.get('type')}/{sid}.json")
+                continue
+            named = [entry for entry in entries if entry[0] == row.get("type")]
+            folder, _path_, doc = named[0] if named else entries[0]
+            if doc is None:
+                continue  # the unreadable file is already named above
+            for field in ("name", "type", "updated"):
+                theirs = doc.get(field)
+                if field == "updated" and not isinstance(theirs, str):
+                    theirs = ""  # a record with no stamp reads as unstamped, as in _rows_from_records
+                if row.get(field) != theirs:
+                    problems.append(f"the subjects index says {sid}'s {field} is {row.get(field)!r}, "
+                                    f"but subjects/{folder}/{sid}.json says {theirs!r} — "
+                                    f"reads trust the index, so the stale {field} is what listings show")
+        for sid, entries in files.items():
+            if sid not in by_id:
+                for folder, path, _doc in entries:
+                    problems.append(f"subjects/{folder}/{path.name} has no row in the subjects index — "
+                                    f"reads trust the index, so {sid} is invisible to listings")
+        return problems
+
     def _index_stamp(self) -> tuple:
         """A token naming the index's standing state, cheap to recompute:
         the index file's mtime and size, or — before any index has been
@@ -642,6 +729,28 @@ class FilesBackend:
             if path.is_file():
                 out[row["id"]] = _read(path)
         return out
+    def _remove_other_copies(self, doc: dict) -> None:
+        """Remove any other record file claiming this doc's id.
+
+        A record whose type changed MOVES: the old type's file is removed
+        in the same act as the new one is written, so one id never stands
+        in two files (issue #1957). Each candidate is read before it is
+        removed — a file that does not claim this id (a misplaced file,
+        an unreadable one) is left standing for the index sweep to name,
+        never deleted on a guess.
+        """
+        keep = self._path(doc["type"], doc["id"])
+        if not self.subjects.is_dir():
+            return
+        for path in sorted(self.subjects.glob(f"*/{doc['id']}.json")):
+            if path == keep:
+                continue
+            try:
+                other = _read(path)
+            except (ValueError, OSError):
+                continue
+            if isinstance(other, dict) and other.get("id") == doc["id"]:
+                path.unlink(missing_ok=True)
 
     def ids_with_tag(self, tag: str) -> set[str]:
         """The ids carrying one tag, from the index rows — the rows this
@@ -674,6 +783,7 @@ class FilesBackend:
                 self._check_rev(doc, expect_rev)
             before = self._before_digest()
             _write(self._path(doc["type"], doc["id"]), doc)
+            self._remove_other_copies(doc)
             index = self.load_index()
             rows = [r for r in index["subjects"] if r["id"] != doc["id"]]
             rows.append(_row(doc))
@@ -694,7 +804,8 @@ class FilesBackend:
         section, and with `expect_revs` every record's revision is
         compared before any file is written, so a refused batch leaves
         no record written (issue #1947). The links file is maintained
-        once for the batch, the same way.
+        once for the batch, the same way. A record whose type changed
+        moves, exactly as in `write`.
         """
         if not docs:
             return
@@ -705,6 +816,8 @@ class FilesBackend:
             before = self._before_digest()
             for doc in docs:
                 _write(self._path(doc["type"], doc["id"]), doc)
+            for doc in {doc["id"]: doc for doc in docs}.values():
+                self._remove_other_copies(doc)
             index = self.load_index()
             rows = {r["id"]: r for r in index["subjects"]}
             for doc in docs:
@@ -1102,11 +1215,21 @@ def copy_store(source, target) -> int:
     """Copy every record from one backend to an empty other; returns the count.
 
     Refuses in plain words when the target already holds any record, so a
-    migration never silently merges two stores. The source is only read.
+    migration never silently merges two stores — and when the source's
+    index disagrees with its record files (the files backend's sweep,
+    issue #1957), since a copy reads through the index. The source is
+    only read.
     """
     if target.has_data():
         raise ValueError("the target store already has subjects in it; refusing to merge two stores. "
                          "Move the target's data away first, or pick an empty target.")
+    sweep = getattr(source, "index_problems", None)
+    if sweep is not None:
+        problems = sweep()
+        if problems:
+            raise ValueError("the source store's index disagrees with its record files, and a copy "
+                             "reads through the index — it would drop or misname records silently: "
+                             + "; ".join(problems))
     count = 0
     for row in source.rows():
         doc = source.read(row["id"])
