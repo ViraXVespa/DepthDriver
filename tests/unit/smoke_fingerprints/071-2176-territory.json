@@ -1,0 +1,39 @@
+{
+  "seq": 71,
+  "pin": "PRE_2176_TERRITORY_ACTION_FINGERPRINTS",
+  "issues": [
+    "#2176"
+  ],
+  "note": "The inventory charge gains its proportion leg (issue #2176): where declared parts stand with their bands the charge now asks the size question \u2014 each declared part compared against the reference figure, or against the figure's own frame where no reference is presented, in the corroboration court's own size words \u2014 that its settlement sentence always promised to settle, and an off-size declared part becomes a charged ground for the count question's No; the review contract moves to version 8. review.py stands in the review closure every reviewed case hashes, so the reviewed population's fingerprints move. Recorded concurrently with the batch-export move (#1963, same seq, landed first) and re-recorded on the merged tree: the values superseded here are the merged fold's \u2014 the batch export's values for the cases both moves touch.",
+  "supersedes": {
+    "action:animate": "104cef98cd67e6dd",
+    "action:body@boss/model": "f64da7d0fa908031",
+    "action:body@character/model": "9ad8d96a12166e53",
+    "action:body@enemy/model": "e42f4f120aa1ae16",
+    "action:body@npc/body": "3511f021d7690cb0",
+    "action:body@sub-boss/model": "65e9fd812499a63f",
+    "action:edit": "794b07de76048ea8",
+    "action:edit@character/model": "5ca17e37a17dde8c",
+    "action:generate@biome/art": "2681c1c171c6930d",
+    "action:generate@building/views": "405310780b4d901b",
+    "action:generate@customization/piece": "a6abc41f3e5406f1",
+    "action:generate@decoration/art": "d5b3232dc5b1699d",
+    "action:generate@projectile/art": "40fa25345a8d7369",
+    "action:generate@resource/art": "2ecd0b831a2b23d9",
+    "action:generate@story-scene/panels": "bc3f08ec479cc3ff",
+    "action:generate@ui/art": "df213fb12ce9c75a",
+    "action:guide-redraw": "0c93924326bcb7df",
+    "action:ingest": "d8384fdcd0496411",
+    "action:keyframes": "c327d9dbdd822dba",
+    "action:overlay": "2852460e9d1811d7",
+    "action:preview-run": "a814e2a25ca85c0e",
+    "action:sheet": "9391364180257c00",
+    "action:smooth@boss/model": "4343926b72aa3586",
+    "action:smooth@enemy/model": "9318d49c6f14c1a3",
+    "action:smooth@npc/body": "2aa259d35c248f73",
+    "action:smooth@sub-boss/model": "b18e8cc80f9093e1",
+    "action:turnaround": "39a5e9c96ac959f5"
+  },
+  "values": {},
+  "values_unrecorded": true
+}
