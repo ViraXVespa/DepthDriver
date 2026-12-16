@@ -74,10 +74,15 @@ class Context:
     game_name: str = ""
 
     @classmethod
-    def for_game(cls, game) -> "Context":
+    def for_game(cls, game, type_id: str | None = None) -> "Context":
+        """The context of a game's ops. The palette is the style lock's, read by its one rule
+        (`Game.style_for`: the type's palette, then the game's, then the pack's — style-packs.md
+        §6.3), so a pack palette or a `[style.types.<id>]` palette reaches every op chain, not
+        only the Studio actions that ask `style_for` themselves. Callers that know the subject's
+        type pass it; with no type the rule falls back to game, then pack."""
         exp = game.export
         return cls(root=game.root, wip=game.wip, canvas_px=int(exp.get("canvas_px") or 0) or None,
-                   source_px=int(exp.get("source_px") or 0) or None, palette=(game.config.get("style") or {}).get("palette", ""),
+                   source_px=int(exp.get("source_px") or 0) or None, palette=game.style_for(type_id or "")["palette"],
                    game_name=game.name)
 
     def path(self, value) -> Path:

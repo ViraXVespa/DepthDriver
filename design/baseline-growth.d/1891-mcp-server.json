@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":194476,"issue":"#1891","path":"depthdriver/mcp/server.py","reason":"the read-only voicecheck fix (issue #1891): the handler carries the comment recording why no caller-supplied provider stands on a look-only operation, in place of the shorter provider construction it replaces","to":194511}]

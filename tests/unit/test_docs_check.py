@@ -66,6 +66,13 @@ class DocsCopiesAgree(unittest.TestCase):
         # the guard assigns it, and the list names nothing unread.
         self.assertEqual(docs_check.check_env_overrides(), [])
 
+    def test_clip_tool_lists_match_the_registry(self):
+        # Issue #1927: every dd clip tool has a row in TOOLS.md's
+        # Clips table and its edit function a place in the section's
+        # Python list, neither list names a tool that does not exist,
+        # and the section makes no stale sound claim.
+        self.assertEqual(docs_check.check_clip_tools(), [])
+
 
 class DocsGuardCatchesDrift(unittest.TestCase):
     def test_a_broken_relative_link_fails(self):
@@ -380,6 +387,88 @@ class DocsGuardCatchesDrift(unittest.TestCase):
             problems = self._env_problems(root)
         self.assertEqual(len(problems), 1)
         self.assertIn("DD_SMOKE_FILE", problems[0])
+
+    # The clip tree: a clip registry literal and a TOOLS.md whose
+    # Clips section carries a tool table and a Python list.
+    def _clip_tree(self, root: Path, tools: list[str], table: list[str],
+                   python_list: list[str],
+                   intro: str = "Clips are written as H.264 MP4."):
+        clip = root / "depthdriver" / "clip"
+        clip.mkdir(parents=True)
+        registry = ",\n".join(f'    ("{name}", "help", None, None)' for name in tools)
+        (clip / "cli.py").write_text(f"TOOLS = [\n{registry},\n]\n")
+        rows = "\n".join(f"| `{name}` | what it does |" for name in table)
+        listed = ", ".join(f"`{name}`" for name in python_list)
+        docs = root / "docs"
+        docs.mkdir()
+        (docs / "TOOLS.md").write_text(
+            f"## Clips: `dd clip`\n\n{intro}\n\n| Tool | What it does |\n|---|---|\n"
+            f"{rows}\n\nFrom Python: `from depthdriver.clip import edit` ({listed}); "
+            "every function raises.\n\n## Next section\n")
+
+    def _clip_problems(self, root: Path) -> list[str]:
+        saved = docs_check.REPO
+        docs_check.REPO = root
+        try:
+            return docs_check.check_clip_tools()
+        finally:
+            docs_check.REPO = saved
+
+    def test_the_clip_lists_cover_their_tree(self):
+        # `verify` stands in the Python list under its edit function,
+        # verify_join (the guard's CLIP_EDIT_FUNCTIONS table).
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._clip_tree(root, ["info", "verify"], ["info", "verify"],
+                            ["info", "verify_join"])
+            self.assertEqual(self._clip_problems(root), [])
+
+    def test_a_clip_tool_with_no_row_fails(self):
+        # Issue #1927's shape: a tool in --help with no row in the
+        # reference — the four verification tools stood so for months.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._clip_tree(root, ["info", "sigscan"], ["info"],
+                            ["info", "sigscan"])
+            problems = self._clip_problems(root)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("sigscan", problems[0])
+
+    def test_a_row_naming_no_clip_tool_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._clip_tree(root, ["info"], ["info", "ghost"],
+                            ["info"])
+            problems = self._clip_problems(root)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("ghost", problems[0])
+
+    def test_a_python_list_missing_a_function_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._clip_tree(root, ["info", "verify"], ["info", "verify"],
+                            ["info"])
+            problems = self._clip_problems(root)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("verify_join", problems[0])
+
+    def test_a_python_list_naming_no_function_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._clip_tree(root, ["info"], ["info"], ["info", "ghost"])
+            problems = self._clip_problems(root)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("ghost", problems[0])
+
+    def test_the_stale_sound_claim_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._clip_tree(root, ["info"], ["info"], ["info"],
+                            intro="Clips are written as H.264 MP4 without "
+                                  "sound under `./dd-clip-out/`.")
+            problems = self._clip_problems(root)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("without sound", problems[0])
 
 
 class FieldNotesReader(unittest.TestCase):
