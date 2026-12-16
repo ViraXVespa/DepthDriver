@@ -199,7 +199,7 @@
   },
   {
     "path": "depthdriver/core/check.py",
-    "bytes": 13068,
+    "bytes": 13196,
     "raises": [
       {
         "from": 11150,
@@ -224,6 +224,12 @@
         "to": 13068,
         "reason": "the migration registry (issue #1948): the new core/migrations.py, the dd migrate --dry-run wiring in cli/main.py, and the schema-upgrade offer in core/check.py",
         "issue": "#1948"
+      },
+      {
+        "from": 13068,
+        "to": 13196,
+        "reason": "issue #1952: the data layer carries the dialog and marker one-home problems and the export lift, and dd check composes the marker-home sweep beside the dialog sweep",
+        "issue": "#1952"
       }
     ]
   },
@@ -315,7 +321,7 @@
   },
   {
     "path": "depthdriver/data/__init__.py",
-    "bytes": 171627,
+    "bytes": 178831,
     "raises": [
       {
         "from": 161972,
@@ -346,6 +352,12 @@
         "to": 171627,
         "reason": "the lookups answer from the index: the derived tag table and tag index on the SQLite backend, tags on the files index rows, and the index-row name comparison in find and resolve_subject (issue #1962)",
         "issue": "#1962"
+      },
+      {
+        "from": 171627,
+        "to": 178831,
+        "reason": "issue #1952: the data layer carries the dialog and marker one-home problems and the export lift, and dd check composes the marker-home sweep beside the dialog sweep",
+        "issue": "#1952"
       }
     ]
   },
