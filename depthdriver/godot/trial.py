@@ -196,8 +196,7 @@ def _build_game(game_dir: Path) -> list[str]:
                                      "kind": "still", "state": "approved", "kept": rel,
                                      "args": {"trial": True}})
             store.save(doc, propagate=False)
-        for spec in CAST:
-            store.export(spec["id"])
+        store.export_many([spec["id"] for spec in CAST])
         write_data_export(store)
     finally:
         store.close()
@@ -277,14 +276,23 @@ def _refresh(game_dir: Path, dest: Path) -> dict:
     store = Store(game, Layout.real(game))
     out: dict = {"subjects": [], "art": [], "notes": []}
     try:
+        # The batch export refuses whole if any subject refuses, so the
+        # redo-flagged subjects — the ones this loop exists to skip with
+        # a note — are partitioned out first, with the same note the
+        # per-subject refusal used to produce.
+        ready = []
         for row in store.list_subjects():
             sid = row["id"]
-            try:
-                store.export(sid)
-            except ValueError as exc:
-                out["notes"].append(f"{sid}: not re-exported ({exc}); its last export stands")
+            hard = list(store.load(sid)["dirty"]["hard"])
+            if hard:
+                out["notes"].append(
+                    f"{sid}: not re-exported (needs a redo before export: {', '.join(hard)}); "
+                    "its last export stands")
                 continue
-            out["subjects"].append(sid)
+            ready.append(sid)
+        if ready:
+            store.export_many(ready)
+        out["subjects"] = ready
         try:
             write_data_export(store)
         except ValueError as exc:
