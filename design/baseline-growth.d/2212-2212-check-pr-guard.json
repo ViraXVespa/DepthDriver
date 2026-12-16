@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":33553,"issue":"#2212","path":"tools/check_pr.py","reason":"the fingerprint-records guard step joins the scoped guards (issue #2212)","to":33966}]

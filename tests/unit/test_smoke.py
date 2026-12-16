@@ -4059,16 +4059,21 @@ _FINGERPRINT_VALUE = re.compile(r"^[0-9a-f]{16}$")
 
 def _load_fingerprint_records(records_dir):
     """Read the per-move smoke fingerprint records (issue #1239) from
-    `records_dir`, in landing order: by seq, ties (two moves recorded
-    in concurrent branches against the same base, each taking the
-    next seq) ordered by pin — disjoint ties commute, and the chain
-    check in _fold_fingerprint_records is the arbiter of the rest.
-    The pins are a deliberate lock (issue #859): a fingerprint move
+    `records_dir`, in landing order: the standing records by seq,
+    ties ordered by pin — disjoint ties commute, and the chain
+    check in _fold_fingerprint_records is the arbiter of the rest —
+    then the records still in flight (issue #2212): a record is
+    authored unnumbered (next-<slug>.json, its seq null) and the
+    landing assigns its standing number, so in flight it folds
+    after the standing chain, by pin, where that number will put
+    it. The pins are a deliberate lock (issue #859): a fingerprint move
     must land as a recorded decision in smoke_fingerprints/, never
     as a silent re-record — see that directory's README.
     The pins these records carry are the ledger's memory, so a
     malformed record is refused in plain words, naming its file —
-    never read as a pin. Structural checks only; the chain between
+    never read as a pin: a landed record's seq is the standing
+    number its name carries, and an in-flight record carries none.
+    Structural checks only; the chain between
     records is _fold_fingerprint_records'."""
     records = []
     seen_pins = {}
@@ -4082,8 +4087,23 @@ def _load_fingerprint_records(records_dir):
             raise ValueError(f"{path.name}: a fingerprint record is a JSON object")
         rec = {"file": path.name, **raw}
         seq, pin = rec.get("seq"), rec.get("pin")
-        if not isinstance(seq, int) or isinstance(seq, bool) or seq < 1:
-            raise ValueError(f"{path.name}: a record's seq is a positive integer")
+        numbered = re.match(r"^(\d{3})-.+\.json$", path.name)
+        if numbered:
+            if not isinstance(seq, int) or isinstance(seq, bool) \
+                    or seq != int(numbered.group(1)) or seq < 1:
+                raise ValueError(
+                    f"{path.name}: a landed record's seq is the standing "
+                    "number its name carries")
+        elif path.name.startswith("next-"):
+            if seq is not None:
+                raise ValueError(
+                    f"{path.name}: an in-flight record carries no standing "
+                    "number — its seq is null until the landing assigns "
+                    "it (tools/fingerprint_records.py land)")
+        else:
+            raise ValueError(
+                f"{path.name}: a fingerprint record is named "
+                "NNN-<slug>.json once landed, next-<slug>.json in flight")
         if not isinstance(pin, str) or not pin.endswith("_FINGERPRINTS"):
             raise ValueError(f"{path.name}: a record's pin names the PRE_* view it feeds")
         if pin in seen_pins:
@@ -4116,11 +4136,13 @@ def _load_fingerprint_records(records_dir):
                 "before and after the move — a move that changes nothing is "
                 "not a move, and the pin would read fresh instead of stale")
         fork = rec.get("forked_from")
-        if fork is not None and (not isinstance(fork, int) or fork >= seq):
+        if fork is not None and (not isinstance(fork, int)
+                                 or isinstance(fork, bool) or fork < 1
+                                 or (seq is not None and fork >= seq)):
             raise ValueError(
                 f"{path.name}: forked_from names an earlier move's seq")
         records.append(rec)
-    records.sort(key=lambda r: (r["seq"], r["pin"]))
+    records.sort(key=lambda r: (r["seq"] is None, r["seq"] or 0, r["pin"]))
     if not records:
         raise ValueError(f"{records_dir}: no fingerprint records found")
     return records
@@ -4136,7 +4158,10 @@ def _fold_fingerprint_records(records):
     exception is a record that declares forked_from: it forked from the
     same base as that earlier move (the #683/#628 pair is the standing
     example), so its superseded values are checked against that move's.
-    Records for cases the baseline never tracked (the piece case, the
+    An in-flight record (seq null, issue #2212) folds after the standing
+    chain, so its superseded values are checked against the whole
+    standing fold — the base it will land on — and its fork, when it
+    declares one, names a standing move. Records for cases the baseline never tracked (the piece case, the
     frames-2d workflow case) declare values_unrecorded and stand
     outside the fold: their record is the only home their old values
     have, and their current fingerprints are derived live, never
@@ -4151,6 +4176,10 @@ def _fold_fingerprint_records(records):
                     "the whole baseline population — the fold starts there")
         elif not rec.get("values_unrecorded"):
             fork = rec.get("forked_from")
+            if fork is not None and fork not in by_seq:
+                raise ValueError(
+                    f"{rec['file']}: forked_from names move {fork}, which "
+                    "does not stand in this record set")
             for case, old in sup.items():
                 if fork is not None and case in by_seq[fork]["supersedes"]:
                     held = by_seq[fork]["supersedes"][case]
@@ -4166,7 +4195,8 @@ def _fold_fingerprint_records(records):
                         "the merged tree")
         fold.update(rec["values"])
         pins[rec["pin"]] = dict(sup)
-        by_seq[rec["seq"]] = rec
+        if rec["seq"] is not None:
+            by_seq[rec["seq"]] = rec
     return fold, pins
 
 
@@ -4967,6 +4997,7 @@ class TerritoryCaseTests(unittest.TestCase):
     PRE_2146_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2146_ACTION_FINGERPRINTS"]
     PRE_2146_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_2146_WORKFLOW_FINGERPRINTS"]
     PRE_2146_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2146_TERRITORY_ACTION_FINGERPRINTS"]
+    PRE_1962_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1962_ACTION_FINGERPRINTS"]
 
     # The fingerprint action:variant carried until the card judge
     # learned to read each region's colour as a number beside the
@@ -6446,6 +6477,23 @@ class TerritoryCaseTests(unittest.TestCase):
         for case_id in old:
             self.assertEqual(cov["cases"][case_id], "stale", case_id)
 
+    def test_entries_recorded_before_the_1962_index_lookups_read_stale(self):
+        """Entries for the twenty-four action cases from before the
+        name, tag and type lookups learned to answer from the index
+        (issue #1962) read stale: the data module is part of every
+        action case's fingerprint, and that code moved — find and
+        resolve_subject loaded every record to answer, and now
+        compare the name on the index row and take the tag from the
+        backend's tag index, loading only the matches. The answers
+        are unchanged; the code that produces them moved."""
+        old = self.PRE_1962_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
     def test_entries_recorded_before_the_1077_one_body_line_read_stale(self):
         """action:body and action:smooth entries from before the mesh
         one-body line was drawn where the scenarios promise (issue
@@ -7045,6 +7093,112 @@ class TerritoryCaseTests(unittest.TestCase):
             with self.assertRaises(ValueError) as caught:
                 _fingerprint_pins(records_dir)
         self.assertIn("035-9004.json", str(caught.exception))
+
+    def test_an_in_flight_record_folds_after_the_standing_chain(self):
+        """Issue #2212: a record authored in flight is unnumbered
+        (next-<slug>.json, seq null); it folds after the standing
+        chain — where the landing's number will put it — and its
+        pin view is its superseded values, exactly as a standing
+        record's is."""
+        base = self.BASELINE_ACTION_FINGERPRINTS
+        move = self._synthetic_record(
+            None, "PRE_9005_ACTION_FINGERPRINTS", "action:tile",
+            base["action:tile"], "eeee0000eeee0000")
+        with tempfile.TemporaryDirectory() as tmp:
+            records_dir = self._records_dir_copy(tmp)
+            (records_dir / "next-9005.json").write_text(
+                json.dumps(move, indent=2))
+            records = _load_fingerprint_records(records_dir)
+            baseline, pins = _fold_fingerprint_records(records)
+        self.assertEqual(records[-1]["file"], "next-9005.json")
+        self.assertIsNone(records[-1]["seq"])
+        self.assertEqual(baseline["action:tile"], "eeee0000eeee0000")
+        self.assertEqual(pins["PRE_9005_ACTION_FINGERPRINTS"],
+                         {"action:tile": base["action:tile"]})
+
+    def test_two_in_flight_moves_land_in_either_order(self):
+        """Issue #2212's acceptance: two branches each record a move
+        in flight against the same base, touching different cases.
+        Numbered at landing in either order, the merged record set
+        folds to the same baseline and pins with the chain whole —
+        neither landing renumbers anything by hand, and no number
+        is ever carried in flight to interpose."""
+        base = self.BASELINE_ACTION_FINGERPRINTS
+        nxt = max(r["seq"] for r in
+                  _load_fingerprint_records(FINGERPRINT_RECORDS_DIR)) + 1
+
+        def landed(tmp, order):
+            records_dir = self._records_dir_copy(tmp)
+            moves = {
+                "9001": self._synthetic_record(
+                    None, "PRE_9001_ACTION_FINGERPRINTS", "action:tile",
+                    base["action:tile"], "aaaa0000aaaa0000"),
+                "9002": self._synthetic_record(
+                    None, "PRE_9002_ACTION_FINGERPRINTS", "action:body",
+                    base["action:body"], "bbbb0000bbbb0000"),
+            }
+            for i, slug in enumerate(order):
+                rec = dict(moves[slug], seq=nxt + i)
+                (records_dir / f"{nxt + i:03d}-{slug}.json").write_text(
+                    json.dumps(rec, indent=2))
+            return _fingerprint_pins(records_dir)
+
+        with tempfile.TemporaryDirectory() as tmp_a, \
+                tempfile.TemporaryDirectory() as tmp_b:
+            baseline_a, pins_a = landed(tmp_a, ("9001", "9002"))
+            baseline_b, pins_b = landed(tmp_b, ("9002", "9001"))
+        self.assertEqual(baseline_a, baseline_b)
+        self.assertEqual(pins_a, pins_b)
+        self.assertEqual(baseline_a["action:tile"], "aaaa0000aaaa0000")
+        self.assertEqual(baseline_a["action:body"], "bbbb0000bbbb0000")
+
+    def test_an_in_flight_record_with_a_number_is_refused(self):
+        """A record that carries its standing number before it has
+        landed is refused in plain words naming the file: the
+        number is the landing's to assign, never the author's."""
+        move = self._synthetic_record(
+            99, "PRE_9006_ACTION_FINGERPRINTS", "action:tile",
+            "aaaa0000aaaa0000", "bbbb0000bbbb0000")
+        with tempfile.TemporaryDirectory() as tmp:
+            records_dir = self._records_dir_copy(tmp)
+            (records_dir / "next-9006.json").write_text(
+                json.dumps(move, indent=2))
+            with self.assertRaises(ValueError) as caught:
+                _fingerprint_pins(records_dir)
+        self.assertIn("next-9006.json", str(caught.exception))
+
+    def test_a_record_whose_name_and_seq_disagree_is_refused(self):
+        """A landed record's seq is the number its name carries; a
+        record whose two disagree is refused in plain words naming
+        the file."""
+        move = self._synthetic_record(
+            98, "PRE_9007_ACTION_FINGERPRINTS", "action:tile",
+            "aaaa0000aaaa0000", "bbbb0000bbbb0000")
+        with tempfile.TemporaryDirectory() as tmp:
+            records_dir = self._records_dir_copy(tmp)
+            (records_dir / "099-9007.json").write_text(
+                json.dumps(move, indent=2))
+            with self.assertRaises(ValueError) as caught:
+                _fingerprint_pins(records_dir)
+        self.assertIn("099-9007.json", str(caught.exception))
+
+    def test_an_in_flight_record_against_a_moved_base_is_refused(self):
+        """The chain check arbitrates in-flight records as it does
+        standing ones: a move whose superseded values are not the
+        standing fold's was written against the wrong base and is
+        refused on its own branch, naming the file and the case,
+        instead of poisoning a later branch's tree."""
+        move = self._synthetic_record(
+            None, "PRE_9008_ACTION_FINGERPRINTS", "action:tile",
+            "cccc0000cccc0000", "dddd0000dddd0000")
+        with tempfile.TemporaryDirectory() as tmp:
+            records_dir = self._records_dir_copy(tmp)
+            (records_dir / "next-9008.json").write_text(
+                json.dumps(move, indent=2))
+            with self.assertRaises(ValueError) as caught:
+                _fingerprint_pins(records_dir)
+        self.assertIn("next-9008.json", str(caught.exception))
+        self.assertIn("action:tile", str(caught.exception))
 
     def test_the_piece_case_declares_its_spread(self):
         """The #487 shape, pinned at derivation: four variants in one
@@ -12451,6 +12605,67 @@ class WatchTests(TempDirCase):
         watcher.run()
         self.assertEqual(recorded, ["f" * 40])
 
+    def test_a_denied_code_record_is_retried_at_the_boundary_and_lands(self):
+        """Issue #2218: the code record was one-shot — a denied first
+        write (the measured incident: the lock's replace refused at
+        the watch's restart) left the lock codeless for the process's
+        whole life. The record is now retried at every cycle
+        boundary until it lands: the startup attempt is denied here,
+        the first boundary's attempt takes the stamp, and no attempt
+        follows the landing."""
+        attempts: list[str] = []
+        recorded: list[str] = []
+
+        def flaky_note(stamp):
+            attempts.append(stamp)
+            if len(attempts) == 1:
+                raise PermissionError("Access is denied")
+            recorded.append(stamp)
+
+        watcher = self._make_watcher(stamp=lambda: "f" * 40,
+                                     code_note=flaky_note)
+        self._only(watcher, "workflow:qwen-int8")
+
+        def progress(line):
+            self._progress(line)
+            if "checking again later" in line:
+                watcher.stop()
+
+        watcher.progress = progress
+        watcher.run()
+        self.assertEqual(attempts, ["f" * 40, "f" * 40])
+        self.assertEqual(recorded, ["f" * 40])
+        denied = [line for line in self.lines
+                  if "could not record my code's" in line]
+        self.assertEqual(len(denied), 1, self.lines)
+        doc = ledger_mod.load(self.ledger_file)
+        self.assertEqual(doc["cases"]["workflow:qwen-int8"]["verdict"], "pass")
+
+    def test_an_unlandable_code_record_is_named_on_every_cycle(self):
+        """Issue #2218's other half: a code record that never lands
+        is said in the log on every cycle it stands — not once at
+        startup — and the failure never blocks the work: the record
+        is a courtesy to the surfaces, the cases are the work."""
+        def denied_note(stamp):
+            raise PermissionError("Access is denied")
+
+        watcher = self._make_watcher(stamp=lambda: "f" * 40,
+                                     code_note=denied_note)
+        self._only(watcher, "workflow:qwen-int8")
+
+        def progress(line):
+            self._progress(line)
+            if "checking again later" in line:
+                watcher.stop()
+
+        watcher.progress = progress
+        watcher.run()
+        denied = [line for line in self.lines
+                  if "could not record my code's" in line]
+        self.assertGreaterEqual(len(denied), 2, self.lines)
+        doc = ledger_mod.load(self.ledger_file)
+        self.assertEqual(doc["cases"]["workflow:qwen-int8"]["verdict"], "pass")
+
 
 class DocumentedSkipTests(TempDirCase):
     """Issue #2043: the documented-issue skip. A case whose standing
@@ -13242,6 +13457,39 @@ class LockTests(TempDirCase):
         doc = json.loads(self.path.read_text(encoding="utf-8"))
         self.assertEqual(doc["code"], "e" * 40)
         self.assertEqual(doc["activity"]["kind"], "waiting")
+        self.assertEqual(watch_mod.status(ledger)["code"], "e" * 40)
+        lock.release()
+
+    def test_a_denied_code_write_still_lands_with_the_next_record(self):
+        """Issue #2218, the measured incident's exact shape: the code
+        record's own write is denied at the watch's restart (the
+        lock's replace refused, WinError 5), and the watch's next
+        record — its activity, written minutes later — succeeds.
+        The stamp note_code was told is remembered before the write
+        is attempted and folded into that next record, so the lock
+        names the watch's code within its first cycle instead of
+        standing codeless for the process's life."""
+        ledger = Path(self.td.name) / "smoke.json"
+        lock = watch_mod.WatchLock(self.path)
+        self.assertIsNone(lock.acquire())
+        real_store = lock._store
+        attempts = []
+
+        def flaky_store(doc):
+            attempts.append(1)
+            if len(attempts) == 1:
+                raise PermissionError("Access is denied")
+            return real_store(doc)
+
+        lock._store = flaky_store
+        with self.assertRaises(PermissionError):
+            lock.note_code("e" * 40)
+        lock.note_activity({"kind": "running", "case": "workflow:qwen-int8",
+                            "label": "Qwen image, int8",
+                            "since": "2026-12-16T00:06:39-06:00"})
+        doc = json.loads(self.path.read_text(encoding="utf-8"))
+        self.assertEqual(doc["code"], "e" * 40)
+        self.assertEqual(doc["activity"]["kind"], "running")
         self.assertEqual(watch_mod.status(ledger)["code"], "e" * 40)
         lock.release()
 
