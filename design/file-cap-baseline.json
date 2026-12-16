@@ -165,7 +165,7 @@
   },
   {
     "path": "depthdriver/core/backends.py",
-    "bytes": 45892,
+    "bytes": 54415,
     "raises": [
       {
         "from": 25841,
@@ -190,6 +190,12 @@
         "to": 45892,
         "reason": "depthdriver/core/backends.py",
         "issue": "#1956"
+      },
+      {
+        "from": 45892,
+        "to": 54415,
+        "reason": "the cross-process concurrency contract (issue #1947): records carry a revision, saves reconcile against the stored record, and the backends compare the revision inside the write's lock or transaction",
+        "issue": "#1947"
       }
     ]
   },
@@ -305,7 +311,7 @@
   },
   {
     "path": "depthdriver/core/store.py",
-    "bytes": 56198,
+    "bytes": 68773,
     "raises": [
       {
         "from": 46812,
@@ -348,6 +354,12 @@
         "to": 56198,
         "reason": "Store.blank stamps the game's fixed project id; validate's project wording follows (issue #1959)",
         "issue": "#1959"
+      },
+      {
+        "from": 56198,
+        "to": 68773,
+        "reason": "the cross-process concurrency contract (issue #1947): records carry a revision, saves reconcile against the stored record, and the backends compare the revision inside the write's lock or transaction",
+        "issue": "#1947"
       }
     ]
   },
@@ -446,6 +458,18 @@
   {
     "path": "depthdriver/data/sheet.py",
     "bytes": 14160
+  },
+  {
+    "path": "depthdriver/data/travel.py",
+    "bytes": 10249,
+    "raises": [
+      {
+        "from": null,
+        "to": 10249,
+        "reason": "the cross-process concurrency contract (issue #1947): records carry a revision, saves reconcile against the stored record, and the backends compare the revision inside the write's lock or transaction",
+        "issue": "#1947"
+      }
+    ]
   },
   {
     "path": "depthdriver/data/voice.py",
