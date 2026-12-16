@@ -7008,10 +7008,15 @@ class TerritoryCaseTests(unittest.TestCase):
 
     # -- the records home (issue #1239) --
 
-    def _records_dir_copy(self, tmp):
+    def _records_dir_copy(self, tmp, standing_only=False):
         dst = Path(tmp) / "smoke_fingerprints"
         dst.mkdir()
         for path in sorted(FINGERPRINT_RECORDS_DIR.glob("*.json")):
+            if standing_only and path.name.startswith("next-"):
+                # An in-flight record is another branch's unlanded
+                # move: it is no part of the standing chain a test
+                # records its synthetic moves against.
+                continue
             (dst / path.name).write_text(path.read_text())
         return dst
 
@@ -7048,17 +7053,17 @@ class TerritoryCaseTests(unittest.TestCase):
         renumbered the other's, nor its own); and the two moves
         commute, folding to the same baseline and pins in either
         order."""
-        base = self.BASELINE_ACTION_FINGERPRINTS
-        nxt = max(r["seq"] for r in
-                  _load_fingerprint_records(FINGERPRINT_RECORDS_DIR)) + 1
-        move_a = self._synthetic_record(
-            nxt, "PRE_9001_ACTION_FINGERPRINTS", "action:tile",
-            base["action:tile"], "aaaa0000aaaa0000")
-        move_b = self._synthetic_record(
-            nxt, "PRE_9002_ACTION_FINGERPRINTS", "action:body",
-            base["action:body"], "bbbb0000bbbb0000")
         with tempfile.TemporaryDirectory() as tmp:
-            merged = self._records_dir_copy(tmp)
+            merged = self._records_dir_copy(tmp, standing_only=True)
+            base, _ = _fingerprint_pins(merged)
+            nxt = max(r["seq"] for r in
+                      _load_fingerprint_records(merged)) + 1
+            move_a = self._synthetic_record(
+                nxt, "PRE_9001_ACTION_FINGERPRINTS", "action:tile",
+                base["action:tile"], "aaaa0000aaaa0000")
+            move_b = self._synthetic_record(
+                nxt, "PRE_9002_ACTION_FINGERPRINTS", "action:body",
+                base["action:body"], "bbbb0000bbbb0000")
             (merged / f"{nxt:03d}-9001.json").write_text(json.dumps(move_a, indent=2))
             (merged / f"{nxt:03d}-9002.json").write_text(json.dumps(move_b, indent=2))
             records = _load_fingerprint_records(merged)
@@ -7142,12 +7147,11 @@ class TerritoryCaseTests(unittest.TestCase):
         folds to the same baseline and pins with the chain whole —
         neither landing renumbers anything by hand, and no number
         is ever carried in flight to interpose."""
-        base = self.BASELINE_ACTION_FINGERPRINTS
-        nxt = max(r["seq"] for r in
-                  _load_fingerprint_records(FINGERPRINT_RECORDS_DIR)) + 1
-
         def landed(tmp, order):
-            records_dir = self._records_dir_copy(tmp)
+            records_dir = self._records_dir_copy(tmp, standing_only=True)
+            base, _ = _fingerprint_pins(records_dir)
+            nxt = max(r["seq"] for r in
+                      _load_fingerprint_records(records_dir)) + 1
             moves = {
                 "9001": self._synthetic_record(
                     None, "PRE_9001_ACTION_FINGERPRINTS", "action:tile",
