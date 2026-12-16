@@ -237,7 +237,11 @@ def cmd_set(args) -> int:
         type_id, subject_id = _split(args.subject)
         store = _store(args)
         doc = set_field(store, type_id, subject_id, args.path, _value(args.value), by=args.by)
-        flagged = linked_flags(store, subject_id, by=args.by)
+        # The answer marks the editor's own flags with the name the save
+        # signed with: the explicit --by, else the host [me] name the
+        # `_sign` rule falls back to (issue #1919).
+        signer = (args.by or "").strip() or who(load_host())
+        flagged = linked_flags(store, subject_id, by=signer)
     except ValueError as exc:
         print(f"{NAME}: {exc}")
         return 1
@@ -248,8 +252,9 @@ def cmd_set(args) -> int:
         for row in flagged:
             for flag in row["soft"]:
                 raised = flag.get("by")
-                who = f"raised by {raised}" if raised else "unattributed"
-                print(f"{row['name']} might need a look: linked {doc['name']} changed ({who})")
+                label = f"raised by {raised}" if raised else "unattributed"
+                mine = " — your change" if flag.get("mine") else ""
+                print(f"{row['name']} might need a look: linked {doc['name']} changed ({label}){mine}")
     return 0
 
 

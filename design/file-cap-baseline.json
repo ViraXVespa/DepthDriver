@@ -211,7 +211,7 @@
   },
   {
     "path": "depthdriver/core/check.py",
-    "bytes": 13068,
+    "bytes": 13551,
     "raises": [
       {
         "from": 11150,
@@ -236,6 +236,12 @@
         "to": 13068,
         "reason": "the migration registry (issue #1948): the new core/migrations.py, the dd migrate --dry-run wiring in cli/main.py, and the schema-upgrade offer in core/check.py",
         "issue": "#1948"
+      },
+      {
+        "from": 13068,
+        "to": 13551,
+        "reason": "the condition-key near-miss sweep (condition_key_notes in the data module), its dd check wiring and its progression design words land",
+        "issue": "#2121"
       }
     ]
   },
@@ -347,7 +353,7 @@
   },
   {
     "path": "depthdriver/data/__init__.py",
-    "bytes": 173415,
+    "bytes": 180678,
     "raises": [
       {
         "from": 161972,
@@ -393,15 +399,21 @@
       },
       {
         "from": 172548,
-        "to": 173415,
-        "reason": "the decision-name index (#1911): the export contract docs now state what data.json carries \u2014 the index, where the full tables live, and the staleness that covers the names",
+        "to": 179811,
+        "reason": "the condition-key near-miss sweep (condition_key_notes in the data module), its dd check wiring and its progression design words land",
+        "issue": "#2121"
+      },
+      {
+        "from": 179811,
+        "to": 180678,
+        "reason": "the decision-name index (#1911), re-based on the composed tree after main moved: export_decisions in the data module, the export descriptions on the CLI and MCP surfaces",
         "issue": "#1911"
       }
     ]
   },
   {
     "path": "depthdriver/data/cli.py",
-    "bytes": 103850,
+    "bytes": 104185,
     "raises": [
       {
         "from": 103812,
@@ -411,8 +423,14 @@
       },
       {
         "from": 103825,
-        "to": 103850,
-        "reason": "the decision-name index (#1911): the export contract docs now state what data.json carries \u2014 the index, where the full tables live, and the staleness that covers the names",
+        "to": 104160,
+        "reason": "the #1919 mine-marking lands on all four surfaces at once: the CLI answer, the Studio data save and section save, and the MCP set answers with their flagged list",
+        "issue": "#1919"
+      },
+      {
+        "from": 104160,
+        "to": 104185,
+        "reason": "the decision-name index (#1911), re-based on the composed tree after main moved: export_decisions in the data module, the export descriptions on the CLI and MCP surfaces",
         "issue": "#1911"
       }
     ]
@@ -423,7 +441,15 @@
   },
   {
     "path": "depthdriver/data/progression.py",
-    "bytes": 15309
+    "bytes": 15570,
+    "raises": [
+      {
+        "from": 15309,
+        "to": 15570,
+        "reason": "the condition-key near-miss sweep (condition_key_notes in the data module), its dd check wiring and its progression design words land",
+        "issue": "#2121"
+      }
+    ]
   },
   {
     "path": "depthdriver/data/refs.py",
@@ -675,7 +701,7 @@
   },
   {
     "path": "depthdriver/mcp/server.py",
-    "bytes": 192919,
+    "bytes": 194501,
     "raises": [
       {
         "from": 177543,
@@ -727,8 +753,14 @@
       },
       {
         "from": 192894,
-        "to": 192919,
-        "reason": "the decision-name index (#1911): the export contract docs now state what data.json carries \u2014 the index, where the full tables live, and the staleness that covers the names",
+        "to": 194476,
+        "reason": "the #1919 mine-marking lands on all four surfaces at once: the CLI answer, the Studio data save and section save, and the MCP set answers with their flagged list",
+        "issue": "#1919"
+      },
+      {
+        "from": 194476,
+        "to": 194501,
+        "reason": "the decision-name index (#1911), re-based on the composed tree after main moved: export_decisions in the data module, the export descriptions on the CLI and MCP surfaces",
         "issue": "#1911"
       }
     ]
@@ -787,13 +819,19 @@
   },
   {
     "path": "depthdriver/setup/cli.py",
-    "bytes": 16487,
+    "bytes": 16554,
     "raises": [
       {
         "from": 16106,
         "to": 16487,
         "reason": "design/file-cap-baseline.json,design/docs-baseline.json",
         "issue": "#1950"
+      },
+      {
+        "from": 16487,
+        "to": 16554,
+        "reason": "the setup picker's Enter offer names the tested fit (#1845): the naming offer line lives in _choose_profile in the setup CLI",
+        "issue": "#1845"
       }
     ]
   },
@@ -1014,13 +1052,19 @@
   },
   {
     "path": "depthdriver/studio/api.py",
-    "bytes": 24121,
+    "bytes": 24156,
     "raises": [
       {
         "from": 23790,
         "to": 24121,
         "reason": "the jobs registry takes one cross-process lock, caps retained events, and refuses a second GPU job while one is queued or running",
         "issue": "#1847"
+      },
+      {
+        "from": 24121,
+        "to": 24156,
+        "reason": "the #1919 mine-marking lands on all four surfaces at once: the CLI answer, the Studio data save and section save, and the MCP set answers with their flagged list",
+        "issue": "#1919"
       }
     ]
   },
@@ -1138,7 +1182,7 @@
   },
   {
     "path": "depthdriver/studio/steps.py",
-    "bytes": 22519,
+    "bytes": 22770,
     "raises": [
       {
         "from": 21244,
@@ -1151,6 +1195,12 @@
         "to": 22519,
         "reason": "Approvals record who made them: the actor stamps on step finish/reopen and picture judging, and the step rows that carry them",
         "issue": "#1946"
+      },
+      {
+        "from": 22519,
+        "to": 22770,
+        "reason": "the #1919 mine-marking lands on all four surfaces at once: the CLI answer, the Studio data save and section save, and the MCP set answers with their flagged list",
+        "issue": "#1919"
       }
     ]
   },
@@ -1286,7 +1336,7 @@
   },
   {
     "path": "tools/baseline_growth.py",
-    "bytes": 15834,
+    "bytes": 16216,
     "raises": [
       {
         "from": null,
@@ -1299,12 +1349,18 @@
         "to": 15834,
         "reason": "CI programme item 1: branches stop carrying the rendered baseline-growth ledger \u2014 the pawl names any ledger that differs from the base's and the append writes denominations only; both tools grow past the cap and the growth stands as recorded debt",
         "issue": "#2211"
+      },
+      {
+        "from": 15834,
+        "to": 16216,
+        "reason": "the growth ledger render's route to main (issue #2256): the pawl learns the pure render diff, the renderer's docstring names the route",
+        "issue": "#2256"
       }
     ]
   },
   {
     "path": "tools/baseline_pawl.py",
-    "bytes": 18505,
+    "bytes": 24143,
     "raises": [
       {
         "from": null,
@@ -1323,6 +1379,12 @@
         "to": 18580,
         "reason": "CI programme item 1: branches stop carrying the rendered baseline-growth ledger \u2014 the pawl names any ledger that differs from the base's and the append writes denominations only; both tools grow past the cap and the growth stands as recorded debt",
         "issue": "#2211"
+      },
+      {
+        "from": 18505,
+        "to": 24143,
+        "reason": "the growth ledger render's route to main (issue #2256): the pawl learns the pure render diff, the renderer's docstring names the route",
+        "issue": "#2256"
       }
     ]
   },
@@ -1336,7 +1398,15 @@
   },
   {
     "path": "tools/build_triage_page.py",
-    "bytes": 15578
+    "bytes": 17317,
+    "raises": [
+      {
+        "from": 15578,
+        "to": 17317,
+        "reason": "the triage page shrinks to its residual (the #2233 shrink): the machinery note asks the executable its own version, and the docstrings record that the derivation resolves its own repo — the render's honest words are longer than the environment scan they replace",
+        "issue": "#2233"
+      }
+    ]
   },
   {
     "path": "tools/check_pr.py",
@@ -1400,13 +1470,19 @@
   },
   {
     "path": "tools/docs_check.py",
-    "bytes": 18454,
+    "bytes": 22227,
     "raises": [
       {
         "from": 15793,
         "to": 18454,
         "reason": "docs_check gains a relative-Markdown-link guard resolving every link target against the tracked files (issue #1865)",
         "issue": "#1865"
+      },
+      {
+        "from": 18454,
+        "to": 22227,
+        "reason": "docs_check gains the environment-override guard (issue #1929)",
+        "issue": "#1929"
       }
     ]
   },
@@ -1540,7 +1616,7 @@
   },
   {
     "path": "tools/pre_pr_gate.py",
-    "bytes": 16673,
+    "bytes": 17236,
     "raises": [
       {
         "from": 14734,
@@ -1559,6 +1635,12 @@
         "to": 16673,
         "reason": "tools/pre_pr_gate.py",
         "issue": "#2162"
+      },
+      {
+        "from": 16673,
+        "to": 17236,
+        "reason": "the gate's docstring records its residual nature (the #2233 shrink): the local runner for the declaration's direct steps, with the incapacity judgment retired from the step runner to the one landing-check consumption",
+        "issue": "#2233"
       }
     ]
   },

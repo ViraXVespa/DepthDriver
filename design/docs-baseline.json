@@ -359,7 +359,7 @@
   },
   {
     "path": "docs/CONFIG.md",
-    "bytes": 17237,
+    "bytes": 17425,
     "raises": [
       {
         "from": 16885,
@@ -372,6 +372,12 @@
         "to": 17237,
         "reason": "the config key table documents the fixed project id (issue #1959)",
         "issue": "#1959"
+      },
+      {
+        "from": 17237,
+        "to": 17425,
+        "reason": "docs name the DD_* environment overrides the code already read (issue #1929)",
+        "issue": "#1929"
       }
     ]
   },
@@ -463,7 +469,7 @@
   },
   {
     "path": "docs/SMOKE.md",
-    "bytes": 53949,
+    "bytes": 54011,
     "raises": [
       {
         "from": 53412,
@@ -476,6 +482,12 @@
         "to": 53949,
         "reason": "SMOKE.md documents the kept-run read in the command list and the reads list (#2037)",
         "issue": "#2037"
+      },
+      {
+        "from": 53949,
+        "to": 54011,
+        "reason": "docs name the DD_* environment overrides the code already read (issue #1929)",
+        "issue": "#1929"
       }
     ]
   },

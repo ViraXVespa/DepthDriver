@@ -20,6 +20,7 @@ from depthdriver import __version__
 from depthdriver.catalog import bricks as bricks_mod
 from depthdriver.catalog import scenarios as scenarios_mod
 from depthdriver.style import packs as packs_mod
+from depthdriver.config.host import who
 from depthdriver.core import buildlist, catalog, flow, profiles, roadmap
 from depthdriver.core import status as status_mod
 from depthdriver.core.check import run_check
@@ -29,7 +30,8 @@ from depthdriver.data import (add_link, add_pair_record, add_ref, add_ref_rule,
                               association_feed,
                               association_words, brick_ref_declaration, create_subject,
                               families_with_origin, find, find_links, find_pair_records,
-                              get, graph, ingest_cell_catalog, lift_facet_refs, place_ref,
+                              get, graph, ingest_cell_catalog, lift_facet_refs, linked_flags,
+                              place_ref,
                               read_cell_catalog, ref_drift, ref_tree, reject_fill, remove_family,
                               remove_pair_record,
                               remove_ref, remove_ref_rule, remove_signature, rule_feed,
@@ -931,22 +933,54 @@ def _h_create(server: "Server", args: dict) -> dict:
                           subject_id=args.get("id"), template=args.get("template"))
 
 
+def _signer(server: "Server", args: dict) -> str | None:
+    """The name a save through this call signs with: the call's `by`, else
+    the server's, else the host [me] name — the data layer's `_sign` rule,
+    resolved here so the answer's flagged list can mark the flags this
+    call raised as the caller's own (issue #1919)."""
+    return (args.get("by") or server.by or "").strip() or who()
+
+
+def _flagged_rows(store, subject_ids, by: str | None) -> list[dict]:
+    """The flagged list for one or several edited subjects: every subject
+    linked to any of them that holds a "Might need a look" flag from it,
+    its flags gathered under its one row — the list the CLI and the
+    Studio answer with, from the data layer's one derivation."""
+    rows: dict[str, dict] = {}
+    for sid in subject_ids:
+        for row in linked_flags(store, sid, by=by):
+            held = rows.setdefault(row["id"], {**row, "soft": []})
+            held["soft"].extend(row["soft"])
+    return [rows[sid] for sid in sorted(rows)]
+
+
 def _h_set(server: "Server", args: dict) -> dict:
     server._need_write()
-    return set_field(server.backend.store, args["type"], args["id"], args["path"], args["value"],
-                     by=args.get("by") or server.by)
+    store = server.backend.store
+    doc = set_field(store, args["type"], args["id"], args["path"], args["value"],
+                    by=args.get("by") or server.by)
+    return {"subject": doc,
+            "flagged": _flagged_rows(store, [args["id"]], _signer(server, args))}
 
 
 def _h_set_fields(server: "Server", args: dict) -> dict:
     server._need_write()
-    return set_fields(server.backend.store, args["type"], args["id"], args["items"],
-                      by=args.get("by") or server.by)
+    store = server.backend.store
+    report = set_fields(store, args["type"], args["id"], args["items"],
+                        by=args.get("by") or server.by)
+    if report["refused"] is None:
+        report["flagged"] = _flagged_rows(store, [args["id"]], _signer(server, args))
+    return report
 
 
 def _h_set_many(server: "Server", args: dict) -> dict:
     server._need_write()
-    return set_many(server.backend.store, args.get("type"), args.get("tag"), args.get("name"),
-                    args["path"], args["value"], by=args.get("by") or server.by)
+    store = server.backend.store
+    report = set_many(store, args.get("type"), args.get("tag"), args.get("name"),
+                      args["path"], args["value"], by=args.get("by") or server.by)
+    report["flagged"] = _flagged_rows(store, [row["id"] for row in report["applied"]],
+                                       _signer(server, args))
+    return report
 
 
 def _h_link(server: "Server", args: dict) -> dict:

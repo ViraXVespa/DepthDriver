@@ -195,21 +195,23 @@ class PlanTests(unittest.TestCase):
         self.assertEqual(fr.plan_assignments({72}, []), [])
         self.assertEqual(fr.plan_assignments({72}, ["072-1933.json"]), [])
 
-    def test_the_1956_move_takes_076(self):
-        """The first proof of the numbering route (issue #2238):
-        the #1956 records landed in flight form behind a standing
-        chain whose highest number is 75, and the assignment land
-        computes over that chain gives the move's three files
-        076."""
+    def test_a_three_file_move_behind_a_75_chain_takes_076(self):
+        """A move's three files — its own record and its two
+        companions — behind a standing chain whose highest number
+        is 75 all take 076, the companions sharing the move's
+        number. (The fixture stems are synthetic on purpose: a
+        test that names a real move's files couples itself to
+        that move's landing, and the drift check names the
+        coupling when the move takes its number.)"""
         plan = fr.plan_assignments(
             set(range(1, 76)),
-            ["next-1956-workflow.json", "next-1956.json",
-             "next-1956-territory.json"])
+            ["next-9001-workflow.json", "next-9001.json",
+             "next-9001-territory.json"])
         self.assertEqual(
             plan,
-            [("next-1956.json", "076-1956.json", 76),
-             ("next-1956-territory.json", "076-1956-territory.json", 76),
-             ("next-1956-workflow.json", "076-1956-workflow.json", 76)])
+            [("next-9001.json", "076-9001.json", 76),
+             ("next-9001-territory.json", "076-9001-territory.json", 76),
+             ("next-9001-workflow.json", "076-9001-workflow.json", 76)])
 
 
 class VerifyTests(unittest.TestCase):

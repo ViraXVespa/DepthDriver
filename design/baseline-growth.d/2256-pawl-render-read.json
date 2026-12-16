@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":18505,"issue":"#2256","path":"tools/baseline_pawl.py","reason":"the landing render's check (issue #2256): the pure render diff judged exactly on the ledger texts, the canonical render restated, the landed read's verdict on a render's base, and the render step's wording","to":24143}]

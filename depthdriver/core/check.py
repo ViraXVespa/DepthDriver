@@ -21,7 +21,8 @@ from depthdriver.core.notproven import CHECK_NOT_PROVEN, not_proven
 from depthdriver.core.status import Status
 from depthdriver.core.store import Layout, Store
 from depthdriver.core.subjectschema import subject_schema_problems
-from depthdriver.data import (dialog_problems, export_problems, find_mirrored_links,
+from depthdriver.data import (condition_key_notes, dialog_problems, export_problems,
+                              find_mirrored_links,
                               image_field_problems, known_relations, load_relations,
                               load_streams, ref_pool_notes, ref_pool_problems,
                               ref_primary_notes, stored_link_fit, stored_pair_fit,
@@ -202,6 +203,13 @@ def run_check(game, how: str = "") -> dict:
                 problem(p)
             for p in dialog_problems(store):
                 problem(p)
+            # Content condition keys (#2121): a key naming no declared
+            # condition is the game's own and legal, and a declared key
+            # is exact — but a key one letter from a declared condition
+            # is that condition mistyped, and silence would leave the
+            # content unable to ever fire on it. A note, not a problem.
+            for n in condition_key_notes(store):
+                note(n)
             for p in subject_reference_problems(store):
                 problem(p)
             # Reference pools (#737): an entry naming a file that is not there

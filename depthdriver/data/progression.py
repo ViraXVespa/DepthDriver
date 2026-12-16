@@ -14,7 +14,11 @@ progression flags and its named compound conditions in
   key: a key matching a condition id means that condition, any other
   key stays the game's own. The game evaluates the tree at runtime;
   DepthDriver only authors it, validates every reference it makes,
-  and carries it in the data export.
+  and carries it in the data export. One silence is not kept
+  (issue #2121): a content key one letter from a condition id is
+  that condition mistyped, so `dd check` names it — as a note, in
+  `depthdriver.data.condition_key_notes`; the key stays legal and
+  every further key stays unexamined.
 
 The interaction kinds a history leaf can name are declared on the
 relation itself (`interactions` in relations.yaml); the game's log of

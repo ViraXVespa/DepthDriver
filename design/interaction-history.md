@@ -109,6 +109,20 @@ unchanged; authored conditions slot into the same keyholes, and a
 condition can itself compose game keys (the `key` leaf below)
 instead of sitting beside them.
 
+One refinement, landed with issue #2121: the rule above leaves a
+mistyped key silent — a `when` one letter from a defined condition
+id names nothing the game was told about either, so the content can
+never fire on the condition its author meant, and nothing says so.
+`dd check` therefore names, as a **note** (never a problem — the key
+stays legal, and a game's own keys stay unexamined), any content key
+that sits one letter from a defined condition id, or differs from
+one only in letter case: the content's home, the key as written, and
+the condition it nearly names. Keys further than one letter from
+every defined condition draw no note. Flags are not part of this: a
+content key cannot name a flag (a flag is tested inside a tree,
+never by key), so the conditions are the only registry a key can
+miss against.
+
 A condition is a tree. Each node is exactly one of:
 
 | Node | Holds when |

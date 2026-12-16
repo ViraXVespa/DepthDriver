@@ -2857,8 +2857,11 @@ def dialog_problems(store: Store) -> list[str]:
     carries any decisions, since the panels are the scene's visual
     spine and a scene with no decisions still plays them. What DepthDriver
     cannot judge it does not: `when` keys stay the game's own, as
-    everywhere; what a skill check names and what a consequence tag maps
-    to are the game's vocabulary; an icon is judged only on naming a UI
+    everywhere — a key naming no declared condition is never a problem
+    here (a key one letter from a declared condition is
+    condition_key_notes' to name, as a note); what a skill check names
+    and what a consequence tag maps to are the game's vocabulary; an
+    icon is judged only on naming a UI
     subject that exists — whether that subject's picture suits the option
     is a person's call at review.
     """
@@ -2883,6 +2886,171 @@ def dialog_problems(store: Store) -> list[str]:
             out += [f"{doc['type']}/{doc['id']}: script: {p}" for p in problems]
         out += [f"{doc['type']}/{doc['id']}: {where}: {p}"
                 for where, p in _scene_panel_problems(doc)]
+    return out
+
+
+def _one_edit_apart(a: str, b: str) -> bool:
+    """Whether two keys differ by exactly one edit: one letter swapped
+    for another, one letter added or dropped, or two neighbouring
+    letters transposed — the slips a hand makes copying a key."""
+    if a == b or abs(len(a) - len(b)) > 1:
+        return False
+    if len(a) == len(b):
+        diffs = [i for i, (x, y) in enumerate(zip(a, b)) if x != y]
+        if len(diffs) == 1:
+            return True
+        if len(diffs) == 2:
+            i, j = diffs
+            return j == i + 1 and a[i] == b[j] and a[j] == b[i]
+        return False
+    if len(a) > len(b):
+        a, b = b, a
+    # a is the shorter by one letter: a single insertion apart.
+    i = 0
+    while i < len(a) and a[i] == b[i]:
+        i += 1
+    return a[i:] == b[i + 1:]
+
+
+def _near_miss(key: str, declared: list[str]) -> tuple[str, str] | None:
+    """(declared id, how the key differs) when a content key sits one
+    slip from a declared condition, else None. A difference of letter
+    case alone is its own slip — keys are case-sensitive, so a key
+    differing only in case names the condition no more than a key
+    differing by a letter does — and is the stronger signal, so it is
+    judged first."""
+    for cid in declared:
+        if key.casefold() == cid.casefold():
+            return cid, "differs only in letter case"
+    for cid in declared:
+        if _one_edit_apart(key, cid):
+            return cid, "differs by one letter"
+    return None
+
+
+def _content_condition_keys(doc: dict) -> list[tuple[str, str, str]]:
+    """Every condition key a record's content names, as (section, what,
+    key) triples: the `when` on dialog lines, decisions and options, on
+    a scene script's beats, decisions and options, on variant sets, and
+    a scene's trigger. `what` names the key's home in plain words
+    ("beat 2", "decision 'caught'", "the scene's trigger"). Blank and
+    malformed values name nothing — the tables' own shapes are a
+    dialog check's to judge."""
+    out: list[tuple[str, str, str]] = []
+
+    def take(section: str, what: str, value: object) -> None:
+        if isinstance(value, str) and value.strip():
+            out.append((section, what, value.strip()))
+
+    def named(row: dict, field: str) -> str | None:
+        value = row.get(field)
+        return value.strip() if isinstance(value, str) and value.strip() else None
+
+    def tables(section: str, data: dict) -> None:
+        lines = data.get("lines")
+        if isinstance(lines, list):
+            for place, row in enumerate(lines, start=1):
+                if isinstance(row, dict):
+                    key = named(row, "key")
+                    take(section, f"line {key!r}" if key else f"line {place}",
+                         row.get("when"))
+        for table, noun in (("decisions", "decision"), ("options", "option")):
+            rows = data.get(table)
+            if not isinstance(rows, list):
+                continue
+            for row in rows:
+                if not isinstance(row, dict):
+                    continue
+                rid = named(row, "id")
+                what = f"{noun} {rid!r}" if rid else f"a {noun}"
+                if table == "options":
+                    did = named(row, "decision")
+                    if rid and did:
+                        what = f"option {rid!r} of decision {did!r}"
+                take(section, what, row.get("when"))
+
+    for data in _dialog_data_of(doc):
+        tables("dialog", data)
+    for data in _scene_data_of(doc):
+        tables("script", data)
+        beats = data.get("beats")
+        if isinstance(beats, list):
+            for place, beat in enumerate(beats, start=1):
+                if isinstance(beat, dict):
+                    take("script", f"beat {place}", beat.get("when"))
+    sections = doc.get("sections")
+    if not isinstance(sections, dict):
+        return out
+    for sec_name, section in sections.items():
+        if not isinstance(section, dict):
+            continue
+        data = section.get("data")
+        if not isinstance(data, dict):
+            continue
+        rows = data.get("variants")
+        if isinstance(rows, list):
+            for row in rows:
+                if isinstance(row, dict):
+                    name = named(row, "name")
+                    take(sec_name,
+                         f"variant set {name!r}" if name else "a variant set",
+                         row.get("when"))
+    if _scene_data_of(doc):
+        details = sections.get("details")
+        if isinstance(details, dict) and isinstance(details.get("data"), dict):
+            take("details", "the scene's trigger", details["data"].get("trigger"))
+    return out
+
+
+def condition_key_notes(store: Store) -> list[str]:
+    """Plain-words notes on content keys that look like a mistyped
+    declared condition, for `dd check` (issue #2121).
+
+    A content key matching a declared condition id means that
+    condition; any other key is the game's own and DepthDriver does
+    not examine it (design/interaction-history.md) — a game may name
+    things no registry declares, so an undeclared key is never a
+    problem, and a declared key is never mentioned. The one silence
+    that costs is the near miss: a key one letter from a declared
+    condition is that condition mistyped, and as written the game
+    reads it as its own key, so the content can never fire on the
+    condition its author meant. Those keys are named here, as notes:
+    the content's home, the key as written, and the declared
+    condition it nearly names. Flags are not judged against: a
+    content key cannot name a flag (a flag is tested inside a
+    condition's tree, never by key), so the conditions are the only
+    registry a key can miss against. A game declaring no conditions
+    has no registry to miss against and hears nothing; a game whose
+    progression file does not load has that problem already and
+    gets none here.
+    """
+    try:
+        progression = load_progression(store.game)
+    except ValueError:
+        return []
+    declared = [entry["id"] for entry in progression["conditions"]]
+    if not declared:
+        return []
+    declared_set = set(declared)
+    out: list[str] = []
+    for entry in store.list_subjects():
+        try:
+            doc = store.load_raw(entry["id"])
+        except (ValueError, OSError):
+            continue
+        for section, what, key in _content_condition_keys(doc):
+            if key in declared_set:
+                continue
+            miss = _near_miss(key, declared)
+            if miss is None:
+                continue
+            cid, how = miss
+            out.append(f"{doc['type']}/{doc['id']}: {section}: {what} names key "
+                       f"{key!r}, which matches no declared condition — it {how} "
+                       f"from the declared condition {cid!r} (progression.yaml); "
+                       f"if that condition was meant, fix the key: as written the "
+                       f"game reads it as its own key, and this content never "
+                       f"fires on the condition")
     return out
 
 

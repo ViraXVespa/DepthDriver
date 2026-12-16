@@ -274,6 +274,20 @@ class RefusalForm(unittest.TestCase):
             self.assertEqual(bg.record_problem(rec),
                              bp._record_problem(rec), rec)
 
+    def test_the_render_text_agrees_with_the_pawls(self):
+        # The pawl restates the renderer's canonical text to
+        # judge the landing render (issue #2256) byte for byte;
+        # the two must produce the same bytes for any records.
+        spec2 = importlib.util.spec_from_file_location(
+            "baseline_pawl", REPO / "tools" / "baseline_pawl.py")
+        bp = importlib.util.module_from_spec(spec2)
+        spec2.loader.exec_module(bp)
+        cases = [[], [record("a.py")],
+                 [record("b.py"), record("a.py", frm=None)]]
+        for records in cases:
+            self.assertEqual(bp._render_text(records),
+                             bg.render_text(records), records)
+
 
 if __name__ == "__main__":
     unittest.main()
