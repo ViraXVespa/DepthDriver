@@ -335,7 +335,7 @@
   },
   {
     "path": "depthdriver/core/store.py",
-    "bytes": 68773,
+    "bytes": 68758,
     "raises": [
       {
         "from": 46812,
