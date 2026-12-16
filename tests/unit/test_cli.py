@@ -226,6 +226,22 @@ class Cli(unittest.TestCase):
         self.assertIn("profile 16gb is sized for 16 GB, but the detected card has 8 GB", out)
         self.assertNotEqual(code, 0)
 
+    def test_doctor_detects_an_amd_card_through_rocm_smi(self):
+        # Issue #1950: the doctor's GPU read is the shared vendor-neutral
+        # poll. An AMD card answers through rocm-smi, is named on the
+        # GPU line, and its size is the detected figure the fit checks
+        # compare against (24 GB here, so the 16 GB profile stands).
+        env = {"DD_HOST_FILE": "/nonexistent/none.toml", "DD_COMFY_URL": "http://127.0.0.1:9"}
+        rocm = ("GPU[0] : Card Series: Radeon RX 7900 XTX\n"
+                "GPU[0] : VRAM Total Memory (B): 25753026560\n")
+        fake = mock.Mock(stdout=rocm)
+        with mock.patch.dict("os.environ", env), \
+                mock.patch("shutil.which", return_value="/fake/rocm-smi"), \
+                mock.patch("subprocess.run", return_value=fake):
+            code, out = run("doctor", "--game", str(MINIGAME))
+        self.assertIn("GPU: Radeon RX 7900 XTX, 24560 MiB", out)
+        self.assertIn("profile 16gb was measured on: NVIDIA GeForce RTX 3080 Laptop GPU", out)
+
     def test_init_includes_the_settled_types(self):
         # The game's settled 15 types ship in the starter set (issue #247):
         # a fresh init carries every one of them, and --types can pick

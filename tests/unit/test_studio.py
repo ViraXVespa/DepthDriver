@@ -621,6 +621,89 @@ class PracticeWalk(GameCase):
         self.assertEqual(w.bad, [])
 
 
+class StillOwnership(GameCase):
+    """Issue #1953: a picture belongs to the subject it was made for.
+    The scratch scan's name reading settles a file on the longest
+    subject id it carries, and the picture registry (#1951) outranks
+    the name entirely — so `mara` never lists, and can never approve,
+    `mara-vell`'s pictures."""
+
+    def setUp(self):
+        super().setUp()
+        self.b = Backend(load_game(self.root))
+        self.b.create({"type": "hero", "name": "Mara", "id": "mara"})
+        self.b.create({"type": "hero", "name": "Mara Vell", "id": "mara-vell"})
+
+    def _drop(self, name):
+        from PIL import Image
+        gen = self.b.wip() / "gen"
+        gen.mkdir(parents=True, exist_ok=True)
+        p = gen / name
+        Image.new("RGBA", (32, 32), (200, 40, 40, 255)).save(p)
+        return p
+
+    def _paths(self, sid):
+        return [s["path"] for s in self.b.stills(self.b.store.load(sid))]
+
+    def _walk_to_body(self, sid):
+        from tests.walk import sample
+        doc = self.b.store.load(sid)
+        for row in self.b.step_states(doc):
+            if row["id"] == "body":
+                break
+            if row["status"] == "done":
+                continue
+            if row["fields"]:
+                self.b.save_section(sid, row["id"],
+                                    {"data": {fd["key"]: sample(fd) for fd in row["fields"]}})
+            self.b.set_step(sid, row["id"], {"action": "finish"})
+
+    def test_a_prefix_colliding_file_lists_only_on_its_own_subject(self):
+        rel = self.b.rel(self._drop("mara-vell-front.png"))
+        self.assertNotIn(rel, self._paths("mara"))
+        self.assertIn(rel, self._paths("mara-vell"))
+
+    def test_a_legacy_file_still_lists_on_the_subject_it_names(self):
+        rel = self.b.rel(self._drop("mara-front.png"))
+        self.assertIn(rel, self._paths("mara"))
+        self.assertNotIn(rel, self._paths("mara-vell"))
+
+    def test_approving_a_prefix_colliding_file_on_the_wrong_subject_is_refused(self):
+        from depthdriver.core import pictures as picreg
+        from depthdriver.studio.backend import ApiError
+        rel = self.b.rel(self._drop("mara-vell-front.png"))
+        # Both subjects are walked to the body step, so nothing but
+        # ownership can refuse mara's approval.
+        self._walk_to_body("mara")
+        self._walk_to_body("mara-vell")
+        with self.assertRaises(ApiError):
+            self.b.set_still_state("mara", {"path": rel, "state": "approved"})
+        self.assertEqual(picreg.registry(self.b.store.load("mara")), {},
+                         "the refused approval registered nothing on mara")
+        out = self.b.set_still_state("mara-vell", {"path": rel, "state": "approved"})
+        self.assertEqual(out["state"], "approved")
+        self.assertTrue(out["kept"].startswith("depthdriver/subjects/hero/mara-vell/"), out)
+
+    def test_a_registered_picture_is_never_the_wrong_subjects_candidate(self):
+        # Registered to mara-vell under a name that reads as mara's:
+        # the registry, not the name, says whose it is.
+        from depthdriver.core.jobs import Job
+        from depthdriver.studio.backend import ApiError
+        p = self._drop("mara-side.png")
+        rel = self.b.rel(p)
+        self.b.register("mara-vell", [p],
+                        Job("generate", "mara-vell", {}, gpu=True, simulated=True))
+        self.assertNotIn(rel, self._paths("mara"))
+        self.assertIn(rel, self._paths("mara-vell"))
+        self._walk_to_body("mara")
+        self._walk_to_body("mara-vell")
+        with self.assertRaises(ApiError) as caught:
+            self.b.set_still_state("mara", {"path": rel, "state": "approved"})
+        self.assertIn("belongs to mara-vell", str(caught.exception))
+        out = self.b.set_still_state("mara-vell", {"path": rel, "state": "approved"})
+        self.assertEqual(out["state"], "approved")
+
+
 class Gates(GameCase):
     def setUp(self):
         super().setUp()

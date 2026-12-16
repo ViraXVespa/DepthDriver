@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":29596,"issue":"#1917","path":"depthdriver/catalog/scenarios.py","reason":"Apply names the scenario link it does not make instead of dropping it in silence (issue #1917): the relation-refusal read and its plain-words ends, the rows the plan predicts and the result reports, and the skipped-outline row","to":33768}]

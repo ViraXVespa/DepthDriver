@@ -55,9 +55,9 @@ _ACTION_SCENARIO_B = {
                    "sheet: one figure, the same in every cell, whole in each, the "
                    "four views telling the four sides apart, with no cell empty, "
                    "doubled or cut off."),
-    # The declared-but-deferred case: it never runs (its declaration
-    # carries the skip and its reason), so this scenario is the
-    # standard its live proof will be judged against when it lands.
+    # This case runs: its harness gates and its video judge landed
+    # (issues #1987, #1988) and a kept run stands, so this scenario
+    # is the standard its film is judged against on every sweep.
     "preview-run": ("A preview-run test: the preview-run action packs what changed "
                     "into a copy of the game, runs the copy, and films the changed "
                     "thing on stage; the person's own game is never touched. A "

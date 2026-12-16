@@ -3511,6 +3511,27 @@ class LedgerCoverageTests(TempDirCase):
         self.assertIn("full-canvas layers", case_by_id["action:cutout"].scenario)
         self.assertNotIn("purpose", case_by_id["action:cutout"].parts)
 
+    def test_action_rows_carry_their_declared_promptless_shape(self):
+        """Action and territory rows carry `promptless` — whether the
+        action's declared shape takes no text prompt (issue #2146) —
+        read from the catalog declaration itself, so a surface
+        showing the case's ask can present the purpose as the charge
+        in the prompt's place for exactly the cases whose shape is
+        promptless, and for no others."""
+        from depthdriver.core import catalog
+
+        cov = coverage_mod.coverage({"schema": ledger_mod.SCHEMA, "cases": {}})
+        actions = {r["id"]: r for r in cov["actions"]}
+        for aid, spec in catalog.actions().items():
+            self.assertEqual(actions[aid]["promptless"],
+                             spec.get("prompt") is False, aid)
+        self.assertTrue(actions["preview-run"]["promptless"])
+        self.assertFalse(actions["body"]["promptless"])
+        for row in cov["territory"]:
+            spec = catalog.actions()[row["action"]]
+            self.assertEqual(row["promptless"],
+                             spec.get("prompt") is False, row["id"])
+
     def test_a_result_recorded_under_an_old_ask_reads_stale(self):
         """The prompt is part of a case's fingerprint, so a pass recorded
         before the asks changed (its fingerprint no longer matches the
@@ -4931,12 +4952,18 @@ class TerritoryCaseTests(unittest.TestCase):
     PRE_2153_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_2153_WORKFLOW_FINGERPRINTS"]
     PRE_2153_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2153_TERRITORY_ACTION_FINGERPRINTS"]
     PRE_1921_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1921_ACTION_FINGERPRINTS"]
+    PRE_2176_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2176_ACTION_FINGERPRINTS"]
+    PRE_2176_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_2176_WORKFLOW_FINGERPRINTS"]
+    PRE_2176_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2176_TERRITORY_ACTION_FINGERPRINTS"]
     PRE_1963_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1963_ACTION_FINGERPRINTS"]
     PRE_1963_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_1963_WORKFLOW_FINGERPRINTS"]
     PRE_1963_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1963_TERRITORY_ACTION_FINGERPRINTS"]
     PRE_1933_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1933_ACTION_FINGERPRINTS"]
     PRE_1933_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_1933_WORKFLOW_FINGERPRINTS"]
     PRE_1933_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1933_TERRITORY_ACTION_FINGERPRINTS"]
+    PRE_2146_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2146_ACTION_FINGERPRINTS"]
+    PRE_2146_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_2146_WORKFLOW_FINGERPRINTS"]
+    PRE_2146_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2146_TERRITORY_ACTION_FINGERPRINTS"]
 
     # The fingerprint action:variant carried until the card judge
     # learned to read each region's colour as a number beside the
@@ -5702,6 +5729,26 @@ class TerritoryCaseTests(unittest.TestCase):
             expected = "skipped" if self.by_id[case_id].skip else "stale"
             self.assertEqual(cov["cases"][case_id], expected, case_id)
 
+    def test_entries_recorded_before_the_2176_proportion_leg_read_stale(self):
+        """The twelve tracked reviewed entries from before the
+        proportion leg (issue #2176) read stale. review.py's
+        inventory charge stands in the review closure every
+        reviewed case hashes, and where declared parts stand with
+        their bands it now asks the size question — each declared
+        part compared against the reference figure in the court's
+        own size words, an off-size part a charged ground for
+        No — that its settlement sentence always promised to
+        settle; the review contract is version 8. The old values
+        are owed a re-run under the review as it now stands."""
+        old = self.PRE_2176_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
+
     def test_entries_recorded_before_the_1963_batch_export_read_stale(self):
         """The twenty-four tracked entries from before the batch
         export (issue #1963) read stale. depthdriver/core/store.py
@@ -5720,11 +5767,40 @@ class TerritoryCaseTests(unittest.TestCase):
             expected = "skipped" if self.by_id[case_id].skip else "stale"
             self.assertEqual(cov["cases"][case_id], expected, case_id)
 
+    def test_workflow_entries_recorded_before_the_2176_proportion_leg_read_stale(self):
+        """The workflow entries from before the proportion leg
+        read stale, the same read as the tracked set. Their old
+        values stand outside the tracked baseline, kept only by
+        record 071."""
+        old = self.PRE_2176_WORKFLOW_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
+
     def test_workflow_entries_recorded_before_the_1963_batch_export_read_stale(self):
         """The workflow entries from before the batch export read
         stale, the same read as the tracked set. Their old values
         stand outside the tracked baseline, kept only by record 071."""
         old = self.PRE_1963_WORKFLOW_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
+
+    def test_territory_entries_recorded_before_the_2176_proportion_leg_read_stale(self):
+        """The untracked action and territory entries from before
+        the proportion leg read stale, the same read as the
+        baseline set. Their old values stand outside the tracked
+        baseline, kept only by record 071. A skipped case reads
+        skipped, ahead of any entry's freshness."""
+        old = self.PRE_2176_TERRITORY_ACTION_FINGERPRINTS
         doc = {"schema": ledger_mod.SCHEMA, "cases": {
             case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
         self.assertEqual(ledger_mod.validate_doc(doc), [])
@@ -5787,6 +5863,56 @@ class TerritoryCaseTests(unittest.TestCase):
         baseline, kept only by record 072. A skipped case reads
         skipped, ahead of any entry's freshness."""
         old = self.PRE_1933_TERRITORY_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
+
+    def test_entries_recorded_before_the_2146_charge_words_read_stale(self):
+        """The twelve tracked entries from before the promptless
+        charge (issue #2146) read stale: the review contract went
+        to version 9 — a promptless-declared action run's slot
+        presents the case's purpose as its charge — and every
+        reviewed case's fingerprint carries the review's identity,
+        so the words those entries were judged under are not the
+        words that stand now, and the old values are owed a re-run
+        under them."""
+        old = self.PRE_2146_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
+
+    def test_workflow_entries_recorded_before_the_2146_charge_words_read_stale(self):
+        """The workflow entries from before the promptless charge
+        read stale, the same read as the tracked set: the review's
+        identity moved for every reviewed case. Their old values
+        stand outside the tracked baseline, kept only by record
+        073."""
+        old = self.PRE_2146_WORKFLOW_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
+
+    def test_territory_entries_recorded_before_the_2146_charge_words_read_stale(self):
+        """The untracked action and territory entries from before
+        the promptless charge read stale, the same read as the
+        baseline set: the promptless-declared cases among them now
+        present their purpose as their charge in the review
+        packet. Their old values stand outside the tracked
+        baseline, kept only by record 073. A skipped case reads
+        skipped, ahead of any entry's freshness."""
+        old = self.PRE_2146_TERRITORY_ACTION_FINGERPRINTS
         doc = {"schema": ledger_mod.SCHEMA, "cases": {
             case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
         self.assertEqual(ledger_mod.validate_doc(doc), [])
@@ -9881,6 +10007,45 @@ class RunnerFakeTests(TempDirCase):
         text = review_mod.assemble_prompt(case, bare, [], result_count=6)
         self.assertIn("It was fed no reference media", text)
         self.assertNotIn("the workflow takes no prompt", text)
+
+    def test_promptless_declared_case_presents_its_purpose_as_its_charge(self):
+        """A promptless-declared action case's review packet presents
+        the case's purpose as its charge in the prompt's place (issue
+        #2146 — the Author's flag on this case: "This doesn't ask it
+        to do anything."). preview-run takes no prompt by its
+        declared shape, so the slot denominates that shape and
+        carries the purpose — the charge the film is judged
+        against — where a prompted case carries its prompt."""
+        case = self.cases["action:preview-run"]
+        self.assertTrue(case.purpose)
+        entry = {"verdict": "pass",
+                 "request": {"prompt": None, "action": "preview-run"},
+                 "inputs": []}
+        text = review_mod.assemble_prompt(case, entry, [], result_count=1)
+        self.assertIn("the preview-run action takes no prompt, "
+                      "by its declared shape", text)
+        self.assertIn("The charge in the prompt's place is the "
+                      "case's purpose: " + case.purpose, text)
+        self.assertNotIn("ran without one", text)
+        self.assertNotIn(review_mod.NO_PROMPT, text)
+
+    def test_promptless_declared_case_without_a_purpose_names_the_defect(self):
+        """A promptless-declared case that declares no purpose has
+        nothing to stand in the prompt's place (issue #2146): the
+        packet names that absence as the case's defect, in plain
+        words — never a blank slot a reviewer reads as no charge."""
+        import copy
+
+        case = copy.copy(self.cases["action:preview-run"])
+        case.purpose = ""
+        entry = {"verdict": "pass",
+                 "request": {"prompt": None, "action": "preview-run"},
+                 "inputs": []}
+        text = review_mod.assemble_prompt(case, entry, [], result_count=1)
+        self.assertIn("the case declares no purpose to stand in the "
+                      "prompt's place", text)
+        self.assertIn("that absence is a defect in the case", text)
+        self.assertNotIn("The charge in the prompt's place is", text)
 
     def test_picture_operation_cases_pass(self):
         """The picture-operation cases end to end against the fake: the

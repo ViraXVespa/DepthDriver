@@ -39,11 +39,19 @@
   },
   {
     "path": "depthdriver/catalog/scenarios.py",
-    "bytes": 29596
+    "bytes": 33768,
+    "raises": [
+      {
+        "from": 29596,
+        "to": 33768,
+        "reason": "Apply names the scenario link it does not make instead of dropping it in silence (issue #1917): the relation-refusal read and its plain-words ends, the rows the plan predicts and the result reports, and the skipped-outline row",
+        "issue": "#1917"
+      }
+    ]
   },
   {
     "path": "depthdriver/cli/main.py",
-    "bytes": 58143,
+    "bytes": 58307,
     "raises": [
       {
         "from": 51536,
@@ -68,6 +76,12 @@
         "to": 58143,
         "reason": "brand assets coverage: depthdriver/brand.py lands (the declaration, the derivation, the prove check behind dd brand), and cli/main.py registers the brand command beside glyphs",
         "issue": "#2084"
+      },
+      {
+        "from": 58143,
+        "to": 58307,
+        "reason": "design/file-cap-baseline.json,design/docs-baseline.json",
+        "issue": "#1950"
       }
     ]
   },
@@ -193,7 +207,15 @@
   },
   {
     "path": "depthdriver/core/profiles.py",
-    "bytes": 11702
+    "bytes": 11853,
+    "raises": [
+      {
+        "from": 11702,
+        "to": 11853,
+        "reason": "design/file-cap-baseline.json,design/docs-baseline.json",
+        "issue": "#1950"
+      }
+    ]
   },
   {
     "path": "depthdriver/core/store.py",
@@ -613,7 +635,27 @@
   },
   {
     "path": "depthdriver/setup/cli.py",
-    "bytes": 16106
+    "bytes": 16487,
+    "raises": [
+      {
+        "from": 16106,
+        "to": 16487,
+        "reason": "design/file-cap-baseline.json,design/docs-baseline.json",
+        "issue": "#1950"
+      }
+    ]
+  },
+  {
+    "path": "depthdriver/setup/core.py",
+    "bytes": 10648,
+    "raises": [
+      {
+        "from": null,
+        "to": 10648,
+        "reason": "design/file-cap-baseline.json,design/docs-baseline.json",
+        "issue": "#1950"
+      }
+    ]
   },
   {
     "path": "depthdriver/sizes/report.py",
@@ -669,7 +711,15 @@
   },
   {
     "path": "depthdriver/smoke/coverage.py",
-    "bytes": 42065
+    "bytes": 42686,
+    "raises": [
+      {
+        "from": 42065,
+        "to": 42686,
+        "reason": "issue #2146: the promptless-declared charge presentation \u2014 the review slot denominates the declared shape and carries the case purpose as its charge (review.py), and coverage rows carry the action declared promptless shape (coverage.py)",
+        "issue": "#2146"
+      }
+    ]
   },
   {
     "path": "depthdriver/smoke/fixtures.py",
@@ -702,7 +752,7 @@
   },
   {
     "path": "depthdriver/smoke/review.py",
-    "bytes": 104122,
+    "bytes": 109322,
     "raises": [
       {
         "from": 87525,
@@ -733,6 +783,18 @@
         "to": 104122,
         "reason": "the J7 meshset charge/presentation fix: the charge seam in review.py, plural-reference enrolment in harvest.py, presentation scoping and plural fabrication in run.py, the references/prompt contract in setlib.py",
         "issue": "#2155"
+      },
+      {
+        "from": 104122,
+        "to": 106966,
+        "reason": "the proportion leg of the inventory charge: the size question the bands settlement promises, charged where declared parts stand with their bands",
+        "issue": "#2176"
+      },
+      {
+        "from": 106966,
+        "to": 109322,
+        "reason": "issue #2146: the promptless-declared charge presentation \u2014 the review slot denominates the declared shape and carries the case purpose as its charge (review.py), and coverage rows carry the action declared promptless shape (coverage.py)",
+        "issue": "#2146"
       }
     ]
   },
@@ -806,7 +868,15 @@
   },
   {
     "path": "depthdriver/studio/hardware.py",
-    "bytes": 14976
+    "bytes": 15103,
+    "raises": [
+      {
+        "from": 14976,
+        "to": 15103,
+        "reason": "design/file-cap-baseline.json,design/docs-baseline.json",
+        "issue": "#1950"
+      }
+    ]
   },
   {
     "path": "depthdriver/studio/marks.py",
@@ -878,7 +948,15 @@
   },
   {
     "path": "depthdriver/studio/stills.py",
-    "bytes": 17201
+    "bytes": 19889,
+    "raises": [
+      {
+        "from": 17201,
+        "to": 19889,
+        "reason": "the stills scan settles a file on the longest subject id its name carries and the listing and judging paths read the picture registry across subjects, so one subject's pictures are never another's candidate",
+        "issue": "#1953"
+      }
+    ]
   },
   {
     "path": "depthdriver/studio/subjects.py",
@@ -956,25 +1034,43 @@
   },
   {
     "path": "tools/baseline_growth.py",
-    "bytes": 15216,
+    "bytes": 15834,
     "raises": [
       {
         "from": null,
         "to": 15216,
         "reason": "the baseline-growth append lands in the ledger tool (the record form, the chain check, the denomination write); the tool grows past the cap and enters the baseline as recorded debt",
         "issue": "#2034"
+      },
+      {
+        "from": 15216,
+        "to": 15834,
+        "reason": "CI programme item 1: branches stop carrying the rendered baseline-growth ledger \u2014 the pawl names any ledger that differs from the base's and the append writes denominations only; both tools grow past the cap and the growth stands as recorded debt",
+        "issue": "#2211"
       }
     ]
   },
   {
     "path": "tools/baseline_pawl.py",
-    "bytes": 12858,
+    "bytes": 18505,
     "raises": [
       {
         "from": null,
         "to": 12858,
         "reason": "the baseline pawl grows past the cap judging growth denominations and verifying the rendered ledger; it enters the baseline as recorded debt",
         "issue": "#2179"
+      },
+      {
+        "from": 12858,
+        "to": 17992,
+        "reason": "the pawl gains its landed read (issue #2187): the whole-ledger comparison, its two CLI flags and the landed pass lines",
+        "issue": "#2187"
+      },
+      {
+        "from": 17992,
+        "to": 18580,
+        "reason": "CI programme item 1: branches stop carrying the rendered baseline-growth ledger \u2014 the pawl names any ledger that differs from the base's and the append writes denominations only; both tools grow past the cap and the growth stands as recorded debt",
+        "issue": "#2211"
       }
     ]
   },

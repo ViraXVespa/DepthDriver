@@ -107,6 +107,9 @@ def render_profile(doc: dict, *, studio: bool = False) -> str:
         lines.append(f"about = {_toml_string(doc['about'])}")
     if doc.get("tight_above_mib"):
         lines.append(f"tight_above_mib = {int(doc['tight_above_mib'])}")
+    if doc.get("measured_on"):
+        items = ", ".join(_toml_string(v) for v in doc["measured_on"])
+        lines.append(f"measured_on = [{items}]")
     models = doc.get("models") or {}
     lines.append("")
     lines.append("[models]")
