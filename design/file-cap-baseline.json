@@ -705,7 +705,15 @@
   },
   {
     "path": "depthdriver/smoke/coverage.py",
-    "bytes": 42065
+    "bytes": 42686,
+    "raises": [
+      {
+        "from": 42065,
+        "to": 42686,
+        "reason": "issue #2146: the promptless-declared charge presentation \u2014 the review slot denominates the declared shape and carries the case purpose as its charge (review.py), and coverage rows carry the action declared promptless shape (coverage.py)",
+        "issue": "#2146"
+      }
+    ]
   },
   {
     "path": "depthdriver/smoke/fixtures.py",
@@ -738,7 +746,7 @@
   },
   {
     "path": "depthdriver/smoke/review.py",
-    "bytes": 106966,
+    "bytes": 109322,
     "raises": [
       {
         "from": 87525,
@@ -775,6 +783,12 @@
         "to": 106966,
         "reason": "the proportion leg of the inventory charge: the size question the bands settlement promises, charged where declared parts stand with their bands",
         "issue": "#2176"
+      },
+      {
+        "from": 106966,
+        "to": 109322,
+        "reason": "issue #2146: the promptless-declared charge presentation \u2014 the review slot denominates the declared shape and carries the case purpose as its charge (review.py), and coverage rows carry the action declared promptless shape (coverage.py)",
+        "issue": "#2146"
       }
     ]
   },

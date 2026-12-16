@@ -617,16 +617,39 @@ export function KnownBlock({ row, variant = "record" }: { row: SmokeRow; variant
 // The Input Prompt Area: the ask the run is judged against (#691),
 // behind its own expansion — it no longer stands open over the
 // results. An empty ask is one plain line with no area at all
-// (#852 point 3).
+// (#852 point 3) — except a promptless-declared case (#2146): its
+// action takes no text prompt by its declared shape, so its
+// charge — its purpose — stands in the prompt's place behind the
+// same expansion, denominated as the action's own shape. The bare
+// line read as the case asking nothing, which was the Author's
+// flag on preview-run ("This doesn't ask it to do anything.").
 export function PromptArea({ row }: { row: SmokeRow }) {
   const ask = reviewAskOf(row);
-  if (!ask) return <p className="small smoke-prompt-empty">No text prompt sent.</p>;
-  return (
-    <details className="details smoke-prompt-area">
-      <summary>Input prompt</summary>
-      <StandingAsk title="What was asked" ask={ask} />
-    </details>
-  );
+  if (ask)
+    return (
+      <details className="details smoke-prompt-area">
+        <summary>Input prompt</summary>
+        <StandingAsk title="What was asked" ask={ask} />
+      </details>
+    );
+  if (row.promptless && row.purpose)
+    return (
+      <details className="details smoke-prompt-area">
+        <summary>Charge — this action takes no prompt</summary>
+        <StandingAsk title="What it was asked to prove" ask={{ prompt: row.purpose, negative: null }} />
+      </details>
+    );
+  // No prompt, and no purpose that could stand as the charge,
+  // where a case exists to declare one: that absence is the
+  // case's defect, named — never a silently blank area.
+  if (row.case && !row.purpose)
+    return (
+      <p className="small smoke-prompt-empty">
+        No text prompt sent, and the case declares no purpose — nothing states what this run was
+        asked to do. That absence is a defect in the case.
+      </p>
+    );
+  return <p className="small smoke-prompt-empty">No text prompt sent.</p>;
 }
 
 // The Results area: what the run made — the given/made pair (the

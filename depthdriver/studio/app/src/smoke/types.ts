@@ -168,6 +168,10 @@ export interface SmokeRow {
   /** What the case proves, in plain words, where the case declares
    * one (#869) — the intent its result is judged against. */
   purpose?: string | null;
+  /** Whether the row's action takes no text prompt by its declared
+   * shape (#2146): its charge is its purpose, presented in the
+   * prompt's place — never an empty prompt. */
+  promptless?: boolean;
   entry: SmokeEntry | null;
   entry_current: boolean;
   expects_inputs: boolean;
