@@ -21,15 +21,33 @@ each size baseline at the merge base and in the change, and:
 The ledger (design/baseline-growth.json) is not hand-carried
 (issue #2179, GameRight #739's shape): it renders at landing
 from the union of landed denominations (tools/baseline_growth.py).
-And a change does not carry it at all (issue #2211): the pawl
-fails any change in which the ledger differs from the ledger
-at the base — a record carried in it, or a render of the
+And a change does not carry it (issue #2211): the pawl fails
+any change in which the ledger differs from the ledger at
+the base — a record carried in it, or a render of the
 change's own denominations, alike — instead of adjudicating a
-branch's copy. The render lives on main only, carried there
-by the landing workflow; the pawl's judgements of a change run
-on its denominations alone. (The base ledger is still read: a
-record the change carries into denominations that already
-stands in it is history, not a new record.)
+branch's copy. The pawl's judgements of an ordinary change
+run on its denominations alone. (The base ledger is still
+read: a record the change carries into denominations that
+already stands in it is history, not a new record.)
+
+The one ledger a pull request may carry is the render
+itself (issue #2256). Until this issue a workflow carried
+the render onto main by direct push; branch protection
+declines those pushes (GH006), so the render now lands as
+its own pull request — the landing desk's render step, the
+last step of its landing sequence: a branch off current
+main carrying the ledger and, in the pawl's surface,
+nothing else. The pawl accepts a ledger difference only in
+that shape, and judges it exactly: the baselines and the
+denominations stand as they stood at the base, and the
+ledger the change carries is the byte-exact render of the
+base's denominations — same records, same order, same
+bytes the renderer produces. Any other difference falls
+back to the standing refusals. And a render over a base
+whose ledger already carries a record no denomination
+carries is refused with that record named (the landed
+read's verdict on the base): the render must never
+silently drop a hand-carried record (issue #2187).
 
 The change read has a blind side (issue #2187): it judges a
 change against its base, so a record hand-carried into the
@@ -40,12 +58,13 @@ landed read closes it: with --landed the pawl judges the
 tree as it stands, no base — the ledger against the render
 of its own denominations, whole — and a record standing in
 the ledger that no denomination carries is named, with the
-record identified. The landing carry
-(.github/workflows/baseline-growth.yml) runs that read on
-every push to main that moves either side of the comparison,
-before its render, so the next hand-carried record is named
-at its own landing, in the open, instead of being rendered
-away silently or found by a later change's gate.
+record identified. The render step runs that read before
+its render, permitting the not-yet-rendered (the render's
+own work), and after its landing, whole; the suite's
+standing-tree read holds the tree to the same verdict, so
+the next hand-carried record is named in the open instead
+of being rendered away silently or found by a later
+change's gate.
 
 Judged: design/file-cap-baseline.json and
 design/docs-baseline.json (dupe records are not judged). An
@@ -134,6 +153,16 @@ def _union(groups: list[list[dict]]) -> list[dict]:
     return records
 
 
+def _render_text(records: list[dict]) -> str:
+    """The ledger's canonical text for a record list — the
+    renderer's rule (tools/baseline_growth.py's render_text),
+    restated; the two are kept in agreement by the tests."""
+    if not records:
+        return "[]\n"
+    lines = [json.dumps(r, ensure_ascii=False) for r in records]
+    return "[\n" + ",\n".join(lines) + "\n]\n"
+
+
 def _describe(record: dict) -> str:
     return (f"{record.get('baseline')}: {record.get('path')} "
             f"{record.get('from')} -> {record.get('to')}")
@@ -160,14 +189,21 @@ def _record_problem(record: dict) -> str:
 def check(base: dict[str, dict[str, int] | None],
           head: dict[str, dict[str, int] | None],
           base_denoms: list[list[dict]], head_denoms: list[list[dict]],
-          base_ledger: list[dict], head_ledger: list[dict]) -> list[str]:
+          base_ledger: list[dict], head_ledger: list[dict],
+          *, base_ledger_text: str | None = None,
+          head_ledger_text: str | None = None) -> list[str]:
     """The pawl's verdict, as problem lines (empty is a pass).
     base/head map each baseline to its entries (None: the file
     does not stand); the denom args are each side's denomination
     files' record lists, in name order. A record added by the
     change that already stands in the base ledger is history
     carried into denominations (the #2179 migration's shape),
-    not a new record: it needs no move."""
+    not a new record: it needs no move. The ledger texts are
+    the two sides' ledger files as written (None: that side's
+    file does not stand, or the caller reads records only);
+    the render shape (issue #2256) is judged on them, byte
+    for byte — without them, any ledger difference is the
+    standing refusal."""
     problems: list[str] = []
     moves: dict[tuple[str, str], tuple[int | None, int]] = {}
     for rel in BASELINES:
@@ -227,22 +263,63 @@ def check(base: dict[str, dict[str, int] | None],
                 "reason, issue) as a denomination in the same change, or "
                 "bring the file down instead")
     # The ledger is not carried by a change (issue #2211): it
-    # renders on main, from the landed denominations, by the
-    # landing carry — so in a change it must stand exactly as
-    # it stood at the base. A ledger that differs is named,
-    # never adjudicated: the change's records stand as
-    # denominations, and the judgements above ran on those
-    # alone.
-    if head_ledger != base_ledger:
-        problems.append(
-            f"{LEDGER}: the ledger in this change differs from the "
-            "ledger at the base — a change does not carry the "
-            "ledger: it renders on main from the landed "
-            "denominations, so neither a record carried in it nor "
-            "a render of the change's own denominations is "
-            f"adjudicated here. Carry the records as denominations "
-            f"in {DENOM_DIR}/ and leave the ledger as it stood "
-            "at the base")
+    # renders on main, from the landed denominations — so in a
+    # change it must stand exactly as it stood at the base. A
+    # ledger that differs is named, never adjudicated: the
+    # change's records stand as denominations, and the
+    # judgements above ran on those alone. The one exception
+    # is the render itself (issue #2256), judged exactly here:
+    # within the pawl's surface nothing else moved — the
+    # baselines and the denominations stand as they stood at
+    # the base — and the ledger carried is the byte-exact
+    # render of the base's denominations.
+    if head_ledger_text is not None or base_ledger_text is not None:
+        differs = head_ledger_text != base_ledger_text
+    else:
+        differs = head_ledger != base_ledger
+    if differs:
+        surface_still = head == base and head_records == base_records
+        if surface_still and head_ledger_text is not None:
+            # A ledger-only change in the pawl's surface reads
+            # as the landing render; judge it as exactly that.
+            # First the base itself: a record the base ledger
+            # carries that no base denomination carries is
+            # hand-carried, and a render over it would drop it
+            # silently — the landed read's verdict on the base
+            # refuses the render with the record named (#2187).
+            carried = check_landed(base_denoms, base_ledger,
+                                   allow_unrendered=True)
+            if carried:
+                for problem in carried:
+                    problems.append(f"at the base: {problem}")
+            elif head_ledger_text != _render_text(base_records):
+                problems.append(
+                    f"{LEDGER}: this change moves nothing in the "
+                    "pawl's surface but the ledger, so it reads as "
+                    "the landing render (issue #2256) — but the "
+                    "ledger it carries is not the exact render of "
+                    f"the denominations standing at the base in "
+                    f"{DENOM_DIR}/: the render is mechanical (same "
+                    "records, same order, same bytes). Re-render "
+                    "over the base's denominations "
+                    "(`python tools/baseline_growth.py --write` on "
+                    "a tree whose denominations are the base's) "
+                    "and carry nothing else in the surface")
+        else:
+            problems.append(
+                f"{LEDGER}: the ledger in this change differs from the "
+                "ledger at the base — a change does not carry the "
+                "ledger: it renders on main from the landed "
+                "denominations, so neither a record carried in it nor "
+                "a render of the change's own denominations is "
+                f"adjudicated here. Carry the records as denominations "
+                f"in {DENOM_DIR}/ and leave the ledger as it stood "
+                "at the base. The one ledger a pull request may "
+                "carry is the render itself (issue #2256): the "
+                "baselines and the denominations standing as they "
+                "stood at the base, and the ledger standing as the "
+                "exact render of those denominations — the landing "
+                "desk's render step")
     return problems
 
 
@@ -254,11 +331,12 @@ def check_landed(head_denoms: list[list[dict]], head_ledger: list[dict],
     that no denomination carries is hand-carried, and is
     named with the record identified; a record the
     denominations carry that the ledger lacks is unrendered
-    — the landing carry's own work, permitted only under
-    allow_unrendered (the carry's pre-render read, where the
-    render that follows cures it and the post-carry read
-    judges whole); a ledger holding the render's records in
-    another order is named as such. Empty is a pass."""
+    — the render step's own work, permitted only under
+    allow_unrendered (the render step's pre-render read,
+    where the render that follows cures it and the
+    post-landing read judges whole); a ledger holding the
+    render's records in another order is named as such.
+    Empty is a pass."""
     problems: list[str] = []
     rendered = _union(head_denoms)
     rendered_count = Counter(_canon(r) for r in rendered)
@@ -284,8 +362,9 @@ def check_landed(head_denoms: list[list[dict]], head_ledger: list[dict],
                 f"{LEDGER}: the record ({_describe(by_canon[canon])}) "
                 f"stands in {DENOM_DIR}/ but not in the ledger — the "
                 "ledger renders at landing from the union of landed "
-                "denominations; let the landing carry render it "
-                "(a change does not carry the render, issue #2211)")
+                "denominations; let the landing desk's render step "
+                "land it (a change does not carry the render, "
+                "issues #2211/#2256)")
     if ledger_count == rendered_count and head_ledger != rendered:
         problems.append(
             f"{LEDGER}: the ledger holds the denominations' records "
@@ -304,6 +383,33 @@ def _show(base: str, rel: str) -> str | None:
 def _head_text(rel: str) -> str | None:
     path = REPO / rel
     return path.read_text(encoding="utf-8-sig") if path.is_file() else None
+
+
+def _show_exact(base: str, rel: str) -> str | None:
+    """A file's text at a ref, decoded as UTF-8 exactly — the
+    render read compares the ledger byte for byte, which a
+    locale decoding cannot promise. None: the file does not
+    stand at the ref, or is not UTF-8."""
+    r = subprocess.run(["git", "show", f"{base}:{rel}"],
+                       cwd=REPO, capture_output=True)
+    if r.returncode != 0:
+        return None
+    try:
+        return r.stdout.decode("utf-8")
+    except UnicodeDecodeError:
+        return None
+
+
+def _head_exact(rel: str) -> str | None:
+    """The standing file's text, decoded as UTF-8 exactly.
+    None: it does not stand, or is not UTF-8."""
+    path = REPO / rel
+    if not path.is_file():
+        return None
+    try:
+        return path.read_bytes().decode("utf-8")
+    except (OSError, UnicodeDecodeError):
+        return None
 
 
 def _base_denoms(base: str) -> tuple[list[list[dict]], list[str]]:
@@ -346,8 +452,8 @@ def main(argv: list[str] | None = None) -> int:
                          "denominations, whole (issue #2187)")
     ap.add_argument("--allow-unrendered", action="store_true",
                     help="with --landed: permit denomination records "
-                         "the ledger does not yet carry — the landing "
-                         "carry's pre-render read; hand-carried "
+                         "the ledger does not yet carry — the render "
+                         "step's pre-render read; hand-carried "
                          "records still fail")
     args = ap.parse_args(argv)
     if args.allow_unrendered and not args.landed:
@@ -403,13 +509,23 @@ def main(argv: list[str] | None = None) -> int:
     head_ledger, problem = parse_records(_head_text(LEDGER), LEDGER)
     if problem:
         problems.append(problem)
+    base_ledger_text = _show_exact(base, LEDGER)
+    head_ledger_text = _head_exact(LEDGER)
     problems.extend(check(base_maps, head_maps, base_denoms, head_denoms,
-                          base_ledger or [], head_ledger or []))
+                          base_ledger or [], head_ledger or [],
+                          base_ledger_text=base_ledger_text,
+                          head_ledger_text=head_ledger_text))
     if problems:
         for problem in problems:
             print(f"baseline_pawl: {problem}")
         return 1
-    print("baseline_pawl: no upward re-save without its record")
+    if (head_ledger_text is not None
+            and head_ledger_text != base_ledger_text
+            and head_ledger_text == _render_text(_union(base_denoms))):
+        print("baseline_pawl: the change is the landing render of "
+              "the base's denominations, exact (issue #2256)")
+    else:
+        print("baseline_pawl: no upward re-save without its record")
     return 0
 
 

@@ -1,72 +1,54 @@
-name: Baseline growth ledger
+name: Baseline growth landed reads
 
-# The baseline growth ledger (design/baseline-growth.json) is
-# rendered from the per-change denominations under
-# design/baseline-growth.d/ by tools/baseline_growth.py (issue
-# #2179, GameRight #739's shape). This workflow carries the
-# rendered ledger onto main whenever a denomination lands, the
-# same way .github/workflows/index-doc.yml carries the
-# what-it-does index.
+# The landed reads of the baseline growth ledger comparison
+# (design/baseline-growth.json against the denominations in
+# design/baseline-growth.d/), run on pushes to main that
+# move either side of it. This job reads; it carries
+# nothing.
 #
-# A pull request carries only its own denominations — an
-# unshared file no other change touches — so parallel landings
-# no longer pay a worker's textual union of the shared ledger
-# (PR #2171 reconciled it three times in one flight). The
-# commit this workflow makes only touches the ledger, and the
-# push goes out under the workflow's own built-in token (pinned
-# on the checkout below), whose pushes start no workflow runs —
-# between the two it cannot retrigger this workflow or CI.
-# Suppression is a property of who pushes, never of the commit
-# message: the message names no skip directive (issue #2164).
+# Until issue #2256 this workflow also carried the render:
+# it rendered the ledger from the landed denominations and
+# pushed the result to main under its own token. Branch
+# protection declines a direct push that brings no status
+# checks (GH006), and the carry failed every run after
+# protection, so the render now lands as its own pull
+# request — the landing desk's render step, denominated in
+# protocol/worker-discipline.md; the baseline pawl
+# (tools/baseline_pawl.py) accepts exactly that diff and
+# refuses every other ledger change. What stands here is
+# what the carry's reads were for, kept:
 #
-# The renderer rewrites the ledger only. If a render ever
-# changed anything else, that second change would be a
-# generator output nobody reviewed, so the job commits nothing
-# and fails. The baseline pawl (tools/baseline_pawl.py) still
-# adjudicates a pull request: a baseline raise whose change
-# carries no matching denomination fails there. This workflow
-# does not replace that check. It carries the ledger when main
-# itself moves.
+# - The pawl's landed read, permitting the not-yet-rendered:
+#   a record hand-carried into the ledger is named at its
+#   own landing, in the open, instead of being rendered
+#   away silently by a later render (issue #2187). The
+#   whole read (no unrendered permitted) is the render
+#   step's own post-landing act, run by the desk; on an
+#   ordinary landing the denominations a render has not
+#   yet carried are this comparison's normal lag, so the
+#   whole read does not gate pushes here.
 #
-# The pawl also reads the landed tree whole (issue #2187):
-# the ledger against the render of its own denominations, no
-# base, a record no denomination carries named with the
-# record identified. That read runs in this job twice. First,
-# before the render, on the pushed tree as it stands — a
-# record hand-carried into the ledger (the #2187 shape: it
-# stood unnamed until a later change's gate tripped over it)
-# fails the job in the open here, instead of being silently
-# rendered away by the step below; denomination records the
-# ledger does not yet carry are this job's own work, so the
-# first read permits them. Last, after the carry, whole —
-# so a ledger that was carried while its denominations still
-# disagree fails this job in the open, with the record named.
-# The job therefore also runs on pushes that move the ledger
-# itself or the pawl, not only on pushes that move a
-# denomination: any landing that moves either side of the
-# comparison gets the whole comparison at its own landing.
-#
-# GameRight's landed read of the same comparison stands at
-# the end of the job (issue #2241, the #1939 adoption):
-# `gameright prove baselines --ledger-base <the pre-push
-# tree>` judges the rendered ledger against the tree as it
-# stood before the push — every upward move since then
-# carrying its record, every record its move, the history
-# append-only. It is report-only while the pawl stands: the
-# pawl's whole-render read accepts the catch-up render that
-# heals a lag, and GameRight's ref-anchored read refuses
-# that same render against a ref inside the lag window
-# (its backfilled records name moves that predate the ref),
-# so gating the carry on it would deadlock the heal. Its
-# verdict is recorded on every run instead — on a current
-# ledger it passes, and those passes across live landings
-# are the equivalence evidence #1939's retirement step is
-# judged on; while a render lag stands, its failure names
-# the lag in GameRight's words on every run until it heals.
-# The read needs the pre-push tree's history, so the
-# checkout below carries the full history, and it needs the
-# coupled GameRight tooling, installed the way the CI
-# guards job installs it.
+# - GameRight's landed read of the same comparison (issue
+#   #2241, the #1939 adoption): `gameright prove baselines
+#   --ledger-base <the pre-push tree>` judges the rendered
+#   ledger against the tree as it stood before the push —
+#   every upward move since then carrying its record,
+#   every record its move, the history append-only. It is
+#   report-only while the pawl stands: the pawl's
+#   whole-render read accepts the catch-up render that
+#   heals a lag, and GameRight's ref-anchored read refuses
+#   that same render against a ref inside the lag window
+#   (its backfilled records name moves that predate the
+#   ref), so gating on it would deadlock the heal. Its
+#   verdict is recorded on every run instead — on a current
+#   ledger it passes, and those passes across live landings
+#   are the equivalence evidence #1939's retirement step is
+#   judged on; while a render lag stands, its failure names
+#   the lag in GameRight's words on every run until it
+#   heals. The read needs the pre-push tree's history, so
+#   the checkout below carries the full history, and it
+#   needs the coupled GameRight tooling, installed the way
+#   the CI guards job installs it.
 
 on:
   push:
@@ -80,22 +62,18 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: baseline-growth
   cancel-in-progress: false
 
 jobs:
-  carry:
+  landed-read:
     runs-on: ubuntu-latest
     steps:
-      # The token is named on purpose: the commit below is pushed
-      # with this credential, and pushes under the workflow's own
-      # built-in token start no workflow runs (issue #2164).
       - uses: actions/checkout@v4
         with:
-          token: ${{ secrets.GITHUB_TOKEN }}
           # The GameRight landed read at the end of the job
           # judges the ledger against the pre-push tree,
           # which a shallow clone cannot read.
@@ -115,25 +93,11 @@ jobs:
           path: .coupling/GameRight
       - name: Install the coupled GameRight tooling (for the landed read)
         run: python3 tools/coupling.py setup --partner-path .coupling/GameRight --venv ~/.venvs/gameright --no-config
-      # Before any render: the render would silently drop a
-      # hand-carried record, so the naming read goes first.
+      # A render would silently drop a hand-carried record,
+      # so the naming read stands at every landing; the
+      # render step runs it before its render too.
       - name: No hand-carried record in the landed ledger
         run: python tools/baseline_pawl.py --landed --allow-unrendered
-      - name: Render the growth ledger
-        run: python tools/baseline_growth.py --write
-      - name: Commit the ledger if it changed
-        run: |
-          if [ -n "$(git status --porcelain -- . ':!design/baseline-growth.json')" ]; then
-            echo "baseline_growth: the render changed a file besides design/baseline-growth.json. That file is an unreviewed generator output, so this job commits nothing. Review it in a pull request."
-            exit 1
-          fi
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add -- design/baseline-growth.json
-          git diff --cached --quiet || git commit -m "Baseline growth ledger rebuild"
-          git push
-      - name: The ledger is the render of its denominations, whole
-        run: python tools/baseline_pawl.py --landed
       # GameRight's landed read (issue #2241): report-only
       # while the pawl stands — see the header. It runs even
       # when an earlier step failed, so its verdict stands on
