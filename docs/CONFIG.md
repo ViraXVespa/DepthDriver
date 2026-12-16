@@ -31,7 +31,7 @@ the current folder, then the parent repo when DepthDriver is a submodule.
 
 | Section | Keys | Notes |
 |---|---|---|
-| top | `schema`, `name`, `depthdriver` | `name` shows as the studio title |
+| top | `schema`, `name`, `id`, `depthdriver` | `name` shows as the studio title; `id` is the project's fixed identity, written once by `dd init` at setup — records are stamped with it, so renaming `name` never changes which project a record belongs to. A game with no `id` yet uses its `name` as its identity until the migration writes one |
 | `[paths]` | `content`, `wip`, `export`, `lock` | relative to the game root; `lock` is optional |
 | `[types]` | `order` | type ids in the order the studio lists them; each needs `types/<id>.yaml` |
 | `[export]` | `target`, `canvas_px`, `source_px`, `pixels_per_metre`, `tileset`, `godot_version`, `res_root`, `preview_command` | game contract size and engine |
