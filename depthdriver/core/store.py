@@ -288,12 +288,13 @@ class Store:
         """Remember the version a save-path read handed out (issue #1947).
 
         The concurrency contract's merge is computed against the version
-        the writer read, so a read that feeds a save — `load`, `load_raw`,
-        the link-flag sweep's reads, and every landed save itself — notes
-        its version here, keyed by the revision it carries. A listing or
-        a report never does: only a writer's own read can be a merge base.
-        A record too broken to name itself (a `load_raw` of a record with
-        no id) notes nothing — it can never be a merge base anyway."""
+        the writer read, so a read that feeds a save — `load` in either
+        of its forms, the link-flag sweep's reads, and every landed save
+        itself — notes its version here, keyed by the revision it
+        carries. A listing or a report never does: only a writer's own
+        read can be a merge base. A record too broken to name itself (a
+        raw read of a record with no id) notes nothing — it can never be
+        a merge base anyway."""
         subject_id = doc.get("id")
         if isinstance(subject_id, str):
             self._bases[subject_id] = (_rev_of(doc), _json_copy(doc))
@@ -833,7 +834,7 @@ class Store:
         # index derivation's refusals — the write's own index step is
         # where those are judged (issue #1264's ordering). A backend
         # handed in directly that predates the face is served by its
-        # plain read, the read_all precedent.
+        # plain read instead.
         read_for_save = getattr(self.backend, "read_for_save", None)
         stored = read_for_save(doc) if read_for_save is not None else self.backend.read(subject_id)
         doc_rev = _rev_of(doc)
