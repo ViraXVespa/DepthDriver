@@ -77,9 +77,9 @@ values are not the values the fold held for those cases — it was
 written against the wrong base. Unless --allow-in-flight is
 given it also names a record still standing in flight form: on
 the landed tree the numbering has run, so nothing stands
-unnumbered. It is the standalone whole-chain read — the suite's
-load judges the same contract inside tests/unit/test_smoke.py —
-run by whoever needs the verdict over a tree as it stands: a
+unnumbered. It is the standalone whole-chain read — the same
+contract the suite's own record load judges — run by whoever
+needs the verdict over a tree as it stands: a
 numbering's author before opening the pull request (with
 --allow-in-flight, the tree must already fold whole), and any
 read of main that asks whether a numbering is still owed.

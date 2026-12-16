@@ -1352,7 +1352,7 @@
   },
   {
     "path": "tools/fingerprint_records.py",
-    "bytes": 24160,
+    "bytes": 24139,
     "raises": [
       {
         "from": null,
