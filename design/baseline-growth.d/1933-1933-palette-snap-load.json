@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":35228,"issue":"#1933","path":"depthdriver/config/load.py","reason":"the game gains a warnings list and load_game records the pack's missing-palette warning on it","to":35645}]
