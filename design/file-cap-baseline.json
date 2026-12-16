@@ -1298,7 +1298,7 @@
   },
   {
     "path": "tools/affected_tests.py",
-    "bytes": 27036,
+    "bytes": 27070,
     "raises": [
       {
         "from": 25726,
@@ -1329,6 +1329,12 @@
         "to": 27036,
         "reason": "GameRight's baseline adjudication runs in the gate beside the pawl (issue #2241): the new baseline_gr_check guard, its check_pr step and guard inputs, and its code-map row",
         "issue": "#2241"
+      },
+      {
+        "from": 27036,
+        "to": 27070,
+        "reason": "the docs copies' generator, its stub refusal, and the field-notes instructions that name them (issue #2109)",
+        "issue": "#2109"
       }
     ]
   },
@@ -1480,7 +1486,7 @@
   },
   {
     "path": "tools/docs_check.py",
-    "bytes": 27369,
+    "bytes": 29010,
     "raises": [
       {
         "from": 15793,
@@ -1499,6 +1505,24 @@
         "to": 27369,
         "reason": "the TOOLS.md clip section gains the four missing tool rows, the audio-carry rule and the join manifest's audio disposition; docs_check.py gains the clip-tools guard",
         "issue": "#1927"
+      },
+      {
+        "from": 27369,
+        "to": 29010,
+        "reason": "the docs copies' generator, its stub refusal, and the field-notes instructions that name them (issue #2109)",
+        "issue": "#2109"
+      }
+    ]
+  },
+  {
+    "path": "tools/docs_gen.py",
+    "bytes": 18362,
+    "raises": [
+      {
+        "from": null,
+        "to": 18362,
+        "reason": "the docs copies' generator, its stub refusal, and the field-notes instructions that name them (issue #2109)",
+        "issue": "#2109"
       }
     ]
   },

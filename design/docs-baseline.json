@@ -71,7 +71,7 @@
   },
   {
     "path": "design/code-map.md",
-    "bytes": 13607,
+    "bytes": 13622,
     "raises": [
       {
         "from": 12272,
@@ -186,6 +186,12 @@
         "to": 13607,
         "reason": "GameRight's baseline adjudication runs in the gate beside the pawl (issue #2241): the new baseline_gr_check guard, its check_pr step and guard inputs, and its code-map row",
         "issue": "#2241"
+      },
+      {
+        "from": 13607,
+        "to": 13622,
+        "reason": "the docs copies' generator, its stub refusal, and the field-notes instructions that name them (issue #2109)",
+        "issue": "#2109"
       }
     ]
   },
@@ -508,6 +514,18 @@
   {
     "path": "docs/design/design-questions.md",
     "bytes": 18648
+  },
+  {
+    "path": "docs/field-notes/README.md",
+    "bytes": 4041,
+    "raises": [
+      {
+        "from": null,
+        "to": 4041,
+        "reason": "the docs copies' generator, its stub refusal, and the field-notes instructions that name them (issue #2109)",
+        "issue": "#2109"
+      }
+    ]
   },
   {
     "path": "docs/field-notes/practice/generated-files.md",
