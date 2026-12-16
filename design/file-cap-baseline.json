@@ -663,7 +663,7 @@
   },
   {
     "path": "depthdriver/mcp/server.py",
-    "bytes": 192894,
+    "bytes": 192929,
     "raises": [
       {
         "from": 177543,
@@ -712,6 +712,12 @@
         "to": 192894,
         "reason": "refs_drift's out argument goes through the MCP write gate: the named _h_refs_drift handler, and the gate named in the refs_drift, set and set_many descriptions (issue #1843)",
         "issue": "#1843"
+      },
+      {
+        "from": 192894,
+        "to": 192929,
+        "reason": "issue #1891: the read-only voicecheck fix \u2014 the handler's refusal comment in server.py, and the design doc's operation-table correction plus the read-only section's no-caller-named-program sentence",
+        "issue": "#1891"
       }
     ]
   },

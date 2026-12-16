@@ -305,10 +305,10 @@ class VoiceEmbedMcp(unittest.TestCase):
             self.assertFalse(marker.exists())
 
     def test_command_siblings_refuse_read_only_and_run_nothing(self):
-        # The sweep of the same shape (issue #1891): audio_embed,
-        # audio_diarize and audio_attribute also take a command
-        # argument, but each stands behind the write gate, so a
-        # read-only server refuses before the command is ever read.
+        # The sweep of the same shape (issue #1891): the embedding,
+        # diarization and attribution operations take the same
+        # command argument, but each stands behind the write gate,
+        # so a read-only server refuses before the command is read.
         marker = self.root / "ro_proof"
         calls = [("audio_embed", {"id": "voice-a"}),
                  ("audio_diarize", {"id": "voice-a"}),
