@@ -121,13 +121,19 @@
   },
   {
     "path": "depthdriver/core/backends.py",
-    "bytes": 27318,
+    "bytes": 29527,
     "raises": [
       {
         "from": 25841,
         "to": 27318,
         "reason": "the refresh partitions redo-flagged subjects before the batch export (issue #1963)",
         "issue": "#1963"
+      },
+      {
+        "from": 27318,
+        "to": 29527,
+        "reason": "delete on both store backends: the files backend takes the record file and its index row out, SQLite takes the row and records the removal in its change record",
+        "issue": "#1954"
       }
     ]
   },
@@ -149,7 +155,7 @@
   },
   {
     "path": "depthdriver/core/check.py",
-    "bytes": 11863,
+    "bytes": 12381,
     "raises": [
       {
         "from": 11150,
@@ -162,6 +168,12 @@
         "to": 11863,
         "reason": "issue #1933 adds the palette-snap skip and its plain-words warning to the pack, check, load and pack-choice surfaces",
         "issue": "#1933"
+      },
+      {
+        "from": 11863,
+        "to": 12381,
+        "reason": "run_check composes the referential sweep beside the subject-reference sweep",
+        "issue": "#1954"
       }
     ]
   },
@@ -191,7 +203,7 @@
   },
   {
     "path": "depthdriver/core/store.py",
-    "bytes": 50919,
+    "bytes": 51553,
     "raises": [
       {
         "from": 46812,
@@ -204,12 +216,18 @@
         "to": 50919,
         "reason": "the refresh partitions redo-flagged subjects before the batch export (issue #1963)",
         "issue": "#1963"
+      },
+      {
+        "from": 50919,
+        "to": 51553,
+        "reason": "Store.remove: the record removal the data layer's remove_subject builds on",
+        "issue": "#1954"
       }
     ]
   },
   {
     "path": "depthdriver/data/__init__.py",
-    "bytes": 170766,
+    "bytes": 183075,
     "raises": [
       {
         "from": 161972,
@@ -234,18 +252,30 @@
         "to": 170766,
         "reason": "set_fields applies its batch to one in-memory copy and saves once: the _apply_* split of set_field and its dispatched setters lands in the data module",
         "issue": "#1964"
+      },
+      {
+        "from": 170766,
+        "to": 183075,
+        "reason": "remove_subject and the referential sweep (referential_problems and the named-path walk) land in the data module",
+        "issue": "#1954"
       }
     ]
   },
   {
     "path": "depthdriver/data/cli.py",
-    "bytes": 103825,
+    "bytes": 105897,
     "raises": [
       {
         "from": 103812,
         "to": 103825,
         "reason": "the prompts block marked legacy on the surfaces that present it, and the set_fields refusal note",
         "issue": "#2062"
+      },
+      {
+        "from": 103825,
+        "to": 105897,
+        "reason": "the remove-subject verb and its report printing, and graph's missing-subject rendering",
+        "issue": "#1954"
       }
     ]
   },
@@ -324,7 +354,7 @@
       {
         "from": 16329,
         "to": 16977,
-        "reason": "issues #2149, #2150, #2151, #2152: the checklist review's charge/settle agreement — one reply contract with no verdict field, the facing denomination and abstention, the frame-named scale charge",
+        "reason": "issues #2149, #2150, #2151, #2152: the checklist review's charge/settle agreement \u2014 one reply contract with no verdict field, the facing denomination and abstention, the frame-named scale charge",
         "issue": "#2149"
       }
     ]
@@ -336,7 +366,7 @@
       {
         "from": 30753,
         "to": 32984,
-        "reason": "issues #2149, #2150, #2151, #2152: the checklist review's charge/settle agreement — one reply contract with no verdict field, the facing denomination and abstention, the frame-named scale charge",
+        "reason": "issues #2149, #2150, #2151, #2152: the checklist review's charge/settle agreement \u2014 one reply contract with no verdict field, the facing denomination and abstention, the frame-named scale charge",
         "issue": "#2149"
       }
     ]
@@ -507,7 +537,7 @@
   },
   {
     "path": "depthdriver/mcp/server.py",
-    "bytes": 192397,
+    "bytes": 193407,
     "raises": [
       {
         "from": 177543,
@@ -550,6 +580,12 @@
         "to": 192397,
         "reason": "issue #1933 adds the palette-snap skip and its plain-words warning to the pack, check, load and pack-choice surfaces",
         "issue": "#1933"
+      },
+      {
+        "from": 192397,
+        "to": 193407,
+        "reason": "the remove_subject tool and its handler join the subjects family",
+        "issue": "#1954"
       }
     ]
   },
@@ -572,7 +608,7 @@
       {
         "from": 40546,
         "to": 51125,
-        "reason": "issue #2140: corroboration settler fixes — per-side counts, per-part pose and thinness, view denomination, word-grain features",
+        "reason": "issue #2140: corroboration settler fixes \u2014 per-side counts, per-part pose and thinness, view denomination, word-grain features",
         "issue": "#2140"
       }
     ]
@@ -776,13 +812,19 @@
   },
   {
     "path": "depthdriver/studio/api.py",
-    "bytes": 24121,
+    "bytes": 24385,
     "raises": [
       {
         "from": 23790,
         "to": 24121,
         "reason": "the jobs registry takes one cross-process lock, caps retained events, and refuses a second GPU job while one is queued or running",
         "issue": "#1847"
+      },
+      {
+        "from": 24121,
+        "to": 24385,
+        "reason": "the POST /data/<type>/<id>/remove route delegating to remove_subject",
+        "issue": "#1954"
       }
     ]
   },
@@ -829,7 +871,7 @@
       {
         "from": 89741,
         "to": 90146,
-        "reason": "issues #2149, #2150, #2151, #2152: the checklist review's charge/settle agreement — one reply contract with no verdict field, the facing denomination and abstention, the frame-named scale charge",
+        "reason": "issues #2149, #2150, #2151, #2152: the checklist review's charge/settle agreement \u2014 one reply contract with no verdict field, the facing denomination and abstention, the frame-named scale charge",
         "issue": "#2149"
       }
     ]
@@ -1206,7 +1248,15 @@
   },
   {
     "path": "tools/verb_registration.py",
-    "bytes": 30432
+    "bytes": 30472,
+    "raises": [
+      {
+        "from": 30432,
+        "to": 30472,
+        "reason": "remove_subject joins FUNCTION_VERBS for the studio /data route",
+        "issue": "#1954"
+      }
+    ]
   },
   {
     "path": "tools/workflow_drift.py",

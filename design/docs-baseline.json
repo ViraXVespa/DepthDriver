@@ -141,13 +141,19 @@
   },
   {
     "path": "design/game-data.md",
-    "bytes": 74193,
+    "bytes": 75801,
     "raises": [
       {
         "from": 73842,
         "to": 74193,
         "reason": "the prompts block marked legacy in the record spec and the MCP inventory",
         "issue": "#2062"
+      },
+      {
+        "from": 74193,
+        "to": 75801,
+        "reason": "the remove-subject operation and the referential sweep denominated in section 3.5",
+        "issue": "#1954"
       }
     ]
   },
@@ -157,7 +163,7 @@
   },
   {
     "path": "design/mcp-server.md",
-    "bytes": 107384,
+    "bytes": 108179,
     "raises": [
       {
         "from": 99404,
@@ -200,6 +206,12 @@
         "to": 107384,
         "reason": "the pagination contract made true of the surface: the eleven operations' rows carry their paging shape and the exemption list is named (issue #1925)",
         "issue": "#1925"
+      },
+      {
+        "from": 107384,
+        "to": 108179,
+        "reason": "the remove_subject row in the subjects table and its name in the read-only section's write list",
+        "issue": "#1954"
       }
     ]
   },
@@ -249,7 +261,7 @@
   },
   {
     "path": "docs/INDEX.md",
-    "bytes": 46471,
+    "bytes": 46698,
     "raises": [
       {
         "from": 44717,
@@ -274,6 +286,12 @@
         "to": 46471,
         "reason": "brand assets coverage: the code map's Package shell row names brand.py, the design index gains the brand.md row, and the what-it-does index regenerates with the brand command's row",
         "issue": "#2084"
+      },
+      {
+        "from": 46471,
+        "to": 46698,
+        "reason": "the what-it-does index regenerates with the remove_subject operation (the subjects tool reaches 80 operations)",
+        "issue": "#1954"
       }
     ]
   },

@@ -28,6 +28,7 @@ prompts:
 - {prompt: "List the links whose claim is only partial — the actor did part of it, with the rest done by others unnamed", type: should, expect: [links]}
 - {prompt: "Record that this pair was checked and no relation holds between them: claim absent, with the search's scope and where the evidence lives", type: should, expect: [pair]}
 - {prompt: "Take the checked-pair record between these two subjects off again — the audit was wrong", type: should, expect: [pair_remove]}
+- {prompt: "Remove this subject from the game entirely — the links pointing at it and the pair records naming it come off the other records, and every former neighbour is flagged Might need a look", type: should, expect: [remove_subject]}
 - {prompt: "List every checked pair in the game whose claim is unattested, and everything checked about this one pair in either direction", type: should, expect: [pairs]}
 - {prompt: "Turn a markdown file into a lore subject, taking its name from the file's first heading", type: should, expect: [upload_lore]}
 - {prompt: "Have the local model propose tags for one subject that a person can accept, saving nothing yet", type: should, expect: [suggest_tags]}
