@@ -51,7 +51,7 @@
   },
   {
     "path": "depthdriver/cli/main.py",
-    "bytes": 58307,
+    "bytes": 59394,
     "raises": [
       {
         "from": 51536,
@@ -82,6 +82,12 @@
         "to": 58307,
         "reason": "design/file-cap-baseline.json,design/docs-baseline.json",
         "issue": "#1950"
+      },
+      {
+        "from": 58307,
+        "to": 59394,
+        "reason": "the migration registry (issue #1948): the new core/migrations.py, the dd migrate --dry-run wiring in cli/main.py, and the schema-upgrade offer in core/check.py",
+        "issue": "#1948"
       }
     ]
   },
@@ -111,13 +117,19 @@
   },
   {
     "path": "depthdriver/config/host.py",
-    "bytes": 12431,
+    "bytes": 12536,
     "raises": [
       {
         "from": 12180,
         "to": 12431,
         "reason": "dd init trims the starter relations/streams to a --types subset so the scaffolded game passes dd check, and dd doctor detects the machine's GPU and judges fit against the card actually present (issues #1776, #1849)",
         "issue": "#1849"
+      },
+      {
+        "from": 12431,
+        "to": 12536,
+        "reason": "the [ops] allow comment now states the pkg:op shape keyed by the package's distribution name, as issue #1926 rules it",
+        "issue": "#1926"
       }
     ]
   },
@@ -141,7 +153,7 @@
   },
   {
     "path": "depthdriver/core/backends.py",
-    "bytes": 32364,
+    "bytes": 45892,
     "raises": [
       {
         "from": 25841,
@@ -160,6 +172,12 @@
         "to": 32364,
         "reason": "the lookups answer from the index: the derived tag table and tag index on the SQLite backend, tags on the files index rows, and the index-row name comparison in find and resolve_subject (issue #1962)",
         "issue": "#1962"
+      },
+      {
+        "from": 32364,
+        "to": 45892,
+        "reason": "depthdriver/core/backends.py",
+        "issue": "#1956"
       }
     ]
   },
@@ -181,7 +199,7 @@
   },
   {
     "path": "depthdriver/core/check.py",
-    "bytes": 12445,
+    "bytes": 13068,
     "raises": [
       {
         "from": 11150,
@@ -203,9 +221,9 @@
       },
       {
         "from": 12317,
-        "to": 12445,
-        "reason": "issue #1952: the data layer gains the dialog/marker one-home machinery (the export lift, the retired-home check problems) and dd check gains the marker-home sweep",
-        "issue": "#1952"
+        "to": 13068,
+        "reason": "the migration registry (issue #1948): the new core/migrations.py, the dd migrate --dry-run wiring in cli/main.py, and the schema-upgrade offer in core/check.py",
+        "issue": "#1948"
       }
     ]
   },
@@ -222,6 +240,24 @@
         "to": 21908,
         "reason": "the jobs registry takes one cross-process lock, caps retained events, and refuses a second GPU job while one is queued or running",
         "issue": "#1847"
+      }
+    ]
+  },
+  {
+    "path": "depthdriver/core/migrations.py",
+    "bytes": 19077,
+    "raises": [
+      {
+        "from": null,
+        "to": 18559,
+        "reason": "the migration registry (issue #1948): the new core/migrations.py, the dd migrate --dry-run wiring in cli/main.py, and the schema-upgrade offer in core/check.py",
+        "issue": "#1948"
+      },
+      {
+        "from": 18559,
+        "to": 19077,
+        "reason": "the registry reads the marks document through the backend read, never Store.load_marks (which moves legacy marks in as a side effect of reading) \u2014 the enumeration comment and the regression test (issue #1948)",
+        "issue": "#1948"
       }
     ]
   },
@@ -243,7 +279,7 @@
   },
   {
     "path": "depthdriver/core/store.py",
-    "bytes": 56144,
+    "bytes": 56001,
     "raises": [
       {
         "from": 46812,
@@ -279,7 +315,7 @@
   },
   {
     "path": "depthdriver/data/__init__.py",
-    "bytes": 178831,
+    "bytes": 171627,
     "raises": [
       {
         "from": 161972,
@@ -310,12 +346,6 @@
         "to": 171627,
         "reason": "the lookups answer from the index: the derived tag table and tag index on the SQLite backend, tags on the files index rows, and the index-row name comparison in find and resolve_subject (issue #1962)",
         "issue": "#1962"
-      },
-      {
-        "from": 171627,
-        "to": 178831,
-        "reason": "issue #1952: the data layer gains the dialog/marker one-home machinery (the export lift, the retired-home check problems) and dd check gains the marker-home sweep",
-        "issue": "#1952"
       }
     ]
   },
@@ -1026,19 +1056,33 @@
   },
   {
     "path": "depthdriver/studio/stills.py",
-    "bytes": 19889,
+    "bytes": 24246,
     "raises": [
       {
         "from": 17201,
         "to": 19889,
         "reason": "the stills scan settles a file on the longest subject id its name carries and the listing and judging paths read the picture registry across subjects, so one subject's pictures are never another's candidate",
         "issue": "#1953"
+      },
+      {
+        "from": 19889,
+        "to": 24246,
+        "reason": "the one-scan scope's entry points (issue #1961): list_subjects and show each open the shared picture scan, so the subject list stops rescanning the scratch folders per subject",
+        "issue": "#1961"
       }
     ]
   },
   {
     "path": "depthdriver/studio/subjects.py",
-    "bytes": 12011
+    "bytes": 12677,
+    "raises": [
+      {
+        "from": 12011,
+        "to": 12677,
+        "reason": "the one-scan scope's entry points (issue #1961): list_subjects and show each open the shared picture scan, so the subject list stops rescanning the scratch folders per subject",
+        "issue": "#1961"
+      }
+    ]
   },
   {
     "path": "depthdriver/studio/tiles.py",

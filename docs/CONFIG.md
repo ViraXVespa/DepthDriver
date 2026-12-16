@@ -215,7 +215,7 @@ repo = ""        # owner/name of the GitHub repo whose issues Smoke review items
 
 [ops]
 folder = false   # true loads the current game's <content>/ops/*.py (Python that runs with your permissions)
-allow = []       # op ids an installed package may add (entry point group depthdriver.ops); off by default
+allow = []       # "pkg:op" entries an installed package may add, keyed by its distribution name (entry point group depthdriver.ops); a package no entry names is not imported; off by default
 ```
 
 The `[rig]` entries are only for the optional external auto-riggers the rig
