@@ -12070,6 +12070,157 @@ class WatchTests(TempDirCase):
         self.assertIn("the review code changed under the watcher", returned[0])
         self.assertIn(tile.id, watcher.session_failed)
 
+    def test_the_review_deadline_poll_turns_at_the_bound(self):
+        """Issue #2018: the poll a review's waits make is the guard's,
+        plus the review's deadline — quiet before the bound, true at
+        it, so a wait whose collection never lands is cancelled by
+        its own poll instead of burning every one of its own
+        timeouts in turn while the activity record goes on saying
+        `reviewing`."""
+        watcher = self._make_watcher(review_timeout_seconds=60)
+        cancelled = watcher._review_cancelled(self.clock())
+        self.assertFalse(cancelled())
+        self.clock.sleep(59)
+        self.assertFalse(cancelled())
+        self.clock.sleep(1)
+        self.assertTrue(cancelled())
+
+    def test_a_hung_review_times_out_at_the_bound_and_is_set_aside(self):
+        """Issue #2018: a review whose wait never completes is
+        bounded the way a run is. The ask below stands in for the
+        production ask's wait at the moment the deadline's poll
+        cancels it: the whole bound has passed on the clock and the
+        wait raises its cancelled error — the state the real path
+        reaches when a collection never lands. The interrupt is
+        read as a timeout, not a yield: named in the log, recorded
+        on the case's entry (its review state reads could-not-run,
+        so the case stays owed), and the case is set aside for the
+        session, out of the review queue."""
+        watcher = self._make_watcher(review_timeout_seconds=60)
+        case = next(c for c in cases_mod.derive_cases() if c.id == "workflow:qwen-int8")
+        self._record_reviewable(case)
+
+        def hung(_picture, _text):
+            self.clock.sleep(3600)  # the wait consumed far past the bound
+            raise ComfyCancelled("Cancelled")
+
+        watcher.review_ask = hung
+        self.assertFalse(watcher._run_one_review(case))
+        named = [line for line in self.lines if "timed out" in line]
+        self.assertEqual(len(named), 1, self.lines)
+        self.assertIn(case.id, named[0])
+        self.assertIn("did not finish in 60 s", named[0])
+        self.assertFalse(any("yielded during the review" in line for line in self.lines),
+                         self.lines)
+        # the record carries the timeout, and the case stays owed
+        doc = ledger_mod.load(self.ledger_file)
+        entry = doc["cases"][case.id]
+        self.assertNotIn("review", entry)
+        problems = (entry.get("review_error") or {}).get("problems") or []
+        self.assertEqual(len(problems), 1, entry)
+        self.assertIn("timed out", problems[0])
+        self.assertIn("did not finish in 60 s", problems[0])
+        self.assertEqual(coverage_mod.review_state(case, doc), "could-not-run")
+        self.assertTrue(review_mod.review_owed(case, doc))
+        # set aside for the session: out of this watch's queue — but
+        # a fresh watch owes it again, so the drain re-earns it
+        # through the standing path once the set-aside lifts
+        self.assertIn(case.id, watcher.session_review_failed)
+        self.assertNotIn(case.id, [c.id for c in watcher.review_owed_cases()])
+        fresh = self._make_watcher()
+        self.assertIn(case.id, [c.id for c in fresh.review_owed_cases()])
+
+    def test_a_slow_review_inside_the_bound_judges_normally(self):
+        """Issue #2018: the bound names a hang, not a slow review.
+        A review that takes most of its bound and answers judges
+        exactly as before: the verdict is recorded, nothing is set
+        aside, and no timeout stands on the entry."""
+        watcher = self._make_watcher(review_timeout_seconds=60)
+        case = next(c for c in cases_mod.derive_cases() if c.id == "workflow:qwen-int8")
+        self._record_reviewable(case)
+
+        def slow(_picture, _text):
+            self.clock.sleep(45)  # most of the bound, inside it
+            return "1. Yes\n2. Yes\n3. Yes"
+
+        watcher.review_ask = slow
+        self.assertTrue(watcher._run_one_review(case))
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertEqual(entry["review"]["outcome"], "pass")
+        self.assertNotIn("review_error", entry)
+        self.assertNotIn(case.id, watcher.session_review_failed)
+        self.assertFalse(any("timed out" in line for line in self.lines), self.lines)
+
+    def test_a_yield_past_the_bound_is_still_a_yield(self):
+        """Issue #2018: the deadline names only what neither a stop
+        nor a yield explains. A review interrupted by foreign work
+        after the bound has passed is a yield — the standing words,
+        the case merely owed, no timeout on its record and no
+        set-aside: the interrupt's cause is the other work, not
+        the wait."""
+        watcher = self._make_watcher(review_timeout_seconds=60)
+        case = next(c for c in cases_mod.derive_cases() if c.id == "workflow:qwen-int8")
+        self._record_reviewable(case)
+
+        def yielded(_picture, _text):
+            self.clock.sleep(3600)  # past the bound, and past the guard's history throttle
+            self.fake.history.add("foreign-1")  # other work came and went on the card
+            watcher.guard.cancelled()  # the wait's poll sees it in history and yields
+            raise ComfyCancelled("Cancelled")
+
+        watcher.review_ask = yielded
+        self.assertFalse(watcher._run_one_review(case))
+        self.assertTrue(any("yielded during the review" in line for line in self.lines),
+                        self.lines)
+        self.assertFalse(any("timed out" in line for line in self.lines), self.lines)
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertNotIn("review_error", entry)
+        self.assertNotIn(case.id, watcher.session_review_failed)
+        self.assertIn(case.id, [c.id for c in watcher.review_owed_cases()])
+
+    def test_the_watch_moves_on_to_the_next_review_after_a_timeout(self):
+        """Issue #2018, end to end: the hung review costs its bound
+        and nothing more — the watch names the timeout, sets the
+        case aside, and reviews the next owed case in the same
+        session, instead of presenting the hang as activity until
+        someone restarts it."""
+        watcher = self._make_watcher(review_timeout_seconds=60)
+        for case_id in ("workflow:qwen-int8", "workflow:klein-base-4b"):
+            case = next(c for c in cases_mod.derive_cases() if c.id == case_id)
+            self._record_reviewable(case)
+        owed = watcher.review_owed_cases()
+        self.assertEqual(len(owed), 2, [c.id for c in owed])
+        hung_case, next_case = owed
+        calls = []
+
+        def ask(_picture, _text):
+            calls.append(1)
+            if len(calls) == 1:
+                self.clock.sleep(3600)  # the first review's wait never completes
+                raise ComfyCancelled("Cancelled")
+            return "1. Yes\n2. Yes\n3. Yes"
+
+        watcher.review_ask = ask
+        watcher.owed_cases = lambda: []  # generation is caught up; reviews are the work
+
+        def progress(line):
+            self._progress(line)
+            if "VL PASS" in line:
+                watcher.stop()
+
+        watcher.progress = progress
+        watcher.run()
+        doc = ledger_mod.load(self.ledger_file)
+        hung_entry = doc["cases"][hung_case.id]
+        problems = (hung_entry.get("review_error") or {}).get("problems") or []
+        self.assertEqual(len(problems), 1, hung_entry)
+        self.assertIn("timed out", problems[0])
+        self.assertIn(hung_case.id, watcher.session_review_failed)
+        self.assertEqual(doc["cases"][next_case.id]["review"]["outcome"], "pass")
+        timeout_at = next(i for i, line in enumerate(self.lines) if "timed out" in line)
+        pass_at = next(i for i, line in enumerate(self.lines) if "VL PASS" in line)
+        self.assertLess(timeout_at, pass_at)
+
     def test_a_contract_move_returns_a_failed_to_judge_case_to_the_watch(self):
         """Issue #812, end to end: a case whose review failed to judge
         before the review contract existed is owed again under the

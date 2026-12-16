@@ -1,5 +1,6 @@
 """Generated API-format workflow variants: determinism, the DD:-inputs-reach-a-node guard, and
 generation correctness for representative workflows (tile-seamless' Scale fix included)."""
+import copy
 import json
 import sys
 import tempfile
@@ -54,6 +55,42 @@ class EveryCatalogWorkflow(unittest.TestCase):
                       if n.get("type") not in W.SKIP_TYPES and n.get("mode") not in (2, 4)}
             self.assertEqual({nid: n["class_type"] for nid, n in api.items()}, source, w["id"])
             self.assertTrue(all("_meta" not in n for n in api.values()), w["id"])
+
+
+class LoaderFolders(unittest.TestCase):
+    """Issue #1745: a catalog download entry must record the folder the
+    loader that reads the file actually reads — dd setup saves to the
+    recorded folder, and the loader looks nowhere else."""
+
+    def test_standing_catalog_records_the_folder_each_loader_reads(self):
+        self.assertEqual(V.workflow_loader_problems(), [])
+
+    def test_a_checkpoint_recorded_as_diffusion_models_is_named(self):
+        # The filed defect itself: sd3's entry as it stood sent the
+        # checkpoint to diffusion_models, which CheckpointLoaderSimple
+        # never reads. Both SD 3.5 workflows are named.
+        rows = []
+        for w in catalog.workflows():
+            if w["id"] in ("sd3", "sd3-edit"):
+                w = copy.deepcopy(w)
+                w["models"]["download"]["sd3.5_medium.safetensors"]["folder"] = \
+                    "diffusion_models"
+                rows.append(w)
+        problems = V.workflow_loader_problems(rows)
+        self.assertEqual(len(problems), 2)
+        for p in problems:
+            self.assertIn("sd3.5_medium.safetensors", p)
+            self.assertIn("CheckpointLoaderSimple", p)
+            self.assertIn("checkpoints", p)
+
+    def test_a_file_with_no_download_entry_is_not_judged(self):
+        rows = []
+        for w in catalog.workflows():
+            if w["id"] == "sd3":
+                w = copy.deepcopy(w)
+                del w["models"]["download"]["sd3.5_medium.safetensors"]
+                rows.append(w)
+        self.assertEqual(V.workflow_loader_problems(rows), [])
 
 
 class Determinism(unittest.TestCase):

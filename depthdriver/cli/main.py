@@ -462,8 +462,19 @@ def _doctor_machine(host) -> dict | None:
         if models.is_dir():
             names = {p.name for p in models.rglob("*") if p.is_file()}
             for w in catalog.workflows():
-                for m in (w.get("models") or {}).get("files") or []:
-                    have = Path(m).name in names
+                spec = w.get("models") or {}
+                downloads = spec.get("download") or {}
+                for m in spec.get("files") or []:
+                    # A file whose download entry names a folder is only
+                    # present in that folder — the loader that reads it
+                    # looks nowhere else (issue #1745). The any-folder
+                    # base-name match is the fallback for files with no
+                    # recorded folder.
+                    folder = (downloads.get(Path(m).name) or {}).get("folder")
+                    if folder:
+                        have = (models / folder / Path(m).name).is_file()
+                    else:
+                        have = Path(m).name in names
                     _line(have, f"model file {m} (for {w['label']})")
     _doctor_optional()
     _doctor_ops_host(host)
