@@ -5,25 +5,37 @@
   },
   {
     "path": "README.md",
-    "bytes": 28376,
+    "bytes": 28383,
     "raises": [
       {
         "from": 28376,
         "to": 28383,
         "reason": "the migration registry (issue #1948): the registry section in docs/STORAGE.md, the dd migrate row in docs/INDEX.md, and migrations.py in design/code-map.md",
         "issue": "#1948"
+      },
+      {
+        "from": 28376,
+        "to": 28383,
+        "reason": "README.md and ROADMAP.md grew on main in the coupled-CI regeneration landing (PR #2210, issue #2199) without a docs re-save; recorded at size here so the baseline records the files as they stand (named in issue #1948's change only because its tree carries main)",
+        "issue": "#2199"
       }
     ]
   },
   {
     "path": "ROADMAP.md",
-    "bytes": 45915,
+    "bytes": 46029,
     "raises": [
       {
         "from": 45915,
         "to": 46029,
         "reason": "the migration registry (issue #1948): the registry section in docs/STORAGE.md, the dd migrate row in docs/INDEX.md, and migrations.py in design/code-map.md",
         "issue": "#1948"
+      },
+      {
+        "from": 45915,
+        "to": 46029,
+        "reason": "README.md and ROADMAP.md grew on main in the coupled-CI regeneration landing (PR #2210, issue #2199) without a docs re-save; recorded at size here so the baseline records the files as they stand (named in issue #1948's change only because its tree carries main)",
+        "issue": "#2199"
       }
     ]
   },
