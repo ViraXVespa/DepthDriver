@@ -141,7 +141,7 @@
   },
   {
     "path": "depthdriver/core/backends.py",
-    "bytes": 32364,
+    "bytes": 45892,
     "raises": [
       {
         "from": 25841,
@@ -160,6 +160,12 @@
         "to": 32364,
         "reason": "the lookups answer from the index: the derived tag table and tag index on the SQLite backend, tags on the files index rows, and the index-row name comparison in find and resolve_subject (issue #1962)",
         "issue": "#1962"
+      },
+      {
+        "from": 32364,
+        "to": 45892,
+        "reason": "depthdriver/core/backends.py",
+        "issue": "#1956"
       }
     ]
   },
@@ -237,7 +243,7 @@
   },
   {
     "path": "depthdriver/core/store.py",
-    "bytes": 56144,
+    "bytes": 56001,
     "raises": [
       {
         "from": 46812,
