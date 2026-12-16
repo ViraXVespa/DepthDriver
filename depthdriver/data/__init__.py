@@ -123,7 +123,13 @@ def load_relations(game: Game) -> dict:
     """The game's typed links (`dd.relations/1`), or none when the game has no file.
 
     Refuses in plain words when the file is malformed, names an unknown type,
-    repeats a relation, or declares a prop of an unknown kind.
+    repeats a relation, declares a prop of an unknown kind, or gives an
+    inverse a name another relation already owns — as its id or as its own
+    inverse. Relation ids and inverses are one namespace when links are read
+    back (a link in is shown under its relation's inverse, and a recipe's
+    `{tags: <name>}` pools by that shown name), so two relations sharing one
+    name would mix their links under it. A symmetric relation's inverse is
+    its own id, which stays allowed: the name is still that one relation's.
     """
     path = game.content / RELATIONS_FILE
     if not path.is_file():
@@ -146,7 +152,38 @@ def load_relations(game: Game) -> dict:
         interactions = rel.get("interactions") or []
         if len(set(interactions)) != len(interactions):
             raise ValueError(f"relations.yaml: relation {rel['id']!r} lists an interaction twice")
+    _check_inverse_names(doc["relations"])
     return doc
+
+
+def _check_inverse_names(relations: list) -> None:
+    """Refuse an inverse name another relation already owns, in plain words.
+
+    Ids and inverses are one namespace on the read side: a link in is shown
+    under its relation's inverse, and `{tags: <name>}` pools the neighbours a
+    subject shows under that name. An inverse equal to a different relation's
+    id, or shared as the inverse of two relations, would mix both relations'
+    links under one name. A symmetric relation's inverse is its own id —
+    the name belongs to that one relation, so it stays allowed.
+    """
+    ids = {rel["id"] for rel in relations}
+    inverse_owner: dict[str, str] = {}
+    for rel in relations:
+        inverse = rel.get("inverse")
+        if inverse is None:
+            continue
+        if inverse != rel["id"] and inverse in ids:
+            raise ValueError(
+                f"relations.yaml: relation {rel['id']!r} has inverse {inverse!r}, which is "
+                f"relation {inverse!r} itself — ids and inverses are one namespace when links "
+                "are read back, so the inverse must be a name no other relation uses")
+        owner = inverse_owner.get(inverse)
+        if owner is not None and owner != rel["id"]:
+            raise ValueError(
+                f"relations.yaml: relations {owner!r} and {rel['id']!r} share the inverse "
+                f"{inverse!r} — ids and inverses are one namespace when links are read back, "
+                "so each relation's inverse must be its own name")
+        inverse_owner.setdefault(inverse, rel["id"])
 
 
 def prop_decl(declared: object) -> dict:
