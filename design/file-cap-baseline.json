@@ -601,7 +601,7 @@
   },
   {
     "path": "depthdriver/mcp/server.py",
-    "bytes": 192397,
+    "bytes": 192894,
     "raises": [
       {
         "from": 177543,
@@ -644,6 +644,12 @@
         "to": 192397,
         "reason": "issue #1933 adds the palette-snap skip and its plain-words warning to the pack, check, load and pack-choice surfaces",
         "issue": "#1933"
+      },
+      {
+        "from": 192397,
+        "to": 192894,
+        "reason": "refs_drift's out argument goes through the MCP write gate: the named _h_refs_drift handler, and the gate named in the refs_drift, set and set_many descriptions (issue #1843)",
+        "issue": "#1843"
       }
     ]
   },
@@ -1088,7 +1094,7 @@
   },
   {
     "path": "tools/affected_tests.py",
-    "bytes": 27488,
+    "bytes": 26268,
     "raises": [
       {
         "from": 25726,
@@ -1172,7 +1178,7 @@
   },
   {
     "path": "tools/check_pr.py",
-    "bytes": 33966,
+    "bytes": 33835,
     "raises": [
       {
         "from": 29729,
@@ -1429,17 +1435,5 @@
   {
     "path": "tools/verb_registration.py",
     "bytes": 30432
-  },
-  {
-    "path": "tools/workflow_drift.py",
-    "bytes": 10867,
-    "raises": [
-      {
-        "from": null,
-        "to": 10867,
-        "reason": "the workflow drift check enters as a new tool over the cap, and the guard wiring grows check_pr.py and affected_tests.py",
-        "issue": "#2184"
-      }
-    ]
   }
 ]
