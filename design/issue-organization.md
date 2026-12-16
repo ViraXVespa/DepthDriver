@@ -3,8 +3,10 @@
 Status: current plan
 
 How DepthDriver's issues are organized so that work is planned,
-triaged and distributable from the moment an issue is filed — not
-sorted afterward by a separate pass. Ordered by Vira 2026-12-13,
+triaged and distributable from the moment an issue is filed —
+the birth fields below, held by a sorting step after filing whose
+mechanical half runs automatically and whose judgment half runs
+on the Author's ask (the sorting revision below). Ordered by Vira 2026-12-13,
 ahead of the DD UI Covening, so the plan that session produces
 files into this structure from its first item. The motivating
 failure is on issue #431: a full board triage written as one
@@ -70,6 +72,48 @@ predicted row; labels at birth are two); claim convention
 predicted row). The other five birth fields, the gate rule,
 the triage rule, the claim mechanics and the reserved terms
 stand unamended.
+
+## Revision — 2026-12-13: sorting after filing is a standing step
+
+Ruled the same day, on issue #1901's thread, after an evidence
+review (filer-chosen rows ran about 17% wrong; a row guessed from
+file paths was right about 70% of the time; 91 of 92 recent issues
+carried no roadmap citation; the intake sort that had run by hand
+stopped 13–23 minutes after the filings it covered). What changed:
+
+- **A sorting step after filing is accepted.** The triage rule
+  below no longer calls a separate pass a defect: issues are born
+  with the fields the filer supplies, and sorting holds every
+  filing to the structure afterward.
+- **The split is mechanical / judgment.** The mechanical half
+  runs automatically — on each new issue, plus a periodic sweep
+  for misses: the default `state:` and `desk:` labels where no
+  form supplied them, the form's answers copied into the
+  `state:`/`desk:`/`needs:` labels, and a suggested row and door
+  posted on the issue. The machinery is the issue sorter
+  (tools/issue_sort.py, run by .github/workflows/issue-sort.yml;
+  settings in .github/issue-sort.yml). The judgment half —
+  confirming suggested rows, spotting exceptions, naming gates —
+  runs whenever the Author asks an agent.
+- **A machine-guessed row is a suggestion, never the record.**
+  It is posted as a suggestion until someone confirms it; the
+  derivation record (the birth field, or a denomination comment)
+  remains the only record of a row.
+- **Blank issues are off** (`blank_issues_enabled: false`):
+  every issue goes through a template in the chooser. Filings
+  that bypass forms anyway — `gh issue create`, the API — are
+  sorted on arrival like everything else.
+- **The roadmap citation's timing moves to plan intake.** It is
+  added when the issue is taken into the plan, not at filing;
+  field 5 below keeps its three routes, and an issue not yet
+  cited is unplanned, not mis-born.
+- **Community templates are sorted on arrival** under fixed
+  per-template defaults (style pack → Style, benchmark → Bench,
+  and the rest as declared in .github/issue-sort.yml), instead
+  of carrying the birth fields themselves.
+- **What an agent or CLI filer supplies** is what proves the
+  work done, any known gate, and the file or area involved —
+  the full six-field body block is not imposed at filing.
 
 ## The two layers
 
@@ -189,12 +233,24 @@ required form fields — and with the two matching labels on:
    (b) the `milestone:<id>` group label this issue carries, so
    `sync` imports it into the holding pen; or (c) for a manual
    item, the `manual:` reason it stands on. There is no fourth
-   route: an issue with no citation and no milestone label is
-   invisible to the derivation, which is a birth defect, not a
+   route. The citation's timing is plan intake, not filing
+   (the sorting revision above): an issue with no citation yet
+   is unplanned, not mis-born — but once it is taken into the
+   plan, an issue with no citation and no milestone label is
+   invisible to the derivation, which is a defect, not a
    filing style.
 6. **Evidence standard** — what proves the work done: the check,
    the measurement, the read, stated so a reviewer can hold the
    work to it.
+
+The two labels are put on by the sorter, not by the filer's
+hand: the mechanical half of sorting (the sorting revision
+above) reads the fields above when the issue lands and applies
+the matching `state:` and `desk:` labels — and `needs:gpu`
+when the GPU field is ticked — or the standing defaults where
+a filing supplied no answer. A filer without label rights is
+held to the same structure as one with them, because the
+labels were never the filer's to apply.
 
 ## The deferral record
 
@@ -255,13 +311,16 @@ The board is the triage. The claimable pool is a filter —
 `state:buildable` with `desk:pool` — not a meeting and not a
 pass. Gated work is a filter too (`state:gated`, each gate read
 in its body), and standing work is a third (`state:standing`).
-A separate triage pass over the open board is therefore a
-defect of the birth structure, not a recurring job: when one
-seems needed, the finding is that issues were born without
-their fields, and the fix is at the birth, not in a new pass.
-The one exception is the legacy board — issues filed before
-this structure stood are backfilled into it once, and the
-backfill is a landing, not a habit.
+Sorting after filing is a standing step, not a defect (the
+sorting revision above): the mechanical half runs on its own —
+the sorter on each new issue, and in its sweep for misses —
+and the judgment half runs when the Author asks an agent.
+What remains a defect is an issue whose sorting neither half
+can settle sitting unnamed: the sorter names what it could not
+settle in its comment, in plain words, at the moment it can
+still be cured. The legacy board — issues filed before this
+structure stood — is backfilled into it once, and the backfill
+is a landing, not a habit.
 
 ## How a plan files into the structure
 

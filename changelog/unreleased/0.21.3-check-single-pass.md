@@ -1,0 +1,4 @@
+bump: patch
+ship: yes
+
+`dd check` reads each subject record once. Its fourteen sweeps used to read the whole store each — fourteen reads of every record, each re-parsing and re-validating it (70,000 record reads on a 5,000-subject store; minutes on the files backend). The check now holds one snapshot of the store for its whole run: a single bulk read (`Store.read_all` — one SELECT on the SQLite backend, one index pass on the files backend), each record validated once, and every sweep reading from that one reading. The check's problems and notes are unchanged — a counting test on 800-subject stores of both backends proves the reads stay at one per record and the entries are identical to the fourteen-pass pattern's, entry for entry. The snapshot steps aside if its bulk read fails or anything saves mid-pass, so a broken record is met at the same place and in the same words as before.
