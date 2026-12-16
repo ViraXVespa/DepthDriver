@@ -1,0 +1,4 @@
+bump: patch
+ship: yes
+
+anim-qa's collage check no longer crashes on very narrow frames (issue #1696). `check_collage` on a frame under 4 pixels in either dimension — the 2px-wide frames an 8x8 strip sliced into 4 is the shape that raised it — used to die with an IndexError when the largest grid candidate's seam index landed on the frame's edge, with a Mean-of-empty-slice warning in the same pass, and the raw exception escaped `check_animation` instead of its verdict dict. Such a frame is now named as its own problem, with its shape: too narrow to read for a collage grid, since a seam of the larger grids would land on the frame's own edge, so no grid verdict is read from it. The grid candidates stand in one place (`GRID_CANDIDATES`), and `_grid_of` skips a candidate the frame is too small to divide into rather than judging it, so no seam is ever indexed outside a frame and no empty cell is ever averaged. Frames at 4 pixels and up are read exactly as before.
