@@ -207,7 +207,7 @@
   },
   {
     "path": "design/game-data.md",
-    "bytes": 74418,
+    "bytes": 76153,
     "raises": [
       {
         "from": 73842,
@@ -226,6 +226,12 @@
         "to": 74418,
         "reason": "\u00a73.5's worked dd data examples corrected to the forms that run; the bulk-form note points at set_many",
         "issue": "#1913"
+      },
+      {
+        "from": 74418,
+        "to": 76153,
+        "reason": "the cross-process concurrency contract (issue #1947): the contract is stated in game-data.md and in STORAGE.md's two-writers-at-once section",
+        "issue": "#1947"
       }
     ]
   },
@@ -447,13 +453,19 @@
   },
   {
     "path": "docs/STORAGE.md",
-    "bytes": 9131,
+    "bytes": 9855,
     "raises": [
       {
         "from": null,
         "to": 9131,
         "reason": "the migration registry (issue #1948): the registry section in docs/STORAGE.md, the dd migrate row in docs/INDEX.md, and migrations.py in design/code-map.md",
         "issue": "#1948"
+      },
+      {
+        "from": 9131,
+        "to": 9855,
+        "reason": "the cross-process concurrency contract (issue #1947): the contract is stated in game-data.md and in STORAGE.md's two-writers-at-once section",
+        "issue": "#1947"
       }
     ]
   },

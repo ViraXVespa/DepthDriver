@@ -813,11 +813,27 @@
   },
   {
     "path": "depthdriver/ops/builtin.py",
-    "bytes": 58134
+    "bytes": 58134,
+    "raises": [
+      {
+        "from": 58134,
+        "to": 58210,
+        "reason": "recipe chains and review prepare pass the subject's type to Context.for_game (issue #1924)",
+        "issue": "#1924"
+      }
+    ]
   },
   {
     "path": "depthdriver/ops/chains.py",
-    "bytes": 15744
+    "bytes": 15744,
+    "raises": [
+      {
+        "from": 15744,
+        "to": 15762,
+        "reason": "recipe chains and review prepare pass the subject's type to Context.for_game (issue #1924)",
+        "issue": "#1924"
+      }
+    ]
   },
   {
     "path": "depthdriver/ops/cli.py",
@@ -1261,6 +1277,12 @@
         "to": 48974,
         "reason": "issue #1916: the guide checker refuses a different-aspect frame instead of squeezing it, and the Studio loop's scoreless-try log names the outcome without asserting emptiness",
         "issue": "#1916"
+      },
+      {
+        "from": 48974,
+        "to": 49065,
+        "reason": "recipe chains and review prepare pass the subject's type to Context.for_game (issue #1924)",
+        "issue": "#1924"
       }
     ]
   },
@@ -1522,15 +1544,15 @@
       },
       {
         "from": 20874,
-        "to": 23054,
-        "reason": "the cross-process concurrency contract (issue #1947) as merged with the reverse-link index (issue #1956) and the fixed-id binding (issue #1959): both backends compare the revision inside the write's lock or transaction, the files backend maintains the links file inside the same cross-process section, and the SQLite save face reads its row directly",
-        "issue": "#1947"
-      },
-      {
-        "from": 20874,
         "to": 24160,
         "reason": "the numbering read (issue #2238): check learns the pure numbering diff \u2014 the plan recomputed over the base's standing chain and each added record compared against the record it numbers",
         "issue": "#2238"
+      },
+      {
+        "from": 20874,
+        "to": 23054,
+        "reason": "the cross-process concurrency contract (issue #1947) as merged with the reverse-link index (issue #1956) and the fixed-id binding (issue #1959): both backends compare the revision inside the write's lock or transaction, the files backend maintains the links file inside the same cross-process section, and the SQLite save face reads its row directly",
+        "issue": "#1947"
       }
     ]
   },
