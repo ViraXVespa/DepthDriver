@@ -37,7 +37,8 @@ def _hw_extra_dir(backend) -> Path | None:
 def _hw_machine(backend) -> dict | None:
     from depthdriver.setup import core as setup_core
 
-    return setup_core.poll_gpu()
+    comfy = backend.host.get("comfy") or {}
+    return setup_core.poll_gpu(comfy_url=comfy.get("url"))
 
 def _hw_models_dir(backend) -> Path | None:
     comfy = backend.host.get("comfy") or {}
@@ -72,6 +73,7 @@ def _hw_profile_row(backend, doc: dict, active_id: str) -> dict:
                 if k not in (doc.get("models") or {})]
     return {"id": doc.get("id"), "label": doc.get("label", ""),
             "status": doc.get("status", ""), "tested": doc.get("status") == "reference",
+            "measured_on": doc.get("measured_on") or [],
             "vram_gb": doc.get("vram_gb"), "ram_gb": doc.get("ram_gb"),
             "about": doc.get("about", ""), "origin": doc.get("origin", "shipped"),
             "active": doc.get("id") == active_id,

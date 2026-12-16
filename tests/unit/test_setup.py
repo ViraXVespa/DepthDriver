@@ -4,12 +4,14 @@ files, and the host-file writer. Everything is faked — no GPU, no network,
 no real downloads (the fake fetch writes sparse files of the recorded size).
 """
 import io
+import json
 import os
 import tempfile
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
 from unittest import mock
+from urllib.error import URLError
 
 from depthdriver.cli.main import main
 from depthdriver.config.host import load_host, update_host
@@ -70,6 +72,173 @@ class PollGpu(unittest.TestCase):
             gpu = core.poll_gpu(runner=_runner(out))
         self.assertEqual(gpu["name"], "Card A")
         self.assertEqual([o["name"] for o in gpu["others"]], ["Card B"])
+
+
+def _stats_opener(doc):
+    body = json.dumps(doc).encode()
+    return lambda url, timeout=None: io.BytesIO(body)
+
+
+def _dispatch_runner(outputs):
+    """A subprocess.run stand-in answering from a {tool name: stdout} table,
+    keyed on the program name at the end of argv[0]'s path."""
+    def run(argv, **k):
+        r = type("R", (), {})()
+        r.stdout = outputs.get(Path(argv[0]).name, "")
+        return r
+    return run
+
+
+def _which_for(*tools):
+    return lambda name: f"/usr/bin/{name}" if name in tools else None
+
+
+# Recorded /system_stats replies, one per vendor (issue #1950's evidence
+# standard: detection is proven against the reply each vendor's ComfyUI
+# actually gives, never against a live machine).
+NVIDIA_STATS = {"system": {"comfyui_version": "0.48.0"},
+                "devices": [{"name": "cuda:0 NVIDIA GeForce RTX 3080 Laptop GPU : cudaMallocAsync",
+                             "type": "cuda", "index": 0,
+                             "vram_total": 17179869184, "vram_free": 15032385536}]}
+AMD_STATS = {"devices": [{"name": "cuda:0 AMD Radeon RX 7900 XTX : native",
+                          "type": "cuda", "index": 0,
+                          "vram_total": 25753026560, "vram_free": 24000000000}]}
+APPLE_STATS = {"devices": [{"name": "mps", "type": "mps", "index": 0,
+                            "vram_total": 17179869184, "vram_free": 9000000000}]}
+CPU_STATS = {"devices": [{"name": "cpu", "type": "cpu", "index": 0,
+                          "vram_total": 34359738368, "vram_free": 17000000000}]}
+
+ROCM_OUT = ("============================ ROCm System Management Interface ============================\n"
+            "=================================== Product Info ===================================\n"
+            "GPU[0] : Card Series: Radeon RX 7900 XTX\n"
+            "GPU[0] : Card Model: 0x744c\n"
+            "GPU[0] : Card Vendor: Advanced Micro Devices, Inc. [AMD/ATI]\n"
+            "================================== Memory Usage ====================================\n"
+            "GPU[0] : VRAM Total Memory (B): 25753026560\n"
+            "GPU[0] : VRAM Total Used Memory (B): 1048576\n")
+
+PROFILER_M2 = json.dumps({"SPDisplaysDataType": [
+    {"_name": "spdisplays_text", "sppci_model": "Apple M2",
+     "spdisplays_vendor": "Apple (0x106b)", "spdisplays_metal": "spdisplays_supported"}]})
+PROFILER_RADEON = json.dumps({"SPDisplaysDataType": [
+    {"_name": "spdisplays_text", "sppci_model": "Radeon Pro 560",
+     "spdisplays_vram": "4 GB", "spdisplays_vendor": "AMD (0x1002)"}]})
+
+
+class PollGpuVendors(unittest.TestCase):
+    """Issue #1950: the poll reads any vendor's GPU — ComfyUI's
+    /system_stats first (recorded replies per vendor), the vendor tools
+    when ComfyUI is not running — and never an NVIDIA-shaped default."""
+
+    def test_comfy_stats_nvidia(self):
+        with mock.patch("shutil.which", return_value=None):
+            gpu = core.poll_gpu(opener=_stats_opener(NVIDIA_STATS), comfy_url="http://comfy.invalid")
+        self.assertEqual(gpu["name"], "NVIDIA GeForce RTX 3080 Laptop GPU")
+        self.assertEqual(gpu["vendor"], "nvidia")
+        self.assertEqual(gpu["vram_mib"], 16384)
+        self.assertEqual(gpu["vram_gb"], 16.0)
+        self.assertFalse(gpu["unified"])
+        self.assertEqual(gpu["others"], [])
+
+    def test_comfy_stats_amd(self):
+        with mock.patch("shutil.which", return_value=None):
+            gpu = core.poll_gpu(opener=_stats_opener(AMD_STATS), comfy_url="http://comfy.invalid")
+        self.assertEqual(gpu["name"], "AMD Radeon RX 7900 XTX")
+        self.assertEqual(gpu["vendor"], "amd")
+        self.assertEqual(gpu["vram_mib"], 24560)
+
+    def test_comfy_stats_apple_silicon_is_unified(self):
+        with mock.patch("shutil.which", return_value=None):
+            gpu = core.poll_gpu(opener=_stats_opener(APPLE_STATS), comfy_url="http://comfy.invalid")
+        self.assertEqual(gpu["vendor"], "apple")
+        self.assertTrue(gpu["unified"])
+        self.assertEqual(gpu["vram_mib"], 16384)
+        self.assertEqual(gpu["name"], "Apple silicon GPU")
+
+    def test_comfy_stats_picks_the_largest_device_and_names_the_rest(self):
+        doc = {"devices": [
+            {"name": "cuda:0 NVIDIA GeForce GTX 1650", "type": "cuda", "index": 0,
+             "vram_total": 4294967296, "vram_free": 1},
+            {"name": "cuda:1 NVIDIA GeForce RTX 4090", "type": "cuda", "index": 1,
+             "vram_total": 25769803776, "vram_free": 1}]}
+        with mock.patch("shutil.which", return_value=None):
+            gpu = core.poll_gpu(opener=_stats_opener(doc), comfy_url="http://comfy.invalid")
+        self.assertEqual(gpu["name"], "NVIDIA GeForce RTX 4090")
+        self.assertEqual([o["name"] for o in gpu["others"]], ["NVIDIA GeForce GTX 1650"])
+
+    def test_comfy_cpu_only_device_is_not_a_gpu(self):
+        # A CPU-only ComfyUI answers with a cpu device whose "VRAM" is
+        # the machine's RAM — profiling for it would be a lie, so the
+        # poll falls through to the vendor tools.
+        runner = _dispatch_runner({"nvidia-smi": "NVIDIA GeForce RTX 3080 Laptop GPU, 16384 MiB\n"})
+        with mock.patch("shutil.which", side_effect=_which_for("nvidia-smi")):
+            gpu = core.poll_gpu(runner=runner, opener=_stats_opener(CPU_STATS),
+                                comfy_url="http://comfy.invalid")
+        self.assertEqual(gpu["vendor"], "nvidia")
+        self.assertEqual(gpu["vram_mib"], 16384)
+
+    def test_comfy_not_answering_falls_back_to_the_vendor_tools(self):
+        def opener(url, timeout=None):
+            raise URLError("nothing listening")
+        runner = _dispatch_runner({"nvidia-smi": "NVIDIA GeForce RTX 3080 Laptop GPU, 16384 MiB\n"})
+        with mock.patch("shutil.which", side_effect=_which_for("nvidia-smi")):
+            gpu = core.poll_gpu(runner=runner, opener=opener, comfy_url="http://comfy.invalid")
+        self.assertEqual(gpu["vendor"], "nvidia")
+
+    def test_rocm_smi_fallback_reads_an_amd_card(self):
+        runner = _dispatch_runner({"rocm-smi": ROCM_OUT})
+        with mock.patch("shutil.which", side_effect=_which_for("rocm-smi")):
+            gpu = core.poll_gpu(runner=runner)
+        self.assertEqual(gpu["name"], "Radeon RX 7900 XTX")
+        self.assertEqual(gpu["vendor"], "amd")
+        self.assertEqual(gpu["vram_mib"], 24560)
+
+    def test_system_profiler_fallback_reads_apple_silicon(self):
+        runner = _dispatch_runner({"system_profiler": PROFILER_M2, "sysctl": "17179869184\n"})
+        with mock.patch("shutil.which", side_effect=_which_for("system_profiler", "sysctl")):
+            gpu = core.poll_gpu(runner=runner)
+        self.assertEqual(gpu["name"], "Apple M2")
+        self.assertEqual(gpu["vendor"], "apple")
+        self.assertTrue(gpu["unified"])
+        self.assertEqual(gpu["vram_mib"], 16384)
+
+    def test_system_profiler_reads_a_discrete_cards_own_vram(self):
+        runner = _dispatch_runner({"system_profiler": PROFILER_RADEON})
+        with mock.patch("shutil.which", side_effect=_which_for("system_profiler")):
+            gpu = core.poll_gpu(runner=runner)
+        self.assertEqual(gpu["name"], "Radeon Pro 560")
+        self.assertEqual(gpu["vendor"], "amd")
+        self.assertFalse(gpu["unified"])
+        self.assertEqual(gpu["vram_mib"], 4096)
+
+    def test_no_answer_anywhere_is_none(self):
+        with mock.patch("shutil.which", return_value=None):
+            self.assertIsNone(core.poll_gpu(opener=_stats_opener(CPU_STATS),
+                                            comfy_url="http://comfy.invalid"))
+
+
+class MeasuredNote(unittest.TestCase):
+    REF = {"id": "16gb", "measured_on": ["NVIDIA GeForce RTX 3080 Laptop GPU"]}
+
+    def test_another_vendor_hears_the_profile_was_never_measured_on_it(self):
+        note = core.measured_note(self.REF, {"name": "AMD Radeon RX 7900 XTX", "vendor": "amd"})
+        self.assertIn("NVIDIA GeForce RTX 3080 Laptop GPU", note)
+        self.assertIn("never on a card like yours", note)
+        note = core.measured_note(self.REF, {"name": "Apple M2", "vendor": "apple"})
+        self.assertIn("never on a card like yours", note)
+
+    def test_the_measured_vendor_hears_no_note(self):
+        gpu = {"name": "NVIDIA GeForce RTX 4090", "vendor": "nvidia"}
+        self.assertIsNone(core.measured_note(self.REF, gpu))
+
+    def test_an_unmeasured_profile_owes_no_note(self):
+        gpu = {"name": "AMD Radeon RX 7900 XTX", "vendor": "amd"}
+        self.assertIsNone(core.measured_note({"id": "12gb"}, gpu))
+        self.assertIsNone(core.measured_note(self.REF, None))
+
+    def test_the_shipped_reference_profile_records_its_device(self):
+        prof = core.profiles.all_profiles()["16gb"]
+        self.assertEqual(prof["measured_on"], ["NVIDIA GeForce RTX 3080 Laptop GPU"])
 
 
 class Assess(unittest.TestCase):
@@ -489,6 +658,56 @@ class SetupCli(unittest.TestCase):
         self.assertIn("Little Display Card", out)
         self.assertIn("also in this machine", out)
         self.assertEqual(load_host({"DD_HOST_FILE": str(host)})["gpu"]["vram_gb"], 16)
+
+    def test_no_gpu_message_names_the_supported_vendors(self):
+        # Issue #1950's evidence standard: when no supported GPU
+        # answers, setup's refusal names the supported vendors in
+        # plain words — it no longer speaks as if NVIDIA were the
+        # only hardware there is.
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        host = Path(tmp.name) / "host.toml"
+        out = io.StringIO()
+        with mock.patch.dict("os.environ", {"DD_HOST_FILE": str(host), "DD_GAME": ""}), \
+             mock.patch.object(core, "poll_gpu", return_value=None):
+            with redirect_stdout(out):
+                code = main(["setup"])
+        self.assertEqual(code, 1)
+        text = out.getvalue()
+        self.assertIn("No supported GPU answered", text)
+        for vendor in ("NVIDIA", "AMD", "Apple"):
+            self.assertIn(vendor, text)
+
+    def test_an_amd_card_on_the_measured_profile_hears_the_note(self):
+        # The 16 GB profile was measured on NVIDIA hardware; an AMD
+        # card it covers by size is told so in the open, not silently
+        # profiled as if it were the measured machine.
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        (root / "models").mkdir()
+        host = root / "host.toml"
+        host.write_text(f'[comfy]\nroot = "{root.as_posix()}"\n', encoding="utf-8")
+        out = io.StringIO()
+        # A 16 GB AMD card: the tested profile covers it by size, and
+        # the measurement note is the only thing standing between it
+        # and a silent NVIDIA-shaped default.
+        gpu = {"name": "AMD Radeon RX 7900 XT", "vram_mib": 16384, "vram_gb": 16.0,
+               "vendor": "amd", "unified": False, "others": []}
+        old = os.getcwd()
+        os.chdir(root)
+        try:
+            with mock.patch.dict("os.environ", {"DD_HOST_FILE": str(host), "DD_GAME": ""}), \
+                 mock.patch.object(core, "poll_gpu", return_value=gpu), \
+                 mock.patch.object(core, "fetch", side_effect=_fake_fetch), \
+                 mock.patch.object(core, "comfy_up", return_value=True), \
+                 mock.patch("depthdriver.cli.main.doctor_machine", return_value=0):
+                with redirect_stdout(out):
+                    code = main(["setup"])
+        finally:
+            os.chdir(old)
+        self.assertEqual(code, 0, out.getvalue())
+        self.assertIn("never on a card like yours (AMD Radeon RX 7900 XT)", out.getvalue())
 
     def test_missing_comfyui_is_plain_and_installs_nothing(self):
         code, out, host, fetches = self.run_setup([], 16, comfy_root=False)

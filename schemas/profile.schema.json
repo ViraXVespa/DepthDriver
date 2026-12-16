@@ -17,6 +17,11 @@
     "vram_gb": {"type": "integer", "minimum": 4, "maximum": 192},
     "ram_gb": {"type": "integer", "minimum": 8, "maximum": 2048, "description": "System RAM this profile assumes (offloaded encoders live here)."},
     "about": {"type": "string"},
+    "measured_on": {
+      "type": "array",
+      "items": {"type": "string"},
+      "description": "The vendors and devices this profile's picks were measured on, named in the open (e.g. \"NVIDIA GeForce RTX 3080 Laptop GPU\"). Absent means never measured on any device: a community recommendation. Setup says plainly when a measured profile is picked for a card of another vendor."
+    },
     "tight_above_mib": {
       "type": "integer", "minimum": 0,
       "description": "Peaks above this show as a tight fit. Default: 72% of vram_gb, which reproduces the 16 GB labels in docs/VRAM.md."

@@ -232,13 +232,16 @@ def cmd_setup(a) -> int:
         write_template(host_file)
         host = load_host()
         print(f"Wrote this machine's host file: {host_file}")
-    gpu = core.poll_gpu()
+    gpu = core.poll_gpu(comfy_url=host["comfy"]["url"])
     if gpu is None:
-        print("No NVIDIA card answered (nvidia-smi not found or not answering), so setup cannot")
-        print("poll your hardware. If this machine has a card, check the driver; you can also pick")
-        print("by hand with `dd setup --interactive` once a card answers.")
+        print("No supported GPU answered, so setup cannot poll your hardware. DepthDriver supports")
+        print("NVIDIA, AMD and Apple GPUs: it reads the card through ComfyUI when ComfyUI is")
+        print("running, and through the vendor's own tool (nvidia-smi, rocm-smi, or the macOS")
+        print("system report) when it is not. If this machine has a supported card, check its")
+        print("driver — or start ComfyUI and run `dd setup` again.")
         return 1
-    print(f"Your card: {gpu['name']} — {_gb(gpu['vram_gb'])} GB of video memory.")
+    memory = "unified memory (shared with the CPU)" if gpu.get("unified") else "video memory"
+    print(f"Your card: {gpu['name']} — {_gb(gpu['vram_gb'])} GB of {memory}.")
     for other in gpu.get("others") or []:
         print(f"Note: {other['name']} ({_gb(other['vram_gb'])} GB) is also in this machine. Setup profiles "
               "for the card with the most video memory, so that card is not used.")
@@ -247,6 +250,9 @@ def cmd_setup(a) -> int:
         return 1
     update_host(host_file, {("gpu", "profile"): profile["id"], ("gpu", "vram_gb"): int(round(gpu["vram_gb"]))})
     print(f"Host file: profile set to {profile['id']}.")
+    note = core.measured_note(profile, gpu)
+    if note:
+        print(note)
     if not core.is_verified(profile):
         _offer_telemetry(host_file, profile)
     host = load_host()
