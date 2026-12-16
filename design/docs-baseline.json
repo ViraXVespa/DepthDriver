@@ -67,7 +67,15 @@
   },
   {
     "path": "design/bricks.md",
-    "bytes": 16732
+    "bytes": 17285,
+    "raises": [
+      {
+        "from": 16732,
+        "to": 17285,
+        "reason": "issue #1914: the shipped note in design/bricks.md \u00a71.2 \u2014 a brick's requires, inputs and gates are read and enforced",
+        "issue": "#1914"
+      }
+    ]
   },
   {
     "path": "design/code-map.md",

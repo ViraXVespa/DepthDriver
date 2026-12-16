@@ -38,6 +38,18 @@
     ]
   },
   {
+    "path": "depthdriver/catalog/bricks.py",
+    "bytes": 16631,
+    "raises": [
+      {
+        "from": null,
+        "to": 16631,
+        "reason": "issue #1914: a brick's requires, inputs and gates are read \u2014 the declarations reader lands in catalog/bricks.py and its shares land in load, check, the Build list and the doctor",
+        "issue": "#1914"
+      }
+    ]
+  },
+  {
     "path": "depthdriver/catalog/scenarios.py",
     "bytes": 33768,
     "raises": [
@@ -51,7 +63,7 @@
   },
   {
     "path": "depthdriver/cli/main.py",
-    "bytes": 60701,
+    "bytes": 61519,
     "raises": [
       {
         "from": 51536,
@@ -94,6 +106,12 @@
         "to": 60701,
         "reason": "dd init mints the project's fixed id and writes it into the config at setup (issue #1959)",
         "issue": "#1959"
+      },
+      {
+        "from": 60701,
+        "to": 61519,
+        "reason": "issue #1914: a brick's requires, inputs and gates are read \u2014 the declarations reader lands in catalog/bricks.py and its shares land in load, check, the Build list and the doctor",
+        "issue": "#1914"
       }
     ]
   },
@@ -141,7 +159,7 @@
   },
   {
     "path": "depthdriver/config/load.py",
-    "bytes": 39490,
+    "bytes": 41079,
     "raises": [
       {
         "from": 35228,
@@ -160,6 +178,12 @@
         "to": 39490,
         "reason": "the fixed project id: Game.project_id, the init minting, the record stamp and the resolve caller (issue #1959)",
         "issue": "#1959"
+      },
+      {
+        "from": 39490,
+        "to": 41079,
+        "reason": "issue #1914: a brick's requires, inputs and gates are read \u2014 the declarations reader lands in catalog/bricks.py and its shares land in load, check, the Build list and the doctor",
+        "issue": "#1914"
       }
     ]
   },
@@ -195,7 +219,15 @@
   },
   {
     "path": "depthdriver/core/buildlist.py",
-    "bytes": 17208
+    "bytes": 18301,
+    "raises": [
+      {
+        "from": 17208,
+        "to": 18301,
+        "reason": "issue #1914: a brick's requires, inputs and gates are read \u2014 the declarations reader lands in catalog/bricks.py and its shares land in load, check, the Build list and the doctor",
+        "issue": "#1914"
+      }
+    ]
   },
   {
     "path": "depthdriver/core/chain.py",
@@ -211,7 +243,7 @@
   },
   {
     "path": "depthdriver/core/check.py",
-    "bytes": 13068,
+    "bytes": 13487,
     "raises": [
       {
         "from": 11150,
@@ -236,6 +268,12 @@
         "to": 13068,
         "reason": "the migration registry (issue #1948): the new core/migrations.py, the dd migrate --dry-run wiring in cli/main.py, and the schema-upgrade offer in core/check.py",
         "issue": "#1948"
+      },
+      {
+        "from": 13068,
+        "to": 13487,
+        "reason": "issue #1914: a brick's requires, inputs and gates are read \u2014 the declarations reader lands in catalog/bricks.py and its shares land in load, check, the Build list and the doctor",
+        "issue": "#1914"
       }
     ]
   },
