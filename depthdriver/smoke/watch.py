@@ -68,6 +68,28 @@ The rules it lives by:
   case's recorded fail is a verdict, not a blockage, and earns no
   such return — it lifts on a fingerprint change or a restart, as
   before.
+- **Reviews are bounded too (issue #2018).** Every wait inside a
+  review is bounded on its own — the asker's wait gives up after
+  its timeout, twice an ask, twice a review — but the phase as a
+  whole owned no bound: a review whose collection never lands (its
+  prompt gone from the server's history, say) burned every wait to
+  its full timeout in turn and could sit in `reviewing` for an
+  hour with nothing outstanding anywhere, presenting as ordinary
+  activity while the card idled. A review now carries a deadline
+  of its own (DEFAULT_REVIEW_TIMEOUT_SECONDS, denominated from
+  the phase's own arithmetic at the constant), enforced through
+  the same `cancelled` poll every wait in the path already makes:
+  at the deadline the poll turns true, the wait cancels the
+  review's own prompt, and the interrupt that comes back is read
+  as what it is — a stop and a yield keep their standing meanings,
+  and only an interrupt neither explains, arriving past the
+  bound, is the timeout. A timed-out review records the timeout
+  on its case's entry (the review-error record, so the case's
+  review state reads could-not-run and it stays owed) and is set
+  aside for the session under the review set-aside above, keyed
+  to the code it timed out under: the watch moves on, and the
+  case re-earns when the review code changes or the watch
+  restarts, exactly like a review that could not run.
 - **Blocked cases are set aside too.** A `blocked` verdict records
   nothing, so before issue #1979 a case whose block was permanent —
   its setup missing on this machine, Tesseract not installed for
@@ -213,6 +235,20 @@ DEFAULT_RECHECK_SECONDS = 60.0
 # on a lone merge: the debounce the Dec 12 substrate record named,
 # denominated here as the watch's own.
 DEFAULT_SETTLE_SECONDS = 60.0
+
+# How long one review may run before the watch calls it timed out
+# (issue #2018). The number is the review phase's own arithmetic,
+# not a fresh guess: the review step asks at most twice (the ask,
+# and one re-ask when the first reply cannot be read —
+# review.review_entry), an ask waits at most twice (the asker's
+# two attempts — drivers.review comfy_asker), and one wait is
+# bounded at the asker's 480 s. A review working as designed can
+# therefore spend at most 2 × 2 × 480 = 1920 s inside its waits;
+# a review still in a wait past that is not slow, it is hung —
+# every wait it could legitimately be in has already given up.
+# The observation that filed the issue sat in `reviewing` for an
+# hour with nothing outstanding on the server: twice this bound.
+DEFAULT_REVIEW_TIMEOUT_SECONDS = 1920.0
 
 # How many times in a row a case may be blocked by a queue that
 # stays busy before the watch sets it aside for the session (issue
@@ -1102,6 +1138,7 @@ class Watcher:
                  poll_seconds: float = DEFAULT_POLL_SECONDS,
                  recheck_seconds: float = DEFAULT_RECHECK_SECONDS,
                  settle_seconds: float = DEFAULT_SETTLE_SECONDS,
+                 review_timeout_seconds: float = DEFAULT_REVIEW_TIMEOUT_SECONDS,
                  clock=time.monotonic, sleep=time.sleep, progress=print,
                  ledger_file: Path | None = None, scratch_base: Path | None = None,
                  review_ask=None, stamp=None, activity=None, advance=None,
@@ -1116,6 +1153,7 @@ class Watcher:
         self.poll_seconds = float(poll_seconds)
         self.recheck_seconds = float(recheck_seconds)
         self.settle_seconds = float(settle_seconds)
+        self.review_timeout_seconds = float(review_timeout_seconds)
         self.clock = clock
         self.sleep = sleep
         self.progress = progress
@@ -1821,19 +1859,70 @@ class Watcher:
                 if c.id not in self.session_review_failed]
 
     # -- one VL review, under the same yield discipline as a case
+    def _review_cancelled(self, started: float):
+        """The cancelled callable one review's waits poll (issue
+        #2018): the guard's own yield/stop decision, and — once the
+        review has run past its deadline — the deadline itself.
+        Every wait in the review path already polls a callable of
+        this shape (the asker's wait does), so the bound needs no
+        new machinery inside the waits: at the deadline the poll
+        turns true, the wait cancels the review's own prompt (the
+        client's cancel names its prompt alone, never another's)
+        and raises its cancelled error, which the review phase
+        reports as an interruption. _run_one_review then tells the
+        deadline's interrupt from a yield by what else fired: the
+        guard is polled first, so a yield the guard decided is the
+        interrupt's cause whenever both stand."""
+        guard_cancelled = self.guard.cancelled
+
+        def cancelled() -> bool:
+            if guard_cancelled():
+                return True
+            return self.clock() - started >= self.review_timeout_seconds
+
+        return cancelled
+
+    def _record_timed_out_review(self, case) -> None:
+        """Record a review that ran past its deadline (issue
+        #2018): the timeout goes on the case's entry as its
+        review-error record — in the same words the log names it —
+        so the case's review state reads could-not-run and it stays
+        owed, re-earning through the standing path; and the case is
+        set aside for the session under the review set-aside, keyed
+        to the code it timed out under, so the watch moves on to
+        its next work instead of re-entering the same hung wait.
+        The set-aside returns the case when the review code changes
+        or the watch restarts, exactly like a review that could not
+        run."""
+        bound = int(self.review_timeout_seconds)
+        words = (f"the review timed out: it did not finish in {bound} s, "
+                 "so the wait it was in was cancelled and the review "
+                 "set aside — the case stays owed")
+        review_mod.record_review_error(case.id, case.fingerprint, [words],
+                                       self.ledger_file)
+        self.progress(f"smoke watch: the review of {case.id} timed out — "
+                      f"it did not finish in {bound} s, so the wait it "
+                      "was in was cancelled; the timeout is recorded on "
+                      "the case, the case is set aside for this session, "
+                      "and it stays owed")
+        self._set_aside_review(case.id)
+
     def _run_one_review(self, case) -> bool:
         """Review one case's freshest run. True when a review was
         recorded; a review that could not run is set aside for the
-        session (see __init__), and one the yield interrupted stays
-        owed — both are False, and neither is the case's fault."""
+        session (see __init__), one the yield interrupted stays
+        owed, and one that runs past the review deadline is set
+        aside as timed out, its timeout recorded on the case (issue
+        #2018) — all False, and none is the case's fault."""
         self.progress(f"smoke watch: reviewing {case.id} — {case.label}")
         self._set_activity("reviewing", case)
         self.guard.begin_case()
+        started = self.clock()
         try:
             outcome = review_mod.run_reviews(
                 [case], client=self.tracked, ledger_file=self.ledger_file,
                 progress=self.progress, scratch_base=self.scratch_base,
-                cancelled=self.guard.cancelled, ask=self.review_ask)
+                cancelled=self._review_cancelled(started), ask=self.review_ask)
         except Exception as exc:
             self.progress(f"smoke watch: the review of {case.id} could not run "
                           f"({type(exc).__name__}: {exc}); set aside for this session")
@@ -1845,6 +1934,9 @@ class Watcher:
             self._free_card()
             if self.stop_event.is_set():
                 self.progress(f"smoke watch: stopped during the review of {case.id}; it stays owed")
+            elif not self.guard.yielded \
+                    and self.clock() - started >= self.review_timeout_seconds:
+                self._record_timed_out_review(case)
             else:
                 self.progress(f"smoke watch: yielded during the review of {case.id} — "
                               f"{self.guard.reason or 'other work arrived'}; "
