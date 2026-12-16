@@ -1498,13 +1498,19 @@
   },
   {
     "path": "tools/claims.py",
-    "bytes": 27280,
+    "bytes": 31618,
     "raises": [
       {
         "from": 26914,
         "to": 27280,
         "reason": "the claimed-issue read asks for every state so the sweep's closed-issue backstop can see its issues, with the comment saying why (issue #2147)",
         "issue": "#2147"
+      },
+      {
+        "from": 27280,
+        "to": 31618,
+        "reason": "claims move the desk: label with the claim: the desk: argument and login mapping, the label swap in claim(), and the marker-recorded return in _free() (issue #1900)",
+        "issue": "#1900"
       }
     ]
   },
