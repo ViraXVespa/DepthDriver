@@ -181,7 +181,7 @@
   },
   {
     "path": "depthdriver/data/__init__.py",
-    "bytes": 168790,
+    "bytes": 170766,
     "raises": [
       {
         "from": 161972,
@@ -200,6 +200,12 @@
         "to": 168790,
         "reason": "the inverse-name collision check (_check_inverse_names) and its load_relations wiring land in the data module",
         "issue": "#1921"
+      },
+      {
+        "from": 168790,
+        "to": 170766,
+        "reason": "set_fields applies its batch to one in-memory copy and saves once: the _apply_* split of set_field and its dispatched setters lands in the data module",
+        "issue": "#1964"
       }
     ]
   },

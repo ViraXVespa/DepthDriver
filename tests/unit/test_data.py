@@ -11,7 +11,8 @@ from depthdriver.data import (add_link, add_pair_record, create_subject, data_ex
                               export_data, export_problems, find, find_links, find_mirrored_links,
                               find_pair_records, get, graph, linked_flags, load_relations,
                               migrate_mirrored_links,
-                              remove_link, remove_pair_record, resolve_subject, set_field, set_many,
+                              remove_link, remove_pair_record, resolve_subject, set_field, set_fields,
+                              set_many,
                               set_project, set_section_field,
                               stored_link_fit, stored_pair_fit, stored_qualifier_fit, tag_pool,
                               update_link, upload_lore, write_data_export)
@@ -427,6 +428,54 @@ class DataLayer(GameCase):
         self.assertIn("worn_by", problems[0])
         self.assertIn("no relation with that name", problems[0])
         self.assertTrue(any("worn_by" in p for p in run_check(game, "test")["problems"]))
+
+
+class SetFieldsSingleSave(RootCase):
+    """Issue #1964: a `set_fields` batch applies every item to one
+    in-memory copy and saves once — one record write and one change
+    row for the whole batch — and a batch refused at any item writes
+    nothing at all: no write, no change row, the stored record and
+    the change record exactly as they stood. (The SQLite backend,
+    whose change record the counts are read from.)"""
+
+    def setUp(self):
+        from tests.unit.test_storage_backends import game_with
+
+        self.root = game_with("sqlite")
+        self.game = load_game(self.root)
+        self.store = Store(self.game, Layout.real(self.game))
+        self.store.create("hero", "Hero", "hero")
+        self.writes = []
+        original = self.store.backend.write
+
+        def counting(doc):
+            self.writes.append(doc["id"])
+            return original(doc)
+
+        self.store.backend.write = counting
+
+    def test_a_five_item_batch_makes_one_write_and_one_change_row(self):
+        changes_before = len(self.store.changes())
+        answer = set_fields(self.store, "hero", "hero",
+                            [{"path": "tags", "value": f"q{i}"} for i in range(5)])
+        self.assertIsNone(answer["refused"])
+        self.assertEqual(answer["applied"], ["tags"] * 5)
+        self.assertEqual(self.writes, ["hero"])
+        self.assertEqual(len(self.store.changes()) - changes_before, 1)
+        self.assertEqual(self.store.load("hero")["facets"]["tags"], ["q4"])
+
+    def test_a_batch_refused_at_item_five_writes_nothing(self):
+        before = self.store.load("hero")
+        changes_before = len(self.store.changes())
+        items = [{"path": "tags", "value": f"q{i}"} for i in range(4)]
+        items.append({"path": "lore.bogusfield", "value": "x"})
+        answer = set_fields(self.store, "hero", "hero", items)
+        self.assertEqual(answer["applied"], [])
+        self.assertEqual(answer["refused"]["path"], "lore.bogusfield")
+        self.assertEqual(answer["rolled_back"], ["tags"] * 4)
+        self.assertEqual(self.writes, [])
+        self.assertEqual(len(self.store.changes()) - changes_before, 0)
+        self.assertEqual(self.store.load("hero"), before)
 
 
 class PropGrammar(GameCase):
