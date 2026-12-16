@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":17201,"issue":"#1953","path":"depthdriver/studio/stills.py","reason":"the stills scan settles a file on the longest subject id its name carries and the listing and judging paths read the picture registry across subjects, so one subject's pictures are never another's candidate","to":19889}]

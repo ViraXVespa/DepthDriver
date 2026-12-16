@@ -872,7 +872,15 @@
   },
   {
     "path": "depthdriver/studio/stills.py",
-    "bytes": 17201
+    "bytes": 19889,
+    "raises": [
+      {
+        "from": 17201,
+        "to": 19889,
+        "reason": "the stills scan settles a file on the longest subject id its name carries and the listing and judging paths read the picture registry across subjects, so one subject's pictures are never another's candidate",
+        "issue": "#1953"
+      }
+    ]
   },
   {
     "path": "depthdriver/studio/subjects.py",
