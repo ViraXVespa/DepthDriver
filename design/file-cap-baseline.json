@@ -43,7 +43,7 @@
   },
   {
     "path": "depthdriver/cli/main.py",
-    "bytes": 58143,
+    "bytes": 58307,
     "raises": [
       {
         "from": 51536,
@@ -68,6 +68,12 @@
         "to": 58143,
         "reason": "brand assets coverage: depthdriver/brand.py lands (the declaration, the derivation, the prove check behind dd brand), and cli/main.py registers the brand command beside glyphs",
         "issue": "#2084"
+      },
+      {
+        "from": 58143,
+        "to": 58307,
+        "reason": "design/file-cap-baseline.json,design/docs-baseline.json",
+        "issue": "#1950"
       }
     ]
   },
@@ -187,7 +193,15 @@
   },
   {
     "path": "depthdriver/core/profiles.py",
-    "bytes": 11702
+    "bytes": 11853,
+    "raises": [
+      {
+        "from": 11702,
+        "to": 11853,
+        "reason": "design/file-cap-baseline.json,design/docs-baseline.json",
+        "issue": "#1950"
+      }
+    ]
   },
   {
     "path": "depthdriver/core/store.py",
@@ -607,7 +621,27 @@
   },
   {
     "path": "depthdriver/setup/cli.py",
-    "bytes": 16106
+    "bytes": 16487,
+    "raises": [
+      {
+        "from": 16106,
+        "to": 16487,
+        "reason": "design/file-cap-baseline.json,design/docs-baseline.json",
+        "issue": "#1950"
+      }
+    ]
+  },
+  {
+    "path": "depthdriver/setup/core.py",
+    "bytes": 10648,
+    "raises": [
+      {
+        "from": null,
+        "to": 10648,
+        "reason": "design/file-cap-baseline.json,design/docs-baseline.json",
+        "issue": "#1950"
+      }
+    ]
   },
   {
     "path": "depthdriver/sizes/report.py",
@@ -800,7 +834,15 @@
   },
   {
     "path": "depthdriver/studio/hardware.py",
-    "bytes": 14976
+    "bytes": 15103,
+    "raises": [
+      {
+        "from": 14976,
+        "to": 15103,
+        "reason": "design/file-cap-baseline.json,design/docs-baseline.json",
+        "issue": "#1950"
+      }
+    ]
   },
   {
     "path": "depthdriver/studio/marks.py",
