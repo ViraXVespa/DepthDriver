@@ -5874,7 +5874,7 @@ class TerritoryCaseTests(unittest.TestCase):
     def test_entries_recorded_before_the_2146_charge_words_read_stale(self):
         """The twelve tracked entries from before the promptless
         charge (issue #2146) read stale: the review contract went
-        to version 8 — a promptless-declared action run's slot
+        to version 9 — a promptless-declared action run's slot
         presents the case's purpose as its charge — and every
         reviewed case's fingerprint carries the review's identity,
         so the words those entries were judged under are not the
