@@ -41,7 +41,7 @@
   },
   {
     "path": "design/code-map.md",
-    "bytes": 13039,
+    "bytes": 13058,
     "raises": [
       {
         "from": 12272,
@@ -108,6 +108,12 @@
         "to": 13039,
         "reason": "the code-map's Repo tooling row names tools/workflow_drift.py",
         "issue": "#2184"
+      },
+      {
+        "from": 13039,
+        "to": 13058,
+        "reason": "the Repo tooling row names the new tools/run_batching.py, the run batching planner (issue #2030)",
+        "issue": "#2030"
       }
     ]
   },
