@@ -10,9 +10,9 @@ from pathlib import Path
 from unittest import mock
 
 from depthdriver.config.load import load_game
-from depthdriver.studio import fakes
+from depthdriver.studio import fakes, fastapi_server
 from depthdriver.studio.backend import Backend
-from depthdriver.studio.fastapi_server import make_fastapi_server
+from depthdriver.studio.fastapi_server import _LoginThrottle, _wait_words, make_fastapi_server
 from depthdriver.studio.server import APP_DIST_DIR, WEB_DIR, make_api, simulate_on
 from tests.helpers import GameCase, LoadedGameCase, REPO, RootCase, cleanup, fresh_game
 from tests.walk import Walk
@@ -5370,6 +5370,138 @@ class Pin(unittest.TestCase):
         self.assertEqual(json.loads(data)["game"], "Minigame")
         self.assertEqual(self.req("GET", "/api/studio/info", cookie="dd_pin=forged")[0], 401)
         self.assertEqual(self.req("GET", "/api/studio/file?path=x", cookie="dd_pin=forged")[0], 401)
+
+
+class LoginThrottle(unittest.TestCase):
+    """The PIN login attempt limit's shape (#1842), read off the
+    throttle directly with a clock the test moves by hand: when the
+    pause engages, how it grows, that it is per address, and that a
+    success clears the count."""
+
+    def setUp(self):
+        self.clock = [1000.0]
+        self.throttle = _LoginThrottle(
+            free_failures=3, first_wait=30, max_wait=100,
+            now=lambda: self.clock[0])
+
+    def fail(self, source="10.0.0.1", times=1):
+        imposed = 0
+        for _ in range(times):
+            imposed = self.throttle.record_failure(source)
+        return imposed
+
+    def test_the_free_count_imposes_no_pause(self):
+        self.assertEqual(self.fail(times=3), 0)
+        self.assertEqual(self.throttle.wait_for("10.0.0.1"), 0)
+
+    def test_past_the_free_count_the_pause_engages_and_grows_to_its_cap(self):
+        self.assertEqual(self.fail(times=4), 30)
+        self.assertEqual(self.throttle.wait_for("10.0.0.1"), 30)
+        self.clock[0] += 31
+        self.assertEqual(self.throttle.wait_for("10.0.0.1"), 0)
+        self.assertEqual(self.fail(), 60)
+        self.clock[0] += 61
+        self.assertEqual(self.fail(), 100)  # 120, capped
+        self.clock[0] += 101
+        self.assertEqual(self.fail(), 100)  # still the cap, never past it
+
+    def test_the_pause_is_per_address(self):
+        """One address's guessing never pauses another's login: the
+        owner's own address keeps its full free count throughout."""
+        self.fail(times=4)
+        self.assertEqual(self.throttle.wait_for("10.0.0.1"), 30)
+        self.assertEqual(self.throttle.wait_for("10.0.0.2"), 0)
+        self.assertEqual(self.throttle.record_failure("10.0.0.2"), 0)
+
+    def test_a_success_clears_the_count(self):
+        self.fail(times=4)
+        self.clock[0] += 31
+        self.throttle.record_success("10.0.0.1")
+        self.assertEqual(self.throttle.failures("10.0.0.1"), 0)
+        self.assertEqual(self.fail(times=3), 0)  # the free count starts over
+
+    def test_wait_words(self):
+        self.assertEqual(_wait_words(1), "1 second")
+        self.assertEqual(_wait_words(30), "30 seconds")
+        self.assertEqual(_wait_words(60), "1 minute")
+        self.assertEqual(_wait_words(900), "15 minutes")
+
+
+class PinAttemptLimit(unittest.TestCase):
+    """The attempt limit on the wire (#1842): past the free count the
+    login refuses — the right PIN included, unchecked — and names the
+    wait; a success inside the limit clears the count and leaves the
+    standing flow exactly as it was."""
+
+    PIN = "2468"
+
+    def setUp(self):
+        self.root = fresh_game()
+
+    def tearDown(self):
+        cleanup(self.root)
+
+    def boot(self, **limits):
+        patcher = mock.patch.multiple(fastapi_server, **limits)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        server = make_fastapi_server(load_game(self.root), host="127.0.0.1", port=0,
+                                     simulate=True, pin=self.PIN)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        return server.server_address[1]
+
+    def login(self, port, pin):
+        c = HTTPConnection("127.0.0.1", port, timeout=10)
+        c.request("POST", "/api/studio/login", json.dumps({"pin": pin}),
+                  {"Content-Type": "application/json"})
+        r = c.getresponse()
+        data = r.read()
+        return r.status, r.getheader("Set-Cookie"), r.getheader("Retry-After"), data
+
+    def test_the_limit_engages_and_refuses_even_the_right_pin(self):
+        port = self.boot(LOGIN_FREE_FAILURES=3, LOGIN_FIRST_WAIT=30, LOGIN_MAX_WAIT=900)
+        for _ in range(4):
+            status, _, _, data = self.login(port, "0000")
+            self.assertEqual(status, 401)
+            self.assertEqual(json.loads(data)["error"], "That PIN is not right.")
+        # The fourth failure imposed the pause: now even the right PIN
+        # is refused, unchecked — no cookie is issued — and the refusal
+        # names the wait it imposes.
+        status, cookie, retry_after, data = self.login(port, self.PIN)
+        self.assertEqual(status, 429)
+        self.assertIsNone(cookie)
+        self.assertEqual(retry_after, "30")
+        payload = json.loads(data)
+        self.assertTrue(payload["pin_required"])
+        self.assertEqual(payload["retry_after"], 30)
+        self.assertIn("30 seconds", payload["error"])
+        # A wrong PIN knocks on the same refusal, not a fresh 401.
+        self.assertEqual(self.login(port, "0000")[0], 429)
+
+    def test_a_success_inside_the_limit_resets_the_count(self):
+        port = self.boot(LOGIN_FREE_FAILURES=3, LOGIN_FIRST_WAIT=30, LOGIN_MAX_WAIT=900)
+        self.assertEqual(self.login(port, "0000")[0], 401)
+        self.assertEqual(self.login(port, "0000")[0], 401)
+        status, cookie, _, _ = self.login(port, self.PIN)
+        self.assertEqual(status, 200)
+        self.assertIsNotNone(cookie)
+        # The count started over with the success: three more wrong
+        # PINs are plain 401s, and only the fourth imposes the pause.
+        for _ in range(4):
+            self.assertEqual(self.login(port, "0000")[0], 401)
+        self.assertEqual(self.login(port, self.PIN)[0], 429)
+
+    def test_the_pause_passing_lets_the_right_pin_in_again(self):
+        port = self.boot(LOGIN_FREE_FAILURES=2, LOGIN_FIRST_WAIT=1, LOGIN_MAX_WAIT=60)
+        for _ in range(3):
+            self.assertEqual(self.login(port, "0000")[0], 401)
+        self.assertEqual(self.login(port, self.PIN)[0], 429)
+        time.sleep(1.2)
+        status, cookie, _, _ = self.login(port, self.PIN)
+        self.assertEqual(status, 200)
+        self.assertIsNotNone(cookie)
 
 
 class LivePush(unittest.TestCase):
