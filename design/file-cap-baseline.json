@@ -347,7 +347,7 @@
   },
   {
     "path": "depthdriver/data/__init__.py",
-    "bytes": 171777,
+    "bytes": 172548,
     "raises": [
       {
         "from": 161972,
@@ -384,6 +384,12 @@
         "to": 171777,
         "reason": "the fixed project id: Game.project_id, the init minting, the record stamp and the resolve caller (issue #1959)",
         "issue": "#1959"
+      },
+      {
+        "from": 171777,
+        "to": 172548,
+        "reason": "set_field refuses a step-named path with the sections path written out",
+        "issue": "#1913"
       }
     ]
   },
@@ -1358,7 +1364,7 @@
   },
   {
     "path": "tools/env_check.py",
-    "bytes": 17039,
+    "bytes": 15238,
     "raises": [
       {
         "from": 16667,

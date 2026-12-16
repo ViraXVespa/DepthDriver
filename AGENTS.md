@@ -31,8 +31,14 @@ one file. Operator and how-to docs stay in `docs/`.
    - **Generic only:** no game's names, art, prompts or lists in this repo. No weights, outputs or machine paths.
    - **No real model runs are needed** for tests: practice mode (`--simulate`) fakes every job.
    - Never commit secrets; never force-push; never edit generated files by hand (`dd build-list` regenerates them).
-   - **New machine, or a brief sent you here cold?** Run `python tools/env_check.py` first — it names anything
-     missing (venv, Playwright, gh, your own worktree, the shared checkout's state) before it can bite sideways.
+   - **New machine, or a brief sent you here cold?** Run the cold-start read first — three commands, each
+     naming its own half before it can bite sideways: `gameright setup install-check` (the GameRight
+     install itself, judged against the coupled checkout) and `gameright prove deps` (the machine's
+     external programs — git, Godot, the interpreter floor — judged from the toolsets' own manifests;
+     this repo's declarations stand in `deps.toml`), both through the prescribed GameRight venv
+     (docs/GAMERIGHT.md), then `python tools/env_check.py` (the DepthDriver discipline facts the deps
+     gate cannot express: the repo venv, Playwright in it, gh's sign-in, your own worktree, the shared
+     checkout's state).
 4. **Verify on CI.** Push and let CI verify: a PR runs the affected tests plus the always-run cross-cutting set (`ALWAYS_RUN` in tools/affected_tests.py — the tests whose verdict depends on the whole tree), plus the guards for the surfaces the change touches (`GUARD_INPUTS` in the same file, issue #894 — the release check always runs; pushes to main and local runs run every guard), and e2e only when the studio or the e2e run changed; the full suite runs on pushes to main and nightly (~2am Central). A local run is an optional pre-push read, never a required gate:
    ```
    python tools/check_pr.py  # optional local read: affected + always-run unit tests + the guards

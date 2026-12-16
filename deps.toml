@@ -1,0 +1,63 @@
+# DepthDriver's external dependencies — the machine facts a machine
+# doing DepthDriver work must satisfy, declared in the deps.toml
+# schema GameRight's deps system defines (one table per dep: kind,
+# required, and how the dep is found — see GameRight's repo-root
+# deps.toml for the field reference). Entries whose names GameRight's
+# own manifests also declare (python, git, gh, godot) carry the same
+# structural fields, so the declarations agree wherever they meet.
+#
+# Who reads this file: `gameright setup ci` detects it as this tree's
+# deps surface. `gameright prove deps` does not judge a consumer
+# tree's carried manifest yet — its aggregation reads only the
+# installed toolsets' manifests (the gap is filed on GameRight with
+# this repo's plant evidence; DepthDriver issue #2231). Until that
+# lands, the cold-start read the docs name is the standing pair:
+# `gameright prove deps` for the toolsets' universe (git, Godot and
+# the interpreter floor below are declared there too) and
+# tools/env_check.py for the DepthDriver discipline facts the deps
+# schema cannot express — the repo venv and the interpreter that
+# must run through it, Playwright importable in that venv with its
+# Chromium downloaded, and gh signed in (this manifest declares
+# gh's presence; no deps entry can judge an auth state).
+
+[python]
+kind = "python"
+required = true
+min_version = "3.11"
+needed_by = "everything — DepthDriver is Python; the repo venv is built on this floor (pyproject.toml declares the same)"
+get = "Install Python 3.11 or newer and build the repo venv on it: python -m venv .venv (CONTRIBUTING's Dev setup)."
+
+[git]
+kind = "program"
+required = true
+find = ["git"]
+version_args = ["--version"]
+needed_by = "all DepthDriver work — worktrees, claims and landings are git operations"
+get = "Install git from your package manager or https://git-scm.com and keep it on PATH."
+
+[gh]
+kind = "program"
+required = true
+find = ["gh"]
+version_args = ["--version"]
+needed_by = "the GitHub flow — issues, claims, PRs and CI reads all go through the gh CLI, signed in (the sign-in itself is judged by tools/env_check.py; this entry declares the program)"
+get = "Install the GitHub CLI from https://cli.github.com and keep it on PATH, then run `gh auth login` once."
+
+[godot]
+kind = "program"
+required = false
+find = ["godot"]
+env = "GODOT_BIN"
+home_glob = ".local/share/godot/Godot_v*-stable_linux.x86_64"
+version_args = ["--version"]
+min_version = "4"
+needed_by = "the game-side tools only — a machine that never runs them never needs Godot"
+get = "Install Godot 4 (the game repos pin 4.7.2): download from https://godotengine.org/download, then either put `godot` on PATH or set GODOT_BIN to the binary."
+
+[laptop-queue]
+kind = "program"
+required = false
+env = "DD_LAPTOP_QUEUE"
+home_glob = "workspace/laptop-queue.py"
+needed_by = "live proof on the reference PC only — the queue tool is how proof jobs reach it"
+get = "The queue tool is part of the house workspace tooling, beside the checkouts; point DD_LAPTOP_QUEUE at it on a machine that runs live proof."

@@ -1,27 +1,33 @@
 #!/usr/bin/env python3
-"""Is this machine ready for DepthDriver work? One command, plain words.
+"""Is this machine ready for DepthDriver work? The DepthDriver half of
+the cold-start read, in plain words.
 
     python tools/env_check.py
 
 Agent briefs used to teach the same setup facts by hand — run Python through
 the repo venv (the system Python has no Playwright), work in your own git
-worktree and never in the shared checkout, where Godot lives for game-side
-tools, whether gh is signed in — and when one was wrong the failure surfaced
-late and sideways: a missing Playwright import, a commit in the wrong tree.
-This check reports each fact as found or missing, with the fix for every
-failure. It only reports; it never installs, creates or repairs anything.
+worktree and never in the shared checkout, whether gh is signed in — and when
+one was wrong the failure surfaced late and sideways: a missing Playwright
+import, a commit in the wrong tree. This check reports each fact as found
+or missing, with the fix for every failure. It only reports; it never
+installs, creates or repairs anything.
 
-Two groups of facts:
+The machine's external programs are not this check's facts any more:
+`gameright prove deps` judges them (git, Godot, the interpreter floor,
+the rest of the toolsets' declared deps) from the toolsets' own
+manifests, and this repo's declarations stand in the deps.toml at the
+root (issue #2231 carries the plant evidence for the split). What
+remains here is the DepthDriver discipline the deps schema cannot
+express — no deps entry can name a repo's own venv, the interpreter a
+command was run with, an auth state, or a worktree rule:
 
 - Required — the run stops being green while any of these fails: the repo
   venv and its Python, this interpreter being that venv Python, Playwright
-  and its downloaded Chromium in the venv, git, gh signed in, the current
+  and its downloaded Chromium in the venv, gh signed in, the current
   directory being a linked worktree of this repo (not the shared checkout),
   and the shared checkout carrying no uncommitted changes.
-- Optional — reported, never counted against the verdict: Godot (only the
-  game-side tools need it, and only on a machine that does that work) and
-  the live-proof queue tool (only needed to run proof jobs on the
-  reference PC).
+- Optional — reported, never counted against the verdict: the live-proof
+  queue tool (only needed to run proof jobs on the reference PC).
 
 The script is stdlib-only and runs under any Python new enough to start it,
 so it can still name the problem when the interpreter itself is the problem.
@@ -30,7 +36,6 @@ from __future__ import annotations
 
 import os
 import re
-import shutil
 import subprocess
 import sys
 from dataclasses import dataclass
@@ -205,14 +210,6 @@ def check_playwright(venv: Path | None, env: dict[str, str], home: Path, runner)
                 fix=f"download it once: {python} -m playwright install chromium")
 
 
-def check_git(runner) -> Item:
-    rc, out = runner(["git", "--version"])
-    if rc != 0:
-        return Item("git", "fail", "git is not available on PATH",
-                    fix="install git, then run this check again")
-    return Item("git", "ok", out.strip().splitlines()[0] if out.strip() else "git is available")
-
-
 def check_gh(runner) -> Item:
     rc, out = runner(["gh", "auth", "status"])
     if rc is None:
@@ -275,42 +272,6 @@ def check_shared_checkout(main_root: Path | None, runner) -> Item:
                 f"{main_root}{on} has no uncommitted changes")
 
 
-def check_godot(env: dict[str, str], home: Path, runner, which=shutil.which) -> Item:
-    """Optional: only the game-side tools need Godot, and only on a machine
-    that runs them. Looks where those tools look: GODOT_BIN, PATH, and the
-    per-user install the game repo's notes describe."""
-    name, detail = "Godot (optional)", "only needed for game-side tools"
-    pointed = env.get("GODOT_BIN")
-    if pointed:
-        if Path(pointed).exists():
-            return _godot_found(name, Path(pointed), "via GODOT_BIN", runner)
-        return Item(name, "note",
-                    f"GODOT_BIN is set but points at a missing file: {pointed} ({detail})",
-                    required=False)
-    on_path = which("godot")
-    if on_path:
-        return _godot_found(name, Path(on_path), "on PATH", runner)
-    local_bin = home / ".local" / "bin" / "godot"
-    if local_bin.exists():
-        return _godot_found(name, local_bin, "the per-user install", runner)
-    share = home / ".local" / "share" / "godot"
-    if share.is_dir():
-        binaries = sorted(p for p in share.glob("Godot_v*")
-                          if p.is_file() and p.suffix not in (".zip", ".txt"))
-        if binaries:
-            return _godot_found(name, binaries[0], "the per-user install", runner)
-    return Item(name, "note",
-                f"no Godot found (looked at GODOT_BIN, PATH and the per-user "
-                f"install) — {detail}; set GODOT_BIN to the binary on a machine "
-                "that does that work", required=False)
-
-
-def _godot_found(name: str, path: Path, how: str, runner) -> Item:
-    rc, out = runner([str(path), "--version"], timeout=10)
-    version = out.strip().splitlines()[0] if rc == 0 and out.strip() else "present"
-    return Item(name, "ok", f"{version} at {path} ({how})", required=False)
-
-
 def check_queue(env: dict[str, str], home: Path) -> Item:
     """Optional: the queue tool is how live-proof jobs reach the reference
     PC. Only a machine that runs live proof needs it."""
@@ -336,11 +297,9 @@ def collect(repo: Path = REPO, cwd: Path | None = None, env: dict[str, str] | No
         venv_item,
         check_interpreter(venv, prefix),
         check_playwright(venv, env, home, runner),
-        check_git(runner),
         check_gh(runner),
         check_worktree(repo, main_root, cwd, runner),
         check_shared_checkout(main_root, runner),
-        check_godot(env, home, runner),
         check_queue(env, home),
     ]
 

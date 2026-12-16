@@ -1,0 +1,1 @@
+[{"baseline":"design/docs-baseline.json","from":33399,"issue":"#2231","path":"CONTRIBUTING.md","reason":"the Dev setup section now states the three-command cold-start read: setup install-check, prove deps, then env_check for the discipline residue (issue #2231)","to":33863}]
