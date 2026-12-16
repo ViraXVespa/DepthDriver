@@ -211,7 +211,7 @@
   },
   {
     "path": "depthdriver/core/check.py",
-    "bytes": 13068,
+    "bytes": 13366,
     "raises": [
       {
         "from": 11150,
@@ -236,6 +236,12 @@
         "to": 13068,
         "reason": "the migration registry (issue #1948): the new core/migrations.py, the dd migrate --dry-run wiring in cli/main.py, and the schema-upgrade offer in core/check.py",
         "issue": "#1948"
+      },
+      {
+        "from": 13068,
+        "to": 13366,
+        "reason": "issue #1955's export-staleness judgment: the store judges a sent subject's export against its record (core/store.py) and dd check composes the store's stale-export problems beside the data export's own (core/check.py)",
+        "issue": "#1955"
       }
     ]
   },
@@ -299,7 +305,7 @@
   },
   {
     "path": "depthdriver/core/store.py",
-    "bytes": 56198,
+    "bytes": 60001,
     "raises": [
       {
         "from": 46812,
@@ -342,6 +348,12 @@
         "to": 56198,
         "reason": "Store.blank stamps the game's fixed project id; validate's project wording follows (issue #1959)",
         "issue": "#1959"
+      },
+      {
+        "from": 56198,
+        "to": 60001,
+        "reason": "issue #1955's export-staleness judgment: the store judges a sent subject's export against its record (core/store.py) and dd check composes the store's stale-export problems beside the data export's own (core/check.py)",
+        "issue": "#1955"
       }
     ]
   },
