@@ -86,7 +86,8 @@ def _choose_profile(gpu: dict, host_file: Path, interactive: bool) -> dict | Non
             print(f"  {i}. {p['label']} ({pid}, {mark})")
         auto = verdict["auto"]
         default = ids.index(auto["id"]) + 1 if auto else ""
-        answer = _ask(f"Which profile? [number{', Enter for the tested fit' if auto else ''}] ")
+        offer = f", Enter for the tested fit: {default} = {auto['label']} ({auto['id']})" if auto else ""
+        answer = _ask(f"Which profile? [number{offer}] ")
         if not answer and auto:
             return auto
         if answer.isdigit() and 1 <= int(answer) <= len(ids):

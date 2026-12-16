@@ -801,13 +801,19 @@
   },
   {
     "path": "depthdriver/setup/cli.py",
-    "bytes": 16487,
+    "bytes": 16554,
     "raises": [
       {
         "from": 16106,
         "to": 16487,
         "reason": "design/file-cap-baseline.json,design/docs-baseline.json",
         "issue": "#1950"
+      },
+      {
+        "from": 16487,
+        "to": 16554,
+        "reason": "the setup picker's Enter offer names the tested fit (#1845): the naming offer line lives in _choose_profile in the setup CLI",
+        "issue": "#1845"
       }
     ]
   },
