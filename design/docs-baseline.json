@@ -65,7 +65,7 @@
   },
   {
     "path": "design/code-map.md",
-    "bytes": 13566,
+    "bytes": 13583,
     "raises": [
       {
         "from": 12272,
@@ -168,6 +168,12 @@
         "to": 13566,
         "reason": "ROADMAP.md,README.md,design/code-map.md",
         "issue": "#1956"
+      },
+      {
+        "from": 13566,
+        "to": 13583,
+        "reason": "the migration registry (issue #1948): the registry section in docs/STORAGE.md, the dd migrate row in docs/INDEX.md, and migrations.py in design/code-map.md",
+        "issue": "#1948"
       }
     ]
   },
@@ -319,7 +325,7 @@
   },
   {
     "path": "docs/INDEX.md",
-    "bytes": 46487,
+    "bytes": 46594,
     "raises": [
       {
         "from": 44717,
@@ -350,6 +356,12 @@
         "to": 46487,
         "reason": "the read-only section names refs_drift among the writes for its out argument and the refs_drift row carries the gate; the regenerated index carries the gated out clause (issue #1843)",
         "issue": "#1843"
+      },
+      {
+        "from": 46487,
+        "to": 46594,
+        "reason": "the migration registry (issue #1948): the registry section in docs/STORAGE.md, the dd migrate row in docs/INDEX.md, and migrations.py in design/code-map.md",
+        "issue": "#1948"
       }
     ]
   },
@@ -376,6 +388,18 @@
         "to": 53949,
         "reason": "SMOKE.md documents the kept-run read in the command list and the reads list (#2037)",
         "issue": "#2037"
+      }
+    ]
+  },
+  {
+    "path": "docs/STORAGE.md",
+    "bytes": 9131,
+    "raises": [
+      {
+        "from": null,
+        "to": 9131,
+        "reason": "the migration registry (issue #1948): the registry section in docs/STORAGE.md, the dd migrate row in docs/INDEX.md, and migrations.py in design/code-map.md",
+        "issue": "#1948"
       }
     ]
   },
