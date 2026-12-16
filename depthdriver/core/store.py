@@ -585,6 +585,33 @@ class Store:
             self._flag_linked(doc)
         return doc
 
+    def save_many(self, docs: list[dict], *, propagate: bool = True) -> list[dict]:
+        """Save many records with the backend write batched: the batch
+        form of `save`, for a caller stamping many records at once (an
+        export run). Each record is prepared exactly as `save` prepares
+        it — legacy fold, validation, name strip, `updated` stamp — and
+        the backend writes them in one pass (the subjects index written
+        once on the files backend, one transaction on SQLite), where
+        `save` in a loop pays the index per record. Every record is
+        prepared before any is written, so a record that refuses leaves
+        the batch unwritten."""
+        from depthdriver.core import pictures
+
+        for doc in docs:
+            if isinstance(doc, ProjectedRecord):
+                raise ValueError("this record is a projection — streams were left out when it was "
+                                 "read, and saving it would replace their data with empties. "
+                                 "Read the subject again without exclusions to change it")
+            pictures.convert_legacy(doc)
+            self.validate(doc)
+            doc["name"] = doc["name"].strip()
+            doc["updated"] = now()
+        self.backend.write_many(docs)
+        if propagate:
+            for doc in docs:
+                self._flag_linked(doc)
+        return docs
+
     def create(self, type_name: str, name: str, subject_id: str | None = None, template: str | None = None) -> dict:
         if type_name not in self.game.types:
             raise ValueError(f"unknown type {type_name!r}")
@@ -644,7 +671,62 @@ class Store:
         return {r["id"] for r in (_read(path).get("subjects") or [])} if path.is_file() else set()
 
     def export(self, subject_id: str, areas: list[str] | None = None, *, bypass_hard: bool = False) -> dict:
-        doc = self.load(subject_id)
+        return self.export_many([subject_id], areas, bypass_hard=bypass_hard)[0]
+
+    def export_many(self, subject_ids: list[str], areas: list[str] | None = None, *, bypass_hard: bool = False) -> list[dict]:
+        """Export many subjects with the export index written once.
+
+        `export` in a loop re-reads, re-sorts and rewrites the whole
+        `export/index.json` for every subject — quadratic in the store's
+        size (issue #1963: 42.8 MB written for 800 single exports).
+        Here every export is built and validated first, the index rows
+        are merged in one read-modify-write and the index written once,
+        and the records are stamped in one batched save, so the bytes
+        written are linear in the subjects exported. One run, one
+        stamp: every export in the batch carries the same
+        `exported_at`.
+
+        Every export is validated before anything is written, so a
+        subject that refuses (a redo flag, an unknown area, a document
+        that breaks the contract) refuses the whole batch with nothing
+        written, where the loop form would have left the earlier
+        subjects exported. A caller that needs per-subject isolation
+        (the trial refresh, which notes a refusal and keeps the last
+        export) partitions first. Duplicate ids export once.
+        """
+        ids = list(dict.fromkeys(subject_ids))
+        if not ids:
+            return []
+        stamp = now()
+        built = [(doc, self._build_export(doc, areas, bypass_hard=bypass_hard, stamp=stamp))
+                 for doc in (self.load(sid) for sid in ids)]
+        # The index is checked before any file is written. A bad index used
+        # to leave a subject's export on disk with nothing pointing at it
+        # (issue #1265).
+        index_path = self._export_index_path()
+        index = _read(index_path) if index_path.is_file() else {"schema": EXPORT_INDEX_SCHEMA, "subjects": []}
+        if index.get("schema") != EXPORT_INDEX_SCHEMA:
+            raise ValueError(f"invalid export index: {index_path}")
+        rows = {r["id"]: r for r in index["subjects"]}
+        for doc, _exported in built:
+            rows[doc["id"]] = {"id": doc["id"], "type": doc["type"], "name": doc["name"],
+                               "exported_at": stamp}
+        index["subjects"] = [rows[k] for k in sorted(rows)]
+        problems = validate_schema(index, "export-index", "export index")
+        if problems:
+            raise ValueError("the export index does not fit the export contract: " + "; ".join(problems[:3]))
+        for doc, exported in built:
+            _write(self.lay.export / doc["type"] / f"{doc['id']}.json", exported)
+        _write(index_path, index)
+        for doc, _exported in built:
+            doc["exported_at"] = stamp
+        self.save_many([doc for doc, _ in built], propagate=False)
+        return [exported for _doc, exported in built]
+
+    def _build_export(self, doc: dict, areas: list[str] | None, *, bypass_hard: bool, stamp: str) -> dict:
+        """One subject's export document, built and validated against
+        the contract; nothing is written. `export_many` builds them all
+        before it writes any."""
         hard = list(doc["dirty"]["hard"])
         if hard and not bypass_hard:
             raise ValueError("needs a redo before export: " + ", ".join(hard))
@@ -653,7 +735,6 @@ class Store:
         unknown = [n for n in chosen if n not in known]
         if unknown:
             raise ValueError("unknown area(s): " + ", ".join(unknown))
-        stamp = now()
         exported = {
             "schema": EXPORT_SCHEMA, "id": doc["id"], "type": doc["type"], "name": doc["name"],
             "canvas": int(self.game.export["canvas_px"]), "draw_scale": doc.get("draw_scale", 1),
@@ -670,22 +751,6 @@ class Store:
         problems = validate_schema(exported, "export", f"export of {doc['id']}")
         if problems:
             raise ValueError("the export does not fit the export contract: " + "; ".join(problems[:3]))
-        # The index is checked before either file is written. A bad index used
-        # to leave the subject's export on disk with nothing pointing at it
-        # (issue #1265).
-        index_path = self._export_index_path()
-        index = _read(index_path) if index_path.is_file() else {"schema": EXPORT_INDEX_SCHEMA, "subjects": []}
-        if index.get("schema") != EXPORT_INDEX_SCHEMA:
-            raise ValueError(f"invalid export index: {index_path}")
-        index["subjects"] = sorted([r for r in index["subjects"] if r["id"] != doc["id"]]
-                                   + [{"id": doc["id"], "type": doc["type"], "name": doc["name"], "exported_at": stamp}], key=lambda r: r["id"])
-        problems = validate_schema(index, "export-index", "export index")
-        if problems:
-            raise ValueError("the export index does not fit the export contract: " + "; ".join(problems[:3]))
-        _write(self.lay.export / doc["type"] / f"{doc['id']}.json", exported)
-        _write(index_path, index)
-        doc["exported_at"] = stamp
-        self.save(doc, propagate=False)
         return exported
 
     def export_path(self, doc: dict) -> Path:
