@@ -1345,6 +1345,18 @@
     "bytes": 15578
   },
   {
+    "path": "tools/carry_guard.py",
+    "bytes": 16648,
+    "raises": [
+      {
+        "from": null,
+        "to": 16648,
+        "reason": "the carry guard (issue #2133) is one read with its denomination table in its docstring \u2014 the table is the issue's owed denomination, written where the carries' operators read it, and the file stands over the cap by that record's size",
+        "issue": "#2133"
+      }
+    ]
+  },
+  {
     "path": "tools/check_pr.py",
     "bytes": 34055,
     "raises": [
