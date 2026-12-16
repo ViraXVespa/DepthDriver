@@ -1364,7 +1364,7 @@
   },
   {
     "path": "tools/fingerprint_records.py",
-    "bytes": 20874,
+    "bytes": 24139,
     "raises": [
       {
         "from": null,
@@ -1376,6 +1376,12 @@
         "from": 11868,
         "to": 20874,
         "reason": "the verify verb (issue #2238): the landed read the fingerprint-records carry runs before and after the numbering \u2014 the fold and structural checks over the records set, in the tool that already carries check and land",
+        "issue": "#2238"
+      },
+      {
+        "from": 20874,
+        "to": 24160,
+        "reason": "the numbering read (issue #2238): check learns the pure numbering diff \u2014 the plan recomputed over the base's standing chain and each added record compared against the record it numbers",
         "issue": "#2238"
       }
     ]
