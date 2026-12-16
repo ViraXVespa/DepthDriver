@@ -195,7 +195,7 @@
   },
   {
     "path": "design/game-data.md",
-    "bytes": 75801,
+    "bytes": 74364,
     "raises": [
       {
         "from": 73842,
@@ -205,27 +205,33 @@
       },
       {
         "from": 74193,
-        "to": 75801,
-        "reason": "issue #1954: the remove-subject operation and referential sweep are documented in the mcp-server and game-data designs and the docs index",
-        "issue": "#1954"
+        "to": 74364,
+        "reason": "the fixed project id documented in the config key table and the game-data design record (issue #1959)",
+        "issue": "#1959"
       }
     ]
   },
   {
     "path": "design/issue-organization.md",
-    "bytes": 16922,
+    "bytes": 20627,
     "raises": [
       {
         "from": 13622,
         "to": 16922,
         "reason": "issue #1901: the sorting revision grows design/issue-organization.md and the code-map patch grows design/code-map.md, both denominated in design/baseline-growth.d/",
         "issue": "#1901"
+      },
+      {
+        "from": 16922,
+        "to": 20627,
+        "reason": "the state-label consolidation: issue-organization.md restates the state axis in the consolidated vocabulary and records the consolidation revision",
+        "issue": "#2242"
       }
     ]
   },
   {
     "path": "design/mcp-server.md",
-    "bytes": 108380,
+    "bytes": 107651,
     "raises": [
       {
         "from": 99404,
@@ -274,12 +280,6 @@
         "to": 107651,
         "reason": "the read-only section names refs_drift among the writes for its out argument and the refs_drift row carries the gate; the regenerated index carries the gated out clause (issue #1843)",
         "issue": "#1843"
-      },
-      {
-        "from": 107651,
-        "to": 108380,
-        "reason": "issue #1954: the remove-subject operation and referential sweep are documented in the mcp-server and game-data designs and the docs index",
-        "issue": "#1954"
       }
     ]
   },
@@ -309,13 +309,19 @@
   },
   {
     "path": "docs/CONFIG.md",
-    "bytes": 16969,
+    "bytes": 17237,
     "raises": [
       {
         "from": 16885,
         "to": 16969,
         "reason": "the [ops] allow wording in CONTRIBUTING.md, docs/TOOLS.md and docs/CONFIG.md now states the pkg:op shape keyed by distribution name, as issue #1926 rules it",
         "issue": "#1926"
+      },
+      {
+        "from": 16969,
+        "to": 17237,
+        "reason": "the config key table documents the fixed project id (issue #1959)",
+        "issue": "#1959"
       }
     ]
   },
@@ -337,7 +343,7 @@
   },
   {
     "path": "docs/INDEX.md",
-    "bytes": 46843,
+    "bytes": 46594,
     "raises": [
       {
         "from": 44717,
@@ -374,12 +380,6 @@
         "to": 46594,
         "reason": "the migration registry (issue #1948): the registry section in docs/STORAGE.md, the dd migrate row in docs/INDEX.md, and migrations.py in design/code-map.md",
         "issue": "#1948"
-      },
-      {
-        "from": 46594,
-        "to": 46843,
-        "reason": "issue #1954: the remove-subject operation and referential sweep are documented in the mcp-server and game-data designs and the docs index",
-        "issue": "#1954"
       }
     ]
   },

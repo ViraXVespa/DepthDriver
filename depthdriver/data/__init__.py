@@ -499,7 +499,8 @@ def resolve_subject(store: Store, name: str, type_id: str | None = None,
     each record states its project, and a step that resolves the character
     by name must bind the caller's project's record, or say plainly what
     it bound instead. `project` is the caller's project; left out, it is
-    the store's own (the game's name). Matching is the whole name, case
+    the store's own (the game's fixed id — its display name while the
+    game carries no id yet, #1959). Matching is the whole name, case
     aside — a search for words in names is `find`'s job; this is the
     binding a generation or anchoring step acts on.
 
@@ -522,7 +523,7 @@ def resolve_subject(store: Store, name: str, type_id: str | None = None,
         raise ValueError(f"unknown type {type_id!r}")
     if not isinstance(name, str) or not name.strip():
         raise ValueError("name is required")
-    caller = project if isinstance(project, str) and project.strip() else store.game.name
+    caller = project if isinstance(project, str) and project.strip() else store.game.project_id
     wanted = name.strip().lower()
     candidates: list[dict] = []
     for entry in store.list_subjects():
@@ -901,7 +902,8 @@ def set_project(store: Store, type_id: str, subject_id: str, value: object,
     A new record is stamped with the store's own project at creation;
     this is how a record filed for another project says so — the contest
     store holding a game's character, a design kept for a second project.
-    The value is the project's name as words; nothing (None or empty)
+    The value is the project's fixed id as words (#1959) — the identity
+    that project's own records are stamped with; nothing (None or empty)
     clears the statement back to unstated, the state of every record
     written before the field existed. Anything that is not words is
     refused and nothing is written.
@@ -914,7 +916,7 @@ def set_project(store: Store, type_id: str, subject_id: str, value: object,
 def _apply_project(doc: dict, value: object, by: str | None = None) -> None:
     """`set_project` without the save: validate and edit `doc` in memory."""
     if value is not None and not isinstance(value, str):
-        raise ValueError("project must be the name of the project the record belongs to, or nothing")
+        raise ValueError("project must be the id of the project the record belongs to, or nothing")
     doc["project"] = value.strip() if isinstance(value, str) and value.strip() else None
     _sign(doc, by)
 

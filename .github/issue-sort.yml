@@ -1,6 +1,13 @@
-# The issue sorter's settings (tools/issue_sort.py): the defaults it
-# applies when no form supplied the axis, and the community
+# The issue sorter's settings (tools/issue_sort.py): the default it
+# applies when no form supplied the desk axis, and the community
 # templates' standing row defaults.
+#
+# There is no state default: the state axis speaks the consolidated
+# vocabulary (the Author's ruling, 2026-12-16) — the labels blocked,
+# needs-design-decision, awaiting-verdict, waiting-external and
+# claimed — and an issue carrying none of them derives buildable by
+# query. The sorter writes no state label except awaiting-verdict,
+# for the form's gated answer.
 #
 # An issue filed through a community template is sorted on arrival
 # under its template's row here (the Author's ruling, 2026-12-13,
@@ -8,7 +15,6 @@
 # is the code-map system the sorter suggests for it. A suggestion,
 # never the record: a person confirms it, and a template whose work
 # plainly belongs to another row is confirmed to that row instead.
-default_state: buildable
 default_desk: pool
 template_rows:
   benchmark: Bench

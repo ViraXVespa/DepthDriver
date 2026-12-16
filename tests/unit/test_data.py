@@ -3406,6 +3406,73 @@ class ProjectIdentity(GameCase):
         self.assertIsNone(out["project"])
 
 
+class ProjectFixedId(GameCase):
+    """#1959: the identity a record is stamped with is the project's
+    fixed id, written once at setup — renaming the project (its display
+    name in the config) moves no record's allegiance, and a record of a
+    genuinely different project never reads as this one."""
+
+    def setUp(self):
+        super().setUp()
+        cfg = self.root / "depthdriver.toml"
+        cfg.write_text(cfg.read_text(encoding="utf-8").replace(
+            'name = "Minigame"', 'name = "Minigame"\nid = "minigame-fixed"'),
+            encoding="utf-8")
+        self.game = load_game(self.root)
+        self.store = Store(self.game, Layout.real(self.game))
+
+    def _rename(self, name: str) -> None:
+        cfg = self.root / "depthdriver.toml"
+        cfg.write_text(cfg.read_text(encoding="utf-8").replace(
+            'name = "Minigame"', f'name = "{name}"'), encoding="utf-8")
+        self.game = load_game(self.root)
+        self.store = Store(self.game, Layout.real(self.game))
+
+    def test_new_records_are_stamped_with_the_fixed_id(self):
+        self.assertEqual(self.game.project_id, "minigame-fixed")
+        doc = self.store.create("hero", "Warden", "warden")
+        self.assertEqual(doc["project"], "minigame-fixed")
+        self.assertEqual(self.store.load("warden")["project"], "minigame-fixed")
+
+    def test_rename_keeps_the_projects_own_records_bound(self):
+        self.store.create("hero", "Warden", "warden")
+        self.store.create("slime", "Warden", "warden-elsewhere")
+        set_project(self.store, "slime", "warden-elsewhere", "elsewhere-fixed")
+        self._rename("Renamed")
+        self.assertEqual(self.game.name, "Renamed")
+        self.assertEqual(self.game.project_id, "minigame-fixed")
+        out = resolve_subject(self.store, "Warden")
+        self.assertEqual(out["record"]["id"], "warden")
+        self.assertEqual(out["project"], "minigame-fixed")
+        self.assertIn("the caller's project", out["note"])
+        self.assertIn("warden-elsewhere", out["note"])
+
+    def test_rename_does_not_adopt_another_projects_record(self):
+        # A record stamped with the words the project is renamed TO —
+        # another project's display name, in a store whose project
+        # carries a fixed id — is not this project's record, before the
+        # rename or after it.
+        self.store.create("coin", "Token", "token")
+        set_project(self.store, "coin", "token", "Renamed")
+        self._rename("Renamed")
+        out = resolve_subject(self.store, "Token")
+        self.assertEqual(out["record"]["id"], "token")
+        self.assertEqual(out["project"], "Renamed")
+        self.assertIn("not the caller's project", out["note"])
+
+    def test_a_game_without_an_id_keeps_its_name_as_its_identity(self):
+        # The transitional state #1948 migrates out of: no id in the
+        # config, so the identity is the display name, as it always was.
+        root = fresh_game()
+        try:
+            game = load_game(root)
+            self.assertEqual(game.project_id, "Minigame")
+            store = Store(game, Layout.real(game))
+            self.assertEqual(store.create("hero", "Warden", "warden")["project"], "Minigame")
+        finally:
+            cleanup(root)
+
+
 class CountingBackend:
     """A backend wrapper that counts record reads — the evidence shape
     issue #1962 names: a lookup is proved by how few records it loads,

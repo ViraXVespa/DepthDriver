@@ -115,6 +115,49 @@ stopped 13–23 minutes after the filings it covered). What changed:
   work done, any known gate, and the file or area involved —
   the full six-field body block is not imposed at filing.
 
+## Revision — 2026-12-16: the state axis consolidates onto the cross-repo vocabulary
+
+Ruled by Vira and routed by main (2026-12-16 04:23 CST): the
+state axis speaks the cross-repo vocabulary, and no private
+`state:*` spelling survives. What changed:
+
+- **The state labels are the cross-repo spellings** —
+  `blocked`, `needs-design-decision`, `awaiting-verdict`,
+  `waiting-external` — plus the claim's own `claimed`. The
+  retired spellings fold as follows: `state:blocked` reconciles
+  into `blocked` per issue (the label stands only where a
+  blocker is named on the face or in a native blocked-by
+  relationship; a spelling with no blocker anywhere comes off
+  as stale, the reason posted on the issue);
+  `state:design-owed` is governed by the design-review pass's
+  determinations, not a rename — `needs-design-decision`
+  stands on exactly the issues the pass sustained;
+  `state:decision-owed` and `state:gated` fold into
+  `awaiting-verdict` (approval-gated work waits on the
+  Author's verdict); `state:in-flight` retires (`claimed` is
+  the word); `state:buildable` and `state:standing` retire as
+  spellings, below.
+- **Buildable is a derivation, never a label.** An open issue
+  carrying none of the state labels and no claim derives
+  buildable by query — tools/route.py's `derive_state` is the
+  derivation's home, and the sorter denominates states through
+  it. Where several state labels stand together, the first in
+  the order blocked, needs-design-decision, awaiting-verdict,
+  waiting-external, claimed is the operative state: a wait
+  outranks a claim.
+- **Standing is the residue the vocabulary does not express.**
+  A standing tracker's nature stands on its face; no label
+  carries it, and no filter derives it. That is named here
+  rather than kept as a private spelling.
+- **The sorter stops writing state labels**, except one: the
+  form's `gated` State at birth answer takes `awaiting-verdict`
+  on an issue no state label stands on yet. The settings lose
+  their state default — the desk default stands alone.
+- **Claims move the `claimed` label**, as the claims machinery
+  already had it; the claim convention below is amended to say
+  so, and the triage rule's filters are restated as the
+  derivation's queries.
+
 ## The two layers
 
 The organization has two layers, and they do different jobs.
@@ -136,16 +179,21 @@ items. The shipped item keys are exactly: `id`, `title`,
 names what an item waits on — a roadmap.yaml field, not the
 `needs:` label family of the revision section.)
 
-**The labels filter, and derive nothing.** Two label families
-ride on every issue — `state:` and `desk:` — and exist so a
-person or an agent can cut the board by readiness or by owner
-with one filter. They are GitHub-side filtering only: no
-tooling reads them to compute the roadmap, and where a label
-and the derivation disagree, the derivation is the record and
-the label is stale — fix the label on sight. The area axis
-is not a hand label: it is the issue's row, derived from the
-code-map (see Rows) and standing with the spine; a `row:`
-label only caches it for filtering.
+**The labels filter, and derive nothing.** The `desk:` family
+and the state labels — the consolidated vocabulary: `blocked`,
+`needs-design-decision`, `awaiting-verdict`,
+`waiting-external`, `claimed` — ride on issues so a person or
+an agent can cut the board by readiness or by owner with one
+filter. They are GitHub-side filtering only: no tooling reads
+them to compute the roadmap, and where a label and the
+derivation disagree, the derivation is the record and the
+label is stale — fix the label on sight. Two states carry no
+label at all: buildable is derived by query (an issue with no
+state label and no claim), and a standing tracker's nature
+stands on its face. The area axis is not a hand label: it is
+the issue's row, derived from the code-map (see Rows) and
+standing with the spine; a `row:` label only caches it for
+filtering.
 
 ## The taxonomy
 
@@ -166,13 +214,35 @@ records their rows.)
 
 ### States — where the work stands
 
-- `state:buildable` — Buildable now: no gate; unclaimed or claimed.
-- `state:gated` — Waits on a gate named in the issue's body.
-- `state:standing` — A standing tracker, protocol or watch: open by design, not by neglect.
-- `state:in-flight` — Claimed and being worked now.
+The state axis speaks the cross-repo vocabulary (the
+2026-12-16 consolidation, above). The labels:
 
-`in-flight` is never a birth state: an issue is born buildable,
-gated or standing, and reaches in-flight only by being claimed.
+- `blocked` — A blocker is named on the issue's face or in a
+  native blocked-by relationship.
+- `needs-design-decision` — A design question genuinely
+  awaits the Author's ruling.
+- `awaiting-verdict` — The work waits on the Author's
+  verdict: an approval gate named in the body, or a decision
+  the record awaits.
+- `waiting-external` — The work waits on something outside
+  the house.
+- `claimed` — Claimed and being worked now (the claims
+  machinery's label, never a birth state).
+
+And two states no label carries:
+
+- **buildable** — derived by query: an open issue carrying
+  none of the labels above. Never written, by anything.
+- **standing** — a standing tracker, protocol or watch: open
+  by design, not by neglect. Its nature stands on its face;
+  the vocabulary does not express it, and that residue is
+  named rather than spelled privately.
+
+An issue is born buildable, gated (it takes
+`awaiting-verdict`) or standing, and is claimed only after
+birth. Where several state labels stand together, the
+derivation's precedence (tools/route.py's `derive_state`)
+names the operative one.
 
 ### Desks — who owns it
 
@@ -220,8 +290,9 @@ required form fields — and with the two matching labels on:
 3. **Gate** — `none` when buildable. Otherwise the gate itself,
    named in the body: the ruling it waits on, the landing it
    waits on, the hardware it waits on. A name, not a category.
-   The `state:gated` label without the gate named in the body
-   is not a gated issue; it is an unexamined one. The gate's
+   An issue standing `awaiting-verdict` without the gate
+   named in the body is not a gated issue; it is an
+   unexamined one. The gate's
    record is three names, not one: the gate, the expiry
    condition that ends the wait, and the watcher who reads
    for it (the deferral record, below).
@@ -243,14 +314,17 @@ required form fields — and with the two matching labels on:
    the measurement, the read, stated so a reviewer can hold the
    work to it.
 
-The two labels are put on by the sorter, not by the filer's
+The labels are put on by the sorter, not by the filer's
 hand: the mechanical half of sorting (the sorting revision
 above) reads the fields above when the issue lands and applies
-the matching `state:` and `desk:` labels — and `needs:gpu`
-when the GPU field is ticked — or the standing defaults where
-a filing supplied no answer. A filer without label rights is
-held to the same structure as one with them, because the
-labels were never the filer's to apply.
+the matching `desk:` label — and `awaiting-verdict` when the
+State at birth answer is gated, and `needs:gpu` when the GPU
+field is ticked — or the standing desk default where a filing
+supplied no answer. Buildable and standing births take no
+state label: the one is derived, the other stands on the
+issue's face. A filer without label rights is held to the
+same structure as one with them, because the labels were
+never the filer's to apply.
 
 ## The deferral record
 
@@ -290,13 +364,15 @@ not born gated.
 ## The claim convention
 
 Claiming moves three things together, in the same breath: the
-`/claim` comment on the issue, the `state:` label to
-`state:in-flight`, and the `desk:` label to the claiming desk
-(replacing `desk:pool`). Releasing reverses them: the labels go
-back to `state:buildable` and the desk the work returns to —
-usually `desk:pool`. Closing an issue retires its state label
-with it. A claim that moves only the comment leaves the board
-lying about who holds what; the three are one act.
+`/claim` comment on the issue, the `claimed` label on, and
+the `desk:` label to the claiming desk (replacing
+`desk:pool`). Releasing reverses them: the `claimed` label
+comes off (the issue derives buildable again, or whichever
+wait its labels name) and the desk returns to the desk the
+work returns to — usually `desk:pool`. Closing an issue
+retires its claim with it. A claim that moves only the
+comment leaves the board lying about who holds what; the
+three are one act.
 
 Claims key on the row: the normal claim is a batch claim —
 "Claimed by <desk> as part of the <row> batch" — one desk
@@ -307,10 +383,12 @@ efficiency, never a gate.
 
 ## The triage rule
 
-The board is the triage. The claimable pool is a filter —
-`state:buildable` with `desk:pool` — not a meeting and not a
-pass. Gated work is a filter too (`state:gated`, each gate read
-in its body), and standing work is a third (`state:standing`).
+The board is the triage. The claimable pool is a derivation —
+the buildable query (no state label, no claim) with
+`desk:pool` — not a meeting and not a pass. Gated work is a
+filter too (`awaiting-verdict`, each gate read in its body).
+Standing work has no filter: it is read off the issues' faces,
+the residue the vocabulary does not express.
 Sorting after filing is a standing step, not a defect (the
 sorting revision above): the mechanical half runs on its own —
 the sorter on each new issue, and in its sweep for misses —
@@ -333,7 +411,8 @@ born as its own issue, in the structure from its first line:
   is grouped under a `milestone:<id>` label the issues carry,
   so the sequence derives from the spine, never from a comment;
 - the predicted row names the item's area (the SPA plan's
-  items predict the Studio row), `state:` its readiness, and
+  items predict the Studio row), its state its readiness (a
+  consolidated label, or the buildable derivation), and
   a gated item's gate is the named predecessor, ruling or
   landing it waits on;
 - `desk:` names the owning desk, or `pool` where the plan
