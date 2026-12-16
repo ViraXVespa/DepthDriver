@@ -1,0 +1,1 @@
+[{"baseline":"design/docs-baseline.json","from":107384,"issue":"#1843","path":"design/mcp-server.md","reason":"the read-only section names refs_drift among the writes for its out argument, the refs_drift row carries the gate, and the inventory is regenerated from the registry (issue #1843)","to":107651}]

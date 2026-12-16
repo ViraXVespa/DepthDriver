@@ -5,11 +5,27 @@
   },
   {
     "path": "README.md",
-    "bytes": 28376
+    "bytes": 28383,
+    "raises": [
+      {
+        "from": 28376,
+        "to": 28383,
+        "reason": "the migration registry (issue #1948): the registry section in docs/STORAGE.md, the dd migrate row in docs/INDEX.md, and migrations.py in design/code-map.md",
+        "issue": "#1948"
+      }
+    ]
   },
   {
     "path": "ROADMAP.md",
-    "bytes": 45915
+    "bytes": 46029,
+    "raises": [
+      {
+        "from": 45915,
+        "to": 46029,
+        "reason": "the migration registry (issue #1948): the registry section in docs/STORAGE.md, the dd migrate row in docs/INDEX.md, and migrations.py in design/code-map.md",
+        "issue": "#1948"
+      }
+    ]
   },
   {
     "path": "design/README.md",
@@ -41,7 +57,7 @@
   },
   {
     "path": "design/code-map.md",
-    "bytes": 13512,
+    "bytes": 13583,
     "raises": [
       {
         "from": 12272,
@@ -140,8 +156,8 @@
         "issue": "#2212"
       },
       {
-        "from": 13495,
-        "to": 13512,
+        "from": 13474,
+        "to": 13583,
         "reason": "the migration registry (issue #1948): the registry section in docs/STORAGE.md, the dd migrate row in docs/INDEX.md, and migrations.py in design/code-map.md",
         "issue": "#1948"
       }
@@ -189,7 +205,7 @@
   },
   {
     "path": "design/mcp-server.md",
-    "bytes": 107384,
+    "bytes": 107651,
     "raises": [
       {
         "from": 99404,
@@ -232,6 +248,12 @@
         "to": 107384,
         "reason": "the pagination contract made true of the surface: the eleven operations' rows carry their paging shape and the exemption list is named (issue #1925)",
         "issue": "#1925"
+      },
+      {
+        "from": 107384,
+        "to": 107651,
+        "reason": "the read-only section names refs_drift among the writes for its out argument and the refs_drift row carries the gate; the regenerated index carries the gated out clause (issue #1843)",
+        "issue": "#1843"
       }
     ]
   },
@@ -281,7 +303,7 @@
   },
   {
     "path": "docs/INDEX.md",
-    "bytes": 46578,
+    "bytes": 46594,
     "raises": [
       {
         "from": 44717,
@@ -309,7 +331,13 @@
       },
       {
         "from": 46471,
-        "to": 46578,
+        "to": 46487,
+        "reason": "the read-only section names refs_drift among the writes for its out argument and the refs_drift row carries the gate; the regenerated index carries the gated out clause (issue #1843)",
+        "issue": "#1843"
+      },
+      {
+        "from": 46487,
+        "to": 46594,
         "reason": "the migration registry (issue #1948): the registry section in docs/STORAGE.md, the dd migrate row in docs/INDEX.md, and migrations.py in design/code-map.md",
         "issue": "#1948"
       }
