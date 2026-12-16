@@ -245,6 +245,11 @@ def run_check(game, how: str = "") -> dict:
             note(n)
         for p in export_problems(store):
             problem(p)
+        # Per-subject exports (#1955): a sent subject edited since its
+        # send is out of date on the surfaces that present the send —
+        # the document the game reads and the export index row.
+        for p in store.stale_export_problems():
+            problem(p)
     except ValueError as exc:
         problem(exc)
     status = Status(game, Store(game, Layout.real(game)))
