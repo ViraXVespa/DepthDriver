@@ -229,13 +229,49 @@ class TestApply(GameCase):
         self.assertEqual([s["type"] for s in result["skipped"]], ["npc"])
 
     def test_apply_creates_stamped_linked_subjects(self):
+        plan = sc.plan_apply(self.game, self.scenario, "Wren")
+        self.assertEqual(plan["links_not_made"], [])
         result = sc.apply_scenario(self.game, self.store, self.scenario, "Wren")
+        self.assertEqual(result["links_not_made"], [])
         self.assertEqual([c["id"] for c in result["created"]], ["wren", "wren-coin"])
         hero = self.store.load("wren")
         self.assertEqual(hero["scenario"], "hero-and-coin@1.0.0")
         self.assertEqual(hero["links"], [{"rel": "carries", "id": "wren-coin"}])
         coin = self.store.load("wren-coin")
         self.assertEqual(coin["scenario"], "hero-and-coin@1.0.0")
+
+    def test_a_refused_link_is_named_not_silently_dropped(self):
+        # Issue #1917: the coin outline links {rel: drops, to: hero}, but
+        # this game's drops goes slime->coin. Apply still creates both
+        # subjects; the link it cannot make is a named row on the plan and
+        # on the result, with the reason — never a silent drop.
+        doc = sc.normalize_scenario({
+            **BASE, "id": "typo-link",
+            "makes": [{"type": "hero", "as": "hero"},
+                      {"type": "coin", "as": "coin", "link": {"rel": "drops", "to": "hero"}}],
+            "uses": {"types": ["hero@1", "coin@1"], "kinds": ["still"]}})
+        plan = sc.plan_apply(self.game, doc, "Kip")
+        result = sc.apply_scenario(self.game, self.store, doc, "Kip")
+        self.assertEqual([c["id"] for c in result["created"]], ["kip", "kip-coin"])
+        for rows in (plan["links_not_made"], result["links_not_made"]):
+            (row,) = rows
+            self.assertEqual((row["as"], row["rel"], row["to"]), ("coin", "drops", "hero"))
+            self.assertIn("'drops' goes from a slime to a coin", row["reason"])
+        self.assertEqual(self.store.load("kip")["links"], [])
+        self.assertEqual(self.store.load("kip-coin")["links"], [])
+
+    def test_show_card_names_the_problem(self):
+        # Issue #1917: the resolve report already carries the problem;
+        # the route card `dd scenarios show` prints must name it too.
+        from depthdriver.cli.scenarios import _report_lines
+        doc = sc.normalize_scenario({
+            **BASE, "id": "typo-link",
+            "makes": [{"type": "hero", "as": "hero"},
+                      {"type": "coin", "as": "coin", "link": {"rel": "drops", "to": "hero"}}],
+            "uses": {"types": ["hero@1", "coin@1"], "kinds": ["still"]}})
+        lines = _report_lines(sc.resolve_scenario(self.game, doc))
+        self.assertTrue(any(line.startswith("  Problem:") and "drops" in line
+                            for line in lines), lines)
 
 
 class TestDamagedMarks(LoadedGameCase):

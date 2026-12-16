@@ -44,6 +44,8 @@ def _report_lines(report: dict) -> list[str]:
     lines.append(f"  {report['fits']}")
     if report["route_label"]:
         lines.append(f"  {report['route_label']}")
+    for problem in report["problems"]:
+        lines.append(f"  Problem: {problem}")
     for note in report["notes"]:
         lines.append(f"  Anecdotal: {note.get('text', '')}")
     return lines
@@ -116,6 +118,8 @@ def cmd_apply(args) -> int:
             print(f"  Different version: {c['words']} (keep yours with --keep-mine, or the route is relabelled)")
         for na in plan["not_available"]:
             print(f"  Not available: {na['words']}")
+        for row in plan["links_not_made"]:
+            print(f"  Link not made: {row['as']} {row['rel']} {row['to']} — {row['reason']}")
         return 0
     store = Store(game, Layout.real(game))
     try:
@@ -133,6 +137,8 @@ def cmd_apply(args) -> int:
         print(f"  made {created['type']}/{created['id']}: {created['name']} (from scenario {created['scenario']})")
     for skipped in result["skipped"]:
         print(f"  skipped {skipped['type']}: {skipped['reason']}")
+    for row in result["links_not_made"]:
+        print(f"  link not made: {row['as']} {row['rel']} {row['to']} — {row['reason']}")
     return 0
 
 
