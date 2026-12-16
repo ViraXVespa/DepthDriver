@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":16487,"issue":"#1845","path":"depthdriver/setup/cli.py","reason":"the setup picker's Enter offer names the tested fit (#1845): the naming offer line lives in _choose_profile in the setup CLI","to":16554}]

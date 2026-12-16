@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":172548,"issue":"#2121","path":"depthdriver/data/__init__.py","reason":"the condition-key near-miss sweep (condition_key_notes in the data module), its dd check wiring and its progression design words land","to":179811}]

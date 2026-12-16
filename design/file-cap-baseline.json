@@ -211,7 +211,7 @@
   },
   {
     "path": "depthdriver/core/check.py",
-    "bytes": 13068,
+    "bytes": 13551,
     "raises": [
       {
         "from": 11150,
@@ -236,6 +236,12 @@
         "to": 13068,
         "reason": "the migration registry (issue #1948): the new core/migrations.py, the dd migrate --dry-run wiring in cli/main.py, and the schema-upgrade offer in core/check.py",
         "issue": "#1948"
+      },
+      {
+        "from": 13068,
+        "to": 13551,
+        "reason": "the condition-key near-miss sweep (condition_key_notes in the data module), its dd check wiring and its progression design words land",
+        "issue": "#2121"
       }
     ]
   },
@@ -347,7 +353,7 @@
   },
   {
     "path": "depthdriver/data/__init__.py",
-    "bytes": 172548,
+    "bytes": 179811,
     "raises": [
       {
         "from": 161972,
@@ -390,6 +396,12 @@
         "to": 172548,
         "reason": "set_field refuses a step-named path with the sections path written out",
         "issue": "#1913"
+      },
+      {
+        "from": 172548,
+        "to": 179811,
+        "reason": "the condition-key near-miss sweep (condition_key_notes in the data module), its dd check wiring and its progression design words land",
+        "issue": "#2121"
       }
     ]
   },
@@ -417,7 +429,15 @@
   },
   {
     "path": "depthdriver/data/progression.py",
-    "bytes": 15309
+    "bytes": 15570,
+    "raises": [
+      {
+        "from": 15309,
+        "to": 15570,
+        "reason": "the condition-key near-miss sweep (condition_key_notes in the data module), its dd check wiring and its progression design words land",
+        "issue": "#2121"
+      }
+    ]
   },
   {
     "path": "depthdriver/data/refs.py",
@@ -781,13 +801,19 @@
   },
   {
     "path": "depthdriver/setup/cli.py",
-    "bytes": 16487,
+    "bytes": 16554,
     "raises": [
       {
         "from": 16106,
         "to": 16487,
         "reason": "design/file-cap-baseline.json,design/docs-baseline.json",
         "issue": "#1950"
+      },
+      {
+        "from": 16487,
+        "to": 16554,
+        "reason": "the setup picker's Enter offer names the tested fit (#1845): the naming offer line lives in _choose_profile in the setup CLI",
+        "issue": "#1845"
       }
     ]
   },
@@ -1354,7 +1380,15 @@
   },
   {
     "path": "tools/build_triage_page.py",
-    "bytes": 15578
+    "bytes": 17317,
+    "raises": [
+      {
+        "from": 15578,
+        "to": 17317,
+        "reason": "the triage page shrinks to its residual (the #2233 shrink): the machinery note asks the executable its own version, and the docstrings record that the derivation resolves its own repo — the render's honest words are longer than the environment scan they replace",
+        "issue": "#2233"
+      }
+    ]
   },
   {
     "path": "tools/check_pr.py",
@@ -1418,13 +1452,19 @@
   },
   {
     "path": "tools/docs_check.py",
-    "bytes": 18454,
+    "bytes": 22227,
     "raises": [
       {
         "from": 15793,
         "to": 18454,
         "reason": "docs_check gains a relative-Markdown-link guard resolving every link target against the tracked files (issue #1865)",
         "issue": "#1865"
+      },
+      {
+        "from": 18454,
+        "to": 22227,
+        "reason": "docs_check gains the environment-override guard (issue #1929)",
+        "issue": "#1929"
       }
     ]
   },
@@ -1558,7 +1598,7 @@
   },
   {
     "path": "tools/pre_pr_gate.py",
-    "bytes": 16673,
+    "bytes": 17236,
     "raises": [
       {
         "from": 14734,
@@ -1577,6 +1617,12 @@
         "to": 16673,
         "reason": "tools/pre_pr_gate.py",
         "issue": "#2162"
+      },
+      {
+        "from": 16673,
+        "to": 17236,
+        "reason": "the gate's docstring records its residual nature (the #2233 shrink): the local runner for the declaration's direct steps, with the incapacity judgment retired from the step runner to the one landing-check consumption",
+        "issue": "#2233"
       }
     ]
   },

@@ -17,11 +17,11 @@ from depthdriver.config.load import load_game
 from depthdriver.config.schema import validate as validate_schema
 from depthdriver.core.check import run_check
 from depthdriver.core.store import Layout, Store
-from depthdriver.data import (dialog_decisions, export_data, export_problems,
-                              load_relations, write_data_export)
+from depthdriver.data import (condition_key_notes, dialog_decisions, export_data,
+                              export_problems, load_relations, write_data_export)
 from depthdriver.data.progression import (check_condition, condition_for, load_progression,
                                           progression_problems)
-from tests.helpers import REPO, RootCase, cleanup, fresh_game
+from tests.helpers import REPO, RootCase, cleanup, fresh_game, template_game
 
 RELATIONS = """schema: dd.relations/1
 relations:
@@ -483,6 +483,141 @@ class ConditionGrammarSchemaParity(unittest.TestCase):
                "not": {"flag": "a"}}
         for name, errors in self.check_both([bad]).items():
             self.assertTrue(errors, name)
+
+
+KEYS_PROGRESSION = """schema: dd.progression/1
+flags:
+- {id: met-ikael}
+conditions:
+- id: has-met-ikael
+  flag: met-ikael
+"""
+
+SCENE_PANELS = [
+    {"id": "bins", "description": "A figure crouched by the refuse bins at dawn.",
+     "cast": [], "player": "from-behind", "framing": "wide establishing shot"},
+]
+
+
+def _beat(when, lines):
+    return {"panel": "bins", "speaker": "", "player": False, "lines": lines,
+            "decision": "", "when": when, "variant": ""}
+
+
+class ConditionKeyNotes(RootCase):
+    """Content keys against the declared conditions (issue #2121).
+
+    A key naming a declared condition is exact and silent; a key
+    naming nothing DepthDriver declares is the game's own and equally
+    silent — the game may name things of its own. A key one letter
+    from a declared condition is that condition mistyped, and dd check
+    names it, as a note, on the content that carries it.
+    """
+
+    def setUp(self):
+        self.root = template_game("Condition keys")
+        (self.root / "depthdriver" / "progression.yaml").write_text(
+            KEYS_PROGRESSION, encoding="utf-8")
+        self.game = load_game(self.root)
+        self.store = Store(self.game, Layout.real(self.game))
+
+    def add_scene(self, subject_id="caught-at-the-bins", script=None,
+                  details=None, variants=None):
+        self.store.create("story-scene", "Caught at the Bins", subject_id)
+        doc = self.store.load(subject_id)
+        doc["sections"]["panels"]["data"] = {"panels": SCENE_PANELS}
+        if script is not None:
+            doc["sections"]["script"]["data"] = script
+        if details is not None:
+            doc["sections"]["details"]["data"] = details
+        if variants is not None:
+            doc["sections"]["variants"]["data"] = {"variants": variants}
+        self.store.save(doc)
+
+    def notes_about(self, needle):
+        return [n for n in condition_key_notes(self.store) if needle in n]
+
+    def test_a_mistyped_beat_key_is_named_on_its_scene(self):
+        self.add_scene(script={"beats": [
+            _beat("has-met-ikael", ["scene.bins.1"]),
+            _beat("has-met-ikaell", ["scene.bins.2"]),
+            _beat("the-bell-tolls", ["scene.bins.3"]),
+        ]})
+        notes = condition_key_notes(self.store)
+        self.assertEqual(len(notes), 1, notes)
+        note = notes[0]
+        self.assertIn("story-scene/caught-at-the-bins", note)
+        self.assertIn("beat 2", note)
+        self.assertIn("'has-met-ikaell'", note)
+        self.assertIn("'has-met-ikael'", note)
+
+    def test_declared_and_game_keys_are_silent(self):
+        self.add_scene(script={"beats": [
+            _beat("has-met-ikael", ["scene.bins.1"]),
+            _beat("heard-the-rumour", ["scene.bins.2"]),
+            _beat("", ["scene.bins.3"]),
+        ]})
+        self.assertEqual(condition_key_notes(self.store), [])
+
+    def test_the_note_is_a_note_not_a_problem(self):
+        self.add_scene(script={"beats": [_beat("has-met-ikaell", ["scene.bins.1"])]})
+        result = run_check(self.game, "test")
+        self.assertTrue(any("has-met-ikaell" in n for n in result["notes"]),
+                        result["notes"])
+        self.assertFalse(any("has-met-ikaell" in p for p in result["problems"]),
+                         result["problems"])
+
+    def test_every_content_home_is_judged(self):
+        self.add_scene(
+            script={
+                "beats": [_beat("has-met-ikae", ["scene.bins.1"])],
+                "decisions": [{"id": "caught", "when": "has-met-ikale"}],
+                "options": [{"decision": "caught", "id": "run",
+                             "when": "has-met-ikael"},
+                            {"decision": "caught", "id": "stay",
+                             "when": "has-met-ikael"}],
+            },
+            details={"summary": "Caught.", "plays_once": True,
+                     "skippable": True, "trigger": "has-met-ikaell"},
+            variants=[{"name": "with-bread", "when": "has-met-ikaem",
+                       "panels": ["bins"]}])
+        self.store.create("npc", "Ikael", "ikael")
+        doc = self.store.load("ikael")
+        doc["sections"]["dialog"]["data"] = {
+            "lines": [{"key": "greeting", "text": "You came.", "once": False,
+                       "when": "Has-Met-Ikael"},
+                      {"key": "farewell", "text": "Go.", "once": False,
+                       "when": "has-met-ikael"}],
+            "decisions": [{"id": "join", "after": "greeting", "when": ""}],
+            "options": [{"decision": "join", "id": "yes", "when": ""},
+                        {"decision": "join", "id": "no", "when": ""}],
+        }
+        self.store.save(doc)
+        notes = condition_key_notes(self.store)
+        self.assertEqual(len(notes), 5, notes)
+        for needle in ("beat 1", "decision 'caught'", "the scene's trigger",
+                       "variant set 'with-bread'", "line 'greeting'"):
+            self.assertTrue(any(needle in n for n in notes), (needle, notes))
+        for key in ("'has-met-ikae'", "'has-met-ikale'", "'has-met-ikaell'",
+                    "'has-met-ikaem'", "'Has-Met-Ikael'"):
+            self.assertTrue(any(key in n for n in notes), (key, notes))
+        self.assertFalse(any("option" in n for n in notes), notes)
+
+    def test_a_scene_with_no_condition_keys_is_untouched(self):
+        self.add_scene(
+            script={"beats": [_beat("", ["scene.bins.1"]),
+                              _beat("", ["scene.bins.2"])]},
+            details={"summary": "Caught.", "plays_once": True,
+                     "skippable": True, "trigger": ""},
+            variants=[{"name": "with-bread", "when": "", "panels": ["bins"]}])
+        self.assertEqual(condition_key_notes(self.store), [])
+
+    def test_no_declared_conditions_means_no_registry_to_miss(self):
+        (self.root / "depthdriver" / "progression.yaml").unlink()
+        self.game = load_game(self.root)
+        self.store = Store(self.game, Layout.real(self.game))
+        self.add_scene(script={"beats": [_beat("has-met-ikaell", ["scene.bins.1"])]})
+        self.assertEqual(condition_key_notes(self.store), [])
 
 
 if __name__ == "__main__":
