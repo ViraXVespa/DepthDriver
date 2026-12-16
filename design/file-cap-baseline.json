@@ -211,7 +211,7 @@
   },
   {
     "path": "depthdriver/core/check.py",
-    "bytes": 13068,
+    "bytes": 13551,
     "raises": [
       {
         "from": 11150,
@@ -236,6 +236,12 @@
         "to": 13068,
         "reason": "the migration registry (issue #1948): the new core/migrations.py, the dd migrate --dry-run wiring in cli/main.py, and the schema-upgrade offer in core/check.py",
         "issue": "#1948"
+      },
+      {
+        "from": 13068,
+        "to": 13551,
+        "reason": "the condition-key near-miss sweep (condition_key_notes in the data module), its dd check wiring and its progression design words land",
+        "issue": "#2121"
       }
     ]
   },
@@ -347,7 +353,7 @@
   },
   {
     "path": "depthdriver/data/__init__.py",
-    "bytes": 172548,
+    "bytes": 179811,
     "raises": [
       {
         "from": 161972,
@@ -390,18 +396,30 @@
         "to": 172548,
         "reason": "set_field refuses a step-named path with the sections path written out",
         "issue": "#1913"
+      },
+      {
+        "from": 172548,
+        "to": 179811,
+        "reason": "the condition-key near-miss sweep (condition_key_notes in the data module), its dd check wiring and its progression design words land",
+        "issue": "#2121"
       }
     ]
   },
   {
     "path": "depthdriver/data/cli.py",
-    "bytes": 103825,
+    "bytes": 104160,
     "raises": [
       {
         "from": 103812,
         "to": 103825,
         "reason": "the prompts block marked legacy on the surfaces that present it, and the set_fields refusal note",
         "issue": "#2062"
+      },
+      {
+        "from": 103825,
+        "to": 104160,
+        "reason": "the #1919 mine-marking lands on all four surfaces at once: the CLI answer, the Studio data save and section save, and the MCP set answers with their flagged list",
+        "issue": "#1919"
       }
     ]
   },
@@ -411,7 +429,15 @@
   },
   {
     "path": "depthdriver/data/progression.py",
-    "bytes": 15309
+    "bytes": 15570,
+    "raises": [
+      {
+        "from": 15309,
+        "to": 15570,
+        "reason": "the condition-key near-miss sweep (condition_key_notes in the data module), its dd check wiring and its progression design words land",
+        "issue": "#2121"
+      }
+    ]
   },
   {
     "path": "depthdriver/data/refs.py",
@@ -663,7 +689,7 @@
   },
   {
     "path": "depthdriver/mcp/server.py",
-    "bytes": 192929,
+    "bytes": 194511,
     "raises": [
       {
         "from": 177543,
@@ -715,8 +741,14 @@
       },
       {
         "from": 192894,
-        "to": 192929,
-        "reason": "issue #1891: the read-only voicecheck fix \u2014 the handler's refusal comment in server.py, and the design doc's operation-table correction plus the read-only section's no-caller-named-program sentence",
+        "to": 194476,
+        "reason": "the #1919 mine-marking lands on all four surfaces at once: the CLI answer, the Studio data save and section save, and the MCP set answers with their flagged list",
+        "issue": "#1919"
+      },
+      {
+        "from": 194476,
+        "to": 194511,
+        "reason": "issue #1891: the read-only voicecheck fix \u2014 the handler's refusal comment in server.py, re-based on the merged tree",
         "issue": "#1891"
       }
     ]
@@ -1002,13 +1034,19 @@
   },
   {
     "path": "depthdriver/studio/api.py",
-    "bytes": 24121,
+    "bytes": 24156,
     "raises": [
       {
         "from": 23790,
         "to": 24121,
         "reason": "the jobs registry takes one cross-process lock, caps retained events, and refuses a second GPU job while one is queued or running",
         "issue": "#1847"
+      },
+      {
+        "from": 24121,
+        "to": 24156,
+        "reason": "the #1919 mine-marking lands on all four surfaces at once: the CLI answer, the Studio data save and section save, and the MCP set answers with their flagged list",
+        "issue": "#1919"
       }
     ]
   },
@@ -1126,7 +1164,7 @@
   },
   {
     "path": "depthdriver/studio/steps.py",
-    "bytes": 22519,
+    "bytes": 22770,
     "raises": [
       {
         "from": 21244,
@@ -1139,6 +1177,12 @@
         "to": 22519,
         "reason": "Approvals record who made them: the actor stamps on step finish/reopen and picture judging, and the step rows that carry them",
         "issue": "#1946"
+      },
+      {
+        "from": 22519,
+        "to": 22770,
+        "reason": "the #1919 mine-marking lands on all four surfaces at once: the CLI answer, the Studio data save and section save, and the MCP set answers with their flagged list",
+        "issue": "#1919"
       }
     ]
   },
@@ -1274,7 +1318,7 @@
   },
   {
     "path": "tools/baseline_growth.py",
-    "bytes": 15834,
+    "bytes": 16216,
     "raises": [
       {
         "from": null,
@@ -1287,12 +1331,18 @@
         "to": 15834,
         "reason": "CI programme item 1: branches stop carrying the rendered baseline-growth ledger \u2014 the pawl names any ledger that differs from the base's and the append writes denominations only; both tools grow past the cap and the growth stands as recorded debt",
         "issue": "#2211"
+      },
+      {
+        "from": 15834,
+        "to": 16216,
+        "reason": "the growth ledger render's route to main (issue #2256): the pawl learns the pure render diff, the renderer's docstring names the route",
+        "issue": "#2256"
       }
     ]
   },
   {
     "path": "tools/baseline_pawl.py",
-    "bytes": 18505,
+    "bytes": 24143,
     "raises": [
       {
         "from": null,
@@ -1311,6 +1361,12 @@
         "to": 18580,
         "reason": "CI programme item 1: branches stop carrying the rendered baseline-growth ledger \u2014 the pawl names any ledger that differs from the base's and the append writes denominations only; both tools grow past the cap and the growth stands as recorded debt",
         "issue": "#2211"
+      },
+      {
+        "from": 18505,
+        "to": 24143,
+        "reason": "the growth ledger render's route to main (issue #2256): the pawl learns the pure render diff, the renderer's docstring names the route",
+        "issue": "#2256"
       }
     ]
   },
@@ -1388,13 +1444,19 @@
   },
   {
     "path": "tools/docs_check.py",
-    "bytes": 18454,
+    "bytes": 22227,
     "raises": [
       {
         "from": 15793,
         "to": 18454,
         "reason": "docs_check gains a relative-Markdown-link guard resolving every link target against the tracked files (issue #1865)",
         "issue": "#1865"
+      },
+      {
+        "from": 18454,
+        "to": 22227,
+        "reason": "docs_check gains the environment-override guard (issue #1929)",
+        "issue": "#1929"
       }
     ]
   },

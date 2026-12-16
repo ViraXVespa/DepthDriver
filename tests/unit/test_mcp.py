@@ -319,6 +319,43 @@ class McpCase(GameCase):
         out = self.call("set_many", {"type": "hero", "path": "tags", "value": "solo"}, write=True)
         self.assertEqual([r["id"] for r in out["applied"]], ["hero"])
 
+    def test_set_answers_the_flagged_list_marked_with_the_signer(self):
+        """Issue #1919: MCP set/set_fields/set_many returned no flagged
+        list at all, so an agent never learned which records its edit
+        flagged, let alone which flags were its own — the multi-agent
+        case #1248 was filed for. The answers now carry the flagged
+        list the CLI and Studio return, its flags marked `mine` for
+        the signer the save used."""
+        self.call("link", {"type": "hero", "id": "hero", "rel": "carries",
+                           "target": "coin/gold"}, write=True)
+        self.store.clear_flag("gold", kind="soft", all_soft=True)
+        answer = self.call("set", {"type": "hero", "id": "hero", "path": "lore.description",
+                                   "value": "A brave keeper.", "by": "Alice"}, write=True)
+        self.assertEqual(answer["subject"]["facets"]["lore"]["description"], "A brave keeper.")
+        (row,) = answer["flagged"]
+        self.assertEqual(row["id"], "gold")
+        self.assertEqual(row["soft"][0]["by"], "Alice")
+        self.assertTrue(row["soft"][0]["mine"],
+                        "the flag this call raised is marked the caller's own")
+        answer = self.call("set", {"type": "hero", "id": "hero", "path": "tags",
+                                   "value": "brave", "by": "Bob"}, write=True)
+        (row,) = answer["flagged"]
+        self.assertEqual(row["soft"][0]["by"], "Alice")
+        self.assertFalse(row["soft"][0]["mine"], "Alice's flag is not presented as Bob's own")
+        report = self.call("set_fields", {"type": "hero", "id": "hero",
+                                          "items": [{"path": "lore.description",
+                                                     "value": "A tired keeper."}],
+                                          "by": "Alice"}, write=True)
+        self.assertIsNone(report["refused"])
+        (row,) = report["flagged"]
+        self.assertTrue(row["soft"][0]["mine"])
+        report = self.call("set_many", {"type": "hero", "path": "lore.description",
+                                        "value": "A third keeper.", "by": "Carol"}, write=True)
+        self.assertEqual([r["id"] for r in report["applied"]], ["hero"])
+        (row,) = report["flagged"]
+        self.assertEqual(row["soft"][0]["by"], "Carol")
+        self.assertTrue(row["soft"][0]["mine"])
+
     def test_read_only_refuses_writes_and_writes_nothing(self):
         for name, args in (
                 ("create", {"type": "hero", "name": "New Hero"}),
@@ -356,9 +393,9 @@ class McpCase(GameCase):
         self.assertIn("read-only", refused["content"][0]["text"])
 
     def test_write_mode_allows_set_and_link(self):
-        doc = self.call("set", {"type": "hero", "id": "hero", "path": "lore.description",
-                                "value": "A brave keeper."}, write=True)
-        self.assertEqual(doc["facets"]["lore"]["description"], "A brave keeper.")
+        answer = self.call("set", {"type": "hero", "id": "hero", "path": "lore.description",
+                                   "value": "A brave keeper."}, write=True)
+        self.assertEqual(answer["subject"]["facets"]["lore"]["description"], "A brave keeper.")
         doc = self.call("link", {"type": "hero", "id": "hero", "rel": "carries",
                                  "target": "coin/gold"}, write=True)
         self.assertIn({"rel": "carries", "id": "gold"}, doc["links"])
@@ -448,7 +485,7 @@ class McpCase(GameCase):
     def test_set_section_field(self):
         doc = self.call("set", {"type": "hero", "id": "hero", "path": "sections.animation.clips",
                                 "value": ["idle", "jump"]}, write=True)
-        self.assertEqual(doc["sections"]["animation"]["data"]["clips"], ["idle", "jump"])
+        self.assertEqual(doc["subject"]["sections"]["animation"]["data"]["clips"], ["idle", "jump"])
         got = self.call("set", {"type": "hero", "id": "hero", "path": "sections.nope.clips",
                                 "value": []}, write=True)
         self.assertTrue(got.get("isError"))
@@ -465,16 +502,16 @@ class McpCase(GameCase):
                     "provenance": {"source": "run 12"}}]
         doc = self.call("set", {"type": "hero", "id": "hero", "path": "pictures",
                                 "value": entries}, write=True)
-        landed = list(doc["pictures"].values())
+        landed = list(doc["subject"]["pictures"].values())
         self.assertEqual([(e["file"], e["state"], e["provenance"]) for e in landed],
                          [("pictures/hero-idle.png", "pending", {"source": "run 12"})])
         got = self.call("get", {"type": "hero", "id": "hero"})
-        self.assertEqual(got["pictures"], doc["pictures"])
+        self.assertEqual(got["pictures"], doc["subject"]["pictures"])
         got = self.call("set", {"type": "hero", "id": "hero", "path": "pictures",
                                 "value": [{"state": "pending"}]}, write=True)
         self.assertTrue(got.get("isError"))
         self.assertIn("each picture needs its file", got["text"])
-        self.assertEqual(self.store.load("hero")["pictures"], doc["pictures"],
+        self.assertEqual(self.store.load("hero")["pictures"], doc["subject"]["pictures"],
                          "a refused set writes nothing")
 
     def test_create_lands_a_readable_subject(self):
