@@ -183,7 +183,7 @@
   },
   {
     "path": "design/mcp-server.md",
-    "bytes": 107384,
+    "bytes": 107651,
     "raises": [
       {
         "from": 99404,
@@ -226,6 +226,12 @@
         "to": 107384,
         "reason": "the pagination contract made true of the surface: the eleven operations' rows carry their paging shape and the exemption list is named (issue #1925)",
         "issue": "#1925"
+      },
+      {
+        "from": 107384,
+        "to": 107651,
+        "reason": "the read-only section names refs_drift among the writes for its out argument and the refs_drift row carries the gate; the regenerated index carries the gated out clause (issue #1843)",
+        "issue": "#1843"
       }
     ]
   },
@@ -275,7 +281,7 @@
   },
   {
     "path": "docs/INDEX.md",
-    "bytes": 46471,
+    "bytes": 46487,
     "raises": [
       {
         "from": 44717,
@@ -300,6 +306,12 @@
         "to": 46471,
         "reason": "brand assets coverage: the code map's Package shell row names brand.py, the design index gains the brand.md row, and the what-it-does index regenerates with the brand command's row",
         "issue": "#2084"
+      },
+      {
+        "from": 46471,
+        "to": 46487,
+        "reason": "the read-only section names refs_drift among the writes for its out argument and the refs_drift row carries the gate; the regenerated index carries the gated out clause (issue #1843)",
+        "issue": "#1843"
       }
     ]
   },

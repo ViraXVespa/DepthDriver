@@ -1,0 +1,1 @@
+[{"baseline":"design/docs-baseline.json","from":46471,"issue":"#1843","path":"docs/INDEX.md","reason":"the regenerated what-it-does index carries refs_drift's gated out clause from the registry (issue #1843)","to":46487}]
