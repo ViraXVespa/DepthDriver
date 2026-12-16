@@ -577,7 +577,7 @@
   },
   {
     "path": "depthdriver/smoke/cli.py",
-    "bytes": 20599,
+    "bytes": 20617,
     "raises": [
       {
         "from": 18860,
@@ -589,6 +589,12 @@
         "from": 19534,
         "to": 20599,
         "reason": "the smoke CLI gains the kept-run read: the kept-run branch in cmd_smoke and the --kept-run argument (#2037)",
+        "issue": "#2037"
+      },
+      {
+        "from": 20599,
+        "to": 20617,
+        "reason": "the kept-run branch reads its flag through getattr so hand-built argument namespaces in the standing CLI tests keep working (#2037)",
         "issue": "#2037"
       }
     ]

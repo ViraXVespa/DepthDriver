@@ -201,7 +201,7 @@ def cmd_smoke(a) -> int:
         text, ok = why_mod.explain(a.why, doc, all_cases)
         print(text)
         return 0 if ok else 2
-    if a.kept_run:
+    if getattr(a, "kept_run", None):
         from . import keptrun as keptrun_mod
 
         matches = cases_mod.case_name_matches(all_cases, a.kept_run)
