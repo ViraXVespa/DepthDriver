@@ -274,15 +274,50 @@ class VoiceEmbedMcp(unittest.TestCase):
         self.assertIn("[embedder]", done["voice"]["problem"])
 
     def test_voicecheck_tool_reads_without_write(self):
+        # The provider is the host file's [embedder] command — the
+        # only command this read may run (issue #1891).
         import sys
         script = fake_embed_script(self.root)
         cmd = f"{sys.executable} {script} {{audio}} {{out}}"
-        done = self.call("audio_voicecheck",
-                         {"take": "voice-a@00:00-00:01.5",
-                          "enrol": ["voice-a@00:00-00:03", "voice-a@00:03-00:06"],
-                          "command": cmd})
+        host = {"embedder": {"command": cmd}}
+        with mock.patch("depthdriver.voice_embed.load_host", return_value=host):
+            done = self.call("audio_voicecheck",
+                             {"take": "voice-a@00:00-00:01.5",
+                              "enrol": ["voice-a@00:00-00:03", "voice-a@00:03-00:06"]})
         self.assertTrue(done["unmeasured"], done)
         self.assertEqual(done["judge"]["kind"], "voicecheck")
+
+    def test_voicecheck_tool_refuses_a_command_from_the_caller(self):
+        # Issue #1891's repro: a read-only server ran any command a
+        # caller passed to audio_voicecheck. The operation takes no
+        # command argument now, so the call is refused before anything
+        # runs — under --write too, the schema being the same.
+        marker = self.root / "ro_proof"
+        for write in (False, True):
+            refused = self.call("audio_voicecheck",
+                                {"take": "voice-a@00:00-00:05",
+                                 "enrol": ["voice-a@00:01-00:04",
+                                           "voice-a@00:05-00:08"],
+                                 "command": f"touch {marker}"},
+                                write=write)
+            self.assertIn("error", refused, refused)
+            self.assertIn("command", refused["error"]["message"])
+            self.assertFalse(marker.exists())
+
+    def test_command_siblings_refuse_read_only_and_run_nothing(self):
+        # The sweep of the same shape (issue #1891): the embedding,
+        # diarization and attribution operations take the same
+        # command argument, but each stands behind the write gate,
+        # so a read-only server refuses before the command is read.
+        marker = self.root / "ro_proof"
+        calls = [("audio_embed", {"id": "voice-a"}),
+                 ("audio_diarize", {"id": "voice-a"}),
+                 ("audio_attribute", {"id": "voice-a", "cast": []})]
+        for name, args in calls:
+            refused = self.call(name, {**args, "command": f"touch {marker}"})
+            self.assertTrue(refused.get("isError"), (name, refused))
+            self.assertIn("read-only", refused["text"], name)
+            self.assertFalse(marker.exists(), name)
 
 
 if __name__ == "__main__":
