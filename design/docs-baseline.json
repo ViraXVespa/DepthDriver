@@ -275,7 +275,7 @@
   },
   {
     "path": "design/mcp-server.md",
-    "bytes": 108230,
+    "bytes": 108326,
     "raises": [
       {
         "from": 99404,
@@ -335,6 +335,12 @@
         "from": 107992,
         "to": 108230,
         "reason": "issue #2091: the region-patch format lands \u2014 recomposed over the moved main, its doc surfaces re-raised at their composed sizes",
+        "issue": "#2091"
+      },
+      {
+        "from": 108230,
+        "to": 108326,
+        "reason": "issue #2091: the MCP doc's read-only section names patch among the conditional writers, and the server carries its gate case",
         "issue": "#2091"
       }
     ]

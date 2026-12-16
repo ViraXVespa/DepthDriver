@@ -430,7 +430,8 @@ runs read-only. Among the picture tools, these only look: `anchors`, `anim-qa`, 
 `sharpness`, `spans`, `stage-qa`, `style` — plus the conditional ones, which write only when
 their arguments ask for an output: `diff` with `--heatmap`, `pose-variant` with `--ask` and not
 `--dry-run`, `regions` with `--annotate` or `--out`, `pixelgrid` with `--sample` or `--fill`,
-`filter` without `--list`, and `style-profile` with `--out`. Everything else under the `img` root writes
+`filter` without `--list`, `style-profile` with `--out`, and `patch` with `--out` on an apply
+(its region-hash read and its `--verify` audit write nothing). Everything else under the `img` root writes
 a picture and needs `--write`. With `--write`, all operations run; data writes record `by` like the
 CLI. (`tools/mcp_doc.py` holds the lists in this section against the server: the writes against
 the handlers' own `_need_write` gate, the picture lists against `IMG_LOOK_ONLY` and the
