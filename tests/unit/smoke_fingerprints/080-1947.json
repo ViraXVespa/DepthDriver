@@ -4,7 +4,7 @@
   ],
   "note": "Every action case's fingerprint moved (issue #1947): the\nsubject store gained its cross-process concurrency contract \u2014\nrecords carry a revision, saves reconcile against the stored\nrecord, and the backends compare the revision inside the write's\nlock or transaction \u2014 and an action case's fingerprint covers\nthe source closure of the run path its runs travel, which runs\nthrough the store (depthdriver/core/store.py and\ndepthdriver/core/backends.py both changed). No case's own\ndeclaration, fixture or judge moved; the code under every action\nrun did. Entries the laptop recorded under these read stale and\nare owed one re-run under the store as it now stands. The values\nsuperseded here are the standings after the #1959 move, the\nderivation read on the tree with all three changes standing;\nthe record is authored for that landing order, and folds once\nthe #1956 and #1959 records ahead of it take their standing\nnumbers from the numbering carry (issue #2238).",
   "pin": "PRE_1947_ACTION_FINGERPRINTS",
-  "seq": null,
+  "seq": 80,
   "supersedes": {
     "action:body": "bce3c0c04f6cd789",
     "action:correct": "949561506ffb9681",
