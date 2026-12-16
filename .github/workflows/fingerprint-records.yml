@@ -7,8 +7,8 @@ name: Fingerprint records numbering
 # pull request's diff — with no exception for a numbering, so the
 # numbering never appears in a pull request at all (issue #2238).
 # This workflow carries the numbering onto main after the merge,
-# the same way .github/workflows/baseline-growth.yml carries the
-# rendered growth ledger.
+# the same way the growth ledger's render was carried onto main
+# until issue #2256 retired that carry for a pull request.
 #
 # The commit this workflow makes only renames the in-flight
 # records and writes their seq — tools/fingerprint_records.py

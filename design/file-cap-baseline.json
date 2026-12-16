@@ -1226,7 +1226,7 @@
   },
   {
     "path": "tools/baseline_growth.py",
-    "bytes": 15834,
+    "bytes": 16216,
     "raises": [
       {
         "from": null,
@@ -1239,12 +1239,18 @@
         "to": 15834,
         "reason": "CI programme item 1: branches stop carrying the rendered baseline-growth ledger \u2014 the pawl names any ledger that differs from the base's and the append writes denominations only; both tools grow past the cap and the growth stands as recorded debt",
         "issue": "#2211"
+      },
+      {
+        "from": 15834,
+        "to": 16216,
+        "reason": "the growth ledger render's route to main (issue #2256): the pawl learns the pure render diff, the renderer's docstring names the route",
+        "issue": "#2256"
       }
     ]
   },
   {
     "path": "tools/baseline_pawl.py",
-    "bytes": 18505,
+    "bytes": 24143,
     "raises": [
       {
         "from": null,
@@ -1263,6 +1269,12 @@
         "to": 18580,
         "reason": "CI programme item 1: branches stop carrying the rendered baseline-growth ledger \u2014 the pawl names any ledger that differs from the base's and the append writes denominations only; both tools grow past the cap and the growth stands as recorded debt",
         "issue": "#2211"
+      },
+      {
+        "from": 18505,
+        "to": 24143,
+        "reason": "the growth ledger render's route to main (issue #2256): the pawl learns the pure render diff, the renderer's docstring names the route",
+        "issue": "#2256"
       }
     ]
   },
