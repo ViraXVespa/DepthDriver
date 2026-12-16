@@ -22,7 +22,8 @@ from depthdriver.core.store import Layout, Store
 from depthdriver.core.subjectschema import subject_schema_problems
 from depthdriver.data import (dialog_problems, export_problems, find_mirrored_links,
                               image_field_problems, known_relations, load_relations,
-                              load_streams, ref_pool_notes, ref_pool_problems,
+                              load_streams, marker_home_problems, ref_pool_notes,
+                              ref_pool_problems,
                               ref_primary_notes, stored_link_fit, stored_pair_fit,
                               stored_qualifier_fit,
                               subject_reference_problems)
@@ -193,13 +194,15 @@ def run_check(game, how: str = "") -> dict:
         problem(p)
     try:
         store = Store(game, Layout.real(game))
-        # One pass over the records for all fourteen sweeps (issue #1960):
+        # One pass over the records for all fifteen sweeps (issue #1960):
         # the snapshot reads each record once and every sweep reads
         # from it, where each sweep used to read the whole store again.
         with store.snapshot():
             for p in progression_problems(store):
                 problem(p)
             for p in dialog_problems(store):
+                problem(p)
+            for p in marker_home_problems(store):
                 problem(p)
             for p in subject_reference_problems(store):
                 problem(p)
