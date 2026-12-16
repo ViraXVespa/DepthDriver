@@ -294,7 +294,7 @@
       {
         "from": 21162,
         "to": 23233,
-        "reason": "the #1698 composition entry: compose_keyset beside generate_keyset over the shared _run_keyset core (the conditioning seam, the two entry wrappers, the composition docstrings), and the composition not-proven list",
+        "reason": "the #1698 composition entry: compose_keyset beside generate_keyset, the loop's conditioning step become a seam the two entries enter at different heights (registration for a guide render, the drawing as its own conditioned guide for a composition), the checkpoint identity's entry key, and the composition not-proven list",
         "issue": "#1698"
       }
     ]
@@ -481,7 +481,7 @@
   },
   {
     "path": "depthdriver/drivers/keyset.py",
-    "bytes": 78813,
+    "bytes": 77544,
     "raises": [
       {
         "from": 69133,
@@ -491,8 +491,8 @@
       },
       {
         "from": 71172,
-        "to": 78813,
-        "reason": "the #1698 composition entry: compose_keyset beside generate_keyset over the shared _run_keyset core (the conditioning seam, the two entry wrappers, the composition docstrings), and the composition not-proven list",
+        "to": 77544,
+        "reason": "the #1698 composition entry: compose_keyset beside generate_keyset, the loop's conditioning step become a seam the two entries enter at different heights (registration for a guide render, the drawing as its own conditioned guide for a composition), the checkpoint identity's entry key, and the composition not-proven list",
         "issue": "#1698"
       }
     ]
