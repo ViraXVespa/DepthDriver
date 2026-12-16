@@ -254,6 +254,13 @@ export interface SmokePayload {
    * this order is computed with the watcher's own schedule and
    * carried here. Absent on a payload from before the field. */
   owed_next?: { case: string; label: string }[];
+  /** The machine note authors' names (issue #2300): the VL
+   * review's follow-up flag author and the mesh corroboration's
+   * author, read from smoke/review.py where the payload is built
+   * (issue #1861), so the pages classify machine notes by the
+   * served names and no frontend source transcribes them. Absent
+   * on a payload from before the field. */
+  machine_authors?: { vl_flag: string; corroboration: string };
 }
 
 export const allRows = (d: SmokePayload): SmokeRow[] => [
