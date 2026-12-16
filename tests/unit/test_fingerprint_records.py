@@ -8,10 +8,13 @@ number already assigned is named by the check, a standing record
 edited or removed is named, an unnumbered record passes, and the
 assignment plan numbers moves in landing order — a move's
 companion views sharing its number, distinct moves consecutive.
-The numbering itself never appears in a pull request (issue
-#2238): the carry workflow runs the assignment on main after the
-merge, and verify — the landed read the carry runs before and
-after — is planted here too: a chain that folds whole passes, a
+The numbering lands as its own pull request (issue #2238), and
+the check's read of it is planted here too: a pure numbering —
+the assignment the plan computes over the base's chain, contents
+identical apart from seq — passes, while a numbering with altered
+contents, a number the plan does not assign over the base, or
+another change riding along is named per file. And verify, the
+landed read, is planted here: a chain that folds whole passes, a
 record standing in flight form is named on the strict read and
 permitted on the in-flight one, a seq that disagrees with its
 name is named, a duplicate pin is named, and a record written
@@ -100,6 +103,53 @@ class CheckTests(unittest.TestCase):
         files = {"071-1963.json": record(71), "072-1933.json": record(72)}
         self.assertEqual(fr.check(files, dict(files)), [])
 
+    def test_a_pure_numbering_passes(self):
+        """The numbering's own pull request (issue #2238): the
+        in-flight record standing at the base is removed, and the
+        same record stands added under the number the assignment
+        computes over the base's chain, its contents identical
+        apart from seq."""
+        base = {"071-1963.json": record(71), "next-9001.json": record(None)}
+        head = {"071-1963.json": record(71), "072-9001.json": record(72)}
+        self.assertEqual(fr.check(base, head), [])
+
+    def test_a_numbering_with_altered_contents_is_named(self):
+        base = {"071-1963.json": record(71), "next-9001.json": record(None)}
+        altered = record(72).replace("bbbb0000bbbb0000",
+                                     "cccc0000cccc0000")
+        head = {"071-1963.json": record(71), "072-9001.json": altered}
+        problems = fr.check(base, head)
+        self.assertTrue(any("072-9001.json" in p for p in problems))
+
+    def test_a_numbering_with_a_number_the_plan_does_not_assign_is_named(self):
+        """A numbering computed against a stale base: over this
+        base the plan assigns 72, so a record standing at 73 is
+        not the landing's assignment and is named as any other
+        numbered add."""
+        base = {"071-1963.json": record(71), "next-9001.json": record(None)}
+        head = {"071-1963.json": record(71), "073-9001.json": record(73)}
+        problems = fr.check(base, head)
+        self.assertTrue(any("073-9001.json" in p for p in problems))
+
+    def test_a_numbering_riding_with_another_change_is_named(self):
+        """A new in-flight record riding along makes the diff not
+        a pure numbering: the numbered add is named, while the new
+        record itself is judged as ordinary in-flight authoring."""
+        base = {"071-1963.json": record(71), "next-9001.json": record(None)}
+        head = {"071-1963.json": record(71), "072-9001.json": record(72),
+                "next-9002.json": record(None)}
+        problems = fr.check(base, head)
+        self.assertTrue(any("072-9001.json" in p for p in problems))
+        self.assertFalse(any("next-9002.json" in p for p in problems))
+
+    def test_a_numbering_that_removes_a_standing_record_is_named(self):
+        base = {"071-1963.json": record(71),
+                "072-1933.json": record(72),
+                "next-9001.json": record(None)}
+        head = {"071-1963.json": record(71), "073-9001.json": record(73)}
+        problems = fr.check(base, head)
+        self.assertTrue(any("072-1933.json" in p for p in problems))
+
 
 class PlanTests(unittest.TestCase):
     def test_one_move_takes_the_standing_chains_next_number(self):
@@ -146,10 +196,11 @@ class PlanTests(unittest.TestCase):
         self.assertEqual(fr.plan_assignments({72}, ["072-1933.json"]), [])
 
     def test_the_1956_move_takes_076(self):
-        """The first proof of the carry route (issue #2238): the
-        #1956 records landed in flight form behind a standing
-        chain whose highest number is 75, and the assignment the
-        carry runs on main gives the move's three files 076."""
+        """The first proof of the numbering route (issue #2238):
+        the #1956 records landed in flight form behind a standing
+        chain whose highest number is 75, and the assignment land
+        computes over that chain gives the move's three files
+        076."""
         plan = fr.plan_assignments(
             set(range(1, 76)),
             ["next-1956-workflow.json", "next-1956.json",
@@ -224,11 +275,12 @@ class VerifyTests(unittest.TestCase):
                       problems[0])
 
     def test_the_repos_own_records_verify_as_they_stand(self):
-        """The standing set, whatever stands in it: the before-read
-        passes whole, and the strict read names exactly the
-        records still in flight — the set the carry exists to
-        number. This holds before the first carry (the #1956
-        records) and after every later one (none standing)."""
+        """The standing set, whatever stands in it: the
+        in-flight-permitted read passes whole, and the strict
+        read names exactly the records still in flight — the set
+        a numbering is owed for. This holds before the first
+        numbering lands (the #1956 records) and after every later
+        one (none standing)."""
         records_dir = REPO / fr.RECORDS_DIR
         files = {p.name: p.read_text(encoding="utf-8-sig")
                  for p in sorted(records_dir.glob("*.json"))}

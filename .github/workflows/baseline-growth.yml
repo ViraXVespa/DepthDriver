@@ -45,6 +45,28 @@ name: Baseline growth ledger
 # itself or the pawl, not only on pushes that move a
 # denomination: any landing that moves either side of the
 # comparison gets the whole comparison at its own landing.
+#
+# GameRight's landed read of the same comparison stands at
+# the end of the job (issue #2241, the #1939 adoption):
+# `gameright prove baselines --ledger-base <the pre-push
+# tree>` judges the rendered ledger against the tree as it
+# stood before the push — every upward move since then
+# carrying its record, every record its move, the history
+# append-only. It is report-only while the pawl stands: the
+# pawl's whole-render read accepts the catch-up render that
+# heals a lag, and GameRight's ref-anchored read refuses
+# that same render against a ref inside the lag window
+# (its backfilled records name moves that predate the ref),
+# so gating the carry on it would deadlock the heal. Its
+# verdict is recorded on every run instead — on a current
+# ledger it passes, and those passes across live landings
+# are the equivalence evidence #1939's retirement step is
+# judged on; while a render lag stands, its failure names
+# the lag in GameRight's words on every run until it heals.
+# The read needs the pre-push tree's history, so the
+# checkout below carries the full history, and it needs the
+# coupled GameRight tooling, installed the way the CI
+# guards job installs it.
 
 on:
   push:
@@ -74,9 +96,25 @@ jobs:
       - uses: actions/checkout@v4
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
+          # The GameRight landed read at the end of the job
+          # judges the ledger against the pre-push tree,
+          # which a shallow clone cannot read.
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
+      # The coupled GameRight tooling, for the landed read
+      # below: GameRight main checked out beside the tree and
+      # installed editable into the prescribed venv, the same
+      # install the CI guards job makes (issue #2112), so the
+      # read judges with the partner's live main.
+      - uses: actions/checkout@v4
+        with:
+          repository: ViraXVespa/GameRight
+          ref: main
+          path: .coupling/GameRight
+      - name: Install the coupled GameRight tooling (for the landed read)
+        run: python3 tools/coupling.py setup --partner-path .coupling/GameRight --venv ~/.venvs/gameright --no-config
       # Before any render: the render would silently drop a
       # hand-carried record, so the naming read goes first.
       - name: No hand-carried record in the landed ledger
@@ -96,3 +134,24 @@ jobs:
           git push
       - name: The ledger is the render of its denominations, whole
         run: python tools/baseline_pawl.py --landed
+      # GameRight's landed read (issue #2241): report-only
+      # while the pawl stands — see the header. It runs even
+      # when an earlier step failed, so its verdict stands on
+      # every run that reaches this job; on workflow_dispatch
+      # there is no pre-push tree to judge against, and the
+      # step says so instead of judging.
+      - name: GameRight landed read (report-only while the pawl stands)
+        if: always()
+        continue-on-error: true
+        run: |
+          if [ "${{ github.event_name }}" != "push" ] || [ "${{ github.event.before }}" = "0000000000000000000000000000000000000000" ]; then
+            echo "baseline-growth: no pre-push tree stands for this run (${{ github.event_name }}), so GameRight's landed read judges nothing here."
+            echo "GameRight landed read: not run (no pre-push tree for a ${{ github.event_name }} run)." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if ~/.venvs/gameright/bin/gameright prove baselines --root . --ledger-base "${{ github.event.before }}"; then
+            echo "GameRight landed read against ${{ github.event.before }}: PASS — every upward move carries its record, every record its move, the history append-only." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "GameRight landed read against ${{ github.event.before }}: FAIL — its problems stand in this step's log above. While the pawl stands this read is report-only (see the workflow header): a failure here names either a ledger defect the pawl's reads also name, or the render lag GameRight's ref-anchored read refuses until the ledger stands current." >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi

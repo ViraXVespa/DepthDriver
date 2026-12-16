@@ -144,8 +144,9 @@ replaces the flat stream caps of 2026-12-07/08):
 
 - All DepthDriver Python runs through the repo venv: the `python` in
   the checkout's `.venv`. System python has no Playwright; do not
-  create a fresh venv per run. (A cold start on a new machine:
-  `tools/env_check.py`, per root `AGENTS.md` §3.)
+  create a fresh venv per run. (A cold start on a new machine: the
+  three-command read in root `AGENTS.md` §3 — `gameright setup
+  install-check`, `gameright prove deps`, `tools/env_check.py`.)
 - Use the repo's own MCP server (`dd mcp`, via the repo venv,
   read-only unless `--write` is needed) for catalogs, roadmap,
   status, Verify, feedback, and game data instead of grepping files.
