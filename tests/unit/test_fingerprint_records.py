@@ -66,6 +66,41 @@ class CheckTests(unittest.TestCase):
         files = {"071-1963.json": record(71), "072-1933.json": record(72)}
         self.assertEqual(fr.check(files, dict(files)), [])
 
+    def test_a_landing_pair_passes(self):
+        """The assignment itself: an in-flight record at the base
+        whose numbered form stands in the change, identical but
+        for the seq the landing wrote, is named on neither side —
+        without this the land verb's own commit could never pass
+        the check that guards it."""
+        problems = fr.check({"next-9001.json": record(None)},
+                            {"073-9001.json": record(73)})
+        self.assertEqual(problems, [])
+
+    def test_a_landing_pair_whose_record_moved_is_named(self):
+        """A numbered form whose record moved beyond the seq is an
+        edit wearing a rename's clothes: both sides are named."""
+        moved = json.dumps(
+            {"seq": 73, "pin": "PRE_9001_ACTION_FINGERPRINTS",
+             "issues": ["#9001"], "note": "a different note entirely",
+             "supersedes": {"action:tile": "aaaa0000aaaa0000"},
+             "values": {"action:tile": "bbbb0000bbbb0000"}},
+            indent=2, sort_keys=True) + "\n"
+        problems = fr.check({"next-9001.json": record(None)},
+                            {"073-9001.json": moved})
+        self.assertEqual(len(problems), 2)
+        self.assertTrue(any("removed" in p for p in problems))
+        self.assertTrue(any("073-9001.json" in p for p in problems))
+
+    def test_an_in_flight_record_removed_without_landing_is_named(self):
+        problems = fr.check({"next-9001.json": record(None)}, {})
+        self.assertEqual(len(problems), 1)
+        self.assertIn("removed", problems[0])
+
+    def test_a_numbered_record_with_no_in_flight_base_is_named(self):
+        problems = fr.check({"next-9002.json": record(None)},
+                            {"073-9001.json": record(73)})
+        self.assertTrue(any("073-9001.json" in p for p in problems))
+
 
 class PlanTests(unittest.TestCase):
     def test_one_move_takes_the_standing_chains_next_number(self):

@@ -1324,13 +1324,19 @@
   },
   {
     "path": "tools/fingerprint_records.py",
-    "bytes": 11868,
+    "bytes": 14048,
     "raises": [
       {
         "from": null,
         "to": 11868,
         "reason": "the fingerprint-records guard step and its GUARD_INPUTS registration (issue #2212)",
         "issue": "#2212"
+      },
+      {
+        "from": 11868,
+        "to": 14048,
+        "reason": "the fingerprint records check learns to recognise its own landing (issue #1947's landing, on the #2212 machinery): an in-flight record at the base whose numbered form stands in the change, identical but for the assigned seq, is a landing \u2014 without the recognition the land verb's commit could never pass the check that guards it, the defect two landing attempts reverted on",
+        "issue": "#1947"
       }
     ]
   },

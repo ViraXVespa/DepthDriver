@@ -29,7 +29,13 @@ change against the base it names —
 
 - a record added with a standing number (a NNN- name, or a `seq`
   that is not null): numbers are assigned at landing, not in
-  flight;
+  flight — except the assignment itself: an in-flight record at
+  the base whose numbered form stands in the change, the record
+  inside identical but for the `seq` the landing wrote, is a
+  landing, not an addition, and its in-flight name is not a
+  removal. A numbered form whose record moved beyond the `seq`
+  is named on both sides, as an edit wearing a rename's clothes
+  would be;
 - a standing record edited or removed: the chain is append-only,
   and a correction lands as a new record, never as an edit.
 
@@ -80,13 +86,59 @@ def record_seq(text: str | None) -> tuple[int | None, str]:
     return seq, ""
 
 
+def _landing_pair(base_name: str, base_text: str | None,
+                  head_files: dict[str, str | None]) -> str | None:
+    """The numbered head file a base in-flight record landed as, or
+    None: the same slug under a standing number, the record inside
+    identical but for the `seq` the landing wrote. Anything else —
+    a moved note, a changed value — is not the land act, and the
+    caller names the removal and the addition as it always has."""
+    match = IN_FLIGHT.match(base_name)
+    if not match or base_text is None:
+        return None
+    try:
+        base_data = json.loads(base_text)
+    except ValueError:
+        return None
+    if not isinstance(base_data, dict) or base_data.get("seq") is not None:
+        return None
+    for name, text in head_files.items():
+        numbered = NUMBERED.match(name)
+        if not numbered or numbered.group(2) != match.group(1) or text is None:
+            continue
+        try:
+            head_data = json.loads(text)
+        except ValueError:
+            continue
+        if not isinstance(head_data, dict):
+            continue
+        if head_data.get("seq") != int(numbered.group(1)):
+            continue
+        landed = dict(base_data)
+        landed["seq"] = head_data["seq"]
+        if landed == head_data:
+            return name
+    return None
+
+
 def check(base_files: dict[str, str | None],
           head_files: dict[str, str | None]) -> list[str]:
     """The gate's verdict over one change, as problem lines: the
     record files standing at the base and in the change, by name.
-    A file absent from a side does not stand on that side."""
+    A file absent from a side does not stand on that side. A base
+    in-flight record and its numbered head form, identical but
+    for the assigned `seq`, are one landing (see _landing_pair)
+    and are named on neither side."""
     problems: list[str] = []
+    pairs: dict[str, str] = {}
+    for name, text in base_files.items():
+        landed = _landing_pair(name, text, head_files)
+        if landed is not None:
+            pairs[name] = landed
+    landed_names = set(pairs.values())
     for name in sorted(set(base_files) | set(head_files)):
+        if name in pairs or name in landed_names:
+            continue
         base_text, head_text = base_files.get(name), head_files.get(name)
         if base_text is not None and head_text is None:
             problems.append(
