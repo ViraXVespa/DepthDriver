@@ -5,11 +5,27 @@
   },
   {
     "path": "README.md",
-    "bytes": 28376
+    "bytes": 28383,
+    "raises": [
+      {
+        "from": 28376,
+        "to": 28383,
+        "reason": "the cross-process concurrency contract (issue #1947) is stated in game-data.md and STORAGE.md: revisions, the three-way merge, the same-field refusal, and where each backend enforces the check",
+        "issue": "#1947"
+      }
+    ]
   },
   {
     "path": "ROADMAP.md",
-    "bytes": 45915
+    "bytes": 46029,
+    "raises": [
+      {
+        "from": 45915,
+        "to": 46029,
+        "reason": "the cross-process concurrency contract (issue #1947) is stated in game-data.md and STORAGE.md: revisions, the three-way merge, the same-field refusal, and where each backend enforces the check",
+        "issue": "#1947"
+      }
+    ]
   },
   {
     "path": "design/README.md",
@@ -41,7 +57,7 @@
   },
   {
     "path": "design/code-map.md",
-    "bytes": 13474,
+    "bytes": 13566,
     "raises": [
       {
         "from": 12272,
@@ -138,6 +154,12 @@
         "to": 13495,
         "reason": "the code-map row names the fingerprint-records tool (issue #2212)",
         "issue": "#2212"
+      },
+      {
+        "from": 13474,
+        "to": 13566,
+        "reason": "the cross-process concurrency contract (issue #1947) is stated in game-data.md and STORAGE.md: revisions, the three-way merge, the same-field refusal, and where each backend enforces the check",
+        "issue": "#1947"
       }
     ]
   },
@@ -159,13 +181,19 @@
   },
   {
     "path": "design/game-data.md",
-    "bytes": 74193,
+    "bytes": 75928,
     "raises": [
       {
         "from": 73842,
         "to": 74193,
         "reason": "the prompts block marked legacy in the record spec and the MCP inventory",
         "issue": "#2062"
+      },
+      {
+        "from": 74193,
+        "to": 75928,
+        "reason": "the cross-process concurrency contract (issue #1947) is stated in game-data.md and STORAGE.md: revisions, the three-way merge, the same-field refusal, and where each backend enforces the check",
+        "issue": "#1947"
       }
     ]
   },
@@ -338,6 +366,18 @@
         "to": 53949,
         "reason": "SMOKE.md documents the kept-run read in the command list and the reads list (#2037)",
         "issue": "#2037"
+      }
+    ]
+  },
+  {
+    "path": "docs/STORAGE.md",
+    "bytes": 8032,
+    "raises": [
+      {
+        "from": null,
+        "to": 8032,
+        "reason": "the cross-process concurrency contract (issue #1947) is stated in game-data.md and STORAGE.md: revisions, the three-way merge, the same-field refusal, and where each backend enforces the check",
+        "issue": "#1947"
       }
     ]
   },
