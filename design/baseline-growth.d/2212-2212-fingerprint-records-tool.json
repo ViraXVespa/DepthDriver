@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":null,"issue":"#2212","path":"tools/fingerprint_records.py","reason":"the new records-landing tool itself (issue #2212): the check and land verbs over the smoke fingerprint records","to":11868}]

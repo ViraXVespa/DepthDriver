@@ -41,7 +41,7 @@
   },
   {
     "path": "design/code-map.md",
-    "bytes": 13452,
+    "bytes": 13478,
     "raises": [
       {
         "from": 12272,
@@ -126,6 +126,12 @@
         "to": 13452,
         "reason": "design/file-cap-baseline.json,design/docs-baseline.json",
         "issue": "#1950"
+      },
+      {
+        "from": 13452,
+        "to": 13478,
+        "reason": "the code-map row names the fingerprint-records tool (issue #2212)",
+        "issue": "#2212"
       }
     ]
   },
