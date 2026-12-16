@@ -95,5 +95,151 @@ class TheCommittedTree(unittest.TestCase):
             self.assertEqual(bp._record_problem(rec), "", rec)
 
 
+FC = "design/file-cap-baseline.json"
+
+
+def growth(path="tools/x.py", frm=200, to=250,
+           reason="the wiring this change adds", issue="#2034",
+           baseline=FC):
+    return {"baseline": baseline, "path": path, "from": frm, "to": to,
+            "reason": reason, "issue": issue}
+
+
+def ledger_line(ledger_text, rec):
+    """The line the record stands on in a rendered ledger."""
+    for parsed in json.loads(ledger_text):
+        if parsed == rec:
+            return bg.render_text([parsed]).splitlines()[1]
+    raise AssertionError("the record does not stand in the ledger")
+
+
+def _root(tmp, head_bytes=250):
+    root = Path(tmp)
+    (root / "design").mkdir(parents=True)
+    (root / FC).write_text(json.dumps([{"path": "tools/x.py",
+                                        "bytes": head_bytes}]),
+                           encoding="utf-8")
+    (root / "design/docs-baseline.json").write_text("[]", encoding="utf-8")
+    denom = root / bg.DENOM_DIR
+    denom.mkdir()
+    (denom / "0001-first.json").write_text(
+        json.dumps([{"baseline": FC, "path": "tools/x.py", "from": 100,
+                     "to": 200, "reason": "the first move",
+                     "issue": "#1"}]),
+        encoding="utf-8")
+    records, problems = bg.collect(root)
+    assert not problems
+    (root / bg.LEDGER).write_text(bg.render_text(records), encoding="utf-8")
+    return root
+
+
+class Append(unittest.TestCase):
+    def test_append_changes_no_other_byte_of_the_ledger(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = _root(tmp)
+            before = (root / bg.LEDGER).read_text(encoding="utf-8")
+            rec, name = bg.append_record(
+                root, path="tools/x.py", to=250,
+                reason="the wiring this change adds", issue="#2034",
+                slug="wiring", frm=200)
+            self.assertEqual(rec, growth())
+            self.assertEqual(name, "2034-wiring.json")
+            after = (root / bg.LEDGER).read_text(encoding="utf-8")
+            line = ledger_line(after, rec)
+            self.assertEqual(after.replace(line + ",\n", "", 1)
+                             .replace(",\n" + line, "", 1), before)
+            denom = json.loads((root / bg.DENOM_DIR / name)
+                               .read_text(encoding="utf-8"))
+            self.assertEqual(denom, [rec])
+
+    def test_append_against_mains_bytes(self):
+        # The standing tree's denominations and ledger, copied:
+        # the render of the copy is main's ledger byte for byte,
+        # and the append adds exactly the record's line to it.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "design").mkdir(parents=True)
+            import shutil
+            shutil.copytree(REPO / bg.DENOM_DIR, root / bg.DENOM_DIR)
+            for rel in (FC, "design/docs-baseline.json"):
+                shutil.copy(REPO / rel, root / rel)
+            before = (REPO / bg.LEDGER).read_text(encoding="utf-8-sig")
+            records, problems = bg.collect(root)
+            self.assertEqual(problems, [])
+            self.assertEqual(bg.render_text(records), before)
+            entries = bg.parse_entries((root / FC).read_text(
+                encoding="utf-8"), FC)
+            path, head = next(iter(entries.items()))
+            rec, _ = bg.append_record(
+                root, path=path, to=head, reason="the test move",
+                issue="#2034", slug="test-move", frm=head - 5)
+            after = (root / bg.LEDGER).read_text(encoding="utf-8")
+            line = ledger_line(after, rec)
+            self.assertEqual(after.replace(line + ",\n", "", 1)
+                             .replace(",\n" + line, "", 1), before)
+
+
+class ChainCheck(unittest.TestCase):
+    def test_the_chain_verifies_byte_exact(self):
+        self.assertEqual(bg.chain_problem(growth(), 200, 250), "")
+
+    def test_a_new_entry_chains_from_null(self):
+        self.assertEqual(bg.chain_problem(growth(frm=None), None, 250), "")
+
+    def test_from_must_be_where_the_baseline_stood(self):
+        found = bg.chain_problem(growth(), 190, 250)
+        self.assertIn("from (200)", found)
+        self.assertIn("at the base (190)", found)
+
+    def test_append_refuses_a_move_the_baseline_did_not_make(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = _root(tmp)
+            before = (root / bg.LEDGER).read_text(encoding="utf-8")
+            with self.assertRaises(bg.Refusal) as caught:
+                bg.append_record(root, path="tools/x.py", to=999,
+                                 reason="the wiring", issue="#2034",
+                                 slug="wiring", frm=200)
+            self.assertIn("chain does not verify", str(caught.exception))
+            self.assertEqual((root / bg.LEDGER).read_text(encoding="utf-8"),
+                             before)
+            self.assertFalse((root / bg.DENOM_DIR / "2034-wiring.json")
+                             .exists())
+
+
+class RefusalForm(unittest.TestCase):
+    def test_a_malformed_record_is_refused_with_the_form_named(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = _root(tmp)
+            with self.assertRaises(bg.Refusal) as caught:
+                bg.append_record(root, path="tools/x.py", to=250,
+                                 reason="the wiring", issue="2034",
+                                 slug="wiring", frm=200)
+            message = str(caught.exception)
+            self.assertIn("expected form", message)
+            self.assertIn('"issue": "#<number>"', message)
+            self.assertFalse((root / bg.DENOM_DIR / "2034-wiring.json")
+                             .exists())
+
+    def test_an_empty_reason_is_refused(self):
+        self.assertIn("no reason", bg.record_problem(growth(reason="  ")))
+
+    def test_a_downward_move_is_refused(self):
+        self.assertIn("not upward",
+                      bg.record_problem(growth(frm=300, to=250)))
+
+    def test_the_form_agrees_with_the_pawls(self):
+        spec2 = importlib.util.spec_from_file_location(
+            "baseline_pawl", REPO / "tools" / "baseline_pawl.py")
+        bp = importlib.util.module_from_spec(spec2)
+        spec2.loader.exec_module(bp)
+        cases = [growth(), growth(issue="2034"), growth(reason=""),
+                 growth(frm="200"), growth(to=True),
+                 growth(baseline="design/other.json"),
+                 growth(path=""), growth(frm=None)]
+        for rec in cases:
+            self.assertEqual(bg.record_problem(rec),
+                             bp._record_problem(rec), rec)
+
+
 if __name__ == "__main__":
     unittest.main()

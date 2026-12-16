@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":null,"issue":"#2034","path":"tools/baseline_growth.py","reason":"the baseline-growth append lands in the ledger tool (the record form, the chain check, the denomination write); the tool grows past the cap and enters the baseline as recorded debt","to":15216}]
