@@ -71,7 +71,7 @@
   },
   {
     "path": "design/code-map.md",
-    "bytes": 13607,
+    "bytes": 13630,
     "raises": [
       {
         "from": 12272,
@@ -186,6 +186,12 @@
         "to": 13607,
         "reason": "GameRight's baseline adjudication runs in the gate beside the pawl (issue #2241): the new baseline_gr_check guard, its check_pr step and guard inputs, and its code-map row",
         "issue": "#2241"
+      },
+      {
+        "from": 13607,
+        "to": 13630,
+        "reason": "issue #2107: check_pr.py's bundle step gains the carriage judge's scoped form; the code-map row gains tools/app_bundle_check.py",
+        "issue": "#2107"
       }
     ]
   },
