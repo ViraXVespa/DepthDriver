@@ -1,1 +1,1 @@
-[{"baseline":"design/file-cap-baseline.json","from":11863,"issue":"#1955","path":"depthdriver/core/check.py","reason":"dd check composes the store's per-subject export staleness problems beside the data export's own","to":12141}]
+[{"baseline": "design/file-cap-baseline.json", "from": 13068, "issue": "#1955", "path": "depthdriver/core/check.py", "reason": "dd check composes the store's per-subject export staleness problems beside the data export's own", "to": 13366}]

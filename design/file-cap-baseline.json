@@ -199,7 +199,7 @@
   },
   {
     "path": "depthdriver/core/check.py",
-    "bytes": 13068,
+    "bytes": 13366,
     "raises": [
       {
         "from": 11150,
@@ -224,6 +224,12 @@
         "to": 13068,
         "reason": "the migration registry (issue #1948): the new core/migrations.py, the dd migrate --dry-run wiring in cli/main.py, and the schema-upgrade offer in core/check.py",
         "issue": "#1948"
+      },
+      {
+        "from": 13068,
+        "to": 13366,
+        "reason": "issue #1955's export-staleness judgment: the store judges a sent subject's export against its record (core/store.py) and dd check composes the store's stale-export problems beside the data export's own (core/check.py)",
+        "issue": "#1955"
       }
     ]
   },
@@ -279,7 +285,7 @@
   },
   {
     "path": "depthdriver/core/store.py",
-    "bytes": 56001,
+    "bytes": 59804,
     "raises": [
       {
         "from": 46812,
@@ -310,6 +316,12 @@
         "to": 56144,
         "reason": "the lookups answer from the index: the derived tag table and tag index on the SQLite backend, tags on the files index rows, and the index-row name comparison in find and resolve_subject (issue #1962)",
         "issue": "#1962"
+      },
+      {
+        "from": 56001,
+        "to": 59804,
+        "reason": "issue #1955's export-staleness judgment: the store judges a sent subject's export against its record (core/store.py) and dd check composes the store's stale-export problems beside the data export's own (core/check.py)",
+        "issue": "#1955"
       }
     ]
   },
