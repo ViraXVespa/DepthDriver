@@ -141,7 +141,7 @@
   },
   {
     "path": "depthdriver/config/load.py",
-    "bytes": 39490,
+    "bytes": 40763,
     "raises": [
       {
         "from": 35228,
@@ -160,6 +160,12 @@
         "to": 39490,
         "reason": "the fixed project id: Game.project_id, the init minting, the record stamp and the resolve caller (issue #1959)",
         "issue": "#1959"
+      },
+      {
+        "from": 39490,
+        "to": 40763,
+        "reason": "read_config and the config edit seam decode utf-8-sig, and _read_content reports an undecodable file in plain words (issue #1855)",
+        "issue": "#1855"
       }
     ]
   },
@@ -271,7 +277,7 @@
   },
   {
     "path": "depthdriver/core/migrations.py",
-    "bytes": 19077,
+    "bytes": 19328,
     "raises": [
       {
         "from": null,
@@ -284,6 +290,12 @@
         "to": 19077,
         "reason": "the registry reads the marks document through the backend read, never Store.load_marks (which moves legacy marks in as a side effect of reading) \u2014 the enumeration comment and the regression test (issue #1948)",
         "issue": "#1948"
+      },
+      {
+        "from": 19077,
+        "to": 19328,
+        "reason": "the migration scan reads the game config utf-8-sig and warns instead of raising on another encoding (issue #1855)",
+        "issue": "#1855"
       }
     ]
   },
@@ -293,13 +305,19 @@
   },
   {
     "path": "depthdriver/core/profiles.py",
-    "bytes": 11853,
+    "bytes": 12277,
     "raises": [
       {
         "from": 11702,
         "to": 11853,
         "reason": "design/file-cap-baseline.json,design/docs-baseline.json",
         "issue": "#1950"
+      },
+      {
+        "from": 11853,
+        "to": 12277,
+        "reason": "issue #1855: profiles._read decodes utf-8-sig and reports undecodable files in plain words",
+        "issue": "#1855"
       }
     ]
   },
