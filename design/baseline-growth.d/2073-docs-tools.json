@@ -1,0 +1,1 @@
+[{"baseline":"design/docs-baseline.json","from":28746,"issue":"#2073","path":"docs/TOOLS.md","reason":"TOOLS.md gains the master row in the Clips table, its example line and its Python-list name, as the clip-tools guard requires of a registered tool","to":29760}]

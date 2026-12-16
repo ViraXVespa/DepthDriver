@@ -563,8 +563,8 @@ def mix(voice, bed, out, duck: float = 12.0, attack: float = 0.05, release: floa
 # where its picture says, but nothing brought its loudness to the level the platforms post at —
 # a clip could pass every check and still post quiet, loud or uneven against the target. The
 # master is measured, not approximated, in the family's shape: the soundtrack is measured first
-# (BS.1770 integrated loudness, true peak and loudness range, through the house measure in
-# depthdriver.audio_measures — ffmpeg's ebur128), one linear gain brings the integrated
+# (BS.1770 integrated loudness, true peak and loudness range, through the house measure —
+# ffmpeg's ebur128), one linear gain brings the integrated
 # loudness to the named target, and the delivered file is re-measured, so the facts report what
 # the file measurably holds, never what the gain arithmetic intended. The gain is linear — the
 # dynamics are the mix's own business, and a master that reshapes them is a different tool —
@@ -581,7 +581,7 @@ MASTER_TOL = 0.5  # LU: a delivered file measuring further than this from its ta
 
 def _loudness(path) -> dict:
     """A file's BS.1770 loudness read — {lufs, true_peak_dbtp, lra_lu} — through the house
-    measure (depthdriver.audio_measures: ffmpeg's ebur128, with its provenance)."""
+    measure (ffmpeg's ebur128, with its provenance)."""
     m = measure_audio(path, sec=audio_info(path)["sec"] or None)
     return {"lufs": m["integrated_lufs"], "true_peak_dbtp": m["true_peak_dbtp"],
             "lra_lu": m["lra_lu"]}

@@ -491,7 +491,7 @@
   },
   {
     "path": "docs/TOOLS.md",
-    "bytes": 28746,
+    "bytes": 29760,
     "raises": [
       {
         "from": 25883,
@@ -510,6 +510,12 @@
         "to": 28746,
         "reason": "docs/TOOLS.md",
         "issue": "#2077"
+      },
+      {
+        "from": 28746,
+        "to": 29760,
+        "reason": "the loudness master (issue #2073): edit.py gains edit.master and its measured account, cli.py gains the master tool's argument shape and registry entry, TOOLS.md gains the master row and example",
+        "issue": "#2073"
       }
     ]
   },

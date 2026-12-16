@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":104447,"issue":"#2073","path":"depthdriver/clip/edit.py","reason":"edit.py gains the loudness master: edit.master (the BS.1770 measure through the house measure, the ceiling-limited linear gain, the delivered file re-measured) and its section account","to":109027}]
