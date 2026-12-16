@@ -123,13 +123,19 @@
   },
   {
     "path": "depthdriver/config/load.py",
-    "bytes": 35645,
+    "bytes": 38760,
     "raises": [
       {
         "from": 35228,
         "to": 35645,
         "reason": "issue #1933 adds the palette-snap skip and its plain-words warning to the pack, check, load and pack-choice surfaces",
         "issue": "#1933"
+      },
+      {
+        "from": 35645,
+        "to": 38760,
+        "reason": "the brick override pass reads help, names keys it cannot set, and refuses reused field keys; type validation gains the duplicate-field-key check (issue #1915)",
+        "issue": "#1915"
       }
     ]
   },
