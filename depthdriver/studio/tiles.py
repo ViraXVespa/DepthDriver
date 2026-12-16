@@ -456,8 +456,9 @@ class TilesMixin:
 
         job.emit("stage", "Trimming and centring", 30)
         src, picture = self._picked_picture(args, "to frame")
+        doc = self._load(subject_id) if subject_id else None
         res = chains.run_chain([{"op": "trim"}, {"op": "despeckle"}, {"op": "fit", "size": "canvas"}],
-                               [picture], Context.for_game(self.game))
+                               [picture], Context.for_game(self.game, doc["type"] if doc else None))
         out = res.items[0]
         name = Path(str(args.get("out") or "")).name or f"{subject_id or 'frame'}-framed-{job.id[:6]}.png"
         if not name.lower().endswith(".png"):

@@ -249,7 +249,7 @@
   },
   {
     "path": "design/mcp-server.md",
-    "bytes": 107651,
+    "bytes": 107992,
     "raises": [
       {
         "from": 99404,
@@ -298,6 +298,12 @@
         "to": 107651,
         "reason": "the read-only section names refs_drift among the writes for its out argument and the refs_drift row carries the gate; the regenerated index carries the gated out clause (issue #1843)",
         "issue": "#1843"
+      },
+      {
+        "from": 107651,
+        "to": 107992,
+        "reason": "issue #1891: the read-only voicecheck fix \u2014 the handler's refusal comment in server.py, and the design doc's operation-table correction plus the read-only section's no-caller-named-program sentence",
+        "issue": "#1891"
       }
     ]
   },
@@ -471,13 +477,19 @@
   },
   {
     "path": "docs/TOOLS.md",
-    "bytes": 26004,
+    "bytes": 28032,
     "raises": [
       {
         "from": 25883,
         "to": 26004,
         "reason": "the [ops] allow wording in CONTRIBUTING.md, docs/TOOLS.md and docs/CONFIG.md now states the pkg:op shape keyed by distribution name, as issue #1926 rules it",
         "issue": "#1926"
+      },
+      {
+        "from": 26004,
+        "to": 28032,
+        "reason": "the TOOLS.md clip section gains the four missing tool rows, the audio-carry rule and the join manifest's audio disposition; docs_check.py gains the clip-tools guard",
+        "issue": "#1927"
       }
     ]
   },
