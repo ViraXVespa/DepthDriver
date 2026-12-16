@@ -147,7 +147,7 @@
   },
   {
     "path": "depthdriver/core/backends.py",
-    "bytes": 53925,
+    "bytes": 54415,
     "raises": [
       {
         "from": 25841,
@@ -177,6 +177,12 @@
         "from": 45892,
         "to": 53925,
         "reason": "the cross-process concurrency contract (issue #1947) as merged with the reverse-link index (issue #1956): both backends compare the revision inside the write's lock or transaction, and the files backend maintains the links file inside the same cross-process section",
+        "issue": "#1947"
+      },
+      {
+        "from": 53925,
+        "to": 54415,
+        "reason": "the cross-process concurrency contract (issue #1947) as merged with the reverse-link index (issue #1956): both backends compare the revision inside the write's lock or transaction, the files backend maintains the links file inside the same cross-process section, and the SQLite save face reads its row directly",
         "issue": "#1947"
       }
     ]

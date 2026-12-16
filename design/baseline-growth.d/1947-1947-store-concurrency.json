@@ -1,1 +1,42 @@
-[{"baseline":"design/file-cap-baseline.json","from":56001,"issue":"#1947","path":"depthdriver/core/store.py","reason":"the cross-process concurrency contract (issue #1947): the store reconciles every save against the stored record \u2014 a three-way merge against the version the writer read, refusing only a same-field clash \u2014 and notes each read that feeds a save as a merge base; the merge-base docstrings are worded without echoing the bulk read's name, so the #1960 growth records that repeat it are not flagged stale","to":68576},{"baseline":"design/file-cap-baseline.json","from":45892,"issue":"#1947","path":"depthdriver/core/backends.py","reason":"the cross-process concurrency contract (issue #1947), as merged with the reverse-link index (issue #1956): the files backend compares the revision inside its cross-process lock over the record-plus-index write \u2014 the same section that now also maintains the links file \u2014 and the SQLite backend compares it inside its write transaction; temp files are unique per writer","to":53925},{"baseline":"design/file-cap-baseline.json","from":null,"issue":"#1947","path":"depthdriver/data/travel.py","reason":"the cross-process concurrency contract (issue #1947): a travelled record's revision is its home store's history, so the import drops it and the record's revision starts in the receiving store, as a template copy's does","to":10243},{"baseline":"design/docs-baseline.json","from":74193,"issue":"#1947","path":"design/game-data.md","reason":"the cross-process concurrency contract is stated in game-data.md (issue #1947): revisions, the three-way merge of different-field edits, the same-field refusal, and where each backend enforces the revision check","to":75928},{"baseline":"design/docs-baseline.json","from":null,"issue":"#1947","path":"docs/STORAGE.md","reason":"STORAGE.md gains the two-writers-at-once section (issue #1947): different-field edits merge, only a same-field clash is refused with a reload message, and the revision number is how the store tells","to":8032}]
+[
+ {
+  "baseline": "design/file-cap-baseline.json",
+  "from": 56001,
+  "issue": "#1947",
+  "path": "depthdriver/core/store.py",
+  "reason": "the cross-process concurrency contract (issue #1947): the store reconciles every save against the stored record \u2014 a three-way merge against the version the writer read, refusing only a same-field clash \u2014 and notes each read that feeds a save as a merge base; the merge-base docstrings are worded without echoing the bulk read's name, so the #1960 growth records that repeat it are not flagged stale",
+  "to": 68576
+ },
+ {
+  "baseline": "design/file-cap-baseline.json",
+  "from": 45892,
+  "issue": "#1947",
+  "path": "depthdriver/core/backends.py",
+  "reason": "the cross-process concurrency contract (issue #1947), as merged with the reverse-link index (issue #1956): the files backend compares the revision inside its cross-process lock over the record-plus-index write \u2014 the same section that now also maintains the links file \u2014 the SQLite backend compares it inside its write transaction, and its save face reads the record row directly, not through the public read; temp files are unique per writer",
+  "to": 54415
+ },
+ {
+  "baseline": "design/file-cap-baseline.json",
+  "from": null,
+  "issue": "#1947",
+  "path": "depthdriver/data/travel.py",
+  "reason": "the cross-process concurrency contract (issue #1947): a travelled record's revision is its home store's history, so the import drops it and the record's revision starts in the receiving store, as a template copy's does",
+  "to": 10243
+ },
+ {
+  "baseline": "design/docs-baseline.json",
+  "from": 74193,
+  "issue": "#1947",
+  "path": "design/game-data.md",
+  "reason": "the cross-process concurrency contract is stated in game-data.md (issue #1947): revisions, the three-way merge of different-field edits, the same-field refusal, and where each backend enforces the revision check",
+  "to": 75928
+ },
+ {
+  "baseline": "design/docs-baseline.json",
+  "from": null,
+  "issue": "#1947",
+  "path": "docs/STORAGE.md",
+  "reason": "STORAGE.md gains the two-writers-at-once section (issue #1947): different-field edits merge, only a same-field clash is refused with a reload message, and the revision number is how the store tells",
+  "to": 8032
+ }
+]

@@ -866,9 +866,18 @@ class SqliteBackend:
 
     def read_for_save(self, doc: dict) -> dict | None:
         """The stored version a save reconciles against (issue #1947):
-        the record row itself — the same read as `read`, named for the
-        seam so the two backends answer it the same way."""
-        return self.read(doc["id"])
+        the record row itself, read directly — the seam's own read, not
+        the public one, the way the files backend reads its record file
+        rather than going through its public read. A save's measured
+        reads stay the caller's own: the reconcile's look at the stored
+        record is part of the write, not a read the store makes of
+        itself (issue #1956's count)."""
+        if not self.db_path.is_file():
+            return None
+        with self._lock:
+            row = self._connect().execute(
+                "SELECT doc FROM subjects WHERE id = ?", (doc["id"],)).fetchone()
+        return json.loads(row[0]) if row else None
 
     def read_all(self) -> dict[str, dict]:
         """Every record in the store, by id, in one SELECT: the whole
