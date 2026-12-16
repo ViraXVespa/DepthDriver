@@ -125,8 +125,8 @@ def _alpha(ctx, im, policy):
 G = "Colour"
 
 
-@op("snap", "Snap to a palette", "Repaint to a palette (default: the game's [style] palette), or reduce to N colours.", G, [
-    P("palette", "palette", None, "'#rrggbb,...', a palette file, or a list; default: the game's [style] palette"),
+@op("snap", "Snap to a palette", "Repaint to a palette (default: the style lock's palette), or reduce to N colours.", G, [
+    P("palette", "palette", None, "'#rrggbb,...', a palette file, or a list; default: the style lock's palette"),
     P("colors", "int", 0, "instead: reduce to this many colours"), P("space", "choice", "lab", "how colours are compared", ("lab", "rgb"))])
 def _snap(ctx, im, palette, colors, space):
     from depthdriver.imaging import palette as pal
@@ -134,7 +134,7 @@ def _snap(ctx, im, palette, colors, space):
         return pal.quantize(im, colors)
     spec = palette or ctx.palette
     if not spec:
-        raise OpError("snap: give palette or colors (or set [style] palette in the game)")
+        raise OpError("snap: give palette or colors (or set a palette in the style lock — the type's, the game's or the pack's)")
     return pal.snap(im, pal.load_palette(spec if not isinstance(spec, str) or "," in spec or "#" in spec else ctx.path(spec)), space)
 
 
@@ -771,7 +771,7 @@ def _align(ctx, ims, mode, alpha_min):
 
 
 @op("snap-seq", "Snap frames to a palette, steady over time", "Quantize a whole frame sequence to one shared palette with temporal hysteresis: a pixel keeps the previous frame's palette colour while its colour stays within a small OKLab margin of the best match, so colours at a palette boundary stop flickering. Loop mode seeds the first frame from the last, so a looping clip does not pop where it wraps. No model is used.", G, [
-    P("palette", "palette", None, "'#rrggbb,...', a palette file, or a list; default: the game's [style] palette"),
+    P("palette", "palette", None, "'#rrggbb,...', a palette file, or a list; default: the style lock's palette"),
     P("colors", "int", 0, "instead: learn a shared palette of this many colours from the frames themselves"),
     P("margin", "float", 0.02, "OKLab margin: keep the previous colour while it is this close to the best match"),
     P("mode", "choice", "loop", "how the sequence runs", ("loop", "once", "pingpong")),
@@ -785,7 +785,7 @@ def _snap_seq(ctx, ims, palette, colors, margin, mode, alpha_min):
         else:
             spec = palette or ctx.palette
             if not spec:
-                raise OpError("snap-seq: give palette or colors (or set [style] palette in the game)")
+                raise OpError("snap-seq: give palette or colors (or set a palette in the style lock — the type's, the game's or the pack's)")
             cols = pal.load_palette(spec if not isinstance(spec, str) or "," in spec or "#" in spec else ctx.path(spec))
         out, stats = seq.snap_sequence(ims, cols, margin=margin, mode=mode, alpha_min=alpha_min)
     except ValueError as exc:
