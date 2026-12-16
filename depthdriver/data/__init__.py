@@ -3337,7 +3337,9 @@ def referential_problems(store: Store) -> tuple[list[str], list[str]]:
       leaves such links alone — existence is not a question of the
       game's declared relations, so no other sweep names them);
     - a `template_of` naming no subject in the store;
-    - a picture approval whose `kept` file is not there.
+    - a picture approval whose `kept` file is not there (the kept path
+      read against the game root, the way the dataset builder and the
+      studio's stills read the registry).
 
     Pair records naming a missing subject are the pair fit's to name
     (it already does), and a link's missing `about` is the qualifier
@@ -3358,7 +3360,6 @@ def referential_problems(store: Store) -> tuple[list[str], list[str]]:
     from depthdriver.core import pictures as picreg
 
     by_id = {entry["id"]: entry for entry in store.list_subjects()}
-    content_root = store.lay.subjects.parent
     problems: list[str] = []
     notes: list[str] = []
     for entry in store.list_subjects():
@@ -3385,7 +3386,9 @@ def referential_problems(store: Store) -> tuple[list[str], list[str]]:
             if not isinstance(pic, dict):
                 continue
             kept = pic.get("kept")
-            if isinstance(kept, str) and kept and not (content_root / kept).is_file():
+            # A kept path is read against the game root, the way the
+            # dataset builder and the studio's stills read it.
+            if isinstance(kept, str) and kept and not (store.game.root / kept).is_file():
                 problems.append(
                     f"{prefix}an approval kept {kept}, a file that is not there")
         folder = store.lay.subjects / doc["type"] / doc["id"]
@@ -3397,55 +3400,57 @@ def referential_problems(store: Store) -> tuple[list[str], list[str]]:
                     continue
                 if path == pool_root or pool_root in path.parents:
                     continue
-                try:
-                    rel = path.resolve().relative_to(content_root.resolve()).as_posix()
-                except ValueError:
-                    continue
-                if rel not in named:
+                if path.resolve() not in named:
                     notes.append(
                         f"{prefix}{path.relative_to(folder).as_posix()} sits in "
                         f"its folder but no record names it — add it or take it out")
     return problems, notes
 
 
-def _named_art_paths(store: Store, doc: dict) -> set[str]:
-    """The content-root-relative paths a record names for its own art:
-    its reference pool (entries, sample, fills), its picture registry
-    (each entry's file and kept copy), and its image fields' values.
-    The referential sweep's measure of "named" for the folder notes."""
+def _named_art_paths(store: Store, doc: dict) -> set[Path]:
+    """The files a record names for its own art, as resolved paths: its
+    reference pool (entries, sample, fills) and its image fields' values
+    — both read against the content folder, the way the pool and the
+    image-field sweep read them — and its picture registry (each
+    entry's file and kept copy), read against the game root, the way
+    the dataset builder and the studio read the registry. The
+    referential sweep's measure of "named" for the folder notes."""
     from depthdriver.core import pictures as picreg
 
-    named: set[str] = set()
+    content_root = store.lay.subjects.parent
+    named: set[Path] = set()
 
-    def take(value: object) -> None:
+    def take(value: object, base: Path) -> None:
         if isinstance(value, str) and value:
-            named.add(value)
+            named.add((base / value).resolve())
 
     refs = doc.get("refs")
     if isinstance(refs, dict):
         for entry in refs.get("pool") or []:
             if isinstance(entry, dict):
-                take(entry.get("path"))
-        take(refs.get("sample"))
+                take(entry.get("path"), content_root)
+        take(refs.get("sample"), content_root)
         for fill in refs.get("fills") or []:
             if isinstance(fill, dict):
-                take(fill.get("path"))
+                take(fill.get("path"), content_root)
     for pic in picreg.registry(doc).values():
         if isinstance(pic, dict):
-            take(pic.get("file"))
-            take(pic.get("kept"))
+            take(pic.get("file"), store.game.root)
+            take(pic.get("kept"), store.game.root)
     spec = store.game.types.get(doc.get("type") or "")
     if spec is not None:
         for step in spec.get("steps") or []:
             fields = step.get("fields") or []
             data = ((doc.get("sections") or {}).get(step["id"]) or {}).get("data")
             if fields and isinstance(data, dict):
-                named |= _field_image_names(fields, data)
+                for value in _field_image_names(fields, data):
+                    take(value, content_root)
         for facet in spec.get("facets") or []:
             fields = facet.get("fields") or []
             data = (doc.get("facets") or {}).get(facet["id"])
             if fields and isinstance(data, dict):
-                named |= _field_image_names(fields, data)
+                for value in _field_image_names(fields, data):
+                    take(value, content_root)
     return named
 
 

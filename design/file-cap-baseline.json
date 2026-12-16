@@ -227,7 +227,7 @@
   },
   {
     "path": "depthdriver/data/__init__.py",
-    "bytes": 183075,
+    "bytes": 183585,
     "raises": [
       {
         "from": 161972,
@@ -255,7 +255,7 @@
       },
       {
         "from": 170766,
-        "to": 183075,
+        "to": 183585,
         "reason": "remove_subject and the referential sweep (referential_problems and the named-path walk) land in the data module",
         "issue": "#1954"
       }
@@ -537,7 +537,7 @@
   },
   {
     "path": "depthdriver/mcp/server.py",
-    "bytes": 193407,
+    "bytes": 193351,
     "raises": [
       {
         "from": 177543,
@@ -583,7 +583,7 @@
       },
       {
         "from": 192397,
-        "to": 193407,
+        "to": 193351,
         "reason": "the remove_subject tool and its handler join the subjects family",
         "issue": "#1954"
       }

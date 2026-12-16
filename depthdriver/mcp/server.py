@@ -473,7 +473,7 @@ def _data_tools() -> list[_Tool]:
                      about_rel=_opt(_str("only the record about this relation")),
                      by=_opt(_str("who wrote it"))),
               _h_pair_remove),
-        _Tool("remove_subject", "Remove a subject from the game: the links pointing at it and the pair records naming it come off the other records, links about it lose their about, and every former neighbour is flagged 'Might need a look'. The removal is never refused because other records link to the subject. The report names the subject as it stood, every reference taken, every neighbour flagged, and the subject's folder (left standing, with its file count). Needs --write. Not for removing one link, use link's counterpart operations; not for removing a pair record, use pair_remove.",
+        _Tool("remove_subject", "Remove a subject from the game: the links pointing at it and the checked pairs naming it come off the subjects that hold them, links about it lose their about, and every subject it was connected to is flagged 'Might need a look'. The removal is never refused because other subjects link to it. The report names what was taken and what was flagged, and the subject's folder (left standing, with its file count). Needs --write. Not for removing one link; not for removing a checked pair, use pair_remove.",
               _args("type", "id", type=_str("the subject type"), id=_str("the subject id"),
                     by=_opt(_str("who removed it"))),
               _h_remove_subject),

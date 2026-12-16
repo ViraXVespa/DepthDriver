@@ -1,1 +1,1 @@
-[{"baseline": "design/file-cap-baseline.json", "from": 192397, "issue": "#1954", "path": "depthdriver/mcp/server.py", "reason": "the remove_subject tool and its handler join the subjects family", "to": 193407}]
+[{"baseline": "design/file-cap-baseline.json", "from": 192397, "issue": "#1954", "path": "depthdriver/mcp/server.py", "reason": "the remove_subject tool and its handler join the subjects family", "to": 193351}]

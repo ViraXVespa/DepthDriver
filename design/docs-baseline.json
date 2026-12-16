@@ -163,7 +163,7 @@
   },
   {
     "path": "design/mcp-server.md",
-    "bytes": 108179,
+    "bytes": 108201,
     "raises": [
       {
         "from": 99404,
@@ -209,7 +209,7 @@
       },
       {
         "from": 107384,
-        "to": 108179,
+        "to": 108201,
         "reason": "the remove_subject row in the subjects table and its name in the read-only section's write list",
         "issue": "#1954"
       }
@@ -261,7 +261,7 @@
   },
   {
     "path": "docs/INDEX.md",
-    "bytes": 46698,
+    "bytes": 46720,
     "raises": [
       {
         "from": 44717,
@@ -289,7 +289,7 @@
       },
       {
         "from": 46471,
-        "to": 46698,
+        "to": 46720,
         "reason": "the what-it-does index regenerates with the remove_subject operation (the subjects tool reaches 80 operations)",
         "issue": "#1954"
       }

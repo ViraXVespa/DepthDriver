@@ -91,11 +91,14 @@ class Referential(RootCase):
 
     def test_missing_kept_file_is_named(self):
         mara = self.store.load("mara")
-        kept_rel = "subjects/npc/mara/kept-pic.png"
+        folder = self.store.lay.subjects / "npc" / "mara"
+        # Registry paths are read against the game root (the dataset
+        # builder's and the studio's convention), so the kept copy is
+        # named that way here.
+        kept_rel = (folder / "kept-pic.png").relative_to(self.root).as_posix()
         entry = pictures.add_picture(mara, {"file": "wip/mara-pic.png"})
         pictures.judge(mara, entry, "approved", kept=kept_rel)
         self.store.save(mara, propagate=False)
-        folder = self.store.lay.subjects / "npc" / "mara"
         folder.mkdir(parents=True, exist_ok=True)
         kept = folder / "kept-pic.png"
         kept.write_bytes(b"png")
@@ -108,9 +111,10 @@ class Referential(RootCase):
 
     def test_unnamed_art_file_is_a_note_and_named_files_are_not(self):
         mara = self.store.load("mara")
-        pictures.add_picture(mara, {"file": "subjects/npc/mara/named.png"})
-        self.store.save(mara, propagate=False)
         folder = self.store.lay.subjects / "npc" / "mara"
+        named_rel = (folder / "named.png").relative_to(self.root).as_posix()
+        pictures.add_picture(mara, {"file": named_rel})
+        self.store.save(mara, propagate=False)
         (folder / "pool").mkdir(parents=True, exist_ok=True)
         (folder / "named.png").write_bytes(b"png")
         (folder / "stray.png").write_bytes(b"png")
