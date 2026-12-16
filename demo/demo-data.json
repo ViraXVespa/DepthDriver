@@ -9937,6 +9937,7 @@
           "bypassed": false,
           "can_finish": true,
           "done_at": 0,
+          "done_by": null,
           "fields": [],
           "finish_blocker": null,
           "finish_message": null,
@@ -9954,6 +9955,7 @@
           "params": {},
           "pending": 0,
           "pictures": 0,
+          "reopened_by": null,
           "route": null,
           "source": "type",
           "stage": "idea",
@@ -9982,6 +9984,7 @@
           "bypassed": false,
           "can_finish": false,
           "done_at": 0,
+          "done_by": null,
           "fields": [
             {
               "help": "",
@@ -10083,6 +10086,7 @@
           "params": {},
           "pending": 1,
           "pictures": 1,
+          "reopened_by": null,
           "route": null,
           "source": "type",
           "stage": "shape",
@@ -10106,6 +10110,7 @@
           "bypassed": false,
           "can_finish": false,
           "done_at": 0,
+          "done_by": null,
           "fields": [
             {
               "help": "",
@@ -10161,6 +10166,7 @@
           "params": {},
           "pending": 0,
           "pictures": 0,
+          "reopened_by": null,
           "route": null,
           "source": "type",
           "stage": "shape",
@@ -10186,6 +10192,7 @@
           "bypassed": false,
           "can_finish": false,
           "done_at": 0,
+          "done_by": null,
           "fields": [],
           "finish_blocker": null,
           "finish_message": null,
@@ -10203,6 +10210,7 @@
           "params": {},
           "pending": 0,
           "pictures": 0,
+          "reopened_by": null,
           "route": null,
           "source": "type",
           "stage": "finish",
@@ -11745,6 +11753,7 @@
           "bypassed": false,
           "can_finish": true,
           "done_at": 0,
+          "done_by": null,
           "fields": [],
           "finish_blocker": null,
           "finish_message": null,
@@ -11762,6 +11771,7 @@
           "params": {},
           "pending": 0,
           "pictures": 0,
+          "reopened_by": null,
           "route": null,
           "source": "type",
           "stage": "idea",
@@ -11783,6 +11793,7 @@
           "bypassed": false,
           "can_finish": false,
           "done_at": 0,
+          "done_by": null,
           "fields": [
             {
               "help": "One or two sentences.",
@@ -11810,6 +11821,7 @@
           "params": {},
           "pending": 0,
           "pictures": 0,
+          "reopened_by": null,
           "route": null,
           "source": "type",
           "stage": "idea",
@@ -11841,6 +11853,7 @@
           "bypassed": false,
           "can_finish": false,
           "done_at": 0,
+          "done_by": null,
           "fields": [
             {
               "help": "Plain description the pictures follow.",
@@ -11868,6 +11881,7 @@
           "params": {},
           "pending": 2,
           "pictures": 2,
+          "reopened_by": null,
           "route": null,
           "source": "type",
           "stage": "shape",
@@ -11896,6 +11910,7 @@
           "bypassed": false,
           "can_finish": false,
           "done_at": 0,
+          "done_by": null,
           "fields": [
             {
               "default": [
@@ -11937,6 +11952,7 @@
           "params": {},
           "pending": 0,
           "pictures": 0,
+          "reopened_by": null,
           "route": null,
           "source": "type",
           "stage": "make",
@@ -11962,6 +11978,7 @@
           "bypassed": false,
           "can_finish": false,
           "done_at": 0,
+          "done_by": null,
           "fields": [],
           "finish_blocker": null,
           "finish_message": null,
@@ -11979,6 +11996,7 @@
           "params": {},
           "pending": 0,
           "pictures": 0,
+          "reopened_by": null,
           "route": null,
           "source": "type",
           "stage": "finish",
@@ -13388,6 +13406,7 @@
           "bypassed": false,
           "can_finish": true,
           "done_at": 0,
+          "done_by": null,
           "fields": [],
           "finish_blocker": null,
           "finish_message": null,
@@ -13405,6 +13424,7 @@
           "params": {},
           "pending": 0,
           "pictures": 0,
+          "reopened_by": null,
           "route": null,
           "source": "type",
           "stage": "idea",
@@ -13426,6 +13446,7 @@
           "bypassed": false,
           "can_finish": false,
           "done_at": 0,
+          "done_by": null,
           "fields": [
             {
               "help": "",
@@ -13450,6 +13471,7 @@
           "params": {},
           "pending": 0,
           "pictures": 0,
+          "reopened_by": null,
           "route": null,
           "source": "type",
           "stage": "idea",
@@ -13475,6 +13497,7 @@
           "bypassed": false,
           "can_finish": false,
           "done_at": 0,
+          "done_by": null,
           "fields": [],
           "finish_blocker": null,
           "finish_message": null,
@@ -13492,6 +13515,7 @@
           "params": {},
           "pending": 0,
           "pictures": 0,
+          "reopened_by": null,
           "route": null,
           "source": "type",
           "stage": "finish",
@@ -14884,6 +14908,7 @@
           "bypassed": false,
           "can_finish": true,
           "done_at": 0,
+          "done_by": null,
           "fields": [],
           "finish_blocker": null,
           "finish_message": null,
@@ -14901,6 +14926,7 @@
           "params": {},
           "pending": 0,
           "pictures": 0,
+          "reopened_by": null,
           "route": null,
           "source": "type",
           "stage": "idea",
@@ -14922,6 +14948,7 @@
           "bypassed": false,
           "can_finish": false,
           "done_at": 0,
+          "done_by": null,
           "fields": [
             {
               "help": "One or two sentences.",
@@ -14959,6 +14986,7 @@
           "params": {},
           "pending": 0,
           "pictures": 0,
+          "reopened_by": null,
           "route": null,
           "source": "type",
           "stage": "idea",
@@ -14984,6 +15012,7 @@
           "bypassed": false,
           "can_finish": false,
           "done_at": 0,
+          "done_by": null,
           "fields": [
             {
               "help": "",
@@ -15013,6 +15042,7 @@
           "params": {},
           "pending": 0,
           "pictures": 0,
+          "reopened_by": null,
           "route": null,
           "source": "type",
           "stage": "shape",
@@ -15036,6 +15066,7 @@
           "bypassed": false,
           "can_finish": false,
           "done_at": 0,
+          "done_by": null,
           "fields": [
             {
               "default": 1.5,
@@ -15066,6 +15097,7 @@
           "params": {},
           "pending": 0,
           "pictures": 0,
+          "reopened_by": null,
           "route": null,
           "source": "type",
           "stage": "make",
@@ -15089,6 +15121,7 @@
           "bypassed": false,
           "can_finish": false,
           "done_at": 0,
+          "done_by": null,
           "fields": [
             {
               "default": 0.5,
@@ -15119,6 +15152,7 @@
           "params": {},
           "pending": 0,
           "pictures": 0,
+          "reopened_by": null,
           "route": null,
           "source": "type",
           "stage": "make",
@@ -15144,6 +15178,7 @@
           "bypassed": false,
           "can_finish": false,
           "done_at": 0,
+          "done_by": null,
           "fields": [],
           "finish_blocker": null,
           "finish_message": null,
@@ -15161,6 +15196,7 @@
           "params": {},
           "pending": 0,
           "pictures": 0,
+          "reopened_by": null,
           "route": null,
           "source": "type",
           "stage": "finish",

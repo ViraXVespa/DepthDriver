@@ -1,6 +1,8 @@
-"""tools/issue_sort.py with a fake GitHub: the form's answers become labels,
-the defaults are applied and named as defaults, the row suggestion is posted
-as a suggestion (never the record), and a repeat pass changes nothing."""
+"""tools/issue_sort.py with a fake GitHub: the form's answers become labels
+(the desk label, and awaiting-verdict for a gated birth — buildable writes
+no state label, being a derivation), the desk default is applied and named
+as a default, the row suggestion is posted as a suggestion (never the
+record), and a repeat pass changes nothing."""
 import importlib.util
 import unittest
 
@@ -84,10 +86,11 @@ class FormFiled(unittest.TestCase):
         gh.add_issue(1, labels=["bug"], body=form_body(gpu=True))
         verdict = make_sorter(gh).sort_issue(gh.issue(1))
         self.assertEqual(verdict, "sorted")
+        # A buildable birth writes no state label: buildable is derived.
         self.assertEqual(gh.issue(1)["labels"],
-                         ["bug", "state:buildable", "desk:hq", "needs:gpu"])
+                         ["bug", "desk:hq", "needs:gpu"])
         text = gh.comments_on(1)[0]
-        self.assertIn("`state:buildable` — from the form's State at birth answer", text)
+        self.assertIn("state=buildable", text)  # the marker carries the derived state
         self.assertIn("`desk:hq` — from the form's Owner desk answer", text)
         self.assertIn("`needs:gpu` — from the form's GPU tick", text)
 
@@ -111,8 +114,10 @@ class FormFiled(unittest.TestCase):
         gh = FakeGh()
         gh.add_issue(1, labels=["bug"], body=form_body(state="gated", gate="none"))
         make_sorter(gh).sort_issue(gh.issue(1))
-        self.assertIn("state:gated", gh.issue(1)["labels"])
+        # A gated birth takes the consolidated spelling: awaiting-verdict.
+        self.assertIn("awaiting-verdict", gh.issue(1)["labels"])
         text = gh.comments_on(1)[0]
+        self.assertIn("`awaiting-verdict` — from the form's State at birth answer", text)
         self.assertIn("unexamined issue, not a gated one", text)
 
     def test_gated_with_a_named_gate_warns_nothing(self):
@@ -124,14 +129,15 @@ class FormFiled(unittest.TestCase):
 
 
 class UnsortedArrivals(unittest.TestCase):
-    def test_cli_filing_gets_defaults_named_as_defaults(self):
+    def test_cli_filing_gets_the_desk_default_and_no_state_label(self):
         gh = FakeGh()
         gh.add_issue(2, body="The watcher stalls in depthdriver/smoke/watch.py again.")
         verdict = make_sorter(gh).sort_issue(gh.issue(2))
         self.assertEqual(verdict, "sorted")
-        self.assertEqual(gh.issue(2)["labels"], ["state:buildable", "desk:pool"])
+        # No state label is applied or defaulted: the state derives buildable.
+        self.assertEqual(gh.issue(2)["labels"], ["desk:pool"])
         text = gh.comments_on(2)[0]
-        self.assertIn("the standing default — no form supplied a state", text)
+        self.assertNotIn("no form supplied a state", text)
         self.assertIn("the standing default — no form supplied a desk", text)
         self.assertIn("**Suggested row: Smoke** (`row:smoke`)", text)
         self.assertIn("the files the body names (`depthdriver/smoke/watch.py`)", text)
@@ -190,11 +196,19 @@ class StandingState(unittest.TestCase):
 
     def test_claim_labels_are_never_fought(self):
         gh = FakeGh()
-        gh.add_issue(8, labels=["state:in-flight", "desk:cutter"],
+        gh.add_issue(8, labels=["claimed", "desk:cutter"],
                      body=form_body(state="buildable", desk="pool"))
         make_sorter(gh).sort_issue(gh.issue(8))
         self.assertEqual([c for c in gh.calls if c[0] == "add_label"], [])
-        self.assertIn("state=in-flight", gh.comments_on(8)[0])
+        self.assertIn("state=claimed", gh.comments_on(8)[0])
+
+    def test_a_standing_state_label_is_never_fought_by_a_gated_answer(self):
+        gh = FakeGh()
+        gh.add_issue(9, labels=["blocked"],
+                     body=form_body(state="gated", gate="the Author's ruling"))
+        make_sorter(gh).sort_issue(gh.issue(9))
+        self.assertNotIn("awaiting-verdict", gh.issue(9)["labels"])
+        self.assertIn("state=blocked", gh.comments_on(9)[0])
 
     def test_a_removed_label_is_refilled_and_named(self):
         gh = FakeGh()
@@ -247,17 +261,17 @@ class Pieces(unittest.TestCase):
 
     def test_config_defaults_and_template_rows(self):
         cfg = sorter_mod.parse_config("")
-        self.assertEqual(cfg["default_state"], "buildable")
+        self.assertNotIn("default_state", cfg)  # retired: no state default stands
         self.assertEqual(cfg["default_desk"], "pool")
         self.assertEqual(cfg["template_rows"]["style-pack"], "Style")
         cfg = sorter_mod.parse_config(
             "default_state: standing\ntemplate_rows:\n  workflow: ComfyUI client\n")
-        self.assertEqual(cfg["default_state"], "standing")
+        self.assertNotIn("default_state", cfg)  # a retired key in an old file is inert
         self.assertEqual(cfg["template_rows"]["workflow"], "ComfyUI client")
 
-    def test_config_refuses_a_state_that_is_not_a_state(self):
+    def test_config_refuses_a_desk_that_is_not_a_desk(self):
         with self.assertRaises(ValueError):
-            sorter_mod.parse_config("default_state: in-flight\n")
+            sorter_mod.parse_config("default_desk: nobody\n")
 
     def test_real_settings_file_parses(self):
         cfg = sorter_mod.load_config()

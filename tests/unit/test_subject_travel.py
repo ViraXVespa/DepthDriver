@@ -177,5 +177,35 @@ class CliTests(TravelBase):
         self.assertEqual(self.b.load("hero")["name"], "Hero")
 
 
+class ProvenanceFixedId(GameCase):
+    """#1959: a bundle's provenance names the exporting project by its
+    fixed id — a rename between two exports moves `source_game` (the
+    display name) and leaves `source_project` standing."""
+
+    def _store_with_id(self) -> Store:
+        cfg = self.root / "depthdriver.toml"
+        cfg.write_text(cfg.read_text(encoding="utf-8").replace(
+            'name = "Minigame"', 'name = "Minigame"\nid = "minigame-fixed"'),
+            encoding="utf-8")
+        return _store(self.root)
+
+    def _provenance(self, store: Store, out: Path) -> dict:
+        export_subject(store, "hero", "hero", out)
+        return json.loads((out / "bundle.json").read_text(encoding="utf-8"))["provenance"]
+
+    def test_source_project_survives_a_rename(self):
+        store = self._store_with_id()
+        store.create("hero", "Hero", "hero")
+        prov = self._provenance(store, self.root.parent / "hero.subject")
+        self.assertEqual(prov["source_project"], "minigame-fixed")
+        self.assertEqual(prov["source_game"], "Minigame")
+        cfg = self.root / "depthdriver.toml"
+        cfg.write_text(cfg.read_text(encoding="utf-8").replace(
+            'name = "Minigame"', 'name = "Renamed"'), encoding="utf-8")
+        prov = self._provenance(_store(self.root), self.root.parent / "hero2.subject")
+        self.assertEqual(prov["source_project"], "minigame-fixed")
+        self.assertEqual(prov["source_game"], "Renamed")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -209,6 +209,12 @@
           },
           "state_at": {
             "type": "string"
+          },
+          "state_by": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         }
       }
