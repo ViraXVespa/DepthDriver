@@ -51,7 +51,7 @@
   },
   {
     "path": "depthdriver/cli/main.py",
-    "bytes": 60701,
+    "bytes": 61966,
     "raises": [
       {
         "from": 51536,
@@ -94,6 +94,12 @@
         "to": 60701,
         "reason": "dd init mints the project's fixed id and writes it into the config at setup (issue #1959)",
         "issue": "#1959"
+      },
+      {
+        "from": 60701,
+        "to": 61966,
+        "reason": "the [studio] extra (issue #1782): cli/main.py learns the missing-extra refusal and the doctor's studio line, release_check's dependency guard learns the core-plus-studio list, and the README quick start and CONTRIBUTING's dev setup name the extra",
+        "issue": "#1782"
       }
     ]
   },
@@ -1662,7 +1668,15 @@
   },
   {
     "path": "tools/release_check.py",
-    "bytes": 23516
+    "bytes": 23945,
+    "raises": [
+      {
+        "from": 23516,
+        "to": 23945,
+        "reason": "the [studio] extra (issue #1782): cli/main.py learns the missing-extra refusal and the doctor's studio line, release_check's dependency guard learns the core-plus-studio list, and the README quick start and CONTRIBUTING's dev setup name the extra",
+        "issue": "#1782"
+      }
+    ]
   },
   {
     "path": "tools/resolve_generated.py",
