@@ -11,6 +11,12 @@ tests plant the PR shapes in those terms: a move covered by a
 denomination the change adds, the ledger standing as the
 render of the landed denominations (or of the change's own),
 and a hand-carried ledger refused.
+
+Since #2187 the pawl also reads a tree as it stands, no base
+(the landed read): the ledger against the render of its own
+denominations, whole, a hand-carried record named with the
+record identified — the read the landing carry runs on a push
+to main, so a hand-carry is named at its own landing.
 """
 import importlib.util
 import unittest
@@ -207,6 +213,100 @@ class TheMigration(unittest.TestCase):
                         head_denoms=[[stood, invented]],
                         base_ledger=[stood], ledger=[stood])
         self.assertTrue(any("names no upward move" in p for p in found))
+
+
+class TheLandedRead(unittest.TestCase):
+    """bp.check_landed: the tree as it stands, no base."""
+
+    def test_a_denominated_ledger_passes_whole(self):
+        stood = record()
+        self.assertEqual(bp.check_landed([[stood]], [stood]), [])
+
+    def test_a_hand_carried_record_is_caught_and_named(self):
+        stood = record()
+        stray = record(path="tools/y.py", frm=10, to=90)
+        found = bp.check_landed([[stood]], [stood, stray])
+        self.assertEqual(len(found), 1)
+        self.assertIn("tools/y.py 10 -> 90", found[0])
+        self.assertIn("no denomination carrying it", found[0])
+        self.assertIn("hand-carried", found[0])
+
+    def test_the_2187_stray_is_caught_and_named(self):
+        # The record that stood unnamed until #2184's gate: for
+        # depthdriver/brand.py, to 29938, no from field, carried
+        # in no denomination — and malformed besides.
+        stray = {"to": 29938, "path": "depthdriver/brand.py",
+                 "baseline": FC}
+        found = bp.check_landed([[]], [stray])
+        self.assertEqual(len(found), 1)
+        self.assertIn("depthdriver/brand.py None -> 29938", found[0])
+        self.assertIn("no denomination carrying it", found[0])
+        self.assertIn("cannot stand as a record", found[0])
+
+    def test_a_hand_carried_record_fails_the_pre_carry_read_too(self):
+        stood = record()
+        stray = record(path="tools/y.py", frm=10, to=90)
+        found = bp.check_landed([[stood]], [stood, stray],
+                                allow_unrendered=True)
+        self.assertEqual(len(found), 1)
+        self.assertIn("hand-carried", found[0])
+
+    def test_an_unrendered_record_is_named_whole(self):
+        stood = record()
+        landed = record(path="tools/y.py", frm=10, to=90)
+        found = bp.check_landed([[stood, landed]], [stood])
+        self.assertEqual(len(found), 1)
+        self.assertIn("tools/y.py 10 -> 90", found[0])
+        self.assertIn("but not in the ledger", found[0])
+
+    def test_an_unrendered_record_is_permitted_pre_carry(self):
+        stood = record()
+        landed = record(path="tools/y.py", frm=10, to=90)
+        self.assertEqual(
+            bp.check_landed([[stood, landed]], [stood],
+                            allow_unrendered=True), [])
+
+    def test_the_render_in_another_order_is_named(self):
+        a = record()
+        b = record(path="tools/y.py", frm=10, to=90)
+        found = bp.check_landed([[a, b]], [b, a])
+        self.assertEqual(len(found), 1)
+        self.assertIn("order the render does not produce", found[0])
+
+    def test_a_record_standing_twice_in_the_ledger_is_named(self):
+        stood = record()
+        found = bp.check_landed([[stood]], [stood, stood])
+        self.assertEqual(len(found), 1)
+        self.assertIn("no denomination carrying it", found[0])
+
+
+class TheLandedReadOnTheStandingTree(unittest.TestCase):
+    """The standing tree itself, read whole: the migration's
+    records (design/baseline-growth.d/0000-ledger.json) and
+    every denomination since stand in the committed ledger,
+    and the ledger is their render — the state the landed
+    read must pass, or it would fail every landing."""
+
+    def _ledger(self):
+        ledger, problem = bp.parse_records(
+            (REPO / bp.LEDGER).read_text(encoding="utf-8-sig"), bp.LEDGER)
+        self.assertEqual(problem, "")
+        return ledger
+
+    def test_the_standing_tree_passes_whole(self):
+        groups, problems = bp._head_denoms()
+        self.assertEqual(problems, [])
+        self.assertEqual(bp.check_landed(groups, self._ledger()), [])
+
+    def test_the_migrations_records_stand_in_the_ledger(self):
+        migration, problem = bp.parse_records(
+            (REPO / bp.DENOM_DIR / "0000-ledger.json").read_text(
+                encoding="utf-8-sig"), "0000-ledger.json")
+        self.assertEqual(problem, "")
+        self.assertTrue(migration)
+        ledger_canons = {bp._canon(r) for r in self._ledger()}
+        for rec in migration:
+            self.assertIn(bp._canon(rec), ledger_canons, rec)
 
 
 class TheParsers(unittest.TestCase):
