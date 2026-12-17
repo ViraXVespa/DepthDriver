@@ -40,6 +40,16 @@ with an entry unflagged in all readings; unparseable readings at most
 one in three per entry. A machine-failed entry's corroboration state
 is scored as agreement — its flag already stands on the machine
 verdict, and the review path writes no second one.
+
+A live run's ending is denominated: every (model, representation,
+entry) cell owes the run's reading count, and a run that ends short
+of its denomination — an entry whose fabrication died mid-run, a
+reading the production path returned nothing for — is a partial
+run, named as one in the written record, the printed summary and
+the exit state (3), never a success on the readings that happen to
+stand (issue #2324). Recorded mode carries no denomination: a
+recorded file is evidence being re-scored, and its omissions are
+the file's own facts.
 """
 from __future__ import annotations
 
@@ -928,6 +938,41 @@ def score_configuration(rows: list[dict], entries: list[dict]) -> dict:
             "bar_failures": lines, "bar_passed": not lines}
 
 
+def run_completeness(rows: list[dict], entries: list[dict], *, models: list[str],
+                     reps: list[str], readings: int) -> dict:
+    """A live run's completeness against its own denomination.
+
+    Every (model, rep, entry) cell owes `readings` readings. A cell
+    short of its denomination — an entry whose fabrication failed
+    mid-run, a reading the review path returned nothing for — is
+    named with the count it reached, so the partial state stands
+    wherever the run is read: the written record, the printed
+    summary, and the exit state all carry the same count (issue
+    #2324: job p8bm exited reporting success on 24 of 78 readings
+    when ComfyUI died mid-run, and the missing 54 were invisible to
+    every downstream reader)."""
+    from collections import Counter
+
+    completed: Counter = Counter()
+    for row in rows:
+        completed[(row.get("model"), row.get("rep"), row["entry"])] += 1
+    incomplete: list[dict] = []
+    done = 0
+    for model in models:
+        for rep in reps:
+            for entry in entries:
+                got = completed.get((model, rep, entry["id"]), 0)
+                done += got
+                if got < readings:
+                    incomplete.append({"entry": entry["id"], "model": model,
+                                       "rep": rep, "readings": got,
+                                       "denominated": readings})
+    return {"state": "partial" if incomplete else "complete",
+            "readings_completed": done,
+            "readings_denominated": len(models) * len(reps) * len(entries) * readings,
+            "incomplete": incomplete}
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="meshset-run", description=__doc__)
     parser.add_argument("--home", type=Path, required=True)
@@ -1034,8 +1079,17 @@ def main(argv: list[str] | None = None) -> int:
         print(f"\nAGGREGATE PROBLEM: {type(exc).__name__}: {exc}")
         print("wrote", out_path, "(the failure record; no summary stands)")
         return 2
+    # A live run's ending is judged against its own denomination
+    # before anything is written: the record, the printed summary
+    # and the exit state below all carry this one count (#2324).
+    completeness = None
+    if args.live:
+        completeness = run_completeness(
+            judged, entries, models=models, reps=reps, readings=args.readings)
     serialisable = {"configurations": report["configurations"],
                     "readings": [{k: v for k, v in row.items()} for row in judged]}
+    if completeness is not None:
+        serialisable["run"] = completeness
     out_path.write_text(json.dumps(serialisable, indent=1, default=str), encoding="utf-8")
     print("\nwrote", out_path)
     # A partial recorded file may omit entries; those simply were not
@@ -1047,6 +1101,18 @@ def main(argv: list[str] | None = None) -> int:
         print("RECORDED PROBLEM: the recorded file scored no readings")
     if unmatched or (args.recorded and not rows):
         return 1
+    if completeness is not None and completeness["state"] == "partial":
+        short_by_entry: dict[str, int] = {}
+        for cell in completeness["incomplete"]:
+            short_by_entry[cell["entry"]] = (
+                short_by_entry.get(cell["entry"], 0)
+                + cell["denominated"] - cell["readings"])
+        names = ", ".join(f"{entry_id} (short {n})"
+                          for entry_id, n in short_by_entry.items())
+        print(f"PARTIAL RUN: {completeness['readings_completed']} of "
+              f"{completeness['readings_denominated']} denominated readings "
+              f"completed; incomplete entries: {names}")
+        return 3
     return 0
 
 

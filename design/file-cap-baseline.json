@@ -1986,7 +1986,7 @@
  },
  {
     "path": "tools/meshset/run.py",
-    "bytes": 52718,
+    "bytes": 55998,
     "raises": [
       {
         "from": 31963,
@@ -2015,8 +2015,14 @@
       {
         "from": 52277,
         "to": 52718,
-        "reason": "issue #2321: the panel verdict rides the corroboration context — _panel_verdict and the bounded progress record in corroborate.py; the progress line and the judged record's claim count in the meshset run",
+        "reason": "issue #2321: the panel verdict rides the corroboration context \u2014 _panel_verdict and the bounded progress record in corroborate.py; the progress line and the judged record's claim count in the meshset run",
         "issue": "#2321"
+      },
+      {
+        "from": 52718,
+        "to": 55998,
+        "reason": "tools/meshset/run.py",
+        "issue": "#2324"
       }
     ]
   },
