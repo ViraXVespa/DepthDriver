@@ -159,7 +159,7 @@
   },
  {
     "path": "depthdriver/clip/cli.py",
-    "bytes": 19816,
+    "bytes": 21876,
     "raises": [
       {
         "from": 16211,
@@ -172,12 +172,18 @@
         "to": 19816,
         "reason": "the loudness master (issue #2073): edit.py gains edit.master and its measured account, cli.py gains the master tool's argument shape and registry entry, TOOLS.md gains the master row and example",
         "issue": "#2073"
+      },
+      {
+        "from": 19816,
+        "to": 21876,
+        "reason": "the title-animation landing, refreshed over the #2073 master landing: edit.py, cli.py and docs/TOOLS.md grow by the dd clip title tool on the merged tree, denominated per file in design/baseline-growth.d/2078-clip-edit.json, 2078-clip-cli.json and 2078-docs-tools.json (re-drafted on the merged tree)",
+        "issue": "#2078"
       }
     ]
   },
  {
     "path": "depthdriver/clip/edit.py",
-    "bytes": 109027,
+    "bytes": 114882,
     "raises": [
       {
         "from": 95995,
@@ -190,6 +196,12 @@
         "to": 109027,
         "reason": "the loudness master (issue #2073): edit.py gains edit.master and its measured account, cli.py gains the master tool's argument shape and registry entry, TOOLS.md gains the master row and example",
         "issue": "#2073"
+      },
+      {
+        "from": 109027,
+        "to": 114882,
+        "reason": "the title-animation landing, refreshed over the #2073 master landing: edit.py, cli.py and docs/TOOLS.md grow by the dd clip title tool on the merged tree, denominated per file in design/baseline-growth.d/2078-clip-edit.json, 2078-clip-cli.json and 2078-docs-tools.json (re-drafted on the merged tree)",
+        "issue": "#2078"
       }
     ]
   },

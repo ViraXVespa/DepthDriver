@@ -15,6 +15,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 from depthdriver.audio_measures import measure_audio
+from depthdriver.imaging.grow import EASINGS, ease
 
 from . import ClipError, ffmpeg_path, ffprobe_path, probe, run
 
@@ -1554,6 +1555,120 @@ def caption(src, out, text: str = "", start: float = 0.0, end: float = 0.0, pos:
             last = f"c{n}"
         run([*inputs, "-filter_complex", ";".join(chain), "-map", f"[{last}]", *_carry(src, "0:a?"), *H264, str(_out(out))])
     return Path(out)
+
+
+# ---------------------------------------------------------------- animated type
+# A title card is generated, not cut from a source: the line is drawn with Pillow (the family's
+# text-as-pictures route), one sprite per letter so a move can stagger or space the letters, and
+# the frames are encoded by ffmpeg. The easing names are the stills side's own (the growth
+# tools'), the one vocabulary #2074 brings to the clip moves as well.
+
+TITLE_MOVES = ("reveal", "tracking", "slide")
+
+
+def _title_letters(text: str, f, fg: tuple[int, int, int]):
+    """One sprite per character of `text` on the line's shared height: [(sprite, advance), ...]
+    with a None sprite for a space (advance only), plus the line height and the line's natural
+    advance width. A letter's sprite carries its ink at its drawn offset, so pasting the sprites
+    at their pen positions rebuilds the line exactly as one draw of the whole string would."""
+    probe = ImageDraw.Draw(Image.new("RGBA", (1, 1)))
+    _l, top, _r, bottom = probe.textbbox((0, 0), text, font=f)
+    height = bottom - top
+    letters, x = [], 0.0
+    for i, ch in enumerate(text):
+        nxt = probe.textlength(text[:i + 1], font=f)
+        adv, x = nxt - x, nxt
+        if ch == " ":
+            letters.append((None, adv))
+            continue
+        cl, _ct, cr, _cb = probe.textbbox((0, 0), ch, font=f)
+        im = Image.new("RGBA", (max(1, cr - cl), height), (0, 0, 0, 0))
+        ImageDraw.Draw(im).text((-cl, -top), ch, font=f, fill=(*fg, 255))
+        letters.append((im, adv))
+    return letters, height, x
+
+
+def _faded(sprite: Image.Image, k: float) -> Image.Image:
+    """A copy of a letter sprite at `k` of its full strength (the reveal's stagger, the slide's fade)."""
+    if k >= 1.0:
+        return sprite
+    im = sprite.copy()
+    im.putalpha(im.getchannel("A").point(lambda v: int(v * k)))
+    return im
+
+
+def title(text, out, move: str = "reveal", dur: float = 1.2, hold: float = 0.8, ease_name: str = "smooth",
+          size: tuple[int, int] = (1280, 720), fps: int = 30, bg: tuple[int, int, int] = (0, 0, 0),
+          fg: tuple[int, int, int] = (255, 255, 255), font: str = "", tracking: int = 0) -> tuple[Path, dict]:
+    """An animated title card: one line of the caller's text over a solid card, animated by one
+    named move and then held. `reveal` fades the letters in left to right, staggered across the
+    move; `tracking` opens the letter gaps from nothing to `tracking` px (0 = 0.12 of the font
+    size); `slide` raises the line from below its resting place as it fades in. The move's
+    progress runs through the named easing curve (the stills side's names: linear, smooth, in,
+    out). Returns the output path and the render's account; join and pip compose the card into
+    a video."""
+    if not text or not text.strip():
+        raise ValueError("a title needs text")
+    if "\n" in text:
+        raise ValueError("a title is one line of text")
+    if move not in TITLE_MOVES:
+        raise ValueError(f"move is one of {', '.join(TITLE_MOVES)} (got {move!r})")
+    if ease_name not in EASINGS:
+        raise ValueError(f"easing must be one of {', '.join(EASINGS)} (got {ease_name!r})")
+    if dur <= 0:
+        raise ValueError("dur (the move's length) must be above 0")
+    if hold < 0:
+        raise ValueError("hold must be 0 or more")
+    if not 0 < fps <= 120:
+        raise ValueError("fps must be above 0 and at most 120")
+    if tracking < 0:
+        raise ValueError("tracking must be 0 or more")
+    for name, colour in (("bg", bg), ("fg", fg)):
+        if len(colour) != 3 or any(not 0 <= v <= 255 for v in colour):
+            raise ValueError(f"{name} is an (r, g, b) colour with channels 0-255, not {colour!r}")
+    w, h = _even(size[0]), _even(size[1])
+    probe = ImageDraw.Draw(Image.new("RGBA", (1, 1)))
+    gaps = max(0, len(text) - 1)
+    size_px = max(8, h // 5)
+    while size_px > 8:
+        f = _font(size_px, font)
+        end_gap = (tracking or round(0.12 * size_px)) if move == "tracking" else 0
+        if probe.textlength(text, font=f) + end_gap * gaps <= w * 0.88:
+            break
+        size_px -= 2
+    f = _font(size_px, font)
+    gap_end = (tracking or round(0.12 * size_px)) if move == "tracking" else 0
+    letters, line_h, _natural = _title_letters(text, f, fg)
+    solid = [(im, adv) for im, adv in letters if im is not None]
+    rise = round(0.12 * h)
+    n_frames = max(1, round((dur + hold) * fps))
+    out_path = _out(out)
+    with tempfile.TemporaryDirectory() as td:
+        for k in range(n_frames):
+            g = ease(ease_name, min(1.0, (k / fps) / dur))
+            frame = Image.new("RGB", (w, h), tuple(bg))
+            gap = gap_end * g if move == "tracking" else 0.0
+            total = sum(adv for _im, adv in letters) + gap * gaps
+            x = (w - total) / 2
+            y = (h - line_h) / 2 + (rise * (1 - g) if move == "slide" else 0)
+            j = 0
+            for im, adv in letters:
+                if im is not None:
+                    if move == "reveal":
+                        shown = _faded(im, min(1.0, max(0.0, g * len(solid) - j)))
+                    elif move == "slide":
+                        shown = _faded(im, g)
+                    else:
+                        shown = im
+                    frame.paste(shown, (round(x), round(y)), shown)
+                    j += 1
+                x += adv + gap
+            frame.save(Path(td) / f"f{k:04d}.png")
+        run(["-framerate", str(fps), "-i", str(Path(td) / "f%04d.png"), *H264, str(out_path)])
+    facts = {"move": move, "ease": ease_name, "frames": n_frames, "fps": fps,
+             "sec": round(n_frames / fps, 3), "size": [w, h], "letters": len(solid),
+             "font_size": size_px, "tracking_px": gap_end, "dur": dur, "hold": hold}
+    return out_path, facts
 
 
 def sbs(before, after, out, labels: tuple[str, str] = ("Before", "After"), font: str = "", stack: str = "h") -> Path:

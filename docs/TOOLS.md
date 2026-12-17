@@ -190,6 +190,7 @@ dd clip master film.mp4 --target -14                        # the soundtrack mas
 dd clip continuity film.mp4                                 # the cuts, blends and palette shifts inside a clip
 dd clip seqextract film.mp4 0 41 96                         # save frames by index, counted by decoding in order
 dd clip caption demo.mp4 --cue 0,2,"Before" --cue 2,4,"After" --pos bottom
+dd clip title "The Deep" --move tracking                    # an animated title card: the type opens its tracking, then holds
 dd clip wipe before.mp4 after.mp4 --labels Before,After     # a line sweeps across and reveals the second clip
 dd clip export demo.mp4 --to x                              # inside 1280x720, 140 s, 512 MB, 60 fps
 ```
@@ -206,6 +207,7 @@ dd clip export demo.mp4 --to x                              # inside 1280x720, 1
 | `continuity` | read a clip's internal continuity: the scene cuts, blends and palette shifts inside it, each with its time, and the palette of each scene |
 | `sigscan` | count a colour signature in every frame (`--near COLOR`, `--tol` per channel, `--box` to restrict the area, `--floor` the count a frame needs to hold it): the per-frame counts, the frames it is present in, the highest count in any frame, and whether the clip is clean of it |
 | `caption` | one caption (`--text --start --end`) or timed `--cue START,END,TEXT` captions; `--pos` top, bottom, top-left, top-right |
+| `title` | an animated title card from one line of text (the content is the caller's: words, `--fg`/`--bg` colours, `--font`): `--move reveal` (the letters fade in left to right), `tracking` (the letter gaps open to `--tracking` px) or `slide` (the line rises into place, fading in); the move runs over `--dur` seconds through the `--ease` curve (the stills side's easing names: linear, smooth, in, out) and the finished card holds for `--hold`; `--size` and `--fps` name the card, and the result carries the render's account (move, curve, frames, font size, final tracking) |
 | `sbs` | two clips side by side (`--stack v`: one over the other) with labels |
 | `wipe` | before/after slider with labels; `--hold`, `--sweep`, `--once` |
 | `pip` | a small clip in a corner of a big one |
@@ -215,7 +217,7 @@ dd clip export demo.mp4 --to x                              # inside 1280x720, 1
 | `export` | a copy sized for posting. `--to x`: MP4 inside 1280x720 (720x1280 for a tall source), at most 140 s, 512 MB, 60 fps. `--to gif`: 15 fps, 640 px wide, 15 MB. A copy over a limit is still written, and the tool exits 1 and says which limit |
 
 From Python: `from depthdriver.clip import edit` (`info`, `trim`, `join`, `verify_join`, `audiocheck`,
-`mix`, `master`, `continuity`, `sigscan`, `caption`, `sbs`, `wipe`, `pip`, `crop`, `zoom`, `fit`, `frames`,
+`mix`, `master`, `continuity`, `sigscan`, `caption`, `title`, `sbs`, `wipe`, `pip`, `crop`, `zoom`, `fit`, `frames`,
 `seqextract`, `export`); every function raises `NeedsFFmpeg` when ffmpeg is missing and `ClipError` with ffmpeg's last message
 when it fails. Clip tools stay **CLI-only** (and this Python module). They are not registered as ops: ops are
 picture and mesh steps a recipe can run.

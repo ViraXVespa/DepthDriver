@@ -843,6 +843,126 @@ class ClipsMix(unittest.TestCase):
             edit.mix(self.voice, self.bed, self.dir / "x.mp4", duck=-1.0)
 
 
+@needs_ffmpeg
+class ClipsTitle(unittest.TestCase):
+    """Issue #2078: the title card — one line of the caller's type, animated by a named move
+    and eased by a named curve. Every measure is read off the delivered file's decoded
+    frames, never off the render's own say-so."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls._tmp = tempfile.TemporaryDirectory()
+        cls.dir = Path(cls._tmp.name)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls._tmp.cleanup()
+
+    def _card(self, name, **kw):
+        kw.setdefault("size", (320, 180))
+        kw.setdefault("fps", 12)
+        kw.setdefault("dur", 1.0)
+        kw.setdefault("hold", 0.5)
+        return edit.title("The Deep", self.dir / name, **kw)
+
+    def _ink(self, path, idx):
+        """One decoded frame's ink (the pixels standing off the black card): how much of it
+        there is, how wide it stands, where its mass sits, and how bright it burns."""
+        d = self.dir / f"ink-{Path(path).stem}-{idx}"
+        edit.seqextract(path, d, [idx])
+        a = np.asarray(Image.open(d / f"frame-{idx:04d}.png").convert("RGB")).astype(int)
+        top = np.abs(a).max(axis=2)
+        ink = top > 40
+        ys, xs = ink.nonzero()
+        if not len(xs):
+            return {"count": 0, "w": 0, "cy": -1.0, "mean": 0.0, "left": 0, "right": 0}
+        return {"count": int(ink.sum()), "w": int(xs.max() - xs.min() + 1),
+                "cy": float(ys.mean()), "mean": float(top[ink].mean()),
+                "left": int(ink[:, :a.shape[1] // 3].sum()),
+                "right": int(ink[:, 2 * a.shape[1] // 3:].sum())}
+
+    def test_reveal_brings_the_letters_in_left_to_right(self):
+        out, facts = self._card("reveal.mp4", move="reveal")
+        self.assertEqual(facts["letters"], 7)
+        self.assertEqual(self._ink(out, 0)["count"], 0)      # nothing revealed yet
+        mid = self._ink(out, 5)                              # the left letters stand first
+        self.assertGreater(mid["left"], 0)
+        self.assertEqual(mid["right"], 0)                    # the right side has not started
+        last = self._ink(out, 17)
+        self.assertGreater(last["count"], mid["count"])      # the whole line has arrived
+        self.assertGreater(last["right"], 0)
+
+    def test_tracking_opens_the_gaps_and_the_ink_itself_does_not_grow(self):
+        out, facts = self._card("tracking.mp4", move="tracking", tracking=12)
+        self.assertEqual(facts["tracking_px"], 12)
+        early, mid, last = self._ink(out, 1), self._ink(out, 7), self._ink(out, 17)
+        self.assertLess(early["w"], mid["w"])
+        self.assertLess(mid["w"], last["w"])
+        self.assertGreater(last["w"] - early["w"], 60)       # seven gaps opening to 12 px
+        for s in (early, mid, last):                         # the same letters throughout
+            self.assertAlmostEqual(s["count"], last["count"], delta=last["count"] * 0.15)
+
+    def test_slide_raises_the_line_into_place_and_the_tail_holds(self):
+        out, _ = self._card("slide.mp4", move="slide")
+        self.assertEqual(self._ink(out, 0)["count"], 0)      # faded out, below its place
+        mid, rest = self._ink(out, 6), self._ink(out, 17)
+        self.assertGreater(mid["cy"], rest["cy"] + 5)        # it started below where it rests
+        self.assertLess(mid["mean"], rest["mean"] - 40)      # and faded in, not cut in
+        held = self._ink(out, 13)                            # the finished card, held
+        self.assertEqual(held["count"], rest["count"])
+        self.assertAlmostEqual(held["cy"], rest["cy"], delta=1.0)
+
+    def test_the_easing_curve_is_the_named_one(self):
+        lin, _ = self._card("lin.mp4", move="tracking", tracking=12, ease_name="linear")
+        smo, facts = self._card("smo.mp4", move="tracking", tracking=12, ease_name="smooth")
+        self.assertEqual(facts["ease"], "smooth")
+        # a quarter into the move the smooth curve (0.156 of the way) trails the linear one
+        # (0.25), and the decoded frames say so: the linear card's line stands wider there
+        self.assertGreater(self._ink(lin, 3)["w"], self._ink(smo, 3)["w"] + 4)
+
+    def test_the_account_and_the_file_agree(self):
+        out, facts = self._card("acct.mp4", move="reveal")
+        got = edit.info(out)
+        self.assertEqual((got["w"], got["h"]), (320, 180))
+        self.assertEqual(got["fps"], 12.0)
+        self.assertEqual(facts["frames"], 18)
+        self.assertAlmostEqual(got["sec"], facts["sec"], delta=0.1)
+
+    def test_refusals_by_name(self):
+        with self.assertRaises(ValueError) as cm:
+            edit.title("  ", self.dir / "x.mp4")
+        self.assertIn("a title needs text", str(cm.exception))
+        with self.assertRaises(ValueError) as cm:
+            edit.title("Two\nlines", self.dir / "x.mp4")
+        self.assertIn("one line", str(cm.exception))
+        with self.assertRaises(ValueError) as cm:
+            edit.title("The Deep", self.dir / "x.mp4", move="spin")
+        self.assertIn("move is one of", str(cm.exception))
+        with self.assertRaises(ValueError) as cm:
+            edit.title("The Deep", self.dir / "x.mp4", ease_name="bounce")
+        self.assertIn("easing must be one of", str(cm.exception))
+        with self.assertRaises(ValueError):
+            edit.title("The Deep", self.dir / "x.mp4", dur=0)
+
+    def test_the_cli_surfaces_the_account_and_validates(self):
+        o, _ = cli("title", "The Deep", "--move", "tracking", "--tracking", "12",
+                   "--size", "320x180", "--fps", "12", "--dur", "1", "--hold", "0.5",
+                   "--out", str(self.dir / "cc.mp4"), "--json")
+        res = json.loads(o)
+        self.assertTrue(res["ok"])
+        self.assertEqual(res["move"], "tracking")
+        self.assertEqual(res["tracking_px"], 12)
+        self.assertEqual(res["result"]["w"], 320)
+        cli("title", "The Deep", "--bg", "banana", "--out", str(self.dir / "cb.mp4"), expect=2)
+        cwd = os.getcwd()
+        os.chdir(self.dir)
+        try:
+            cli("title", "The Deep", "--size", "320x180", "--fps", "12", "--dur", "0.4", "--hold", "0.2")
+            self.assertTrue((self.dir / "dd-clip-out" / "the-deep-title.mp4").is_file())
+        finally:
+            os.chdir(cwd)
+
+
 def loudness_of(path):
     """A file's (integrated LUFS, true peak dBTP) read off the file itself with the house
     measure — the delivered file's own numbers, never a tool's account of them."""
