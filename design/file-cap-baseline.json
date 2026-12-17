@@ -1937,35 +1937,41 @@
   ]
  },
  {
-  "path": "tools/pre_pr_gate.py",
-  "bytes": 17236,
-  "raises": [
-   {
-    "from": 14734,
-    "to": 14907,
-    "reason": "the gate collects the declared code-map check's verdict with the other declared checks, and its header names the #2055 reconciliation",
-    "issue": "#2055"
-   },
-   {
-    "from": 14907,
-    "to": 15021,
-    "reason": "tools/coupling.py is the coupling pattern's one tool: a single stdlib file carried identically by every coupled repo",
-    "issue": "#2112"
-   },
-   {
-    "from": 15021,
-    "to": 16673,
-    "reason": "tools/pre_pr_gate.py",
-    "issue": "#2162"
-   },
-   {
-    "from": 16673,
-    "to": 17236,
-    "reason": "the gate's docstring records its residual nature (the #2233 shrink): the local runner for the declaration's direct steps, with the incapacity judgment retired from the step runner to the one landing-check consumption",
-    "issue": "#2233"
-   }
-  ]
- },
+    "path": "tools/pre_pr_gate.py",
+    "bytes": 22265,
+    "raises": [
+      {
+        "from": 14734,
+        "to": 14907,
+        "reason": "the gate collects the declared code-map check's verdict with the other declared checks, and its header names the #2055 reconciliation",
+        "issue": "#2055"
+      },
+      {
+        "from": 14907,
+        "to": 15021,
+        "reason": "tools/coupling.py is the coupling pattern's one tool: a single stdlib file carried identically by every coupled repo",
+        "issue": "#2112"
+      },
+      {
+        "from": 15021,
+        "to": 16673,
+        "reason": "tools/pre_pr_gate.py",
+        "issue": "#2162"
+      },
+      {
+        "from": 16673,
+        "to": 17236,
+        "reason": "the gate's docstring records its residual nature (the #2233 shrink): the local runner for the declaration's direct steps, with the incapacity judgment retired from the step runner to the one landing-check consumption",
+        "issue": "#2233"
+      },
+      {
+        "from": 17236,
+        "to": 22265,
+        "reason": "the gate gains the host gate-slot semaphore (issue #2349): at most two gates run their checks on this host at once, held as an flock slot for the whole run, with printed waiting lines \u2014 the cap as mechanism, not convention",
+        "issue": "#2349"
+      }
+    ]
+  },
  {
   "path": "tools/release_check.py",
   "bytes": 23516
