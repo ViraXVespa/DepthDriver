@@ -1,8 +1,10 @@
 """Unit tests for tools/pre_pr_gate.py — the runner's own logic:
-branch/claim reading, verdict tallying, the GameRight incapacity
-conversion, and the report shape. The checks the gate runs are the
-repo's own tools, tested in their own modules; what is tested here
-is only what the gate itself decides."""
+branch/claim reading, verdict tallying, the landing-check
+consumption (including the GameRight incapacity conversion, which
+lives there and nowhere else — issue #2233), and the report shape.
+The checks the gate runs are the repo's own tools, tested in their
+own modules; what is tested here is only what the gate itself
+decides."""
 import contextlib
 import importlib.util
 import io
@@ -88,18 +90,19 @@ class Timed(unittest.TestCase):
         self.assertEqual(r.verdict, pg.MISS)
         self.assertIn("the remediation words", r.detail)
 
-    def test_a_tooling_incapacity_is_not_run_not_a_miss(self):
-        r = pg.timed("changelog",
+    def test_a_direct_step_never_converts_an_incapacity_to_not_run(self):
+        """Issue #2233: the step runner carries no incapacity
+        conversion — a direct step's nonzero exit is a MISS even
+        when its output names a tooling incapacity, because no
+        direct step runs a GameRight command. The conversion lives
+        once, in check_declared (see LandingConsumption's incapable
+        install test). Before the #2013 swap this runner judged
+        incapacity itself; that second judgment is retired."""
+        r = pg.timed("demo freshness",
                      py("import sys; print('error: invalid choice: prove', file=sys.stderr); "
-                        "raise SystemExit(2)"),
-                     gr_version="0.1.6")
-        self.assertEqual(r.verdict, pg.NOT_RUN)
-        self.assertIn("0.1.6", r.detail[0])
-
-    def test_a_real_failure_with_tooling_present_stays_a_miss(self):
-        r = pg.timed("changelog", py("print('no entry in the change set'); raise SystemExit(1)"),
-                     gr_version="0.2.4")
+                        "raise SystemExit(2)"))
         self.assertEqual(r.verdict, pg.MISS)
+        self.assertIn("invalid choice", r.detail[-1])
 
 
 LANDING_SAMPLE = """\

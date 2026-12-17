@@ -74,6 +74,66 @@ def t_census(a):
     return census.census(im, stations, bright=a.bright, differ_tol=a.differ_tol)
 
 
+def _patch_parts(a, size):
+    if not a.parts:
+        return None
+    try:
+        raw = json.loads(Path(a.parts).read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as e:
+        raise ValueError(f"the parts file does not read: {e}") from None
+    if not isinstance(raw, dict):
+        raise ValueError("the parts file is a JSON object naming each part's box as x,y,w,h")
+    parts = {}
+    for name, spec in raw.items():
+        vals = [int(v) for v in str(spec).replace(" ", "").split(",")] if isinstance(spec, str) else [int(v) for v in spec]
+        parse_box(",".join(str(v) for v in vals), size)  # judged against the canvas here, in plain words
+        parts[name] = vals
+    return parts
+
+
+def _line_region_arg(text, size, parts):
+    from . import regionpatch
+    kind, sep, spec = text.partition("=")
+    if not sep or kind not in ("box", "cell", "part"):
+        raise ValueError(f"a region is written box=.., cell=.. or part=.. — got {text!r}")
+    if kind == "part":
+        parsed = {"part": spec}
+    else:
+        try:
+            parsed = {kind: [int(v) for v in spec.replace("x", ",").split(",")]}
+        except ValueError:
+            raise ValueError(f"a {kind} is four whole numbers — got {spec!r}") from None
+    return regionpatch.region_box(parsed, size, parts), parsed
+
+
+def t_patch(a):
+    import sys
+
+    from . import regionpatch
+    im = imgio.load(a.image)
+    parts = _patch_parts(a, im.size)
+    if a.verify:
+        if not a.region:
+            raise ValueError("verify names its declared region: --region box=.., cell=.. or part=..")
+        box, spec = _line_region_arg(a.region, im.size, parts)
+        counts = regionpatch.verify_pair(imgio.load(a.verify), im, box)
+        return {"region": spec, **counts, "fail": counts["changed_outside"] > 0}
+    if a.region and not (a.patch or a.patch_file or a.patch_stdin):
+        box, spec = _line_region_arg(a.region, im.size, parts)
+        return {"region": spec, "box": list(box), "expect": regionpatch.region_hash(im, box)}
+    if a.patch:
+        patch = regionpatch.parse_line(a.patch)
+    elif a.patch_file:
+        patch = regionpatch.parse_record(Path(a.patch_file).read_text(encoding="utf-8"))
+    elif a.patch_stdin:
+        patch = regionpatch.parse_record(sys.stdin.read())
+    else:
+        raise ValueError("name what to do: --patch LINE, --patch-file FILE, --patch-stdin, "
+                         "--region REGION (read a region's hash), or --verify BEFORE with --region")
+    out, record = regionpatch.apply_patch(im, patch, parts)
+    return {**record, "outputs": [_save(out, _out(a, a.image, "patch"))]}
+
+
 def t_spans(a):
     from . import look
     im = imgio.load(a.image)
@@ -1452,6 +1512,17 @@ def _setup_classes(p):
     _a(p, "--box", metavar="X,Y,W,H", help="only look inside this box (read from the first frame)")
 
 
+def _setup_patch(p):
+    _image(p)
+    _a(p, "--patch", metavar="LINE", help="the patch in the line form: region:box=1x2x30x40;fill:color=ff2040 (quote-free by design; see design/region-patches.md)")
+    _a(p, "--patch-file", metavar="FILE", help="the patch in the structured (JSON) form, read from a file")
+    _a(p, "--patch-stdin", action="store_true", help="the patch in the structured (JSON) form, read from stdin — the route for content a shell would mangle")
+    _a(p, "--parts", metavar="FILE", help="a JSON object naming each part's box as x,y,w,h, for part= addressing")
+    _a(p, "--region", metavar="REGION", help="a region (box=.., cell=.., part=..): with no patch, print its hash for an expect: precondition; with --verify, the declared region judged")
+    _a(p, "--verify", metavar="BEFORE", help="judge this picture (after) against BEFORE under --region: the changed-inside / changed-outside counts; fails when a pixel outside changed")
+    _out_flag(p)
+
+
 def _setup_census(p):
     _image(p)
     _a(p, "--station", action="append", required=True, metavar="NAME=X,Y,W,H",
@@ -1952,6 +2023,7 @@ tool("Compare", "montage", "pictures side by side with captions. Not for fitting
 tool("Compare", "motion", "how much changes from frame to frame", t_motion, _setup_motion)
 tool("Compare", "classes", "material-class fractions of a frame sequence, frame by frame: how much of the object is gold, steel, plum or other under the colour rules, so a morph's state is measured across its timeline. Not for counting pixels near one colour in one picture, use count", t_classes, _setup_classes)
 tool("Compare", "census", "station census of a staged frame: the mean colour of the bright pixels in each named seat window, and whether the stations' colours differ (compared on chromaticity, so a dimmer fill of the same colour is the same colour). Not for a picture's dominant colours, use palette", t_census, _setup_census)
+tool("Region patches", "patch", "apply a declared-region patch (fill, swap, copy, stamp inside one named region, atomically, with a counted audit), read a region's hash for a patch's expect precondition, or verify a before/after pair against a declared region. Not for an unscoped edit, use the op itself", t_patch, _setup_patch)
 tool("Stack and frames", "stack", "stack layers into one picture", t_stack, _setup_stack)
 tool("Stack and frames", "sheet", "pack frames into a sheet. Not for cutting a sheet into frames, use split", t_sheet, _setup_sheet)
 tool("Stack and frames", "split", "cut a sheet into frames. Not for packing frames into a sheet, use sheet", t_split, _setup_split)

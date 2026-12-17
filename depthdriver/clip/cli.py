@@ -73,6 +73,26 @@ def t_audiocheck(a):
     return res
 
 
+def t_mix(a):
+    hits = []
+    for x in a.hit or []:
+        try:
+            hits.append(float(x))
+        except ValueError:
+            raise ValueError(f"a hit is a time in seconds, not {x!r}") from None
+    out, facts = edit.mix(a.clip, a.bed, _out(a, "mix"), a.duck, a.attack, a.release,
+                          hits, a.hit_db, a.hit_dur)
+    res = _done(out)
+    def word(src, state):
+        return f"{state} ({edit.audio_info(src)['codec']})"
+    res["audio"] = {"voice": word(a.clip, facts["voice_state"]),
+                    "bed": word(a.bed, facts["bed_state"]),
+                    "output": edit.audio_report(a.clip, out)["output"]}
+    res.update({k: facts[k] for k in ("duck_db", "hits", "bed_gain_min_db", "bed_gain_max_db",
+                                      "bed_how", "voice_how", "scaled_db", "peak_db", "rms_db")})
+    return res
+
+
 def t_continuity(a):
     res = edit.continuity(a.clip)
     if not res["ok"]:
@@ -208,6 +228,18 @@ def _s_audiocheck(p):
     p.add_argument("--fade", type=float, default=0.0, help="seconds of closing fade the clip is claimed to have (default 0: no fade claimed)")
 
 
+def _s_mix(p):
+    _clip(p, help_="the voice clip: its picture and its voice carry into the mix")
+    p.add_argument("bed", help="the music bed: a clip or an audio file; only its soundtrack is used, looped or trimmed to the voice clip's length")
+    p.add_argument("--duck", type=float, default=12.0, help="dB the bed drops by while the voice speaks (default 12)")
+    p.add_argument("--attack", type=float, default=0.05, help="seconds the duck takes to engage (default 0.05)")
+    p.add_argument("--release", type=float, default=0.4, help="seconds the duck takes to let go after the voice stops (default 0.4)")
+    p.add_argument("--hit", action="append", metavar="SECONDS", help="a cut point: the bed takes a hit here (repeatable)")
+    p.add_argument("--hit-db", type=float, default=6.0, help="dB a hit lifts the bed by (default 6)")
+    p.add_argument("--hit-dur", type=float, default=0.4, help="seconds a hit lasts (default 0.4)")
+    _out_flag(p)
+
+
 def _s_continuity(p):
     _clip(p)
 
@@ -312,6 +344,7 @@ TOOLS = [
     ("join", "join clips in order, with a plain cut or a crossfade, soundtracks joined too; writes the join's interval manifest (with each part's audio disposition) beside the output", t_join, _s_join),
     ("verify", "check a joined clip against the interval manifest its join published", t_verify, _s_verify),
     ("audiocheck", "prove a clip's soundtrack sits where its picture says: a source template's offset in the delivered audio, the attack peak against a claimed frame, RMS continuity and the closing fade", t_audiocheck, _s_audiocheck),
+    ("mix", "lay a music bed under a clip's voice: the bed ducks by --duck dB where the voice speaks (its attack and release timed), takes a hit at each --hit cut point, and loops or trims to the clip's length; the picture is carried untouched and the result carries the mix's measured account", t_mix, _s_mix),
     ("continuity", "read a clip's internal continuity: the scene cuts, blends and palette shifts inside it, each with its time, and the palette of each scene", t_continuity, _s_continuity),
     ("sigscan", "count a colour signature in every frame of a clip: the per-frame counts, the frames it is present in, the highest count in any frame, and whether the clip is clean of it", t_sigscan, _s_sigscan),
     ("caption", "write a caption, or timed captions, over a clip", t_caption, _s_caption),

@@ -11,7 +11,9 @@ tests plant the PR shapes in those terms: a move covered by a
 denomination the change adds, the ledger standing untouched
 as it stood at the base, and any change to the ledger — a
 hand-carried record or the branch's own render — refused
-(issue #2211).
+(issue #2211). The one ledger a pull request may carry is
+the landing render itself (issue #2256): judged on the
+ledger texts, byte for byte — TheRender below.
 
 Since #2187 the pawl also reads a tree as it stands, no base
 (the landed read): the ledger against the render of its own
@@ -207,6 +209,124 @@ class TheLedger(unittest.TestCase):
                         base_ledger=[record()], ledger=[])
         self.assertEqual(len(found), 1)
         self.assertIn("differs from the ledger at the base", found[0])
+
+
+class TheRender(unittest.TestCase):
+    """The landing render (issue #2256): with the ledger texts
+    read, a change whose baselines and denominations stand as
+    they stood at the base and whose ledger is the byte-exact
+    render of the base's denominations passes — the one ledger
+    a pull request may carry. Every deviation falls back to a
+    refusal."""
+
+    def judge(self, *, base_denoms=(), head_denoms=None, base_ledger,
+              ledger, base_text, head_text, moved=False):
+        base, head = maps(fc_base={"tools/x.py": 100},
+                          fc_head={"tools/x.py": 200 if moved else 100})
+        head_groups = ([list(g) for g in head_denoms]
+                       if head_denoms is not None
+                       else [list(g) for g in base_denoms])
+        return bp.check(base, head, [list(g) for g in base_denoms],
+                        head_groups, base_ledger, ledger,
+                        base_ledger_text=base_text,
+                        head_ledger_text=head_text)
+
+    def test_the_exact_render_passes(self):
+        # The backlog's shape: the base ledger stands behind its
+        # denominations (the records landed; the render did
+        # not), and the change carries the render, nothing else
+        # in the surface.
+        stood = record()
+        self.assertEqual(self.judge(
+            base_denoms=[[stood]], base_ledger=[], ledger=[stood],
+            base_text=bp._render_text([]),
+            head_text=bp._render_text([stood])), [])
+
+    def test_a_hand_altered_byte_refuses(self):
+        # One byte differs from the render — a space the JSON
+        # reads straight past, so the records agree and only
+        # the bytes convict it.
+        stood = record()
+        extra = record(path="tools/y.py", frm=10, to=90)
+        exact = bp._render_text([stood, extra])
+        altered = exact.replace(",\n", ",\n ", 1)
+        self.assertNotEqual(altered, exact)
+        found = self.judge(
+            base_denoms=[[stood, extra]], base_ledger=[],
+            ledger=[stood, extra], base_text=bp._render_text([]),
+            head_text=altered)
+        self.assertEqual(len(found), 1)
+        self.assertIn("not the exact render", found[0])
+
+    def test_a_render_bundled_with_a_baseline_move_refuses(self):
+        # The render plus another move in the pawl's surface: a
+        # baseline re-save, denominated, in the same change.
+        # The ledger carried is a true render — of the head's
+        # denominations — and the change still refuses: an
+        # ordinary change does not carry the ledger (#2211).
+        old = record(path="tools/z.py", frm=5, to=9)
+        found = self.judge(
+            base_denoms=[[old]], head_denoms=[[old, record()]],
+            base_ledger=[old], ledger=[old, record()], moved=True,
+            base_text=bp._render_text([old]),
+            head_text=bp._render_text([old, record()]))
+        self.assertEqual(len(found), 1)
+        self.assertIn("differs from the ledger at the base", found[0])
+        self.assertIn("does not carry the ledger", found[0])
+
+    def test_a_branch_render_over_its_own_denominations_refuses(self):
+        # The #2211 shape with the texts read: the change adds
+        # the denomination for its move and renders over its
+        # own denominations. The render is exact over the
+        # head's set — and refuses, because the render a pull
+        # request may carry is the base's.
+        found = self.judge(
+            base_denoms=[], head_denoms=[[record()]], base_ledger=[],
+            ledger=[record()], moved=True,
+            base_text=bp._render_text([]),
+            head_text=bp._render_text([record()]))
+        self.assertEqual(len(found), 1)
+        self.assertIn("differs from the ledger at the base", found[0])
+
+    def test_a_render_from_stale_denominations_refuses(self):
+        # The ledger was rendered from denominations that are
+        # not the base's — a superset, as when the renderer's
+        # tree stood on a moved main the change is not judged
+        # against. The surface stands still and the bytes are a
+        # true render of the wrong set.
+        stood = record()
+        extra = record(path="tools/y.py", frm=10, to=90)
+        found = self.judge(
+            base_denoms=[[stood]], base_ledger=[stood],
+            ledger=[stood, extra],
+            base_text=bp._render_text([stood]),
+            head_text=bp._render_text([stood, extra]))
+        self.assertEqual(len(found), 1)
+        self.assertIn("not the exact render", found[0])
+
+    def test_a_render_over_a_hand_carried_base_refuses_and_names_it(self):
+        # The base ledger carries a record no denomination
+        # carries (#2187's shape). The render of the base's
+        # denominations would drop it silently; the pawl
+        # refuses with the record named instead.
+        stood = record()
+        stray = record(path="tools/y.py", frm=10, to=90)
+        found = self.judge(
+            base_denoms=[[stood]], base_ledger=[stood, stray],
+            ledger=[stood],
+            base_text=bp._render_text([stood, stray]),
+            head_text=bp._render_text([stood]))
+        self.assertTrue(any("at the base:" in p
+                            and "tools/y.py 10 -> 90" in p
+                            and "hand-carried" in p for p in found),
+                        found)
+
+    def test_a_ledger_standing_as_at_the_base_passes_with_texts_read(self):
+        stood = record()
+        self.assertEqual(self.judge(
+            base_denoms=[[stood]], base_ledger=[stood], ledger=[stood],
+            base_text=bp._render_text([stood]),
+            head_text=bp._render_text([stood])), [])
 
 
 class TheMigration(unittest.TestCase):
