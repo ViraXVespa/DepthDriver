@@ -1286,7 +1286,7 @@
  },
  {
   "path": "depthdriver/smoke/watch.py",
-  "bytes": 127101,
+  "bytes": 128805,
   "raises": [
    {
     "from": 93191,
@@ -1317,6 +1317,12 @@
     "to": 127101,
     "reason": "the review phase gains its bound (issue #2018): watch.py carries the review deadline, its set-aside record and the phase doc; cli.py carries the --review-timeout-seconds flag; SMOKE.md names the bound in the watch section",
     "issue": "#2018"
+   },
+   {
+    "from": 127101,
+    "to": 128805,
+    "reason": "issue #2322: the smoke payload's staleness is judged by the watch's code — watch.py's lock records the checkout beside the code stamp; studio/smoke.py carries the clock's second hand (the watch-code derivation routes, the behind-the-watch naming) with its docstrings",
+    "issue": "#2322"
    }
   ]
  },
@@ -1444,7 +1450,7 @@
  },
  {
   "path": "depthdriver/studio/smoke.py",
-  "bytes": 47699,
+  "bytes": 55974,
   "raises": [
    {
     "from": 42632,
@@ -1463,6 +1469,12 @@
     "to": 47699,
     "reason": "the note-write accounting: _smoke_note_accounting computes the coverage layer's person verdict and flag for one case from the store a note write landed in, and the four note endpoints carry it in their answers",
     "issue": "#2005"
+   },
+   {
+    "from": 47699,
+    "to": 55974,
+    "reason": "issue #2322: the smoke payload's staleness is judged by the watch's code — watch.py's lock records the checkout beside the code stamp; studio/smoke.py carries the clock's second hand (the watch-code derivation routes, the behind-the-watch naming) with its docstrings",
+    "issue": "#2322"
    }
   ]
  },
