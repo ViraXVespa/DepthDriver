@@ -12008,6 +12008,7 @@ class WatchTests(TempDirCase):
             review_ask=lambda p, t: (_ for _ in ()).throw(RuntimeError("no review workflow")))
         case = next(c for c in cases_mod.derive_cases() if c.id == "workflow:qwen-int8")
         self._record_reviewable(case)
+        self._name_specimen(case)
         watcher.owed_cases = lambda: []  # generation is caught up; the review is the work
 
         def progress(line):
@@ -12041,6 +12042,15 @@ class WatchTests(TempDirCase):
                            "path": f"smoke-artifacts/{artifacts_mod.case_key(case.id)}/latest/out.png"}],
             "fail_artifacts": [], "fail_at": None, "fail_request": None,
         }, self.ledger_file)
+
+    def _name_specimen(self, case) -> None:
+        """Name a case's standing entry on DD #2340's specimen list
+        (issue #2348): the review phase runs only for specimens, so a
+        test exercising it denominates its case the way the tuning
+        programme denominates the real ones."""
+        specimens_mod.add_specimen(case.id, case.fingerprint, "fail",
+                                   by="test",
+                                   path=specimens_mod.list_path(self.ledger_file))
 
     def test_the_watch_notes_its_set_asides_through_the_seam(self):
         """Issue #1727: the watch tells its set-aside record (the lock,
@@ -12573,6 +12583,7 @@ class WatchTests(TempDirCase):
             review_ask=lambda p, t: (_ for _ in ()).throw(RuntimeError("no review workflow")))
         case = next(c for c in cases_mod.derive_cases() if c.id == "workflow:qwen-int8")
         self._record_reviewable(case)
+        self._name_specimen(case)
         # the review cannot run: set aside, and out of the review queue
         self.assertFalse(watcher._run_one_review(case))
         self.assertIn(case.id, watcher.session_review_failed)
@@ -12626,6 +12637,7 @@ class WatchTests(TempDirCase):
         watcher = self._make_watcher(review_timeout_seconds=60)
         case = next(c for c in cases_mod.derive_cases() if c.id == "workflow:qwen-int8")
         self._record_reviewable(case)
+        self._name_specimen(case)
 
         def hung(_picture, _text):
             self.clock.sleep(3600)  # the wait consumed far past the bound
@@ -12688,6 +12700,7 @@ class WatchTests(TempDirCase):
         watcher = self._make_watcher(review_timeout_seconds=60)
         case = next(c for c in cases_mod.derive_cases() if c.id == "workflow:qwen-int8")
         self._record_reviewable(case)
+        self._name_specimen(case)
 
         def yielded(_picture, _text):
             self.clock.sleep(3600)  # past the bound, and past the guard's history throttle
@@ -12715,6 +12728,7 @@ class WatchTests(TempDirCase):
         for case_id in ("workflow:qwen-int8", "workflow:klein-base-4b"):
             case = next(c for c in cases_mod.derive_cases() if c.id == case_id)
             self._record_reviewable(case)
+            self._name_specimen(case)
         owed = watcher.review_owed_cases()
         self.assertEqual(len(owed), 2, [c.id for c in owed])
         hung_case, next_case = owed
@@ -12756,6 +12770,7 @@ class WatchTests(TempDirCase):
         carries the current contract."""
         case = next(c for c in cases_mod.derive_cases() if c.id == "workflow:qwen-int8")
         self._record_reviewable(case)
+        self._name_specimen(case)
         doc = ledger_mod.load(self.ledger_file)
         entry = doc["cases"][case.id]
         entry["review"] = {"at": "2026-12-07T10:05:00+00:00",
@@ -16208,6 +16223,9 @@ Explanation:
     def test_watch_reviews_and_sets_aside_a_broken_review(self):
         case = self.cases["workflow:qwen-int8"]
         self._record(case.id)
+        specimens_mod.add_specimen(case.id, case.fingerprint, "fail",
+                                   by="test",
+                                   path=specimens_mod.list_path(self.ledger_file))
         watcher = watch_mod.Watcher(self.fake, ledger_file=self.ledger_file,
                                     scratch_base=self.base / "watchrun",
                                     progress=lambda s: None,
