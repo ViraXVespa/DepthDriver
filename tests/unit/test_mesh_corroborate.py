@@ -13,6 +13,7 @@ corroborate.
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import numpy as np
 from PIL import Image
@@ -297,6 +298,60 @@ class Corroborate(unittest.TestCase):
         held = self.settle("A flat panel is attached behind the figure.", self.ctx)
         mine = [r for r in held if r["class"] == "panel"]
         self.assertEqual(mine[0]["outcome"], cor.REFUTED, mine[0])
+
+    # -- the panel verdict rides the context (#2321) -------------------
+
+    _PANEL_CLAIM = {"class": "panel", "part": None, "side": None,
+                    "direction": None, "view": None, "text": ""}
+
+    def test_the_panel_verdict_is_the_path_verdict(self):
+        # Outcome-identity: the verdict read off the context's own
+        # front raster is the verdict the pre-fix code returns on the
+        # same mesh — a context carrying nothing but the path settles
+        # through proportion.panel_verdict itself. Both a panel mesh
+        # (verdict stands) and a figure mesh (verdict None) are read.
+        for ctx in (self.ctx_panel, self.ctx):
+            with self.subTest(path=ctx["path"]):
+                via_context = cor.check_panel(self._PANEL_CLAIM,
+                                              cor.load_context(ctx["path"]))
+                via_path = cor.check_panel(self._PANEL_CLAIM, {"path": ctx["path"]})
+                self.assertEqual(via_context, via_path)
+
+    def test_the_panel_verdict_is_computed_once_per_context(self):
+        ctx = cor.load_context(self.ctx_panel["path"])
+        with mock.patch.object(proportion, "panel_verdict_from_raster",
+                               wraps=proportion.panel_verdict_from_raster) as from_raster, \
+             mock.patch.object(proportion, "panel_verdict",
+                               wraps=proportion.panel_verdict) as by_path:
+            first = cor.check_panel(self._PANEL_CLAIM, ctx)
+            for _ in range(10):
+                self.assertEqual(cor.check_panel(self._PANEL_CLAIM, ctx), first)
+        self.assertEqual(from_raster.call_count, 1)
+        self.assertEqual(by_path.call_count, 0)
+        # A context without the raster falls back to the path verdict,
+        # memoised the same way: one computation, however many claims.
+        bare = {"path": self.ctx_panel["path"]}
+        with mock.patch.object(proportion, "panel_verdict",
+                               wraps=proportion.panel_verdict) as by_path:
+            first = cor.check_panel(self._PANEL_CLAIM, bare)
+            for _ in range(10):
+                self.assertEqual(cor.check_panel(self._PANEL_CLAIM, bare), first)
+        self.assertEqual(by_path.call_count, 1)
+        self.assertIn("_panel_verdict", bare)
+
+    def test_a_long_judging_reports_its_progress(self):
+        seen = []
+        text = " ".join(["A flat panel is attached behind the figure."] * 60)
+        settled = cor.corroborate(text, self.ctx_panel,
+                                  progress=lambda done, total: seen.append((done, total)))
+        self.assertEqual(len(settled), 60)
+        self.assertEqual(seen, [(25, 60), (50, 60), (60, 60)])
+
+    def test_a_short_judging_stays_silent(self):
+        seen = []
+        cor.corroborate("A flat panel is attached behind the figure.", self.ctx_panel,
+                        progress=lambda done, total: seen.append((done, total)))
+        self.assertEqual(seen, [])
 
     # -- the opt-in rule -------------------------------------------------
 

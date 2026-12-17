@@ -135,6 +135,7 @@ def judge_reading(entry: dict, review: dict, home: Path, ctx=None) -> dict:
     raised, so a broken entry still reports not_run per row in the
     same words a fresh build would have produced."""
     declared = entry.get("declared_parts")
+    claim_count = 0
     try:
         if ctx is None:
             ctx = _entry_context(entry, home)
@@ -144,7 +145,10 @@ def judge_reading(entry: dict, review: dict, home: Path, ctx=None) -> dict:
         if review.get("outcome") == "fail":
             settled = cor.corroborate(
                 review.get("explanation") or "", ctx, declared_parts=declared,
-                gates=entry.get("gates"))
+                gates=entry.get("gates"),
+                progress=lambda done, total: print(
+                    f"judging: {entry['id']}: {done}/{total} claims settled"))
+            claim_count = len(settled)
             suspicions.extend({**claim, "source": "vl"} for claim in settled)
             if not settled:
                 suspicions.append({
@@ -157,7 +161,7 @@ def judge_reading(entry: dict, review: dict, home: Path, ctx=None) -> dict:
             suspicions.append({"text": "", "side": None, "direction": None,
                                "view": None, **suspicion})
     except Exception as exc:  # a broken measurement must not sink the run
-        return {"state": "not_run", "suspicions": [],
+        return {"state": "not_run", "suspicions": [], "claim_count": claim_count,
                 "problems": [f"corroboration could not run ({type(exc).__name__}: {exc})"]}
     if any(s["outcome"] == cor.CORROBORATED for s in suspicions):
         state = "flagged"
@@ -167,7 +171,10 @@ def judge_reading(entry: dict, review: dict, home: Path, ctx=None) -> dict:
         state = "clean"
     else:
         state = "no_suspicions"
-    return {"state": state, "suspicions": suspicions,
+    # The judged record states how many claims the reading raised
+    # (issue #2321): a count in the hundreds is a signal about the
+    # explanation itself, and it was invisible in the record.
+    return {"state": state, "suspicions": suspicions, "claim_count": claim_count,
             "flag_written": state == "flagged" and entry.get("machine_verdict") != "fail"}
 
 
