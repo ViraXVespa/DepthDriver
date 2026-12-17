@@ -235,7 +235,7 @@ class McpCase(GameCase):
         tools = got[1]["result"]["tools"]
         names = [t["name"] for t in tools]
         self.assertEqual(names, ["subjects", "catalog", "build", "checks", "jobs",
-                                 "tune", "status", "feedback", "server", "img"])
+                                 "tune", "generate", "status", "feedback", "server", "img"])
         by_name = {t["name"]: t for t in tools}
         subjects_ops = by_name["subjects"]["inputSchema"]["properties"]["op"]["enum"]
         for want in ("get", "get_many", "find", "create", "set", "set_many", "link",
