@@ -118,7 +118,8 @@ def _cmd_watch(a) -> int:
                                 set_asides_note=lock.note_set_asides,
                                 blocked_set_asides_note=lock.note_blocked_set_asides,
                                 unrunnable_set_asides_note=lock.note_unrunnable_set_asides,
-                                timeout_set_asides_note=lock.note_timeout_set_asides)
+                                timeout_set_asides_note=lock.note_timeout_set_asides,
+                                metered_note=lock.note_metered)
     if client.queue_depth() is None:
         print("smoke watch: ComfyUI is not answering yet — the watch waits for it "
               "(the URL comes from the host file, or DD_COMFY_URL)")

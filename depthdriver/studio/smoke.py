@@ -822,6 +822,26 @@ class SmokeMixin:
             return []
         return [c for c in recorded if isinstance(c, str)]
 
+    def _metered_reviews(self) -> list:
+        """The live watch's VL-meter record (issue #2348): the
+        review-owed cases whose review phase the specimen list's
+        meter holds — [{"case": the id, "fingerprint": the standing
+        entry's fingerprint}, ...] — read from the same status()
+        record _blocked_set_asides reads. Empty when no watch is
+        running, in practice mode, or when the watch predates meter
+        recording, under the same rule as the set-aside records: an
+        old watch's meter stays invisible rather than guessed."""
+        if self.simulated:
+            return []
+        from depthdriver.smoke import watch as smoke_watch
+
+        live = smoke_watch.status()
+        recorded = live.get("metered") if live else None
+        if not isinstance(recorded, list):
+            return []
+        return [r for r in recorded
+                if isinstance(r, dict) and isinstance(r.get("case"), str)]
+
     def _documented_deferrals(self, doc: dict, cases: list) -> dict:
         """The documented-issue skip's standing (issue #2043):
         {case id: issue} for the cases the watch holds out of the
@@ -909,7 +929,19 @@ class SmokeMixin:
                   # count names the hold beside them, the way
                   # setup_blocked names its class beside the counts —
                   # never counted as earned, never silently dropped.
-                  "documented": len(self._documented_deferrals(doc, cases))}
+                  "documented": len(self._documented_deferrals(doc, cases)),
+                  # The VL meter's class (issue #2348): reviews the
+                  # live watch holds because their standing entries
+                  # are not on DD #2340's specimen list. A review
+                  # records nothing in the ledger while it is held,
+                  # so the count is read from the watch's own record
+                  # — the same status() the watcher line reads — and
+                  # names the hold beside the reviews counts, the way
+                  # documented names its class beside the headline
+                  # counts. No live watch (or one from before meter
+                  # recording) reads as zero: no session, no meter
+                  # in force.
+                  "metered": len(self._metered_reviews())}
         return {"simulated": self.simulated, "watcher": self._watcher_state(),
                 # Ledger sections this build's schema does not know —
                 # a newer build (the watcher) wrote them and this

@@ -142,6 +142,26 @@ The rules it lives by:
   form and lift, and the held cases are counted on the studio
   surface as their own class (`documented`) — never silently
   dropped, never counted as earned.
+- **The review phase is metered to the specimen list (issue #2348).**
+  The corpus-feed ruling (2026-12-17): the watch's VL reviews are
+  corpus specimens, not verdicts, and the tuning programme's need
+  for them is finite and denominated — so the review phase runs
+  only for the standing entries DD #2340's specimen list names
+  (smoke/specimens.py, a store beside the ledger), and every other
+  review-owed case's review phase does not run. The held cases are
+  the metered set: keyed to the fingerprint they were metered
+  under (a re-earned run is a different run, not the specimen),
+  named in the log as they are held and as they are released — a
+  case the list names later joins the review queue at the next
+  selection — and recorded in the lock so the studio counts them
+  as their own class (`metered`), never silently dropped, never
+  counted as awaiting judgement the watch intends to give. The
+  machine checks are not metered: generation drains over the whole
+  backlog exactly as before. A missing list is an empty list and
+  meters everything — the meter fails toward not reviewing, never
+  toward silently restoring the unmetered drain — and a damaged
+  list holds the standing meter until it reads again, the
+  documented-issue map's rule.
 - **Current code, or a loud restart.** A Python process cannot pick up
   changed code, so a long-lived watch is one checkout pull away from
   deriving its cases with yesterday's schemas and registries — and
@@ -209,6 +229,7 @@ from . import ledger as ledger_mod
 from . import review as review_mod
 from . import runner as runner_mod
 from . import schedule as schedule_mod
+from . import specimens as specimens_mod
 from .cli import _encode_safe_streams, select
 
 DEFAULT_IDLE_SECONDS = 150.0
@@ -833,13 +854,29 @@ class WatchLock:
                     "timeout_set_asides": sorted(case_ids)})
         self._store(doc)
 
+    def note_metered(self, records) -> None:
+        """Record the holder's VL-meter set — the review-owed cases
+        whose review phase the specimen list's meter holds (see
+        Watcher) — in the lock itself, under the same holder-only,
+        atomic-write rules as note_set_asides. Each record is
+        {"case": the id, "fingerprint": the standing entry's
+        fingerprint the case was metered under}: the studio's Smoke
+        page counts the held reviews as their own class (issue
+        #2348), so a backlog whose reviews are all metered reads as
+        metered, not as a watch that has stopped reviewing."""
+        if not self.acquired:
+            return
+        doc = self._holder()
+        doc.update({"pid": os.getpid(), "metered": list(records)})
+        self._store(doc)
+
 
 def status(ledger_file: Path | None = None) -> dict | None:
     """The live watch's own record, for surfaces that report on it (the
     studio's Smoke page): the lock document of a watch that is still
     running — {pid, proc_start?, started, activity?, code?,
     set_asides?, blocked_set_asides?, unrunnable_set_asides?,
-    timeout_set_asides?} — or None when no watch is
+    timeout_set_asides?, metered?} — or None when no watch is
     running: no lock, an unreadable lock, or a stale lock whose holder
     is gone — including a lock whose pid an unrelated process has
     recycled, which the recorded process start token exposes (issue
@@ -863,7 +900,10 @@ def status(ledger_file: Path | None = None) -> dict | None:
     for cases the runner itself raised on (see
     WatchLock.note_unrunnable_set_asides), and "timeout_set_asides"
     its set-asides for consecutively timing-out cases (see
-    WatchLock.note_timeout_set_asides), under the same rule."""
+    WatchLock.note_timeout_set_asides), under the same rule.
+    "metered" is the holder's VL-meter set — the review-owed cases
+    whose review phase the specimen list's meter holds (see
+    WatchLock.note_metered) — under the same rule again."""
     path = lock_path(ledger_file)
     try:
         doc = json.loads(path.read_text(encoding="utf-8"))
@@ -1175,6 +1215,7 @@ class Watcher:
                  blocked_set_asides_note=None,
                  unrunnable_set_asides_note=None,
                  timeout_set_asides_note=None,
+                 metered_note=None,
                  issue_state=None) -> None:
         self.tracked = TrackedClient(client)
         self.idle_seconds = float(idle_seconds)
@@ -1358,6 +1399,25 @@ class Watcher:
         # (the lock's note_timeout_set_asides in production); None
         # silences it.
         self._timeout_set_asides_note = timeout_set_asides_note
+        # The VL meter's standing set (issue #2348): case id -> the
+        # fingerprint the case was metered under, for the review-owed
+        # cases DD #2340's specimen list does not name. Unlike the
+        # session set-asides above this is not a session judgement —
+        # it is recomputed from the list at every review selection,
+        # and the map is kept only so transitions can be named in
+        # the log as they form and lift, and so a damaged list
+        # releases nothing: a case is held while the list does not
+        # name its standing entry, and joins the review queue at the
+        # selection where the list names it. _specimen_list_damage
+        # holds the standing damage line, so a broken list is named
+        # once, not once per selection.
+        self._metered: dict[str, str] = {}
+        self._specimen_list_damage: str | None = None
+        # The metered record seam: a callable told the metered set
+        # once at startup and whenever it changes (the lock's
+        # note_metered in production, so the studio can count the
+        # held reviews as their own class); None silences it.
+        self._metered_note = metered_note
 
     def stop(self) -> None:
         self.stop_event.set()
@@ -1527,6 +1587,25 @@ class Watcher:
         except Exception as exc:
             self.progress(f"smoke watch: I could not record my timeout "
                           f"set-asides ({type(exc).__name__}: {exc}); the "
+                          "studio cannot see them until the record writes "
+                          "again")
+
+    def _note_metered(self) -> None:
+        """Tell the metered record (the lock, in production) the VL
+        meter's held set as it now stands, through the seam: one
+        {"case", "fingerprint"} record per held case, sorted by
+        case, so the studio can count the held reviews as their own
+        class. A failed write is said in the log and never stops the
+        watch, as with _note_set_asides."""
+        if self._metered_note is None:
+            return
+        records = [{"case": case_id, "fingerprint": self._metered[case_id]}
+                   for case_id in sorted(self._metered)]
+        try:
+            self._metered_note(records)
+        except Exception as exc:
+            self.progress(f"smoke watch: I could not record my metered "
+                          f"reviews ({type(exc).__name__}: {exc}); the "
                           "studio cannot see them until the record writes "
                           "again")
 
@@ -1877,15 +1956,66 @@ class Watcher:
         states = {c.id: coverage_mod.case_state(c, doc) for c in runnable}
         return schedule_mod.schedule(runnable, states=states)
 
+    def _review_meter(self, owed: list) -> list:
+        """The VL meter (issue #2348), consulted at review selection:
+        the review-owed cases the specimen list names, with the rest
+        held into the metered set. The list (smoke/specimens.py,
+        beside the ledger) is DD #2340's denominated specimen list:
+        a case is a specimen exactly when the list names its (id,
+        fingerprint) pair — the standing entry the review would
+        judge. Held cases are named in the log as they are held, and
+        released as they lift: a case the list names later joins the
+        queue at this selection, and a case whose fingerprint moved
+        is a different run, not the specimen, and stays held. A case
+        that stops being review-owed at all leaves the metered set
+        silently — it is no longer the review phase's business. A
+        damaged list holds the standing meter — the cases already
+        held stay held, nothing is held or released on a guess —
+        and names its damage once, the documented-issue map's rule.
+        A missing list is an empty list: every review-owed case is
+        held, each named as it is held, because the meter fails
+        toward not reviewing, never toward the unmetered drain."""
+        try:
+            list_doc = specimens_mod.load(
+                specimens_mod.list_path(self.ledger_file))
+        except ValueError as exc:
+            if self._specimen_list_damage != str(exc):
+                self._specimen_list_damage = str(exc)
+                self.progress(f"smoke watch: the specimen list is damaged "
+                              f"({exc}); the standing meter holds until "
+                              "it reads again")
+            return [c for c in owed
+                    if self._metered.get(c.id) != c.fingerprint]
+        self._specimen_list_damage = None
+        held = specimens_mod.metered(owed, list_doc)
+        for case_id, fingerprint in held.items():
+            if self._metered.get(case_id) != fingerprint:
+                self.progress(f"smoke watch: {case_id}'s review is metered — "
+                              "its standing entry is not on DD #2340's "
+                              "specimen list, so its review phase does not "
+                              "run; it reviews when the list names it")
+        owed_ids = {c.id for c in owed}
+        for case_id in self._metered:
+            if case_id in owed_ids and case_id not in held:
+                self.progress(f"smoke watch: {case_id} is released from the "
+                              "VL meter — the specimen list names its "
+                              "standing entry, and its review is owed again")
+        if held != self._metered:
+            self._metered = held
+            self._note_metered()
+        return [c for c in owed if c.id not in held]
+
     def review_owed_cases(self) -> list:
-        """Cases owed a VL review, minus this session's set-asides. The
-        review step is the watch's lowest-priority work — it spends the
-        card judging results generation may still replace — so the loop
-        only consults this when no generation is owed at all."""
+        """Cases owed a VL review, minus this session's set-asides and
+        minus the VL meter's held set (issue #2348): the review phase
+        runs only for the standing entries the specimen list names.
+        The review step is the watch's lowest-priority work — it spends
+        the card judging results generation may still replace — so the
+        loop only consults this when no generation is owed at all."""
         all_cases = cases_mod.derive_cases()
         doc = ledger_mod.load(self.ledger_file)
-        return [c for c in review_mod.owed_cases(doc, all_cases)
-                if c.id not in self.session_review_failed]
+        named = self._review_meter(review_mod.owed_cases(doc, all_cases))
+        return [c for c in named if c.id not in self.session_review_failed]
 
     # -- one VL review, under the same yield discipline as a case
     def _review_cancelled(self, started: float):
@@ -2148,6 +2278,7 @@ class Watcher:
         self._note_blocked_set_asides()
         self._note_unrunnable_set_asides()
         self._note_timeout_set_asides()
+        self._note_metered()
         stale = self._stale_start()
         if stale is not None:
             return stale
@@ -2195,7 +2326,8 @@ class Watcher:
                 self._set_activity("waiting")
                 if self.session_failed or self.session_review_failed \
                         or self.session_blocked or self.session_unrunnable \
-                        or self.session_timed_out or self._documented:
+                        or self.session_timed_out or self._documented \
+                        or self._metered:
                     # Nothing is awaiting a run or a review — but the
                     # set-asides are named for what they are (issue
                     # #811): a failed verdict is not "still owed", and
@@ -2225,6 +2357,11 @@ class Watcher:
                         slow = len(self.session_timed_out)
                         parts.append(f"{slow} timed-out case{'s' if slow != 1 else ''} "
                                      "set aside this session")
+                    if self._metered:
+                        held = len(self._metered)
+                        parts.append(f"{held} review{'s' if held != 1 else ''} "
+                                     "held by the VL meter — not on the "
+                                     "specimen list")
                     if self.session_review_failed:
                         blocked = len(self.session_review_failed)
                         parts.append(f"{blocked} review{'s' if blocked != 1 else ''} "
