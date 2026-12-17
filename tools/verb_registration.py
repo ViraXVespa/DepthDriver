@@ -75,6 +75,7 @@ FUNCTION_VERBS = {
     "tag_pool": "tag_pool",
     "set_field": "set",
     "add_link": "link",
+    "remove_subject": "remove_subject",
     "upload_lore": "upload_lore",
     "suggest_tags": "suggest_tags",
 }

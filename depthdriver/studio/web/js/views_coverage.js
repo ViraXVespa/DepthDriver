@@ -57,7 +57,8 @@ function coveragePage(data) {
     h("div", { class: "verdict-line" }, h("div", { class: "t-display" }, `${filled} of ${all.length} slots filled.`)),
     h("details", { class: "details" }, h("summary", {}, "What counts as done?"),
       h("p", { class: "small" }, "A slot is filled when something made here for it has been sent to the game. "
-        + "A subject standing in a slot reads In progress until it is sent; a slot with no subject yet reads Empty.")),
+        + "A subject standing in a slot reads In progress until it is sent; a slot with no subject yet reads Empty. "
+        + "A slot whose subject changed after it was sent reads Out of date, and counts as unfilled until it is sent again.")),
     types.length > 1 && all.length > SEARCH_MIN
       ? h("div", { class: "row", style: { margin: "10px 0" } },
           ...["", ...types].map((t) => h("button", { class: "chip" + (t === filterType ? " link" : ""),
