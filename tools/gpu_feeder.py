@@ -202,8 +202,8 @@ def entry_problem(entry) -> str | None:
 def condition_of(entry):
     """The entry's release condition as (kind, ref) — ("entry",
     an entry id) or ("job", a job id) — or None when it carries
-    none. entry_problem has already judged the shape; this only
-    reads it."""
+    none. The shape check above has judged the shape; this
+    only reads it."""
     if entry.get("after_entry") is not None:
         return "entry", entry["after_entry"]
     if entry.get("after_job") is not None:
