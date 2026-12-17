@@ -826,6 +826,26 @@ class FilesBackend:
             _write(self._index_path(), index)
             self._maintain_links(docs, before)
 
+    def delete(self, subject_id: str, by: str | None = None) -> dict | None:
+        """Take one subject's record out of the store, returning it as it
+        stood (None when the store holds no such subject). The index row
+        goes with the record file, so no later read can meet the subject
+        again. The subject's folder — its art, its pool — is not the
+        record and is left standing for the data layer to name."""
+        for entry in self.rows():
+            if entry["id"] != subject_id:
+                continue
+            path = self._path(entry["type"], subject_id)
+            doc = _read(path) if path.is_file() else None
+            if path.is_file():
+                path.unlink()
+            index = self.load_index()
+            index["subjects"] = [r for r in index["subjects"]
+                                 if r["id"] != subject_id]
+            _write(self._index_path(), index)
+            return doc
+        return None
+
     def changes(self) -> list[dict]:
         raise ValueError("the files store keeps no change record: its history is the git "
                          "history of its record files, which is the readable changelog")
@@ -1036,6 +1056,29 @@ class SqliteBackend:
             con.execute("BEGIN IMMEDIATE")
             for i, doc in enumerate(docs):
                 self._write_doc(con, doc, None if expect_revs is None else expect_revs[i])
+
+    def delete(self, subject_id: str, by: str | None = None) -> dict | None:
+        """Take one subject's row out of the store, returning the record
+        as it stood (None when the store holds no such subject). The
+        removal lands in the change record in the same transaction, as a
+        `removed` line under the remover's name — the history is
+        append-only, so a removal is a fact recorded, never a row
+        quietly vanished from the past."""
+        if not self.db_path.is_file():
+            return None
+        with self._lock, self._connect() as con:
+            row = con.execute("SELECT doc FROM subjects WHERE id = ?",
+                              (subject_id,)).fetchone()
+            if row is None:
+                return None
+            doc = json.loads(row[0])
+            con.execute("DELETE FROM subjects WHERE id = ?", (subject_id,))
+            at = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+            con.execute("INSERT INTO changes (at, subject, type, name, by_name, lines)"
+                        " VALUES (?, ?, ?, ?, ?, ?)",
+                        (at, doc["id"], doc["type"], doc["name"],
+                         by or None, json.dumps(["removed"])))
+        return doc
 
     @staticmethod
     def _write_doc(con: sqlite3.Connection, doc: dict, expect_rev: int | None = None) -> None:

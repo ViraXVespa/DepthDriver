@@ -1733,6 +1733,124 @@ def remove_pair_record(store: Store, type_id: str, subject_id: str, target: str,
     return doc
 
 
+def remove_subject(store: Store, type_id: str, subject_id: str,
+                   by: str | None = None) -> dict:
+    """Remove a subject from the game, with the ruled behaviour (issue #1954).
+
+    The removal is never refused because other records name the subject.
+    The links pointing at it come off the records that hold them, and so
+    do the pair records naming it; a link that was *about* it keeps its
+    ends and loses only its about, since the qualifier sweep would
+    otherwise name a missing subject on a link that still stands. Every
+    former neighbour is flagged "Might need a look" — the records edited
+    here, and the subjects the removed record itself linked to or
+    pair-checked, whose graph loses an end while their own record does
+    not change — with a soft flag naming the removal, because the shape
+    of their world changed under them.
+
+    Two things are deliberately left standing. A copy's `template_of`
+    naming the removed subject is provenance — a statement about where
+    the copy came from — so it stays, and the referential sweep names it
+    in `dd check` until a person decides what the copy is now. And the
+    subject's folder — its art, its pool — is not the record and is
+    never deleted here; the report names it and how many files it holds,
+    for a person to keep or clear.
+
+    A reference is taken when it names this subject as written: a link
+    by its target id (ids are the store's own), a pair record or an
+    about by its type/id. A record naming the id under another type
+    names another (missing) subject, and the sweeps name that — it is
+    not this removal's to rewrite.
+
+    The report names the subject as it stood, every reference taken,
+    every about cleared, and every neighbour flagged.
+    """
+    doc = get(store, type_id, subject_id)
+    docs = _load_docs(store)
+    removed_ref = f"{type_id}/{subject_id}"
+    reason = f"linked {subject_id} was removed"
+    links_removed: list[dict] = []
+    pairs_removed: list[dict] = []
+    about_cleared: list[dict] = []
+    flagged: list[str] = []
+
+    for other_id, other in docs.items():
+        if other_id == subject_id:
+            continue
+        changed = False
+        kept_links = []
+        for link in other.get("links") or []:
+            if not isinstance(link, dict):
+                kept_links.append(link)
+                continue
+            if link.get("id") == subject_id:
+                links_removed.append({"from": f"{other['type']}/{other_id}",
+                                      "rel": link.get("rel"), "to": removed_ref})
+                changed = True
+                continue
+            if _about_pair(link.get("about")) == (type_id, subject_id):
+                link = {k: v for k, v in link.items() if k != "about"}
+                about_cleared.append({"from": f"{other['type']}/{other_id}",
+                                      "rel": link.get("rel"),
+                                      "to": link.get("id")})
+                changed = True
+            kept_links.append(link)
+        if kept_links != (other.get("links") or []):
+            other["links"] = kept_links
+        kept_records = []
+        for record in other.get("pair_records") or []:
+            if _pair_target(record) == (type_id, subject_id):
+                pairs_removed.append({"from": f"{other['type']}/{other_id}",
+                                      "with": removed_ref,
+                                      "claim": record.get("claim")})
+                changed = True
+                continue
+            kept_records.append(record)
+        if kept_records != (other.get("pair_records") or []):
+            other["pair_records"] = kept_records
+        if changed:
+            _sign(other, by)
+            store._soft(other, reason, subject_id, by=by)
+            store.save(other, propagate=False)
+            flagged.append(other_id)
+
+    # The removed record's own ends: the subjects it linked to and
+    # pair-checked lose an inbound end; their records do not change, so
+    # the flag is the whole of their part in the removal.
+    neighbours: set[str] = set()
+    for link in doc.get("links") or []:
+        if isinstance(link, dict) and isinstance(link.get("id"), str):
+            neighbours.add(link["id"])
+    for record in doc.get("pair_records") or []:
+        target = _pair_target(record)
+        if target is not None:
+            neighbours.add(target[1])
+    for nid in sorted(neighbours):
+        if nid == subject_id or nid in flagged:
+            continue
+        other = docs.get(nid)
+        if other is None:
+            continue
+        store._soft(other, reason, subject_id, by=by)
+        store.save(other, propagate=False)
+        flagged.append(nid)
+
+    store.remove(subject_id, by=by)
+    folder = store.lay.subjects / type_id / subject_id
+    folder_files = 0
+    if folder.is_dir():
+        folder_files = sum(1 for p in folder.rglob("*") if p.is_file())
+    return {
+        "subject": row(doc),
+        "links_removed": links_removed,
+        "pair_records_removed": pairs_removed,
+        "about_cleared": about_cleared,
+        "flagged": flagged,
+        "folder": f"subjects/{type_id}/{subject_id}",
+        "folder_files": folder_files,
+    }
+
+
 def graph(store: Store, type_id: str, subject_id: str) -> dict:
     """A subject and its neighbours: its own links out, and links in from others.
 
@@ -3400,6 +3518,171 @@ def subject_reference_problems(store: Store) -> list[str]:
             if isinstance(data, dict):
                 out += [prefix + p for p in _field_references(fields, data, facet["id"], by_id)]
     return out
+
+
+def referential_problems(store: Store) -> tuple[list[str], list[str]]:
+    """Stored references whose target is gone, for `dd check` (issue #1954).
+
+    The store's own references — the ones no field declares — rot in
+    place: a record is deleted by hand, a kept file is cleared off disk,
+    and every surface that trusted the reference meets a hole later.
+    This sweep names each one as written, so the rot is found where it
+    sits instead of where it is used:
+
+    - a stored link whose target id is not in the store (the link fit
+      leaves such links alone — existence is not a question of the
+      game's declared relations, so no other sweep names them);
+    - a `template_of` naming no subject in the store;
+    - a picture approval whose `kept` file is not there (the kept path
+      read against the game root, the way the dataset builder and the
+      studio's stills read the registry).
+
+    Pair records naming a missing subject are the pair fit's to name
+    (it already does), and a link's missing `about` is the qualifier
+    fit's — this sweep does not name either twice.
+
+    Beside the problems, a note for each picture or video file sitting
+    in a subject's own folder that no record names — named means the
+    record's reference pool (its entries, its sample, its fills), its
+    picture registry (each entry's file and kept copy), or one of its
+    image fields names the path. The pool subfolder is the pool notes'
+    to sweep and is left to them. A note, not a problem: the file may
+    be a person's own art the record simply has not taken up yet.
+
+    Records are read raw, as written, the way the other reference
+    sweeps read them; a record that does not load is the load errors'
+    to name and is skipped here.
+    """
+    from depthdriver.core import pictures as picreg
+
+    by_id = {entry["id"]: entry for entry in store.list_subjects()}
+    problems: list[str] = []
+    notes: list[str] = []
+    for entry in store.list_subjects():
+        try:
+            doc = store.load_raw(entry["id"])
+        except (ValueError, OSError):
+            continue
+        prefix = f"{doc['type']}/{doc['id']}: "
+        for link in doc.get("links") or []:
+            if not isinstance(link, dict):
+                continue
+            target = link.get("id")
+            if isinstance(target, str) and target and target not in by_id:
+                problems.append(
+                    f"{prefix}link {link.get('rel')!r} points at {target}, "
+                    f"a subject that is not in the store — remove the link, "
+                    f"or restore the subject")
+        template = doc.get("template_of")
+        if isinstance(template, str) and template and template not in by_id:
+            problems.append(
+                f"{prefix}was copied from {template}, a subject that is not "
+                f"in the store — the copy stands, but its template is gone")
+        for pic in picreg.registry(doc).values():
+            if not isinstance(pic, dict):
+                continue
+            kept = pic.get("kept")
+            # A kept path is read against the game root, the way the
+            # dataset builder and the studio's stills read it.
+            if isinstance(kept, str) and kept and not (store.game.root / kept).is_file():
+                problems.append(
+                    f"{prefix}an approval kept {kept}, a file that is not there")
+        folder = store.lay.subjects / doc["type"] / doc["id"]
+        if folder.is_dir():
+            named = _named_art_paths(store, doc)
+            pool_root = folder / POOL_DIR
+            for path in sorted(folder.rglob("*")):
+                if not path.is_file() or path.suffix.lower() not in REF_EXTS:
+                    continue
+                if path == pool_root or pool_root in path.parents:
+                    continue
+                if path.resolve() not in named:
+                    notes.append(
+                        f"{prefix}{path.relative_to(folder).as_posix()} sits in "
+                        f"its folder but no record names it — add it or take it out")
+    return problems, notes
+
+
+def _named_art_paths(store: Store, doc: dict) -> set[Path]:
+    """The files a record names for its own art, as resolved paths: its
+    reference pool (entries, sample, fills) and its image fields' values
+    — both read against the content folder, the way the pool and the
+    image-field sweep read them — and its picture registry (each
+    entry's file and kept copy), read against the game root, the way
+    the dataset builder and the studio read the registry. The
+    referential sweep's measure of "named" for the folder notes."""
+    from depthdriver.core import pictures as picreg
+
+    content_root = store.lay.subjects.parent
+    named: set[Path] = set()
+
+    def take(value: object, base: Path) -> None:
+        if isinstance(value, str) and value:
+            named.add((base / value).resolve())
+
+    refs = doc.get("refs")
+    if isinstance(refs, dict):
+        for entry in refs.get("pool") or []:
+            if isinstance(entry, dict):
+                take(entry.get("path"), content_root)
+        take(refs.get("sample"), content_root)
+        for fill in refs.get("fills") or []:
+            if isinstance(fill, dict):
+                take(fill.get("path"), content_root)
+    for pic in picreg.registry(doc).values():
+        if isinstance(pic, dict):
+            take(pic.get("file"), store.game.root)
+            take(pic.get("kept"), store.game.root)
+    spec = store.game.types.get(doc.get("type") or "")
+    if spec is not None:
+        for step in spec.get("steps") or []:
+            fields = step.get("fields") or []
+            data = ((doc.get("sections") or {}).get(step["id"]) or {}).get("data")
+            if fields and isinstance(data, dict):
+                for value in _field_image_names(fields, data):
+                    take(value, content_root)
+        for facet in spec.get("facets") or []:
+            fields = facet.get("fields") or []
+            data = (doc.get("facets") or {}).get(facet["id"])
+            if fields and isinstance(data, dict):
+                for value in _field_image_names(fields, data):
+                    take(value, content_root)
+    return named
+
+
+def _field_image_names(fields: list[dict], data: dict) -> set[str]:
+    """Image-field values in one container, walked the way
+    `_value_images` walks shapes."""
+    out: set[str] = set()
+    specs = {f["key"]: f for f in fields if f.get("key")}
+    for key, field in specs.items():
+        if key in data:
+            out |= _value_image_names(field, data[key])
+    return out
+
+
+def _value_image_names(field: dict, value: object) -> set[str]:
+    kind = field.get("kind") or "text"
+    if kind == "image":
+        return {value} if isinstance(value, str) and value.strip() else set()
+    if kind == "table" and isinstance(value, list):
+        columns = {c["key"]: c for c in field.get("columns") or [] if c.get("key")}
+        out: set[str] = set()
+        for item in value:
+            if not isinstance(item, dict):
+                continue
+            for key, col in columns.items():
+                if key in item:
+                    out |= _value_image_names(col, item[key])
+        return out
+    if kind == "group" and isinstance(value, dict):
+        subs = {f["key"]: f for f in field.get("fields") or [] if f.get("key")}
+        out = set()
+        for key, sub in subs.items():
+            if key in value:
+                out |= _value_image_names(sub, value[key])
+        return out
+    return set()
 
 
 def _field_references(fields: list[dict], data: dict, where: str,
