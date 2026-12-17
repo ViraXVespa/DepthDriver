@@ -626,6 +626,61 @@ class PracticeWalk(GameCase):
         self.assertEqual(w.bad, [])
 
 
+class MarkContract(GameCase):
+    """Issue #1840: the mark endpoint's error paths answer in contract.
+
+    `StepsMixin.mark` raised ApiError without importing it, so the
+    "reason is required" path crashed with a NameError and the client
+    got a bare 500. The tests exercise the error paths, not only the
+    happy one: that is the defect class — an error path that itself
+    errors. The neighbouring step endpoints' error paths stand here
+    too, so the sweep that found one missing import keeps its proof.
+    """
+
+    def walk(self) -> Walk:
+        w = Walk(make_api(load_game(self.root), True), "mark")
+        w.call("POST", "/subjects", {"type": "coin", "name": "Gold"})
+        return w
+
+    def test_mark_with_a_reason_records_the_hard_flag(self):
+        w = self.walk()
+        code, out = w.call("POST", "/subjects/gold/mark", {"reason": "wrong metal"})
+        self.assertEqual(code, 200, out)
+        self.assertEqual(out["subject"]["dirty"]["hard"], ["wrong metal"])
+        # The mark stands on the record, not only in the answer.
+        code, out = w.call("POST", "/subjects/gold/mark", {"reason": "too shiny"})
+        self.assertEqual(code, 200, out)
+        self.assertEqual(out["subject"]["dirty"]["hard"], ["wrong metal", "too shiny"])
+
+    def test_mark_without_a_reason_is_a_400_in_plain_words(self):
+        w = self.walk()
+        for body in ({}, {"reason": None}, {"reason": "   "}):
+            code, out = w.call("POST", "/subjects/gold/mark", body)
+            self.assertEqual(code, 400, (body, out))
+            self.assertEqual(out["error"], "reason is required")
+
+    def test_mark_on_an_unknown_subject_is_a_400_in_plain_words(self):
+        w = self.walk()
+        code, out = w.call("POST", "/subjects/nope/mark", {"reason": "wrong metal"})
+        self.assertEqual(code, 400, out)
+        self.assertEqual(out["error"], "no subject nope")
+
+    def test_neighbouring_step_error_paths_answer_in_contract(self):
+        w = self.walk()
+        code, out = w.call("POST", "/subjects/gold/clear", {"kind": "bogus"})
+        self.assertEqual((code, out["error"]), (400, "kind is hard or soft"), out)
+        code, out = w.call("POST", "/subjects/nope/clear", {"kind": "hard"})
+        self.assertEqual((code, out["error"]), (400, "no subject nope"), out)
+        code, out = w.call("POST", "/subjects/gold/links", {"rel": "", "to": "gold"})
+        self.assertEqual((code, out["error"]), (400, "rel is required"), out)
+        code, out = w.call("POST", "/subjects/gold/links", {"rel": "near", "to": "nope"})
+        self.assertEqual((code, out["error"]), (400, "no subject nope"), out)
+        code, out = w.call("POST", "/subjects/gold/steps/bogus", {"action": "finish"})
+        self.assertEqual((code, out["error"]), (404, "no step bogus on a coin"), out)
+        code, out = w.call("POST", "/subjects/gold/sections/bogus", {"data": {}})
+        self.assertEqual((code, out["error"]), (404, "no section bogus"), out)
+
+
 class StillOwnership(GameCase):
     """Issue #1953: a picture belongs to the subject it was made for.
     The scratch scan's name reading settles a file on the longest
