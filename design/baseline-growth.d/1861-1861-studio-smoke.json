@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":55974,"issue":"#1861","path":"depthdriver/studio/smoke.py","reason":"the smoke payload serves the machine-author names (issue #1861)","to":56622}]

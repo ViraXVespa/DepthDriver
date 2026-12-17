@@ -1,0 +1,81 @@
+name: Docs copies
+
+# The docs copies tools/docs_check.py guards — the starter-type counts
+# in the prose, the shipped checklist's fixture copy, the field-notes
+# routes and index, the WORKFLOWS.md title table, the TELEMETRY.md
+# event list, the MODELS.md model rows — are generated from their
+# sources by tools/docs_gen.py. This workflow carries them onto main
+# whenever a source changes, the same way .github/workflows/cli-table.yml
+# carries the CLI table.
+#
+# The trigger paths are the docs guard's sources (GUARD_INPUTS in
+# tools/affected_tests.py): the workflows and the catalog, the package
+# (the starter templates, the telemetry call sites), the field notes
+# themselves, and the check and the generator. The copies live in
+# docs/, README.md and CONTRIBUTING.md, which are not trigger paths —
+# except the field notes, whose notes are sources while their routes
+# and index are copies. The commit this workflow makes only touches
+# the copies, and the push goes out under the workflow's own built-in
+# token (pinned on the checkout below), whose pushes start no workflow
+# runs — so it does not retrigger this workflow or CI. Suppression is
+# a property of who pushes, never of the commit message: the message
+# names no skip directive (issue #2164).
+#
+# The guard in tools/check_pr.py still adjudicates a pull request: a
+# source change whose copy was not regenerated fails there, and the
+# failure names `python tools/docs_gen.py --write`. This workflow does
+# not replace that check. It carries the copies when main itself
+# moves. The last step runs the check, so a copy the generator could
+# only stub — a source entry whose prose nobody has written yet —
+# fails this job in the open.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "workflows/**"
+      - "depthdriver/**"
+      - "docs/field-notes/**"
+      - "tools/docs_check.py"
+      - "tools/docs_gen.py"
+      - ".github/workflows/docs-copies.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: docs-copies
+  cancel-in-progress: false
+
+jobs:
+  carry:
+    runs-on: ubuntu-latest
+    steps:
+      # The token is named on purpose: the commit below is pushed
+      # with this credential, and pushes under the workflow's own
+      # built-in token start no workflow runs (issue #2164).
+      - uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -r requirements.txt
+      - name: Regenerate the docs copies
+        run: python tools/docs_gen.py --write
+      - name: Commit the copies if they changed
+        run: |
+          for path in $(git diff --name-only); do
+            case "$path" in
+              docs/*|README.md|CONTRIBUTING.md|tests/fixtures/minigame/depthdriver/style/checks.yaml) ;;
+              *) echo "docs_gen changed $path, which is not one of the docs copies. This job commits nothing."; exit 1 ;;
+            esac
+          done
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -- docs README.md CONTRIBUTING.md tests/fixtures/minigame/depthdriver/style/checks.yaml
+          git diff --cached --quiet || git commit -m "Docs copies rebuild"
+          git push
+      - name: The copies and their sources still agree
+        run: python tools/docs_check.py

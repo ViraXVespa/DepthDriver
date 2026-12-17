@@ -20,9 +20,9 @@ import { ensureName } from "./me.js";
 import { app } from "./state.js";
 import { errorBox, h, showError, toast, when } from "./ui.js";
 import { badge, stateWord } from "./states.js";
-import { CATEGORIES, COMPLETED_CATEGORIES, categoryOf, clearSelection, dispositionOf,
+import { CATEGORIES, COMPLETED_CATEGORIES, categoryOf, clearSelection, corroborationAuthor, dispositionOf,
   getSelection, inDispositioned, inFlagged, inKnown, inReviewed, isDispositioned, knownResurfaced, needsEyes,
-  personFailOf, personFlagOf, reviewQueue, selectCategories, selectionMatches, smokeCounts,
+  personFailOf, personFlagOf, reviewQueue, selectCategories, selectionMatches, setMachineAuthors, smokeCounts,
   toggleCategory } from "./smoke_categories.js";
 import { viewer, present } from "./glb.js";
 import { KIND_WORD } from "./views_build.js";
@@ -278,9 +278,10 @@ const REVIEW_KEYS = ["performed", "looks_correct", "clear"];
 // the measurement); an unverified suspicion stands in the queue too
 // (Vira's ruling on #791 question 3 — full visibility wins over
 // queue quiet), labelled unverified wherever it shows, never read
-// as a flag. The author string is smoke/review.py's
-// CORROBORATION_AUTHOR, transcribed once, here.
-const CORROBORATION_AUTHOR = "Mesh corroboration";
+// as a flag. The author name is smoke/review.py's
+// CORROBORATION_AUTHOR, which the page reads from the payload's
+// machine_authors (corroborationAuthor in smoke_categories.js,
+// issue #2300) — never transcribed here.
 
 // The corroboration block a row's current entry carries, when its
 // review was a mesh review since slice 2. Only a current entry's
@@ -492,12 +493,12 @@ function notesBlock(row, refresh, opts = {}) {
         // or a person's "for a look", and its list row wears the
         // distinction (the .corroborated edge in studio.css).
         const flagWords = !done && n.flagged
-          ? (n.by === CORROBORATION_AUTHOR ? "Flagged by mesh corroboration" : "Flagged for a look")
+          ? (n.by === corroborationAuthor() ? "Flagged by mesh corroboration" : "Flagged for a look")
           : null;
         const meta = [flagWords, when(n.at),
           n.by ? `by ${n.by}` : "no name", n.edited_at ? "edited" : null].filter(Boolean).join(" · ");
         const li = h("li", done ? { class: "resolved" }
-          : (n.by === CORROBORATION_AUTHOR && n.flagged ? { class: "corroborated" } : {}),
+          : (n.by === corroborationAuthor() && n.flagged ? { class: "corroborated" } : {}),
           h("span", { class: "grow" }, n.text || null,
             h("small", { class: "muted" }, n.text ? ` — ${meta}` : meta),
             runLine(n, e) ? h("small", { class: "muted" }, ` ${runLine(n, e)}`) : null,
@@ -2534,12 +2535,18 @@ export async function smoke() {
     const res = await get("/smoke");
     if (!res.ok) return;
     smokeData = res.data;
+    setMachineAuthors(smokeData.machine_authors);
     await live.preserve(holder, async () => holder.replaceChildren(smokePage(smokeData, ui)));
   };
   smokeRedraw = renderLocal;
   const res = await get("/smoke");
   if (!res.ok) return { title: "Smoke", node: errorBox(res.data), tab: "smoke", back: "#/" };
   smokeData = res.data;
+  // The machine note authors' names ride the payload (issue
+  // #2300): the bucketing and the record read them from where each
+  // fetch lands them, so a rename on the backend alone changes
+  // what the page treats as a machine author.
+  setMachineAuthors(smokeData.machine_authors);
   holder.append(smokePage(smokeData, ui));
   return { title: "Smoke", node: holder, tab: "smoke", back: "#/", refresh: liveRefresh, refreshSeconds: 4 };
 }

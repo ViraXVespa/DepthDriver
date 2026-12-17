@@ -225,37 +225,6 @@ class Marks(GameCase):
         self.assertEqual(run("build-list", "--game", str(self.root), "--check")[0], 0)
         self.assertIn("qwen-int8", run("status", "--game", str(self.root))[1])
 
-    def test_roadmap_is_current(self):
-        # The roadmap's currency gate is the GameRight check now
-        # (tools/roadmap_check.py): design/roadmap.yaml valid and its
-        # renders fresh. It replaces `dd build-list --roadmap --check`,
-        # which guarded the retired spec.yaml-generated docs/ROADMAP.md
-        # (issue #588). Without the tooling installed the gate says so
-        # in plain words and passes; with it, a stale render fails here.
-        # The gate's required mode (ROADMAP_CHECK_REQUIRED, issue #996)
-        # is the workflows' contract, not this test's: CI sets it on the
-        # check steps, under which this suite also runs, so it is
-        # cleared here — a machine whose install is absent or cannot
-        # name its version must not fail this test for its environment
-        # rather than its tree. Required mode itself is pinned in
-        # test_roadmap_check.
-        import importlib.util
-        import os
-        from unittest import mock
-
-        from tests.helpers import REPO
-
-        spec = importlib.util.spec_from_file_location("roadmap_check", REPO / "tools" / "roadmap_check.py")
-        gate = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(gate)
-        with mock.patch.dict(os.environ):
-            os.environ.pop(gate.REQUIRED_ENV, None)
-            self.assertEqual(gate.main(), 0)
-
-    def test_committed_fixture_list_is_current(self):
-        game = load_game(MINIGAME)
-        self.assertEqual((MINIGAME / "depthdriver" / "BUILD.md").read_text(), buildlist.game_markdown(game, {}))
-
     def test_roadmap_items_stay_off_the_game_list(self):
         # The old rule in its new shape: the Build list carried only
         # non-roadmap_only spec items, and every piece was roadmap_only,

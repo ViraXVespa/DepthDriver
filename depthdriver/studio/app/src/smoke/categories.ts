@@ -34,16 +34,48 @@ export function reviewNeedsLook(row: SmokeRow): boolean {
 }
 
 // The note authors that are not a person: the VL review's follow-up
-// flag and the mesh corroboration's backed claim (smoke/review.py's
-// AUTHOR and CORROBORATION_AUTHOR, transcribed once, here). Any other
-// note in the store was left by a person at the page — that is the
-// store's whole population of authors. The disposition read below
-// and the record's corroboration marks read these names; whose note
-// counts as a person's verdict or flag is not judged here at all —
-// the coverage layer's accounting judges it, once, where the
-// payload is built (see personFailNote below).
-export const VL_FLAG_AUTHOR = "VL review";
-export const CORROBORATION_AUTHOR = "Mesh corroboration";
+// flag and the mesh corroboration's backed claim. The names are the
+// backend's — smoke/review.py owns them (its AUTHOR and
+// CORROBORATION_AUTHOR) — and the smoke payload carries them
+// (payload.machine_authors, read from review.py where the payload
+// is built, issue #1861), so this surface reads them from the
+// payload it already fetches and no frontend source transcribes
+// them (issue #2300): a rename in review.py alone changes what the
+// pages treat as a machine author. Any other note in the store was
+// left by a person at the page — that is the store's whole
+// population of authors. The disposition read below and the record's
+// corroboration marks read these names; whose note counts as a
+// person's verdict or flag is not judged here at all — the coverage
+// layer's accounting judges it, once, where the payload is built
+// (see personFailNote below).
+//
+// Until a payload carrying the names has been read — and on a
+// payload from before the field — no name stands here: the reads
+// below simply never match a machine author, so nothing is
+// classified as a machine's on an invented name, and the standings
+// the coverage layer's accounting carries on the rows are
+// untouched.
+export interface MachineAuthors {
+  vl_flag: string;
+  corroboration: string;
+}
+
+let machineAuthors: MachineAuthors | null = null;
+
+export function setMachineAuthors(names: MachineAuthors | null | undefined): void {
+  machineAuthors =
+    names && typeof names.vl_flag === "string" && typeof names.corroboration === "string"
+      ? { vl_flag: names.vl_flag, corroboration: names.corroboration }
+      : null;
+}
+
+export const vlFlagAuthor = (): string | null => machineAuthors?.vl_flag ?? null;
+export const corroborationAuthor = (): string | null =>
+  machineAuthors?.corroboration ?? null;
+export const isMachineAuthor = (by: string | null | undefined): boolean =>
+  !!by &&
+  machineAuthors !== null &&
+  (by === machineAuthors.vl_flag || by === machineAuthors.corroboration);
 
 // A person's verdict on a passed run (issue #849): an outstanding
 // (never-resolved) note a person left on a case whose current run
@@ -258,7 +290,7 @@ export function dispositionOf(row: SmokeRow): { at: string; by: string | null; t
   const e = row.entry;
   if (!e || !row.entry_current) return null;
   for (const n of row.notes || []) {
-    if (n.by !== VL_FLAG_AUTHOR || !n.flagged || !n.resolution || typeof n.resolution !== "object")
+    if (n.by !== vlFlagAuthor() || !n.flagged || !n.resolution || typeof n.resolution !== "object")
       continue;
     const run = n.run || ({} as SmokeNote["run"]);
     if (!run || run.at !== e.at || run.fingerprint !== e.fingerprint) continue;
