@@ -1,7 +1,7 @@
 [
  {
   "path": "CONTRIBUTING.md",
-  "bytes": 33863,
+  "bytes": 33874,
   "raises": [
    {
     "from": 33345,
@@ -14,18 +14,30 @@
     "to": 33863,
     "reason": "CONTRIBUTING.md grew stating the three-command cold-start read (issue #2231)",
     "issue": "#2231"
+   },
+   {
+    "from": 33863,
+    "to": 33874,
+    "reason": "the [studio] extra (issue #1782): cli/main.py learns the missing-extra refusal and the doctor's studio line, release_check's dependency guard learns the core-plus-studio list, and the README quick start and CONTRIBUTING's dev setup name the extra",
+    "issue": "#1782"
    }
   ]
  },
  {
   "path": "README.md",
-  "bytes": 28383,
+  "bytes": 28397,
   "raises": [
    {
     "from": 28376,
     "to": 28383,
     "reason": "ROADMAP.md,README.md,design/code-map.md",
     "issue": "#1956"
+   },
+   {
+    "from": 28383,
+    "to": 28397,
+    "reason": "the [studio] extra (issue #1782): cli/main.py learns the missing-extra refusal and the doctor's studio line, release_check's dependency guard learns the core-plus-studio list, and the README quick start and CONTRIBUTING's dev setup name the extra",
+    "issue": "#1782"
    }
   ]
  },

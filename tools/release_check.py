@@ -305,13 +305,16 @@ def stale_packages() -> list[str]:
 
 
 def dependency_lists() -> list[str]:
-    """requirements.txt and pyproject.toml [project].dependencies are one list.
+    """requirements.txt and pyproject.toml's install surface are one list.
 
-    A fresh environment installs from requirements.txt. The package
-    declares [project].dependencies. The optional groups (cv, e2e)
-    stay in pyproject only. A pin that moves in one list and not the
-    other installs a different DepthDriver than the package declares
-    (issue #933).
+    A fresh environment installs from requirements.txt: it is the repo's
+    own environment list, so it carries [project].dependencies plus the
+    [studio] extra — the environment runs the studio (the CI test shards,
+    the Pages demo build, the repo venv), while a package install takes
+    the extra only on request (issue #1782). The other optional groups
+    (cv, e2e) stay in pyproject only. A pin that moves in one list and
+    not the other installs a different DepthDriver than the package
+    declares (issue #933).
     """
     import tomllib
 
@@ -324,12 +327,15 @@ def dependency_lists() -> list[str]:
         line = line.split("#", 1)[0].strip()
         if line:
             listed.append(line)
-    declared = [str(item).strip() for item in tomllib.loads(
-        proj.read_text(encoding="utf-8"))["project"]["dependencies"]]
+    project = tomllib.loads(proj.read_text(encoding="utf-8"))["project"]
+    declared = [str(item).strip() for item in project["dependencies"]]
+    declared += [str(item).strip() for item in
+                 (project.get("optional-dependencies") or {}).get("studio") or []]
     if listed != declared:
         return [
-            "requirements.txt and pyproject.toml [project].dependencies disagree: "
-            f"requirements.txt has {listed}; pyproject.toml has {declared}. "
+            "requirements.txt and pyproject.toml's dependencies disagree: "
+            f"requirements.txt has {listed}; pyproject.toml declares {declared} "
+            "(the core list plus the [studio] extra). "
             "They are one install list — change both."]
     return []
 

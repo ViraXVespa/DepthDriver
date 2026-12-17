@@ -74,71 +74,77 @@
     ]
   },
  {
-  "path": "depthdriver/cli/main.py",
-  "bytes": 64368,
-  "raises": [
-   {
-    "from": 51536,
-    "to": 53262,
-    "reason": "cmd_init learns TOML-safe name quoting with a parse-back check, and cmd_run learns to refuse unknown types and steps before building a plan (issues #1869, #1871)",
-    "issue": "#1869"
-   },
-   {
-    "from": 53262,
-    "to": 57943,
-    "reason": "dd init trims the starter relations/streams to a --types subset so the scaffolded game passes dd check, and dd doctor detects the machine's GPU and judges fit against the card actually present (issues #1776, #1849)",
-    "issue": "#1849"
-   },
-   {
-    "from": 57943,
-    "to": 58045,
-    "reason": "dd nodes lands (issue #2024): cli/main.py registers the nodes command beside setup, and core/check.py composes the registry's problems into dd check",
-    "issue": "#2024"
-   },
-   {
-    "from": 58045,
-    "to": 58143,
-    "reason": "brand assets coverage: depthdriver/brand.py lands (the declaration, the derivation, the prove check behind dd brand), and cli/main.py registers the brand command beside glyphs",
-    "issue": "#2084"
-   },
-   {
-    "from": 58143,
-    "to": 58307,
-    "reason": "design/file-cap-baseline.json,design/docs-baseline.json",
-    "issue": "#1950"
-   },
-   {
-    "from": 58307,
-    "to": 59394,
-    "reason": "the migration registry (issue #1948): the new core/migrations.py, the dd migrate --dry-run wiring in cli/main.py, and the schema-upgrade offer in core/check.py",
-    "issue": "#1948"
-   },
-   {
-    "from": 59394,
-    "to": 60701,
-    "reason": "dd init mints the project's fixed id and writes it into the config at setup (issue #1959)",
-    "issue": "#1959"
-   },
-   {
-    "from": 60701,
-    "to": 61325,
-    "reason": "issue #1745: plan_files judges presence at the recorded folder \u2014 the dest-anchored presence read in setup's download plan",
-    "issue": "#1745"
-   },
-   {
-    "from": 61325,
-    "to": 62143,
-    "reason": "issue #1914: a brick's requires, inputs and gates are read \u2014 the declarations reader lands in catalog/bricks.py and its shares land in load, check, the Build list and the doctor",
-    "issue": "#1914"
-   },
-   {
-    "from": 62143,
-    "to": 64368,
-    "reason": "the setup hook for starter-scenario generation (issue #1935): dd init generates the starters after the game loads and reports, in plain words, what was written, what already stood, and which style default was taken",
-    "issue": "#1935"
-   }
-  ]
- },
+    "path": "depthdriver/cli/main.py",
+    "bytes": 65633,
+    "raises": [
+      {
+        "from": 51536,
+        "to": 53262,
+        "reason": "cmd_init learns TOML-safe name quoting with a parse-back check, and cmd_run learns to refuse unknown types and steps before building a plan (issues #1869, #1871)",
+        "issue": "#1869"
+      },
+      {
+        "from": 53262,
+        "to": 57943,
+        "reason": "dd init trims the starter relations/streams to a --types subset so the scaffolded game passes dd check, and dd doctor detects the machine's GPU and judges fit against the card actually present (issues #1776, #1849)",
+        "issue": "#1849"
+      },
+      {
+        "from": 57943,
+        "to": 58045,
+        "reason": "dd nodes lands (issue #2024): cli/main.py registers the nodes command beside setup, and core/check.py composes the registry's problems into dd check",
+        "issue": "#2024"
+      },
+      {
+        "from": 58045,
+        "to": 58143,
+        "reason": "brand assets coverage: depthdriver/brand.py lands (the declaration, the derivation, the prove check behind dd brand), and cli/main.py registers the brand command beside glyphs",
+        "issue": "#2084"
+      },
+      {
+        "from": 58143,
+        "to": 58307,
+        "reason": "design/file-cap-baseline.json,design/docs-baseline.json",
+        "issue": "#1950"
+      },
+      {
+        "from": 58307,
+        "to": 59394,
+        "reason": "the migration registry (issue #1948): the new core/migrations.py, the dd migrate --dry-run wiring in cli/main.py, and the schema-upgrade offer in core/check.py",
+        "issue": "#1948"
+      },
+      {
+        "from": 59394,
+        "to": 60701,
+        "reason": "dd init mints the project's fixed id and writes it into the config at setup (issue #1959)",
+        "issue": "#1959"
+      },
+      {
+        "from": 60701,
+        "to": 61325,
+        "reason": "issue #1745: plan_files judges presence at the recorded folder \u2014 the dest-anchored presence read in setup's download plan",
+        "issue": "#1745"
+      },
+      {
+        "from": 61325,
+        "to": 62143,
+        "reason": "issue #1914: a brick's requires, inputs and gates are read \u2014 the declarations reader lands in catalog/bricks.py and its shares land in load, check, the Build list and the doctor",
+        "issue": "#1914"
+      },
+      {
+        "from": 62143,
+        "to": 64368,
+        "reason": "the setup hook for starter-scenario generation (issue #1935): dd init generates the starters after the game loads and reports, in plain words, what was written, what already stood, and which style default was taken",
+        "issue": "#1935"
+      },
+      {
+        "from": 64368,
+        "to": 65633,
+        "reason": "CONTRIBUTING.md",
+        "issue": "#1782"
+      }
+    ]
+  },
  {
   "path": "depthdriver/clip/cli.py",
   "bytes": 18340,
@@ -2069,9 +2075,17 @@
     ]
   },
  {
-  "path": "tools/release_check.py",
-  "bytes": 23516
- },
+    "path": "tools/release_check.py",
+    "bytes": 23945,
+    "raises": [
+      {
+        "from": 23516,
+        "to": 23945,
+        "reason": "CONTRIBUTING.md",
+        "issue": "#1782"
+      }
+    ]
+  },
  {
   "path": "tools/resolve_generated.py",
   "bytes": 14237
