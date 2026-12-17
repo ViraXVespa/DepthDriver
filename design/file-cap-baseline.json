@@ -109,12 +109,6 @@
       },
       {
         "from": 60701,
-        "to": 60907,
-        "reason": "the doctor names a kind the active profile leaves out, with the profile's reason, instead of the too-big catalog pick (issue #1775)",
-        "issue": "#1775"
-      },
-      {
-        "from": 60701,
         "to": 61325,
         "reason": "issue #1745: plan_files judges presence at the recorded folder \u2014 the dest-anchored presence read in setup's download plan",
         "issue": "#1745"
