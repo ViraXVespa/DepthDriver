@@ -51,19 +51,25 @@
  },
  {
   "path": "depthdriver/catalog/scenarios.py",
-  "bytes": 33768,
+  "bytes": 40137,
   "raises": [
    {
     "from": 29596,
     "to": 33768,
     "reason": "Apply names the scenario link it does not make instead of dropping it in silence (issue #1917): the relation-refusal read and its plain-words ends, the rows the plan predicts and the result reports, and the skipped-outline row",
     "issue": "#1917"
+   },
+   {
+    "from": 33768,
+    "to": 40137,
+    "reason": "the starter-scenario generator (issue #1935): one starter per configured type from the game's types, its named style pack, and each type's declared capabilities, written only where no file stands and validated before it is written",
+    "issue": "#1935"
    }
   ]
  },
  {
     "path": "depthdriver/cli/main.py",
-    "bytes": 66933,
+    "bytes": 69158,
     "raises": [
       {
         "from": 51536,
@@ -121,7 +127,13 @@
       },
       {
         "from": 62143,
-        "to": 66933,
+        "to": 64368,
+        "reason": "the setup hook for starter-scenario generation (issue #1935): dd init generates the starters after the game loads and reports, in plain words, what was written, what already stood, and which style default was taken",
+        "issue": "#1935"
+      },
+      {
+        "from": 64368,
+        "to": 69158,
         "reason": "the substitution seam (issue #1808): the registered generation backends, the execute layer's CLI/MCP surfaces, the [generation] declaration, and the docs they carry",
         "issue": "#1808"
       }
@@ -1554,7 +1566,7 @@
  },
  {
   "path": "depthdriver/studio/steps.py",
-  "bytes": 22770,
+  "bytes": 22826,
   "raises": [
    {
     "from": 21244,
@@ -1573,6 +1585,12 @@
     "to": 22770,
     "reason": "the #1919 mine-marking lands on all four surfaces at once: the CLI answer, the Studio data save and section save, and the MCP set answers with their flagged list",
     "issue": "#1919"
+   },
+   {
+    "from": 22770,
+    "to": 22826,
+    "reason": "mark names its error: the ApiError import every sibling carries (issue #1840)",
+    "issue": "#1840"
    }
   ]
  },

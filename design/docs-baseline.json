@@ -402,9 +402,17 @@
     ]
   },
  {
-  "path": "design/scenarios.md",
-  "bytes": 18909
- },
+    "path": "design/scenarios.md",
+    "bytes": 21287,
+    "raises": [
+      {
+        "from": 18909,
+        "to": 21287,
+        "reason": "docs/INDEX.md",
+        "issue": "#1935"
+      }
+    ]
+  },
  {
   "path": "design/signal-chain.md",
   "bytes": 17288
@@ -501,7 +509,7 @@
  },
  {
     "path": "docs/INDEX.md",
-    "bytes": 48434,
+    "bytes": 48474,
     "raises": [
       {
         "from": 44717,
@@ -559,7 +567,13 @@
       },
       {
         "from": 47106,
-        "to": 48434,
+        "to": 47146,
+        "reason": "docs/INDEX.md",
+        "issue": "#1935"
+      },
+      {
+        "from": 47146,
+        "to": 48474,
         "reason": "the substitution seam (issue #1808): the registered generation backends, the execute layer's CLI/MCP surfaces, the [generation] declaration, and the docs they carry",
         "issue": "#1808"
       }

@@ -76,6 +76,42 @@ def _yaml_fragment(entries: dict, indent: int) -> list[str]:
     return out
 
 
+def _starter_scenario_lines(game) -> list[str]:
+    """Generate the game's starter scenarios from its configuration and
+    say, in plain words, what was written and what was defaulted (issue
+    #1935). One starter per type the game is set up to make, written into
+    the game's own scenario tier; a file that already stands is the
+    game's own and is never overwritten, so a re-run of setup fills in
+    only the starters of types picked since. The style default is named
+    whenever it is taken: no pack named in the config, or a named pack
+    DepthDriver cannot find, leaves the starters written for any pack."""
+    from depthdriver.catalog import scenarios as scenarios_mod
+
+    report = scenarios_mod.write_starters(game)
+    lines: list[str] = []
+    for skip in report["skipped"]:
+        for problem in skip["problems"]:
+            lines.append(f"  problem: starter scenario {skip['id']!r} was not written: {problem}")
+    if report["written"]:
+        lines.append(f"Starter scenarios: wrote {len(report['written'])} "
+                     f"({', '.join(report['written'])}) in depthdriver/scenarios/ — one for each "
+                     "type this game is set up to make. They are yours: edit them freely; "
+                     "setup never overwrites one that stands.")
+        if report["pack"]:
+            lines.append(f"They are written for the style pack your config names ({report['pack']}).")
+        elif report["pack_missing"]:
+            named = str((game.config.get("style") or {}).get("pack") or "")
+            lines.append(f"Your config names the style pack {named!r}, which DepthDriver cannot "
+                         "find, so the starters are written to work with any style pack.")
+        else:
+            lines.append("No style pack is named in your config, so the starters are written "
+                         "to work with any style pack.")
+    elif report["kept"] and not report["skipped"]:
+        lines.append("Starter scenarios: every type this game is set up to make already has "
+                     "one standing; nothing was overwritten.")
+    return lines
+
+
 def _add_missing_starter_checks(dest: Path) -> list[str]:
     """Bring an existing game's checklist file up to the starter's: the
     roles the starter ships that the game lacks are added to its
@@ -315,6 +351,8 @@ def cmd_init(args) -> int:
     game = load_game(dest)
     for p in game.problems:
         print("  problem:", p)
+    for line in _starter_scenario_lines(game):
+        print(line)
     lay = Layout.real(game)
     if not game.problems and not lay.build.exists() and buildlist.write_if_changed(
             lay.build, buildlist.game_markdown(game, Status(game, Store(game, lay)).load())):
@@ -1209,7 +1247,7 @@ def cmd_version(args) -> int:
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="dd", description=f"{NAME}: a phone studio and pipeline for game art made with ComfyUI.")
     sub = p.add_subparsers(dest="cmd", required=True)
-    s = sub.add_parser("init", help="set up a game: depthdriver.toml and starter types")
+    s = sub.add_parser("init", help="set up a game: depthdriver.toml, starter types, and a generated starter scenario per type")
     s.add_argument("path", nargs="?")
     s.add_argument("--name")
     s.add_argument("--types", nargs="*", help="only these starter types")
