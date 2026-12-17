@@ -464,8 +464,8 @@ def _inventory_charge(declared_parts: list[str], *, bands: bool = True,
     all (without one there is nothing to count against, and no check
     reads an absence, so a missing claim can never settle). Wherever
     declared parts stand, the charge also carries the proportion
-    leg (_proportion_leg): the size question asked in the court's
-    vocabulary, so a proportion defect is solicited under its own
+    leg: the size question asked in the court's vocabulary, so a
+    proportion defect is solicited under its own
     class in every enrolment shape — the bands decide only what
     the settlement sentence may promise (the declared bands, a
     reference reading, or a recorded suspicion standing unsettled),
