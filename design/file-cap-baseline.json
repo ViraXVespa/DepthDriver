@@ -1119,7 +1119,7 @@
   },
  {
     "path": "depthdriver/mesh/corroborate.py",
-    "bytes": 57604,
+    "bytes": 60273,
     "raises": [
       {
         "from": 38074,
@@ -1148,8 +1148,14 @@
       {
         "from": 55456,
         "to": 57604,
-        "reason": "issue #2321: the panel verdict rides the corroboration context — _panel_verdict and the bounded progress record in corroborate.py; the progress line and the judged record's claim count in the meshset run",
+        "reason": "issue #2321: the panel verdict rides the corroboration context \u2014 _panel_verdict and the bounded progress record in corroborate.py; the progress line and the judged record's claim count in the meshset run",
         "issue": "#2321"
+      },
+      {
+        "from": 57604,
+        "to": 60273,
+        "reason": "issue #2340 iteration 4: the settle leg's direction cure \u2014 the direction_contradiction outcome in the proportion gates leg (corroborate.py) and its own bucket in the reviewer-reliability counting (coverage.py)",
+        "issue": "#2340"
       }
     ]
   },
@@ -1312,17 +1318,23 @@
   ]
  },
  {
-  "path": "depthdriver/smoke/coverage.py",
-  "bytes": 42686,
-  "raises": [
-   {
-    "from": 42065,
-    "to": 42686,
-    "reason": "issue #2146: the promptless-declared charge presentation \u2014 the review slot denominates the declared shape and carries the case purpose as its charge (review.py), and coverage rows carry the action declared promptless shape (coverage.py)",
-    "issue": "#2146"
-   }
-  ]
- },
+    "path": "depthdriver/smoke/coverage.py",
+    "bytes": 42950,
+    "raises": [
+      {
+        "from": 42065,
+        "to": 42686,
+        "reason": "issue #2146: the promptless-declared charge presentation \u2014 the review slot denominates the declared shape and carries the case purpose as its charge (review.py), and coverage rows carry the action declared promptless shape (coverage.py)",
+        "issue": "#2146"
+      },
+      {
+        "from": 42686,
+        "to": 42950,
+        "reason": "issue #2340 iteration 4: the settle leg's direction cure \u2014 the direction_contradiction outcome in the proportion gates leg (corroborate.py) and its own bucket in the reviewer-reliability counting (coverage.py)",
+        "issue": "#2340"
+      }
+    ]
+  },
  {
   "path": "depthdriver/smoke/fixtures.py",
   "bytes": 43536
