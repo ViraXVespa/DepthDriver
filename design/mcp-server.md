@@ -102,6 +102,7 @@ carry the argument and return detail for the operations; this table is the compl
 | `checks` | Validation and proof: check a subject or the game, smoke coverage, generation and bench reports. One root tool with 5 operations: call it with op naming the operation and the operation's own arguments beside it. Operations: check — Validate the game and its catalogs: counts, problems, notes, ok; smoke_coverage — Live smoke coverage: which workflows, actions and models carry a fresh passing smoke run on this machine, and which are stale, failed or never run; generation_report — Generation accounting (issue #1111): this machine's recorded generation attempts read back as true success rates — attempts, judged and unjudged counts, first-attempt pass rate, passes by attempt index, and the failure-mode histogram in the gates' own failure classes; smoke_note_resolve — Mark one smoke note done: you addressed what it pointed at; bench_report — The latest benchmark batch's scores per model setup: accuracy, median seconds, peak VRAM, consistency and style-lock adherence, tune turns to approval for editors, the smallest hardware profile each measured peak fits, and the Working/Broken mark each setup is a candidate for |
 | `jobs` | Long-running jobs: start, watch and cancel the studio's jobs. One root tool with 4 operations: call it with op naming the operation and the operation's own arguments beside it. Operations: job_start — Start a run: one action on one subject, the same start the studio page uses; job — Watch one run: status, stage, progress and new events since a sequence number; jobs — The runs, newest first; job_cancel — Cancel a run: ask a running job to stop |
 | `tune` | Tuning: the review/edit loop over a subject step's picture, run with the agent as its execution layer. One root tool with 3 operations: call it with op naming the operation and the operation's own arguments beside it. Operations: tune_start — Start an agent-route tune loop over a subject step's starting picture (issue #2065): DepthDriver's tune loop — the local route's own run_tune — with you as its execution layer; tune_answer — Answer the standing question of an agent-route tune session: for a review question, verdict — the review object {failed, checks, unjudged}: the check ids that fail, one row per judged check ({id, pass, reason}), and under unjudged the checks you did not judge (an unjudged check holds the loop and is never recorded as a pass); for an edit question, image — the path of the picture you made; tune_status — One agent-route tune session as it stands: the question it waits on (its kind, the picture, and for a review the role's checks with their fail_if wording; for an edit the edit prompt and the target path), or its finished dd.tune/1 report |
+| `generate` | Generation: one subject step's run on a registered execution backend — the local ComfyUI route, or the agent's own tools standing in for it (issue #1808). One root tool with 3 operations: call it with op naming the operation and the operation's own arguments beside it. Operations: generate_start — Start one subject step's generation run on a registered execution backend (issue #1808): the run is planned by the one composer and executed by the backend the game declares in its [generation] section, or the one backend names — comfyui (the local ComfyUI route) or agent (your own image/video tools: the run waits as a job while you generate from its step request and answer with generate_answer); generate_answer — Answer a standing agent-route generation run: the artifact files you made with your own tools from the run's step request, the tool you used, and the cost when your route carries one; generate_status — One generation run as it stands: its job, and — while an agent-route run waits — the step request it waits on (the composed prompt, the references with their roles, the output spec) and the session folder it waits in |
 | `status` | Marks and verification state: the game's status, its marks and the verify reads. One root tool with 4 operations: call it with op naming the operation and the operation's own arguments beside it. Operations: status — The game's existing Working / Broken marks and notes, with counts by state; mark — Mark one workflow, action, step, kind or instance working or broken, with an optional note; mark_note_delete — Delete one note from a mark, by its position in the note list; verify — The pending Verify checks: what nobody has marked Working or Broken yet |
 | `feedback` | The feedback ledger: record and read what play and review found. One root tool with 3 operations: call it with op naming the operation and the operation's own arguments beside it. Operations: feedback — The feedback reports, newest first; feedback_report — File one feedback report: what is wrong, and where; feedback_seen — Mark one feedback report seen |
 | `server` | The server itself: what it is, what code it loaded from, and the map of its tools. One root tool with 2 operations: call it with op naming the operation and the operation's own arguments beside it. Operations: server_info — What this server itself is: the DepthDriver version, the checkout its code loaded from, the branch that checkout stands on, whether it has uncommitted changes, how far the code it serves stands behind or ahead of origin/main, the interpreter it runs under, and whether that checkout has moved since the server started; orient — The map of this server's tools: the families they fall into, how many operations each family holds, what each family is for, and every operation's name — composed from the live registry, so it cannot drift from the tools actually served |
@@ -229,9 +230,11 @@ interchangeable execution layer underneath. `prompt` and `art_needs` close the a
 layer: enumerate what a subject needs (`art_needs`), fetch each gap's composed packet (`prompt`, or
 the packet the map already carries), generate the art with any external generator, file it back
 (`refs_add`, `ingest`, `set`), and watch the map drain — no studio and no ComfyUI anywhere in it.
-`prompt` exposes only a run's dry *plan*: executing a run stays unexposed (see **Not exposed**
-below), and the packet is the run driver's own plan, so the MCP and CLI surfaces cannot hold two
-compositions of the same prompt.
+`prompt` exposes only a run's dry *plan*, and the packet is the run driver's own plan, so the MCP
+and CLI surfaces cannot hold two compositions of the same prompt. Executing a run on a declared
+backend is the `generate` family's work (issue #1808): the same plan, run as a job of record on
+the local route or on the agent's own tools, with the step record written at filing — the
+hand-carry above remains the fallback for routes no backend serves.
 
 **Tune tools — the `tune` root.** The tune loop — review a still, edit it, review again until the
 checklist passes, a fix is unknown, or the turn limit hits — exposed on the agent route (issue
@@ -249,6 +252,30 @@ and continues from the same place, so a session survives the server process that
 | `tune_start` | `type`, `id`, `step`, `image`, `role`, `turns?`, `locked?`, `restate?`, `seed?` | `{session, dest, schema, role, state, ask?}` — a session opened over the starting picture and advanced to its first question: a review question (the picture and the role's checks with their `fail_if` wording) or, when the loop ends without one, the finished report. `locked` lines ride every edit prompt exactly as written (the starting prompt's structural lines); `restate` lines are re-stated in every edit prompt. Needs `--write`. |
 | `tune_answer` | `session`, `verdict?`, `image?` | the next question, or `{state: "done", report}` — the finished `dd.tune/1` report. For a review question, `verdict` is the review object `{failed, checks, unjudged}`; for an edit question, `image` is the edited picture's path. An answer that does not fit the standing question is refused in plain words and the question stands. Needs `--write`. |
 | `tune_status` | `session` | the session as it stands: the question it waits on, or its finished report. Read-only. |
+
+**Generation tools — the `generate` root.** One subject step's generation run on a registered
+execution backend (issue #1808; design/generation-backends.md). The run is planned by the one
+composer — the same plan `prompt` returns as a packet — and executed by the backend the game
+declares in its `[generation]` section, or the one the start names: `comfyui`, the local route,
+or `agent`, the caller's own image/video tools standing in for it. On the agent route the run
+waits as a job: its step request (schema `dd.step-request/1` — the composed prompt and negative,
+the reference pictures with their role records, the size/seed/seconds output spec, and what the
+run makes) stands in a session folder under the game's wip (`agent-runs/<job id>/`), the caller
+generates from it with its own tools and answers with the artifact files, and the waiting job
+files them itself. Either way the run is a job of record in the one registry, so the `jobs`
+family watches it too, and when it lands, every artifact is registered on the subject's picture
+registry with the step record — the route actually used, the tool, the artifact's sha256
+(computed at filing, never reported by the route), the references used, the prompt, and the cost
+when the route carries one. A step the declared backend cannot satisfy — a capability from the
+closed vocabulary (text-to-image, image-edit, multi-reference, image-to-video, first-last-frame,
+audio) that its declaration does not hold — fails the job at planning time, in plain words,
+before anything executes.
+
+| tool | arguments | returns |
+|---|---|---|
+| `generate_start` | `type`, `id`, `step`, `kind`, `backend?`, `workflow?`, `prompt?`, `negative?`, `adjust?`, `seed?`, `size?`, `image?`, `pick?`, `drop?`, `exclude?` | `{job, request?, session?}` — the run as started: its job (the registry's own view), and, while an agent-route run waits, the step request it waits on and the session folder. Needs `--write`. |
+| `generate_answer` | `job`, `files`, `tool?`, `cost?` | the run as it stands after the answer — the waiting job wakes, files the artifacts and writes the step record; an answer naming a file outside the family the step makes is refused in plain words and the run keeps waiting. Needs `--write`. |
+| `generate_status` | `job` | `{job, request?, session?}` — the run as it stands: its job, and the standing step request while it waits. Read-only. |
 
 **Picture tools — the `img` root.** One operation per `dd img` tool, named by the CLI tool's own name
 (`info`, `crop`, `diff`, and so on), called as `img` with that `op`. Its arguments are exactly that tool's
@@ -409,7 +436,7 @@ hand-rolling. It only looks.
 **Read-only (default) vs `--write`.** Without `--write`, the server refuses before anything runs, in plain
 words — for example "read-only: start `dd mcp --write` to change anything" — and nothing is written. The
 writes are: `apply_scenario`, `audio_assemble`, `audio_attribute`, `audio_backfill`, `audio_batch`, `audio_diarize`, `audio_embed`, `audio_ingest`, `audio_transcribe`, `body_read`, `create`, `export_data`, `export_dataset`,
-`export_subject`, `feedback_report`, `feedback_seen`, `import_subject`, `job_cancel`, `job_start`, `link`, `mark`, `mark_note_delete`,
+`export_subject`, `feedback_report`, `feedback_seen`, `generate_answer`, `generate_start`, `import_subject`, `job_cancel`, `job_start`, `link`, `mark`, `mark_note_delete`,
 `pair`, `pair_remove`, `refs_add`, `refs_drift`, `refs_family_remove`, `refs_family_set`, `refs_fill`,
 `refs_fill_approve`, `refs_fill_reject`, `refs_ingest`, `refs_lift_facet`, `refs_place`,
 `refs_remove`, `refs_rule_add`, `refs_rule_remove`, `refs_seed`, `refs_signature_add`,
@@ -439,8 +466,8 @@ the handlers' own `_need_write` gate, the picture lists against `IMG_LOOK_ONLY` 
 `_img_writes` conditionals — a tool that changes sides without the prose following fails the
 check.)
 
-**Not exposed.** `run` (runs a saved ComfyUI workflow directly: runs go through actions instead, via
-`job_start` or the studio), `studio` (starts the phone studio itself), `init` (scaffolds a game),
+**Not exposed.** `run` (the CLI's own direct run: runs go through actions instead, via
+`job_start`, the studio, or the `generate` family's backend runs), `studio` (starts the phone studio itself), `init` (scaffolds a game),
 `doctor` (validates the machine, and prints rather than returning structured data), `profiles`
 (hardware profiles; the workflow fit in `catalog_workflows` is the part agents need). These stay CLI-only.
 
