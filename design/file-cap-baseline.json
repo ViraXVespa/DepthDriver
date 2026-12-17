@@ -158,29 +158,41 @@
     ]
   },
  {
-  "path": "depthdriver/clip/cli.py",
-  "bytes": 18340,
-  "raises": [
-   {
-    "from": 16211,
-    "to": 18340,
-    "reason": "docs/TOOLS.md",
-    "issue": "#2077"
-   }
-  ]
- },
+    "path": "depthdriver/clip/cli.py",
+    "bytes": 20400,
+    "raises": [
+      {
+        "from": 16211,
+        "to": 18340,
+        "reason": "docs/TOOLS.md",
+        "issue": "#2077"
+      },
+      {
+        "from": 18340,
+        "to": 20400,
+        "reason": "the title-animation landing: edit.py, cli.py and docs/TOOLS.md grow by the dd clip title tool, denominated per file in design/baseline-growth.d/2078-clip-edit.json, 2078-clip-cli.json and 2078-docs-tools.json",
+        "issue": "#2078"
+      }
+    ]
+  },
  {
-  "path": "depthdriver/clip/edit.py",
-  "bytes": 104447,
-  "raises": [
-   {
-    "from": 95995,
-    "to": 104447,
-    "reason": "docs/TOOLS.md",
-    "issue": "#2077"
-   }
-  ]
- },
+    "path": "depthdriver/clip/edit.py",
+    "bytes": 110303,
+    "raises": [
+      {
+        "from": 95995,
+        "to": 104447,
+        "reason": "docs/TOOLS.md",
+        "issue": "#2077"
+      },
+      {
+        "from": 104447,
+        "to": 110303,
+        "reason": "the title-animation landing: edit.py, cli.py and docs/TOOLS.md grow by the dd clip title tool, denominated per file in design/baseline-growth.d/2078-clip-edit.json, 2078-clip-cli.json and 2078-docs-tools.json",
+        "issue": "#2078"
+      }
+    ]
+  },
  {
   "path": "depthdriver/comfy/client.py",
   "bytes": 28750
