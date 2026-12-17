@@ -5011,6 +5011,7 @@ class TerritoryCaseTests(unittest.TestCase):
     PRE_1696_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1696_ACTION_FINGERPRINTS"]
     PRE_1957_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1957_ACTION_FINGERPRINTS"]
     PRE_1947_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1947_ACTION_FINGERPRINTS"]
+    PRE_2176_SETTLE_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2176_SETTLE_ACTION_FINGERPRINTS"]
     PRE_1959_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1959_ACTION_FINGERPRINTS"]
     PRE_1959_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1959_TERRITORY_ACTION_FINGERPRINTS"]
     PRE_1959_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_1959_WORKFLOW_FINGERPRINTS"]
@@ -6060,6 +6061,29 @@ class TerritoryCaseTests(unittest.TestCase):
         it. Only flatanim moved — no other case's closure reaches
         the collage check."""
         old = self.PRE_1696_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
+
+    def test_entries_recorded_before_the_2176_proportion_settle_read_stale(self):
+        """The twelve action entries from before the proportion
+        settle and charge fix (issue #2176) read stale: the mesh
+        judge's proportion claims now settle on the cited view's
+        own measure instead of a measure that may belong to
+        another view or may have failed, and the mesh review's
+        charge now asks the size question wherever a subject
+        declares parts instead of only of body-declaring subjects.
+        The mesh judge's code is part of the mesh-judged cases'
+        fingerprints and the review's text is part of the reviewed
+        cases' review identity, so the entries those cases were
+        judged under were judged under a settle and a charge that
+        no longer stand, and the old values are owed a re-run
+        under them."""
+        old = self.PRE_2176_SETTLE_ACTION_FINGERPRINTS
         doc = {"schema": ledger_mod.SCHEMA, "cases": {
             case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
         self.assertEqual(ledger_mod.validate_doc(doc), [])
