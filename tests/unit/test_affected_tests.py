@@ -22,6 +22,13 @@ class Selector(unittest.TestCase):
     def test_a_test_file_change_runs_itself(self):
         self.assertEqual(at.select_tests(["tests/unit/test_data.py"]), {"tests.unit.test_data"})
 
+    def test_a_deleted_test_file_selects_nothing(self):
+        # A deleted test file stands in the diff but not in the tree
+        # (issue #2312's whole-file cuts were the first to meet this):
+        # its module cannot run, and the deletion alone must not read
+        # as an unmapped change that answers with the whole suite.
+        self.assertEqual(at.select_tests(["tests/unit/test_gone.py"]), set())
+
     def test_a_catalog_change_runs_the_catalog_tests(self):
         got = at.select_tests(["depthdriver/catalog/actions.yaml"])
         self.assertIn("tests.unit.test_config", got)
