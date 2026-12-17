@@ -13778,6 +13778,28 @@ class LockTests(TempDirCase):
         self.assertEqual(watch_mod.status(ledger)["code"], "e" * 40)
         lock.release()
 
+    def test_code_is_recorded_with_the_checkout_it_lives_in(self):
+        """Issue #2322: the lock names the watch's checkout beside
+        its code stamp — the tree this code stands in, resolved by
+        the same probe that reads the stamp — so a reader serving
+        another checkout (the studio on its standing tree) can
+        derive the ledger's cases with the code that recorded them.
+        The checkout rides every later record the holder writes,
+        the way the stamp does, and status() hands it to readers."""
+        ledger = Path(self.td.name) / "smoke.json"
+        lock = watch_mod.WatchLock(self.path)
+        self.assertIsNone(lock.acquire())
+        lock.note_code("e" * 40)
+        doc = json.loads(self.path.read_text(encoding="utf-8"))
+        self.assertEqual(doc["code"], "e" * 40)
+        self.assertEqual(doc["checkout"], str(watch_mod._own_checkout(None)))
+        lock.note_activity({"kind": "waiting", "since": "2026-12-16T10:05:00-06:00"})
+        doc = json.loads(self.path.read_text(encoding="utf-8"))
+        self.assertEqual(doc["checkout"], str(watch_mod._own_checkout(None)))
+        self.assertEqual(watch_mod.status(ledger)["checkout"],
+                         str(watch_mod._own_checkout(None)))
+        lock.release()
+
     def test_a_denied_code_write_still_lands_with_the_next_record(self):
         """Issue #2218, the measured incident's exact shape: the code
         record's own write is denied at the watch's restart (the
