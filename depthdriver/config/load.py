@@ -36,6 +36,10 @@ class Game:
     problems: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)  # plain-words warnings (e.g. a skipped pack step), not problems
     pack: dict | None = None  # the resolved [style] pack (None when the game names none)
+    # Brick id -> {"brick": the loaded doc, "types": [type ids, in first-use
+    # order]}: every brick this game's types include. dd doctor and the Build
+    # list's "Bricks not set up" section read it (bricks.md §1.6).
+    brick_uses: dict[str, dict] = field(default_factory=dict)
 
     # ---- paths ---------------------------------------------------------------
     def _path(self, key: str, default: str) -> Path:
@@ -555,8 +559,16 @@ def _brick_values(game: Game, brick: dict, entry: dict, where: str, problems: li
 _OVERRIDE_KEYS = ("label", "help", "fields", "required")
 
 
-def _expand_include(game: Game, entry: dict, type_id: str, problems: list[str], seen_as: set) -> list[dict]:
-    """One `include:` line as the brick's steps, ids prefixed with the `as` name."""
+def _expand_include(game: Game, entry: dict, type_id: str, problems: list[str], seen_as: set,
+                    type_step_ids=(), earlier: dict | None = None) -> list[dict]:
+    """One `include:` line as the brick's steps, ids prefixed with the `as` name.
+
+    The brick's declarations (its `requires`, `inputs` and `gates`,
+    bricks.md §1.2) are judged for this type in the same pass —
+    `type_step_ids` is the type's own step ids and `earlier` maps each
+    earlier include's `as` name to the output names its brick declares —
+    and the inclusion is recorded on the game for the setup reads
+    (dd doctor, the Build list)."""
     ref = entry.get("include")
     where = f"types/{type_id}.yaml include {ref!r}"
     try:
@@ -572,6 +584,14 @@ def _expand_include(game: Game, entry: dict, type_id: str, problems: list[str], 
         problems.append(f"{where}: the name {as_name!r} is already used by another include in this type")
         return []
     seen_as.add(as_name)
+    problems += bricks_mod.brick_problems(game, brick, where, type_step_ids, earlier)
+    bid = str(brick.get("id") or as_name)
+    use = game.brick_uses.setdefault(bid, {"brick": brick, "types": []})
+    if type_id not in use["types"]:
+        use["types"].append(type_id)
+    if earlier is not None:
+        earlier[as_name] = [o["name"] for o in brick.get("outputs") or []
+                            if isinstance(o, dict) and o.get("name")]
     values = _brick_values(game, brick, entry, where, problems)
     version = str(brick.get("version") or "1.0.0")
     steps: list[dict] = []
@@ -641,11 +661,18 @@ def _expand_type_steps(game: Game, doc: dict, type_id: str, problems: list[str])
     out: list[dict] = []
     held: list[tuple[object, list[dict]]] = []
     seen_as: set = set()
+    # The type's own step ids and the outputs of the bricks included so
+    # far, in document order: a brick input's `step:` and `brick:` names
+    # are judged against them (bricks.md §1.2).
+    native_ids = {e["id"] for e in doc["steps"]
+                  if isinstance(e, dict) and "include" not in e and e.get("id")}
+    earlier: dict[str, list] = {}
     for entry in doc["steps"]:
         if not isinstance(entry, dict) or "include" not in entry:
             out.append(entry)
             continue
-        steps = _expand_include(game, entry, type_id, problems, seen_as)
+        steps = _expand_include(game, entry, type_id, problems, seen_as,
+                                native_ids, earlier)
         if entry.get("after"):
             held.append((entry["after"], steps))
         else:
