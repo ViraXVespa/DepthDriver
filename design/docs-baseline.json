@@ -661,7 +661,7 @@
  },
  {
   "path": "docs/TOOLS.md",
-  "bytes": 29609,
+  "bytes": 30623,
   "raises": [
    {
     "from": 25883,
@@ -686,6 +686,12 @@
     "to": 29609,
     "reason": "issue #2091: the region-patch format lands \u2014 recomposed over the moved main, its doc surfaces re-raised at their composed sizes",
     "issue": "#2091"
+   },
+   {
+    "from": 29609,
+    "to": 30623,
+    "reason": "TOOLS.md gains the master row in the Clips table, its example line and its Python-list name, as the clip-tools guard requires of a registered tool",
+    "issue": "#2073"
    }
   ]
  },

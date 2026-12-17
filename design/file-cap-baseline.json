@@ -158,29 +158,41 @@
     ]
   },
  {
-  "path": "depthdriver/clip/cli.py",
-  "bytes": 18340,
-  "raises": [
-   {
-    "from": 16211,
-    "to": 18340,
-    "reason": "docs/TOOLS.md",
-    "issue": "#2077"
-   }
-  ]
- },
+    "path": "depthdriver/clip/cli.py",
+    "bytes": 19816,
+    "raises": [
+      {
+        "from": 16211,
+        "to": 18340,
+        "reason": "docs/TOOLS.md",
+        "issue": "#2077"
+      },
+      {
+        "from": 18340,
+        "to": 19816,
+        "reason": "the loudness master (issue #2073): edit.py gains edit.master and its measured account, cli.py gains the master tool's argument shape and registry entry, TOOLS.md gains the master row and example",
+        "issue": "#2073"
+      }
+    ]
+  },
  {
-  "path": "depthdriver/clip/edit.py",
-  "bytes": 104447,
-  "raises": [
-   {
-    "from": 95995,
-    "to": 104447,
-    "reason": "docs/TOOLS.md",
-    "issue": "#2077"
-   }
-  ]
- },
+    "path": "depthdriver/clip/edit.py",
+    "bytes": 109027,
+    "raises": [
+      {
+        "from": 95995,
+        "to": 104447,
+        "reason": "docs/TOOLS.md",
+        "issue": "#2077"
+      },
+      {
+        "from": 104447,
+        "to": 109027,
+        "reason": "the loudness master (issue #2073): edit.py gains edit.master and its measured account, cli.py gains the master tool's argument shape and registry entry, TOOLS.md gains the master row and example",
+        "issue": "#2073"
+      }
+    ]
+  },
  {
   "path": "depthdriver/comfy/client.py",
   "bytes": 28750
