@@ -1588,7 +1588,7 @@
  },
  {
   "path": "depthdriver/studio/smoke.py",
-  "bytes": 55974,
+  "bytes": 56622,
   "raises": [
    {
     "from": 42632,
@@ -1613,7 +1613,13 @@
     "to": 55974,
     "reason": "issue #2322: the smoke payload's staleness is judged by the watch's code — watch.py's lock records the checkout beside the code stamp; studio/smoke.py carries the clock's second hand (the watch-code derivation routes, the behind-the-watch naming) with its docstrings",
     "issue": "#2322"
-   }
+   },
+      {
+        "from": 55974,
+        "to": 56622,
+        "reason": "the smoke payload serves the machine-author names (issue #1861)",
+        "issue": "#1861"
+      }
   ]
  },
  {

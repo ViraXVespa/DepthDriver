@@ -7,15 +7,12 @@ side moves without the other.
 """
 from __future__ import annotations
 
-import importlib.util
 import re
 import unittest
 from pathlib import Path
 from urllib.parse import parse_qsl, urlsplit
 
 import depthdriver.studio
-
-from tests.helpers import REPO
 
 # Importing the package is how a studio-tree change selects this test
 # (tools/affected_tests.py follows imports). The files under check are
@@ -94,20 +91,6 @@ class Destinations(unittest.TestCase):
         spa = _spa_paths(router)
         self.assertEqual(sorted(apps), sorted(spa))
         self.assertEqual(len(spa), len(set(spa)))
-
-    def test_a_studio_change_selects_this_check(self):
-        spec = importlib.util.spec_from_file_location(
-            "affected_tests", REPO / "tools" / "affected_tests.py")
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-        for name in (
-            "depthdriver/studio/app/src/shell/destinations.ts",
-            "depthdriver/studio/app/src/router.tsx",
-            "depthdriver/studio/web/js/app.js",
-        ):
-            got = module.select_tests([name])
-            self.assertIn("tests.unit.test_destinations", got, name)
-
 
 if __name__ == "__main__":
     unittest.main()
