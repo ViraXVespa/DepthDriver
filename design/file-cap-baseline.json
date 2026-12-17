@@ -193,7 +193,7 @@
  },
  {
   "path": "depthdriver/config/load.py",
-  "bytes": 41079,
+  "bytes": 42201,
   "raises": [
    {
     "from": 35228,
@@ -218,6 +218,12 @@
     "to": 41079,
     "reason": "issue #1914: a brick's requires, inputs and gates are read \u2014 the declarations reader lands in catalog/bricks.py and its shares land in load, check, the Build list and the doctor",
     "issue": "#1914"
+   },
+   {
+    "from": 41079,
+    "to": 42201,
+    "reason": "the hidden-name gate learns the host's case rules (issue #1859): host_folds_name_case and the folding comparison in Game.hidden",
+    "issue": "#1859"
    }
   ]
  },
@@ -682,23 +688,17 @@
   "bytes": 10158
  },
  {
-    "path": "depthdriver/drivers/proportion.py",
-    "bytes": 55736,
-    "raises": [
-      {
-        "from": 52498,
-        "to": 55217,
-        "reason": "issue #2092: mesh judging bound \u2014 context reuse, welded raster, hooking piece labels",
-        "issue": "#2092"
-      },
-      {
-        "from": 55217,
-        "to": 55736,
-        "reason": "issue #2321: the panel verdict rides the corroboration context \u2014 _panel_verdict and the bounded progress record in corroborate.py; the progress line and the judged record's claim count in the meshset run",
-        "issue": "#2321"
-      }
-    ]
-  },
+  "path": "depthdriver/drivers/proportion.py",
+  "bytes": 55217,
+  "raises": [
+   {
+    "from": 52498,
+    "to": 55217,
+    "reason": "issue #2092: mesh judging bound \u2014 context reuse, welded raster, hooking piece labels",
+    "issue": "#2092"
+   }
+  ]
+ },
  {
   "path": "depthdriver/drivers/ref_fill.py",
   "bytes": 16977,
@@ -995,7 +995,7 @@
  },
  {
     "path": "depthdriver/mesh/corroborate.py",
-    "bytes": 53273,
+    "bytes": 57604,
     "raises": [
       {
         "from": 38074,
@@ -1017,8 +1017,14 @@
       },
       {
         "from": 51125,
-        "to": 53273,
-        "reason": "issue #2321: the panel verdict rides the corroboration context \u2014 _panel_verdict and the bounded progress record in corroborate.py; the progress line and the judged record's claim count in the meshset run",
+        "to": 55456,
+        "reason": "the proportion fix (issue #2176): the view-scoped proportion settlement in corroborate.py, and in review.py the proportion leg charged wherever declared parts stand with the diminished-part naming and the version 10 contract note \u2014 the size question asked in every enrolment shape, settled only on a view whose measure was successfully taken",
+        "issue": "#2176"
+      },
+      {
+        "from": 55456,
+        "to": 57604,
+        "reason": "issue #2321: the panel verdict rides the corroboration context — _panel_verdict and the bounded progress record in corroborate.py; the progress line and the judged record's claim count in the meshset run",
         "issue": "#2321"
       }
     ]
@@ -1210,7 +1216,7 @@
  },
  {
     "path": "depthdriver/smoke/review.py",
-    "bytes": 109685,
+    "bytes": 112051,
     "raises": [
       {
         "from": 87525,
@@ -1256,8 +1262,14 @@
       },
       {
         "from": 109322,
-        "to": 109685,
-        "reason": "issue #2321: the panel verdict rides the corroboration context \u2014 _panel_verdict and the bounded progress record in corroborate.py; the progress line and the judged record's claim count in the meshset run",
+        "to": 111688,
+        "reason": "the proportion fix (issue #2176): the view-scoped proportion settlement in corroborate.py, and in review.py the proportion leg charged wherever declared parts stand with the diminished-part naming and the version 10 contract note \u2014 the size question asked in every enrolment shape, settled only on a view whose measure was successfully taken",
+        "issue": "#2176"
+      },
+      {
+        "from": 111688,
+        "to": 112051,
+        "reason": "issue #2321: the panel verdict rides the corroboration context — _panel_verdict and the bounded progress record in corroborate.py; the progress line and the judged record's claim count in the meshset run",
         "issue": "#2321"
       }
     ]
@@ -1816,7 +1828,7 @@
  },
  {
   "path": "tools/fingerprint_records.py",
-  "bytes": 24139,
+  "bytes": 39395,
   "raises": [
    {
     "from": null,
@@ -1835,6 +1847,12 @@
     "to": 24160,
     "reason": "the numbering read (issue #2238): check learns the pure numbering diff \u2014 the plan recomputed over the base's standing chain and each added record compared against the record it numbers",
     "issue": "#2238"
+   },
+   {
+    "from": 24139,
+    "to": 39395,
+    "reason": "the draft verb: the PR-time derivation aid that fills a fingerprint move record's mechanical half \u2014 the fold and pin helpers, the per-view drafting, and the here/base derivations (issue #2100)",
+    "issue": "#2100"
    }
   ]
  },
@@ -1878,7 +1896,7 @@
  },
  {
     "path": "tools/meshset/run.py",
-    "bytes": 49369,
+    "bytes": 52718,
     "raises": [
       {
         "from": 31963,
@@ -1900,8 +1918,14 @@
       },
       {
         "from": 48928,
-        "to": 49369,
-        "reason": "issue #2321: the panel verdict rides the corroboration context \u2014 _panel_verdict and the bounded progress record in corroborate.py; the progress line and the judged record's claim count in the meshset run",
+        "to": 52277,
+        "reason": "the aggregate shape refusal and the failure record: _check_score_inputs names an unrecognised record shape before scoring, and main writes a crashed aggregate's failure where the summary goes (issue #2325)",
+        "issue": "#2325"
+      },
+      {
+        "from": 52277,
+        "to": 52718,
+        "reason": "issue #2321: the panel verdict rides the corroboration context — _panel_verdict and the bounded progress record in corroborate.py; the progress line and the judged record's claim count in the meshset run",
         "issue": "#2321"
       }
     ]
@@ -1937,35 +1961,41 @@
   ]
  },
  {
-  "path": "tools/pre_pr_gate.py",
-  "bytes": 17236,
-  "raises": [
-   {
-    "from": 14734,
-    "to": 14907,
-    "reason": "the gate collects the declared code-map check's verdict with the other declared checks, and its header names the #2055 reconciliation",
-    "issue": "#2055"
-   },
-   {
-    "from": 14907,
-    "to": 15021,
-    "reason": "tools/coupling.py is the coupling pattern's one tool: a single stdlib file carried identically by every coupled repo",
-    "issue": "#2112"
-   },
-   {
-    "from": 15021,
-    "to": 16673,
-    "reason": "tools/pre_pr_gate.py",
-    "issue": "#2162"
-   },
-   {
-    "from": 16673,
-    "to": 17236,
-    "reason": "the gate's docstring records its residual nature (the #2233 shrink): the local runner for the declaration's direct steps, with the incapacity judgment retired from the step runner to the one landing-check consumption",
-    "issue": "#2233"
-   }
-  ]
- },
+    "path": "tools/pre_pr_gate.py",
+    "bytes": 22265,
+    "raises": [
+      {
+        "from": 14734,
+        "to": 14907,
+        "reason": "the gate collects the declared code-map check's verdict with the other declared checks, and its header names the #2055 reconciliation",
+        "issue": "#2055"
+      },
+      {
+        "from": 14907,
+        "to": 15021,
+        "reason": "tools/coupling.py is the coupling pattern's one tool: a single stdlib file carried identically by every coupled repo",
+        "issue": "#2112"
+      },
+      {
+        "from": 15021,
+        "to": 16673,
+        "reason": "tools/pre_pr_gate.py",
+        "issue": "#2162"
+      },
+      {
+        "from": 16673,
+        "to": 17236,
+        "reason": "the gate's docstring records its residual nature (the #2233 shrink): the local runner for the declaration's direct steps, with the incapacity judgment retired from the step runner to the one landing-check consumption",
+        "issue": "#2233"
+      },
+      {
+        "from": 17236,
+        "to": 22265,
+        "reason": "the gate gains the host gate-slot semaphore (issue #2349): at most two gates run their checks on this host at once, held as an flock slot for the whole run, with printed waiting lines \u2014 the cap as mechanism, not convention",
+        "issue": "#2349"
+      }
+    ]
+  },
  {
   "path": "tools/release_check.py",
   "bytes": 23516

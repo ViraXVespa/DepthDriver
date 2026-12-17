@@ -812,10 +812,55 @@ def _required_catch(n: int) -> int:
     return math.ceil(2 * n / 3)
 
 
+def _check_score_inputs(rows: list[dict], entries: list[dict]) -> None:
+    """Refuse a record shape the aggregate cannot score, naming the
+    mismatch. The aggregate used to index rows and entries blindly,
+    so a caller handing it the wrong shape — the #2176 diagnosis
+    driver passed the set's entries where its rows belonged — died
+    on a bare KeyError after every reading was already burned, and
+    the run produced no summary at all (issue #2325). A shape the
+    aggregate cannot score is refused here, up front, in words."""
+    for index, row in enumerate(rows):
+        if not isinstance(row, dict):
+            raise ValueError(
+                f"score_configuration refuses: row {index} is a "
+                f"{type(row).__name__}, not a judged reading record")
+        if "entry" not in row:
+            carried = ", ".join(sorted(str(k) for k in row.keys()))
+            tell = (" — it carries a set entry's keys, not a "
+                    "reading's; the rows and entries arguments may "
+                    "be swapped" if {"id", "kind"} & set(row) else "")
+            raise ValueError(
+                f"score_configuration refuses: row {index} carries "
+                f"no 'entry' key (keys: {carried}){tell}")
+        judged = row.get("judged")
+        if not isinstance(judged, dict) or "state" not in judged \
+                or "suspicions" not in judged:
+            raise ValueError(
+                f"score_configuration refuses: row {index} (entry "
+                f"{row['entry']!r}) carries no judged record with a "
+                "state and suspicions — score judged readings, not "
+                "raw ones")
+        if not isinstance(row.get("review"), dict):
+            raise ValueError(
+                f"score_configuration refuses: row {index} (entry "
+                f"{row['entry']!r}) carries no review record")
+    for index, entry in enumerate(entries):
+        if not isinstance(entry, dict) or "id" not in entry \
+                or "kind" not in entry:
+            carried = ", ".join(sorted(str(k) for k in entry.keys())) \
+                if isinstance(entry, dict) else type(entry).__name__
+            raise ValueError(
+                f"score_configuration refuses: entry {index} carries "
+                f"no 'id'/'kind' pair (keys: {carried}) — the entries "
+                "argument takes the set's manifest entries")
+
+
 def score_configuration(rows: list[dict], entries: list[dict]) -> dict:
     """Score one configuration's judged readings against the bar.
     `rows` are judged readings: {entry, model, rep, reading, review,
     judged}. Returns the per-entry record and the bar's verdict lines."""
+    _check_score_inputs(rows, entries)
     by_entry: dict[str, list[dict]] = {}
     for row in rows:
         by_entry.setdefault(row["entry"], []).append(row)
@@ -959,21 +1004,36 @@ def main(argv: list[str] | None = None) -> int:
     configurations: dict[tuple, list[dict]] = {}
     for row in judged:
         configurations.setdefault((row.get("model"), row.get("rep")), []).append(row)
-    report: dict = {"configurations": {}}
-    for (model, rep), config_rows in sorted(configurations.items()):
-        score = score_configuration(config_rows, entries)
-        report["configurations"][f"{model} x {rep}"] = score
-        print(f"\n== {model} x {rep} ==")
-        for entry_id, record in sorted(score["entries"].items()):
-            print(f"  {entry_id}: {record}")
-        if score["bar_failures"]:
-            for line in score["bar_failures"]:
-                print(" ", line)
-        else:
-            print("  BAR: passed on the entries read")
     out_path = args.out or (args.home / "results" /
                             f"run-{time.strftime('%Y%m%d-%H%M%S')}.json")
     out_path.parent.mkdir(parents=True, exist_ok=True)
+    report: dict = {"configurations": {}}
+    try:
+        for (model, rep), config_rows in sorted(configurations.items()):
+            score = score_configuration(config_rows, entries)
+            report["configurations"][f"{model} x {rep}"] = score
+            print(f"\n== {model} x {rep} ==")
+            for entry_id, record in sorted(score["entries"].items()):
+                print(f"  {entry_id}: {record}")
+            if score["bar_failures"]:
+                for line in score["bar_failures"]:
+                    print(" ", line)
+            else:
+                print("  BAR: passed on the entries read")
+    except Exception as exc:
+        # A crashed aggregate must not read as a completed run: the
+        # failure is written where a reader looks for the summary,
+        # with the readings themselves, and the run exits failed
+        # (issue #2325 — the #2176 diagnosis run's readings all
+        # completed and its aggregate died, leaving neither a
+        # summary nor a failure record where one was looked for).
+        failure = {"aggregate_error": f"{type(exc).__name__}: {exc}",
+                   "readings": [{k: v for k, v in row.items()} for row in judged]}
+        out_path.write_text(json.dumps(failure, indent=1, default=str),
+                            encoding="utf-8")
+        print(f"\nAGGREGATE PROBLEM: {type(exc).__name__}: {exc}")
+        print("wrote", out_path, "(the failure record; no summary stands)")
+        return 2
     serialisable = {"configurations": report["configurations"],
                     "readings": [{k: v for k, v in row.items()} for row in judged]}
     out_path.write_text(json.dumps(serialisable, indent=1, default=str), encoding="utf-8")
