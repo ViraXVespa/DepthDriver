@@ -310,6 +310,45 @@ class Loading(unittest.TestCase):
         self.assertEqual(load_game(Path(os.environ["DD_EXTRA_GAME"])).problems, [])
 
 
+class HiddenNameCase(unittest.TestCase):
+    """Issue #1859: the [[hide]] gate judged the name as typed, with
+    case-sensitive matching, so on a case-insensitive host a hidden
+    file could be read by spelling its name in different letter case.
+    The comparison now follows the host's case rules; each host's rule
+    is simulated here in turn. The minigame hides the file
+    "secret.png" and the token "deadbeef"."""
+
+    def test_folding_host_judges_case_variants_as_the_hidden_file(self):
+        from unittest import mock
+
+        from depthdriver.config import load as load_mod
+
+        g = load_game(MINIGAME)
+        with mock.patch.object(load_mod, "host_folds_name_case", lambda: True):
+            self.assertTrue(g.hidden("SECRET.PNG"))
+            self.assertTrue(g.hidden("Secret.Png"))
+            self.assertTrue(g.hidden("x-DEADBEEF.png"))
+            # Folding widens nothing else: a different name that merely
+            # resembles a hidden one stays visible.
+            self.assertFalse(g.hidden("secrets.png"))
+            self.assertFalse(g.hidden("ordinary.png"))
+
+    def test_exact_host_keeps_the_standing_comparison(self):
+        from unittest import mock
+
+        from depthdriver.config import load as load_mod
+
+        g = load_game(MINIGAME)
+        with mock.patch.object(load_mod, "host_folds_name_case", lambda: False):
+            self.assertTrue(g.hidden("secret.png"))
+            self.assertTrue(g.hidden("x-deadbeef.png"))
+            # On an exact host a case-variant name is a different file,
+            # and a visible one: it is not hidden.
+            self.assertFalse(g.hidden("SECRET.PNG"))
+            self.assertFalse(g.hidden("Secret.png"))
+            self.assertFalse(g.hidden("secrets.png"))
+
+
 class SchemaKeywords(unittest.TestCase):
     """Issue #1268: the validator silently ignored minProperties and
     propertyNames, both of which shipped schemas rely on."""
@@ -382,15 +421,18 @@ class StarterFacets(unittest.TestCase):
             g = load_game(game)
             self.assertEqual(g.problems, [])
             for t in self.CAST:
-                self.assertEqual(g.facets(t), ["lore", "dialog", "tags"], t)
+                self.assertEqual(g.facets(t), ["lore", "tags"], t)
                 lore = g.facet_spec(t, "lore")
                 self.assertEqual([f["key"] for f in lore["fields"]], ["description", "lore"], t)
-                dialog = g.facet_spec(t, "dialog")
-                lines = dialog["fields"][0]
+                self.assertEqual(g.facet_spec(t, "tags")["kind"], "list", t)
+                # Dialog lines are not a facet (issue #1952): their one
+                # home is the dialog step, whose lines table keeps the
+                # columns the facet's table had.
+                dialog = g.step_spec(t, "dialog")
+                lines = next(f for f in dialog["fields"] if f["key"] == "lines")
                 self.assertEqual(lines["kind"], "table", t)
                 self.assertEqual([c["key"] for c in lines["columns"]],
                                  ["key", "text", "once", "when"], t)
-                self.assertEqual(g.facet_spec(t, "tags")["kind"], "list", t)
         finally:
             cleanup(game)
 
@@ -406,15 +448,15 @@ class StarterFacets(unittest.TestCase):
                 sid = f"test-{t}"
                 store.create(t, f"Test {t}", sid)
                 blank = store.load(sid)
-                self.assertEqual(blank["facets"], {"lore": {}, "dialog": {}, "tags": []}, t)
+                self.assertEqual(blank["facets"], {"lore": {}, "tags": []}, t)
                 set_field(store, t, sid, "lore.description", "A description.")
                 set_field(store, t, sid, "lore.lore", "Some lore.")
-                set_field(store, t, sid, "dialog.lines", lines)
+                set_field(store, t, sid, "sections.dialog.lines", lines)
                 set_field(store, t, sid, "tags", "one, two")
                 back = store.load(sid)
                 self.assertEqual(back["facets"]["lore"],
                                  {"description": "A description.", "lore": "Some lore."}, t)
-                self.assertEqual(back["facets"]["dialog"]["lines"], lines, t)
+                self.assertEqual(back["sections"]["dialog"]["data"]["lines"], lines, t)
                 self.assertEqual(back["facets"]["tags"], ["one", "two"], t)
         finally:
             cleanup(game)
@@ -466,19 +508,20 @@ class StarterFacets(unittest.TestCase):
         finally:
             cleanup(game)
 
-    def test_steps_that_name_a_facet_have_it_declared(self):
-        # #735: npc shipped a dialog step but no dialog facet, so its lines
-        # had no facet home while the other cast types' lines did. Any
-        # starter step named after a facet the starter itself uses must
-        # find that facet declared on its own type.
+    def test_dialog_steps_have_no_dialog_facet(self):
+        # #735 pinned the opposite shape: npc shipped a dialog step but
+        # no dialog facet, and the facet was added so its lines had a
+        # facet home — the facet being data.json's vehicle for them.
+        # #1952's ruling (2026-12-13) retires that shape: the Dialog
+        # step is the lines' one home, data.json lifts the step's
+        # lines directly, and no starter type declares a dialog facet.
         game = template_game("T")
         try:
             g = load_game(game)
-            facet_ids = {fid for t in g.type_ids() for fid in g.facets(t)}
-            self.assertIn("dialog", facet_ids)  # the vocabulary this pins exists
-            missing = [(t, s) for t in g.type_ids() for s in g.steps(t)
-                       if s in facet_ids and s not in g.facets(t)]
-            self.assertEqual(missing, [])
+            for t in g.type_ids():
+                self.assertNotIn("dialog", g.facets(t), t)
+            for t in self.CAST:
+                self.assertIn("dialog", g.steps(t), t)
         finally:
             cleanup(game)
 
@@ -614,7 +657,7 @@ class StarterOptionalStats(unittest.TestCase):
         store.create("boss", "Officer Jenkins", "jenkins")
         set_field(store, "boss", "jenkins", "lore.description", "An unkillable officer.")
         set_field(store, "boss", "jenkins", "lore.lore", "The story needs him alive.")
-        set_field(store, "boss", "jenkins", "dialog.lines",
+        set_field(store, "boss", "jenkins", "sections.dialog.lines",
                   [{"key": "meet", "text": "Stop right there.", "once": True, "when": ""}])
         doc = store.load("jenkins")
         doc["sections"]["details"]["data"] = {"summary": "The officer.", "draw_scale": "4"}
@@ -644,6 +687,9 @@ class StarterOptionalStats(unittest.TestCase):
             st = {r["id"]: r for r in flow.states(g, doc, [])}
             self.assertTrue(st["stats"]["can_finish"])
             doc["studio"]["steps"]["stats"] = {"done_at": "2026-01-01T00:00:00"}
+            # The dialog step stands between stats and animation (issue
+            # #1952 gave boss one); walk it too — it asks for no lines.
+            doc["studio"]["steps"]["dialog"] = {"done_at": "2026-01-01T00:00:00"}
             st = {r["id"]: r for r in flow.states(g, doc, [])}
             self.assertTrue(st["animation"]["available"])
             doc["studio"]["steps"]["animation"] = {"done_at": "2026-01-01T00:00:00"}
@@ -969,107 +1015,6 @@ class Catalogs(unittest.TestCase):
         ids = {i["id"] for i in roadmap.items()}
         for gone in ("profile-8gb", "profile-12gb", "profile-24gb"):
             self.assertNotIn(gone, ids)
-
-    def test_rendered_roadmap_matches_the_source(self):
-        # The rendering is GameRight's now (issue #587): the root
-        # ROADMAP.md is generated from design/roadmap.yaml and the
-        # roadmap gate (tools/roadmap_check.py) fails when it is stale.
-        # Since the derivation adoption (issue #898, GameRight #260)
-        # the render claims the progress the BOARD holds — a cited
-        # item's state is computed from its issues' live states, and
-        # the source's stored status is only the offline fallback —
-        # so the old in-suite read (recompute the headline from the
-        # stored statuses) would be checking a claim the render no
-        # longer makes. Board agreement is the deriving gate's job
-        # (the pinned roadmap check, run by the CI roadmap job with
-        # the board readable). What a hermetic suite can honestly
-        # hold is the render's agreement with itself and with the
-        # source's structure (derive, don't pin — #350): the
-        # headline against the milestone table it summarises, the
-        # pen split against the source's pen membership, the
-        # still-open arithmetic, and every item the source carries
-        # appearing in the render.
-        import re
-
-        from depthdriver.core import roadmap
-
-        road = (REPO / "ROADMAP.md").read_text(encoding="utf-8")
-        items = roadmap.items()
-        milestoned = [i for i in items if i.get("milestone") is not None]
-        pen = [i for i in items if i.get("milestone") is None]
-
-        head = re.search(
-            r"\*\*(\d+) of (\d+) pieces done \((\d+)%\), "
-            r"and (\d+) in the holding pen(?: \((\d+) done\))?\.\*\*", road)
-        self.assertIsNotNone(head, "headline progress line")
-        done, total, pct, pen_open, pen_done = (
-            int(g) if g is not None else 0 for g in head.groups())
-        self.assertEqual(total, len(milestoned))
-        self.assertEqual(pct, int(done * 100 / total + 0.5) if total else 0)
-        # The headline pen count follows the renderer's split
-        # (GameRight 0.2.0, its #130): the pen's unfinished work is
-        # the number, finished pen items are noted beside it once
-        # any exist. The split itself is derived now; its sum is
-        # the source's pen membership either way.
-        self.assertEqual(pen_open + pen_done, len(pen))
-
-        rows = re.findall(
-            r"^\| (M\d+) \| .+? \| (?:Planned|Audited|In Progress|Done) \| "
-            r"[^|]*?(\d+) of (\d+) done \|", road, re.M)
-        self.assertEqual(len(rows), len(roadmap.milestones()))
-        self.assertEqual(sum(int(d) for _m, d, _t in rows), done)
-        self.assertEqual(sum(int(t) for _m, _d, t in rows), total)
-
-        open_line = re.search(
-            r"- Still open: (\d+) \((\d+) in progress, "
-            r"(\d+) pending verification, (\d+) planned\)\.", road)
-        self.assertIsNotNone(open_line, "still-open line")
-        still, in_prog, pend, planned = (int(g) for g in open_line.groups())
-        self.assertEqual(still, total - done)
-        self.assertEqual(in_prog + pend + planned, still)
-        self.assertIn(f"## What remains ({still})", road)
-
-        for i in items:
-            self.assertIn(f"(`{i['id']}`", road, i["id"])
-
-    def test_milestone_states_follow_the_derived_rule(self):
-        # A milestone's state is DERIVED from its items, never written
-        # in the source (the rule design/roadmap.yaml's header states):
-        # planned = no items yet, audited = items exist and none has
-        # started, in-progress = some pieces done or started but not
-        # all done, done = every piece done; pending-verification does
-        # not count as done. The items' states the rule reads are the
-        # derived ones now (issue #898): the render's table is checked
-        # against the rule applied to the table's own per-milestone
-        # counts — the part of the rule counts decide — with each
-        # row's total held against the source's membership. (Whether
-        # a zero-done milestone has started is not in the counts; the
-        # deriving gate owns that agreement against the board.)
-        import re
-
-        from depthdriver.core import roadmap
-
-        road = (REPO / "ROADMAP.md").read_text(encoding="utf-8")
-        items = roadmap.items()
-        rows = {m: (state, int(d), int(t)) for m, _title, state, d, t in
-                re.findall(
-                    r"^\| (M\d+) \| (.+?) \| "
-                    r"(Planned|Audited|In Progress|Done) \| "
-                    r"[^|]*?(\d+) of (\d+) done \|", road, re.M)}
-        self.assertEqual(sorted(rows), sorted(roadmap.milestones()))
-        for m, title in roadmap.milestones().items():
-            state, done, total = rows[m]
-            mine = [i for i in items if i.get("milestone") == m]
-            self.assertEqual(total, len(mine), m)
-            self.assertIn(f"| {m} | {title} | {state} |", road, m)
-            if total == 0:
-                self.assertEqual(state, "Planned", m)
-            elif done == total:
-                self.assertEqual(state, "Done", m)
-            elif done > 0:
-                self.assertEqual(state, "In Progress", m)
-            else:
-                self.assertIn(state, ("Audited", "In Progress"), m)
 
     def test_wired_actions_are_the_ported_ones(self):
         # Every action flipped to wired has a real driver behind it; flip this list

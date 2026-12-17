@@ -235,7 +235,7 @@ class McpCase(GameCase):
         tools = got[1]["result"]["tools"]
         names = [t["name"] for t in tools]
         self.assertEqual(names, ["subjects", "catalog", "build", "checks", "jobs",
-                                 "tune", "status", "feedback", "server", "img"])
+                                 "tune", "generate", "status", "feedback", "server", "img"])
         by_name = {t["name"]: t for t in tools}
         subjects_ops = by_name["subjects"]["inputSchema"]["properties"]["op"]["enum"]
         for want in ("get", "get_many", "find", "create", "set", "set_many", "link",
@@ -844,7 +844,7 @@ class McpCase(GameCase):
         from depthdriver.mcp.server import IMG_LOOK_ONLY
 
         conditional = {"diff", "pose-variant", "regions", "pixelgrid", "filter",
-                       "style-profile"}
+                       "style-profile", "patch"}
         writers = {"gridlines", "crop", "trim", "pad", "fit", "fit-like", "despeckle",
                    "flip", "rotate", "scale", "alpha", "snap", "ladder", "hue-band", "normal-map",
                    "material-maps", "snap-seq", "colour-lock", "colour-fix", "unfake",
@@ -862,6 +862,25 @@ class McpCase(GameCase):
         self.assertFalse(IMG_LOOK_ONLY & conditional)
         self.assertFalse(IMG_LOOK_ONLY & writers)
         self.assertFalse(conditional & writers)
+
+    def test_img_patch_write_gate_is_conditional(self):
+        # Issue #2091: patch's reads (the region hash, the verify audit)
+        # write nothing and stand open in read-only mode; an apply is a
+        # write and is refused there. (design/region-patches.md)
+        out_path = self.root / "patched.png"
+        line = "region:box=0x0x2x2;fill:color=090909"
+        got = self.call("img_patch", {"image": str(self.pic), "region": "box=0,0,2,2"})
+        self.assertTrue(got.get("ok"), got)
+        self.assertIn("expect", got)
+        refused = self.call("img_patch", {"image": str(self.pic), "patch": line,
+                                          "out": str(out_path)})
+        self.assertTrue(refused.get("isError"))
+        self.assertIn("read-only", refused["text"])
+        self.assertFalse(out_path.exists())
+        res = self.call("img_patch", {"image": str(self.pic), "patch": line,
+                                      "out": str(out_path)}, write=True)
+        self.assertTrue(res["ok"], res)
+        self.assertTrue(out_path.is_file())
 
     # ---- catalogs, build, roadmap --------------------------------------------
 

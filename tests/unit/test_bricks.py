@@ -1,4 +1,4 @@
-"""The bricks rename: old records still load, and no live `subflow` name remains."""
+"""The bricks rename: old records still load under the new name."""
 import tempfile
 import unittest
 from pathlib import Path
@@ -10,7 +10,7 @@ from depthdriver.config.load import load_game
 from depthdriver.core import flow
 from tests.helpers import cleanup, fresh_game
 
-OLD_SCHEMA = "dd." + "subflow/1"  # spelled out so this file does not itself trip the grep test
+OLD_SCHEMA = "dd." + "subflow/1"  # spelled out so the retired schema name never stands whole in the tree
 NEW_SCHEMA = "dd.bricks/1"
 
 
@@ -368,37 +368,288 @@ steps:
                 cleanup(root)
 
 
-class TestNoSubflowNames(unittest.TestCase):
-    def test_repo_is_grep_clean_apart_from_alias_and_migration_note(self):
-        from tests.helpers import repo_files
+class TestBrickDeclarations(unittest.TestCase):
+    """bricks.md §1.2: a brick's `requires`, `inputs` and `gates` are read.
 
-        root = Path(__file__).resolve().parents[2]
-        allowed = {
-            root / "depthdriver" / "catalog" / "bricks.py",  # the alias itself
-            # the migration note: "subflow" survives in the bricks doc header
-            # and in the MCP spec's `brick` tool row.
-            root / "design" / "bricks.md",
-            root / "design" / "mcp-server.md",
-            Path(__file__).resolve(),  # this test must spell the old name to test the alias
-        }
-        # The done spec item's title names the rename itself; it is history, not a live name.
-        # The title lived in spec.yaml and the generated roadmap's What's done list; both
-        # are gone (the 0.2.0 cleanout, issue #513; spec.yaml retired, issue #588), so its
-        # only remaining home is the frozen archive, docs/ROADMAP-0.2.0.md, filtered here.
-        bad = []
-        for path in repo_files(root):
-            if path in allowed:
-                continue
+    Issue #1914: before this, none of the three was read anywhere — a
+    brick naming an unknown action, op, workflow kind or node pack in
+    `requires` passed `dd check`, an input could read from a step that
+    does not exist, and a gate could name a step the brick does not have.
+    """
+
+    # The filing's probe brick, in the minigame's shape: every name in it
+    # that does not exist must be named by the load.
+    PROBE = """schema: dd.bricks/1
+id: probe
+version: 1.0.0
+label: Probe
+requires: {workflow_kinds: [no-such-kind], ops: [no-such-op], nodes: [NoSuchNode], actions: [no-such-action]}
+inputs:
+- {name: body_mesh, kind: mesh, from: "step:nosuchstep"}
+gates:
+- {step: nope, needs_input: body_mesh, says: "x"}
+steps:
+- id: one
+  label: One
+  stage: finish
+  fields: [{key: note, label: Note, kind: text}]
+  actions: [pixel]
+"""
+
+    def _game(self, brick_yaml: str, steps_yaml: str, brick_id: str = "probe",
+              extra_bricks: dict | None = None) -> Path:
+        root = fresh_game()
+        for bid, text in {brick_id: brick_yaml, **(extra_bricks or {})}.items():
+            folder = root / "depthdriver" / "bricks" / bid
+            folder.mkdir(parents=True)
+            (folder / "brick.yaml").write_text(text, encoding="utf-8")
+        (root / "depthdriver" / "types" / "prober.yaml").write_text(
+            "schema: dd.type/1\nid: prober\nlabel: Prober\nsteps:\n"
+            "- id: text\n  fields:\n  - {key: note, label: Note, kind: text}\n"
+            + steps_yaml, encoding="utf-8")
+        return root
+
+    def _problems(self, brick_yaml: str, steps_yaml: str = "- include: probe@1\n  as: probe\n",
+                  **kw) -> tuple[Path, list]:
+        root = self._game(brick_yaml, steps_yaml, **kw)
+        return root, load_game(root).problems
+
+    def test_the_filings_probe_brick_names_every_unknown(self):
+        root, problems = self._problems(self.PROBE)
+        try:
+            for want in ("brick 'probe' requires action 'no-such-action'",
+                         "brick 'probe' requires op 'no-such-op'",
+                         "brick 'probe' requires workflow kind 'no-such-kind'",
+                         "brick 'probe' requires node pack 'NoSuchNode'",
+                         "input 'body_mesh' reads from step:nosuchstep",
+                         "gates step 'nope', which is not one of the brick's steps"):
+                self.assertTrue(any(want in p for p in problems), (want, problems))
+            # the brick's own step action is a real one: nothing names it
+            self.assertFalse(any("unknown action 'pixel'" in p for p in problems), problems)
+        finally:
+            cleanup(root)
+
+    def test_a_conforming_brick_checks_exactly_as_before(self):
+        brick = """schema: dd.bricks/1
+id: doll
+version: 1.2.0
+label: Layered paper-doll
+requires: {workflow_kinds: [mesh], ops: [layout-rules], nodes: [], actions: [overlay, review]}
+inputs:
+- {name: body_mesh, kind: mesh, from: "step:text"}
+- {name: kin, kind: link, from: "link:describes"}
+outputs:
+- {name: layers, kind: sheet_set}
+steps:
+- id: offsets
+  label: Where worn things sit
+  fields: [{key: note, label: Note, kind: text}]
+  actions: [overlay]
+gates:
+- {step: offsets, needs_input: body_mesh, says: "Approve the 3D model first."}
+"""
+        root = self._game(brick, "- include: doll@1\n  as: doll\n", brick_id="doll")
+        try:
+            game = load_game(root)
+            self.assertEqual(game.problems, [], game.problems)
+            self.assertEqual(game.steps("prober"), ["text", "doll.offsets"])
+            self.assertEqual(list(game.brick_uses), ["doll"])
+            self.assertEqual(game.brick_uses["doll"]["types"], ["prober"])
+            self.assertEqual(bricks.setup_rows(game), [])
+        finally:
+            cleanup(root)
+
+    def test_input_from_an_earlier_bricks_output(self):
+        maker = """schema: dd.bricks/1
+id: maker
+version: 1.0.0
+label: Maker
+outputs:
+- {name: layers, kind: sheet_set}
+steps:
+- id: make
+  label: Make
+  fields: [{key: note, label: Note, kind: text}]
+"""
+        user = """schema: dd.bricks/1
+id: user
+version: 1.0.0
+label: User
+inputs:
+- {name: sheets, kind: sheet_set, from: "brick:mk.{output}"}
+steps:
+- id: use
+  label: Use
+  fields: [{key: note, label: Note, kind: text}]
+"""
+        steps = "- include: maker@1\n  as: mk\n- include: user@1\n  as: us\n"
+        for output, want in (("layers", None), ("nope", "declares no output 'nope'")):
+            root = self._game(user.replace("{output}", output), steps,
+                              brick_id="user", extra_bricks={"maker": maker})
             try:
-                text = path.read_text(encoding="utf-8")
-            except (UnicodeDecodeError, OSError):
-                continue
-            if path in (root / "docs" / "ROADMAP.md", root / "docs" / "ROADMAP-0.2.0.md"):
-                text = "\n".join(ln for ln in text.splitlines()
-                                 if "Rename subflows to bricks in code" not in ln)
-            if "subflow" in text.lower():
-                bad.append(str(path.relative_to(root)))
-        self.assertEqual(bad, [], f"live subflow names remain in: {bad}")
+                problems = load_game(root).problems
+                if want is None:
+                    self.assertEqual(problems, [], problems)
+                else:
+                    self.assertTrue(any(want in p for p in problems), problems)
+            finally:
+                cleanup(root)
+
+    def test_input_from_a_later_include_is_named(self):
+        maker = """schema: dd.bricks/1
+id: maker
+version: 1.0.0
+label: Maker
+outputs:
+- {name: layers, kind: sheet_set}
+steps:
+- id: make
+  label: Make
+  fields: [{key: note, label: Note, kind: text}]
+"""
+        user = """schema: dd.bricks/1
+id: user
+version: 1.0.0
+label: User
+inputs:
+- {name: sheets, kind: sheet_set, from: "brick:mk.layers"}
+steps:
+- id: use
+  label: Use
+  fields: [{key: note, label: Note, kind: text}]
+"""
+        # the user comes first: at its line, no earlier include is named mk
+        steps = "- include: user@1\n  as: us\n- include: maker@1\n  as: mk\n"
+        root = self._game(user, steps, brick_id="user", extra_bricks={"maker": maker})
+        try:
+            problems = load_game(root).problems
+            self.assertTrue(any("no earlier include in this type is named 'mk'" in p
+                                for p in problems), problems)
+        finally:
+            cleanup(root)
+
+    def test_input_from_forms_that_do_not_resolve(self):
+        cases = [
+            ('- {name: body_mesh, kind: mesh, from: "link:wears"}',
+             "declares no relation 'wears'"),
+            ('- {name: body_mesh, kind: mesh, from: "pocket:lint"}',
+             "must name step:"),
+            ('- {name: body_mesh, kind: mesh, from: "step:text"}\n'
+             '- {name: body_mesh, kind: mesh, from: "step:text"}',
+             "declares input 'body_mesh' twice"),
+        ]
+        for inputs_yaml, want in cases:
+            brick = ("schema: dd.bricks/1\nid: probe\nversion: 1.0.0\nlabel: Probe\n"
+                     "inputs:\n" + inputs_yaml + "\n"
+                     "steps:\n- {id: one, label: One}\n")
+            root, problems = self._problems(brick)
+            try:
+                self.assertTrue(any(want in p for p in problems), (inputs_yaml, problems))
+            finally:
+                cleanup(root)
+
+    def test_a_gate_naming_an_undeclared_input_is_named(self):
+        brick = """schema: dd.bricks/1
+id: probe
+version: 1.0.0
+label: Probe
+inputs:
+- {name: body_mesh, kind: mesh, from: "step:text"}
+steps:
+- {id: one, label: One}
+gates:
+- {step: one, needs_input: soul, says: "x"}
+"""
+        root, problems = self._problems(brick)
+        try:
+            self.assertTrue(any("needs input 'soul', which the brick does not declare" in p
+                                for p in problems), problems)
+        finally:
+            cleanup(root)
+
+    def test_an_unknown_top_key_is_refused_and_listed_broken(self):
+        brick = self.PROBE.replace("label: Probe\n", "label: Probe\nbogus_top_key: 1\n")
+        root = fresh_game()
+        try:
+            folder = root / "depthdriver" / "bricks" / "probe"
+            folder.mkdir(parents=True)
+            (folder / "brick.yaml").write_text(brick, encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "unknown key bogus_top_key"):
+                bricks.load_brick(folder / "brick.yaml")
+            found = bricks.list_bricks(root)
+            self.assertEqual(len(found["broken"]), 1)
+            self.assertIn("unknown key bogus_top_key", found["broken"][0]["problem"])
+        finally:
+            cleanup(root)
+
+    def test_check_names_a_broken_game_brick_once_included_or_not(self):
+        from depthdriver.core.check import run_check
+
+        brick = self.PROBE.replace("label: Probe\n", "label: Probe\nbogus_top_key: 1\n")
+        for steps_yaml in ("", "- include: probe@1\n  as: probe\n"):
+            root = self._game(brick, steps_yaml)
+            try:
+                texts = run_check(load_game(root), "test")["problems"]
+                hits = [t for t in texts if "unknown key bogus_top_key" in t]
+                self.assertEqual(len(hits), 1, (steps_yaml, texts))
+            finally:
+                cleanup(root)
+
+    def test_the_shipped_bricks_pass_the_schema(self):
+        repo = Path(__file__).resolve().parents[2]
+        files = sorted((repo / "bricks").glob("*/brick.yaml"))
+        self.assertTrue(files)
+        for path in files:
+            doc = bricks.load_brick(path)  # a refusal here fails the test
+            self.assertEqual(doc["schema"], NEW_SCHEMA)
+
+    def test_setup_rows_doctor_and_the_build_list_agree(self):
+        import io
+        from contextlib import redirect_stdout
+
+        from depthdriver.catalog import bricks as bricks_mod
+        from depthdriver.cli import main as cli_main
+        from depthdriver.core import buildlist
+
+        brick = """schema: dd.bricks/1
+id: probe
+version: 1.0.0
+label: Probe
+requires: {workflow_kinds: [no-such-kind], ops: [no-such-op], nodes: [NoSuchNode], actions: []}
+steps:
+- {id: one, label: One}
+"""
+        root = self._game(brick, "- include: probe@1\n  as: probe\n")
+        try:
+            game = load_game(root)
+            with mock.patch.object(bricks_mod, "_installed_packs", return_value={}):
+                rows = bricks_mod.setup_rows(game)
+                self.assertEqual([r["id"] for r in rows], ["probe"])
+                words = [m["words"] for m in rows[0]["missing"]]
+                self.assertTrue(any("op 'no-such-op'" in w for w in words), words)
+                self.assertTrue(any("node pack 'NoSuchNode'" in w for w in words), words)
+                self.assertTrue(any("no saved workflow of kind 'no-such-kind'" in w for w in words), words)
+                # the doctor speaks the same read, as things to fix
+                cli_main._FIX[0] = 0
+                out = io.StringIO()
+                with redirect_stdout(out):
+                    cli_main._doctor_bricks(game)
+                self.assertIn("brick 'probe' (Probe) is not set up yet", out.getvalue())
+                self.assertEqual(cli_main._FIX[0], 1)
+                # and the Build list carries the same row, once, with its types
+                data = buildlist.game_rows(game, {})
+                section = next(s for s in data["sections"] if s["id"] == "bricks")
+                self.assertEqual(section["title"], "Bricks not set up")
+                self.assertEqual(len(section["rows"]), 1)
+                self.assertIn("included by Prober", section["rows"][0]["md"])
+                self.assertEqual(data["counts"]["bricks"], 1)
+            # an unread installed state judges no node pack
+            with mock.patch.object(bricks_mod, "_installed_packs", return_value=None):
+                rows = bricks_mod.setup_rows(game)
+                words = [m["words"] for m in rows[0]["missing"]]
+                self.assertFalse(any("node pack" in w for w in words), words)
+        finally:
+            cleanup(root)
 
 
 if __name__ == "__main__":

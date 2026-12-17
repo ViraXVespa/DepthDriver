@@ -531,7 +531,11 @@ def _found_root(args):
 
 
 def _cmd_render(args) -> int:
-    pack = resolve_set(_found_root(args), args.set)
+    try:
+        pack = resolve_set(_found_root(args), args.set)
+    except ValueError as exc:
+        print(f"dd glyphs: {exc}")
+        return 1
     files = render_set(pack, args.out, size=args.size)
     sheet_path = Path(args.out) / f"{pack['id']}-sheet.png"
     contact_sheet(pack).save(sheet_path)
@@ -548,6 +552,9 @@ def _cmd_add(args) -> int:
     try:
         pack = resolve_set(game.root, args.set)
         result = adopt(game, store, pack, size=args.size)
+    except ValueError as exc:
+        print(f"dd glyphs: {exc}")
+        return 1
     finally:
         store.close()
     print(f"added the {pack['id']} glyph set to {game.root}")

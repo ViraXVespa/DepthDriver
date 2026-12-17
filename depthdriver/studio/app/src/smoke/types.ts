@@ -229,13 +229,24 @@ export interface SmokePayload {
   watcher: WatcherState | null;
   code: { checkout: string | null };
   /** The derivation's lag (issue #1978): present when the figures
-   * were computed with code older than the checkout the studio's
-   * tree now stands on — the fresh derivation could not be read —
-   * naming the code that computed them beside the checkout it
-   * lags. Absent (or null) when the figures are the checkout's
-   * current code's. A payload from before the field reads as no
-   * lag, the standing case it cannot distinguish. */
-  code_lag?: { computed_with: string | null; checkout: string } | null;
+   * were computed with code older than the code they should have
+   * been computed with — the checkout the studio's tree now stands
+   * on (`checkout`), or the watch's code (`watcher_code`, issue
+   * #2322) — because the fresh derivation could not be read,
+   * naming the code that computed them beside the code it lags.
+   * Absent (or null) when the figures are the code they should
+   * be. A payload from before the field reads as no lag, the
+   * standing case it cannot distinguish. */
+  code_lag?: { computed_with: string | null; checkout?: string; watcher_code?: string } | null;
+  /** The serving process's own code standing behind the live
+   * watch's code (issue #2322): present when the studio serves
+   * code older than the code the watch recorded the ledger under,
+   * naming both — whether or not the figures themselves were
+   * derived with the watch's code. Absent (or null) when the two
+   * codes agree or no watch's code stands recorded. A payload
+   * from before the field reads as no standing-behind, the case
+   * it cannot distinguish. */
+  code_behind_watcher?: { serving: string; watcher_code: string } | null;
   counts: Record<string, number>;
   flagged: number;
   vl_flagged: number;

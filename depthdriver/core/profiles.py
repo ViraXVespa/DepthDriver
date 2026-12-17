@@ -4,6 +4,10 @@ Selection, lowest to highest:
   1. the first catalog workflow of a kind,
   2. the active profile's [models] (the host file's [gpu] profile, or DD_GPU_PROFILE),
   3. the game's [models] picks.
+A kind the profile leaves out — a [why] line for it and no [models] pick —
+has no pick at all: the catalog fallback does not fire for it, because the
+profile left it out on purpose (no setup of that kind fits this card). A
+game's [models] pin still overrides the omission, on purpose.
 A game pick that does not fit the profile is kept, and the studio and `dd doctor` say it is too big.
 Fit comes from the catalog peak (vram_mib, measured) or the estimate (vram_est_mib), never invented here.
 """
@@ -250,13 +254,37 @@ def fit(profile: dict | None, w: dict) -> dict:
     return {**out, "state": state, "words": words}
 
 
+def left_out(kind: str | None, game_models: dict | None, profile: dict | None) -> str | None:
+    """The profile's why line when the active profile leaves `kind` out
+    on purpose — a [why] line for the kind and no [models] pick for it —
+    else None. A game's [models] pin overrides the omission on purpose,
+    so a kind the game names (with a workflow that stands) is never left
+    out; a kind the profile picks is not left out either, whatever its
+    why line says. This is the studio hardware page's own reading of a
+    profile (its left_out list), spoken by the one module."""
+    if not kind or profile is None:
+        return None
+    game_pick = (game_models or {}).get(kind)
+    if game_pick and catalog.workflow(str(game_pick)):
+        return None
+    if (profile.get("models") or {}).get(kind):
+        return None
+    why = (profile.get("why") or {}).get(kind)
+    return str(why) if why else None
+
+
 def pick(kind: str | None, game_models: dict | None, profile: dict | None) -> tuple[str | None, str]:
-    """(workflow id, who chose it) for a kind: "game", "profile" or "catalog"."""
+    """(workflow id, who chose it) for a kind: "game", "profile" or "catalog".
+    A kind the profile leaves out (left_out) has no pick — (None, "profile"):
+    the catalog's first workflow of the kind is exactly what the profile
+    was written to exclude, so the fallback does not fire for it."""
     if not kind:
         return None, "catalog"
     for wid, by in (((game_models or {}).get(kind), "game"), (((profile or {}).get("models") or {}).get(kind), "profile")):
         if wid and catalog.workflow(str(wid)):
             return str(wid), by
+    if left_out(kind, game_models, profile) is not None:
+        return None, "profile"
     return next((w["id"] for w in catalog.workflows() if w["kind"] == kind), None), "catalog"
 
 

@@ -6,8 +6,9 @@
 # vram_mib        measured card peak on a 16 GB card; null until the first real run measures it.
 # vram_est_mib    upper end of an estimate when nothing is measured; profiles say "estimate".
 #                 These two fields are the one place a peak lives: docs/VRAM.md and the hardware
-#                 profiles restate the numbers, and a PR-check guard (tools/vram_check.py) fails
-#                 when a restated figure disagrees with the row here.
+#                 profiles restate the numbers; tools/vram_check.py --write rewrites the
+#                 restatements from the row here, and its PR check fails when a restated
+#                 figure disagrees.
 # native_px       the side of the model's native square pool: it was made to generate about
 #                 native_px x native_px pixels in total, in any aspect. Absent when the model is
 #                 resolution-flexible; a run asked for far fewer pixels warns (never blocks).

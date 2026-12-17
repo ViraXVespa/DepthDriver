@@ -7,10 +7,10 @@
 # changes the stored record; it is a view on one read, asked for per read.
 #
 # Homes are per type because the same stream lives in different places on
-# different types: an NPC's dialogue is its dialog facet AND its dialog step,
-# where a character's is the facet alone. The key `all` gives homes for every
-# type; a type's own list replaces `all` for that type. A type a stream does
-# not name simply has no such stream.
+# different types: a lore subject's words live in its text step as well as
+# its lore facet, where a character's live in the facet alone. The key
+# `all` gives homes for every type; a type's own list replaces `all` for
+# that type. A type a stream does not name simply has no such stream.
 #
 # This file is an example — the smallest useful set, declared against the
 # starter types as they ship. Edit freely, add your own streams, or delete
@@ -27,16 +27,16 @@ streams:
       sub-boss: [facets.lore]
       # A lore subject's words live in its text step as well as its facet.
       lore: [facets.lore, sections.text]
-  # The spoken words: the lines a subject says.
+  # The spoken words: the lines a subject says. Every cast type carries
+  # them in its dialog step — the lines' one home — so the step's section
+  # is the home on each.
   - id: dialogue
     homes:
-      character: [facets.dialog]
-      # An NPC's conversation — its decisions and options too — is carried
-      # by its dialog step, so the step is a second home beside the facet.
-      npc: [facets.dialog, sections.dialog]
-      boss: [facets.dialog]
-      enemy: [facets.dialog]
-      sub-boss: [facets.dialog]
+      character: [sections.dialog]
+      npc: [sections.dialog]
+      boss: [sections.dialog]
+      enemy: [sections.dialog]
+      sub-boss: [sections.dialog]
   # Who a subject is tied to: its links, on every type alike.
   - id: relations
     homes:

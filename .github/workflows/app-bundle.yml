@@ -1,0 +1,56 @@
+name: Studio app bundle
+
+# The studio app bundle (depthdriver/studio/app/dist/) is
+# machine-carried (issue #2107): app changes land their sources
+# only, and the rebuilt bundle follows as its own carry pull
+# request — the last step of the app change's landing, run by
+# the landing worker with tools/build_app.py on the landed
+# main, and judged byte-exact by tools/app_bundle_check.py.
+# Between an app landing and its carry, main's bundle is stale
+# by exactly the landed source change.
+#
+# This job is the landed read that names that debt in the open:
+# on every push to main that moves the app or its generator it
+# rebuilds the bundle from the landed sources and compares. A
+# stale bundle fails the job, naming the differing files,
+# until the carry lands — the failed run is the owed carry's
+# standing name, the way the baseline pawl's landed read names
+# a hand-carried record (baseline-growth.yml). The job writes
+# nothing: it carries no token but the read one, and the carry
+# itself is a pull request, never a push — branch protection's
+# required status checks decline a push that brings no checks.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "depthdriver/studio/app/**"
+      - "tools/build_app.py"
+      - "tools/app_bundle_check.py"
+      - ".github/workflows/app-bundle.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-bundle
+  cancel-in-progress: false
+
+jobs:
+  landed-read:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      # Node is the runner's own, as in the CI guards job that
+      # runs the same build: the bundle is byte-deterministic
+      # under the locked dependencies (tools/build_app.py).
+      - name: The landed bundle is what the landed sources build
+        run: python tools/build_app.py --check
+      - name: Name the owed carry
+        if: failure()
+        run: |
+          echo "app-bundle: the landed studio bundle is stale — a bundle carry is owed: run \`python tools/build_app.py\` on the landed main and land the rebuilt bundle as its own pull request. This job names the debt until the carry lands (issue #2107)." >> "$GITHUB_STEP_SUMMARY"

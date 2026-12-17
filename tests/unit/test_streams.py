@@ -327,9 +327,10 @@ class StarterStreams(unittest.TestCase):
             cast = ["character", "npc", "boss", "enemy", "sub-boss"]
             for t in cast:
                 self.assertEqual(by_id["lore"][t], ["facets.lore"], t)
-                self.assertEqual(by_id["dialogue"][t][0], "facets.dialog", t)
-            self.assertEqual(by_id["dialogue"]["npc"],
-                             ["facets.dialog", "sections.dialog"])
+                # The dialogue stream's home is the dialog step's
+                # section on every cast type (issue #1952: the lines'
+                # one home; the dialog facet is retired).
+                self.assertEqual(by_id["dialogue"][t], ["sections.dialog"], t)
             self.assertEqual(by_id["lore"]["lore"],
                              ["facets.lore", "sections.text"])
             self.assertEqual(by_id["relations"], {"all": ["links"]})
@@ -351,7 +352,7 @@ class StarterStreams(unittest.TestCase):
             store = Store(game, Layout.real(game))
             store.create("npc", "Mayor", "mayor")
             set_field(store, "npc", "mayor", "lore.description", "Runs the town.")
-            set_field(store, "npc", "mayor", "dialog.lines",
+            set_field(store, "npc", "mayor", "sections.dialog.lines",
                       [{"key": "greet", "text": "Welcome.", "once": True, "when": ""}])
             doc = store.load("mayor")
             doc["sections"]["dialog"]["data"] = {"lines": [{"key": "greet"}]}

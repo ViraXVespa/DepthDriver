@@ -1121,6 +1121,19 @@ def _panel_reason(reading: dict) -> str:
             "so there are no proportions to measure")
 
 
+def panel_verdict_from_raster(mask: bytearray, size: int) -> dict | None:
+    """One front-projection raster's panel verdict ({fill, cover,
+    reason}), or None when it carries no panel: panel_verdict's
+    reading, taken on a raster the caller already holds. A mesh
+    context rasters the front projection at this size when it loads
+    (issue #2321), so the verdict can ride the context instead of
+    reloading the mesh for every panel claim a reading raises."""
+    reading = panel_reading(mask, size)
+    if reading is None:
+        return None
+    return {**reading, "reason": _panel_reason(reading)}
+
+
 def panel_verdict(path: Path) -> dict | None:
     """One mesh file's panel verdict ({fill, cover, reason}), or None when it carries no panel.
 
@@ -1133,10 +1146,7 @@ def panel_verdict(path: Path) -> dict | None:
         return None
     points = [tuple(float(v) for v in p) for p in pts.tolist()]
     faces = [tuple(int(v) for v in f) for f in tris.tolist()]
-    reading = panel_reading(_raster(points, faces, 0), 180)
-    if reading is None:
-        return None
-    return {**reading, "reason": _panel_reason(reading)}
+    return panel_verdict_from_raster(_raster(points, faces, 0), 180)
 
 
 def refine_reading(before: Path, after: Path) -> dict:

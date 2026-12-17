@@ -19,6 +19,13 @@ ComfyUI or any other program for you. When ComfyUI or its models folder
 cannot be found, setup says so in plain words and stops; nothing is
 downloaded to a guessed location.
 
+One install note: the studio this flow ends at is served by the
+`[studio]` extra. A repo clone installed from requirements.txt or the
+dev setup already carries it; a bare package install
+(`pip install depthdriver`) does not — add it with
+`pip install "depthdriver[studio]"`. `dd studio` names the extra
+itself when it is missing.
+
 ## The default flow
 
 1. **Poll.** Setup reads your GPU — model and total memory — the same

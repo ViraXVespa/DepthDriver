@@ -32,7 +32,7 @@ from depthdriver.data import (LORE_EXTS, SOURCES, add_link, add_pair_record, add
                               ref_drift, ref_tree,
                               reject_fill, remove_family,
                               remove_pair_record, remove_ref, remove_ref_rule,
-                              remove_signature, rule_feed,
+                              remove_signature, remove_subject, rule_feed,
                               rule_words, seed_ref, set_family, set_field,
                               subject_fills, subject_ref_rules, subject_signatures,
                               tag_pool, type_ref_rules,
@@ -359,14 +359,22 @@ def cmd_graph(args) -> int:
     for n in result["neighbours"]:
         arrow = "->" if n["direction"] == "out" else "<-"
         name = f": {n['name']}" if n.get("name") else ""
-        about = f" (about {n['about']['type']}/{n['about']['id']})" if n.get("about") else ""
+        place = (f"{n['type']}/{n['id']}" if n.get("type")
+                 else f"missing subject {n['id']}")
+        about_ref = n.get("about")
+        about = ""
+        if about_ref:
+            about_place = (f"{about_ref['type']}/{about_ref['id']}"
+                           if about_ref.get("type")
+                           else f"missing subject {about_ref['id']}")
+            about = f" (about {about_place})"
         own_name = result["subject"]["name"] or result["subject"]["id"]
         other_name = n["name"] or n["id"]
         from_name, to_name = ((own_name, other_name) if n["direction"] == "out"
                               else (other_name, own_name))
         kind = _kind_words(n["from_kind"], n["to_kind"], n["participation"],
                            from_name, to_name)
-        print(f"  {n['rel']} {arrow} {n['type']}/{n['id']}{name}{about}"
+        print(f"  {n['rel']} {arrow} {place}{name}{about}"
               f"{_phase_words(n.get('phase'))}{kind}")
     if not result["neighbours"]:
         print("  (no links)")
@@ -449,6 +457,32 @@ def cmd_pair_remove(args) -> int:
         print(json.dumps(doc, indent=1))
     else:
         print(f"removed the pair record between {args.subject} and {args.target}")
+    return 0
+
+
+def cmd_remove_subject(args) -> int:
+    try:
+        type_id, subject_id = _split(args.subject)
+        result = remove_subject(_store(args), type_id, subject_id, by=args.by)
+    except ValueError as exc:
+        print(f"{NAME}: {exc}")
+        return 1
+    if args.json:
+        print(json.dumps(result, indent=1))
+        return 0
+    s = result["subject"]
+    print(f"removed {s['type']}/{s['id']}: {s['name']}")
+    for taken in result["links_removed"]:
+        print(f"  took the {taken['rel']} link to it off {taken['from']}")
+    for taken in result["pair_records_removed"]:
+        print(f"  took the {taken['claim']} pair record about it off {taken['from']}")
+    for cleared in result["about_cleared"]:
+        print(f"  {cleared['from']}'s {cleared['rel']} link no longer names it as its subject")
+    for fid in result["flagged"]:
+        print(f"  flagged {fid}: linked {s['id']} was removed — might need a look")
+    if result["folder_files"]:
+        print(f"  its folder ({result['folder']}) still holds "
+              f"{result['folder_files']} file(s) — yours to keep or clear")
     return 0
 
 
@@ -1515,8 +1549,9 @@ def cmd_migrate_store(args) -> int:
 
     The marks document moves with the records — one storage system, nothing
     left behind in the old one. The source is only read; the copy refuses
-    when the target already holds subjects, or when both stores hold marks,
-    so two stores are never silently merged. Whichever store a game uses day
+    when the target already holds subjects, when both stores hold marks,
+    or when the source's index disagrees with its record files, so two
+    stores are never silently merged and drift is never carried silently. Whichever store a game uses day
     to day is still the game's `[storage]` choice — after migrating, set it
     (or rely on the rule that a store with data keeps its backend).
     """
@@ -1688,6 +1723,12 @@ def add_parser(sub) -> None:
     n.add_argument("--game", default=argparse.SUPPRESS)
     n.add_argument("--json", action="store_true", help="print the whole record")
     n.set_defaults(fn=cmd_create)
+    rs = d.add_parser("remove-subject", help="remove a subject from the game: the links and pair records naming it come off the other records, links about it lose their about, and every former neighbour is flagged 'Might need a look' — never refused because other records link to it")
+    rs.add_argument("subject", help="the subject, as type/id")
+    rs.add_argument("--game", default=argparse.SUPPRESS)
+    rs.add_argument("--by", help="who removed it (default: [me] name in the host file)")
+    rs.add_argument("--json", action="store_true", help="print the removal report")
+    rs.set_defaults(fn=cmd_remove_subject)
     f = d.add_parser("find", help="list subjects by type, tag or name")
     f.add_argument("--type", help="only this type")
     f.add_argument("--tag", help="only subjects with this tag")
@@ -2025,7 +2066,7 @@ def add_parser(sub) -> None:
     co.add_argument("--game", default=argparse.SUPPRESS)
     co.add_argument("--json", action="store_true")
     co.set_defaults(fn=cmd_conditions)
-    x = d.add_parser("export", help="regenerate the game's data file (subjects, facets, links and pair records) in the export folder")
+    x = d.add_parser("export", help="regenerate the game's data file (subjects, facets, links, pair records and the decision-name index) in the export folder")
     x.add_argument("--game", default=argparse.SUPPRESS)
     x.add_argument("--json", action="store_true", help="print the export document")
     x.set_defaults(fn=cmd_export)

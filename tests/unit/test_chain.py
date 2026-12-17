@@ -31,7 +31,7 @@ class Stages(unittest.TestCase):
         game = load_game(TEMPLATE)
         self.assertEqual(game.problems, [])
         self.assertEqual([chain.stage_for(game, "character", s) for s in game.steps("character")],
-                         ["idea", "shape", "make", "make", "make", "make", "make"])
+                         ["idea", "shape", "make", "make", "make", "make", "make", "make"])
         self.assertEqual(chain.stage_for(game, "lore", "text"), "idea")
         self.assertEqual([chain.stage_for(game, "area", s) for s in game.steps("area")],
                          ["idea", "shape", "shape", "make", "make"])
@@ -40,7 +40,7 @@ class Stages(unittest.TestCase):
         game = load_game(TEMPLATE)
         got = {s["id"]: [i["id"] for i in s["steps"]] for s in chain.chain_for(game, "character")["stages"]}
         self.assertEqual(got, {"idea": ["start", "details"], "shape": ["body"], "extras": [],
-                         "make": ["model", "portrait", "traits", "equipment", "animation"],
+                         "make": ["model", "portrait", "traits", "equipment", "dialog", "animation"],
                          "finish": ["export"]})
 
     def test_plan_rows_carry_their_stage(self):
