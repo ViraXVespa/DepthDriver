@@ -1701,6 +1701,18 @@
     "bytes": 21841
   },
   {
+    "path": "tools/gpu_feeder.py",
+    "bytes": 11719,
+    "raises": [
+      {
+        "from": null,
+        "to": 11719,
+        "reason": "the #2310 feeder validation: dd_subcommands derives the CLI subcommand set live from build_parser, entry_problem judges dd/command content, plan_cycle skips and names a dd entry naming no real subcommand",
+        "issue": "#2310"
+      }
+    ]
+  },
+  {
     "path": "tools/issue_sort.py",
     "bytes": 22034,
     "raises": [
