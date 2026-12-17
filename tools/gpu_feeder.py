@@ -74,7 +74,7 @@ import random
 import re
 import string
 import sys
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 
 DEFAULT_QUEUE_ROOT = r"C:\Users\Vira\Muse\queue"  # release-check: allow (the laptop queue's fixed home)
@@ -197,6 +197,43 @@ def entry_problem(entry) -> str | None:
     if after_entry is not None and after_entry == entry.get("id"):
         return "after_entry names the entry itself"
     return None
+
+
+def _instant(text):
+    """An ISO timestamp as an aware datetime, or None when it does
+    not parse. A naive value is read as UTC. Timestamps in this
+    system are stamped by different machines in different offsets
+    — a staged_at by the staging desk's clock, a result's
+    finished_at by the laptop's runner — so route standing
+    compares instants, never strings: two strings in different
+    offsets do not order the way their instants do."""
+    if not isinstance(text, str) or not text:
+        return None
+    try:
+        when = datetime.fromisoformat(text)
+    except ValueError:
+        return None
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=timezone.utc)
+    return when
+
+
+def _at_or_after(a, b):
+    """True when instant a is at or after instant b — parsed
+    instants when both parse, the raw strings otherwise (a
+    fallback for shapes fromisoformat cannot read, never a
+    crash in a cycle)."""
+    ia, ib = _instant(a), _instant(b)
+    if ia is not None and ib is not None:
+        return ia >= ib
+    return str(a or "") >= str(b or "")
+
+
+def _strictly_after(a, b):
+    ia, ib = _instant(a), _instant(b)
+    if ia is not None and ib is not None:
+        return ia > ib
+    return str(a or "") > str(b or "")
 
 
 def condition_of(entry):
@@ -570,8 +607,9 @@ def run_cycle(queue_root, dry_run=False, script_exists=None,
     # broken; an entry staged on the route after a failure
     # re-enters it — the re-stage is the desk's recorded
     # statement that the route was addressed. (Timestamps compare
-    # as written: results and registry entries are both stamped
-    # on this host's clock, in the same ISO shape.) Outcomes are
+    # as instants, not strings — _instant: a staged_at is stamped
+    # by the staging machine, a finished_at by this host's runner,
+    # and their offsets differ.) Outcomes are
     # written onto the registry entries themselves below, the
     # first cycle that observes them, so the queue's own record
     # carries the flag.
@@ -603,7 +641,7 @@ def run_cycle(queue_root, dry_run=False, script_exists=None,
                 continue
             finished = str(result.get("finished_at") or "")
             current = route_events.get(route)
-            if current is None or finished >= current["at"]:
+            if current is None or _at_or_after(finished, current["at"]):
                 route_events[route] = {"at": finished, "status": status,
                                        "job": job_id,
                                        "entry": feeder_entry}
@@ -612,12 +650,13 @@ def run_cycle(queue_root, dry_run=False, script_exists=None,
         if isinstance(e, dict) and isinstance(e.get("route"), str) \
                 and e["route"]:
             sa = str(e.get("staged_at") or "")
-            if sa > staged_at_by_route.get(e["route"], ""):
+            if _at_or_after(sa, staged_at_by_route.get(e["route"], "")):
                 staged_at_by_route[e["route"]] = sa
     broken_routes = {}
     for route, event in route_events.items():
         if event["status"] in ("failed", "refused") \
-                and staged_at_by_route.get(route, "") <= event["at"]:
+                and not _strictly_after(
+                    staged_at_by_route.get(route, ""), event["at"]):
             broken_routes[route] = event
 
     plan = plan_cycle(entries, pending, running, cpu_jobs, lane,

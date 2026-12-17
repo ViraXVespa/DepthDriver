@@ -186,6 +186,7 @@ dd clip join a.mp4 b.mp4 c.mp4 --fade 0.5 --transition wipeleft
 dd clip verify dd-clip-out/a-join.mp4                       # check the joined clip against the manifest its join published
 dd clip audiocheck film.mp4 score.wav --template 12,14 --frame 340   # prove the soundtrack sits where the picture says
 dd clip mix ad.mp4 bed.wav --duck 12 --hit 4.2 --hit 9.8    # the bed under the voice, ducked, with hits on the cuts
+dd clip master film.mp4 --target -14                        # the soundtrack mastered to the posting loudness, its true peak under -1 dBTP
 dd clip continuity film.mp4                                 # the cuts, blends and palette shifts inside a clip
 dd clip seqextract film.mp4 0 41 96                         # save frames by index, counted by decoding in order
 dd clip caption demo.mp4 --cue 0,2,"Before" --cue 2,4,"After" --pos bottom
@@ -202,6 +203,7 @@ dd clip export demo.mp4 --to x                              # inside 1280x720, 1
 | `verify` | check a joined clip against its join manifest: re-probes the clip and fails (exit 1, naming the part) if a boundary, a span or the total has drifted from the manifest by more than `--tol` seconds (default 0.25) |
 | `audiocheck` | prove a clip's soundtrack sits where its picture says: find a window of the source it was laid from in the delivered audio (`--template START,END` of the `source` file; `--expect` and `--search` place and bound the search), check the attack peak against a claimed frame (`--frame`, or `--at` a time), the RMS continuity, and the closing fade (`--fade`) |
 | `mix` | lay a music bed under a clip's voice: the bed (a clip or an audio file; only its soundtrack is used) loops or trims to the clip's length, ducks by `--duck` dB where the voice speaks (`--attack` and `--release` time the duck's move), and takes a hit of `--hit-db` dB over `--hit-dur` seconds at each `--hit` cut point. The picture is carried untouched, and the result carries the mix's measured account: each track's state (a silent voice or bed is reported silent), the bed's treatment and the gain it actually reached, any scaling a hot mix took, and the output's peak and RMS |
+| `master` | bring a clip's soundtrack to a named loudness for posting — the last audio step before export: the integrated loudness is measured (BS.1770), one linear gain takes it to `--target` LUFS (default -14, the posting target) with the true peak held under `--ceiling` dBTP (default -1); when the ceiling binds, the gain stops there and the shortfall is named, never absorbed quietly. The dynamics are untouched and the picture is carried untouched. The delivered file is re-measured, and the result carries the measured account: loudness, true peak and loudness range before and after, the gain applied, whether the ceiling limited it, and the miss against the target — a delivered file measuring more than 0.5 LU from its target is still written, and the tool exits 1 and names the miss. A clip with no soundtrack, or a silent one, is refused by name |
 | `continuity` | read a clip's internal continuity: the scene cuts, blends and palette shifts inside it, each with its time, and the palette of each scene |
 | `sigscan` | count a colour signature in every frame (`--near COLOR`, `--tol` per channel, `--box` to restrict the area, `--floor` the count a frame needs to hold it): the per-frame counts, the frames it is present in, the highest count in any frame, and whether the clip is clean of it |
 | `caption` | one caption (`--text --start --end`) or timed `--cue START,END,TEXT` captions; `--pos` top, bottom, top-left, top-right |
@@ -215,8 +217,8 @@ dd clip export demo.mp4 --to x                              # inside 1280x720, 1
 | `export` | a copy sized for posting. `--to x`: MP4 inside 1280x720 (720x1280 for a tall source), at most 140 s, 512 MB, 60 fps. `--to gif`: 15 fps, 640 px wide, 15 MB. A copy over a limit is still written, and the tool exits 1 and says which limit |
 
 From Python: `from depthdriver.clip import edit` (`info`, `trim`, `join`, `verify_join`, `audiocheck`,
-`mix`, `continuity`, `sigscan`, `caption`, `title`, `sbs`, `wipe`, `pip`, `crop`, `zoom`, `fit`, `frames`, `seqextract`,
-`export`); every function raises `NeedsFFmpeg` when ffmpeg is missing and `ClipError` with ffmpeg's last message
+`mix`, `master`, `continuity`, `sigscan`, `caption`, `title`, `sbs`, `wipe`, `pip`, `crop`, `zoom`, `fit`, `frames`,
+`seqextract`, `export`); every function raises `NeedsFFmpeg` when ffmpeg is missing and `ClipError` with ffmpeg's last message
 when it fails. Clip tools stay **CLI-only** (and this Python module). They are not registered as ops: ops are
 picture and mesh steps a recipe can run.
 

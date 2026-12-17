@@ -661,7 +661,7 @@
  },
  {
     "path": "docs/TOOLS.md",
-    "bytes": 30322,
+    "bytes": 31336,
     "raises": [
       {
         "from": 25883,
@@ -691,6 +691,18 @@
         "from": 29609,
         "to": 30322,
         "reason": "the title-animation landing: edit.py, cli.py and docs/TOOLS.md grow by the dd clip title tool, denominated per file in design/baseline-growth.d/2078-clip-edit.json, 2078-clip-cli.json and 2078-docs-tools.json",
+        "issue": "#2078"
+      },
+      {
+        "from": 29609,
+        "to": 30623,
+        "reason": "TOOLS.md gains the master row in the Clips table, its example line and its Python-list name, as the clip-tools guard requires of a registered tool",
+        "issue": "#2073"
+      },
+      {
+        "from": 30623,
+        "to": 31336,
+        "reason": "the title-animation landing, refreshed over the #2073 master landing: edit.py, cli.py and docs/TOOLS.md grow by the dd clip title tool on the merged tree, denominated per file in design/baseline-growth.d/2078-clip-edit.json, 2078-clip-cli.json and 2078-docs-tools.json (re-drafted on the merged tree)",
         "issue": "#2078"
       }
     ]

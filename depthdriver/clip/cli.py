@@ -95,6 +95,17 @@ def t_mix(a):
     return res
 
 
+def t_master(a):
+    out, facts = edit.master(a.clip, _out(a, "master"), a.target, a.ceiling)
+    res = _done(out, audio=edit.audio_report(a.clip, out))
+    res.update({k: facts[k] for k in ("target_lufs", "ceiling_dbtp", "before_lufs", "before_true_peak_dbtp",
+                                      "before_lra_lu", "gain_db", "ceiling_limited", "after_lufs",
+                                      "after_true_peak_dbtp", "after_lra_lu", "miss_lu")})
+    if abs(facts["miss_lu"]) > edit.MASTER_TOL:
+        res["fail"] = True
+    return res
+
+
 def t_continuity(a):
     res = edit.continuity(a.clip)
     if not res["ok"]:
@@ -251,6 +262,13 @@ def _s_mix(p):
     _out_flag(p)
 
 
+def _s_master(p):
+    _clip(p, help_="the clip to master: its picture carries into the result untouched")
+    p.add_argument("--target", type=float, default=edit.MASTER_TARGET, help=f"the integrated-loudness target in LUFS (default {edit.MASTER_TARGET:g}, the posting target)")
+    p.add_argument("--ceiling", type=float, default=edit.MASTER_CEILING, help=f"the true-peak ceiling in dBTP: the gain stops here and the shortfall is named (default {edit.MASTER_CEILING:g})")
+    _out_flag(p)
+
+
 def _s_continuity(p):
     _clip(p)
 
@@ -371,6 +389,7 @@ TOOLS = [
     ("verify", "check a joined clip against the interval manifest its join published", t_verify, _s_verify),
     ("audiocheck", "prove a clip's soundtrack sits where its picture says: a source template's offset in the delivered audio, the attack peak against a claimed frame, RMS continuity and the closing fade", t_audiocheck, _s_audiocheck),
     ("mix", "lay a music bed under a clip's voice: the bed ducks by --duck dB where the voice speaks (its attack and release timed), takes a hit at each --hit cut point, and loops or trims to the clip's length; the picture is carried untouched and the result carries the mix's measured account", t_mix, _s_mix),
+    ("master", "master a clip's soundtrack to a named loudness for posting: its integrated loudness is measured (BS.1770), one linear gain takes it to --target LUFS with the true peak held under --ceiling dBTP, and the delivered file is re-measured — the result carries the loudness, true peak and loudness range before and after, the gain applied, and the miss against the target; the picture is carried untouched", t_master, _s_master),
     ("continuity", "read a clip's internal continuity: the scene cuts, blends and palette shifts inside it, each with its time, and the palette of each scene", t_continuity, _s_continuity),
     ("sigscan", "count a colour signature in every frame of a clip: the per-frame counts, the frames it is present in, the highest count in any frame, and whether the clip is clean of it", t_sigscan, _s_sigscan),
     ("caption", "write a caption, or timed captions, over a clip", t_caption, _s_caption),

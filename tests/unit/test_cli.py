@@ -84,6 +84,29 @@ class Cli(unittest.TestCase):
             self.assertIn(bad, str(cm.exception))
             self.assertNotIn("Traceback", str(cm.exception))
 
+    def test_glyphs_render_unknown_set_is_a_one_line_refusal(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            code, out = run("glyphs", "--game", str(MINIGAME), "render", "nosuch", "--out", tmp)
+        self.assertEqual(code, 1)
+        self.assertIn("dd glyphs: no glyph set called 'nosuch'", out)
+        self.assertNotIn("Traceback", out)
+
+    def test_glyphs_add_unknown_set_is_a_one_line_refusal(self):
+        code, out = run("glyphs", "--game", str(MINIGAME), "add", "nosuch")
+        self.assertEqual(code, 1)
+        self.assertIn("dd glyphs: no glyph set called 'nosuch'", out)
+        self.assertNotIn("Traceback", out)
+
+    def test_glyphs_add_without_a_ui_type_is_a_one_line_refusal(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict("os.environ", {"DD_HOST_FILE": str(Path(tmp) / "host.toml")}):
+            game = Path(tmp) / "mygame"
+            code, out = run("init", str(game), "--name", "My Game", "--types", "character")
+            self.assertEqual(code, 0, out)
+            code, out = run("glyphs", "--game", str(game), "add", "xbox")
+        self.assertEqual(code, 1)
+        self.assertIn("dd glyphs: this game has no 'ui' type", out)
+        self.assertNotIn("Traceback", out)
+
     def test_version(self):
         code, out = run("version")
         self.assertEqual(code, 0)
