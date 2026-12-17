@@ -10,9 +10,9 @@ from pathlib import Path
 from unittest import mock
 
 from depthdriver.config.load import load_game
-from depthdriver.studio import fakes
+from depthdriver.studio import fakes, fastapi_server
 from depthdriver.studio.backend import Backend
-from depthdriver.studio.fastapi_server import make_fastapi_server
+from depthdriver.studio.fastapi_server import _LoginThrottle, _wait_words, make_fastapi_server
 from depthdriver.studio.server import APP_DIST_DIR, WEB_DIR, make_api, simulate_on
 from tests.helpers import GameCase, LoadedGameCase, REPO, RootCase, cleanup, fresh_game
 from tests.walk import Walk
@@ -804,6 +804,127 @@ class ListOneScan(GameCase):
         standing = [s["path"] for s in self.b.stills(doc)]
         shown = [s["path"] for s in self.b.show("mara-vell")["stills"]]
         self.assertEqual(shown, standing)
+
+
+class ApprovalActor(GameCase):
+    """Issue #1946: an approval records who made it. Step finish and
+    reopen stamp the standing name on the step's mark, picture approve
+    and reject stamp it on the picture's registry entry, and the
+    reading surfaces (the step rows, the stills list) carry the name.
+    A record written before approvers were recorded carries no name
+    and reads as approver unknown — None on the row, never a guessed
+    name."""
+
+    def setUp(self):
+        super().setUp()
+        self.b = Backend(load_game(self.root))
+        self.b.create({"type": "hero", "name": "Mara", "id": "mara"})
+
+    def _named(self, name):
+        return mock.patch("depthdriver.studio.backend.who", lambda: name)
+
+    def _step_row(self, step):
+        doc = self.b.store.load("mara")
+        return next(s for s in self.b.step_states(doc) if s["id"] == step)
+
+    def _drop(self, name):
+        from PIL import Image
+        gen = self.b.wip() / "gen"
+        gen.mkdir(parents=True, exist_ok=True)
+        p = gen / name
+        Image.new("RGBA", (32, 32), (200, 40, 40, 255)).save(p)
+        return p
+
+    def _walk_to_body(self):
+        from tests.walk import sample
+        doc = self.b.store.load("mara")
+        for row in self.b.step_states(doc):
+            if row["id"] == "body":
+                break
+            if row["status"] == "done":
+                continue
+            if row["fields"]:
+                self.b.save_section("mara", row["id"],
+                                    {"data": {fd["key"]: sample(fd) for fd in row["fields"]}})
+            self.b.set_step("mara", row["id"], {"action": "finish"})
+
+    def test_finish_records_who_finished_on_the_mark_and_the_row(self):
+        with self._named("Vira"):
+            self.b.set_step("mara", "start", {"action": "finish"})
+        row = self._step_row("start")
+        self.assertEqual(row["status"], "done")
+        self.assertEqual(row["done_by"], "Vira")
+        mark = self.b.store.load("mara")["studio"]["steps"]["start"]
+        self.assertEqual(mark["done_by"], "Vira")
+        self.assertTrue(mark["done_at"])
+
+    def test_reopen_records_who_reopened_and_clears_the_finisher(self):
+        with self._named("Vira"):
+            self.b.set_step("mara", "start", {"action": "finish"})
+        with self._named("Marty"):
+            self.b.set_step("mara", "start", {"action": "reopen"})
+        row = self._step_row("start")
+        self.assertEqual(row["reopened_by"], "Marty")
+        self.assertIsNone(row["done_by"])
+        mark = self.b.store.load("mara")["studio"]["steps"]["start"]
+        self.assertNotIn("done_by", mark)
+        self.assertEqual(mark["reopened_by"], "Marty")
+
+    def test_a_step_finished_before_approvers_were_recorded_reads_unknown(self):
+        doc = self.b.store.load("mara")
+        doc.setdefault("studio", {}).setdefault("steps", {})["start"] = \
+            {"done_at": "2026-12-01T00:00:00"}
+        self.b.store.save(doc)
+        row = self._step_row("start")
+        self.assertEqual(row["status"], "done")
+        self.assertIsNone(row["done_by"])
+
+    def test_finish_with_no_name_standing_records_no_approver(self):
+        with self._named(None):
+            self.b.set_step("mara", "start", {"action": "finish"})
+        row = self._step_row("start")
+        self.assertEqual(row["status"], "done")
+        self.assertIsNone(row["done_by"])
+        mark = self.b.store.load("mara")["studio"]["steps"]["start"]
+        self.assertNotIn("done_by", mark)
+
+    def test_picture_approval_records_who_approved_on_the_entry_and_the_row(self):
+        from depthdriver.core import pictures as picreg
+        rel = self.b.rel(self._drop("mara-front.png"))
+        self._walk_to_body()
+        with self._named("Vira"):
+            out = self.b.set_still_state("mara", {"path": rel, "state": "approved"})
+        self.assertEqual(out["state_by"], "Vira")
+        doc = self.b.store.load("mara")
+        self.assertEqual(picreg.find_by_file(doc, rel)["state_by"], "Vira")
+        row = next(s for s in self.b.stills(doc) if s["path"] == rel)
+        self.assertEqual(row["state_by"], "Vira")
+
+    def test_a_rejection_by_another_name_replaces_the_approver(self):
+        rel = self.b.rel(self._drop("mara-front.png"))
+        self._walk_to_body()
+        with self._named("Vira"):
+            self.b.set_still_state("mara", {"path": rel, "state": "approved"})
+        with self._named("Marty"):
+            out = self.b.set_still_state("mara", {"path": rel, "state": "rejected"})
+        self.assertEqual(out["state_by"], "Marty")
+        doc = self.b.store.load("mara")
+        row = next(s for s in self.b.stills(doc) if s["path"] == rel)
+        self.assertEqual(row["state"], "rejected")
+        self.assertEqual(row["state_by"], "Marty")
+
+    def test_a_picture_judged_before_approvers_were_recorded_reads_unknown(self):
+        from depthdriver.core import pictures as picreg
+        rel = self.b.rel(self._drop("mara-front.png"))
+        self._walk_to_body()
+        with self._named("Vira"):
+            self.b.set_still_state("mara", {"path": rel, "state": "approved"})
+        doc = self.b.store.load("mara")
+        picreg.find_by_file(doc, rel).pop("state_by", None)
+        self.b.store.save(doc)
+        doc = self.b.store.load("mara")
+        row = next(s for s in self.b.stills(doc) if s.get("state") == "approved")
+        self.assertIsNone(row.get("state_by"))
 
 
 class Gates(GameCase):
@@ -5372,6 +5493,383 @@ class Pin(unittest.TestCase):
         self.assertEqual(self.req("GET", "/api/studio/file?path=x", cookie="dd_pin=forged")[0], 401)
 
 
+class LoginThrottle(unittest.TestCase):
+    """The PIN login attempt limit's shape (#1842), read off the
+    throttle directly with a clock the test moves by hand: when the
+    pause engages, how it grows, that it is per address, and that a
+    success clears the count."""
+
+    def setUp(self):
+        self.clock = [1000.0]
+        self.throttle = _LoginThrottle(
+            free_failures=3, first_wait=30, max_wait=100,
+            now=lambda: self.clock[0])
+
+    def fail(self, source="10.0.0.1", times=1):
+        imposed = 0
+        for _ in range(times):
+            imposed = self.throttle.record_failure(source)
+        return imposed
+
+    def test_the_free_count_imposes_no_pause(self):
+        self.assertEqual(self.fail(times=3), 0)
+        self.assertEqual(self.throttle.wait_for("10.0.0.1"), 0)
+
+    def test_past_the_free_count_the_pause_engages_and_grows_to_its_cap(self):
+        self.assertEqual(self.fail(times=4), 30)
+        self.assertEqual(self.throttle.wait_for("10.0.0.1"), 30)
+        self.clock[0] += 31
+        self.assertEqual(self.throttle.wait_for("10.0.0.1"), 0)
+        self.assertEqual(self.fail(), 60)
+        self.clock[0] += 61
+        self.assertEqual(self.fail(), 100)  # 120, capped
+        self.clock[0] += 101
+        self.assertEqual(self.fail(), 100)  # still the cap, never past it
+
+    def test_the_pause_is_per_address(self):
+        """One address's guessing never pauses another's login: the
+        owner's own address keeps its full free count throughout."""
+        self.fail(times=4)
+        self.assertEqual(self.throttle.wait_for("10.0.0.1"), 30)
+        self.assertEqual(self.throttle.wait_for("10.0.0.2"), 0)
+        self.assertEqual(self.throttle.record_failure("10.0.0.2"), 0)
+
+    def test_a_success_clears_the_count(self):
+        self.fail(times=4)
+        self.clock[0] += 31
+        self.throttle.record_success("10.0.0.1")
+        self.assertEqual(self.throttle.failures("10.0.0.1"), 0)
+        self.assertEqual(self.fail(times=3), 0)  # the free count starts over
+
+    def test_wait_words(self):
+        self.assertEqual(_wait_words(1), "1 second")
+        self.assertEqual(_wait_words(30), "30 seconds")
+        self.assertEqual(_wait_words(60), "1 minute")
+        self.assertEqual(_wait_words(900), "15 minutes")
+
+
+class PinAttemptLimit(unittest.TestCase):
+    """The attempt limit on the wire (#1842): past the free count the
+    login refuses — the right PIN included, unchecked — and names the
+    wait; a success inside the limit clears the count and leaves the
+    standing flow exactly as it was."""
+
+    PIN = "2468"
+
+    def setUp(self):
+        self.root = fresh_game()
+
+    def tearDown(self):
+        cleanup(self.root)
+
+    def boot(self, **limits):
+        patcher = mock.patch.multiple(fastapi_server, **limits)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        server = make_fastapi_server(load_game(self.root), host="127.0.0.1", port=0,
+                                     simulate=True, pin=self.PIN)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        return server.server_address[1]
+
+    def login(self, port, pin):
+        c = HTTPConnection("127.0.0.1", port, timeout=10)
+        c.request("POST", "/api/studio/login", json.dumps({"pin": pin}),
+                  {"Content-Type": "application/json"})
+        r = c.getresponse()
+        data = r.read()
+        return r.status, r.getheader("Set-Cookie"), r.getheader("Retry-After"), data
+
+    def test_the_limit_engages_and_refuses_even_the_right_pin(self):
+        port = self.boot(LOGIN_FREE_FAILURES=3, LOGIN_FIRST_WAIT=30, LOGIN_MAX_WAIT=900)
+        for _ in range(4):
+            status, _, _, data = self.login(port, "0000")
+            self.assertEqual(status, 401)
+            self.assertEqual(json.loads(data)["error"], "That PIN is not right.")
+        # The fourth failure imposed the pause: now even the right PIN
+        # is refused, unchecked — no cookie is issued — and the refusal
+        # names the wait it imposes.
+        status, cookie, retry_after, data = self.login(port, self.PIN)
+        self.assertEqual(status, 429)
+        self.assertIsNone(cookie)
+        self.assertEqual(retry_after, "30")
+        payload = json.loads(data)
+        self.assertTrue(payload["pin_required"])
+        self.assertEqual(payload["retry_after"], 30)
+        self.assertIn("30 seconds", payload["error"])
+        # A wrong PIN knocks on the same refusal, not a fresh 401.
+        self.assertEqual(self.login(port, "0000")[0], 429)
+
+    def test_a_success_inside_the_limit_resets_the_count(self):
+        port = self.boot(LOGIN_FREE_FAILURES=3, LOGIN_FIRST_WAIT=30, LOGIN_MAX_WAIT=900)
+        self.assertEqual(self.login(port, "0000")[0], 401)
+        self.assertEqual(self.login(port, "0000")[0], 401)
+        status, cookie, _, _ = self.login(port, self.PIN)
+        self.assertEqual(status, 200)
+        self.assertIsNotNone(cookie)
+        # The count started over with the success: three more wrong
+        # PINs are plain 401s, and only the fourth imposes the pause.
+        for _ in range(4):
+            self.assertEqual(self.login(port, "0000")[0], 401)
+        self.assertEqual(self.login(port, self.PIN)[0], 429)
+
+    def test_the_pause_passing_lets_the_right_pin_in_again(self):
+        port = self.boot(LOGIN_FREE_FAILURES=2, LOGIN_FIRST_WAIT=1, LOGIN_MAX_WAIT=60)
+        for _ in range(3):
+            self.assertEqual(self.login(port, "0000")[0], 401)
+        self.assertEqual(self.login(port, self.PIN)[0], 429)
+        time.sleep(1.2)
+        status, cookie, _, _ = self.login(port, self.PIN)
+        self.assertEqual(status, 200)
+        self.assertIsNotNone(cookie)
+
+
+class ChunkedBody(unittest.TestCase):
+    """Request bodies sent chunked (#1844): a body with no
+    Content-Length is read and handled like any other — never dropped
+    for lacking the header (the old read answered as if every field
+    were missing) — and the size cap is enforced on the bytes actually
+    read, so a streamed body cannot slip past it either."""
+
+    PIN = "2468"
+
+    def setUp(self):
+        self.root = fresh_game()
+        self.server = make_fastapi_server(load_game(self.root), host="127.0.0.1", port=0,
+                                          simulate=True, pin=self.PIN)
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.port = self.server.server_address[1]
+
+    def tearDown(self):
+        self.server.shutdown()
+        self.server.server_close()
+        cleanup(self.root)
+
+    def post(self, port, path, raw, chunked=False, cookie=None):
+        c = HTTPConnection("127.0.0.1", port, timeout=10)
+        headers = {"Content-Type": "application/json"}
+        if cookie:
+            headers["Cookie"] = cookie
+        if chunked:
+            # Several chunks and no Content-Length, the way a streaming
+            # client (or a proxy that re-chunks) sends a body.
+            pieces = [raw[i:i + 7] for i in range(0, len(raw), 7)] or [b""]
+            c.request("POST", path, pieces, headers, encode_chunked=True)
+        else:
+            c.request("POST", path, raw, headers)
+        r = c.getresponse()
+        data = r.read()
+        return r.status, r.getheader("Set-Cookie"), data
+
+    def login_cookie(self, port):
+        status, cookie, _ = self.post(port, "/api/studio/login",
+                                      json.dumps({"pin": self.PIN}).encode())
+        self.assertEqual(status, 200)
+        return cookie.split(";")[0]
+
+    def test_a_chunked_write_takes_effect_like_its_content_length_twin(self):
+        cookie = self.login_cookie(self.port)
+        body = json.dumps({"type": "coin", "name": "twinned"}).encode()
+        status, _, data = self.post(self.port, "/api/studio/subjects", body, cookie=cookie)
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(data)["subject"]["id"], "twinned")
+        body = json.dumps({"type": "coin", "name": "chunky"}).encode()
+        status, _, data = self.post(self.port, "/api/studio/subjects", body,
+                                    chunked=True, cookie=cookie)
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(data)["subject"]["id"], "chunky")
+
+    def test_a_chunked_login_reads_the_pin(self):
+        status, _, data = self.post(self.port, "/api/studio/login",
+                                    json.dumps({"pin": "0000"}).encode(), chunked=True)
+        self.assertEqual(status, 401)
+        self.assertEqual(json.loads(data)["error"], "That PIN is not right.")
+        status, cookie, _ = self.post(self.port, "/api/studio/login",
+                                      json.dumps({"pin": self.PIN}).encode(), chunked=True)
+        self.assertEqual(status, 200)
+        self.assertIsNotNone(cookie)
+
+    def test_a_chunked_body_that_is_not_json_gets_the_standing_400(self):
+        status, _, data = self.post(self.port, "/api/studio/login", b"not json",
+                                    chunked=True)
+        self.assertEqual(status, 400)
+        self.assertEqual(json.loads(data)["error"], "body is not JSON")
+
+    def test_a_streamed_body_over_the_cap_is_refused_like_a_declared_one(self):
+        patcher = mock.patch.multiple(fastapi_server, MAX_BODY=64)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        server = make_fastapi_server(load_game(self.root), host="127.0.0.1", port=0,
+                                     simulate=True, pin=self.PIN)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        port = server.server_address[1]
+        cookie = self.login_cookie(port)
+        body = json.dumps({"type": "coin", "name": "x" * 200}).encode()
+        status, _, data = self.post(port, "/api/studio/subjects", body, cookie=cookie)
+        self.assertEqual(status, 413)
+        self.assertEqual(json.loads(data)["error"], "request too large")
+        status, _, data = self.post(port, "/api/studio/subjects", body,
+                                    chunked=True, cookie=cookie)
+        self.assertEqual(status, 413)
+        self.assertEqual(json.loads(data)["error"], "request too large")
+
+    def test_a_body_that_cannot_be_read_is_refused_in_plain_words(self):
+        import asyncio
+
+        app = fastapi_server.make_fastapi_app(load_game(self.root), simulate=True,
+                                              pin=self.PIN)
+        scope = {
+            "type": "http", "http_version": "1.1", "method": "POST",
+            "scheme": "http", "path": "/api/studio/login",
+            "raw_path": b"/api/studio/login", "query_string": b"",
+            "root_path": "", "client": ("127.0.0.1", 50000),
+            "server": ("127.0.0.1", 80),
+            "headers": [(b"host", b"127.0.0.1"),
+                        (b"content-type", b"application/json")],
+        }
+        calls = []
+
+        async def receive():
+            if not calls:
+                calls.append(1)
+                return {"type": "http.request", "body": b'{"pin":', "more_body": True}
+            raise RuntimeError("the connection broke mid-body")
+
+        sent = []
+
+        async def send(message):
+            sent.append(message)
+
+        asyncio.run(app(scope, receive, send))
+        start = next(m for m in sent if m["type"] == "http.response.start")
+        self.assertEqual(start["status"], 400)
+        body = b"".join(m.get("body", b"") for m in sent
+                        if m["type"] == "http.response.body")
+        self.assertEqual(json.loads(body)["error"],
+                         "the request body could not be read")
+
+
+class OwnOrigin(unittest.TestCase):
+    """The transport's boundary (#1841): the studio refuses requests that
+    do not come from itself — a cross-site POST, an API post not sent as
+    application/json, a Host header outside the served names — whether
+    or not a PIN is set, while its own flows (the page, the SPA's calls,
+    header-less tooling) answer exactly as before."""
+
+    def setUp(self):
+        self.root = fresh_game()
+        self.server = make_fastapi_server(load_game(self.root), host="127.0.0.1", port=0, simulate=True)
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.port = self.server.server_address[1]
+
+    def tearDown(self):
+        self.server.shutdown()
+        self.server.server_close()
+        cleanup(self.root)
+
+    def req(self, method, path, body=None, headers=None):
+        c = HTTPConnection("127.0.0.1", self.port, timeout=10)
+        c.request(method, path, body, headers or {})
+        r = c.getresponse()
+        data = r.read()
+        return r.status, data
+
+    def req_headers(self, method, path, headers):
+        c = HTTPConnection("127.0.0.1", self.port, timeout=10)
+        c.request(method, path, None, headers)
+        r = c.getresponse()
+        r.read()
+        return r.status, {k.lower(): v for k, v in r.getheaders()}
+
+    def create(self, headers):
+        return self.req("POST", "/api/studio/subjects",
+                        json.dumps({"type": "hero", "name": "csrf probe"}), headers)
+
+    def subject_names(self):
+        status, data = self.req("GET", "/api/studio/subjects")
+        self.assertEqual(status, 200)
+        return [s["name"] for s in json.loads(data)["subjects"]]
+
+    def test_cross_site_post_is_refused_and_writes_nothing(self):
+        # The issue's repro shape: a no-cors fetch from any page — an
+        # Origin that is not the studio's and a simple-request type.
+        status, data = self.create({"Origin": "http://evil.example",
+                                    "Content-Type": "text/plain"})
+        self.assertEqual(status, 403)
+        self.assertIn("did not come from this studio", json.loads(data)["error"])
+        self.assertNotIn("csrf probe", self.subject_names())
+
+    def test_cross_site_origin_is_refused_even_as_json(self):
+        status, _ = self.create({"Origin": "http://evil.example",
+                                 "Content-Type": "application/json"})
+        self.assertEqual(status, 403)
+        self.assertNotIn("csrf probe", self.subject_names())
+
+    def test_cross_site_referer_is_refused_without_an_origin(self):
+        status, _ = self.create({"Referer": "http://evil.example/page",
+                                 "Content-Type": "application/json"})
+        self.assertEqual(status, 403)
+        self.assertNotIn("csrf probe", self.subject_names())
+
+    def test_form_post_type_is_refused_and_writes_nothing(self):
+        status, data = self.create({"Content-Type": "text/plain"})
+        self.assertEqual(status, 415)
+        self.assertIn("application/json", json.loads(data)["error"])
+        self.assertNotIn("csrf probe", self.subject_names())
+
+    def test_foreign_host_is_refused_on_reads_and_writes(self):
+        status, data = self.req("GET", "/api/studio/subjects",
+                                headers={"Host": "attacker.example:18877"})
+        self.assertEqual(status, 403)
+        self.assertIn("does not answer to", json.loads(data)["error"])
+        # A refusal is still a studio answer: the contract's no-cache
+        # stamp lands on it like on every other response.
+        status, headers = self.req_headers("GET", "/api/studio/subjects",
+                                           {"Host": "attacker.example"})
+        self.assertEqual(status, 403)
+        self.assertEqual(headers.get("cache-control"), "no-cache")
+        status, _ = self.create({"Host": "attacker.example",
+                                 "Content-Type": "application/json"})
+        self.assertEqual(status, 403)
+        self.assertNotIn("csrf probe", self.subject_names())
+
+    def test_the_studios_own_flows_are_unchanged(self):
+        self.assertEqual(self.req("GET", "/")[0], 200)  # the page itself
+        own = f"http://127.0.0.1:{self.port}"
+        status, _ = self.create({"Origin": own, "Content-Type": "application/json"})
+        self.assertEqual(status, 200)  # the SPA's own call shape
+        status, _ = self.req("POST", "/api/studio/subjects",
+                             json.dumps({"type": "hero", "name": "tool made"}),
+                             {"Content-Type": "application/json"})
+        self.assertEqual(status, 200)  # no Origin at all: a tool, not a page
+        self.assertEqual(self.subject_names().count("csrf probe"), 1)
+        self.assertIn("tool made", self.subject_names())
+        # Host named as the machine names itself, and as localhost, answer.
+        import socket
+        self.assertEqual(self.req("GET", "/api/studio/subjects",
+                                  headers={"Host": f"{socket.gethostname()}:{self.port}"})[0], 200)
+        self.assertEqual(self.req("GET", "/api/studio/subjects",
+                                  headers={"Host": f"localhost:{self.port}"})[0], 200)
+
+    def test_the_boundary_holds_with_a_pin_set(self):
+        server = make_fastapi_server(load_game(self.root), host="127.0.0.1", port=0,
+                                     simulate=True, pin="2468")
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            port = server.server_address[1]
+            c = HTTPConnection("127.0.0.1", port, timeout=10)
+            c.request("GET", "/api/studio/subjects", None, {"Host": "attacker.example"})
+            r = c.getresponse()
+            r.read()
+            self.assertEqual(r.status, 403)  # the boundary, before the PIN gate
+        finally:
+            server.shutdown()
+            server.server_close()
+
+
 class LivePush(unittest.TestCase):
     """Serving migration slice 3 (#755): the FastAPI shell's websocket at
     /api/studio/live pushes the live state — the jobs list, per-job views
@@ -7855,6 +8353,49 @@ class RecipeDoor(GameCase):
         self.assertEqual(out["recipe"]["prompt"], "One practice coin.")
         practice = [p for p in self.root.rglob("recipes/coin/art.yaml") if "_sim" in p.as_posix()]
         self.assertEqual(len(practice), 1)
+
+
+class SectionSaveFlagAnswers(GameCase):
+    """Issue #1919: a Studio section save answered with the flagged list
+    but no `mine` marks — it called linked_flags without the signer. A
+    store save raises its flags under the record's standing signature
+    (the `_flag_linked` rule), so the answer now marks with that name:
+    the flags the save raised read as the editor's own, and an unsigned
+    record's flags stand unmarked rather than invented."""
+
+    def setUp(self):
+        super().setUp()
+        from depthdriver.data import add_link
+        self.b = Backend(load_game(self.root))
+        self.b.create({"type": "hero", "name": "Hero", "id": "hero"})
+        self.b.create({"type": "coin", "name": "Gold", "id": "gold"})
+        add_link(self.b.store, "hero", "hero", "carries", "coin/gold")
+        self.b.set_step("hero", "start", {"action": "finish"})
+        self.clear_gold()
+
+    def clear_gold(self):
+        self.b.store.clear_flag("gold", kind="soft", all_soft=True)
+
+    def test_a_section_save_marks_the_flags_it_raised(self):
+        from depthdriver.data import set_field
+        set_field(self.b.store, "hero", "hero", "lore.description",
+                  "A brave keeper.", by="Alice")
+        self.clear_gold()
+        out = self.b.save_section("hero", "details", {"data": {}})
+        (row,) = out["flagged"]
+        self.assertEqual(row["id"], "gold")
+        self.assertEqual(row["soft"][0]["by"], "Alice",
+                         "the save raised its flag under the record's signature")
+        self.assertTrue(row["soft"][0]["mine"],
+                        "the answer marks that flag as the editor's own")
+
+    def test_an_unsigned_records_flags_stand_unmarked(self):
+        out = self.b.save_section("hero", "details", {"data": {}})
+        (row,) = out["flagged"]
+        self.assertEqual(row["id"], "gold")
+        self.assertNotIn("by", row["soft"][0], "no name known, none invented")
+        self.assertNotIn("mine", row["soft"][0],
+                         "an unmarked answer, not a guessed one")
 
 
 if __name__ == "__main__":

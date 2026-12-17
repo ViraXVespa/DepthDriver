@@ -1,10 +1,12 @@
 ## What this changes
 
-<!-- One topic per PR. What and why, in a few lines. Link the issue: Closes #... -->
+<!-- One topic per PR. What and why, in a few lines. Reference the issue on its own line below — a Refs line, not a closing keyword. -->
+
+Refs #...
 
 ## Claim
 
-- [ ] This PR says `Closes #N` for an issue I claimed (comment `/claim` on the issue first).
+- [ ] I claimed the issue this PR references (comment `/claim` on the issue first). The issue closes on its evidence, not on this PR: when the change lands, the landing record (this PR, its merge, the verification) is posted on the issue, and the issue is closed from there.
 - [ ] I opened it as a **draft** right after claiming and pushed in progress; I check in (push, comment or `/checkin`)
       at least every 90 minutes, and I mark it **ready for review** only when the checks below pass.
 

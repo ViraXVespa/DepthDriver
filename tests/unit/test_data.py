@@ -1,8 +1,10 @@
 import io
 import json
+import os
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
+from unittest import mock
 
 from depthdriver.cli.main import main
 from depthdriver.config.load import load_game
@@ -449,9 +451,9 @@ class SetFieldsSingleSave(RootCase):
         self.writes = []
         original = self.store.backend.write
 
-        def counting(doc):
+        def counting(doc, **kwargs):
             self.writes.append(doc["id"])
-            return original(doc)
+            return original(doc, **kwargs)
 
         self.store.backend.write = counting
 
@@ -3173,6 +3175,72 @@ class LinkedFlagAttribution(GameCase):
         self.assertIn("Gold might need a look: linked Hero changed (unattributed)", out)
 
 
+class LinkedFlagSurfaceAnswers(GameCase):
+    """Issue #1919: the flags are attributed correctly on every surface,
+    but only the CLI with an explicit --by marked the answer's own flags
+    `mine` — the Studio answers passed no signer at all, and MCP's set
+    tools returned no flagged list. Every surface now answers with the
+    signer its save used: the CLI's resolved [me] name, the Studio's
+    body.by or who(), a section save's standing signature, and MCP's
+    args.by or server.by — and MCP set/set_fields/set_many carry the
+    flagged list the other surfaces already returned."""
+
+    def setUp(self):
+        super().setUp()
+        self.game = load_game(self.root)
+        self.store = Store(self.game, Layout.real(self.game))
+        self.store.create("hero", "Hero", "hero")
+        self.store.create("slime", "Green Slime", "green-slime")
+        self.store.create("coin", "Gold", "gold")
+        self.store.create("lore", "The Fall", "the-fall")
+        add_link(self.store, "hero", "hero", "carries", "coin/gold")
+        add_link(self.store, "lore", "the-fall", "describes", "hero/hero")
+        for sid in ("hero", "green-slime", "gold", "the-fall"):
+            self.store.clear_flag(sid, kind="soft", all_soft=True)
+
+    def test_cli_marks_the_flags_the_me_name_raised(self):
+        with mock.patch.dict(os.environ, {"DD_ME_NAME": "Alice"}):
+            code, out = run("data", "set", "--game", str(self.root), "hero/hero",
+                            "lore.description", "A brave keeper.")
+        self.assertEqual(code, 0, out)
+        self.assertIn("Gold might need a look: linked Hero changed (raised by Alice) — your change",
+                      out, "the [me] fallback signs the save, so its flags are the answer's own")
+
+    def test_cli_does_not_mark_another_editors_flags(self):
+        with mock.patch.dict(os.environ, {"DD_ME_NAME": "Alice"}):
+            code, out = run("data", "set", "--game", str(self.root), "hero/hero",
+                            "lore.description", "A brave keeper.")
+        self.assertEqual(code, 0, out)
+        with mock.patch.dict(os.environ, {"DD_ME_NAME": "Bob"}):
+            code, out = run("data", "set", "--game", str(self.root), "hero/hero",
+                            "tags", "brave, keeper")
+        self.assertEqual(code, 0, out)
+        self.assertIn("Gold might need a look: linked Hero changed (raised by Alice)", out)
+        self.assertNotIn("your change", out, "Alice's flag is not presented as Bob's own")
+
+    def test_studio_api_marks_the_savers_own_flags(self):
+        w = Walk(make_api(load_game(self.root), False), "data")
+        code, saved = w.call("POST", "/data/hero/hero",
+                             {"path": "lore.description", "value": "A brave keeper.",
+                              "by": "Alice"})
+        self.assertEqual(code, 200, saved)
+        rows = {row["id"]: row for row in saved["flagged"]}
+        self.assertEqual(rows["gold"]["soft"][0]["by"], "Alice")
+        self.assertTrue(rows["gold"]["soft"][0]["mine"],
+                        "the Studio answer marks the flag the saver raised as their own")
+        # The same mark reads identically from the data layer.
+        mine = linked_flags(self.store, "hero", by="Alice")
+        self.assertTrue(mine[0]["soft"][0]["mine"])
+        # Another editor's answer over the same standing flag marks nothing.
+        code, saved = w.call("POST", "/data/hero/hero",
+                             {"path": "tags", "value": "brave, keeper", "by": "Bob"})
+        self.assertEqual(code, 200, saved)
+        rows = {row["id"]: row for row in saved["flagged"]}
+        self.assertEqual(rows["gold"]["soft"][0]["by"], "Alice")
+        self.assertFalse(rows["gold"]["soft"][0]["mine"],
+                         "Alice's flag is not presented as Bob's own")
+
+
 class DataExport(GameCase):
     """`dd data export`: the game's data as one generated file the game loads."""
 
@@ -3404,6 +3472,73 @@ class ProjectIdentity(GameCase):
         out = resolve_subject(self.store, "Old Token")
         self.assertEqual(out["record"]["id"], "old-token")
         self.assertIsNone(out["project"])
+
+
+class ProjectFixedId(GameCase):
+    """#1959: the identity a record is stamped with is the project's
+    fixed id, written once at setup — renaming the project (its display
+    name in the config) moves no record's allegiance, and a record of a
+    genuinely different project never reads as this one."""
+
+    def setUp(self):
+        super().setUp()
+        cfg = self.root / "depthdriver.toml"
+        cfg.write_text(cfg.read_text(encoding="utf-8").replace(
+            'name = "Minigame"', 'name = "Minigame"\nid = "minigame-fixed"'),
+            encoding="utf-8")
+        self.game = load_game(self.root)
+        self.store = Store(self.game, Layout.real(self.game))
+
+    def _rename(self, name: str) -> None:
+        cfg = self.root / "depthdriver.toml"
+        cfg.write_text(cfg.read_text(encoding="utf-8").replace(
+            'name = "Minigame"', f'name = "{name}"'), encoding="utf-8")
+        self.game = load_game(self.root)
+        self.store = Store(self.game, Layout.real(self.game))
+
+    def test_new_records_are_stamped_with_the_fixed_id(self):
+        self.assertEqual(self.game.project_id, "minigame-fixed")
+        doc = self.store.create("hero", "Warden", "warden")
+        self.assertEqual(doc["project"], "minigame-fixed")
+        self.assertEqual(self.store.load("warden")["project"], "minigame-fixed")
+
+    def test_rename_keeps_the_projects_own_records_bound(self):
+        self.store.create("hero", "Warden", "warden")
+        self.store.create("slime", "Warden", "warden-elsewhere")
+        set_project(self.store, "slime", "warden-elsewhere", "elsewhere-fixed")
+        self._rename("Renamed")
+        self.assertEqual(self.game.name, "Renamed")
+        self.assertEqual(self.game.project_id, "minigame-fixed")
+        out = resolve_subject(self.store, "Warden")
+        self.assertEqual(out["record"]["id"], "warden")
+        self.assertEqual(out["project"], "minigame-fixed")
+        self.assertIn("the caller's project", out["note"])
+        self.assertIn("warden-elsewhere", out["note"])
+
+    def test_rename_does_not_adopt_another_projects_record(self):
+        # A record stamped with the words the project is renamed TO —
+        # another project's display name, in a store whose project
+        # carries a fixed id — is not this project's record, before the
+        # rename or after it.
+        self.store.create("coin", "Token", "token")
+        set_project(self.store, "coin", "token", "Renamed")
+        self._rename("Renamed")
+        out = resolve_subject(self.store, "Token")
+        self.assertEqual(out["record"]["id"], "token")
+        self.assertEqual(out["project"], "Renamed")
+        self.assertIn("not the caller's project", out["note"])
+
+    def test_a_game_without_an_id_keeps_its_name_as_its_identity(self):
+        # The transitional state #1948 migrates out of: no id in the
+        # config, so the identity is the display name, as it always was.
+        root = fresh_game()
+        try:
+            game = load_game(root)
+            self.assertEqual(game.project_id, "Minigame")
+            store = Store(game, Layout.real(game))
+            self.assertEqual(store.create("hero", "Warden", "warden")["project"], "Minigame")
+        finally:
+            cleanup(root)
 
 
 class CountingBackend:

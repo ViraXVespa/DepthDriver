@@ -40,6 +40,15 @@ like the stdlib handler read them — no range or streaming yet. Those
 are later slices' unlocks, landed on purpose, not smuggled into a
 substitution that promises identical answers.
 
+One deliberate break with the retired handler (#1841): the shell now
+refuses requests that do not come from the studio itself — a Host
+header outside the machine's served names, a POST whose Origin is
+another site's, an API post not sent as application/json (the
+_OwnOrigin middleware). The retired handler checked none of these, so
+any web page on the machine could write to a PIN-less studio and a
+DNS-rebinding page could read it; byte-parity never covered answers
+to requests the studio should never have taken.
+
 Run story: `dd studio` starts this shell (uvicorn, ONE worker — the
 jobs registry lives in this process, exactly as it did under the stdlib
 server; several workers would split it in two). The StudioServer task
@@ -56,11 +65,13 @@ import hashlib
 import hmac
 import html
 import json
+import logging
 import mimetypes
 import os
 import posixpath
 import re
 import secrets
+import socket
 import sys
 import time
 from datetime import datetime, timezone
@@ -333,6 +344,87 @@ def _template(pattern: str) -> str:
 _LIVE_TICK = 0.5  # seconds between change checks on one connection
 
 
+# ---- the PIN login's attempt limit (#1842) --------------------------------
+#
+# The PIN is the studio's only access control when it is bound to the
+# network for phone use, and in practice it is a short number: without a
+# limit, every 10,000 four-digit PINs can be tried in minutes. So wrong
+# PINs are counted per client address, and past the free count each
+# further failure pauses login from that address for a wait that
+# doubles per failure, capped. The count is per address on purpose: a
+# guesser pauses only their own address, never the owner's — the
+# owner's phone and the guesser's machine are different addresses, and
+# a global pause would hand the guesser a way to lock the owner out.
+# The state lives in this process, beside the session token; a server
+# restart clears it, which is fine for a control whose job is to make
+# guessing slow, not to keep a record.
+
+LOGIN_FREE_FAILURES = 5    # wrong PINs answered as plain 401s before any pause
+LOGIN_FIRST_WAIT = 30      # seconds the first pause lasts
+LOGIN_MAX_WAIT = 900       # seconds no pause ever exceeds (15 minutes)
+
+
+def _wait_words(seconds: int) -> str:
+    """A wait in plain words, the way the login page will read it out."""
+    if seconds < 60:
+        return f"{seconds} second" if seconds == 1 else f"{seconds} seconds"
+    minutes = -(-seconds // 60)
+    return f"{minutes} minute" if minutes == 1 else f"{minutes} minutes"
+
+
+class _LoginThrottle:
+    """Failed-PIN counting and the pauses it imposes, per client
+    address. Pure bookkeeping over an injectable clock, so the shape
+    (when the pause engages, how it grows, when a success clears it)
+    is testable without a server or a wait."""
+
+    def __init__(self, *, free_failures: int | None = None,
+                 first_wait: int | None = None,
+                 max_wait: int | None = None, now=time.monotonic):
+        # The limits default to the module constants, read here at
+        # construction (not bound at def time) so a test or a future
+        # config can restate them before the app is built.
+        self._free = LOGIN_FREE_FAILURES if free_failures is None else free_failures
+        self._first_wait = LOGIN_FIRST_WAIT if first_wait is None else first_wait
+        self._max_wait = LOGIN_MAX_WAIT if max_wait is None else max_wait
+        self._now = now
+        self._state: dict[str, list] = {}  # address -> [failures, paused_until]
+
+    def wait_for(self, source: str) -> int:
+        """Seconds of pause left for this address, 0 when it may try."""
+        entry = self._state.get(source)
+        if not entry:
+            return 0
+        left = entry[1] - self._now()
+        if left <= 0:
+            return 0
+        whole = int(left)
+        return whole + (1 if left > whole else 0)  # round up: never understate a wait
+
+    def failures(self, source: str) -> int:
+        entry = self._state.get(source)
+        return entry[0] if entry else 0
+
+    def record_failure(self, source: str) -> int:
+        """Count one wrong PIN from this address; returns the pause it
+        imposes (0 while the address is still inside its free count).
+        Attempts made during a pause never reach this — the login
+        handler refuses them first — so a pause is never extended by
+        knocking on it."""
+        entry = self._state.setdefault(source, [0, 0.0])
+        entry[0] += 1
+        over = entry[0] - self._free
+        if over <= 0:
+            return 0
+        wait = min(self._max_wait, self._first_wait * 2 ** (over - 1))
+        entry[1] = self._now() + wait
+        return wait
+
+    def record_success(self, source: str) -> None:
+        """A right PIN clears the address's count entirely."""
+        self._state.pop(source, None)
+
+
 def _fingerprint(payload) -> str:
     return hashlib.sha256(
         json.dumps(payload, sort_keys=True, default=str).encode("utf-8")).hexdigest()
@@ -430,7 +522,92 @@ class _NoCache:
         await self.app(scope, receive, send_with_header)
 
 
-def make_fastapi_app(game: Game, *, simulate: bool, pin: str = "") -> FastAPI:
+def _served_hosts(bind_host: str = "") -> frozenset:
+    """The names and addresses this machine's studio answers to (#1841):
+    the loopback names, the bind address when it names one place, and the
+    machine's own host names and interface addresses. A Host header
+    outside this set is a DNS-rebinding page's, not a reader's."""
+    hosts = {"localhost", "127.0.0.1", "::1"}
+    bind = (bind_host or "").strip().lower()
+    if bind and bind not in ("0.0.0.0", "::"):
+        hosts.add(bind)
+    try:
+        name = socket.gethostname()
+        hosts.add(name.lower())
+        hosts.add(socket.getfqdn().lower())
+        for info in socket.getaddrinfo(name, None):
+            hosts.add(str(info[4][0]).lower())
+    except OSError:
+        pass  # a machine that cannot name itself still serves loopback
+    return frozenset(hosts)
+
+
+def _host_name(host_header: str) -> str:
+    """A Host header's name part: the port dropped, an IPv6 literal's
+    brackets dropped, case folded (host names are case-insensitive)."""
+    host = (host_header or "").strip().lower()
+    if host.startswith("["):
+        return host[1:].split("]", 1)[0]
+    return host.rsplit(":", 1)[0] if ":" in host else host
+
+
+class _OwnOrigin:
+    """The transport's boundary (#1841): the studio answers only requests
+    that come from itself, whether or not a PIN is set — the PIN is an
+    authentication control, not this boundary. Three refusals, all before
+    any route runs:
+
+    - a Host header outside the served set (see _served_hosts), on HTTP
+      and on the live channel's handshake alike: a DNS-rebinding page
+      arrives under its own name, and a reader of the studio never does;
+    - a POST whose Origin (or Referer, when there is no Origin) is not
+      the studio's own origin: any web page the user visits can send a
+      cross-site POST, and this is the check that refuses it. A request
+      carrying neither header is not a browser's and passes — the
+      studio's own tools (curl, the house's reads) send neither;
+    - a POST to the JSON API whose Content-Type is not application/json:
+      a cross-site form post cannot set that type without a preflight,
+      so requiring it makes the simple-request shape impossible.
+
+    Refusals are plain-words JSON, in the contract's error shape."""
+
+    def __init__(self, app, *, served_hosts: frozenset):
+        self.app = app
+        self.served_hosts = served_hosts
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] not in ("http", "websocket"):
+            await self.app(scope, receive, send)
+            return
+        headers = MutableHeaders(scope=scope)
+        host = headers.get("Host") or ""
+        arrived = str((scope.get("server") or ("", 0))[0]).lower()
+        if _host_name(host) not in self.served_hosts and _host_name(host) != arrived:
+            if scope["type"] == "websocket":
+                await send({"type": "websocket.close", "code": 4403})
+            else:
+                await _json(403, {"error": "the studio does not answer to "
+                                  f"{host or 'that name'} — open it at an "
+                                  "address it is served on"})(scope, receive, send)
+            return
+        if scope["type"] == "http" and scope.get("method") == "POST":
+            origin = headers.get("Origin") or headers.get("Referer") or ""
+            if origin and urlparse(origin).netloc.lower() != host.lower():
+                await _json(403, {"error": "that request did not come from "
+                                  "this studio — cross-site posts are "
+                                  "refused"})(scope, receive, send)
+                return
+            if scope.get("path", "").startswith("/api/"):
+                ctype = (headers.get("Content-Type") or "").split(";", 1)[0].strip().lower()
+                if ctype != "application/json":
+                    await _json(415, {"error": "the studio API only accepts "
+                                      "posts sent as application/json"})(scope, receive, send)
+                    return
+        await self.app(scope, receive, send)
+
+
+def make_fastapi_app(game: Game, *, simulate: bool, pin: str = "",
+                     bind_host: str = "") -> FastAPI:
     pin = str(pin or "")
     token = hashlib.sha256((pin + secrets.token_hex(16)).encode()).hexdigest() if pin else ""
     api: Api = make_api(game, simulate)
@@ -440,6 +617,8 @@ def make_fastapi_app(game: Game, *, simulate: bool, pin: str = "") -> FastAPI:
     # server 404'd it. The shell must not invent pages the studio never had.
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     app.state.api = api  # the handle FastAPIServer.api exposes (below)
+    throttle = _LoginThrottle()
+    app.state.login_throttle = throttle  # the login attempt limit (#1842)
 
     def authed(request: Request) -> bool:
         if not pin:
@@ -453,11 +632,28 @@ def make_fastapi_app(game: Game, *, simulate: bool, pin: str = "") -> FastAPI:
     async def body_of(request: Request) -> dict | Response:
         """The request body's read: the contract's size cap and its two
         400s, in its order (a malformed body is answered before the PIN
-        is checked)."""
-        length = int(request.headers.get("Content-Length", 0) or 0)
+        is checked). The body is read however it arrives — a declared
+        Content-Length or chunked (#1844) — and the cap is enforced on
+        the bytes actually read, with a running total, so a streamed
+        body is never dropped for lacking a length header and never
+        slips past the cap for the same reason."""
+        try:
+            length = int(request.headers.get("Content-Length", 0) or 0)
+        except ValueError:
+            length = 0  # an unparseable length declares nothing; the read decides
         if length > MAX_BODY:
             return _json(413, {"error": "request too large"})
-        raw = await request.body() if length else b""
+        chunks: list[bytes] = []
+        total = 0
+        try:
+            async for chunk in request.stream():
+                total += len(chunk)
+                if total > MAX_BODY:
+                    return _json(413, {"error": "request too large"})
+                chunks.append(chunk)
+        except Exception:
+            return _json(400, {"error": "the request body could not be read"})
+        raw = b"".join(chunks)
         try:
             body = json.loads(raw.decode("utf-8") or "{}")
         except (UnicodeDecodeError, json.JSONDecodeError):
@@ -489,8 +685,29 @@ def make_fastapi_app(game: Game, *, simulate: bool, pin: str = "") -> FastAPI:
             return body
         if not pin:
             return _json(200, {"ok": True, "pin_required": False})
+        # The attempt limit (#1842): while this address is paused, the
+        # PIN is not even compared — a right one is refused with the
+        # wait, exactly like a wrong one, so the pause leaks nothing.
+        # (proxy_headers is off in the server config, so client.host is
+        # the real peer address, not a header a caller can spoof.)
+        source = request.client.host if request.client else "unknown"
+        wait = throttle.wait_for(source)
+        if wait:
+            response = _json(429, {
+                "error": "Too many wrong PINs from this address. Login is "
+                         f"paused — try again in {_wait_words(wait)}.",
+                "pin_required": True, "retry_after": wait})
+            response.headers["Retry-After"] = str(wait)
+            return response
         if not hmac.compare_digest(str(body.get("pin") or ""), pin):
+            imposed = throttle.record_failure(source)
+            if imposed:
+                logging.getLogger(__name__).warning(
+                    "studio login: %d failed PIN attempts from %s; login "
+                    "from that address is paused for %s",
+                    throttle.failures(source), source, _wait_words(imposed))
             return _json(401, {"error": "That PIN is not right.", "pin_required": True})
+        throttle.record_success(source)
         response = _json(200, {"ok": True})
         response.headers["Set-Cookie"] = (
             f"{COOKIE}={token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=2592000")
@@ -653,6 +870,9 @@ def make_fastapi_app(game: Game, *, simulate: bool, pin: str = "") -> FastAPI:
     app.add_api_route("/smoke/", legacy_smoke_redirect, methods=["GET", "HEAD"])
     app.add_api_route("/{path:path}", static_route,
                       methods=["GET", "HEAD", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"])
+    # _OwnOrigin inside _NoCache: the guard refuses first, and the
+    # no-cache stamp still lands on its refusals (added later = outer).
+    app.add_middleware(_OwnOrigin, served_hosts=_served_hosts(bind_host))
     app.add_middleware(_NoCache)
     return app
 
@@ -705,6 +925,7 @@ def make_fastapi_server(game: Game, *, host: str, port: int, simulate: bool,
                         pin: str = "") -> FastAPIServer:
     """The studio's server: the arguments and the handle the stdlib
     make_server presented, over the FastAPI shell."""
-    return FastAPIServer(make_fastapi_app(game, simulate=simulate, pin=pin),
+    return FastAPIServer(make_fastapi_app(game, simulate=simulate, pin=pin,
+                                          bind_host=host),
                          host=host, port=port)
 

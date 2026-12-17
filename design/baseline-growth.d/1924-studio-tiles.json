@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":48974,"issue":"#1924","path":"depthdriver/studio/tiles.py","reason":"the Studio tile frame chain resolves its subject's type and passes it to Context.for_game (issue #1924), the way the neighbouring pixel and palette-snap steps already read the subject's type","to":49065}]

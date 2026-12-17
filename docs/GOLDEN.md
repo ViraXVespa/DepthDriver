@@ -26,7 +26,9 @@ dd golden --capture  # run the flows LIVE on this machine and rewrite the archiv
 ComfyUI and Godot, and it is run through the laptop queue like every
 live job. It writes the archive into the working tree; the capture is
 then reviewed and committed like any other change. Everywhere else,
-`dd golden` never touches real machinery.
+`dd golden` never touches real machinery. The `DD_GOLDEN_FILE`
+environment variable overrides the archive's path — for a capture
+that writes elsewhere before the file is committed.
 
 ## The flows
 

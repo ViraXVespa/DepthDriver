@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":21816,"issue":"#1946","path":"depthdriver/studio/steps.py","reason":"step finish and reopen stamp who acted (done_by/reopened_by) through the _stamp_actor helper, so a step approval records who made it (issue #1946)","to":22519}]

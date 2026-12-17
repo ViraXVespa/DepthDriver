@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":116486,"issue":"#2251","path":"depthdriver/smoke/watch.py","reason":"the lock speaks (issue #2251): WatchLock's wait seams, the acquire wait over the startup window with its log lines, the takeover's break line naming the gone watch, and the class and method docstrings carrying the new contract","to":121762}]

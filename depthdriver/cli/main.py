@@ -259,6 +259,30 @@ def cmd_init(args) -> int:
             # #1869). The placeholder stays quoted in the template, which
             # is itself read as a game and must parse as it ships.
             text = text.replace('"{name}"', json.dumps(name))
+            # The project's fixed identity (#1959): minted here, at
+            # setup, and written once — init never rewrites a file that
+            # already stands, so the id a project is set up with is the
+            # id it keeps. Records are stamped with this id, not the
+            # display name, so a rename never moves a record to another
+            # project. The random tail keeps two projects that share a
+            # display name from sharing an identity.
+            import re
+            import secrets
+
+            from depthdriver.core.store import slug
+
+            try:
+                stem = slug(name)
+            except ValueError:
+                stem = "game"  # a name with no ASCII letters to slug: the token alone carries the identity
+            pid = f"{stem}-{secrets.token_hex(4)}"
+            text, placed = re.subn(r"^name = .*$",
+                                   lambda m: m.group(0) + f"\nid = {json.dumps(pid)}",
+                                   text, count=1, flags=re.M)
+            if not placed:  # the template's name line moved; the schema line is the anchor left
+                text = re.sub(r"^schema = .*$",
+                              lambda m: m.group(0) + f"\nid = {json.dumps(pid)}",
+                              text, count=1, flags=re.M)
             if args.types:
                 import re
                 text = re.sub(r"^order = .*$", "order = " + json.dumps(list(args.types)), text, count=1, flags=re.M)
@@ -438,8 +462,19 @@ def _doctor_machine(host) -> dict | None:
         if models.is_dir():
             names = {p.name for p in models.rglob("*") if p.is_file()}
             for w in catalog.workflows():
-                for m in (w.get("models") or {}).get("files") or []:
-                    have = Path(m).name in names
+                spec = w.get("models") or {}
+                downloads = spec.get("download") or {}
+                for m in spec.get("files") or []:
+                    # A file whose download entry names a folder is only
+                    # present in that folder — the loader that reads it
+                    # looks nowhere else (issue #1745). The any-folder
+                    # base-name match is the fallback for files with no
+                    # recorded folder.
+                    folder = (downloads.get(Path(m).name) or {}).get("folder")
+                    if folder:
+                        have = (models / folder / Path(m).name).is_file()
+                    else:
+                        have = Path(m).name in names
                     _line(have, f"model file {m} (for {w['label']})")
     _doctor_optional()
     _doctor_ops_host(host)

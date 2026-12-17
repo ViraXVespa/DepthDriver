@@ -31,7 +31,7 @@ the current folder, then the parent repo when DepthDriver is a submodule.
 
 | Section | Keys | Notes |
 |---|---|---|
-| top | `schema`, `name`, `depthdriver` | `name` shows as the studio title |
+| top | `schema`, `name`, `id`, `depthdriver` | `name` shows as the studio title; `id` is the project's fixed identity, written once by `dd init` at setup — records are stamped with it, so renaming `name` never changes which project a record belongs to. A game with no `id` yet uses its `name` as its identity until the migration writes one |
 | `[paths]` | `content`, `wip`, `export`, `lock` | relative to the game root; `lock` is optional |
 | `[types]` | `order` | type ids in the order the studio lists them; each needs `types/<id>.yaml` |
 | `[export]` | `target`, `canvas_px`, `source_px`, `pixels_per_metre`, `tileset`, `godot_version`, `res_root`, `preview_command` | game contract size and engine |
@@ -223,7 +223,9 @@ action reports on. The built-in rig step (Rig the 3D body) needs no `[rig]`
 entries: it runs on Blender alone (the `[blender]` path above).
 
 Environment overrides: `DD_COMFY_URL`, `DD_COMFY_ROOT`, `DD_COMFY_OUTPUT`, `DD_COMFY_MODELS`, `DD_BLENDER`,
-`DD_FFMPEG`, `DD_FFPROBE`, `DD_TESSERACT` (where the optional programs are, if not on PATH), `DD_GPU_PROFILE`, `DD_STUDIO_HOST`, `DD_STUDIO_PORT`, `DD_STUDIO_PIN`, `DD_ME_NAME`, `DD_GITHUB_REPO`. Practice mode: `DD_SIMULATE=1` (or
+`DD_GODOT`, `DD_WHISPER_CMD`, `DD_EMBEDDER_CMD`, `DD_DIARIZER_CMD` (the `[whisper]`, `[embedder]` and
+`[diarizer]` commands), `DD_FFMPEG`, `DD_FFPROBE`, `DD_TESSERACT` (where the optional programs are, if not on PATH), `DD_GPU_PROFILE`, `DD_STUDIO_HOST`, `DD_STUDIO_PORT`, `DD_STUDIO_PIN`, `DD_ME_NAME`, `DD_GITHUB_REPO`.
+`DD_STUDIO_VERBOSE` turns on the studio server's request log. Practice mode: `DD_SIMULATE=1` (or
 `--simulate`); `DD_SIM_DELAY` sets seconds per fake stage.
 
 ## Hardware profiles (`profiles/<id>.toml`, schema `dd.profile/1`)

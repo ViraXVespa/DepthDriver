@@ -30,10 +30,20 @@ has moved.
 The file's number is the chain's order, so it is assigned the same
 way the changelog's version is (issue #2212, the labelled mode of
 issue #2180): **never in flight, always at landing**. In flight a
-record is `next-<slug>.json` with its `seq` null; the landing runs
-`python tools/fingerprint_records.py land`, which reads the standing
-chain's highest number from main, assigns the next, renames the
-file, and commits the assignment as its own mechanical commit.
+record is `next-<slug>.json` with its `seq` null. A change
+merges with its records still in flight form, and the numbering
+then lands as its own pull request (issue #2238): a branch off
+current main, `python tools/fingerprint_records.py land` run on
+it — it reads the standing chain's highest number from main,
+assigns the next, renames the file, writes the record's `seq`,
+and commits the assignment as one mechanical commit — and the
+pull request carries only that assignment. The gate accepts
+exactly that shape and no other: a numbered record riding inside
+another change is refused, as is a numbering whose contents
+moved with its number. (A carry workflow pushing the assignment
+to main directly, the baseline growth ledger's route, was tried
+first and cannot land: branch protection's required status
+checks decline a direct push that brings no checks.)
 Numbering in flight is what interposed PR #2203's records: two
 branches each took 071 off their own bases, a third forked behind
 one of them and took 072, and the second 071 landing under that 072
@@ -59,14 +69,24 @@ standing record edited or removed.
    file per view — `next-<slug>-territory.json`,
    `next-<slug>-workflow.json` — and the landing gives the move's
    files one shared number, as the standing companions share
-   theirs. At landing, run `python tools/fingerprint_records.py
-   land` on the branch: it assigns the next standing number (the
-   highest on main + 1), renames the file to `NNN-<slug>.json`,
-   writes the record's `seq`, and commits the assignment as its
-   own mechanical commit; then push and merge as usual. If another
-   move landed while yours was in flight, nothing is renumbered:
-   your record was never numbered, the fold has been reading it
-   after the standing chain all along, and the chain check below
+   theirs. Push and merge your change as usual with the record
+   unnumbered; then, as the last step of the landing sequence,
+   open the numbering pull request: branch off current main, run
+   `python tools/fingerprint_records.py land` (it assigns the
+   next standing number — the highest on main + 1 — renames the
+   file to `NNN-<slug>.json`, writes the record's `seq`, and
+   commits the assignment as its own mechanical commit), and push
+   the branch as a pull request carrying only the assignment. If
+   the gate refuses it — another move's numbering landed first,
+   so your assignment was computed against a stale base — run
+   `land` again on the moved base and push again; the refusal
+   names the number the plan no longer assigns. Do not number a
+   record by hand inside your change's own pull request: the
+   gate refuses a numbered record there, and a direct push to
+   main is refused by the protected branch. If another move
+   landed while yours was in flight, nothing is renumbered: your
+   record was never numbered, the fold has been reading it after
+   the standing chain all along, and the chain check below
    arbitrates the rest.
 3. The record carries:
    - `seq`: null in flight; the landing assigns the next integer

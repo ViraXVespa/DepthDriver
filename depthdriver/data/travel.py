@@ -86,7 +86,7 @@ def export_subject(store: Store, type_id: str, subject_id: str,
             dest.parent.mkdir(parents=True, exist_ok=True)
             dest.write_bytes(data)
     envelope = {"schema": BUNDLE_SCHEMA,
-                "provenance": {"source_project": doc.get("project") or store.game.name,
+                "provenance": {"source_project": doc.get("project") or store.game.project_id,
                                "source_game": store.game.name, "source_type": type_id,
                                "source_subject_id": subject_id, "exported_at": now()},
                 "subject": doc, "files": rows}
@@ -152,6 +152,11 @@ def import_subject(store: Store, bundle: Path) -> dict:
                     for rel in [p.relative_to(files_dir).as_posix()] if rel not in manifest) \
         if files_dir.is_dir() else []
     arrived = copy.deepcopy(subject)
+    # The bundle's revision is the home store's history, not this
+    # store's: the record is new here (an id that stands refuses above),
+    # so its revision starts here, as a template copy's does (issue
+    # #1947).
+    arrived.pop("rev", None)
     kept_links = [l for l in arrived["links"] if l["id"] == subject_id or store.exists(l["id"])]
     lost_links = [l for l in arrived["links"] if l not in kept_links]
     kept_pairs, lost_pairs = [], []

@@ -5,11 +5,11 @@
     python tools/issue_sort.py sweep [--dry-run]
 
 design/issue-organization.md's birth rule asks every issue to be born
-organized — six fields filled, the matching `state:`/`desk:` labels on.
-Nothing held an issue to that (issue #1901): the form's dropdowns are
-body text, so no label ever followed from them; blank issues skipped
-the form; and `gh issue create` / the API skip forms entirely, which
-is how most of this board is filed.
+organized — six fields filled, the matching labels on. Nothing held
+an issue to that (issue #1901): the form's dropdowns are body text,
+so no label ever followed from them; blank issues skipped the form;
+and `gh issue create` / the API skip forms entirely, which is how
+most of this board is filed.
 
 The Author's rulings on that issue (2026-12-13) settle the enforcement
 as a sorting step after filing, split in two. The judgment half —
@@ -18,14 +18,26 @@ asks an agent. This tool is the mechanical half, and it runs on its
 own: on each new issue (the workflow's `issues` leg) and in a periodic
 sweep for misses (the workflow's schedule leg). Per issue it:
 
-- copies the form's State at birth / Owner desk answers into the
-  matching `state:`/`desk:` labels, and the form's GPU tick into
-  `needs:gpu` — filling only an axis no label stands on yet, so a
-  claim's own label moves (state:in-flight, the claiming desk) are
-  never fought;
-- where no form supplied an axis, applies the standing defaults
-  (settings: .github/issue-sort.yml) and names them as defaults in
-  its comment, so a default is never mistaken for a filer's answer;
+- copies the form's Owner desk answer into the matching `desk:`
+  label, and the form's GPU tick into `needs:gpu` — filling only an
+  axis no label stands on yet, so a claim's own label moves (the
+  `claimed` label, the claiming desk) are never fought;
+- carries the form's State at birth answer onto the state axis in
+  the consolidated vocabulary (the Author's ruling, 2026-12-16):
+  the state labels are the cross-repo spellings — `blocked`,
+  `needs-design-decision`, `awaiting-verdict`, `waiting-external`,
+  plus the claim's `claimed` — and buildable is a derivation, never
+  a label. Of the form's three answers, only `gated` names a state
+  label: approval-gated work waits on the Author's verdict, so it
+  takes `awaiting-verdict`. `buildable` writes nothing (the state
+  is derived by query, tools/route.py's derive_state) and
+  `standing` writes nothing (a standing tracker's nature stands on
+  its face, not in a label);
+- where no form supplied the desk axis, applies the standing
+  default (settings: .github/issue-sort.yml) and names it as a
+  default in its comment, so a default is never mistaken for a
+  filer's answer. The state axis has no default: an issue with no
+  state label derives buildable;
 - posts the suggested row and door as a comment — a suggestion, never
   the record (her ruling: a machine-guessed row is posted as a
   suggestion until someone confirms it). The row comes from the
@@ -38,17 +50,18 @@ sweep for misses (the workflow's schedule leg). Per issue it:
   own. The door is the row-to-door join in design/routes.yaml.
 
 The comment also names, in plain words, what only a person can cure:
-a `state:gated` with no gate named in the body is an unexamined
-issue, not a gated one, and the sorter says so on the issue. A
-roadmap citation is not chased here: her ruling puts it at plan
-intake, not at filing.
+an issue standing `awaiting-verdict` with no gate named in the body
+is an unexamined issue, not a gated one, and the sorter says so on
+the issue. A roadmap citation is not chased here: her ruling puts
+it at plan intake, not at filing.
 
-State lives on the issue itself: the labels, and a hidden marker in
-the sorter's own comment, so a repeat pass over an unchanged issue
-changes nothing. The tool talks to GitHub only through the Gh client
-below (the workflow's built-in token), so tests can fake it; the
-code-map and routes tables are loaded in main() and handed in, so
-the sorting logic itself is stdlib-only.
+State lives on the issue itself: the consolidated labels, read back
+through the derivation, and a hidden marker in the sorter's own
+comment carrying the derived state — so a repeat pass over an
+unchanged issue changes nothing. The tool talks to GitHub only
+through the Gh client below (the workflow's built-in token), so
+tests can fake it; the code-map and routes tables are loaded in
+main() and handed in, so the sorting logic itself is stdlib-only.
 """
 from __future__ import annotations
 
@@ -69,7 +82,6 @@ CODE_MAP_PATH = REPO_ROOT / "design" / "code-map.md"
 ROUTES_PATH = REPO_ROOT / "design" / "routes.yaml"
 MARK = "dd-issue-sort"
 MARKER = re.compile(r"<!--\s*" + MARK + r":(\w+)((?:\s+\w+=\S+)*)\s*-->")
-STATES = ("buildable", "gated", "standing")
 DESKS = ("hq", "timelapse", "video-a", "video-b", "isekai", "cutter",
          "marketing", "hub", "pool")
 DEFAULT_TEMPLATE_ROWS = {
@@ -90,7 +102,7 @@ def parse_config(text: str) -> dict:
     A template row's value is a code-map system name, spaces and all
     (`workflow: ComfyUI client`). Comments start with #.
     """
-    cfg = {"default_state": "buildable", "default_desk": "pool",
+    cfg = {"default_desk": "pool",
            "template_rows": dict(DEFAULT_TEMPLATE_ROWS)}
     section = None
     for raw in text.splitlines():
@@ -101,14 +113,12 @@ def parse_config(text: str) -> dict:
             key, _, val = line.partition(":")
             key, val = key.strip(), val.strip().strip("'\"")
             section = key if key == "template_rows" else None
-            if key in ("default_state", "default_desk") and val:
+            if key == "default_desk" and val:
                 cfg[key] = val
         elif section == "template_rows":
             key, _, val = line.strip().partition(":")
             if key.strip() and val.strip():
                 cfg["template_rows"][key.strip()] = val.strip().strip("'\"")
-    if cfg["default_state"] not in STATES:
-        raise ValueError(f"issue-sort.yml: default_state must be one of {STATES}")
     if cfg["default_desk"] not in DESKS:
         raise ValueError(f"issue-sort.yml: default_desk must be one of {DESKS}")
     return cfg
@@ -216,6 +226,9 @@ class Tables:
 
     def derive(self, issue: dict):
         return self.rt.derive(issue, self.rows)
+
+    def derive_state(self, labels: list) -> str:
+        return self.rt.derive_state(labels)
 
     def slug_of(self, system: str) -> str:
         return self.rt.SLUG_OVERRIDES.get(system, self.rt.slugify(system))
@@ -353,15 +366,21 @@ class Sorter:
         fields = form_fields(issue.get("body"))
         applied: list[tuple[str, str]] = []
 
-        state = next((l[6:] for l in labels if l.startswith("state:")), None)
-        if state is None:
-            form_state = (fields.get("State at birth") or "").strip().lower()
-            if form_state in STATES:
-                state, src = form_state, "the form's State at birth answer"
-            else:
-                state, src = self.cfg["default_state"], \
-                    "the standing default — no form supplied a state"
-            applied.append((f"state:{state}", src))
+        # The state axis (the Author's consolidation, 2026-12-16): the
+        # derived state is read off the consolidated labels, and the
+        # only state label the sorter ever writes is `awaiting-verdict`
+        # for the form's `gated` answer, on an issue no state label
+        # stands on yet. `buildable` and `standing` answers write
+        # nothing — buildable is the derivation's answer when no state
+        # label stands, and a standing tracker's nature is its face.
+        state = self.tables.derive_state(labels)
+        form_state = (fields.get("State at birth") or "").strip().lower()
+        if form_state == "gated" and state == "buildable":
+            applied.append(("awaiting-verdict",
+                            "the form's State at birth answer — gated at "
+                            "birth: approval-gated work waits on the "
+                            "Author's verdict"))
+            state = "awaiting-verdict"
         desk = next((l[5:] for l in labels if l.startswith("desk:")), None)
         if desk is None:
             form_desk = (fields.get("Owner desk") or "").strip().lower()
@@ -375,15 +394,16 @@ class Sorter:
             applied.append(("needs:gpu", "the form's GPU tick"))
 
         warns = []
-        if state == "gated":
+        if state == "awaiting-verdict":
             gate = (fields.get("Gate") or "").strip()
             if not gate or gate.lower() == "none":
                 warns.append(
-                    "**Named for a person:** this issue carries "
-                    "`state:gated`, but its body names no gate. A gated "
-                    "label without the gate named in the body is an "
-                    "unexamined issue, not a gated one — name the gate, "
-                    "its expiry condition and its watcher in the body.")
+                    "**Named for a person:** this issue stands "
+                    "`awaiting-verdict`, but its body names no gate. An "
+                    "approval wait without the gate named in the body "
+                    "is an unexamined issue, not a gated one — name "
+                    "the gate, its expiry condition and its watcher "
+                    "in the body.")
 
         sugg = self._suggestion(issue, labels)
         prior = self._prior_sort(issue.get("comments") or [])

@@ -46,6 +46,21 @@ class Game:
         return str(self.config.get("name") or self.root.name)
 
     @property
+    def project_id(self) -> str:
+        """The identity records are stamped with and resolved by (#1959).
+
+        The fixed `id` from the config when the game carries one —
+        written once by `dd init` at setup and never moved by a rename,
+        so the display name can change freely without changing which
+        project a record belongs to. A game set up before the fixed id
+        existed carries none: its identity is its display name, the
+        identity its records were already stamped with, until the
+        migration (#1948) writes an id and restamps its records.
+        """
+        raw = self.config.get("id")
+        return str(raw) if isinstance(raw, str) and raw.strip() else self.name
+
+    @property
     def content(self) -> Path:
         return self._path("content", "depthdriver")
 

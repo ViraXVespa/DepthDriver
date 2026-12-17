@@ -1,0 +1,1 @@
+[{"baseline": "design/file-cap-baseline.json", "from": 30432, "issue": "#1954", "path": "tools/verb_registration.py", "reason": "remove_subject joins FUNCTION_VERBS for the studio /data route", "to": 30472}]

@@ -63,6 +63,30 @@ class Cli(unittest.TestCase):
             self.assertEqual(run("check", "--game", str(game))[0], 0)
             self.assertEqual(run("init", str(game))[0], 1)  # never overwrites
 
+    def test_init_writes_the_projects_fixed_id(self):
+        # Issue #1959: setup writes the project's fixed identity once,
+        # beside the display name. Records are stamped with the id, so a
+        # rename never moves them; two projects that share a display
+        # name still get different ids.
+        with tempfile.TemporaryDirectory() as tmp:
+            game = Path(tmp) / "g"
+            code, out = run("init", str(game), "--name", "My Game", "--no-host")
+            self.assertEqual(code, 0, out)
+            pid = load_game(game).project_id
+            self.assertTrue(pid.startswith("my-game-"), pid)
+            self.assertNotEqual(pid, "My Game")
+            self.assertEqual(run("check", "--game", str(game))[0], 0)
+            game2 = Path(tmp) / "g2"
+            code, out = run("init", str(game2), "--name", "My Game", "--no-host")
+            self.assertEqual(code, 0, out)
+            self.assertNotEqual(load_game(game2).project_id, pid)
+            cfg = game / "depthdriver.toml"
+            cfg.write_text(cfg.read_text(encoding="utf-8").replace(
+                'name = "My Game"', 'name = "Renamed"'), encoding="utf-8")
+            renamed = load_game(game)
+            self.assertEqual(renamed.name, "Renamed")
+            self.assertEqual(renamed.project_id, pid)
+
     def test_init_escapes_the_name_for_toml(self):
         # Issue #1869: a name with a quote, a backslash or a newline is
         # substituted already quoted, so the written config parses and
@@ -305,6 +329,26 @@ class Cli(unittest.TestCase):
             code, out = run("doctor", "--game", str(MINIGAME))
         self.assertIn("signed as Vira", out)
         self.assertNotIn("your name is not set", out)
+
+    def test_doctor_judges_a_model_file_in_its_recorded_folder(self):
+        # Issue #1745: a file whose download entry names a folder counts
+        # as present only in that folder. The SD 3.5 checkpoint sitting
+        # in diffusion_models/ is one CheckpointLoaderSimple never reads,
+        # so doctor must call it missing; an encoder in text_encoders/
+        # is present.
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict("os.environ", {
+            "DD_HOST_FILE": str(Path(tmp) / "host.toml"), "DD_COMFY_URL": "http://127.0.0.1:9",
+        }):
+            models = Path(tmp) / "comfy" / "models"
+            (models / "diffusion_models").mkdir(parents=True)
+            (models / "text_encoders").mkdir(parents=True)
+            (models / "diffusion_models" / "sd3.5_medium.safetensors").write_bytes(b"x")
+            (models / "text_encoders" / "clip_l.safetensors").write_bytes(b"x")
+            (Path(tmp) / "host.toml").write_text(
+                f'[comfy]\nroot = "{Path(tmp) / "comfy"}"\n')
+            code, out = run("doctor", "--game", str(MINIGAME))
+        self.assertIn("FIX model file sd3.5_medium.safetensors", out)
+        self.assertIn("ok  model file clip_l.safetensors", out)
 
     def test_doctor_reads_rig_readiness_as_one_answer(self):
         """The rig step's readiness is one line: Blender found means the
