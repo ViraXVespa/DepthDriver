@@ -50,23 +50,29 @@
   ]
  },
  {
-  "path": "depthdriver/catalog/scenarios.py",
-  "bytes": 40137,
-  "raises": [
-   {
-    "from": 29596,
-    "to": 33768,
-    "reason": "Apply names the scenario link it does not make instead of dropping it in silence (issue #1917): the relation-refusal read and its plain-words ends, the rows the plan predicts and the result reports, and the skipped-outline row",
-    "issue": "#1917"
-   },
-   {
-    "from": 33768,
-    "to": 40137,
-    "reason": "the starter-scenario generator (issue #1935): one starter per configured type from the game's types, its named style pack, and each type's declared capabilities, written only where no file stands and validated before it is written",
-    "issue": "#1935"
-   }
-  ]
- },
+    "path": "depthdriver/catalog/scenarios.py",
+    "bytes": 40989,
+    "raises": [
+      {
+        "from": 29596,
+        "to": 33768,
+        "reason": "Apply names the scenario link it does not make instead of dropping it in silence (issue #1917): the relation-refusal read and its plain-words ends, the rows the plan predicts and the result reports, and the skipped-outline row",
+        "issue": "#1917"
+      },
+      {
+        "from": 33768,
+        "to": 40137,
+        "reason": "the starter-scenario generator (issue #1935): one starter per configured type from the game's types, its named style pack, and each type's declared capabilities, written only where no file stands and validated before it is written",
+        "issue": "#1935"
+      },
+      {
+        "from": 40137,
+        "to": 40989,
+        "reason": "depthdriver/catalog/scenarios.py",
+        "issue": "#1912"
+      }
+    ]
+  },
  {
   "path": "depthdriver/cli/main.py",
   "bytes": 64368,

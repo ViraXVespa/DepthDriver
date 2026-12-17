@@ -179,6 +179,26 @@ class TestResolveAndFind(GameCase):
         self.assertEqual([m["scenario"]["id"] for m in matches], ["hero-and-coin"])
         self.assertEqual(sc.find_scenarios(self.game, "unrelated words entirely"), [])
 
+    def test_find_asks_match_whole_words_not_substrings(self):
+        # Issue #1912's repro: the ask "hero and coin" must not fire
+        # inside "superhero and coins", and filler-word overlap alone
+        # ("a", "who") must not carry a label match.
+        for query in ("who is a cat", "a dragon who breathes fire",
+                      "superhero and coins"):
+            self.assertEqual(sc.find_scenarios(self.game, query), [], query)
+
+    def test_find_whole_word_ask_still_matches(self):
+        matches = sc.find_scenarios(self.game, "i want a hero and coin, please")
+        self.assertEqual([m["scenario"]["id"] for m in matches], ["hero-and-coin"])
+
+    def test_find_label_match_counts_content_words_only(self):
+        # No ask phrase stands whole in this request; the label's
+        # content words do, across different filler words.
+        matches = sc.find_scenarios(self.game, "the hero carries the coin")
+        self.assertEqual([m["scenario"]["id"] for m in matches], ["hero-and-coin"])
+        # One shared content word is not a label match.
+        self.assertEqual(sc.find_scenarios(self.game, "hero villain"), [])
+
 
 class TestApply(GameCase):
     def setUp(self):
