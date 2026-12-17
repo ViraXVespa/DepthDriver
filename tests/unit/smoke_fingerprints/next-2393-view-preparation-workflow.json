@@ -6,10 +6,10 @@
   "pin": "PRE_2393_VIEW_PREPARATION_WORKFLOW_FINGERPRINTS",
   "seq": null,
   "supersedes": {
-    "workflow:flux3-klein-edit": "a811bef1dd17b512",
-    "workflow:hunyuan-2.0-mv": "d841d4b2764d3b4d",
-    "workflow:hunyuan-2.0-mv-turbo": "a210d44227163ce6",
-    "workflow:pixal3d-mv": "7cfa0d682cf21cc3"
+    "workflow:flux3-klein-edit": "7d3cd7c13d8dfa78",
+    "workflow:hunyuan-2.0-mv": "eb8b69e61575cf4c",
+    "workflow:hunyuan-2.0-mv-turbo": "27e26b955e60e1d7",
+    "workflow:pixal3d-mv": "74a3709e7ca2b1f4"
   },
   "values": {},
   "values_unrecorded": true
