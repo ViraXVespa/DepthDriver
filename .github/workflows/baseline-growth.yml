@@ -28,6 +28,13 @@ name: Baseline growth landed reads
 #   yet carried are this comparison's normal lag, so the
 #   whole read does not gate pushes here.
 #
+# - This workflow is the denomination's self-judged case
+#   (issue #2133, the table in tools/carry_guard.py): the
+#   surface a render moves is judged at the render's own
+#   landing, and the landed reads that stand here name any
+#   hand-carried record at its own landing — no later
+#   change inherits an unjudged move from this surface.
+#
 # - GameRight's landed read of the same comparison (issue
 #   #2241, the #1939 adoption): `gameright prove baselines
 #   --ledger-base <the pre-push tree>` judges the rendered

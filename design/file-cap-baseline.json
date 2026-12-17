@@ -1819,6 +1819,18 @@
   ]
  },
  {
+  "path": "tools/carry_guard.py",
+  "bytes": 16786,
+  "raises": [
+   {
+    "from": null,
+    "to": 16786,
+    "reason": "the carry guard (issue #2133) is one read with its denomination table in its docstring \u2014 the table is the issue's owed denomination, written where the carries' operators read it, and the file stands over the cap by that record's size",
+    "issue": "#2133"
+   }
+  ]
+ },
+ {
   "path": "tools/check_pr.py",
   "bytes": 35012,
   "raises": [
@@ -1961,17 +1973,23 @@
   "bytes": 21841
  },
  {
-  "path": "tools/gpu_feeder.py",
-  "bytes": 11719,
-  "raises": [
-   {
-    "from": null,
-    "to": 11719,
-    "reason": "the #2310 feeder validation: dd_subcommands derives the CLI subcommand set live from build_parser, entry_problem judges dd/command content, plan_cycle skips and names a dd entry naming no real subcommand",
-    "issue": "#2310"
-   }
-  ]
- },
+    "path": "tools/gpu_feeder.py",
+    "bytes": 12280,
+    "raises": [
+      {
+        "from": null,
+        "to": 11719,
+        "reason": "the #2310 feeder validation: dd_subcommands derives the CLI subcommand set live from build_parser, entry_problem judges dd/command content, plan_cycle skips and names a dd entry naming no real subcommand",
+        "issue": "#2310"
+      },
+      {
+        "from": 11719,
+        "to": 12280,
+        "reason": "tools/gpu_feeder.py",
+        "issue": "#2334"
+      }
+    ]
+  },
  {
   "path": "tools/issue_sort.py",
   "bytes": 22034,
@@ -2008,7 +2026,7 @@
  },
  {
     "path": "tools/meshset/run.py",
-    "bytes": 52718,
+    "bytes": 55998,
     "raises": [
       {
         "from": 31963,
@@ -2037,8 +2055,14 @@
       {
         "from": 52277,
         "to": 52718,
-        "reason": "issue #2321: the panel verdict rides the corroboration context — _panel_verdict and the bounded progress record in corroborate.py; the progress line and the judged record's claim count in the meshset run",
+        "reason": "issue #2321: the panel verdict rides the corroboration context \u2014 _panel_verdict and the bounded progress record in corroborate.py; the progress line and the judged record's claim count in the meshset run",
         "issue": "#2321"
+      },
+      {
+        "from": 52718,
+        "to": 55998,
+        "reason": "tools/meshset/run.py",
+        "issue": "#2324"
       }
     ]
   },
