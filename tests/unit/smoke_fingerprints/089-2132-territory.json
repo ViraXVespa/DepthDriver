@@ -4,7 +4,7 @@
   ],
   "note": "The fingerprints the thirty-four untracked action cases carried until issue #2132, recorded with the move's tracked record (next-2132): the driver part's whole-file component was retired and the part is the per-action closure alone, so every action case's fingerprint moved once. These cases stand outside the tracked baseline, so this record is the only home their old values have. Entries recorded under them read stale and are owed one re-run. Re-recorded on the merged tree at the landing-prep pass, against the standings after record 088 (#2176), for the same reason as the tracked record (next-2132).",
   "pin": "PRE_2132_TERRITORY_ACTION_FINGERPRINTS",
-  "seq": null,
+  "seq": 89,
   "supersedes": {
     "action:animate": "15ec376b900a6e77",
     "action:body@boss/model": "4bf45cb41beb0a07",
