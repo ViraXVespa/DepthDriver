@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":95995,"issue":"#2077","path":"depthdriver/clip/edit.py","reason":"edit.py gains the mix: the stereo decode, the voice-envelope gain curve (duck with attack/release, hits on cut points), the measured facts and the mux over the voice clip's stream-copied picture","to":104447}]

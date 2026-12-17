@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":27036,"issue":"#2312","path":"tools/affected_tests.py","reason":"the affected-tests selector learns that a deleted test file selects nothing: the existence check in select_tests, its comment, and the mapped-deletion flag on the tail rule (issue #2312)","to":27631}]

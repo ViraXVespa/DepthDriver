@@ -1446,8 +1446,13 @@ class PictureChecksMixin:
         Two ways in, per the catalog: a character with captured sheets — one sheet per piece
         from an animate render, in <wip>/review/<subject>-<clip>/<piece>/ — is restacked piece
         over piece (body first, then the stand-in piece order, then the rest by name). Anything
-        else uses the subject's one picture: fitted to the game's canvas and placed by the
-        offsets table's row for this body and facing (x, y, scale) where the subject lists one."""
+        else uses the subject's one picture: keyed off its plate first (the cutout driver's
+        standing treatment of a generated picture, so the fit that follows seats the subject
+        itself — whole, centred on the canvas's bottom edge — and not the generation's framing
+        of it: an opaque plate picture's only box is its whole frame, so unkeyed the subject
+        keeps whatever size and seat the generation happened to give it, issue #1694), then
+        fitted to the game's canvas and placed by the offsets table's row for this body and
+        facing (x, y, scale) where the subject lists one."""
         from depthdriver.studio.backend import ApiError
         from PIL import Image
 
@@ -1510,6 +1515,9 @@ class PictureChecksMixin:
                 picture.load()
         except (OSError, ValueError):
             raise ApiError(400, f"{pic_path.name} is not a picture DepthDriver can open") from None
+        from depthdriver.drivers.cutout import keyed
+
+        picture = keyed(picture)
         rows: list[dict] = []
         for section in (doc.get("sections") or {}).values():
             for r in ((section.get("data") or {}).get("offsets") or []):

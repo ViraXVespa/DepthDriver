@@ -1301,5 +1301,161 @@ class CheckpointResume(unittest.TestCase):
             self.assertIn("could not be read back", ignored[0]["why"])
 
 
+class Composition(unittest.TestCase):
+    """Issue #1698: the composition entry. A prior pass's drawing
+    fed back through `generate_keyset` is registered onto the
+    master skeleton before the sampler sees it — displaced by the
+    warp, which is how the #1308 Phase 2 two-pass measurement
+    spent pass 1's adherence (0/24 pass-2 attempts guide-true).
+    `compose_keyset` enters the same loop below the conditioning
+    step: the drawing is its own conditioned guide, unwarped, and
+    everything below the seam — measurement, the master gate, the
+    checkpoint discipline — is the loop both entries share."""
+
+    def test_the_prior_drawing_reaches_the_generator_unwarped(self):
+        # The drawing stands off the master (shorter, different leg
+        # share) — exactly what the warp would move. Through the
+        # composition entry the generator is handed the drawing
+        # itself, byte for byte, and the loop names the deviation
+        # instead of warping it into agreement first.
+        master = _figure()
+        prior = _figure(BAD_H, leg_share=0.50)
+        seen = []
+
+        def gen(guide, pose, seed):
+            seen.append(guide.copy())
+            return guide.copy()
+
+        res = keyset.compose_keyset(_poses(prior), master=master,
+                                    generate=gen, seed=5)
+        as_fed = prior.convert("RGBA")
+        self.assertEqual(seen[0].tobytes(), as_fed.tobytes())
+        self.assertEqual(res["guides"][0].tobytes(), as_fed.tobytes())
+        # The in-loop guide read is against the prior drawing
+        # itself: the echo agrees with it completely.
+        attempt = res["poses"][0]["attempts"][0]
+        self.assertEqual(attempt["iou"], 1.0)
+        self.assertTrue(attempt["guide_ok"])
+        # And the master still gates: the drawing's own proportions
+        # are named, not corrected away.
+        self.assertFalse(res["ok"])
+        self.assertIn("share of the frame", res["message"])
+        self.assertIn("no registration", res["checked"][0])
+
+    def test_the_same_drawing_through_the_plain_entry_is_warped(self):
+        # The contrast that names the seam: one drawing, two
+        # entries. The plain entry's conditioned guide lands on the
+        # master's landmarks; the composition entry's guide is the
+        # drawing where it stood.
+        master = _figure()
+        prior = _figure(BAD_H, leg_share=0.50)
+        mrow = keyreg.landmarks(master)
+        plain = keyset.generate_keyset(_poses(prior), master=master,
+                                       generate=_echo, seed=5)
+        prow = keyreg.landmarks(plain["guides"][0])
+        self.assertEqual(prow["crown"], mrow["crown"])
+        self.assertEqual(prow["sole"], mrow["sole"])
+        self.assertEqual(prow["height_px"], mrow["height_px"])
+        self.assertIn("registered onto the master skeleton",
+                      plain["checked"][0])
+        comp = keyset.compose_keyset(_poses(prior), master=master,
+                                     generate=_echo, seed=5)
+        crow = keyreg.landmarks(comp["guides"][0])
+        self.assertNotEqual(crow["height_px"], mrow["height_px"])
+
+    def test_kept_keys_of_a_plain_run_compose_clean(self):
+        # The denominated use: pass 1's kept keys, fed back as the
+        # poses' guides, hold the set — the composed graph
+        # assembles, every drawing is measured against the prior
+        # drawing and the master, and the proportion gate passes on
+        # keys that already stand on the skeleton.
+        master = _figure()
+        first = keyset.generate_keyset(_poses(_figure(), _figure()),
+                                       master=master, generate=_echo,
+                                       seed=7)
+        self.assertTrue(first["ok"], first["message"])
+        poses = [{"name": p["name"], "guide": k}
+                 for p, k in zip(first["poses"], first["keys"])]
+        res = keyset.compose_keyset(poses, master=master,
+                                    generate=_echo, seed=11)
+        self.assertTrue(res["ok"], res["message"])
+        self.assertEqual(res["set_check"]["ok"], True)
+        self.assertEqual([p["attempts"][0]["seed"] for p in res["poses"]],
+                         [11, 10011])
+        for pose in res["poses"]:
+            self.assertEqual(pose["attempts"][0]["iou"], 1.0)
+            self.assertTrue(pose["ok"])
+
+    def test_the_pairing_shape_the_measurement_drives(self):
+        # The Phase 2 driver's call shape: one attempt, the pass-1
+        # attempt's own seed as the run seed, the pose's prompt
+        # words riding the pose dict untouched.
+        master = _figure()
+        prior = _figure()
+        seen = []
+
+        def gen(guide, pose, seed):
+            seen.append((pose.get("prompt"), seed))
+            return guide.copy()
+
+        poses = [{"name": "walk-P4", "guide": prior, "prompt": "walking"}]
+        res = keyset.compose_keyset(poses, master=master, generate=gen,
+                                    attempts=1, seed=78211)
+        self.assertTrue(res["ok"], res["message"])
+        self.assertEqual(seen, [("walking", 78211)])
+        self.assertEqual(res["poses"][0]["kept_seed"], 78211)
+
+    def test_a_plain_checkpoint_is_not_carried_by_a_composition(self):
+        # The entries' conditioning differs by construction, so a
+        # generation's checkpoint is a different run to a
+        # composition even when every other fact matches: it is
+        # named and ignored, and the pose is generated.
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            poses = _poses(_figure())
+            first = keyset.generate_keyset(poses, master=_figure(),
+                                           generate=_echo, seed=7,
+                                           checkpoint=folder)
+            self.assertTrue(first["ok"], first["message"])
+            calls = []
+
+            def counting(guide, pose, seed):
+                calls.append(pose["name"])
+                return guide.copy()
+
+            res = keyset.compose_keyset(poses, master=_figure(),
+                                        generate=counting, seed=7,
+                                        checkpoint=folder)
+            self.assertTrue(res["ok"], res["message"])
+            self.assertEqual(calls, ["pose 1"])
+            self.assertEqual(res["checkpoint"]["resumed"], [])
+            ignored = res["checkpoint"]["ignored"]
+            self.assertEqual(len(ignored), 1)
+            self.assertIn("the entry point differs", ignored[0]["why"])
+
+    def test_a_composition_checkpoint_resumes_for_a_composition(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            poses = _poses(_figure())
+            first = keyset.compose_keyset(poses, master=_figure(),
+                                          generate=_echo, seed=7,
+                                          checkpoint=folder)
+            self.assertTrue(first["ok"], first["message"])
+            calls = []
+
+            def counting(guide, pose, seed):
+                calls.append(pose["name"])
+                return guide.copy()
+
+            res = keyset.compose_keyset(poses, master=_figure(),
+                                        generate=counting, seed=7,
+                                        checkpoint=folder)
+            self.assertTrue(res["ok"], res["message"])
+            self.assertEqual(calls, [])
+            self.assertEqual(res["checkpoint"]["resumed"], ["pose 1"])
+            self.assertEqual([p["attempts"] for p in res["poses"]],
+                             [p["attempts"] for p in first["poses"]])
+
+
 if __name__ == "__main__":
     unittest.main()

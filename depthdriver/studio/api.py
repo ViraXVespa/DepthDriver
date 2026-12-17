@@ -17,6 +17,7 @@ from depthdriver.data import find as data_find
 from depthdriver.data import get as data_get
 from depthdriver.data import graph as data_graph
 from depthdriver.data import linked_flags
+from depthdriver.data import remove_subject as data_remove_subject
 from depthdriver.data import set_field as data_set
 from depthdriver.data import tag_pool as data_tags
 from depthdriver.data import upload_lore as data_upload_lore
@@ -97,6 +98,7 @@ class Api:
             ("GET", rf"/data/(?P<type>[a-z0-9_-]+)/(?P<sid>[a-z0-9_-]+)", lambda q, body, type, sid: {"subject": data_get(self.b.store, type, sid)}),
             ("POST", r"/data/lore/upload", lambda q, body: {"subject": self.b.upload_lore(body)}),
             ("POST", rf"/data/(?P<type>[a-z0-9_-]+)/(?P<sid>[a-z0-9_-]+)/links", lambda q, body, type, sid: {"subject": data_link(self.b.store, type, sid, str(body.get("rel") or ""), str(body.get("target") or ""), props=body.get("props") or {}, by=body.get("by") or who(), about=body.get("about") or None, phase=body.get("phase") or None, from_kind=body.get("from_kind") or False, to_kind=body.get("to_kind") or False, participation=body.get("participation") or None)}),
+            ("POST", rf"/data/(?P<type>[a-z0-9_-]+)/(?P<sid>[a-z0-9_-]+)/remove", lambda q, body, type, sid: {"removed": data_remove_subject(self.b.store, type, sid, by=body.get("by") or who())}),
             ("POST", rf"/data/(?P<type>[a-z0-9_-]+)/(?P<sid>[a-z0-9_-]+)", lambda q, body, type, sid: self.data_set(type, sid, body)),
             ("GET", rf"/subjects/{sid}", lambda q, body, sid: self.show(sid)),
             ("GET", rf"/subjects/{sid}/run-plan", lambda q, body, sid: self.b.run_plan(

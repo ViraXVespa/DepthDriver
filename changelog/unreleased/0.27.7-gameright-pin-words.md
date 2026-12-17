@@ -1,0 +1,5 @@
+bump: patch
+ship: no
+kind: changed
+
+The last standing words of the GameRight pin are gone (issue #2294). A sweep of the whole tree for a gameright version frozen to a specific old release — workflows, tooling, venvs, the changelog route — found no machinery frozen anywhere: every workflow checks the coupled GameRight tree out at its main and installs it editable, the gate resolves its tooling at run time, and the prescribed venv is a live view on the coupled checkout. What still stood frozen was the prescription, in three places: the contributor protocol's entry path told a cold contributor to install "the version this repo pins", its appendix repeated the claim, and the changelog README named "the pinned GameRight tooling" and "the pinned GameRight install". All three now name the coupled route — `tools/coupling.py setup`, the coupled tree as the version — which is the route the tree has actually run since the coupling (issue #2112), under the Author's pin ruling of 2026-12-11. The sweep's full enumeration, its method, and the surfaces examined and found not to be pins stand on issue #2294.
