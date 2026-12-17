@@ -5019,6 +5019,9 @@ class TerritoryCaseTests(unittest.TestCase):
     PRE_1914_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1914_ACTION_FINGERPRINTS"]
     PRE_1914_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_1914_WORKFLOW_FINGERPRINTS"]
     PRE_1914_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1914_TERRITORY_ACTION_FINGERPRINTS"]
+    PRE_1775_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1775_ACTION_FINGERPRINTS"]
+    PRE_1775_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_1775_WORKFLOW_FINGERPRINTS"]
+    PRE_1775_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1775_TERRITORY_ACTION_FINGERPRINTS"]
     PRE_2132_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2132_ACTION_FINGERPRINTS"]
     PRE_2132_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2132_TERRITORY_ACTION_FINGERPRINTS"]
     PRE_2132_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_2132_WORKFLOW_FINGERPRINTS"]
@@ -6883,6 +6886,58 @@ class TerritoryCaseTests(unittest.TestCase):
         cov = coverage_mod.coverage(doc)
         for case_id in old:
             self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_entries_recorded_before_the_1775_left_out_read_stale(self):
+        """Entries for the twenty-four action cases from before a kind
+        a hardware profile leaves out stopped falling back to the
+        catalog's first workflow of that kind (issue #1775) read
+        stale: the run driver and the hardware-profiles module are
+        part of every action case's fingerprint, and that code
+        moved — the pick no longer hands a left-out kind the
+        over-budget catalog workflow, and the run refuses it with
+        the profile's own reason. What a case is fed and how it is
+        judged are unchanged; the code that picks its workflow is
+        what moved."""
+        old = self.PRE_1775_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_workflow_entries_recorded_before_the_1775_left_out_read_stale(self):
+        """The workflow entries from before the #1775 left-out change
+        read stale, the same read as the tracked set: the workflow
+        cases' fingerprints cover the driver closure that runs them,
+        and that code moved — a run of a kind the active profile
+        leaves out now refuses instead of queueing the catalog's
+        first workflow of it. Their old values stand outside the
+        tracked baseline, kept only by this move's record."""
+        old = self.PRE_1775_WORKFLOW_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_territory_entries_recorded_before_the_1775_left_out_read_stale(self):
+        """The untracked territory entries from before the #1775
+        left-out change read stale, the same read as the baseline
+        set: the territory cases run through the same driver closure
+        as the tracked action cases, and that code moved. Their old
+        values stand outside the tracked baseline, kept only by this
+        move's record. A skipped case reads skipped, ahead of any
+        entry's freshness."""
+        old = self.PRE_1775_TERRITORY_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
 
     def test_workflow_entries_recorded_before_the_1959_fixed_id_read_stale(self):
         """The workflow entries from before the fixed id read
@@ -9792,6 +9847,34 @@ class SetupBlockedTests(TempDirCase):
         self.assertEqual(row["verdict"], "blocked", row)
         self.assertIn("Tesseract", row["problems"][0])
         self.assertNotIn("op:ocr", self._ledger_cases())
+
+    def test_a_kind_the_profile_leaves_out_blocks_with_its_reason(self):
+        """Issue #1775: a case whose kind the active hardware profile
+        leaves out never ran — the run refuses with the profile's
+        reason before anything is queued (the sweep used to attempt
+        the kind on the catalog's over-budget workflow and fail it).
+        Planted at the action runner in the refusal's own shape —
+        the classifier is what run_cases owns: blocked with the
+        profile's words, no ledger entry, never a fail."""
+        from depthdriver.core import profiles as profiles_mod
+        from depthdriver.drivers.run import LeftOutError
+
+        p12 = profiles_mod.all_profiles()["12gb"]
+        real = runner_mod._run_action_case
+
+        def left_out(case, studio, fixture_paths):
+            raise LeftOutError("review", p12, profiles_mod.left_out("review", {}, p12))
+
+        runner_mod._run_action_case = left_out
+        try:
+            outcome = self._run(SetupFakeComfy(self.made["mesh"]), "action:generate")
+        finally:
+            runner_mod._run_action_case = real
+        row = outcome["results"][0]
+        self.assertEqual(row["verdict"], "blocked", row)
+        self.assertIn("leaves review out", row["problems"][0])
+        self.assertIn("12,502 MiB", row["problems"][0])
+        self.assertNotIn("action:generate", self._ledger_cases())
 
     def test_an_action_job_that_lost_the_server_blocks_and_stops(self):
         """The body's eight action cases: a generate job ending in
