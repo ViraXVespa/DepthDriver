@@ -23,6 +23,18 @@ name: MCP inventory
 # `--write` rewrites the table only. The last step runs the check, so a
 # table that was carried while the hand-written prose still disagrees
 # fails this job in the open.
+#
+# The file the table lives in stands baselined in
+# design/docs-baseline.json (the spec tier's recorded debt), so a
+# table change that moves the file's size — growth or shrinkage —
+# would leave the docs baseline stale, and no CI runs on this job's
+# push to catch it; the next pull request's docs-size prove would
+# pay for a change it did not cause. The step before the commit runs
+# tools/carry_guard.py, which fails this job closed on exactly that,
+# naming the re-save the baseline is owed; the re-save then lands in
+# a pull request, where the pawl and the prove judge it. The full
+# denomination of which derived surfaces each carry can move stands
+# in tools/carry_guard.py (issue #2133).
 
 on:
   push:
@@ -59,6 +71,8 @@ jobs:
       - run: pip install -r requirements.txt
       - name: Regenerate the inventory table
         run: python tools/mcp_doc.py --write
+      - name: The carried table does not leave the docs baseline stale
+        run: python tools/carry_guard.py design/mcp-server.md
       - name: Commit the table if it changed
         run: |
           git config user.name "github-actions[bot]"
