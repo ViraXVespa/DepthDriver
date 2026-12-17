@@ -390,9 +390,17 @@
     ]
   },
  {
-  "path": "design/scenarios.md",
-  "bytes": 18909
- },
+    "path": "design/scenarios.md",
+    "bytes": 21287,
+    "raises": [
+      {
+        "from": 18909,
+        "to": 21287,
+        "reason": "docs/INDEX.md",
+        "issue": "#1935"
+      }
+    ]
+  },
  {
   "path": "design/signal-chain.md",
   "bytes": 17288
@@ -483,7 +491,7 @@
  },
  {
     "path": "docs/INDEX.md",
-    "bytes": 47106,
+    "bytes": 47146,
     "raises": [
       {
         "from": 44717,
@@ -538,6 +546,12 @@
         "to": 47106,
         "reason": "the decision-name index lands in the data export (#1911): export_decisions and the export's decisions key in depthdriver/data/__init__.py, the export command/tool descriptions naming it, and the docs that state what data.json carries (docs/EXPORT.md, design/dialogue-choices.md, design/story-scenes.md, design/game-data.md, with the MCP inventory and docs index regenerated)",
         "issue": "#1911"
+      },
+      {
+        "from": 47106,
+        "to": 47146,
+        "reason": "docs/INDEX.md",
+        "issue": "#1935"
       }
     ]
   },

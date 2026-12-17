@@ -188,6 +188,47 @@ class Cli(unittest.TestCase):
             self.assertEqual(code, 0, out)
             self.assertEqual(load_game(game).type_ids(), ["enemy", "item"])
 
+    def test_init_generates_starter_scenarios_from_the_configuration(self):
+        # Issue #1935: setup generates one starter scenario per type the
+        # game is set up to make, in the game's own tier, and the fresh
+        # game still checks clean with them standing.
+        with tempfile.TemporaryDirectory() as tmp:
+            game = Path(tmp) / "g"
+            code, out = run("init", str(game), "--name", "T", "--no-host")
+            self.assertEqual(code, 0, out)
+            self.assertIn("Starter scenarios: wrote", out)
+            self.assertIn("any style pack", out)  # the default, named
+            folder = game / "depthdriver" / "scenarios"
+            written = {p.stem for p in folder.glob("*.yaml")}
+            self.assertEqual(written, {f"starter-{t}" for t in load_game(game).type_ids()})
+            code, out = run("check", "--game", str(game))
+            self.assertEqual(code, 0, out)
+            code, out = run("scenarios", "find", "new character", "--game", str(game))
+            self.assertEqual(code, 0, out)
+            self.assertIn("starter-character", out)
+
+    def test_init_some_types_generates_only_their_starters(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            game = Path(tmp) / "g"
+            code, out = run("init", str(game), "--types", "enemy", "item", "--no-host")
+            self.assertEqual(code, 0, out)
+            folder = game / "depthdriver" / "scenarios"
+            self.assertEqual({p.stem for p in folder.glob("*.yaml")},
+                             {"starter-enemy", "starter-item"})
+
+    def test_init_never_overwrites_a_standing_starter_scenario(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            game = Path(tmp) / "g"
+            self.assertEqual(run("init", str(game), "--no-host")[0], 0)
+            path = game / "depthdriver" / "scenarios" / "starter-item.yaml"
+            path.write_text(path.read_text(encoding="utf-8") + "# my own edit\n",
+                            encoding="utf-8")
+            settled = path.read_bytes()
+            code, out = run("init", str(game), "--force", "--no-host")
+            self.assertEqual(code, 0, out)
+            self.assertIn("nothing was overwritten", out)
+            self.assertEqual(path.read_bytes(), settled)
+
     def test_init_a_single_type_still_passes_check(self):
         # Issue #1776: a subset init trims the starter relations and
         # streams to the picked types, so the smaller game starts green

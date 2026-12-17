@@ -14,7 +14,7 @@ The longer references, which this page does not replace:
 
 | Command | What it does |
 |---|---|
-| `dd init` | set up a game: depthdriver.toml and starter types |
+| `dd init` | set up a game: depthdriver.toml, starter types, and a generated starter scenario per type |
 | `dd check` | validate the game's config, types, recipes and lists (offline) |
 | `dd doctor` | check this machine and the game; runs nothing |
 | `dd migrate` | upgrade the project's versioned documents through the migration registry (list them first with --dry-run), move pre-unification marks into the store, move old marks to their new homes, remove mirrored link copies and rewrite map-shaped lists as key arrays |
