@@ -52,7 +52,7 @@ change — an unguarded copy is tomorrow's stale fact.
 | `depthdriver/golden/archive.json` | live runs of the fixed flows on the reference PC | `dd golden --capture` (through the laptop queue) | unit tests pin the suite fingerprint's currency and replay practice mode against the archive's shapes |
 | the smoke fingerprint pins (the baseline and `PRE_*` views in `TerritoryCaseTests`) | the per-move records in `tests/unit/smoke_fingerprints/` | derived at test import by the fold in `test_smoke.py`; recording a move appends one record file and never edits a landed one (issue #1239) | the fold's chain check (a record written against the wrong base refuses in plain words, naming the file and the case) + the pin test against the live derivation |
 | `pyproject.toml` `[tool.setuptools] packages` | the packages on disk | by hand, in the same change as the new package | release_check (stale_packages) |
-| VRAM figures in the hardware profiles and `docs/VRAM.md` | `vram_mib` / `vram_est_mib` in `workflows/catalog.yaml` | edit the catalog, restate the prose | `tools/vram_check.py` in check_pr |
+| VRAM figures in the hardware profiles and `docs/VRAM.md` | `vram_mib` / `vram_est_mib` in `workflows/catalog.yaml` | edit the catalog, then `python tools/vram_check.py --write` rewrites the restated figures and the VRAM.md table's Fits cells | `tools/vram_check.py` in check_pr |
 | hardware profiles' workflow picks | the workflow catalog | by hand | `dd profiles --check` in check_pr |
 | `docs/MODELS.md` license rows | the families in `workflows/catalog.yaml` | by hand, with the family | docs_check (a family with no alias there fails too) |
 | starter-type counts in prose | `depthdriver/templates/game/` type files | by hand | docs_check |

@@ -1,6 +1,9 @@
 PyYAML>=6
 Pillow>=10
 numpy>=1.24
+# The [studio] extra's packages (pyproject.toml): this file is the repo's
+# own environment list — CI and the repo venv install from it, and both
+# run the studio — so the extra's lines stand here beside the core list.
 fastapi>=0.110
 uvicorn>=0.29
 websockets>=12

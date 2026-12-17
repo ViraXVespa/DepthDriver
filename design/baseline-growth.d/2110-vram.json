@@ -1,0 +1,1 @@
+[{"baseline":"design/docs-baseline.json","from":9342,"issue":"#2110","path":"docs/VRAM.md","reason":"the intro names the write: the restatements are written by tools/vram_check.py --write, not by hand (issue #2110)","to":9558}]
