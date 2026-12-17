@@ -1250,17 +1250,23 @@
     ]
   },
  {
-  "path": "depthdriver/smoke/arbitrate.py",
-  "bytes": 21027,
-  "raises": [
-   {
-    "from": 15980,
-    "to": 21027,
-    "reason": "the arbitration settler's fixes: the centroid line, the colour waiver, the token-grain vocabulary, the blank line",
-    "issue": "#2136"
-   }
-  ]
- },
+    "path": "depthdriver/smoke/arbitrate.py",
+    "bytes": 34470,
+    "raises": [
+      {
+        "from": 15980,
+        "to": 21027,
+        "reason": "the arbitration settler's fixes: the centroid line, the colour waiver, the token-grain vocabulary, the blank line",
+        "issue": "#2136"
+      },
+      {
+        "from": 21027,
+        "to": 34470,
+        "reason": "the measurement-first replacement (issue #2357, slice 1): arbitrate.py gains the replacement denomination, two settlers, measured_verdicts and claim_disposed; review.py gains the measured standing in run_reviews \u2014 both denominated per-change in design/baseline-growth.d/2357-measurement-first-slice1.json",
+        "issue": "#2357"
+      }
+    ]
+  },
  {
   "path": "depthdriver/smoke/artifacts.py",
   "bytes": 14063
@@ -1348,7 +1354,7 @@
  },
  {
     "path": "depthdriver/smoke/review.py",
-    "bytes": 112051,
+    "bytes": 114315,
     "raises": [
       {
         "from": 87525,
@@ -1401,8 +1407,14 @@
       {
         "from": 111688,
         "to": 112051,
-        "reason": "issue #2321: the panel verdict rides the corroboration context — _panel_verdict and the bounded progress record in corroborate.py; the progress line and the judged record's claim count in the meshset run",
+        "reason": "issue #2321: the panel verdict rides the corroboration context \u2014 _panel_verdict and the bounded progress record in corroborate.py; the progress line and the judged record's claim count in the meshset run",
         "issue": "#2321"
+      },
+      {
+        "from": 112051,
+        "to": 114315,
+        "reason": "the measurement-first replacement (issue #2357, slice 1): arbitrate.py gains the replacement denomination, two settlers, measured_verdicts and claim_disposed; review.py gains the measured standing in run_reviews \u2014 both denominated per-change in design/baseline-growth.d/2357-measurement-first-slice1.json",
+        "issue": "#2357"
       }
     ]
   },
