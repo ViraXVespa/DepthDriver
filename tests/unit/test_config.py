@@ -382,15 +382,18 @@ class StarterFacets(unittest.TestCase):
             g = load_game(game)
             self.assertEqual(g.problems, [])
             for t in self.CAST:
-                self.assertEqual(g.facets(t), ["lore", "dialog", "tags"], t)
+                self.assertEqual(g.facets(t), ["lore", "tags"], t)
                 lore = g.facet_spec(t, "lore")
                 self.assertEqual([f["key"] for f in lore["fields"]], ["description", "lore"], t)
-                dialog = g.facet_spec(t, "dialog")
-                lines = dialog["fields"][0]
+                self.assertEqual(g.facet_spec(t, "tags")["kind"], "list", t)
+                # Dialog lines are not a facet (issue #1952): their one
+                # home is the dialog step, whose lines table keeps the
+                # columns the facet's table had.
+                dialog = g.step_spec(t, "dialog")
+                lines = next(f for f in dialog["fields"] if f["key"] == "lines")
                 self.assertEqual(lines["kind"], "table", t)
                 self.assertEqual([c["key"] for c in lines["columns"]],
                                  ["key", "text", "once", "when"], t)
-                self.assertEqual(g.facet_spec(t, "tags")["kind"], "list", t)
         finally:
             cleanup(game)
 
@@ -406,15 +409,15 @@ class StarterFacets(unittest.TestCase):
                 sid = f"test-{t}"
                 store.create(t, f"Test {t}", sid)
                 blank = store.load(sid)
-                self.assertEqual(blank["facets"], {"lore": {}, "dialog": {}, "tags": []}, t)
+                self.assertEqual(blank["facets"], {"lore": {}, "tags": []}, t)
                 set_field(store, t, sid, "lore.description", "A description.")
                 set_field(store, t, sid, "lore.lore", "Some lore.")
-                set_field(store, t, sid, "dialog.lines", lines)
+                set_field(store, t, sid, "sections.dialog.lines", lines)
                 set_field(store, t, sid, "tags", "one, two")
                 back = store.load(sid)
                 self.assertEqual(back["facets"]["lore"],
                                  {"description": "A description.", "lore": "Some lore."}, t)
-                self.assertEqual(back["facets"]["dialog"]["lines"], lines, t)
+                self.assertEqual(back["sections"]["dialog"]["data"]["lines"], lines, t)
                 self.assertEqual(back["facets"]["tags"], ["one", "two"], t)
         finally:
             cleanup(game)
@@ -466,19 +469,20 @@ class StarterFacets(unittest.TestCase):
         finally:
             cleanup(game)
 
-    def test_steps_that_name_a_facet_have_it_declared(self):
-        # #735: npc shipped a dialog step but no dialog facet, so its lines
-        # had no facet home while the other cast types' lines did. Any
-        # starter step named after a facet the starter itself uses must
-        # find that facet declared on its own type.
+    def test_dialog_steps_have_no_dialog_facet(self):
+        # #735 pinned the opposite shape: npc shipped a dialog step but
+        # no dialog facet, and the facet was added so its lines had a
+        # facet home — the facet being data.json's vehicle for them.
+        # #1952's ruling (2026-12-13) retires that shape: the Dialog
+        # step is the lines' one home, data.json lifts the step's
+        # lines directly, and no starter type declares a dialog facet.
         game = template_game("T")
         try:
             g = load_game(game)
-            facet_ids = {fid for t in g.type_ids() for fid in g.facets(t)}
-            self.assertIn("dialog", facet_ids)  # the vocabulary this pins exists
-            missing = [(t, s) for t in g.type_ids() for s in g.steps(t)
-                       if s in facet_ids and s not in g.facets(t)]
-            self.assertEqual(missing, [])
+            for t in g.type_ids():
+                self.assertNotIn("dialog", g.facets(t), t)
+            for t in self.CAST:
+                self.assertIn("dialog", g.steps(t), t)
         finally:
             cleanup(game)
 
@@ -614,7 +618,7 @@ class StarterOptionalStats(unittest.TestCase):
         store.create("boss", "Officer Jenkins", "jenkins")
         set_field(store, "boss", "jenkins", "lore.description", "An unkillable officer.")
         set_field(store, "boss", "jenkins", "lore.lore", "The story needs him alive.")
-        set_field(store, "boss", "jenkins", "dialog.lines",
+        set_field(store, "boss", "jenkins", "sections.dialog.lines",
                   [{"key": "meet", "text": "Stop right there.", "once": True, "when": ""}])
         doc = store.load("jenkins")
         doc["sections"]["details"]["data"] = {"summary": "The officer.", "draw_scale": "4"}
@@ -644,6 +648,9 @@ class StarterOptionalStats(unittest.TestCase):
             st = {r["id"]: r for r in flow.states(g, doc, [])}
             self.assertTrue(st["stats"]["can_finish"])
             doc["studio"]["steps"]["stats"] = {"done_at": "2026-01-01T00:00:00"}
+            # The dialog step stands between stats and animation (issue
+            # #1952 gave boss one); walk it too — it asks for no lines.
+            doc["studio"]["steps"]["dialog"] = {"done_at": "2026-01-01T00:00:00"}
             st = {r["id"]: r for r in flow.states(g, doc, [])}
             self.assertTrue(st["animation"]["available"])
             doc["studio"]["steps"]["animation"] = {"done_at": "2026-01-01T00:00:00"}

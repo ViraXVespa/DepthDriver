@@ -93,6 +93,13 @@ Rules:
 - `requires` is what `dd doctor` and the Build list check: missing ops or node packs show as "Not set up yet"
   with the brick name, exactly as a missing workflow does now.
 
+*As shipped (2026-12-16):* the brick file is validated against `schemas/brick.schema.json` when it loads
+(`load_brick` in `depthdriver/catalog/bricks.py`); an including type's load judges the brick's `requires`,
+`inputs` and `gates` for that type (`brick_problems`, same file), so an unknown action, op, workflow kind or
+node pack named in `requires` is a `dd check` problem naming the brick and the name. `dd doctor` and the
+Build list's "Bricks not set up" section share one read (`setup_rows`) of what an included brick still needs
+on this machine.
+
 Note (signal chain: see signal-chain.md): in the chain model each brick step also says which **stage** it belongs to and where
 it may sit (`stage: finish`, `after: model`), so a brick is a ready-made, removable segment of a subject's chain.
 The sample above shows the shape before that addition.

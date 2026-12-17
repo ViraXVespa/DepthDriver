@@ -110,6 +110,12 @@ ISLAND_MAX_SHARE = 0.03
 # least this share of silhouette, before the frame reads as a grid.
 GRID_MIN_UNIFORMITY = 0.92
 GRID_MIN_CELL_SHARE = 0.01
+# The grid shapes the collage check tries, strongest first (fewest
+# cells). The largest runs to 4 by 4, so a frame under 4 px in either
+# dimension cannot be read for the full set: a seam of the larger grids
+# would land on the frame's own edge, where a seam cannot be told from
+# the edge itself.
+GRID_CANDIDATES = ((2, 2), (2, 1), (1, 2), (3, 3), (3, 1), (1, 3), (4, 4))
 # Readability at game size: the downscaled silhouette share stays within
 # this multiple of the native share, and the contrast (luma spread inside
 # the silhouette's box) keeps at least this share of its native value.
@@ -555,11 +561,15 @@ def _grid_of(arr: np.ndarray) -> tuple[int, int] | None:
     wherever a seam line happens to cross only background, and fails the
     first wherever a seam would have to cross the figure. Candidates are
     tried strongest first (fewest cells), so a 2x2 sheet is named 2x2,
-    not also 4x4."""
+    not also 4x4. A candidate the frame is too small to divide into is
+    skipped, never judged: its seams would land on the frame's own edge
+    (or outside it) and its cells would be empty."""
     rgb = arr[..., :3]
     h, w = rgb.shape[:2]
     mask = _mask_of(arr)
-    for cols, rows in ((2, 2), (2, 1), (1, 2), (3, 3), (3, 1), (1, 3), (4, 4)):
+    for cols, rows in GRID_CANDIDATES:
+        if cols > w or rows > h:
+            continue
         seams_ok = True
         for k in range(1, cols):
             x = round(k * w / cols)
@@ -586,11 +596,26 @@ def _grid_of(arr: np.ndarray) -> tuple[int, int] | None:
 
 def check_collage(frames) -> dict:
     """A frame that is a grid of pictures instead of one sprite: the
-    contact-sheet failure shape, named rather than vaguely failed."""
+    contact-sheet failure shape, named rather than vaguely failed. A
+    frame too narrow to read for a collage grid — under the largest
+    grid in either dimension — is named as its own problem, with its
+    shape: no grid verdict is read from a frame whose larger grids'
+    seams would land on the frame's own edge."""
     arrs = _frames(frames)
     problems: list[str] = []
     grids: list[str | None] = []
+    max_cols = max(cols for cols, _rows in GRID_CANDIDATES)
+    max_rows = max(rows for _cols, rows in GRID_CANDIDATES)
     for i, arr in enumerate(arrs):
+        h, w = arr.shape[:2]
+        if w < max_cols or h < max_rows:
+            grids.append(None)
+            problems.append(f"frame {i + 1} is {w} by {h} pixels — too narrow "
+                            f"to read for a collage grid: the grid runs to "
+                            f"{max_cols} by {max_rows}, and a seam of the "
+                            f"larger grids would land on the frame's own "
+                            f"edge, so no grid verdict is read from it")
+            continue
         grid = _grid_of(arr)
         grids.append(f"{grid[0]}x{grid[1]}" if grid else None)
         if grid:
