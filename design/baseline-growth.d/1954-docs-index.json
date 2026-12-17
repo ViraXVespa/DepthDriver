@@ -1,10 +1,10 @@
 [
  {
   "baseline": "design/docs-baseline.json",
-  "from": 46594,
+  "from": 46832,
   "issue": "#1954",
   "path": "docs/INDEX.md",
   "reason": "the what-it-does index regenerates with the remove_subject operation (the subjects tool reaches 80 operations)",
-  "to": 46843
+  "to": 47081
  }
 ]

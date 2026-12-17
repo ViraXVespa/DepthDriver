@@ -1,1 +1,10 @@
-[{"baseline": "design/docs-baseline.json", "from": 107651, "issue": "#1954", "path": "design/mcp-server.md", "reason": "the remove_subject row in the subjects table and its name in the read-only section's write list", "to": 108380}]
+[
+ {
+  "baseline": "design/docs-baseline.json",
+  "from": 108326,
+  "issue": "#1954",
+  "path": "design/mcp-server.md",
+  "reason": "the remove_subject row in the subjects table and its name in the read-only section's write list",
+  "to": 109055
+ }
+]
