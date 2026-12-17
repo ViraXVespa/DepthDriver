@@ -29,6 +29,21 @@ read from the checkout as it now stands (smoke/freshderive.py) once
 the checkout has moved past it — so the page's figures are
 current-code figures without a redeploy, and the payload names the
 code they were computed with.
+
+The clock carries a second hand (issue #2322): the ledger's terms
+are the watch's, not the serving process's. The watcher and the
+studio keep separate checkouts on a machine — the watch advances
+its own, the studio's moves only when a hand deploys it — so a
+serving derivation, however fresh against its own tree, judges the
+watch's entries against fingerprints the watch never recorded
+under, and every re-earned case reads stale forever. While a live
+watch stands, the derivation is therefore the watch's code's: read
+fresh from the checkout the watch's lock records beside its code
+stamp, stamped with that code, and the payload names the serving
+process's own code standing behind the watch's beside it. A fresh
+read of the watch's code that cannot be made leaves the serving
+code's figures standing, with the lag named against the watch's
+code instead — the figures are never silently the wrong code's.
 """
 
 from __future__ import annotations
@@ -165,7 +180,32 @@ class SmokeMixin:
     # be made the payload carries the lag instead — the process's
     # older code named beside the checkout it lags — so a surface
     # computing with old code says so on its face.
-    def _smoke_case_signature(self) -> tuple:
+    #
+    # The clock's second hand is the watch's code (issue #2322):
+    # the ledger is the watch's record, made under the watch's
+    # code, and the watch and the studio keep separate checkouts —
+    # the watch advances its own on its own clock while the
+    # studio's tree moves only when a hand deploys it. A derivation
+    # keyed to the serving tree alone therefore judges the watch's
+    # entries against fingerprints the watch never recorded under:
+    # every case whose fingerprint inputs moved between the two
+    # trees reads stale in the payload forever, however often the
+    # watch re-earns it. So while a live watch stands, its recorded
+    # code is the derivation's target: the cases are read fresh
+    # from the checkout its lock records beside the stamp, and the
+    # cache keys on that code and that tree's signature too. A
+    # watch whose code is this process's own needs no fresh read —
+    # the in-process derivation IS its code's. A fresh read that
+    # cannot be made leaves the serving code's figures standing,
+    # with the lag named against the watch's code.
+    def _smoke_case_signature(self, root: Path | None = None) -> tuple:
+        """The signature of the files that define the cases, in the
+        tree a derivation reads: this process's own tree (root
+        None), or the watch's checkout when the derivation is the
+        watch's code's (issue #2322) — the same two sources
+        (the declarations file, the workflow files), resolved
+        inside the named tree the way the derivation itself
+        resolves them there."""
         from depthdriver.smoke import cases as smoke_cases
 
         def stamp(path: Path) -> tuple:
@@ -175,11 +215,32 @@ class SmokeMixin:
                 return (str(path), 0, 0)
             return (str(path), st.st_size, st.st_mtime_ns)
 
-        files = [stamp(smoke_cases.DECL_FILE)]
-        wf_dir = shared("workflows")
+        if root is None:
+            decl = smoke_cases.DECL_FILE
+            wf_dir = shared("workflows")
+        else:
+            decl = root / "depthdriver" / "catalog" / "smoke.yaml"
+            repo_wf = root / "workflows"
+            wf_dir = repo_wf if (root / "dd.py").is_file() and repo_wf.is_dir() \
+                else root / "depthdriver" / "workflows"
+        files = [stamp(decl)]
         if wf_dir.is_dir():
             files += [stamp(p) for p in sorted(wf_dir.rglob("*")) if p.is_file()]
         return tuple(files)
+
+    def _smoke_watch_record(self) -> dict | None:
+        """The live watch's own record (the lock beside the ledger,
+        through watch.status()), or None when no watch is running —
+        the freshness clock's second hand reads the watch's code
+        and checkout from it (issue #2322). The tests write lock
+        files to move this hand, the way they write the ledger.
+        Practice mode has no watch to report, the same rule as
+        _watcher_state."""
+        if self.simulated:
+            return None
+        from depthdriver.smoke import watch as smoke_watch
+
+        return smoke_watch.status()
 
     def _smoke_checkout_head(self) -> str | None:
         """The checkout's head as it stands now, through the watch's
@@ -201,22 +262,35 @@ class SmokeMixin:
             self._smoke_loaded_stamp = stamp
         return stamp
 
-    def _derive_smoke_cases(self, head: str | None) -> list:
+    def _derive_smoke_cases(self, head: str | None,
+                            watch: dict | None = None) -> list:
         """Derive the cases for one payload generation, setting the
         derivation stamp (the code the cases were computed with)
-        and the lag (named when that code lags the checkout) as
-        side state the payload reads. `head` is the checkout's head
-        as it stands now; the routes are the clock's three:
+        and the lag (named when that code lags the code it should
+        be) as side state the payload reads. `head` is the serving
+        checkout's head as it stands now; `watch` is the live
+        watch's record (see _smoke_watch_record), or None when no
+        watch is running. The routes, the watch's hand first
+        (issue #2322):
 
-        - the checkout stands where this process loaded (head ==
-          the loaded stamp), or cannot be read at all: derive
-          in-process — that derivation is the checkout's code at
-          that head, or the only derivation there is;
-        - the checkout has moved: derive fresh from the checkout
-          as it now stands, and the stamp is the head moved to;
-        - the fresh read fails: derive in-process and record the
-          lag — the figures are the loaded code's, and the payload
-          will say so beside the head they lag."""
+        - a live watch whose recorded code is this process's own:
+          derive in-process — that derivation IS the watch's
+          code's, and its stamp is the watch's;
+        - a live watch on other code: derive fresh from the
+          checkout its record names beside the stamp — or from
+          this checkout when its head stands at the watch's code,
+          the one case where the serving tree IS the watch's code —
+          and the stamp is the watch's code;
+        - that fresh read fails, or the record names no checkout
+          and this tree does not stand at the watch's code: derive
+          in-process and record the lag against the watch's code —
+          the figures are the serving code's, and the payload will
+          say so beside the code they lag;
+        - no live watch, or a watch that recorded no code: the
+          clock's standing routes (issue #1978) — in-process while
+          the checkout stands where this process loaded, fresh
+          from the moved checkout, the lag named against its head
+          when that read fails."""
         from depthdriver import REPO_DIR
         from depthdriver.smoke import cases as smoke_cases
         from depthdriver.smoke import freshderive
@@ -228,6 +302,31 @@ class SmokeMixin:
             self._smoke_derivation_lag = None
             return smoke_cases.derive_cases()
         process = self._smoke_process_stamp()
+        watch_code = (watch or {}).get("code")
+        if not isinstance(watch_code, str) or not watch_code:
+            watch_code = None
+        if watch_code is not None:
+            if watch_code == process:
+                self._smoke_derivation_stamp = watch_code
+                self._smoke_derivation_lag = None
+                return smoke_cases.derive_cases()
+            recorded = (watch or {}).get("checkout")
+            root = Path(recorded) if isinstance(recorded, str) and recorded \
+                else REPO_DIR if head == watch_code else None
+            if root is not None:
+                try:
+                    derived = freshderive.derive_fresh(root)
+                except freshderive.FreshDerivationError:
+                    pass  # the lag route below names the failure
+                else:
+                    self._smoke_derivation_stamp = watch_code
+                    self._smoke_derivation_lag = None
+                    return derived
+            self._smoke_derivation_stamp = process
+            self._smoke_derivation_lag = {"computed_with": process,
+                                          "watcher_code": watch_code}
+            self._smoke_fresh_failed_at = time.monotonic()
+            return smoke_cases.derive_cases()
         if head is None or head == process:
             self._smoke_derivation_stamp = head
             self._smoke_derivation_lag = None
@@ -245,10 +344,29 @@ class SmokeMixin:
         return derived
 
     def _smoke_cases(self) -> list:
-        signature = self._smoke_case_signature()
+        watch = None if self.simulated else self._smoke_watch_record()
+        watch_code = (watch or {}).get("code")
+        if not isinstance(watch_code, str) or not watch_code:
+            watch_code = None
+        recorded = (watch or {}).get("checkout")
+        watch_root = Path(recorded) if isinstance(recorded, str) and recorded \
+            else None
+        # The signature is taken in the tree the derivation will
+        # read: the watch's tree when the derivation is the watch's
+        # code's and must be read fresh from it, the serving tree
+        # otherwise (the in-process routes read this tree's files,
+        # and the moved-checkout route reads this tree as it
+        # stands).
+        watch_tree = watch_root if (watch_code is not None
+                                    and watch_root is not None
+                                    and watch_code != self._smoke_process_stamp()) \
+            else None
+        signature = self._smoke_case_signature(watch_tree)
         head = None if self.simulated else self._smoke_checkout_head()
+        watch_key = (watch_code, str(watch_tree) if watch_tree else None)
         cached = self._smoke_cases_cache
-        if cached is not None and cached[0] == signature and cached[1] == head:
+        if cached is not None and cached[0] == signature and cached[1] == head \
+                and cached[2] == watch_key:
             # A cached lag is a failed fresh read standing in for
             # the derivation; it earns a retry once its window
             # passes, so a checkout caught mid-move is re-read
@@ -256,10 +374,32 @@ class SmokeMixin:
             if self._smoke_derivation_lag is None or (
                     time.monotonic() - self._smoke_fresh_failed_at
                     < _FRESH_RETRY_SECONDS):
-                return cached[2]
-        derived = self._derive_smoke_cases(head)
-        self._smoke_cases_cache = (signature, head, derived)
+                return cached[3]
+        derived = self._derive_smoke_cases(head, watch)
+        self._smoke_cases_cache = (signature, head, watch_key, derived)
         return derived
+
+    def _smoke_code_behind_watcher(self) -> dict | None:
+        """The serving process's own code standing behind the live
+        watch's code, named for the payload (issue #2322): the
+        watch records the cases under its code, and a studio whose
+        loaded code is older than that code is serving behind the
+        record it judges — the payload says so on its face, the
+        way the watch names its own staleness, whether or not the
+        figures themselves could be derived with the watch's code.
+        None when there is no live watch, the watch recorded no
+        code, this process's code cannot be read, or the two codes
+        agree — nothing stands behind anything then."""
+        if self.simulated:
+            return None
+        watch = self._smoke_watch_record()
+        code = (watch or {}).get("code")
+        if not isinstance(code, str) or not code:
+            return None
+        process = self._smoke_process_stamp()
+        if process is None or code == process:
+            return None
+        return {"serving": process, "watcher_code": code}
 
     def _smoke_case(self, case_id: str) -> None:
         from depthdriver.studio.backend import ApiError
@@ -779,12 +919,23 @@ class SmokeMixin:
                 "code": cov["code"],
                 # The derivation's lag, when it stands (issue #1978):
                 # the code these figures were computed with, named
-                # beside the checkout it lags, so the page words the
-                # figures as the older code's rather than presenting
-                # them as current. None when the figures are the
-                # checkout's current code's — the standing case.
+                # beside the code it lags — the checkout's head, or
+                # the watch's code when the lagging derivation is the
+                # one the watch's record should have had (issue
+                # #2322) — so the page words the figures as the older
+                # code's rather than presenting them as current.
+                # None when the figures are the code they should
+                # be — the standing case.
                 "code_lag": (None if self.simulated
                              else self._smoke_derivation_lag),
+                # The serving process's own code standing behind
+                # the live watch's code (issue #2322), named whether
+                # or not the figures could be derived with the
+                # watch's code: a reader can see the studio serves
+                # older code than the code that recorded the ledger
+                # it judges, instead of meeting the two stamps as
+                # one unexplained contradiction.
+                "code_behind_watcher": self._smoke_code_behind_watcher(),
                 "counts": counts, "reviews": cov["reviews"],
                 "flagged": cov["flagged"],
                 "vl_flagged": cov["vl_flagged"],

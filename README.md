@@ -101,7 +101,7 @@ phone to game-ready assets, on your own GPU. More background is on the repo
 ```
 git clone https://github.com/ViraXVespa/DepthDriver
 cd DepthDriver
-pip install -e .                 # gives you the `dd` command (or: pip install -r requirements.txt; python dd.py)
+pip install -e ".[studio]"      # gives you the `dd` command and the studio (or: pip install -r requirements.txt; python dd.py)
 
 cd path/to/your-game
 dd init --name "My Game"         # depthdriver.toml, depthdriver/ with the starter types, a host file template

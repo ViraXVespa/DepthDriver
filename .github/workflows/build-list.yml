@@ -31,6 +31,14 @@ name: Fixture build list
 # the list when main itself moves. The last step runs the check,
 # so a list that was carried while its inputs still disagree fails
 # this job in the open.
+#
+# The list moves no derived surface a later change would pay for:
+# it stands outside the docs-size doc set and carries no baseline
+# entry of any kind, and the Pages demo recomputes the build list
+# from the fixture's inputs rather than reading this file, so the
+# demo does not derive from it either. The full denomination of
+# which derived surfaces each carry can move stands in
+# tools/carry_guard.py (issue #2133).
 
 on:
   push:

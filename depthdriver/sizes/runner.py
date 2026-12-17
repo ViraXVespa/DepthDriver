@@ -60,7 +60,9 @@ def _scratch_game(base: Path):
 def resolve_setups(host: dict) -> dict:
     """The setup each workflow kind runs, resolved the way production
     resolves it: the active profile's pick, the catalog's first of the
-    kind behind it. {kind: workflow id} for every kind the asks use."""
+    kind behind it — and a kind the profile leaves out resolves to
+    none, with the profile's reason named. {kind: workflow id} for
+    every kind the asks use."""
     profile = profiles.active(host)
     out: dict = {}
     for ask in suite.ASKS:
@@ -68,6 +70,10 @@ def resolve_setups(host: dict) -> dict:
             continue
         wid, _who = profiles.pick(ask.kind, None, profile)
         if wid is None:
+            why = profiles.left_out(ask.kind, None, profile)
+            if why is not None:
+                raise SizesError(f"the {profile['id']} profile leaves '{ask.kind}' out: {why} — "
+                                 f"the {ask.id} ask cannot run on this profile")
             raise SizesError(f"no workflow of kind '{ask.kind}' to run the {ask.id} ask with")
         out[ask.kind] = wid
     return out

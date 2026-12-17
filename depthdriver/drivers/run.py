@@ -75,6 +75,25 @@ class RunError(ValueError):
     pass
 
 
+class LeftOutError(RunError):
+    """The run's kind is one the active hardware profile leaves out on
+    purpose (profiles.left_out): no setup of that kind fits the card, so
+    the run refuses with the profile's own reason instead of queueing
+    the catalog's first workflow of the kind — the setup the profile
+    was written to exclude (issue #1775). Carries the kind, the profile
+    and the why line, so a reader that reports refusals in its own
+    shape (the smoke sweep records such a case blocked, not failed)
+    can name them without parsing these words."""
+
+    def __init__(self, kind: str, profile: dict, why: str):
+        self.kind = kind
+        self.profile = profile
+        self.why = why
+        pid = str(profile.get("id") or "active")
+        super().__init__(f"no workflow for {kind!r}: your {pid} hardware profile "
+                         f"leaves {kind} out: {why}")
+
+
 @dataclass
 class Plan:
     workflow: dict
@@ -96,6 +115,12 @@ class Plan:
     refs_dropped: list[dict] = field(default_factory=list)  # refs that were selected but
     # not fed — the workflow's picture slots ran out. Same shape as refs_used; the plan's
     # warnings name them too, so a dropped ref is never a silent one.
+    saved: list[Path] = field(default_factory=list)  # the artifact files the run's
+    # execution backend saved, in save order (issue #1808) — `dest` stays the first
+    # of them, as it always was; the register-back reads the whole list.
+    provenance: dict = field(default_factory=dict)  # the backend's own account of
+    # the run — the tool that made the artifacts, the cost when the route carries
+    # one — beside the plan's own record of what was asked.
 
 
 def size_warning(w: dict, values: dict) -> str | None:
@@ -214,12 +239,17 @@ def _no_workflow_words(kind: str) -> str:
 
 def choose(game, kind: str, *, workflow: str | None = None, recipe_model: str | None = None, host: dict | None = None) -> dict:
     wid = workflow or recipe_model
+    profile = None
     if not wid:
-        wid, _by = profiles.pick(kind, game.models, profiles.active(host or {}))
+        profile = profiles.active(host or {})
+        wid, _by = profiles.pick(kind, game.models, profile)
     w = catalog.workflow(str(wid)) if wid else None
     if w is None:
         if wid:
             raise RunError(f"no workflow {wid!r} for {kind}")
+        why = profiles.left_out(kind, game.models, profile) if profile is not None else None
+        if why is not None:
+            raise LeftOutError(kind, profile, why)
         raise RunError(_no_workflow_words(kind))
     if workflow is None and recipe_model is None and w["kind"] != kind and not (kind == "still" and w["kind"] == "multi-ref-still"):
         raise RunError(f"{w['id']} is a {w['kind']} workflow, not {kind}")
@@ -548,42 +578,49 @@ def plan(game, kind: str, *, type_id: str, step: str, subject: str | None = None
                 refs_used=refs_used, refs_dropped=refs_dropped)
 
 
-def run(game, kind: str, *, client=None, dest: Path | None = None, dry: bool = False, timeout: float = 1800,
-        cancelled=None, **kw) -> Plan:
-    """Plan, upload, queue, wait and save the outputs under <wip>/gen/. Returns the plan with `dest` set.
+def run(game, kind: str, *, client=None, backend=None, dest: Path | None = None, dry: bool = False,
+        timeout: float = 1800, cancelled=None, emit=None, session_dir: Path | None = None, **kw) -> Plan:
+    """Plan, then execute the plan on a backend, saving the outputs under <wip>/gen/.
+    Returns the executed plan with `dest` set (and `saved` / `provenance` carrying the
+    backend's whole account).
 
     Extra keywords go to `plan()` — including `settings`, the adjust panel's numeric settings.
 
+    The execution route is a registered backend (drivers/backends.py, issue #1808): with
+    no backend named, the run takes the ComfyUI backend — the local route, exactly the
+    execution this function always performed — and `client` is that backend's own client
+    (the studio passes its). A named backend and a client never ride together. Before
+    anything executes, the backend's declared capabilities are checked against the plan:
+    a step the route cannot satisfy refuses here, in the backend's plain words — at
+    planning time, never mid-run.
+
     `cancelled` is a no-arg callable the wait polls (the studio passes the job's cancel flag):
-    when it turns true, `Client.wait` interrupts the run and raises `ComfyCancelled`, so a
-    cancelled run saves nothing here."""
+    when it turns true, the wait interrupts the run and raises `ComfyCancelled`, so a
+    cancelled run saves nothing here. `emit` and `session_dir` are the agent backend's
+    plumbing (a job's event sink; where its session stands), passed by drivers/execute.py."""
     if dry:
         return plan(game, kind, **kw)
-    if client is None:
-        from depthdriver.comfy.client import Client
-        from depthdriver.config.host import load_host
-        client = Client.from_host(load_host(), game.wip)
-    first = plan(game, kind, **kw)
-    from depthdriver import telemetry
+    if backend is not None and client is not None:
+        raise RunError("a run takes a backend or a client, not both: the client is the "
+                       "comfyui backend's own — pass the backend alone, or the client alone")
+    from depthdriver.drivers import backends as backends_mod
 
-    # Every real run funnels through here (studio jobs, CLI runs, tune
-    # edits, mesh builds, smoke workflow cases), so this is the one place
-    # a model_run report is measured. A passthrough when telemetry is off.
-    with telemetry.measure_run(client, model=str(first.workflow.get("id") or ""), kind=kind) as outcome:
-        names = {p: client.upload(p) for p in first.uploads}
-        p = plan(game, kind, names=names, **{k: v for k, v in kw.items() if k != "names"})
-        item = client.wait(client.queue(W.strip_meta(p.api)), timeout, cancelled=cancelled)
-        leaf = f"{kw.get('subject') or kw.get('type_id')}-{kw.get('step')}"
-        folder = dest or (game.wip / "gen" / leaf)
-        keys = {"mesh": ("3d",), "refine": ("3d",), "audio": ("audio",), "review": ("text", "images")}.get(p.workflow["kind"], ("images",))
-        saved = client.save_all(item, folder, keys)
-        if not saved and p.workflow["kind"] == "review":
-            p.dest = folder
-            outcome["ok"] = True
-            return p
-        if not saved:
-            from depthdriver.comfy.client import ComfyError
-            raise ComfyError("ComfyUI finished but saved nothing")
-        p.dest = saved[0]
-        outcome["ok"] = True
-        return p
+    if backend is None:
+        backend = backends_mod.ComfyBackend(client=client)
+    first = plan(game, kind, **kw)
+    missing = backend.missing(first)
+    if missing:
+        raise RunError(backend.refusal(first, missing))
+    request = backends_mod.request_from_plan(
+        first, type_id=str(kw.get("type_id") or ""), step=str(kw.get("step") or ""),
+        subject=kw.get("subject"), mesh=kw.get("mesh"), mask=kw.get("mask"))
+    outcome = backend.execute(game, first, kind=kind, dest=dest, timeout=timeout,
+                              cancelled=cancelled,
+                              replan=lambda names: plan(game, kind, names=names,
+                                                        **{k: v for k, v in kw.items()
+                                                           if k != "names"}),
+                              emit=emit, session_dir=session_dir, request=request)
+    p = outcome.plan
+    p.saved = list(outcome.saved)
+    p.provenance = dict(outcome.provenance)
+    return p

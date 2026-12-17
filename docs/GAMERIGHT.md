@@ -18,12 +18,12 @@ main on every pull, GameRight's hooks advance this repo the same
 way, and edits to GameRight are made in that checkout and pushed
 to the GameRight repo through its own doors.
 
-DepthDriver is a non-Godot project, so it consumes GameRight's six
+DepthDriver is a non-Godot project, so it consumes GameRight's seven
 generic toolsets — no Godot toolsets, no metapackage:
 
 - `gameright-core` (arrives with any toolset; listed for completeness)
 - `gameright-look`, `gameright-prove`, `gameright-doc`,
-  `gameright-media`, `gameright-img`
+  `gameright-media`, `gameright-img`, `gameright-signal`
 
 The toolset list lives in [`coupling.toml`](../coupling.toml) as
 package paths inside the GameRight tree. The prescribed venv
