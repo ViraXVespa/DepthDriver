@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":90146,"issue":"#1694","path":"depthdriver/studio/picchecks.py","reason":"the overlay plate-keying fix: the _overlay docstring names the keying and its reason, and the fallback path keys the approved picture before fitting it (issue #1694)","to":90665}]

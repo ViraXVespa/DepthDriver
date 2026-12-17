@@ -2,7 +2,7 @@
 
 DepthDriver keeps its changelog in the scheme GameRight prescribes
 (adopted in issue #585; the mechanics are `gameright doc changelog`
-from the pinned GameRight tooling — see `docs/GAMERIGHT.md`). This
+from the coupled GameRight tooling — see `docs/GAMERIGHT.md`). This
 file is the working summary for this repo.
 
 ## Entries
@@ -86,7 +86,7 @@ gameright doc changelog next --root .
 ## Checking a change
 
 CI runs the check on every PR once wired (issue #593); run it
-locally the same way, with the pinned GameRight install:
+locally the same way, with the coupled GameRight tooling:
 
 ```
 gameright doc changelog check --range origin/main...HEAD --base-ref origin/main --root .

@@ -50,10 +50,12 @@ If a rendering and the board disagree, the board is right.
 
 The entry path, plainly (GameRight's record, §8, item 1 —
 the machinery assumes this on-ramp and the protocol states
-it rather than assuming it): install the tooling
-(`pip install gameright`, the version this repo pins), clone
-or fork the repository, and authenticate `gh` under your own
-account. Then the Routing section (§8) is your first hour.
+it rather than assuming it): set the tooling up from the
+coupled GameRight checkout (`python3 tools/coupling.py
+setup` — this repo pins no GameRight version; the coupled
+tree is the version, docs/GAMERIGHT.md), clone or fork the
+repository, and authenticate `gh` under your own account.
+Then the Routing section (§8) is your first hour.
 
 ## 2. Identity
 
@@ -466,7 +468,8 @@ traps; against each, what this protocol does about it.
 
 1. **The install on-ramp is assumed.** The machinery
    presumes the tooling is already present: `gameright`
-   installed (the version this repo pins) and the
+   installed from the coupled checkout (this repo pins
+   no version — the coupled tree is the version) and the
    repository cloned or forked, before the first door is
    read. Nothing in the tooling stops to install itself.
    *The protocol states the on-ramp plainly in its entry
