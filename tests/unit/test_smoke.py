@@ -4997,6 +4997,9 @@ class TerritoryCaseTests(unittest.TestCase):
     PRE_2146_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2146_ACTION_FINGERPRINTS"]
     PRE_2146_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_2146_WORKFLOW_FINGERPRINTS"]
     PRE_2146_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2146_TERRITORY_ACTION_FINGERPRINTS"]
+    PRE_1955_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1955_ACTION_FINGERPRINTS"]
+    PRE_1955_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_1955_WORKFLOW_FINGERPRINTS"]
+    PRE_1955_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1955_TERRITORY_ACTION_FINGERPRINTS"]
     PRE_1954_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1954_ACTION_FINGERPRINTS"]
     PRE_1954_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_1954_WORKFLOW_FINGERPRINTS"]
     PRE_1954_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1954_TERRITORY_ACTION_FINGERPRINTS"]
@@ -5004,6 +5007,7 @@ class TerritoryCaseTests(unittest.TestCase):
     PRE_1956_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_1956_WORKFLOW_FINGERPRINTS"]
     PRE_1956_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1956_TERRITORY_ACTION_FINGERPRINTS"]
     PRE_1962_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1962_ACTION_FINGERPRINTS"]
+    PRE_1696_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1696_ACTION_FINGERPRINTS"]
     PRE_1957_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1957_ACTION_FINGERPRINTS"]
     PRE_1947_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1947_ACTION_FINGERPRINTS"]
     PRE_1959_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1959_ACTION_FINGERPRINTS"]
@@ -6038,6 +6042,25 @@ class TerritoryCaseTests(unittest.TestCase):
             expected = "skipped" if self.by_id[case_id].skip else "stale"
             self.assertEqual(cov["cases"][case_id], expected, case_id)
 
+    def test_entries_recorded_before_the_1696_narrow_frame_fix_read_stale(self):
+        """The action:flatanim entry from before the collage
+        narrow-frame fix (issue #1696) reads stale: the collage
+        check stands in the strip judge's code its judge part
+        carries, and that check now names a frame too narrow to
+        read for a collage grid instead of raising IndexError on
+        it, so the code the entry was judged under is not the code
+        that stands now, and the old value is owed a re-run under
+        it. Only flatanim moved — no other case's closure reaches
+        the collage check."""
+        old = self.PRE_1696_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
+
     def test_workflow_entries_recorded_before_the_1954_record_removal_read_stale(self):
         """The workflow entries from before the store's record
         removal read stale, the same read as the tracked set.
@@ -6092,6 +6115,55 @@ class TerritoryCaseTests(unittest.TestCase):
         baseline, kept only by record 073. A skipped case reads
         skipped, ahead of any entry's freshness."""
         old = self.PRE_2146_TERRITORY_ACTION_FINGERPRINTS
+
+    def test_entries_recorded_before_the_1955_store_growth_read_stale(self):
+        """The twenty-four tracked entries from before the export
+        staleness judgment (issue #1955) read stale: the judgment
+        grew the Store class — an export is now compared against
+        its record and Coverage counts only a current send — and
+        the driver identity's source closure reaches the Store
+        class, so the code those entries' runs travelled is not
+        the code that stands now, and the old values are owed a
+        re-run under it."""
+        old = self.PRE_1955_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
+
+    def test_workflow_entries_recorded_before_the_1955_store_growth_read_stale(self):
+        """The workflow entries from before the export staleness
+        judgment read stale, the same read as the tracked set: the
+        driver closure reaches the Store class the judgment grew.
+        Their old values stand outside the tracked baseline, kept
+        only by the 1955 record."""
+        old = self.PRE_1955_WORKFLOW_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
+
+    def test_territory_entries_recorded_before_the_1955_store_growth_read_stale(self):
+        """The untracked action and territory entries from before
+        the export staleness judgment read stale, the same read as
+        the baseline set: the driver closure reaches the Store
+        class the judgment grew. Their old values stand outside
+        the tracked baseline, kept only by the 1955 record. A skipped
+        case reads skipped, ahead of any entry's freshness."""
+        old = self.PRE_1955_TERRITORY_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
 
     def test_territory_body_standards_close_on_what_the_sheet_shows(self):
         """The four territory body scenarios' success standards

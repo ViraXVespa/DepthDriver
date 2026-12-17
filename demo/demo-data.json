@@ -1851,6 +1851,7 @@
         "exported": false,
         "id": "gold",
         "source": "assets/coins/gold.coin",
+        "stale": false,
         "state": "empty",
         "subject": false,
         "type": "coin"
@@ -1859,6 +1860,7 @@
         "exported": false,
         "id": "silver",
         "source": "assets/coins/silver.coin",
+        "stale": false,
         "state": "empty",
         "subject": false,
         "type": "coin"
@@ -1869,6 +1871,7 @@
         "exported": false,
         "id": "gold",
         "source": "assets/coins/gold.coin",
+        "stale": false,
         "state": "empty",
         "subject": false,
         "type": "coin"
@@ -1877,6 +1880,7 @@
         "exported": false,
         "id": "silver",
         "source": "assets/coins/silver.coin",
+        "stale": false,
         "state": "empty",
         "subject": false,
         "type": "coin"

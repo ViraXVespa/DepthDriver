@@ -263,7 +263,7 @@
  },
  {
   "path": "depthdriver/core/check.py",
-  "bytes": 14676,
+  "bytes": 14974,
   "raises": [
    {
     "from": 11150,
@@ -312,6 +312,12 @@
     "to": 14676,
     "reason": "run_check composes the referential sweep beside the subject-reference sweep",
     "issue": "#1954"
+   },
+   {
+    "from": 14676,
+    "to": 14974,
+    "reason": "issue #1955's export-staleness judgment: the store judges a sent subject's export against its record (core/store.py) and dd check composes the store's stale-export problems beside the data export's own (core/check.py)",
+    "issue": "#1955"
    }
   ]
  },
@@ -383,7 +389,7 @@
  },
  {
   "path": "depthdriver/core/store.py",
-  "bytes": 69914,
+  "bytes": 73717,
   "raises": [
    {
     "from": 46812,
@@ -444,6 +450,12 @@
     "to": 69914,
     "reason": "Store.remove: the record removal the data layer's remove_subject builds on",
     "issue": "#1954"
+   },
+   {
+    "from": 69914,
+    "to": 73717,
+    "reason": "issue #1955's export-staleness judgment: the store judges a sent subject's export against its record (core/store.py) and dd check composes the store's stale-export problems beside the data export's own (core/check.py)",
+    "issue": "#1955"
    }
   ]
  },
@@ -701,7 +713,15 @@
  },
  {
   "path": "depthdriver/imaging/animqa.py",
-  "bytes": 39948
+  "bytes": 41392,
+  "raises": [
+   {
+    "from": 39948,
+    "to": 41392,
+    "reason": "check_collage names a frame too narrow to read for a collage grid instead of crashing on it (#1696)",
+    "issue": "#1696"
+   }
+  ]
  },
  {
   "path": "depthdriver/imaging/cli.py",

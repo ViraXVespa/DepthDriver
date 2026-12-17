@@ -278,6 +278,11 @@ def run_check(game, how: str = "") -> dict:
                 note(n)
             for p in export_problems(store):
                 problem(p)
+            # Per-subject exports (#1955): a sent subject edited since its
+            # send is out of date on the surfaces that present the send —
+            # the document the game reads and the export index row.
+            for p in store.stale_export_problems():
+                problem(p)
         # Schema upgrades (#1948): check offers, never applies. A pending
         # upgrade is a note naming the run that applies it; a document the
         # registry refuses (newer than this build knows, or no upgrade
