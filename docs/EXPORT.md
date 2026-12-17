@@ -19,7 +19,7 @@ folder sits is the game's own setting (`[paths] export` in
 ```
 <export>/
   index.json          every subject whose subject export has run
-  data.json           every subject in the store: facets, links and pair records
+  data.json           every subject in the store: facets, dialog lines, links and pair records
   <type>/<id>.json    one subject document per exported subject
 ```
 
@@ -172,11 +172,21 @@ in `sections`, untouched).
 
 - `subjects` holds **every subject in the store** — exported or not —
   sorted by `id`, each with `id`, `type`, `name`, `facets`, `links` and
-  `pair_records`, all carried from the subject's record verbatim.
+  `pair_records`, all carried from the subject's record verbatim, plus
+  the lifted `dialog` lines below.
 - `facets` is keyed by facet id. Which facets a subject has is its type's
   declaration; a facet's value is an object, or a list of words for a
   list facet. Every declared facet is present, empty (`{}` or `[]`) when
   nothing has been written into it.
+- `dialog` is the subject's dialog lines, lifted from its Dialog step
+  (the `dialog` section's `lines` list, strings and/or objects as
+  authored) — the same lines, in the same shape, as the per-subject
+  export's `dialog`, so both documents carry the same lines for the
+  same subject. It is present when the subject's dialog section holds
+  a lines list. The step is the lines' one home: a record still
+  holding dialog in a `dialog` facet its type does not declare (a
+  retired home) does not have that copy carried here — `dd check`
+  names the record so the lines can be moved, never silently dropped.
 - `links` is a list of `{rel, id}` objects, plus any extra keys the
   relation between the two subjects declares (a drop chance, say). A link
   is stored on the record that made it; the record at the other end holds

@@ -403,6 +403,159 @@ def audiocheck(path, source, template: tuple[float, float], *, expect: float | N
             "note": note, "problems": problems}
 
 
+# ---------------------------------------------------------------- mixing a soundtrack
+# The ad soundtrack shape (issue #2077): a voice forward, a music bed under it, the bed ducking
+# where the voice speaks and taking a hit where the picture cuts. Nothing in the family laid one
+# track under another — `dd audio` is dialogue-shaped and join concatenates soundtracks end to
+# end — so tonight's ad bed was assembled outside the tools. The mix is measured, not
+# approximated: both tracks are decoded and the bed's gain is a curve computed from the voice's
+# own envelope, block by block, so the levels the tool names (the duck, the hits) are the levels
+# the delivered file measurably has — and audiocheck, which reads a delivered file's offset,
+# attack peak and RMS, can prove the result like any other soundtrack. The voice clip's picture
+# is stream-copied: a mix changes the soundtrack, not a frame. The bed loops or is trimmed to
+# the voice clip's length; a voice soundtrack shorter than its picture is padded with silence,
+# and both treatments are named in the returned facts, never done quietly. A track whose whole
+# RMS sits under the house silence floor (AUDIOCHECK_SILENCE) is reported silent in the facts —
+# the mix still runs, since silence is a legitimate bed or a legitimate pause-filled voice, but
+# it is never normalised away. A mix that would clip is scaled whole to fit under 0 dBFS and
+# the scaling is named in the facts (`scaled_db`).
+
+MIX_BLOCK = 0.01  # the gain curve's block, seconds: the voice is judged speaking block by block
+
+
+def _decode_stereo(path) -> np.ndarray:
+    """The first audio stream of `path`, decoded stereo at AUDIO_RATE as float samples, (n, 2)."""
+    p = subprocess.run([ffmpeg_path(), "-v", "error", "-i", str(path), "-map", "0:a:0", "-ac", "2",
+                        "-ar", str(AUDIO_RATE), "-f", "f32le", "-"],
+                       capture_output=True)
+    if p.returncode != 0:
+        last = (p.stderr.decode("utf-8", "replace").strip().splitlines() or ["no message"])[-1]
+        raise ClipError(f"cannot decode the audio of {path}: {last}")
+    return np.frombuffer(p.stdout, dtype=np.float32).reshape(-1, 2).astype(np.float64)
+
+
+def _db(rms: float) -> float:
+    """An RMS level in dBFS, floored at -120 so silence has a number."""
+    return round(20.0 * float(np.log10(max(rms, 1e-6))), 2)
+
+
+def _fit(samples: np.ndarray, n: int, *, loop: bool) -> tuple[np.ndarray, str]:
+    """A track made exactly n samples long, and the plain-words name of the treatment: trimmed
+    when long; when short, looped (the bed, whose repetitions are its nature) or padded with
+    silence (the voice, which is never repeated — its soundtrack simply runs out)."""
+    have = len(samples)
+    if have == n:
+        return samples, "whole"
+    if have == 0:
+        return np.zeros((n, samples.shape[1])), "padded with silence (the track decodes empty)"
+    if have > n:
+        return samples[:n], "trimmed to the voice clip's length"
+    if loop:
+        reps = n // have + 1
+        return np.tile(samples, (reps, 1))[:n], f"looped x{-(-n // have)} to the voice clip's length"
+    out = np.zeros((n, samples.shape[1]))
+    out[:have] = samples
+    return out, "padded with silence to the voice clip's length"
+
+
+def mix(voice, bed, out, duck: float = 12.0, attack: float = 0.05, release: float = 0.4,
+        hits=(), hit_db: float = 6.0, hit_dur: float = 0.4) -> tuple[Path, dict]:
+    """Lay `bed` under the voice of the clip `voice`, ducked where the voice speaks, and write
+    the mixed soundtrack over the voice clip's (stream-copied) picture to `out`.
+
+    The voice counts as speaking in a MIX_BLOCK block whose RMS reaches the house silence floor
+    (AUDIOCHECK_SILENCE); while it speaks the bed drops by `duck` dB, moving over `attack`
+    seconds as the duck engages and `release` seconds as it lets go. At each of `hits` (seconds
+    into the clip — the picture's cut points) the bed rises by `hit_db` dB over `hit_dur`
+    seconds on a raised-cosine bump; a hit and a duck compose (the bump lifts the ducked level).
+    The mix runs the voice clip's full length. Returns (the output path, the measured facts:
+    each track's state and treatment, the gain the bed actually reached, the scaling a hot mix
+    took, and the output's peak and RMS in dBFS). A voice clip with no soundtrack, or a bed
+    with none, is refused by name."""
+    if duck < 0:
+        raise ValueError("duck is how many dB the bed drops by: 0 or more")
+    if attack <= 0 or release <= 0:
+        raise ValueError("attack and release are seconds the duck takes to move: above 0")
+    if hit_db < 0:
+        raise ValueError("hit_db is how many dB a hit lifts the bed by: 0 or more")
+    if hit_dur <= 0:
+        raise ValueError("hit_dur is how long a hit lasts, in seconds: above 0")
+    voice, bed = Path(voice), Path(bed)
+    got = info(voice)
+    if not audio_info(voice)["present"]:
+        raise ClipError(f"{voice} has no audio stream — there is no voice to lay the bed under")
+    if not audio_info(bed)["present"]:
+        raise ClipError(f"{bed} has no audio stream — there is no bed to lay under the voice")
+    dur = float(got["sec"])
+    hits = sorted(float(t) for t in hits)
+    for t in hits:
+        if not 0.0 <= t < dur:
+            raise ValueError(f"a hit at {t:g} s falls outside the voice clip ({dur:.2f} s)")
+    n = int(round(dur * AUDIO_RATE))
+    if n == 0:
+        raise ClipError(f"{voice} has no length — there is nothing to mix over")
+    vox, vox_how = _fit(_decode_stereo(voice), n, loop=False)
+    bedx, bed_how = _fit(_decode_stereo(bed), n, loop=True)
+    vox_rms = float(np.sqrt(np.mean(vox ** 2))) if n else 0.0
+    bed_rms = float(np.sqrt(np.mean(bedx ** 2))) if n else 0.0
+
+    # The bed's gain curve, block by block: the duck target from the voice's own envelope,
+    # walked with the attack/release ramps, the hits' bumps laid over it.
+    bs = max(1, int(round(MIX_BLOCK * AUDIO_RATE)))
+    nblocks = -(-n // bs)
+    vpow = np.concatenate([vox[:, 0] ** 2, vox[:, 1] ** 2]).reshape(2, n)
+    block_rms = np.sqrt(np.add.reduceat(vpow, np.arange(0, n, bs), axis=1).sum(axis=0)
+                        / (2 * np.minimum(bs, n - np.arange(0, n, bs))))
+    speaking = block_rms >= AUDIOCHECK_SILENCE
+    red = np.zeros(nblocks)
+    cur = 0.0
+    a_step = duck * MIX_BLOCK / attack
+    r_step = duck * MIX_BLOCK / release
+    for k in range(nblocks):
+        want = duck if speaking[k] else 0.0
+        if want > cur:
+            cur = min(want, cur + a_step)
+        elif want < cur:
+            cur = max(want, cur - r_step)
+        red[k] = cur
+    gain_db = -red
+    for t in hits:
+        k0 = int(t / MIX_BLOCK)
+        span = max(1, int(round(hit_dur / MIX_BLOCK)))
+        for k in range(k0, min(nblocks, k0 + span)):
+            phase = (k - k0) / span
+            gain_db[k] += hit_db * 0.5 * (1.0 - np.cos(2.0 * np.pi * phase))
+    gain = np.repeat(10.0 ** (gain_db / 20.0), bs)[:n]
+    mixed = vox + bedx * gain[:, None]
+    peak = float(np.max(np.abs(mixed))) if n else 0.0
+    scaled_db = 0.0
+    if peak > 1.0:
+        mixed = mixed / peak
+        scaled_db = round(-20.0 * float(np.log10(peak)), 2)
+    out_rms = float(np.sqrt(np.mean(mixed ** 2))) if n else 0.0
+    out_peak = float(np.max(np.abs(mixed))) if n else 0.0
+
+    out_path = _out(out)
+    with tempfile.TemporaryDirectory() as td:
+        raw = Path(td) / "mix.f32"
+        mixed.astype(np.float32).tofile(raw)
+        wav = Path(td) / "mix.wav"
+        run(["-f", "f32le", "-ar", str(AUDIO_RATE), "-ac", "2", "-i", str(raw),
+             "-c:a", "pcm_f32le", str(wav)])
+        run(["-i", str(voice), "-i", str(wav), "-map", "0:v:0", "-map", "1:a:0",
+             "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", str(out_path)])
+    facts = {"duck_db": duck, "attack": attack, "release": release, "hits": hits,
+             "hit_db": hit_db, "hit_dur": hit_dur,
+             "bed_gain_min_db": round(float(gain_db.min()), 2) if nblocks else 0.0,
+             "bed_gain_max_db": round(float(gain_db.max()), 2) if nblocks else 0.0,
+             "voice_state": "silent" if vox_rms < AUDIOCHECK_SILENCE else "present",
+             "bed_state": "silent" if bed_rms < AUDIOCHECK_SILENCE else "present",
+             "bed_how": bed_how, "voice_how": vox_how,
+             "scaled_db": scaled_db,
+             "peak_db": _db(out_peak), "rms_db": _db(out_rms)}
+    return out_path, facts
+
+
 def _out(out) -> Path:
     p = Path(out)
     p.parent.mkdir(parents=True, exist_ok=True)
