@@ -1,1144 +1,1402 @@
 [
-  {
-    "path": "depthdriver/audio_batch.py",
-    "bytes": 18128
-  },
-  {
-    "path": "depthdriver/audio_diarize.py",
-    "bytes": 38706
-  },
-  {
-    "path": "depthdriver/audio_ingest.py",
-    "bytes": 42511
-  },
-  {
-    "path": "depthdriver/bench/runner.py",
-    "bytes": 15131
-  },
-  {
-    "path": "depthdriver/blender/rig_mesh.py",
-    "bytes": 11252
-  },
-  {
-    "path": "depthdriver/brand.py",
-    "bytes": 29938,
-    "raises": [
-      {
-        "from": null,
-        "to": 20869,
-        "reason": "brand assets coverage: depthdriver/brand.py lands (the declaration, the derivation, the prove check behind dd brand), and cli/main.py registers the brand command beside glyphs",
-        "issue": "#2084"
-      },
-      {
-        "from": 20869,
-        "to": 29938,
-        "reason": "brand check glyph coverage: brand.py gains the sfnt cmap reader and the glyph-coverage leg of the prove check, judging a surface's rendered text against the faces that render it",
-        "issue": "#2148"
-      }
-    ]
-  },
-  {
-    "path": "depthdriver/catalog/scenarios.py",
-    "bytes": 40137,
-    "raises": [
-      {
-        "from": 29596,
-        "to": 33768,
-        "reason": "Apply names the scenario link it does not make instead of dropping it in silence (issue #1917): the relation-refusal read and its plain-words ends, the rows the plan predicts and the result reports, and the skipped-outline row",
-        "issue": "#1917"
-      },
-      {
-        "from": 33768,
-        "to": 40137,
-        "reason": "issue #1935: setup generates starter scenarios \u2014 the generator in catalog/scenarios.py, the init hook in cli/main.py, and the design record in design/scenarios.md",
-        "issue": "#1935"
-      }
-    ]
-  },
-  {
-    "path": "depthdriver/cli/main.py",
-    "bytes": 62926,
-    "raises": [
-      {
-        "from": 51536,
-        "to": 53262,
-        "reason": "cmd_init learns TOML-safe name quoting with a parse-back check, and cmd_run learns to refuse unknown types and steps before building a plan (issues #1869, #1871)",
-        "issue": "#1869"
-      },
-      {
-        "from": 53262,
-        "to": 57943,
-        "reason": "dd init trims the starter relations/streams to a --types subset so the scaffolded game passes dd check, and dd doctor detects the machine's GPU and judges fit against the card actually present (issues #1776, #1849)",
-        "issue": "#1849"
-      },
-      {
-        "from": 57943,
-        "to": 58045,
-        "reason": "dd nodes lands (issue #2024): cli/main.py registers the nodes command beside setup, and core/check.py composes the registry's problems into dd check",
-        "issue": "#2024"
-      },
-      {
-        "from": 58045,
-        "to": 58143,
-        "reason": "brand assets coverage: depthdriver/brand.py lands (the declaration, the derivation, the prove check behind dd brand), and cli/main.py registers the brand command beside glyphs",
-        "issue": "#2084"
-      },
-      {
-        "from": 58143,
-        "to": 58307,
-        "reason": "design/file-cap-baseline.json,design/docs-baseline.json",
-        "issue": "#1950"
-      },
-      {
-        "from": 58307,
-        "to": 59394,
-        "reason": "the migration registry (issue #1948): the new core/migrations.py, the dd migrate --dry-run wiring in cli/main.py, and the schema-upgrade offer in core/check.py",
-        "issue": "#1948"
-      },
-      {
-        "from": 59394,
-        "to": 60701,
-        "reason": "dd init mints the project's fixed id and writes it into the config at setup (issue #1959)",
-        "issue": "#1959"
-      },
-      {
-        "from": 60701,
-        "to": 62926,
-        "reason": "issue #1935: setup generates starter scenarios \u2014 the generator in catalog/scenarios.py, the init hook in cli/main.py, and the design record in design/scenarios.md",
-        "issue": "#1935"
-      }
-    ]
-  },
-  {
-    "path": "depthdriver/clip/cli.py",
-    "bytes": 16211
-  },
-  {
-    "path": "depthdriver/clip/edit.py",
-    "bytes": 95995
-  },
-  {
-    "path": "depthdriver/comfy/client.py",
-    "bytes": 28750
-  },
-  {
-    "path": "depthdriver/comfy/workflows.py",
-    "bytes": 39611,
-    "raises": [
-      {
-        "from": 38374,
-        "to": 39611,
-        "reason": "splicing a subject's steps refuses a middle step that hands on a 3D model, a clip, a sound, or no picture",
-        "issue": "#1928"
-      }
-    ]
-  },
-  {
-    "path": "depthdriver/config/host.py",
-    "bytes": 12536,
-    "raises": [
-      {
-        "from": 12180,
-        "to": 12431,
-        "reason": "dd init trims the starter relations/streams to a --types subset so the scaffolded game passes dd check, and dd doctor detects the machine's GPU and judges fit against the card actually present (issues #1776, #1849)",
-        "issue": "#1849"
-      },
-      {
-        "from": 12431,
-        "to": 12536,
-        "reason": "the [ops] allow comment now states the pkg:op shape keyed by the package's distribution name, as issue #1926 rules it",
-        "issue": "#1926"
-      }
-    ]
-  },
-  {
-    "path": "depthdriver/config/load.py",
-    "bytes": 39490,
-    "raises": [
-      {
-        "from": 35228,
-        "to": 35645,
-        "reason": "issue #1933 adds the palette-snap skip and its plain-words warning to the pack, check, load and pack-choice surfaces",
-        "issue": "#1933"
-      },
-      {
-        "from": 35645,
-        "to": 38760,
-        "reason": "the brick override pass reads help, names keys it cannot set, and refuses reused field keys; type validation gains the duplicate-field-key check (issue #1915)",
-        "issue": "#1915"
-      },
-      {
-        "from": 38760,
-        "to": 39490,
-        "reason": "the fixed project id: Game.project_id, the init minting, the record stamp and the resolve caller (issue #1959)",
-        "issue": "#1959"
-      }
-    ]
-  },
-  {
-    "path": "depthdriver/core/backends.py",
-    "bytes": 45892,
-    "raises": [
-      {
-        "from": 25841,
-        "to": 27318,
-        "reason": "the refresh partitions redo-flagged subjects before the batch export (issue #1963)",
-        "issue": "#1963"
-      },
-      {
-        "from": 27318,
-        "to": 28355,
-        "reason": "issue #1960's single-pass check: store.py gains the snapshot machinery (the bulk read_all routing, the once-validated load cache, the degradable fill) and check.py gains the snapshot with-block around its fourteen sweeps",
-        "issue": "#1960"
-      },
-      {
-        "from": 28355,
-        "to": 32364,
-        "reason": "the lookups answer from the index: the derived tag table and tag index on the SQLite backend, tags on the files index rows, and the index-row name comparison in find and resolve_subject (issue #1962)",
-        "issue": "#1962"
-      },
-      {
-        "from": 32364,
-        "to": 45892,
-        "reason": "depthdriver/core/backends.py",
-        "issue": "#1956"
-      }
-    ]
-  },
-  {
-    "path": "depthdriver/core/buildlist.py",
-    "bytes": 17208
-  },
-  {
-    "path": "depthdriver/core/chain.py",
-    "bytes": 27949,
-    "raises": [
-      {
-        "from": 26280,
-        "to": 27949,
-        "reason": "chain edits refuse a linked step as a link target and a non-string step id, and a dangling unlink names its own step",
-        "issue": "#1890"
-      }
-    ]
-  },
-  {
-    "path": "depthdriver/core/check.py",
-    "bytes": 13551,
-    "raises": [
-      {
-        "from": 11150,
-        "to": 11406,
-        "reason": "dd nodes lands (issue #2024): cli/main.py registers the nodes command beside setup, and core/check.py composes the registry's problems into dd check",
-        "issue": "#2024"
-      },
-      {
-        "from": 11406,
-        "to": 11863,
-        "reason": "issue #1933 adds the palette-snap skip and its plain-words warning to the pack, check, load and pack-choice surfaces",
-        "issue": "#1933"
-      },
-      {
-        "from": 11863,
-        "to": 12317,
-        "reason": "issue #1960's single-pass check: store.py gains the snapshot machinery (the bulk read_all routing, the once-validated load cache, the degradable fill) and check.py gains the snapshot with-block around its fourteen sweeps",
-        "issue": "#1960"
-      },
-      {
-        "from": 12317,
-        "to": 13068,
-        "reason": "the migration registry (issue #1948): the new core/migrations.py, the dd migrate --dry-run wiring in cli/main.py, and the schema-upgrade offer in core/check.py",
-        "issue": "#1948"
-      },
-      {
-        "from": 13068,
-        "to": 13551,
-        "reason": "the condition-key near-miss sweep (condition_key_notes in the data module), its dd check wiring and its progression design words land",
-        "issue": "#2121"
-      }
-    ]
-  },
-  {
-    "path": "depthdriver/core/flow.py",
-    "bytes": 14171,
-    "raises": [
-      {
-        "from": 13763,
-        "to": 14171,
-        "reason": "Approvals record who made them: the actor stamps on step finish/reopen and picture judging, and the step rows that carry them",
-        "issue": "#1946"
-      }
-    ]
-  },
-  {
-    "path": "depthdriver/core/jobs.py",
-    "bytes": 21908,
-    "raises": [
-      {
-        "from": 16895,
-        "to": 21908,
-        "reason": "the jobs registry takes one cross-process lock, caps retained events, and refuses a second GPU job while one is queued or running",
-        "issue": "#1847"
-      }
-    ]
-  },
-  {
-    "path": "depthdriver/core/migrations.py",
-    "bytes": 19077,
-    "raises": [
-      {
-        "from": null,
-        "to": 18559,
-        "reason": "the migration registry (issue #1948): the new core/migrations.py, the dd migrate --dry-run wiring in cli/main.py, and the schema-upgrade offer in core/check.py",
-        "issue": "#1948"
-      },
-      {
-        "from": 18559,
-        "to": 19077,
-        "reason": "the registry reads the marks document through the backend read, never Store.load_marks (which moves legacy marks in as a side effect of reading) \u2014 the enumeration comment and the regression test (issue #1948)",
-        "issue": "#1948"
-      }
-    ]
-  },
-  {
-    "path": "depthdriver/core/notproven.py",
-    "bytes": 21162
-  },
-  {
-    "path": "depthdriver/core/profiles.py",
-    "bytes": 11853,
-    "raises": [
-      {
-        "from": 11702,
-        "to": 11853,
-        "reason": "design/file-cap-baseline.json,design/docs-baseline.json",
-        "issue": "#1950"
-      }
-    ]
-  },
-  {
-    "path": "depthdriver/core/store.py",
-    "bytes": 56198,
-    "raises": [
-      {
-        "from": 46812,
-        "to": 47478,
-        "reason": "subject names fold to an id through NFKD so accented letters keep a readable slug",
-        "issue": "#1837"
-      },
-      {
-        "from": 47478,
-        "to": 50919,
-        "reason": "the refresh partitions redo-flagged subjects before the batch export (issue #1963)",
-        "issue": "#1963"
-      },
-      {
-        "from": 50919,
-        "to": 55194,
-        "reason": "issue #1960's single-pass check: store.py gains the snapshot machinery (the bulk read_all routing, the once-validated load cache, the degradable fill) and check.py gains the snapshot with-block around its fourteen sweeps",
-        "issue": "#1960"
-      },
-      {
-        "from": 55194,
-        "to": 55843,
-        "reason": "issue #1960's single-pass check: store.py's snapshot hand-out copies records with a JSON-shaped copier instead of copy.deepcopy, whose general machinery cost more than the reads it saved on the SQLite backend",
-        "issue": "#1960"
-      },
-      {
-        "from": 55843,
-        "to": 56144,
-        "reason": "the lookups answer from the index: the derived tag table and tag index on the SQLite backend, tags on the files index rows, and the index-row name comparison in find and resolve_subject (issue #1962)",
-        "issue": "#1962"
-      },
-      {
-        "from": 56144,
-        "to": 56341,
-        "reason": "the fixed project id: Game.project_id, the init minting, the record stamp and the resolve caller (issue #1959)",
-        "issue": "#1959"
-      },
-      {
-        "from": 56001,
-        "to": 56198,
-        "reason": "Store.blank stamps the game's fixed project id; validate's project wording follows (issue #1959)",
-        "issue": "#1959"
-      }
-    ]
-  },
-  {
-    "path": "depthdriver/data/__init__.py",
-    "bytes": 179811,
-    "raises": [
-      {
-        "from": 161972,
-        "to": 162514,
-        "reason": "the prompts block marked legacy on the surfaces that present it, and the set_fields refusal note",
-        "issue": "#2062"
-      },
-      {
-        "from": 162514,
-        "to": 166706,
-        "reason": "the scene panel-graph check (_scene_panel_problems) and its dialog_problems wiring land in the data module",
-        "issue": "#2120"
-      },
-      {
-        "from": 166706,
-        "to": 168790,
-        "reason": "the inverse-name collision check (_check_inverse_names) and its load_relations wiring land in the data module",
-        "issue": "#1921"
-      },
-      {
-        "from": 168790,
-        "to": 170766,
-        "reason": "set_fields applies its batch to one in-memory copy and saves once: the _apply_* split of set_field and its dispatched setters lands in the data module",
-        "issue": "#1964"
-      },
-      {
-        "from": 170766,
-        "to": 171627,
-        "reason": "the lookups answer from the index: the derived tag table and tag index on the SQLite backend, tags on the files index rows, and the index-row name comparison in find and resolve_subject (issue #1962)",
-        "issue": "#1962"
-      },
-      {
-        "from": 171627,
-        "to": 171777,
-        "reason": "the fixed project id: Game.project_id, the init minting, the record stamp and the resolve caller (issue #1959)",
-        "issue": "#1959"
-      },
-      {
-        "from": 171777,
-        "to": 172548,
-        "reason": "set_field refuses a step-named path with the sections path written out",
-        "issue": "#1913"
-      },
-      {
-        "from": 172548,
-        "to": 179811,
-        "reason": "the condition-key near-miss sweep (condition_key_notes in the data module), its dd check wiring and its progression design words land",
-        "issue": "#2121"
-      }
-    ]
-  },
-  {
-    "path": "depthdriver/data/cli.py",
-    "bytes": 104160,
-    "raises": [
-      {
-        "from": 103812,
-        "to": 103825,
-        "reason": "the prompts block marked legacy on the surfaces that present it, and the set_fields refusal note",
-        "issue": "#2062"
-      },
-      {
-        "from": 103825,
-        "to": 104160,
-        "reason": "the #1919 mine-marking lands on all four surfaces at once: the CLI answer, the Studio data save and section save, and the MCP set answers with their flagged list",
-        "issue": "#1919"
-      }
-    ]
-  },
-  {
-    "path": "depthdriver/data/dataset.py",
-    "bytes": 24820
-  },
-  {
-    "path": "depthdriver/data/progression.py",
-    "bytes": 15570,
-    "raises": [
-      {
-        "from": 15309,
-        "to": 15570,
-        "reason": "the condition-key near-miss sweep (condition_key_notes in the data module), its dd check wiring and its progression design words land",
-        "issue": "#2121"
-      }
-    ]
-  },
-  {
-    "path": "depthdriver/data/refs.py",
-    "bytes": 139316
-  },
-  {
-    "path": "depthdriver/data/sheet.py",
-    "bytes": 14160
-  },
-  {
-    "path": "depthdriver/data/voice.py",
-    "bytes": 32724
-  },
-  {
-    "path": "depthdriver/dialog.py",
-    "bytes": 35281
-  },
-  {
-    "path": "depthdriver/drivers/animate.py",
-    "bytes": 18439
-  },
-  {
-    "path": "depthdriver/drivers/cutout.py",
-    "bytes": 16820,
-    "raises": [
-      {
-        "from": 14122,
-        "to": 16820,
-        "reason": "the #1920 whole-canvas stack check: the stacking measurement, attribution and extension accounting in build_rig",
-        "issue": "#1920"
-      }
-    ]
-  },
-  {
-    "path": "depthdriver/drivers/keyset.py",
-    "bytes": 71172,
-    "raises": [
-      {
-        "from": 69133,
-        "to": 71172,
-        "reason": "the #1879 pose-name validation: _validate_pose_names, its docstring, and the generate_keyset docstring paragraph",
-        "issue": "#1879"
-      }
-    ]
-  },
-  {
-    "path": "depthdriver/drivers/mesh.py",
-    "bytes": 10158
-  },
-  {
-    "path": "depthdriver/drivers/proportion.py",
-    "bytes": 55217,
-    "raises": [
-      {
-        "from": 52498,
-        "to": 55217,
-        "reason": "issue #2092: mesh judging bound \u2014 context reuse, welded raster, hooking piece labels",
-        "issue": "#2092"
-      }
-    ]
-  },
-  {
-    "path": "depthdriver/drivers/ref_fill.py",
-    "bytes": 16977,
-    "raises": [
-      {
-        "from": 16329,
-        "to": 16977,
-        "reason": "issues #2149, #2150, #2151, #2152: the checklist review's charge/settle agreement — one reply contract with no verdict field, the facing denomination and abstention, the frame-named scale charge",
-        "issue": "#2149"
-      }
-    ]
-  },
-  {
-    "path": "depthdriver/drivers/review.py",
-    "bytes": 32984,
-    "raises": [
-      {
-        "from": 30753,
-        "to": 32984,
-        "reason": "issues #2149, #2150, #2151, #2152: the checklist review's charge/settle agreement — one reply contract with no verdict field, the facing denomination and abstention, the frame-named scale charge",
-        "issue": "#2149"
-      }
-    ]
-  },
-  {
-    "path": "depthdriver/drivers/run.py",
-    "bytes": 34375
-  },
-  {
-    "path": "depthdriver/drivers/tune.py",
-    "bytes": 12758,
-    "raises": [
-      {
-        "from": 11285,
-        "to": 12758,
-        "reason": "the agent-route tune exposure (#2065): run_tune's standing lines in tune.py, and the MCP tune family (tune_start/tune_answer/tune_status) in server.py",
-        "issue": "#2065"
-      }
-    ]
-  },
-  {
-    "path": "depthdriver/glyphs.py",
-    "bytes": 25639
-  },
-  {
-    "path": "depthdriver/godot/deliver.py",
-    "bytes": 10622
-  },
-  {
-    "path": "depthdriver/godot/trial.py",
-    "bytes": 18226,
-    "raises": [
-      {
-        "from": 17797,
-        "to": 18226,
-        "reason": "the refresh partitions redo-flagged subjects before the batch export (issue #1963)",
-        "issue": "#1963"
-      }
-    ]
-  },
-  {
-    "path": "depthdriver/golden/runner.py",
-    "bytes": 15396
-  },
-  {
-    "path": "depthdriver/imaging/anchors.py",
-    "bytes": 13617
-  },
-  {
-    "path": "depthdriver/imaging/animqa.py",
-    "bytes": 39948
-  },
-  {
-    "path": "depthdriver/imaging/cli.py",
-    "bytes": 118368
-  },
-  {
-    "path": "depthdriver/imaging/color.py",
-    "bytes": 10095
-  },
-  {
-    "path": "depthdriver/imaging/colourgate.py",
-    "bytes": 19671
-  },
-  {
-    "path": "depthdriver/imaging/compare.py",
-    "bytes": 16037
-  },
-  {
-    "path": "depthdriver/imaging/facereg.py",
-    "bytes": 29463
-  },
-  {
-    "path": "depthdriver/imaging/figurekey.py",
-    "bytes": 54789
-  },
-  {
-    "path": "depthdriver/imaging/filters.py",
-    "bytes": 18441
-  },
-  {
-    "path": "depthdriver/imaging/flatfinish.py",
-    "bytes": 17320
-  },
-  {
-    "path": "depthdriver/imaging/gridfix.py",
-    "bytes": 28259
-  },
-  {
-    "path": "depthdriver/imaging/guidecheck.py",
-    "bytes": 15959,
-    "raises": [
-      {
-        "from": 13564,
-        "to": 15959,
-        "reason": "issue #1916: the guide checker refuses a different-aspect frame instead of squeezing it, and the Studio loop's scoreless-try log names the outcome without asserting emptiness",
-        "issue": "#1916"
-      }
-    ]
-  },
-  {
-    "path": "depthdriver/imaging/key.py",
-    "bytes": 17660
-  },
-  {
-    "path": "depthdriver/imaging/keycal.py",
-    "bytes": 10856
-  },
-  {
-    "path": "depthdriver/imaging/keyreg.py",
-    "bytes": 66489
-  },
-  {
-    "path": "depthdriver/imaging/look.py",
-    "bytes": 10095
-  },
-  {
-    "path": "depthdriver/imaging/markergate.py",
-    "bytes": 19565
-  },
-  {
-    "path": "depthdriver/imaging/material.py",
-    "bytes": 11443
-  },
-  {
-    "path": "depthdriver/imaging/palette.py",
-    "bytes": 10187
-  },
-  {
-    "path": "depthdriver/imaging/posevar.py",
-    "bytes": 26741
-  },
-  {
-    "path": "depthdriver/imaging/propset.py",
-    "bytes": 17889
-  },
-  {
-    "path": "depthdriver/imaging/rewrite.py",
-    "bytes": 16277
-  },
-  {
-    "path": "depthdriver/imaging/seamproof.py",
-    "bytes": 18634
-  },
-  {
-    "path": "depthdriver/imaging/sequence.py",
-    "bytes": 24824
-  },
-  {
-    "path": "depthdriver/imaging/stageqa.py",
-    "bytes": 16055
-  },
-  {
-    "path": "depthdriver/imaging/stylegate.py",
-    "bytes": 25280
-  },
-  {
-    "path": "depthdriver/imaging/wang.py",
-    "bytes": 11557
-  },
-  {
-    "path": "depthdriver/imaging/wfc.py",
-    "bytes": 18431
-  },
-  {
-    "path": "depthdriver/mcp/evals.py",
-    "bytes": 13675
-  },
-  {
-    "path": "depthdriver/mcp/server.py",
-    "bytes": 194511,
-    "raises": [
-      {
-        "from": 177543,
-        "to": 178964,
-        "reason": "the startup refusal loop (serve_refusal) lands in the MCP server module",
-        "issue": "#2061"
-      },
-      {
-        "from": 178964,
-        "to": 179750,
-        "reason": "the set tool description states the pictures row schema and the chain.edits change rows",
-        "issue": "#2064"
-      },
-      {
-        "from": 179750,
-        "to": 179923,
-        "reason": "the prompts block marked legacy on the surfaces that present it, and the set_fields refusal note",
-        "issue": "#2062"
-      },
-      {
-        "from": 179923,
-        "to": 183118,
-        "reason": "the prompt packet gains its identity, parts and premises parts",
-        "issue": "#2063"
-      },
-      {
-        "from": 183118,
-        "to": 188660,
-        "reason": "the agent-route tune exposure (#2065): run_tune's standing lines in tune.py, and the MCP tune family (tune_start/tune_answer/tune_status) in server.py",
-        "issue": "#2065"
-      },
-      {
-        "from": 188660,
-        "to": 192334,
-        "reason": "the eleven unpaged MCP list operations take the contract's limit/offset paging (issue #1925)",
-        "issue": "#1925"
-      },
-      {
-        "from": 192334,
-        "to": 192397,
-        "reason": "issue #1933 adds the palette-snap skip and its plain-words warning to the pack, check, load and pack-choice surfaces",
-        "issue": "#1933"
-      },
-      {
-        "from": 192397,
-        "to": 192894,
-        "reason": "refs_drift's out argument goes through the MCP write gate: the named _h_refs_drift handler, and the gate named in the refs_drift, set and set_many descriptions (issue #1843)",
-        "issue": "#1843"
-      },
-      {
-        "from": 192894,
-        "to": 194476,
-        "reason": "the #1919 mine-marking lands on all four surfaces at once: the CLI answer, the Studio data save and section save, and the MCP set answers with their flagged list",
-        "issue": "#1919"
-      },
-      {
-        "from": 194476,
-        "to": 194511,
-        "reason": "issue #1891: the read-only voicecheck fix \u2014 the handler's refusal comment in server.py, re-based on the merged tree",
-        "issue": "#1891"
-      }
-    ]
-  },
-  {
-    "path": "depthdriver/mesh/corroborate.py",
-    "bytes": 51125,
-    "raises": [
-      {
-        "from": 38074,
-        "to": 38545,
-        "reason": "the mesh prompt floors (issues #2008-#2012): the part-inventory charge in review.py, the occupancy-leg decoupling in corroborate.py, the shared clay frame and right view in the smoke media module",
-        "issue": "#2008"
-      },
-      {
-        "from": 38545,
-        "to": 40546,
-        "reason": "issue #2092: mesh judging bound \u2014 context reuse, welded raster, hooking piece labels",
-        "issue": "#2092"
-      },
-      {
-        "from": 40546,
-        "to": 51125,
-        "reason": "issue #2140: corroboration settler fixes — per-side counts, per-part pose and thinness, view denomination, word-grain features",
-        "issue": "#2140"
-      }
-    ]
-  },
-  {
-    "path": "depthdriver/mesh/glb.py",
-    "bytes": 13157,
-    "raises": [
-      {
-        "from": 11776,
-        "to": 13157,
-        "reason": "issue #2092: mesh judging bound \u2014 context reuse, welded raster, hooking piece labels",
-        "issue": "#2092"
-      }
-    ]
-  },
-  {
-    "path": "depthdriver/mesh/preview.py",
-    "bytes": 16700
-  },
-  {
-    "path": "depthdriver/ops/builtin.py",
-    "bytes": 58210,
-    "raises": [
-      {
-        "from": 58134,
-        "to": 58210,
-        "reason": "recipe chains and review prepare pass the subject's type to Context.for_game (issue #1924)",
-        "issue": "#1924"
-      }
-    ]
-  },
-  {
-    "path": "depthdriver/ops/chains.py",
-    "bytes": 15762,
-    "raises": [
-      {
-        "from": 15744,
-        "to": 15762,
-        "reason": "recipe chains and review prepare pass the subject's type to Context.for_game (issue #1924)",
-        "issue": "#1924"
-      }
-    ]
-  },
-  {
-    "path": "depthdriver/ops/cli.py",
-    "bytes": 15690
-  },
-  {
-    "path": "depthdriver/setup/cli.py",
-    "bytes": 16554,
-    "raises": [
-      {
-        "from": 16106,
-        "to": 16487,
-        "reason": "design/file-cap-baseline.json,design/docs-baseline.json",
-        "issue": "#1950"
-      },
-      {
-        "from": 16487,
-        "to": 16554,
-        "reason": "the setup picker's Enter offer names the tested fit (#1845): the naming offer line lives in _choose_profile in the setup CLI",
-        "issue": "#1845"
-      }
-    ]
-  },
-  {
-    "path": "depthdriver/setup/core.py",
-    "bytes": 10648,
-    "raises": [
-      {
-        "from": null,
-        "to": 10648,
-        "reason": "design/file-cap-baseline.json,design/docs-baseline.json",
-        "issue": "#1950"
-      }
-    ]
-  },
-  {
-    "path": "depthdriver/sizes/report.py",
-    "bytes": 10173
-  },
-  {
-    "path": "depthdriver/sizes/runner.py",
-    "bytes": 10230
-  },
-  {
-    "path": "depthdriver/smoke/arbitrate.py",
-    "bytes": 21027,
-    "raises": [
-      {
-        "from": 15980,
-        "to": 21027,
-        "reason": "the arbitration settler's fixes: the centroid line, the colour waiver, the token-grain vocabulary, the blank line",
-        "issue": "#2136"
-      }
-    ]
-  },
-  {
-    "path": "depthdriver/smoke/artifacts.py",
-    "bytes": 14063
-  },
-  {
-    "path": "depthdriver/smoke/cases.py",
-    "bytes": 12783
-  },
-  {
-    "path": "depthdriver/smoke/cli.py",
-    "bytes": 20902,
-    "raises": [
-      {
-        "from": 18860,
-        "to": 19534,
-        "reason": "the watch fetches for itself at its cycle boundaries: the boundary probe, the settle debounce, and the guarded checkout advance in watch.py, with the settle wiring in cli.py (issue #2022)",
-        "issue": "#2022"
-      },
-      {
-        "from": 19534,
-        "to": 20599,
-        "reason": "the smoke CLI gains the kept-run read: the kept-run branch in cmd_smoke and the --kept-run argument (#2037)",
-        "issue": "#2037"
-      },
-      {
-        "from": 20599,
-        "to": 20617,
-        "reason": "the kept-run branch reads its flag through getattr so hand-built argument namespaces in the standing CLI tests keep working (#2037)",
-        "issue": "#2037"
-      },
-      {
-        "from": 20617,
-        "to": 20902,
-        "reason": "the watch start wires the lock's wait from the startup-gate flag, and the --idle-seconds help and the _cmd_watch docstring name the lock wait (issue #2251)",
-        "issue": "#2251"
-      }
-    ]
-  },
-  {
-    "path": "depthdriver/smoke/coverage.py",
-    "bytes": 42686,
-    "raises": [
-      {
-        "from": 42065,
-        "to": 42686,
-        "reason": "issue #2146: the promptless-declared charge presentation \u2014 the review slot denominates the declared shape and carries the case purpose as its charge (review.py), and coverage rows carry the action declared promptless shape (coverage.py)",
-        "issue": "#2146"
-      }
-    ]
-  },
-  {
-    "path": "depthdriver/smoke/fixtures.py",
-    "bytes": 43536
-  },
-  {
-    "path": "depthdriver/smoke/genacct.py",
-    "bytes": 14287
-  },
-  {
-    "path": "depthdriver/smoke/judgeid.py",
-    "bytes": 34503
-  },
-  {
-    "path": "depthdriver/smoke/ledger.py",
-    "bytes": 10645
-  },
-  {"path": "depthdriver/smoke/media.py", "bytes": 19558, "note": "release-check: allow", "raises": [{"from": 17885, "to": 19558, "reason": "the mesh prompt floors (issues #2008-#2012): the part-inventory charge in review.py, the occupancy-leg decoupling in corroborate.py, the shared clay frame and right view in the smoke media module", "issue": "#2008"}]},
-  {
-    "path": "depthdriver/smoke/notes.py",
-    "bytes": 17115
-  },
-  {
-    "path": "depthdriver/smoke/opcase.py",
-    "bytes": 19242
-  },
-  {
-    "path": "depthdriver/smoke/result_verdicts.py",
-    "bytes": 15660
-  },
-  {
-    "path": "depthdriver/smoke/review.py",
-    "bytes": 109322,
-    "raises": [
-      {
-        "from": 87525,
-        "to": 90501,
-        "reason": "the mesh prompt floors (issues #2008-#2012): the part-inventory charge in review.py, the occupancy-leg decoupling in corroborate.py, the shared clay frame and right view in the smoke media module",
-        "issue": "#2008"
-      },
-      {
-        "from": 90501,
-        "to": 96318,
-        "reason": "the shared mesh-prompt defect fixes (#2045-#2048): the inventory charge rebuilt per case from corroborate.PARTS and the declared-parts derivation, the mesh question set, and the contract version 6 record",
-        "issue": "#2045"
-      },
-      {
-        "from": 96318,
-        "to": 97897,
-        "reason": "the review-words batch: the promptless action stand-in names the action and its inputs (review contract 7), and the runner derives setup roles from what the setup made",
-        "issue": "#2051"
-      },
-      {
-        "from": 97897,
-        "to": 97953,
-        "reason": "arbitrate_review carries the case's colour expectation to the colour settlement",
-        "issue": "#2136"
-      },
-      {
-        "from": 97953,
-        "to": 104122,
-        "reason": "the J7 meshset charge/presentation fix: the charge seam in review.py, plural-reference enrolment in harvest.py, presentation scoping and plural fabrication in run.py, the references/prompt contract in setlib.py",
-        "issue": "#2155"
-      },
-      {
-        "from": 104122,
-        "to": 106966,
-        "reason": "the proportion leg of the inventory charge: the size question the bands settlement promises, charged where declared parts stand with their bands",
-        "issue": "#2176"
-      },
-      {
-        "from": 106966,
-        "to": 109322,
-        "reason": "issue #2146: the promptless-declared charge presentation \u2014 the review slot denominates the declared shape and carries the case purpose as its charge (review.py), and coverage rows carry the action declared promptless shape (coverage.py)",
-        "issue": "#2146"
-      }
-    ]
-  },
-  {
-    "path": "depthdriver/smoke/runner.py",
-    "bytes": 86924,
-    "raises": [
-      {
-        "from": 85088,
-        "to": 86004,
-        "reason": "the smooth review-reference fix: the smooth handler names the run's front picture, the runner records it as the review's reference, and the sim backend names it the same way",
-        "issue": "#2049"
-      },
-      {
-        "from": 86004,
-        "to": 86924,
-        "reason": "the review-words batch: the promptless action stand-in names the action and its inputs (review contract 7), and the runner derives setup roles from what the setup made",
-        "issue": "#2051"
-      }
-    ]
-  },
-  {
-    "path": "depthdriver/smoke/verdicts.py",
-    "bytes": 126749
-  },
-  {
-    "path": "depthdriver/smoke/watch.py",
-    "bytes": 121762,
-    "raises": [
-      {
-        "from": 93191,
-        "to": 106130,
-        "reason": "the watch fetches for itself at its cycle boundaries: the boundary probe, the settle debounce, and the guarded checkout advance in watch.py, with the settle wiring in cli.py (issue #2022)",
-        "issue": "#2022"
-      },
-      {
-        "from": 106130,
-        "to": 113767,
-        "reason": "the documented-issue skip's deferral state, issue-state cache and owed-set exclusion land in the watcher (issue #2043)",
-        "issue": "#2043"
-      },
-      {
-        "from": 113767,
-        "to": 116486,
-        "reason": "the watcher code record lands (issue #2218): the lock folds its told stamp into every record it writes and the watch retries the record at every cycle boundary; the studio smoke payload names the code absence instead of serving no stamp",
-        "issue": "#2218"
-      },
-      {
-        "from": 116486,
-        "to": 121762,
-        "reason": "the lock speaks (issue #2251): WatchLock's wait seams, the acquire wait over the startup window with its log lines, the takeover's break line naming the gone watch, and the class and method docstrings carrying the new contract",
-        "issue": "#2251"
-      }
-    ]
-  },
-  {
-    "path": "depthdriver/smoke/why.py",
-    "bytes": 14460
-  },
-  {
-    "path": "depthdriver/studio/api.py",
-    "bytes": 24156,
-    "raises": [
-      {
-        "from": 23790,
-        "to": 24121,
-        "reason": "the jobs registry takes one cross-process lock, caps retained events, and refuses a second GPU job while one is queued or running",
-        "issue": "#1847"
-      },
-      {
-        "from": 24121,
-        "to": 24156,
-        "reason": "the #1919 mine-marking lands on all four surfaces at once: the CLI answer, the Studio data save and section save, and the MCP set answers with their flagged list",
-        "issue": "#1919"
-      }
-    ]
-  },
-  {
-    "path": "depthdriver/studio/fakes.py",
-    "bytes": 16775
-  },
-  {
-    "path": "depthdriver/studio/fastapi_server.py",
-    "bytes": 43633,
-    "raises": [
-      {
-        "from": 32802,
-        "to": 37785,
-        "reason": "the #1841 transport boundary lands in the shell: the _OwnOrigin middleware, the served-hosts derivation and its docstring, and the module docstring's paragraph naming the deliberate break",
-        "issue": "#1841"
-      },
-      {
-        "from": 37785,
-        "to": 42822,
-        "reason": "the PIN login attempt limit (#1842): the per-address throttle, its plain-words waits and the login handler's pause refusal live in the studio's FastAPI shell",
-        "issue": "#1842"
-      },
-      {
-        "from": 42822,
-        "to": 43633,
-        "reason": "the chunked-body read (#1844): the streamed body read with its running-total cap lives in body_of in the studio's FastAPI shell",
-        "issue": "#1844"
-      }
-    ]
-  },
-  {
-    "path": "depthdriver/studio/feedback.py",
-    "bytes": 11783
-  },
-  {
-    "path": "depthdriver/studio/hardware.py",
-    "bytes": 15103,
-    "raises": [
-      {
-        "from": 14976,
-        "to": 15103,
-        "reason": "design/file-cap-baseline.json,design/docs-baseline.json",
-        "issue": "#1950"
-      }
-    ]
-  },
-  {
-    "path": "depthdriver/studio/marks.py",
-    "bytes": 10188
-  },
-  {
-    "path": "depthdriver/studio/panels.py",
-    "bytes": 29155
-  },
-  {
+ {
+  "path": "depthdriver/audio_batch.py",
+  "bytes": 18128
+ },
+ {
+  "path": "depthdriver/audio_diarize.py",
+  "bytes": 38706
+ },
+ {
+  "path": "depthdriver/audio_ingest.py",
+  "bytes": 42511
+ },
+ {
+  "path": "depthdriver/bench/runner.py",
+  "bytes": 15131
+ },
+ {
+  "path": "depthdriver/blender/rig_mesh.py",
+  "bytes": 11252
+ },
+ {
+  "path": "depthdriver/brand.py",
+  "bytes": 29938,
+  "raises": [
+   {
+    "from": null,
+    "to": 20869,
+    "reason": "brand assets coverage: depthdriver/brand.py lands (the declaration, the derivation, the prove check behind dd brand), and cli/main.py registers the brand command beside glyphs",
+    "issue": "#2084"
+   },
+   {
+    "from": 20869,
+    "to": 29938,
+    "reason": "brand check glyph coverage: brand.py gains the sfnt cmap reader and the glyph-coverage leg of the prove check, judging a surface's rendered text against the faces that render it",
+    "issue": "#2148"
+   }
+  ]
+ },
+ {
+  "path": "depthdriver/catalog/bricks.py",
+  "bytes": 16631,
+  "raises": [
+   {
+    "from": null,
+    "to": 16631,
+    "reason": "issue #1914: a brick's requires, inputs and gates are read \u2014 the declarations reader lands in catalog/bricks.py and its shares land in load, check, the Build list and the doctor",
+    "issue": "#1914"
+   }
+  ]
+ },
+ {
+  "path": "depthdriver/catalog/scenarios.py",
+  "bytes": 40137,
+  "raises": [
+   {
+    "from": 29596,
+    "to": 33768,
+    "reason": "Apply names the scenario link it does not make instead of dropping it in silence (issue #1917): the relation-refusal read and its plain-words ends, the rows the plan predicts and the result reports, and the skipped-outline row",
+    "issue": "#1917"
+   },
+   {
+    "from": 33768,
+    "to": 40137,
+    "reason": "the starter-scenario generator (issue #1935): one starter per configured type from the game's types, its named style pack, and each type's declared capabilities, written only where no file stands and validated before it is written",
+    "issue": "#1935"
+   }
+  ]
+ },
+ {
+  "path": "depthdriver/cli/main.py",
+  "bytes": 64368,
+  "raises": [
+   {
+    "from": 51536,
+    "to": 53262,
+    "reason": "cmd_init learns TOML-safe name quoting with a parse-back check, and cmd_run learns to refuse unknown types and steps before building a plan (issues #1869, #1871)",
+    "issue": "#1869"
+   },
+   {
+    "from": 53262,
+    "to": 57943,
+    "reason": "dd init trims the starter relations/streams to a --types subset so the scaffolded game passes dd check, and dd doctor detects the machine's GPU and judges fit against the card actually present (issues #1776, #1849)",
+    "issue": "#1849"
+   },
+   {
+    "from": 57943,
+    "to": 58045,
+    "reason": "dd nodes lands (issue #2024): cli/main.py registers the nodes command beside setup, and core/check.py composes the registry's problems into dd check",
+    "issue": "#2024"
+   },
+   {
+    "from": 58045,
+    "to": 58143,
+    "reason": "brand assets coverage: depthdriver/brand.py lands (the declaration, the derivation, the prove check behind dd brand), and cli/main.py registers the brand command beside glyphs",
+    "issue": "#2084"
+   },
+   {
+    "from": 58143,
+    "to": 58307,
+    "reason": "design/file-cap-baseline.json,design/docs-baseline.json",
+    "issue": "#1950"
+   },
+   {
+    "from": 58307,
+    "to": 59394,
+    "reason": "the migration registry (issue #1948): the new core/migrations.py, the dd migrate --dry-run wiring in cli/main.py, and the schema-upgrade offer in core/check.py",
+    "issue": "#1948"
+   },
+   {
+    "from": 59394,
+    "to": 60701,
+    "reason": "dd init mints the project's fixed id and writes it into the config at setup (issue #1959)",
+    "issue": "#1959"
+   },
+   {
+    "from": 60701,
+    "to": 61325,
+    "reason": "issue #1745: plan_files judges presence at the recorded folder \u2014 the dest-anchored presence read in setup's download plan",
+    "issue": "#1745"
+   },
+   {
+    "from": 61325,
+    "to": 62143,
+    "reason": "issue #1914: a brick's requires, inputs and gates are read \u2014 the declarations reader lands in catalog/bricks.py and its shares land in load, check, the Build list and the doctor",
+    "issue": "#1914"
+   },
+   {
+    "from": 62143,
+    "to": 64368,
+    "reason": "the setup hook for starter-scenario generation (issue #1935): dd init generates the starters after the game loads and reports, in plain words, what was written, what already stood, and which style default was taken",
+    "issue": "#1935"
+   }
+  ]
+ },
+ {
+  "path": "depthdriver/clip/cli.py",
+  "bytes": 18340,
+  "raises": [
+   {
+    "from": 16211,
+    "to": 18340,
+    "reason": "docs/TOOLS.md",
+    "issue": "#2077"
+   }
+  ]
+ },
+ {
+  "path": "depthdriver/clip/edit.py",
+  "bytes": 104447,
+  "raises": [
+   {
+    "from": 95995,
+    "to": 104447,
+    "reason": "docs/TOOLS.md",
+    "issue": "#2077"
+   }
+  ]
+ },
+ {
+  "path": "depthdriver/comfy/client.py",
+  "bytes": 28750
+ },
+ {
+  "path": "depthdriver/comfy/variants.py",
+  "bytes": 13535,
+  "raises": [
+   {
+    "from": null,
+    "to": 13535,
+    "reason": "issue #1745: plan_files judges presence at the recorded folder \u2014 the dest-anchored presence read in setup's download plan",
+    "issue": "#1745"
+   }
+  ]
+ },
+ {
+  "path": "depthdriver/comfy/workflows.py",
+  "bytes": 39611,
+  "raises": [
+   {
+    "from": 38374,
+    "to": 39611,
+    "reason": "splicing a subject's steps refuses a middle step that hands on a 3D model, a clip, a sound, or no picture",
+    "issue": "#1928"
+   }
+  ]
+ },
+ {
+  "path": "depthdriver/config/host.py",
+  "bytes": 12536,
+  "raises": [
+   {
+    "from": 12180,
+    "to": 12431,
+    "reason": "dd init trims the starter relations/streams to a --types subset so the scaffolded game passes dd check, and dd doctor detects the machine's GPU and judges fit against the card actually present (issues #1776, #1849)",
+    "issue": "#1849"
+   },
+   {
+    "from": 12431,
+    "to": 12536,
+    "reason": "the [ops] allow comment now states the pkg:op shape keyed by the package's distribution name, as issue #1926 rules it",
+    "issue": "#1926"
+   }
+  ]
+ },
+ {
+  "path": "depthdriver/config/load.py",
+  "bytes": 41079,
+  "raises": [
+   {
+    "from": 35228,
+    "to": 35645,
+    "reason": "issue #1933 adds the palette-snap skip and its plain-words warning to the pack, check, load and pack-choice surfaces",
+    "issue": "#1933"
+   },
+   {
+    "from": 35645,
+    "to": 38760,
+    "reason": "the brick override pass reads help, names keys it cannot set, and refuses reused field keys; type validation gains the duplicate-field-key check (issue #1915)",
+    "issue": "#1915"
+   },
+   {
+    "from": 38760,
+    "to": 39490,
+    "reason": "the fixed project id: Game.project_id, the init minting, the record stamp and the resolve caller (issue #1959)",
+    "issue": "#1959"
+   },
+   {
+    "from": 39490,
+    "to": 41079,
+    "reason": "issue #1914: a brick's requires, inputs and gates are read \u2014 the declarations reader lands in catalog/bricks.py and its shares land in load, check, the Build list and the doctor",
+    "issue": "#1914"
+   }
+  ]
+ },
+ {
+  "path": "depthdriver/core/backends.py",
+  "bytes": 63509,
+  "raises": [
+   {
+    "from": 25841,
+    "to": 27318,
+    "reason": "the refresh partitions redo-flagged subjects before the batch export (issue #1963)",
+    "issue": "#1963"
+   },
+   {
+    "from": 27318,
+    "to": 28355,
+    "reason": "issue #1960's single-pass check: store.py gains the snapshot machinery (the bulk read_all routing, the once-validated load cache, the degradable fill) and check.py gains the snapshot with-block around its fourteen sweeps",
+    "issue": "#1960"
+   },
+   {
+    "from": 28355,
+    "to": 32364,
+    "reason": "the lookups answer from the index: the derived tag table and tag index on the SQLite backend, tags on the files index rows, and the index-row name comparison in find and resolve_subject (issue #1962)",
+    "issue": "#1962"
+   },
+   {
+    "from": 32364,
+    "to": 45892,
+    "reason": "depthdriver/core/backends.py",
+    "issue": "#1956"
+   },
+   {
+    "from": 45892,
+    "to": 54415,
+    "reason": "the cross-process concurrency contract (issue #1947): records carry a revision, saves reconcile against the stored record, and the backends compare the revision inside the write's lock or transaction",
+    "issue": "#1947"
+   },
+   {
+    "from": 54415,
+    "to": 61300,
+    "reason": "the files store's index sweep and type-change move (issue #1957), composed on current main at the finishing pass",
+    "issue": "#1957"
+   },
+   {
+    "from": 61300,
+    "to": 63509,
+    "reason": "delete on both store backends: the files backend takes the record file and its index row out, SQLite takes the row and records the removal in its change record",
+    "issue": "#1954"
+   }
+  ]
+ },
+ {
+  "path": "depthdriver/core/buildlist.py",
+  "bytes": 18301,
+  "raises": [
+   {
+    "from": 17208,
+    "to": 18301,
+    "reason": "issue #1914: a brick's requires, inputs and gates are read \u2014 the declarations reader lands in catalog/bricks.py and its shares land in load, check, the Build list and the doctor",
+    "issue": "#1914"
+   }
+  ]
+ },
+ {
+  "path": "depthdriver/core/chain.py",
+  "bytes": 27949,
+  "raises": [
+   {
+    "from": 26280,
+    "to": 27949,
+    "reason": "chain edits refuse a linked step as a link target and a non-string step id, and a dangling unlink names its own step",
+    "issue": "#1890"
+   }
+  ]
+ },
+ {
+  "path": "depthdriver/core/check.py",
+  "bytes": 15521,
+  "raises": [
+   {
+    "from": 11150,
+    "to": 11406,
+    "reason": "dd nodes lands (issue #2024): cli/main.py registers the nodes command beside setup, and core/check.py composes the registry's problems into dd check",
+    "issue": "#2024"
+   },
+   {
+    "from": 11406,
+    "to": 11863,
+    "reason": "issue #1933 adds the palette-snap skip and its plain-words warning to the pack, check, load and pack-choice surfaces",
+    "issue": "#1933"
+   },
+   {
+    "from": 11863,
+    "to": 12317,
+    "reason": "issue #1960's single-pass check: store.py gains the snapshot machinery (the bulk read_all routing, the once-validated load cache, the degradable fill) and check.py gains the snapshot with-block around its fourteen sweeps",
+    "issue": "#1960"
+   },
+   {
+    "from": 12317,
+    "to": 13068,
+    "reason": "the migration registry (issue #1948): the new core/migrations.py, the dd migrate --dry-run wiring in cli/main.py, and the schema-upgrade offer in core/check.py",
+    "issue": "#1948"
+   },
+   {
+    "from": 13068,
+    "to": 13551,
+    "reason": "the condition-key near-miss sweep (condition_key_notes in the data module), its dd check wiring and its progression design words land",
+    "issue": "#2121"
+   },
+   {
+    "from": 13551,
+    "to": 13637,
+    "reason": "issue #1745: plan_files judges presence at the recorded folder \u2014 the dest-anchored presence read in setup's download plan",
+    "issue": "#1745"
+   },
+   {
+    "from": 13637,
+    "to": 14122,
+    "reason": "the files store's index sweep and type-change move (issue #1957), composed on current main at the finishing pass",
+    "issue": "#1957"
+   },
+   {
+    "from": 14122,
+    "to": 14676,
+    "reason": "run_check composes the referential sweep beside the subject-reference sweep",
+    "issue": "#1954"
+   },
+   {
+    "from": 14676,
+    "to": 14974,
+    "reason": "issue #1955's export-staleness judgment: the store judges a sent subject's export against its record (core/store.py) and dd check composes the store's stale-export problems beside the data export's own (core/check.py)",
+    "issue": "#1955"
+   },
+   {
+    "from": 14974,
+    "to": 15102,
+    "reason": "issue #1952: the data layer carries the dialog and marker one-home machinery on the merged tree",
+    "issue": "#1952"
+   },
+   {
+    "from": 15102,
+    "to": 15521,
+    "reason": "issue #1914: a brick's requires, inputs and gates are read \u2014 the declarations reader lands in catalog/bricks.py and its shares land in load, check, the Build list and the doctor",
+    "issue": "#1914"
+   }
+  ]
+ },
+ {
+  "path": "depthdriver/core/flow.py",
+  "bytes": 14171,
+  "raises": [
+   {
+    "from": 13763,
+    "to": 14171,
+    "reason": "Approvals record who made them: the actor stamps on step finish/reopen and picture judging, and the step rows that carry them",
+    "issue": "#1946"
+   }
+  ]
+ },
+ {
+  "path": "depthdriver/core/jobs.py",
+  "bytes": 21908,
+  "raises": [
+   {
+    "from": 16895,
+    "to": 21908,
+    "reason": "the jobs registry takes one cross-process lock, caps retained events, and refuses a second GPU job while one is queued or running",
+    "issue": "#1847"
+   }
+  ]
+ },
+ {
+  "path": "depthdriver/core/migrations.py",
+  "bytes": 19077,
+  "raises": [
+   {
+    "from": null,
+    "to": 18559,
+    "reason": "the migration registry (issue #1948): the new core/migrations.py, the dd migrate --dry-run wiring in cli/main.py, and the schema-upgrade offer in core/check.py",
+    "issue": "#1948"
+   },
+   {
+    "from": 18559,
+    "to": 19077,
+    "reason": "the registry reads the marks document through the backend read, never Store.load_marks (which moves legacy marks in as a side effect of reading) \u2014 the enumeration comment and the regression test (issue #1948)",
+    "issue": "#1948"
+   }
+  ]
+ },
+ {
+  "path": "depthdriver/core/notproven.py",
+  "bytes": 23233,
+  "raises": [
+   {
+    "from": 21162,
+    "to": 23233,
+    "reason": "the #1698 composition entry: compose_keyset beside generate_keyset, the loop's conditioning step become a seam the two entries enter at different heights (registration for a guide render, the drawing as its own conditioned guide for a composition), the checkpoint identity's entry key, and the composition not-proven list",
+    "issue": "#1698"
+   }
+  ]
+ },
+ {
+  "path": "depthdriver/core/profiles.py",
+  "bytes": 11853,
+  "raises": [
+   {
+    "from": 11702,
+    "to": 11853,
+    "reason": "design/file-cap-baseline.json,design/docs-baseline.json",
+    "issue": "#1950"
+   }
+  ]
+ },
+ {
+  "path": "depthdriver/core/store.py",
+  "bytes": 73717,
+  "raises": [
+   {
+    "from": 46812,
+    "to": 47478,
+    "reason": "subject names fold to an id through NFKD so accented letters keep a readable slug",
+    "issue": "#1837"
+   },
+   {
+    "from": 47478,
+    "to": 50919,
+    "reason": "the refresh partitions redo-flagged subjects before the batch export (issue #1963)",
+    "issue": "#1963"
+   },
+   {
+    "from": 50919,
+    "to": 55194,
+    "reason": "issue #1960's single-pass check: store.py gains the snapshot machinery (the bulk read_all routing, the once-validated load cache, the degradable fill) and check.py gains the snapshot with-block around its fourteen sweeps",
+    "issue": "#1960"
+   },
+   {
+    "from": 55194,
+    "to": 55843,
+    "reason": "issue #1960's single-pass check: store.py's snapshot hand-out copies records with a JSON-shaped copier instead of copy.deepcopy, whose general machinery cost more than the reads it saved on the SQLite backend",
+    "issue": "#1960"
+   },
+   {
+    "from": 55843,
+    "to": 56144,
+    "reason": "the lookups answer from the index: the derived tag table and tag index on the SQLite backend, tags on the files index rows, and the index-row name comparison in find and resolve_subject (issue #1962)",
+    "issue": "#1962"
+   },
+   {
+    "from": 56144,
+    "to": 56341,
+    "reason": "the fixed project id: Game.project_id, the init minting, the record stamp and the resolve caller (issue #1959)",
+    "issue": "#1959"
+   },
+   {
+    "from": 56001,
+    "to": 56198,
+    "reason": "Store.blank stamps the game's fixed project id; validate's project wording follows (issue #1959)",
+    "issue": "#1959"
+   },
+   {
+    "from": 56198,
+    "to": 68758,
+    "reason": "the cross-process concurrency contract (issue #1947): records carry a revision, saves reconcile against the stored record, and the backends compare the revision inside the write's lock or transaction",
+    "issue": "#1947"
+   },
+   {
+    "from": 68758,
+    "to": 69280,
+    "reason": "the files store's index sweep and type-change move (issue #1957), composed on current main at the finishing pass",
+    "issue": "#1957"
+   },
+   {
+    "from": 69280,
+    "to": 69914,
+    "reason": "Store.remove: the record removal the data layer's remove_subject builds on",
+    "issue": "#1954"
+   },
+   {
+    "from": 69914,
+    "to": 73717,
+    "reason": "issue #1955's export-staleness judgment: the store judges a sent subject's export against its record (core/store.py) and dd check composes the store's stale-export problems beside the data export's own (core/check.py)",
+    "issue": "#1955"
+   }
+  ]
+ },
+ {
+  "path": "depthdriver/data/__init__.py",
+  "bytes": 199834,
+  "raises": [
+   {
+    "from": 161972,
+    "to": 162514,
+    "reason": "the prompts block marked legacy on the surfaces that present it, and the set_fields refusal note",
+    "issue": "#2062"
+   },
+   {
+    "from": 162514,
+    "to": 166706,
+    "reason": "the scene panel-graph check (_scene_panel_problems) and its dialog_problems wiring land in the data module",
+    "issue": "#2120"
+   },
+   {
+    "from": 166706,
+    "to": 168790,
+    "reason": "the inverse-name collision check (_check_inverse_names) and its load_relations wiring land in the data module",
+    "issue": "#1921"
+   },
+   {
+    "from": 168790,
+    "to": 170766,
+    "reason": "set_fields applies its batch to one in-memory copy and saves once: the _apply_* split of set_field and its dispatched setters lands in the data module",
+    "issue": "#1964"
+   },
+   {
+    "from": 170766,
+    "to": 171627,
+    "reason": "the lookups answer from the index: the derived tag table and tag index on the SQLite backend, tags on the files index rows, and the index-row name comparison in find and resolve_subject (issue #1962)",
+    "issue": "#1962"
+   },
+   {
+    "from": 171627,
+    "to": 171777,
+    "reason": "the fixed project id: Game.project_id, the init minting, the record stamp and the resolve caller (issue #1959)",
+    "issue": "#1959"
+   },
+   {
+    "from": 171777,
+    "to": 172548,
+    "reason": "set_field refuses a step-named path with the sections path written out",
+    "issue": "#1913"
+   },
+   {
+    "from": 172548,
+    "to": 179811,
+    "reason": "the condition-key near-miss sweep (condition_key_notes in the data module), its dd check wiring and its progression design words land",
+    "issue": "#2121"
+   },
+   {
+    "from": 179811,
+    "to": 192630,
+    "reason": "remove_subject and the referential sweep (referential_problems and the named-path walk) land in the data module",
+    "issue": "#1954"
+   },
+   {
+    "from": 192630,
+    "to": 199834,
+    "reason": "issue #1952: the data layer carries the dialog and marker one-home machinery on the merged tree",
+    "issue": "#1952"
+   }
+  ]
+ },
+ {
+  "path": "depthdriver/data/cli.py",
+  "bytes": 106329,
+  "raises": [
+   {
+    "from": 103812,
+    "to": 103825,
+    "reason": "the prompts block marked legacy on the surfaces that present it, and the set_fields refusal note",
+    "issue": "#2062"
+   },
+   {
+    "from": 103825,
+    "to": 104160,
+    "reason": "the #1919 mine-marking lands on all four surfaces at once: the CLI answer, the Studio data save and section save, and the MCP set answers with their flagged list",
+    "issue": "#1919"
+   },
+   {
+    "from": 104160,
+    "to": 104257,
+    "reason": "the files store's index sweep and type-change move (issue #1957), composed on current main at the finishing pass",
+    "issue": "#1957"
+   },
+   {
+    "from": 104257,
+    "to": 106329,
+    "reason": "the remove-subject verb and its report printing, and graph's missing-subject rendering",
+    "issue": "#1954"
+   }
+  ]
+ },
+ {
+  "path": "depthdriver/data/dataset.py",
+  "bytes": 24820
+ },
+ {
+  "path": "depthdriver/data/progression.py",
+  "bytes": 15570,
+  "raises": [
+   {
+    "from": 15309,
+    "to": 15570,
+    "reason": "the condition-key near-miss sweep (condition_key_notes in the data module), its dd check wiring and its progression design words land",
+    "issue": "#2121"
+   }
+  ]
+ },
+ {
+  "path": "depthdriver/data/refs.py",
+  "bytes": 139316
+ },
+ {
+  "path": "depthdriver/data/sheet.py",
+  "bytes": 14160
+ },
+ {
+  "path": "depthdriver/data/travel.py",
+  "bytes": 10249,
+  "raises": [
+   {
+    "from": null,
+    "to": 10249,
+    "reason": "the cross-process concurrency contract (issue #1947): records carry a revision, saves reconcile against the stored record, and the backends compare the revision inside the write's lock or transaction",
+    "issue": "#1947"
+   }
+  ]
+ },
+ {
+  "path": "depthdriver/data/voice.py",
+  "bytes": 32724
+ },
+ {
+  "path": "depthdriver/dialog.py",
+  "bytes": 35281
+ },
+ {
+  "path": "depthdriver/drivers/animate.py",
+  "bytes": 18439
+ },
+ {
+  "path": "depthdriver/drivers/cutout.py",
+  "bytes": 16820,
+  "raises": [
+   {
+    "from": 14122,
+    "to": 16820,
+    "reason": "the #1920 whole-canvas stack check: the stacking measurement, attribution and extension accounting in build_rig",
+    "issue": "#1920"
+   }
+  ]
+ },
+ {
+  "path": "depthdriver/drivers/keyset.py",
+  "bytes": 77544,
+  "raises": [
+   {
+    "from": 69133,
+    "to": 71172,
+    "reason": "the #1879 pose-name validation: _validate_pose_names, its docstring, and the generate_keyset docstring paragraph",
+    "issue": "#1879"
+   },
+   {
+    "from": 71172,
+    "to": 77544,
+    "reason": "the #1698 composition entry: compose_keyset beside generate_keyset, the loop's conditioning step become a seam the two entries enter at different heights (registration for a guide render, the drawing as its own conditioned guide for a composition), the checkpoint identity's entry key, and the composition not-proven list",
+    "issue": "#1698"
+   }
+  ]
+ },
+ {
+  "path": "depthdriver/drivers/mesh.py",
+  "bytes": 10158
+ },
+ {
+  "path": "depthdriver/drivers/proportion.py",
+  "bytes": 55217,
+  "raises": [
+   {
+    "from": 52498,
+    "to": 55217,
+    "reason": "issue #2092: mesh judging bound \u2014 context reuse, welded raster, hooking piece labels",
+    "issue": "#2092"
+   }
+  ]
+ },
+ {
+  "path": "depthdriver/drivers/ref_fill.py",
+  "bytes": 16977,
+  "raises": [
+   {
+    "from": 16329,
+    "to": 16977,
+    "reason": "issues #2149, #2150, #2151, #2152: the checklist review's charge/settle agreement \u2014 one reply contract with no verdict field, the facing denomination and abstention, the frame-named scale charge",
+    "issue": "#2149"
+   }
+  ]
+ },
+ {
+  "path": "depthdriver/drivers/review.py",
+  "bytes": 32984,
+  "raises": [
+   {
+    "from": 30753,
+    "to": 32984,
+    "reason": "issues #2149, #2150, #2151, #2152: the checklist review's charge/settle agreement \u2014 one reply contract with no verdict field, the facing denomination and abstention, the frame-named scale charge",
+    "issue": "#2149"
+   }
+  ]
+ },
+ {
+  "path": "depthdriver/drivers/run.py",
+  "bytes": 34375
+ },
+ {
+  "path": "depthdriver/drivers/tune.py",
+  "bytes": 12758,
+  "raises": [
+   {
+    "from": 11285,
+    "to": 12758,
+    "reason": "the agent-route tune exposure (#2065): run_tune's standing lines in tune.py, and the MCP tune family (tune_start/tune_answer/tune_status) in server.py",
+    "issue": "#2065"
+   }
+  ]
+ },
+ {
+  "path": "depthdriver/glyphs.py",
+  "bytes": 25639
+ },
+ {
+  "path": "depthdriver/godot/deliver.py",
+  "bytes": 10622
+ },
+ {
+  "path": "depthdriver/godot/trial.py",
+  "bytes": 18226,
+  "raises": [
+   {
+    "from": 17797,
+    "to": 18226,
+    "reason": "the refresh partitions redo-flagged subjects before the batch export (issue #1963)",
+    "issue": "#1963"
+   }
+  ]
+ },
+ {
+  "path": "depthdriver/golden/runner.py",
+  "bytes": 15396
+ },
+ {
+  "path": "depthdriver/imaging/anchors.py",
+  "bytes": 13617
+ },
+ {
+  "path": "depthdriver/imaging/animqa.py",
+  "bytes": 41392,
+  "raises": [
+   {
+    "from": 39948,
+    "to": 41392,
+    "reason": "check_collage names a frame too narrow to read for a collage grid instead of crashing on it (#1696)",
+    "issue": "#1696"
+   }
+  ]
+ },
+ {
+  "path": "depthdriver/imaging/cli.py",
+  "bytes": 122307,
+  "raises": [
+   {
+    "from": 118368,
+    "to": 122307,
+    "reason": "issue #2091: the region-patch format lands \u2014 the new imaging module at its size, the dd img patch verb in the CLI, and the doc surfaces that name it (TOOLS.md, the code-map row, the design index row, the MCP inventory)",
+    "issue": "#2091"
+   }
+  ]
+ },
+ {
+  "path": "depthdriver/imaging/color.py",
+  "bytes": 10095
+ },
+ {
+  "path": "depthdriver/imaging/colourgate.py",
+  "bytes": 19671
+ },
+ {
+  "path": "depthdriver/imaging/compare.py",
+  "bytes": 16037
+ },
+ {
+  "path": "depthdriver/imaging/facereg.py",
+  "bytes": 29463
+ },
+ {
+  "path": "depthdriver/imaging/figurekey.py",
+  "bytes": 54789
+ },
+ {
+  "path": "depthdriver/imaging/filters.py",
+  "bytes": 18441
+ },
+ {
+  "path": "depthdriver/imaging/flatfinish.py",
+  "bytes": 17320
+ },
+ {
+  "path": "depthdriver/imaging/gridfix.py",
+  "bytes": 28259
+ },
+ {
+  "path": "depthdriver/imaging/guidecheck.py",
+  "bytes": 15959,
+  "raises": [
+   {
+    "from": 13564,
+    "to": 15959,
+    "reason": "issue #1916: the guide checker refuses a different-aspect frame instead of squeezing it, and the Studio loop's scoreless-try log names the outcome without asserting emptiness",
+    "issue": "#1916"
+   }
+  ]
+ },
+ {
+  "path": "depthdriver/imaging/key.py",
+  "bytes": 17660
+ },
+ {
+  "path": "depthdriver/imaging/keycal.py",
+  "bytes": 10856
+ },
+ {
+  "path": "depthdriver/imaging/keyreg.py",
+  "bytes": 66489
+ },
+ {
+  "path": "depthdriver/imaging/look.py",
+  "bytes": 10095
+ },
+ {
+  "path": "depthdriver/imaging/markergate.py",
+  "bytes": 19565
+ },
+ {
+  "path": "depthdriver/imaging/material.py",
+  "bytes": 11443
+ },
+ {
+  "path": "depthdriver/imaging/palette.py",
+  "bytes": 10187
+ },
+ {
+  "path": "depthdriver/imaging/posevar.py",
+  "bytes": 26741
+ },
+ {
+  "path": "depthdriver/imaging/propset.py",
+  "bytes": 17889
+ },
+ {
+  "path": "depthdriver/imaging/regionpatch.py",
+  "bytes": 15098,
+  "raises": [
+   {
+    "from": null,
+    "to": 15098,
+    "reason": "issue #2091: the region-patch format lands \u2014 the new imaging module at its size, the dd img patch verb in the CLI, and the doc surfaces that name it (TOOLS.md, the code-map row, the design index row, the MCP inventory)",
+    "issue": "#2091"
+   }
+  ]
+ },
+ {
+  "path": "depthdriver/imaging/rewrite.py",
+  "bytes": 16277
+ },
+ {
+  "path": "depthdriver/imaging/seamproof.py",
+  "bytes": 18634
+ },
+ {
+  "path": "depthdriver/imaging/sequence.py",
+  "bytes": 24824
+ },
+ {
+  "path": "depthdriver/imaging/stageqa.py",
+  "bytes": 16055
+ },
+ {
+  "path": "depthdriver/imaging/stylegate.py",
+  "bytes": 25280
+ },
+ {
+  "path": "depthdriver/imaging/wang.py",
+  "bytes": 11557
+ },
+ {
+  "path": "depthdriver/imaging/wfc.py",
+  "bytes": 18431
+ },
+ {
+  "path": "depthdriver/mcp/evals.py",
+  "bytes": 13675
+ },
+ {
+  "path": "depthdriver/mcp/server.py",
+  "bytes": 195742,
+  "raises": [
+   {
+    "from": 177543,
+    "to": 178964,
+    "reason": "the startup refusal loop (serve_refusal) lands in the MCP server module",
+    "issue": "#2061"
+   },
+   {
+    "from": 178964,
+    "to": 179750,
+    "reason": "the set tool description states the pictures row schema and the chain.edits change rows",
+    "issue": "#2064"
+   },
+   {
+    "from": 179750,
+    "to": 179923,
+    "reason": "the prompts block marked legacy on the surfaces that present it, and the set_fields refusal note",
+    "issue": "#2062"
+   },
+   {
+    "from": 179923,
+    "to": 183118,
+    "reason": "the prompt packet gains its identity, parts and premises parts",
+    "issue": "#2063"
+   },
+   {
+    "from": 183118,
+    "to": 188660,
+    "reason": "the agent-route tune exposure (#2065): run_tune's standing lines in tune.py, and the MCP tune family (tune_start/tune_answer/tune_status) in server.py",
+    "issue": "#2065"
+   },
+   {
+    "from": 188660,
+    "to": 192334,
+    "reason": "the eleven unpaged MCP list operations take the contract's limit/offset paging (issue #1925)",
+    "issue": "#1925"
+   },
+   {
+    "from": 192334,
+    "to": 192397,
+    "reason": "issue #1933 adds the palette-snap skip and its plain-words warning to the pack, check, load and pack-choice surfaces",
+    "issue": "#1933"
+   },
+   {
+    "from": 192397,
+    "to": 192894,
+    "reason": "refs_drift's out argument goes through the MCP write gate: the named _h_refs_drift handler, and the gate named in the refs_drift, set and set_many descriptions (issue #1843)",
+    "issue": "#1843"
+   },
+   {
+    "from": 192894,
+    "to": 194476,
+    "reason": "the #1919 mine-marking lands on all four surfaces at once: the CLI answer, the Studio data save and section save, and the MCP set answers with their flagged list",
+    "issue": "#1919"
+   },
+   {
+    "from": 194476,
+    "to": 194511,
+    "reason": "issue #1891: the read-only voicecheck fix \u2014 the handler's refusal comment in server.py, re-based on the merged tree",
+    "issue": "#1891"
+   },
+   {
+    "from": 194511,
+    "to": 194788,
+    "reason": "issue #2091: patch classified in the MCP write gate \u2014 its conditional case in _img_writes",
+    "issue": "#2091"
+   },
+   {
+    "from": 194788,
+    "to": 195742,
+    "reason": "the remove_subject tool and its handler join the subjects family",
+    "issue": "#1954"
+   }
+  ]
+ },
+ {
+  "path": "depthdriver/mesh/corroborate.py",
+  "bytes": 51125,
+  "raises": [
+   {
+    "from": 38074,
+    "to": 38545,
+    "reason": "the mesh prompt floors (issues #2008-#2012): the part-inventory charge in review.py, the occupancy-leg decoupling in corroborate.py, the shared clay frame and right view in the smoke media module",
+    "issue": "#2008"
+   },
+   {
+    "from": 38545,
+    "to": 40546,
+    "reason": "issue #2092: mesh judging bound \u2014 context reuse, welded raster, hooking piece labels",
+    "issue": "#2092"
+   },
+   {
+    "from": 40546,
+    "to": 51125,
+    "reason": "issue #2140: corroboration settler fixes \u2014 per-side counts, per-part pose and thinness, view denomination, word-grain features",
+    "issue": "#2140"
+   }
+  ]
+ },
+ {
+  "path": "depthdriver/mesh/glb.py",
+  "bytes": 13157,
+  "raises": [
+   {
+    "from": 11776,
+    "to": 13157,
+    "reason": "issue #2092: mesh judging bound \u2014 context reuse, welded raster, hooking piece labels",
+    "issue": "#2092"
+   }
+  ]
+ },
+ {
+  "path": "depthdriver/mesh/preview.py",
+  "bytes": 16700
+ },
+ {
+  "path": "depthdriver/ops/builtin.py",
+  "bytes": 58210,
+  "raises": [
+   {
+    "from": 58134,
+    "to": 58210,
+    "reason": "recipe chains and review prepare pass the subject's type to Context.for_game (issue #1924)",
+    "issue": "#1924"
+   }
+  ]
+ },
+ {
+  "path": "depthdriver/ops/chains.py",
+  "bytes": 15762,
+  "raises": [
+   {
+    "from": 15744,
+    "to": 15762,
+    "reason": "recipe chains and review prepare pass the subject's type to Context.for_game (issue #1924)",
+    "issue": "#1924"
+   }
+  ]
+ },
+ {
+  "path": "depthdriver/ops/cli.py",
+  "bytes": 15690
+ },
+ {
+  "path": "depthdriver/setup/cli.py",
+  "bytes": 16554,
+  "raises": [
+   {
+    "from": 16106,
+    "to": 16487,
+    "reason": "design/file-cap-baseline.json,design/docs-baseline.json",
+    "issue": "#1950"
+   },
+   {
+    "from": 16487,
+    "to": 16554,
+    "reason": "the setup picker's Enter offer names the tested fit (#1845): the naming offer line lives in _choose_profile in the setup CLI",
+    "issue": "#1845"
+   }
+  ]
+ },
+ {
+  "path": "depthdriver/setup/core.py",
+  "bytes": 11081,
+  "raises": [
+   {
+    "from": null,
+    "to": 10648,
+    "reason": "design/file-cap-baseline.json,design/docs-baseline.json",
+    "issue": "#1950"
+   },
+   {
+    "from": 10648,
+    "to": 11081,
+    "reason": "issue #1745: plan_files judges presence at the recorded folder \u2014 the dest-anchored presence read in setup's download plan",
+    "issue": "#1745"
+   }
+  ]
+ },
+ {
+  "path": "depthdriver/sizes/report.py",
+  "bytes": 10173
+ },
+ {
+  "path": "depthdriver/sizes/runner.py",
+  "bytes": 10230
+ },
+ {
+  "path": "depthdriver/smoke/arbitrate.py",
+  "bytes": 21027,
+  "raises": [
+   {
+    "from": 15980,
+    "to": 21027,
+    "reason": "the arbitration settler's fixes: the centroid line, the colour waiver, the token-grain vocabulary, the blank line",
+    "issue": "#2136"
+   }
+  ]
+ },
+ {
+  "path": "depthdriver/smoke/artifacts.py",
+  "bytes": 14063
+ },
+ {
+  "path": "depthdriver/smoke/cases.py",
+  "bytes": 12783
+ },
+ {
+  "path": "depthdriver/smoke/cli.py",
+  "bytes": 21379,
+  "raises": [
+   {
+    "from": 18860,
+    "to": 19534,
+    "reason": "the watch fetches for itself at its cycle boundaries: the boundary probe, the settle debounce, and the guarded checkout advance in watch.py, with the settle wiring in cli.py (issue #2022)",
+    "issue": "#2022"
+   },
+   {
+    "from": 19534,
+    "to": 20599,
+    "reason": "the smoke CLI gains the kept-run read: the kept-run branch in cmd_smoke and the --kept-run argument (#2037)",
+    "issue": "#2037"
+   },
+   {
+    "from": 20599,
+    "to": 20617,
+    "reason": "the kept-run branch reads its flag through getattr so hand-built argument namespaces in the standing CLI tests keep working (#2037)",
+    "issue": "#2037"
+   },
+   {
+    "from": 20617,
+    "to": 20902,
+    "reason": "the watch start wires the lock's wait from the startup-gate flag, and the --idle-seconds help and the _cmd_watch docstring name the lock wait (issue #2251)",
+    "issue": "#2251"
+   },
+   {
+    "from": 20902,
+    "to": 21379,
+    "reason": "the review phase gains its bound (issue #2018): watch.py carries the review deadline, its set-aside record and the phase doc; cli.py carries the --review-timeout-seconds flag; SMOKE.md names the bound in the watch section",
+    "issue": "#2018"
+   }
+  ]
+ },
+ {
+  "path": "depthdriver/smoke/coverage.py",
+  "bytes": 42686,
+  "raises": [
+   {
+    "from": 42065,
+    "to": 42686,
+    "reason": "issue #2146: the promptless-declared charge presentation \u2014 the review slot denominates the declared shape and carries the case purpose as its charge (review.py), and coverage rows carry the action declared promptless shape (coverage.py)",
+    "issue": "#2146"
+   }
+  ]
+ },
+ {
+  "path": "depthdriver/smoke/fixtures.py",
+  "bytes": 43536
+ },
+ {
+  "path": "depthdriver/smoke/genacct.py",
+  "bytes": 14287
+ },
+ {
+  "path": "depthdriver/smoke/judgeid.py",
+  "bytes": 34503
+ },
+ {
+  "path": "depthdriver/smoke/ledger.py",
+  "bytes": 10645
+ },
+ {"path": "depthdriver/smoke/media.py", "bytes": 19558, "note": "release-check: allow", "raises": [{"from": 17885, "to": 19558, "reason": "the mesh prompt floors (issues #2008-#2012): the part-inventory charge in review.py, the occupancy-leg decoupling in corroborate.py, the shared clay frame and right view in the smoke media module", "issue": "#2008"}]},
+ {
+  "path": "depthdriver/smoke/notes.py",
+  "bytes": 17115
+ },
+ {
+  "path": "depthdriver/smoke/opcase.py",
+  "bytes": 19242
+ },
+ {
+  "path": "depthdriver/smoke/result_verdicts.py",
+  "bytes": 15660
+ },
+ {
+  "path": "depthdriver/smoke/review.py",
+  "bytes": 109322,
+  "raises": [
+   {
+    "from": 87525,
+    "to": 90501,
+    "reason": "the mesh prompt floors (issues #2008-#2012): the part-inventory charge in review.py, the occupancy-leg decoupling in corroborate.py, the shared clay frame and right view in the smoke media module",
+    "issue": "#2008"
+   },
+   {
+    "from": 90501,
+    "to": 96318,
+    "reason": "the shared mesh-prompt defect fixes (#2045-#2048): the inventory charge rebuilt per case from corroborate.PARTS and the declared-parts derivation, the mesh question set, and the contract version 6 record",
+    "issue": "#2045"
+   },
+   {
+    "from": 96318,
+    "to": 97897,
+    "reason": "the review-words batch: the promptless action stand-in names the action and its inputs (review contract 7), and the runner derives setup roles from what the setup made",
+    "issue": "#2051"
+   },
+   {
+    "from": 97897,
+    "to": 97953,
+    "reason": "arbitrate_review carries the case's colour expectation to the colour settlement",
+    "issue": "#2136"
+   },
+   {
+    "from": 97953,
+    "to": 104122,
+    "reason": "the J7 meshset charge/presentation fix: the charge seam in review.py, plural-reference enrolment in harvest.py, presentation scoping and plural fabrication in run.py, the references/prompt contract in setlib.py",
+    "issue": "#2155"
+   },
+   {
+    "from": 104122,
+    "to": 106966,
+    "reason": "the proportion leg of the inventory charge: the size question the bands settlement promises, charged where declared parts stand with their bands",
+    "issue": "#2176"
+   },
+   {
+    "from": 106966,
+    "to": 109322,
+    "reason": "issue #2146: the promptless-declared charge presentation \u2014 the review slot denominates the declared shape and carries the case purpose as its charge (review.py), and coverage rows carry the action declared promptless shape (coverage.py)",
+    "issue": "#2146"
+   }
+  ]
+ },
+ {
+  "path": "depthdriver/smoke/runner.py",
+  "bytes": 86924,
+  "raises": [
+   {
+    "from": 85088,
+    "to": 86004,
+    "reason": "the smooth review-reference fix: the smooth handler names the run's front picture, the runner records it as the review's reference, and the sim backend names it the same way",
+    "issue": "#2049"
+   },
+   {
+    "from": 86004,
+    "to": 86924,
+    "reason": "the review-words batch: the promptless action stand-in names the action and its inputs (review contract 7), and the runner derives setup roles from what the setup made",
+    "issue": "#2051"
+   }
+  ]
+ },
+ {
+  "path": "depthdriver/smoke/verdicts.py",
+  "bytes": 126749
+ },
+ {
+  "path": "depthdriver/smoke/watch.py",
+  "bytes": 127101,
+  "raises": [
+   {
+    "from": 93191,
+    "to": 106130,
+    "reason": "the watch fetches for itself at its cycle boundaries: the boundary probe, the settle debounce, and the guarded checkout advance in watch.py, with the settle wiring in cli.py (issue #2022)",
+    "issue": "#2022"
+   },
+   {
+    "from": 106130,
+    "to": 113767,
+    "reason": "the documented-issue skip's deferral state, issue-state cache and owed-set exclusion land in the watcher (issue #2043)",
+    "issue": "#2043"
+   },
+   {
+    "from": 113767,
+    "to": 116486,
+    "reason": "the watcher code record lands (issue #2218): the lock folds its told stamp into every record it writes and the watch retries the record at every cycle boundary; the studio smoke payload names the code absence instead of serving no stamp",
+    "issue": "#2218"
+   },
+   {
+    "from": 116486,
+    "to": 121762,
+    "reason": "the lock speaks (issue #2251): WatchLock's wait seams, the acquire wait over the startup window with its log lines, the takeover's break line naming the gone watch, and the class and method docstrings carrying the new contract",
+    "issue": "#2251"
+   },
+   {
+    "from": 121762,
+    "to": 127101,
+    "reason": "the review phase gains its bound (issue #2018): watch.py carries the review deadline, its set-aside record and the phase doc; cli.py carries the --review-timeout-seconds flag; SMOKE.md names the bound in the watch section",
+    "issue": "#2018"
+   }
+  ]
+ },
+ {
+  "path": "depthdriver/smoke/why.py",
+  "bytes": 14460
+ },
+ {
+  "path": "depthdriver/studio/api.py",
+  "bytes": 24420,
+  "raises": [
+   {
+    "from": 23790,
+    "to": 24121,
+    "reason": "the jobs registry takes one cross-process lock, caps retained events, and refuses a second GPU job while one is queued or running",
+    "issue": "#1847"
+   },
+   {
+    "from": 24121,
+    "to": 24156,
+    "reason": "the #1919 mine-marking lands on all four surfaces at once: the CLI answer, the Studio data save and section save, and the MCP set answers with their flagged list",
+    "issue": "#1919"
+   },
+   {
+    "from": 24156,
+    "to": 24420,
+    "reason": "the POST /data/<type>/<id>/remove route delegating to remove_subject",
+    "issue": "#1954"
+   }
+  ]
+ },
+ {
+  "path": "depthdriver/studio/fakes.py",
+  "bytes": 16775
+ },
+ {
+  "path": "depthdriver/studio/fastapi_server.py",
+  "bytes": 43633,
+  "raises": [
+   {
+    "from": 32802,
+    "to": 37785,
+    "reason": "the #1841 transport boundary lands in the shell: the _OwnOrigin middleware, the served-hosts derivation and its docstring, and the module docstring's paragraph naming the deliberate break",
+    "issue": "#1841"
+   },
+   {
+    "from": 37785,
+    "to": 42822,
+    "reason": "the PIN login attempt limit (#1842): the per-address throttle, its plain-words waits and the login handler's pause refusal live in the studio's FastAPI shell",
+    "issue": "#1842"
+   },
+   {
+    "from": 42822,
+    "to": 43633,
+    "reason": "the chunked-body read (#1844): the streamed body read with its running-total cap lives in body_of in the studio's FastAPI shell",
+    "issue": "#1844"
+   }
+  ]
+ },
+ {
+  "path": "depthdriver/studio/feedback.py",
+  "bytes": 11783
+ },
+ {
+  "path": "depthdriver/studio/hardware.py",
+  "bytes": 15103,
+  "raises": [
+   {
+    "from": 14976,
+    "to": 15103,
+    "reason": "design/file-cap-baseline.json,design/docs-baseline.json",
+    "issue": "#1950"
+   }
+  ]
+ },
+ {
+  "path": "depthdriver/studio/marks.py",
+  "bytes": 10188
+ },
+ {
+  "path": "depthdriver/studio/panels.py",
+  "bytes": 29155
+ },
+ {
     "path": "depthdriver/studio/picchecks.py",
-    "bytes": 90146,
+    "bytes": 90665,
     "raises": [
       {
         "from": 88940,
@@ -1155,162 +1413,168 @@
       {
         "from": 89741,
         "to": 90146,
-        "reason": "issues #2149, #2150, #2151, #2152: the checklist review's charge/settle agreement — one reply contract with no verdict field, the facing denomination and abstention, the frame-named scale charge",
+        "reason": "issues #2149, #2150, #2151, #2152: the checklist review's charge/settle agreement \u2014 one reply contract with no verdict field, the facing denomination and abstention, the frame-named scale charge",
         "issue": "#2149"
+      },
+      {
+        "from": 90146,
+        "to": 90665,
+        "reason": "the overlay plate-keying fix: the _overlay docstring names the keying and its reason, and the fallback path keys the approved picture before fitting it (issue #1694)",
+        "issue": "#1694"
       }
     ]
   },
-  {
-    "path": "depthdriver/studio/sim.py",
-    "bytes": 46417,
-    "raises": [
-      {
-        "from": 46348,
-        "to": 46417,
-        "reason": "the smooth review-reference fix: the smooth handler names the run's front picture, the runner records it as the review's reference, and the sim backend names it the same way",
-        "issue": "#2049"
-      }
-    ]
-  },
-  {
-    "path": "depthdriver/studio/smoke.py",
-    "bytes": 47699,
-    "raises": [
-      {
-        "from": 42632,
-        "to": 45044,
-        "reason": "the documented-issue skip's deferral state, issue-state cache and owed-set exclusion land in the watcher (issue #2043)",
-        "issue": "#2043"
-      },
-      {
-        "from": 45044,
-        "to": 46221,
-        "reason": "the watcher code record lands (issue #2218): the lock folds its told stamp into every record it writes and the watch retries the record at every cycle boundary; the studio smoke payload names the code absence instead of serving no stamp",
-        "issue": "#2218"
-      },
-      {
-        "from": 46221,
-        "to": 47699,
-        "reason": "the note-write accounting: _smoke_note_accounting computes the coverage layer's person verdict and flag for one case from the store a note write landed in, and the four note endpoints carry it in their answers",
-        "issue": "#2005"
-      }
-    ]
-  },
-  {
-    "path": "depthdriver/studio/steps.py",
-    "bytes": 22770,
-    "raises": [
-      {
-        "from": 21244,
-        "to": 21816,
-        "reason": "splicing a subject's steps refuses a middle step that hands on a 3D model, a clip, a sound, or no picture",
-        "issue": "#1928"
-      },
-      {
-        "from": 21816,
-        "to": 22519,
-        "reason": "Approvals record who made them: the actor stamps on step finish/reopen and picture judging, and the step rows that carry them",
-        "issue": "#1946"
-      },
-      {
-        "from": 22519,
-        "to": 22770,
-        "reason": "the #1919 mine-marking lands on all four surfaces at once: the CLI answer, the Studio data save and section save, and the MCP set answers with their flagged list",
-        "issue": "#1919"
-      }
-    ]
-  },
-  {
-    "path": "depthdriver/studio/stills.py",
-    "bytes": 24312,
-    "raises": [
-      {
-        "from": 17201,
-        "to": 19889,
-        "reason": "the stills scan settles a file on the longest subject id its name carries and the listing and judging paths read the picture registry across subjects, so one subject's pictures are never another's candidate",
-        "issue": "#1953"
-      },
-      {
-        "from": 19889,
-        "to": 24246,
-        "reason": "the one-scan scope's entry points (issue #1961): list_subjects and show each open the shared picture scan, so the subject list stops rescanning the scratch folders per subject",
-        "issue": "#1961"
-      },
-      {
-        "from": 24246,
-        "to": 24312,
-        "reason": "Approvals record who made them: the actor stamps on step finish/reopen and picture judging, and the step rows that carry them",
-        "issue": "#1946"
-      }
-    ]
-  },
-  {
-    "path": "depthdriver/studio/subjects.py",
-    "bytes": 12677,
-    "raises": [
-      {
-        "from": 12011,
-        "to": 12677,
-        "reason": "the one-scan scope's entry points (issue #1961): list_subjects and show each open the shared picture scan, so the subject list stops rescanning the scratch folders per subject",
-        "issue": "#1961"
-      }
-    ]
-  },
-  {
-    "path": "depthdriver/studio/tiles.py",
-    "bytes": 49065,
-    "raises": [
-      {
-        "from": 48056,
-        "to": 48841,
-        "reason": "the guide-redraw loop names a scoreless try in the run's log and compares tries on guidecheck's overlap ordering (#1918)",
-        "issue": "#1918"
-      },
-      {
-        "from": 48841,
-        "to": 48974,
-        "reason": "issue #1916: the guide checker refuses a different-aspect frame instead of squeezing it, and the Studio loop's scoreless-try log names the outcome without asserting emptiness",
-        "issue": "#1916"
-      },
-      {
-        "from": 48974,
-        "to": 49065,
-        "reason": "recipe chains and review prepare pass the subject's type to Context.for_game (issue #1924)",
-        "issue": "#1924"
-      }
-    ]
-  },
-  {
-    "path": "depthdriver/style/packs.py",
-    "bytes": 13152,
-    "raises": [
-      {
-        "from": 11208,
-        "to": 13152,
-        "reason": "issue #1933 adds the palette-snap skip and its plain-words warning to the pack, check, load and pack-choice surfaces",
-        "issue": "#1933"
-      }
-    ]
-  },
-  {
-    "path": "depthdriver/telemetry.py",
-    "bytes": 18045
-  },
-  {
-    "path": "depthdriver/video_ingest.py",
-    "bytes": 31131
-  },
-  {
-    "path": "depthdriver/voice_embed.py",
-    "bytes": 25544
-  },
-  {
-    "path": "depthdriver/voicecal.py",
-    "bytes": 14091
-  },
-  {
+ {
+  "path": "depthdriver/studio/sim.py",
+  "bytes": 46417,
+  "raises": [
+   {
+    "from": 46348,
+    "to": 46417,
+    "reason": "the smooth review-reference fix: the smooth handler names the run's front picture, the runner records it as the review's reference, and the sim backend names it the same way",
+    "issue": "#2049"
+   }
+  ]
+ },
+ {
+  "path": "depthdriver/studio/smoke.py",
+  "bytes": 47699,
+  "raises": [
+   {
+    "from": 42632,
+    "to": 45044,
+    "reason": "the documented-issue skip's deferral state, issue-state cache and owed-set exclusion land in the watcher (issue #2043)",
+    "issue": "#2043"
+   },
+   {
+    "from": 45044,
+    "to": 46221,
+    "reason": "the watcher code record lands (issue #2218): the lock folds its told stamp into every record it writes and the watch retries the record at every cycle boundary; the studio smoke payload names the code absence instead of serving no stamp",
+    "issue": "#2218"
+   },
+   {
+    "from": 46221,
+    "to": 47699,
+    "reason": "the note-write accounting: _smoke_note_accounting computes the coverage layer's person verdict and flag for one case from the store a note write landed in, and the four note endpoints carry it in their answers",
+    "issue": "#2005"
+   }
+  ]
+ },
+ {
+  "path": "depthdriver/studio/steps.py",
+  "bytes": 22770,
+  "raises": [
+   {
+    "from": 21244,
+    "to": 21816,
+    "reason": "splicing a subject's steps refuses a middle step that hands on a 3D model, a clip, a sound, or no picture",
+    "issue": "#1928"
+   },
+   {
+    "from": 21816,
+    "to": 22519,
+    "reason": "Approvals record who made them: the actor stamps on step finish/reopen and picture judging, and the step rows that carry them",
+    "issue": "#1946"
+   },
+   {
+    "from": 22519,
+    "to": 22770,
+    "reason": "the #1919 mine-marking lands on all four surfaces at once: the CLI answer, the Studio data save and section save, and the MCP set answers with their flagged list",
+    "issue": "#1919"
+   }
+  ]
+ },
+ {
+  "path": "depthdriver/studio/stills.py",
+  "bytes": 24312,
+  "raises": [
+   {
+    "from": 17201,
+    "to": 19889,
+    "reason": "the stills scan settles a file on the longest subject id its name carries and the listing and judging paths read the picture registry across subjects, so one subject's pictures are never another's candidate",
+    "issue": "#1953"
+   },
+   {
+    "from": 19889,
+    "to": 24246,
+    "reason": "the one-scan scope's entry points (issue #1961): list_subjects and show each open the shared picture scan, so the subject list stops rescanning the scratch folders per subject",
+    "issue": "#1961"
+   },
+   {
+    "from": 24246,
+    "to": 24312,
+    "reason": "Approvals record who made them: the actor stamps on step finish/reopen and picture judging, and the step rows that carry them",
+    "issue": "#1946"
+   }
+  ]
+ },
+ {
+  "path": "depthdriver/studio/subjects.py",
+  "bytes": 12677,
+  "raises": [
+   {
+    "from": 12011,
+    "to": 12677,
+    "reason": "the one-scan scope's entry points (issue #1961): list_subjects and show each open the shared picture scan, so the subject list stops rescanning the scratch folders per subject",
+    "issue": "#1961"
+   }
+  ]
+ },
+ {
+  "path": "depthdriver/studio/tiles.py",
+  "bytes": 49065,
+  "raises": [
+   {
+    "from": 48056,
+    "to": 48841,
+    "reason": "the guide-redraw loop names a scoreless try in the run's log and compares tries on guidecheck's overlap ordering (#1918)",
+    "issue": "#1918"
+   },
+   {
+    "from": 48841,
+    "to": 48974,
+    "reason": "issue #1916: the guide checker refuses a different-aspect frame instead of squeezing it, and the Studio loop's scoreless-try log names the outcome without asserting emptiness",
+    "issue": "#1916"
+   },
+   {
+    "from": 48974,
+    "to": 49065,
+    "reason": "recipe chains and review prepare pass the subject's type to Context.for_game (issue #1924)",
+    "issue": "#1924"
+   }
+  ]
+ },
+ {
+  "path": "depthdriver/style/packs.py",
+  "bytes": 13152,
+  "raises": [
+   {
+    "from": 11208,
+    "to": 13152,
+    "reason": "issue #1933 adds the palette-snap skip and its plain-words warning to the pack, check, load and pack-choice surfaces",
+    "issue": "#1933"
+   }
+  ]
+ },
+ {
+  "path": "depthdriver/telemetry.py",
+  "bytes": 18045
+ },
+ {
+  "path": "depthdriver/video_ingest.py",
+  "bytes": 31131
+ },
+ {
+  "path": "depthdriver/voice_embed.py",
+  "bytes": 25544
+ },
+ {
+  "path": "depthdriver/voicecal.py",
+  "bytes": 14091
+ },
+ {
     "path": "tools/affected_tests.py",
-    "bytes": 27036,
+    "bytes": 27631,
     "raises": [
       {
         "from": 25726,
@@ -1341,401 +1605,427 @@
         "to": 27036,
         "reason": "GameRight's baseline adjudication runs in the gate beside the pawl (issue #2241): the new baseline_gr_check guard, its check_pr step and guard inputs, and its code-map row",
         "issue": "#2241"
+      },
+      {
+        "from": 27036,
+        "to": 27631,
+        "reason": "the affected-tests selector learns that a deleted test file selects nothing (issue #2312's whole-file test cuts were the first deletions to meet the defect)",
+        "issue": "#2312"
       }
     ]
   },
-  {
-    "path": "tools/baseline_gr_check.py",
-    "bytes": 10169,
-    "raises": [
-      {
-        "from": null,
-        "to": 10169,
-        "reason": "GameRight's baseline adjudication runs in the gate beside the pawl (issue #2241): the new baseline_gr_check guard, its check_pr step and guard inputs, and its code-map row",
-        "issue": "#2241"
-      }
-    ]
-  },
-  {
-    "path": "tools/baseline_growth.py",
-    "bytes": 16216,
-    "raises": [
-      {
-        "from": null,
-        "to": 15216,
-        "reason": "the baseline-growth append lands in the ledger tool (the record form, the chain check, the denomination write); the tool grows past the cap and enters the baseline as recorded debt",
-        "issue": "#2034"
-      },
-      {
-        "from": 15216,
-        "to": 15834,
-        "reason": "CI programme item 1: branches stop carrying the rendered baseline-growth ledger \u2014 the pawl names any ledger that differs from the base's and the append writes denominations only; both tools grow past the cap and the growth stands as recorded debt",
-        "issue": "#2211"
-      },
-      {
-        "from": 15834,
-        "to": 16216,
-        "reason": "the growth ledger render's route to main (issue #2256): the pawl learns the pure render diff, the renderer's docstring names the route",
-        "issue": "#2256"
-      }
-    ]
-  },
-  {
-    "path": "tools/baseline_pawl.py",
-    "bytes": 24143,
-    "raises": [
-      {
-        "from": null,
-        "to": 12858,
-        "reason": "the baseline pawl grows past the cap judging growth denominations and verifying the rendered ledger; it enters the baseline as recorded debt",
-        "issue": "#2179"
-      },
-      {
-        "from": 12858,
-        "to": 17992,
-        "reason": "the pawl gains its landed read (issue #2187): the whole-ledger comparison, its two CLI flags and the landed pass lines",
-        "issue": "#2187"
-      },
-      {
-        "from": 17992,
-        "to": 18580,
-        "reason": "CI programme item 1: branches stop carrying the rendered baseline-growth ledger \u2014 the pawl names any ledger that differs from the base's and the append writes denominations only; both tools grow past the cap and the growth stands as recorded debt",
-        "issue": "#2211"
-      },
-      {
-        "from": 18505,
-        "to": 24143,
-        "reason": "the growth ledger render's route to main (issue #2256): the pawl learns the pure render diff, the renderer's docstring names the route",
-        "issue": "#2256"
-      }
-    ]
-  },
-  {
-    "path": "tools/build_pages_demo.py",
-    "bytes": 17889
-  },
-  {
-    "path": "tools/build_showcase.py",
-    "bytes": 24531
-  },
-  {
-    "path": "tools/build_triage_page.py",
-    "bytes": 17317,
-    "raises": [
-      {
-        "from": 15578,
-        "to": 17317,
-        "reason": "the triage page shrinks to its residual (the #2233 shrink): the machinery note asks the executable its own version, and the docstrings record that the derivation resolves its own repo — the render's honest words are longer than the environment scan they replace",
-        "issue": "#2233"
-      }
-    ]
-  },
-  {
-    "path": "tools/check_pr.py",
-    "bytes": 34055,
-    "raises": [
-      {
-        "from": 29729,
-        "to": 30585,
-        "reason": "check_pr's scratch moves under a named root and its wheel smoke resolves venv layouts per platform; roadmap_check and env_check gain the sys.path bootstrap and platform-named remedies (issues #1741, #1838, #1851)",
-        "issue": "#1741"
-      },
-      {
-        "from": 30585,
-        "to": 33333,
-        "reason": "check_pr's timing accounting lands: the timing log path and mode naming and the recorder wiring in main (the recorder itself lives in the new tools/check_pr_timing.py, under the cap)",
-        "issue": "#2036"
-      },
-      {
-        "from": 33333,
-        "to": 33553,
-        "reason": "the workflow drift check enters as a new tool over the cap, and the guard wiring grows check_pr.py and affected_tests.py",
-        "issue": "#2184"
-      },
-      {
-        "from": 33553,
-        "to": 33966,
-        "reason": "the fingerprint-records guard step and its GUARD_INPUTS registration (issue #2212)",
-        "issue": "#2212"
-      },
-      {
-        "from": 33835,
-        "to": 34055,
-        "reason": "GameRight's baseline adjudication runs in the gate beside the pawl (issue #2241): the new baseline_gr_check guard, its check_pr step and guard inputs, and its code-map row",
-        "issue": "#2241"
-      }
-    ]
-  },
-  {
-    "path": "tools/claims.py",
-    "bytes": 27280,
-    "raises": [
-      {
-        "from": 26914,
-        "to": 27280,
-        "reason": "the claimed-issue read asks for every state so the sweep's closed-issue backstop can see its issues, with the comment saying why (issue #2147)",
-        "issue": "#2147"
-      }
-    ]
-  },
-  {
-    "path": "tools/coupling.py",
-    "bytes": 14772,
-    "raises": [
-      {
-        "from": null,
-        "to": 14772,
-        "reason": "tools/coupling.py is the coupling pattern's one tool: a single stdlib file carried identically by every coupled repo",
-        "issue": "#2112"
-      }
-    ]
-  },
-  {
-    "path": "tools/docs_check.py",
-    "bytes": 27369,
-    "raises": [
-      {
-        "from": 15793,
-        "to": 18454,
-        "reason": "docs_check gains a relative-Markdown-link guard resolving every link target against the tracked files (issue #1865)",
-        "issue": "#1865"
-      },
-      {
-        "from": 18454,
-        "to": 22227,
-        "reason": "docs_check gains the environment-override guard (issue #1929)",
-        "issue": "#1929"
-      },
-      {
-        "from": 22227,
-        "to": 27369,
-        "reason": "the TOOLS.md clip section gains the four missing tool rows, the audio-carry rule and the join manifest's audio disposition; docs_check.py gains the clip-tools guard",
-        "issue": "#1927"
-      }
-    ]
-  },
-  {
-    "path": "tools/env_check.py",
-    "bytes": 15238,
-    "raises": [
-      {
-        "from": 16667,
-        "to": 17039,
-        "reason": "check_pr's scratch moves under a named root and its wheel smoke resolves venv layouts per platform; roadmap_check and env_check gain the sys.path bootstrap and platform-named remedies (issues #1741, #1838, #1851)",
-        "issue": "#1741"
-      }
-    ]
-  },
-  {
-    "path": "tools/fingerprint_records.py",
-    "bytes": 24139,
-    "raises": [
-      {
-        "from": null,
-        "to": 11868,
-        "reason": "the fingerprint-records guard step and its GUARD_INPUTS registration (issue #2212)",
-        "issue": "#2212"
-      },
-      {
-        "from": 11868,
-        "to": 20874,
-        "reason": "the verify verb (issue #2238): the landed read the fingerprint-records carry runs before and after the numbering \u2014 the fold and structural checks over the records set, in the tool that already carries check and land",
-        "issue": "#2238"
-      },
-      {
-        "from": 20874,
-        "to": 24160,
-        "reason": "the numbering read (issue #2238): check learns the pure numbering diff \u2014 the plan recomputed over the base's standing chain and each added record compared against the record it numbers",
-        "issue": "#2238"
-      }
-    ]
-  },
-  {
-    "path": "tools/front_door_check.py",
-    "bytes": 21841
-  },
-  {
-    "path": "tools/issue_sort.py",
-    "bytes": 22034,
-    "raises": [
-      {
-        "from": null,
-        "to": 20833,
-        "reason": "issue #1901: the issue sorter is a new over-cap tool file, denominated in design/baseline-growth.d/",
-        "issue": "#1901"
-      },
-      {
-        "from": 20833,
-        "to": 22034,
-        "reason": "the state-label consolidation: route.py gains derive_state and the sorter stops writing state labels",
-        "issue": "#2242"
-      }
-    ]
-  },
-  {
-    "path": "tools/meshset/construct.py",
-    "bytes": 10045
-  },
-  {
-    "path": "tools/meshset/harvest.py",
-    "bytes": 19176,
-    "raises": [
-      {
-        "from": 15523,
-        "to": 19176,
-        "reason": "the J7 meshset charge/presentation fix: the charge seam in review.py, plural-reference enrolment in harvest.py, presentation scoping and plural fabrication in run.py, the references/prompt contract in setlib.py",
-        "issue": "#2155"
-      }
-    ]
-  },
-  {
-    "path": "tools/meshset/run.py",
-    "bytes": 48928,
-    "raises": [
-      {
-        "from": 31963,
-        "to": 41626,
-        "reason": "the fabrication cache (#2057): the fingerprint, the cache read/write with provenance, the recording ask, and the cache-aware reading loop in the meshset harness",
-        "issue": "#2057"
-      },
-      {
-        "from": 41626,
-        "to": 42665,
-        "reason": "issue #2092: mesh judging bound \u2014 context reuse, welded raster, hooking piece labels",
-        "issue": "#2092"
-      },
-      {
-        "from": 42665,
-        "to": 48928,
-        "reason": "the J7 meshset charge/presentation fix: the charge seam in review.py, plural-reference enrolment in harvest.py, presentation scoping and plural fabrication in run.py, the references/prompt contract in setlib.py",
-        "issue": "#2155"
-      }
-    ]
-  },
-  {
-    "path": "tools/meshset/setlib.py",
-    "bytes": 10329,
-    "raises": [
-      {
-        "from": null,
-        "to": 10329,
-        "reason": "the J7 meshset charge/presentation fix: the charge seam in review.py, plural-reference enrolment in harvest.py, presentation scoping and plural fabrication in run.py, the references/prompt contract in setlib.py",
-        "issue": "#2155"
-      }
-    ]
-  },
-  {
-    "path": "tools/pr_sweep.py",
-    "bytes": 20485,
-    "raises": [
-      {
-        "from": null,
-        "to": 13795,
-        "reason": "the PR sweeper is one stdlib module in the claims tool's shape: the sweep logic, the structural directive scan, and the GitHub client (issue #2163)",
-        "issue": "#2163"
-      },
-      {
-        "from": 13795,
-        "to": 20485,
-        "reason": "the sweeper gains the head-movement axis (issue #2213)",
-        "issue": "#2213"
-      }
-    ]
-  },
-  {
-    "path": "tools/pre_pr_gate.py",
-    "bytes": 17236,
-    "raises": [
-      {
-        "from": 14734,
-        "to": 14907,
-        "reason": "the gate collects the declared code-map check's verdict with the other declared checks, and its header names the #2055 reconciliation",
-        "issue": "#2055"
-      },
-      {
-        "from": 14907,
-        "to": 15021,
-        "reason": "tools/coupling.py is the coupling pattern's one tool: a single stdlib file carried identically by every coupled repo",
-        "issue": "#2112"
-      },
-      {
-        "from": 15021,
-        "to": 16673,
-        "reason": "tools/pre_pr_gate.py",
-        "issue": "#2162"
-      },
-      {
-        "from": 16673,
-        "to": 17236,
-        "reason": "the gate's docstring records its residual nature (the #2233 shrink): the local runner for the declaration's direct steps, with the incapacity judgment retired from the step runner to the one landing-check consumption",
-        "issue": "#2233"
-      }
-    ]
-  },
-  {
-    "path": "tools/release_check.py",
-    "bytes": 23516
-  },
-  {
-    "path": "tools/resolve_generated.py",
-    "bytes": 14237
-  },
-  {
-    "path": "tools/roadmap_check.py",
-    "bytes": 19224,
-    "raises": [
-      {
-        "from": 17451,
-        "to": 17554,
-        "reason": "check_pr's scratch moves under a named root and its wheel smoke resolves venv layouts per platform; roadmap_check and env_check gain the sys.path bootstrap and platform-named remedies (issues #1741, #1838, #1851)",
-        "issue": "#1741"
-      },
-      {
-        "from": 17554,
-        "to": 19224,
-        "reason": "tools/coupling.py is the coupling pattern's one tool: a single stdlib file carried identically by every coupled repo",
-        "issue": "#2112"
-      }
-    ]
-  },
-  {
-    "path": "tools/route.py",
-    "bytes": 19097,
-    "raises": [
-      {
-        "from": null,
-        "to": 15605,
-        "reason": "the board's routing command: selection on the organization's axes, derivation from each issue's record, and the routing act in the claims grammar's form",
-        "issue": "#2116"
-      },
-      {
-        "from": 15605,
-        "to": 18045,
-        "reason": "route derivation reads the board-finish denomination comment between the body birth field and the cache label, and the GitHub client reads an issue's comments as part of its record",
-        "issue": "#2118"
-      },
-      {
-        "from": 18045,
-        "to": 19097,
-        "reason": "the state-label consolidation: route.py gains derive_state and the sorter stops writing state labels",
-        "issue": "#2242"
-      }
-    ]
-  },
-  {
-    "path": "tools/run_batching.py",
-    "bytes": 13049,
-    "raises": [
-      {
-        "from": null,
-        "to": 13049,
-        "reason": "tools/run_batching.py enters the baseline as a new file: the run batching planner, its planner core and dry-run read (issue #2030)",
-        "issue": "#2030"
-      }
-    ]
-  },
-  {
-    "path": "tools/verb_registration.py",
-    "bytes": 30432
-  }
+ {
+  "path": "tools/baseline_gr_check.py",
+  "bytes": 10169,
+  "raises": [
+   {
+    "from": null,
+    "to": 10169,
+    "reason": "GameRight's baseline adjudication runs in the gate beside the pawl (issue #2241): the new baseline_gr_check guard, its check_pr step and guard inputs, and its code-map row",
+    "issue": "#2241"
+   }
+  ]
+ },
+ {
+  "path": "tools/baseline_growth.py",
+  "bytes": 16216,
+  "raises": [
+   {
+    "from": null,
+    "to": 15216,
+    "reason": "the baseline-growth append lands in the ledger tool (the record form, the chain check, the denomination write); the tool grows past the cap and enters the baseline as recorded debt",
+    "issue": "#2034"
+   },
+   {
+    "from": 15216,
+    "to": 15834,
+    "reason": "CI programme item 1: branches stop carrying the rendered baseline-growth ledger \u2014 the pawl names any ledger that differs from the base's and the append writes denominations only; both tools grow past the cap and the growth stands as recorded debt",
+    "issue": "#2211"
+   },
+   {
+    "from": 15834,
+    "to": 16216,
+    "reason": "the growth ledger render's route to main (issue #2256): the pawl learns the pure render diff, the renderer's docstring names the route",
+    "issue": "#2256"
+   }
+  ]
+ },
+ {
+  "path": "tools/baseline_pawl.py",
+  "bytes": 24143,
+  "raises": [
+   {
+    "from": null,
+    "to": 12858,
+    "reason": "the baseline pawl grows past the cap judging growth denominations and verifying the rendered ledger; it enters the baseline as recorded debt",
+    "issue": "#2179"
+   },
+   {
+    "from": 12858,
+    "to": 17992,
+    "reason": "the pawl gains its landed read (issue #2187): the whole-ledger comparison, its two CLI flags and the landed pass lines",
+    "issue": "#2187"
+   },
+   {
+    "from": 17992,
+    "to": 18580,
+    "reason": "CI programme item 1: branches stop carrying the rendered baseline-growth ledger \u2014 the pawl names any ledger that differs from the base's and the append writes denominations only; both tools grow past the cap and the growth stands as recorded debt",
+    "issue": "#2211"
+   },
+   {
+    "from": 18505,
+    "to": 24143,
+    "reason": "the growth ledger render's route to main (issue #2256): the pawl learns the pure render diff, the renderer's docstring names the route",
+    "issue": "#2256"
+   }
+  ]
+ },
+ {
+  "path": "tools/build_pages_demo.py",
+  "bytes": 17889
+ },
+ {
+  "path": "tools/build_showcase.py",
+  "bytes": 24531
+ },
+ {
+  "path": "tools/build_triage_page.py",
+  "bytes": 17317,
+  "raises": [
+   {
+    "from": 15578,
+    "to": 17317,
+    "reason": "the triage page shrinks to its residual (the #2233 shrink): the machinery note asks the executable its own version, and the docstrings record that the derivation resolves its own repo \u2014 the render's honest words are longer than the environment scan they replace",
+    "issue": "#2233"
+   }
+  ]
+ },
+ {
+  "path": "tools/check_pr.py",
+  "bytes": 35012,
+  "raises": [
+   {
+    "from": 29729,
+    "to": 30585,
+    "reason": "check_pr's scratch moves under a named root and its wheel smoke resolves venv layouts per platform; roadmap_check and env_check gain the sys.path bootstrap and platform-named remedies (issues #1741, #1838, #1851)",
+    "issue": "#1741"
+   },
+   {
+    "from": 30585,
+    "to": 33333,
+    "reason": "check_pr's timing accounting lands: the timing log path and mode naming and the recorder wiring in main (the recorder itself lives in the new tools/check_pr_timing.py, under the cap)",
+    "issue": "#2036"
+   },
+   {
+    "from": 33333,
+    "to": 33553,
+    "reason": "the workflow drift check enters as a new tool over the cap, and the guard wiring grows check_pr.py and affected_tests.py",
+    "issue": "#2184"
+   },
+   {
+    "from": 33553,
+    "to": 33966,
+    "reason": "the fingerprint-records guard step and its GUARD_INPUTS registration (issue #2212)",
+    "issue": "#2212"
+   },
+   {
+    "from": 33835,
+    "to": 34055,
+    "reason": "GameRight's baseline adjudication runs in the gate beside the pawl (issue #2241): the new baseline_gr_check guard, its check_pr step and guard inputs, and its code-map row",
+    "issue": "#2241"
+   },
+   {
+    "from": 34055,
+    "to": 35012,
+    "reason": "issue #2107: check_pr.py's bundle step gains the carriage judge's scoped form; the code-map row gains tools/app_bundle_check.py",
+    "issue": "#2107"
+   }
+  ]
+ },
+ {
+  "path": "tools/claims.py",
+  "bytes": 31618,
+  "raises": [
+   {
+    "from": 26914,
+    "to": 27280,
+    "reason": "the claimed-issue read asks for every state so the sweep's closed-issue backstop can see its issues, with the comment saying why (issue #2147)",
+    "issue": "#2147"
+   },
+   {
+    "from": 27280,
+    "to": 31618,
+    "reason": "claims move the desk: label with the claim: the desk: argument and login mapping, the label swap in claim(), and the marker-recorded return in _free() (issue #1900)",
+    "issue": "#1900"
+   }
+  ]
+ },
+ {
+  "path": "tools/coupling.py",
+  "bytes": 14772,
+  "raises": [
+   {
+    "from": null,
+    "to": 14772,
+    "reason": "tools/coupling.py is the coupling pattern's one tool: a single stdlib file carried identically by every coupled repo",
+    "issue": "#2112"
+   }
+  ]
+ },
+ {
+  "path": "tools/docs_check.py",
+  "bytes": 27369,
+  "raises": [
+   {
+    "from": 15793,
+    "to": 18454,
+    "reason": "docs_check gains a relative-Markdown-link guard resolving every link target against the tracked files (issue #1865)",
+    "issue": "#1865"
+   },
+   {
+    "from": 18454,
+    "to": 22227,
+    "reason": "docs_check gains the environment-override guard (issue #1929)",
+    "issue": "#1929"
+   },
+   {
+    "from": 22227,
+    "to": 27369,
+    "reason": "the TOOLS.md clip section gains the four missing tool rows, the audio-carry rule and the join manifest's audio disposition; docs_check.py gains the clip-tools guard",
+    "issue": "#1927"
+   }
+  ]
+ },
+ {
+  "path": "tools/env_check.py",
+  "bytes": 15238,
+  "raises": [
+   {
+    "from": 16667,
+    "to": 17039,
+    "reason": "check_pr's scratch moves under a named root and its wheel smoke resolves venv layouts per platform; roadmap_check and env_check gain the sys.path bootstrap and platform-named remedies (issues #1741, #1838, #1851)",
+    "issue": "#1741"
+   }
+  ]
+ },
+ {
+  "path": "tools/fingerprint_records.py",
+  "bytes": 24139,
+  "raises": [
+   {
+    "from": null,
+    "to": 11868,
+    "reason": "the fingerprint-records guard step and its GUARD_INPUTS registration (issue #2212)",
+    "issue": "#2212"
+   },
+   {
+    "from": 11868,
+    "to": 20874,
+    "reason": "the verify verb (issue #2238): the landed read the fingerprint-records carry runs before and after the numbering \u2014 the fold and structural checks over the records set, in the tool that already carries check and land",
+    "issue": "#2238"
+   },
+   {
+    "from": 20874,
+    "to": 24160,
+    "reason": "the numbering read (issue #2238): check learns the pure numbering diff \u2014 the plan recomputed over the base's standing chain and each added record compared against the record it numbers",
+    "issue": "#2238"
+   }
+  ]
+ },
+ {
+  "path": "tools/front_door_check.py",
+  "bytes": 21841
+ },
+ {
+  "path": "tools/issue_sort.py",
+  "bytes": 22034,
+  "raises": [
+   {
+    "from": null,
+    "to": 20833,
+    "reason": "issue #1901: the issue sorter is a new over-cap tool file, denominated in design/baseline-growth.d/",
+    "issue": "#1901"
+   },
+   {
+    "from": 20833,
+    "to": 22034,
+    "reason": "the state-label consolidation: route.py gains derive_state and the sorter stops writing state labels",
+    "issue": "#2242"
+   }
+  ]
+ },
+ {
+  "path": "tools/meshset/construct.py",
+  "bytes": 10045
+ },
+ {
+  "path": "tools/meshset/harvest.py",
+  "bytes": 19176,
+  "raises": [
+   {
+    "from": 15523,
+    "to": 19176,
+    "reason": "the J7 meshset charge/presentation fix: the charge seam in review.py, plural-reference enrolment in harvest.py, presentation scoping and plural fabrication in run.py, the references/prompt contract in setlib.py",
+    "issue": "#2155"
+   }
+  ]
+ },
+ {
+  "path": "tools/meshset/run.py",
+  "bytes": 48928,
+  "raises": [
+   {
+    "from": 31963,
+    "to": 41626,
+    "reason": "the fabrication cache (#2057): the fingerprint, the cache read/write with provenance, the recording ask, and the cache-aware reading loop in the meshset harness",
+    "issue": "#2057"
+   },
+   {
+    "from": 41626,
+    "to": 42665,
+    "reason": "issue #2092: mesh judging bound \u2014 context reuse, welded raster, hooking piece labels",
+    "issue": "#2092"
+   },
+   {
+    "from": 42665,
+    "to": 48928,
+    "reason": "the J7 meshset charge/presentation fix: the charge seam in review.py, plural-reference enrolment in harvest.py, presentation scoping and plural fabrication in run.py, the references/prompt contract in setlib.py",
+    "issue": "#2155"
+   }
+  ]
+ },
+ {
+  "path": "tools/meshset/setlib.py",
+  "bytes": 10329,
+  "raises": [
+   {
+    "from": null,
+    "to": 10329,
+    "reason": "the J7 meshset charge/presentation fix: the charge seam in review.py, plural-reference enrolment in harvest.py, presentation scoping and plural fabrication in run.py, the references/prompt contract in setlib.py",
+    "issue": "#2155"
+   }
+  ]
+ },
+ {
+  "path": "tools/pr_sweep.py",
+  "bytes": 20485,
+  "raises": [
+   {
+    "from": null,
+    "to": 13795,
+    "reason": "the PR sweeper is one stdlib module in the claims tool's shape: the sweep logic, the structural directive scan, and the GitHub client (issue #2163)",
+    "issue": "#2163"
+   },
+   {
+    "from": 13795,
+    "to": 20485,
+    "reason": "the sweeper gains the head-movement axis (issue #2213)",
+    "issue": "#2213"
+   }
+  ]
+ },
+ {
+  "path": "tools/pre_pr_gate.py",
+  "bytes": 17236,
+  "raises": [
+   {
+    "from": 14734,
+    "to": 14907,
+    "reason": "the gate collects the declared code-map check's verdict with the other declared checks, and its header names the #2055 reconciliation",
+    "issue": "#2055"
+   },
+   {
+    "from": 14907,
+    "to": 15021,
+    "reason": "tools/coupling.py is the coupling pattern's one tool: a single stdlib file carried identically by every coupled repo",
+    "issue": "#2112"
+   },
+   {
+    "from": 15021,
+    "to": 16673,
+    "reason": "tools/pre_pr_gate.py",
+    "issue": "#2162"
+   },
+   {
+    "from": 16673,
+    "to": 17236,
+    "reason": "the gate's docstring records its residual nature (the #2233 shrink): the local runner for the declaration's direct steps, with the incapacity judgment retired from the step runner to the one landing-check consumption",
+    "issue": "#2233"
+   }
+  ]
+ },
+ {
+  "path": "tools/release_check.py",
+  "bytes": 23516
+ },
+ {
+  "path": "tools/resolve_generated.py",
+  "bytes": 14237
+ },
+ {
+  "path": "tools/roadmap_check.py",
+  "bytes": 19224,
+  "raises": [
+   {
+    "from": 17451,
+    "to": 17554,
+    "reason": "check_pr's scratch moves under a named root and its wheel smoke resolves venv layouts per platform; roadmap_check and env_check gain the sys.path bootstrap and platform-named remedies (issues #1741, #1838, #1851)",
+    "issue": "#1741"
+   },
+   {
+    "from": 17554,
+    "to": 19224,
+    "reason": "tools/coupling.py is the coupling pattern's one tool: a single stdlib file carried identically by every coupled repo",
+    "issue": "#2112"
+   }
+  ]
+ },
+ {
+  "path": "tools/route.py",
+  "bytes": 19097,
+  "raises": [
+   {
+    "from": null,
+    "to": 15605,
+    "reason": "the board's routing command: selection on the organization's axes, derivation from each issue's record, and the routing act in the claims grammar's form",
+    "issue": "#2116"
+   },
+   {
+    "from": 15605,
+    "to": 18045,
+    "reason": "route derivation reads the board-finish denomination comment between the body birth field and the cache label, and the GitHub client reads an issue's comments as part of its record",
+    "issue": "#2118"
+   },
+   {
+    "from": 18045,
+    "to": 19097,
+    "reason": "the state-label consolidation: route.py gains derive_state and the sorter stops writing state labels",
+    "issue": "#2242"
+   }
+  ]
+ },
+ {
+  "path": "tools/run_batching.py",
+  "bytes": 13049,
+  "raises": [
+   {
+    "from": null,
+    "to": 13049,
+    "reason": "tools/run_batching.py enters the baseline as a new file: the run batching planner, its planner core and dry-run read (issue #2030)",
+    "issue": "#2030"
+   }
+  ]
+ },
+ {
+  "path": "tools/verb_registration.py",
+  "bytes": 30472,
+  "raises": [
+   {
+    "from": 30432,
+    "to": 30472,
+    "reason": "remove_subject joins FUNCTION_VERBS for the studio /data route",
+    "issue": "#1954"
+   }
+  ]
+ }
 ]

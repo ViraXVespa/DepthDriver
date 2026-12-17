@@ -22,6 +22,11 @@ saved file, every ``DD:`` input the catalog declares must reach a node in the ge
 
 A variant file that is missing or differs from a fresh generation is also a problem, with the
 regeneration command named. Regenerate with: ``python -m depthdriver.comfy.variants``
+
+The loader guard (`workflow_loader_problems`, also wired into `dd check`) reads the same
+generated graphs: a model file a workflow loads through a loader class must carry a catalog
+download entry whose recorded folder is the folder that class reads — `dd setup` saves a
+download to its recorded folder, and the loader looks nowhere else (issue #1745).
 """
 from __future__ import annotations
 
@@ -161,6 +166,83 @@ def workflow_variant_problems(rows: list[dict] | None = None, base: Path | None 
             if extra.name not in expected:
                 out.append(f"workflows/api/{extra.name}: no catalog workflow generates this variant — "
                            f"run {REGENERATE}")
+    return out
+
+
+# The ComfyUI models subfolder each loader class reads its file from
+# (folder_paths' categories), for the loader guard below. A class not
+# listed here is not judged: the guard only speaks for the classes it
+# knows. The last two are pack classes whose folders this repo's own
+# catalog records as evidence (the Hunyuan 3D checkpoint loader and the
+# background-removal loader).
+LOADER_FOLDERS = {
+    "CheckpointLoader": "checkpoints",
+    "CheckpointLoaderSimple": "checkpoints",
+    "ImageOnlyCheckpointLoader": "checkpoints",
+    "UNETLoader": "diffusion_models",
+    "CLIPLoader": "text_encoders",
+    "DualCLIPLoader": "text_encoders",
+    "TripleCLIPLoader": "text_encoders",
+    "VAELoader": "vae",
+    "ControlNetLoader": "controlnet",
+    "LoraLoader": "loras",
+    "LoraLoaderModelOnly": "loras",
+    "IPAdapterModelLoader": "ipadapter",
+    "CLIPVisionLoader": "clip_vision",
+    "UpscaleModelLoader": "upscale_models",
+    "StyleModelLoader": "style_models",
+    "PhotoMakerLoader": "photomaker",
+    "GLIGENLoader": "gligen",
+    "ModelPatchLoader": "model_patches",
+    "Hi3DCheckpointLoader": "checkpoints",
+    "LoadBackgroundRemovalModel": "background_removal",
+}
+
+
+def workflow_loader_problems(rows: list[dict] | None = None, base: Path | None = None) -> list[str]:
+    """Every problem of one kind in the shipped catalog: a model file a
+    workflow loads through a loader class whose ComfyUI folder disagrees
+    with the folder the catalog's download entry records for the file
+    (issue #1745). The read is the generated API graph's (named inputs),
+    the same graph the variant guard builds. A file with no download
+    entry, or an entry with no folder, has nothing recorded to disagree
+    with; an unreadable workflow file is the other guards' problem."""
+    from depthdriver.core import catalog
+
+    base = base or workflows_dir()
+    out: list[str] = []
+    for w in rows if rows is not None else catalog.workflows():
+        if not w.get("file"):
+            continue
+        spec = w.get("models") or {}
+        files = {Path(f).name for f in spec.get("files") or []}
+        downloads = spec.get("download") or {}
+        if not files or not downloads:
+            continue
+        try:
+            ui = W.load(base / w["file"])
+            api = build_variant(ui)
+        except (W.WorkflowError, ValueError, OSError):
+            continue
+        seen: set[tuple[str, str]] = set()
+        for node in api.values():
+            cls = node.get("class_type")
+            expected = LOADER_FOLDERS.get(cls)
+            if expected is None:
+                continue
+            for value in (node.get("inputs") or {}).values():
+                if not isinstance(value, str):
+                    continue
+                name = Path(value).name
+                if name not in files or (cls, name) in seen:
+                    continue
+                seen.add((cls, name))
+                recorded = (downloads.get(name) or {}).get("folder")
+                if recorded and recorded != expected:
+                    out.append(f"workflow {w['id']}: {cls} reads {name} from ComfyUI's "
+                               f"{expected} folder, but the catalog's download entry sends "
+                               f"it to {recorded} — dd setup would save it where the workflow "
+                               f"never looks; record folder: {expected} for {name}")
     return out
 
 

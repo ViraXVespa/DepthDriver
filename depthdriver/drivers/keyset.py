@@ -141,6 +141,18 @@ run of rows, is mass a lone figure does not have — so each guide's
 silhouette signature is measured at intake, and a guide that fails
 it refuses the set in plain words before a single generation is
 spent being measured against a scenery mass.
+
+A second entry point stands beside the first (issue #1698):
+`compose_keyset`, the two-pass composition. Its poses carry a
+prior pass's *drawings* where `generate_keyset`'s carry guide
+renders, and it enters the loop below the conditioning step: no
+registration is applied to them — each drawing is fed to the
+generator exactly as it stands, as its own conditioned guide.
+The two entries are the one loop, entered at two heights: a
+guide render may be warped onto the master skeleton, because a
+render is a plan; a drawing never is, because a drawing is the
+work itself, and warping it spends the adherence the pass that
+made it bought.
 """
 from __future__ import annotations
 
@@ -154,7 +166,8 @@ import numpy as np
 from PIL import Image
 
 from depthdriver.comfy.client import ComfyCancelled, ComfyError
-from depthdriver.core.notproven import KEYSET_NOT_PROVEN, not_proven
+from depthdriver.core.notproven import (KEYSET_COMPOSE_NOT_PROVEN,
+                                        KEYSET_NOT_PROVEN, not_proven)
 from depthdriver.imaging import guidecheck, keyreg
 
 # How many drawings one pose gets before the loop keeps the best and
@@ -662,7 +675,8 @@ def _jsonable(value):
 
 
 def _checkpoint_identity(base_seed: int, mrow: dict, size, band: float,
-                         names: list[str], features, feedback: bool) -> dict:
+                         names: list[str], features, feedback: bool,
+                         entry: str | None = None) -> dict:
     """What makes a checkpoint *this* run's: the seed the attempts
     are derived from, the master skeleton the poses are gated
     against, the shared canvas, the pose set in order, the band the
@@ -670,21 +684,31 @@ def _checkpoint_identity(base_seed: int, mrow: dict, size, band: float,
     (feature definitions, feedback) the records were produced by.
     A checkpoint that differs on any of these belongs to a
     different run, however similar it looks."""
-    return {"seed": base_seed, "band": band, "canvas": [size[0], size[1]],
-            "master": {"crown": mrow["crown"], "shoulder": mrow["shoulder"],
-                       "hip": mrow["hip"], "sole": mrow["sole"],
-                       "shoulder_src": mrow.get("shoulder_src"),
-                       "hip_src": mrow.get("hip_src")},
-            "poses": list(names),
-            "features": (None if features is None else
-                         json.dumps(features, default=str, sort_keys=True)),
-            "feedback": bool(feedback)}
+    # The composition entry (issue #1698) also names the entry
+    # point: its conditioning differs from a plain run's by
+    # construction, so its checkpoints are a different run's even
+    # when every other fact matches. A plain run passes no entry,
+    # so its identity — and its standing manifests — carry no entry
+    # key at all, exactly as before the second entry existed.
+    identity = {"seed": base_seed, "band": band, "canvas": [size[0], size[1]],
+                "master": {"crown": mrow["crown"], "shoulder": mrow["shoulder"],
+                           "hip": mrow["hip"], "sole": mrow["sole"],
+                           "shoulder_src": mrow.get("shoulder_src"),
+                           "hip_src": mrow.get("hip_src")},
+                "poses": list(names),
+                "features": (None if features is None else
+                             json.dumps(features, default=str, sort_keys=True)),
+                "feedback": bool(feedback)}
+    if entry is not None:
+        identity["entry"] = entry
+    return identity
 
 
 _IDENTITY_WORDS = {"seed": "the seed", "band": "the proportion band",
                    "canvas": "the canvas", "master": "the master skeleton",
                    "poses": "the pose set", "features": "the feature definitions",
-                   "feedback": "the feedback setting"}
+                   "feedback": "the feedback setting",
+                   "entry": "the entry point"}
 
 
 def _load_checkpoint(folder: Path, identity: dict):
@@ -815,12 +839,42 @@ def _validate_pose_names(names: list[str]) -> None:
         seen.add(name)
 
 
+# The loop's one variable step is its conditioning — the seam the
+# two entry points stand on either side of (issue #1698). A guide
+# render is conditioned by registration onto the master skeleton;
+# a prior pass's drawing is conditioned by being fed as it stands.
+# Everything below the seam — the measurement, the gates, the
+# feedback ladder, the checkpoint discipline — is the one loop
+# both entries share.
+def _condition_registered(guide, mrow, features):
+    """The conditioning step `generate_keyset` enters at: the guide
+    render registered onto the master skeleton, so the generator
+    draws against the master's proportions rather than the
+    render's own — legitimate for a render, which is a plan, and
+    the standing behaviour of the plain entry since the loop was
+    written."""
+    warped, _report = keyreg.register_keys([guide], master=mrow,
+                                           features=features)
+    return warped[0]
+
+
+def _condition_as_drawn(guide, mrow, features):
+    """The conditioning step the composition entry enters at,
+    below the conditioning step proper: the prior pass's drawing
+    is its own conditioned guide, fed to the generator exactly as
+    it stands. No registration is applied and nothing is warped —
+    the drawing already stands where the sampler must see it, on
+    the skeleton its own pass was gated against."""
+    return guide
+
+
 def generate_keyset(poses, *, master, generate, attempts: int = DEFAULT_ATTEMPTS,
                     max_spread: float | None = None, seed: int | None = None,
                     features=None, feedback: bool = True,
                     gen_retries: int = DEFAULT_GEN_RETRIES,
                     retry_backoff: float = DEFAULT_RETRY_BACKOFF, sleep=None,
-                    checkpoint=None) -> dict:
+                    checkpoint=None, _condition=None,
+                    _composed: bool = False) -> dict:
     """Generate one character's pose keys as a set that holds the
     master skeleton, or say plainly — with the numbers — where it
     could not.
@@ -935,6 +989,7 @@ def generate_keyset(poses, *, master, generate, attempts: int = DEFAULT_ATTEMPTS
     names = [str(pose.get("name") or f"pose {i + 1}")
              for i, pose in enumerate(poses)]
     _validate_pose_names(names)
+    condition = _condition_registered if _condition is None else _condition
 
     checkpoint_dir = Path(checkpoint) if checkpoint is not None else None
     identity = None
@@ -945,7 +1000,8 @@ def generate_keyset(poses, *, master, generate, attempts: int = DEFAULT_ATTEMPTS
     if checkpoint_dir is not None:
         checkpoint_dir.mkdir(parents=True, exist_ok=True)
         identity = _checkpoint_identity(base_seed, mrow, guides[0].size, band,
-                                        names, features, feedback)
+                                        names, features, feedback,
+                                        entry="compose" if _composed else None)
         resumed, ignored = _load_checkpoint(checkpoint_dir, identity)
 
     records: list[dict] = []
@@ -955,9 +1011,7 @@ def generate_keyset(poses, *, master, generate, attempts: int = DEFAULT_ATTEMPTS
     undrawn: list = []
     for index, (pose, guide) in enumerate(zip(poses, guides)):
         name = names[index]
-        warped, _report = keyreg.register_keys([guide], master=mrow,
-                                               features=features)
-        guide_c = warped[0]
+        guide_c = condition(guide, mrow, features)
         conditioned.append(guide_c)
         if name in resumed:
             # A kept pose from an earlier submission of this run:
@@ -1193,7 +1247,12 @@ def generate_keyset(poses, *, master, generate, attempts: int = DEFAULT_ATTEMPTS
                          "reads back on the shared canvas; anything else is "
                          "named in the result's checkpoint record and ignored"]
     return {"ok": ok, "fail": not ok,
-            "checked": ["each pose's guide registered onto the master skeleton",
+            "checked": [("each pose's prior drawing fed to generation as its own "
+                         "conditioned guide — no registration, no warp: a drawing "
+                         "is never warped, and the prior pass's drawing already "
+                         "stands where the sampler must see it"
+                         if _composed else
+                         "each pose's guide registered onto the master skeleton"),
                         "every drawing fitted back onto its conditioned guide "
                         "(silhouette, bounding box, centroid)",
                         "each pose's guide adherence read across its tries — a "
@@ -1223,7 +1282,62 @@ def generate_keyset(poses, *, master, generate, attempts: int = DEFAULT_ATTEMPTS
             "landmarks": set_check["measurements"]["keys"],
             "set_check": set_check,
             "checkpoint": checkpoint_info,
-            "notProven": not_proven(KEYSET_NOT_PROVEN)}
+            "notProven": not_proven(KEYSET_COMPOSE_NOT_PROVEN if _composed
+                                    else KEYSET_NOT_PROVEN)}
+
+
+def compose_keyset(poses, *, master, generate, attempts: int = DEFAULT_ATTEMPTS,
+                   max_spread: float | None = None, seed: int | None = None,
+                   features=None, feedback: bool = True,
+                   gen_retries: int = DEFAULT_GEN_RETRIES,
+                   retry_backoff: float = DEFAULT_RETRY_BACKOFF, sleep=None,
+                   checkpoint=None) -> dict:
+    """Compose a second pass over a prior pass's drawings, as one
+    set against the same master skeleton — the two-pass composition
+    entry point (issue #1698).
+
+    `poses` is a list of {name, guide} dicts as for
+    `generate_keyset`, but each `guide` is a *drawing* — normally a
+    kept key of an earlier `generate_keyset` run over the same
+    poses — not a guide render. The entry stands below the
+    conditioning step: the drawing is fed to `generate` exactly as
+    it stands, as its own conditioned guide. No registration, no
+    warp — the loop's founding rule is that a drawing is never
+    warped, squeezed or stretched to fit anything, and a prior
+    pass's drawing already stands on the master skeleton it was
+    gated against; registering it onto that skeleton again (what
+    `generate_keyset` does to a guide render, legitimately)
+    displaces the figure before the sampler sees it, which is how
+    the #1308 Phase 2 two-pass measurement spent the adherence its
+    first pass had bought (0 of 24 pass-2 attempts guide-true
+    against the original guides, paired means against the original
+    guide falling from 0.978 to 0.022 on the pose that had nearly
+    landed).
+
+    Everything else is the one loop `generate_keyset` runs — the
+    intake read, the attempt budget, the feedback ladder (its
+    silhouette rung redraws the *drawing's* silhouette form), the
+    interruption retries, the checkpoint discipline — with two
+    differences of record. The guide check inside the loop reads
+    each new drawing against the prior drawing it was fed, so a
+    record's guide agreement is agreement with the prior pass, the
+    structure the composition kept; a verdict against the poses'
+    *original* guides is the caller's read, taken outside the loop
+    with the same guide checker, exactly as the Phase 2 driver took
+    it. And a checkpoint written by this entry names the entry in
+    its identity, so the two entries never resume each other's
+    runs: a composition resubmission resumes from a composition
+    checkpoint, a generation from a generation.
+
+    Returns the same Verify-shaped record as `generate_keyset`;
+    its first `checked` line states the unwarped entry, and its
+    `guides` are the prior drawings themselves."""
+    return generate_keyset(poses, master=master, generate=generate,
+                           attempts=attempts, max_spread=max_spread, seed=seed,
+                           features=features, feedback=feedback,
+                           gen_retries=gen_retries, retry_backoff=retry_backoff,
+                           sleep=sleep, checkpoint=checkpoint,
+                           _condition=_condition_as_drawn, _composed=True)
 
 
 def guide_redraw_generator(game, *, folder, type_id: str, step: str,
