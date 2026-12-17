@@ -550,7 +550,7 @@ class PracticeWalk(GameCase):
             lines = [{"key": "meet", "text": "Stop right there.", "once": True, "when": ""}]
             for path, value in (("lore.description", "An unkillable officer."),
                                 ("lore.lore", "The story needs him alive."),
-                                ("dialog.lines", lines)):
+                                ("sections.dialog.lines", lines)):
                 code, out = w.call("POST", "/data/boss/jenkins", {"path": path, "value": value})
                 self.assertEqual(code, 200, out)
             for sid in ("start", "details", "description", "model", "phases"):
@@ -559,6 +559,11 @@ class PracticeWalk(GameCase):
                 w.make("jenkins", w.row("jenkins", sid), data)
             w.finish("jenkins", "stats")
             self.assertEqual(w.row("jenkins", "stats")["status"], "done")
+            # The dialog step stands between stats and animation
+            # (issue #1952 gave boss one); its lines are already
+            # written above, so finishing it is all the walk owes.
+            w.finish("jenkins", "dialog")
+            self.assertEqual(w.row("jenkins", "dialog")["status"], "done")
             row = w.row("jenkins", "animation")
             data = w.fill("jenkins", row)
             w.make("jenkins", w.row("jenkins", "animation"), data)
