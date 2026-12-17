@@ -1,0 +1,1 @@
+[{"baseline":"design/docs-baseline.json","from":18909,"issue":"#1935","path":"design/scenarios.md","reason":"the design record for setup-generated starter scenarios (issue #1935, section 5.12): the three configuration inputs, the style default, no generated fits, and the never-overwrite rule for standing files","to":21287}]

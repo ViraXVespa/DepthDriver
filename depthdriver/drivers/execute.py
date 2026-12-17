@@ -1,0 +1,168 @@
+"""Seam execution as a job of record (issue #1808): a run on a named
+backend, started in the one job registry, with its artifacts
+registered back on the subject's record when it lands.
+
+The surfaces the agentic workflow drives — `dd run --backend` and the
+MCP `generate` family — come through here, so a substituted run is a
+job like any other: it stands in the same registry file the studio
+and the MCP server share (`core/jobs.py`), it is watched and
+cancelled through the standing job surfaces, and its result carries
+the run's whole account. The studio's own job bodies keep their own
+start path; this layer is the run driver's.
+
+Register-back: when a run with a subject lands, every artifact it
+made is registered on the subject's picture registry (the one
+registry, #1951 — its rows carry every artifact kind) as a step
+output, carrying the step record #1808 names: the route actually
+used, the tool, the artifact's sha256 (computed here, at filing —
+never reported by the backend), the references the run was fed, the
+prompt it was made from, and the cost when the route reported one,
+beside the standing provenance (seed, settings, workflow, job, step).
+Registration is by file, the registry's own rule.
+"""
+from __future__ import annotations
+
+import hashlib
+import time
+from pathlib import Path
+
+from depthdriver.core.jobs import ACTIVE, Job, Registry
+from depthdriver.drivers import backends
+from depthdriver.drivers import run as runner
+
+
+def registry_for(game) -> Registry:
+    """The one job registry for a game — the file the studio server
+    and the MCP server open for the same game."""
+    return Registry(game.wip / "_studio" / "jobs.json")
+
+
+def session_dir(game, job_id: str) -> Path:
+    """Where one job's agent-route session stands."""
+    return game.wip / "agent-runs" / job_id
+
+
+def sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def step_record(game, plan, *, route: str, job_id: str) -> dict:
+    """One run's step record (issue #1808, step 4 of its pattern): the
+    fields every registered artifact of the run carries."""
+    record = {"route": route,
+              "tool": plan.provenance.get("tool"),
+              "prompt": plan.sent.get("prompt", plan.composed.get("prompt")),
+              "negative": plan.sent.get("negative", plan.composed.get("negative")),
+              "seed": plan.used.get("seed"),
+              "settings": {k: v for k, v in plan.used.items() if k != "seed"},
+              "workflow": plan.workflow.get("id"),
+              "job": job_id}
+    if plan.refs_used:
+        record["refs"] = [dict(r) for r in plan.refs_used]
+    if plan.provenance.get("cost") not in (None, ""):
+        record["cost"] = plan.provenance["cost"]
+    if plan.streams_excluded:
+        record["streams_excluded"] = list(plan.streams_excluded)
+    return record
+
+
+def register_back(game, store, subject: str, plan, *, route: str,
+                  job_id: str, step: str) -> list[dict]:
+    """Register a landed run's artifacts on its subject's record, each
+    carrying the run's step record plus its own sha256. Returns the new
+    registry rows in the presentation shape the studio's register
+    returns. A subject the store does not hold registers nothing —
+    the run's outputs still stand in its folder, and the job record
+    says where."""
+    from depthdriver.core import pictures as picreg
+    from depthdriver.core.store import now
+
+    if not subject or not plan.saved or not store.exists(subject):
+        return []
+    doc = store.load(subject)
+    record = step_record(game, plan, route=route, job_id=job_id)
+    added = []
+    for path in plan.saved:
+        try:
+            rel = Path(path).resolve().relative_to(Path(game.root).resolve()).as_posix()
+        except (ValueError, OSError):
+            rel = str(path)
+        if picreg.find_by_file(doc, rel) is not None:
+            continue
+        entry = picreg.add_picture(doc, {"file": rel, "cmd": "generate",
+                                         "args": {}, "at": now(),
+                                         "simulated": False, "step": step,
+                                         "sha256": sha256_file(Path(path)),
+                                         **record})
+        row = {k: v for k, v in entry.items() if k not in ("file", "subject")}
+        row["path"] = rel
+        added.append(row)
+    if added:
+        # The studio's history on the record (its UI block, key
+        # "studio") gains the run, the way its own register records it.
+        ui = doc.setdefault("studio", {})
+        ui["history"] = (ui.get("history") or [])[-29:] + [
+            {"job": job_id, "cmd": "generate", "at": now(), "status": "done"}]
+        store.save(doc, propagate=False)
+    return added
+
+
+def start_run(game, store, kind: str, *, backend_name: str | None = None,
+              dest: Path | None = None, timeout: float = 1800,
+              registry: Registry | None = None, **plan_kw) -> Job:
+    """Start one step's run on a backend, as a job in the registry.
+
+    The backend resolves from the game's `[generation]` declaration
+    unless a name is given. The job's body runs the run driver on that
+    backend — the agent route waits inside it for its answer — and
+    registers the artifacts back when it lands. Planning refusals (a
+    capability the route does not hold, a workflow not set up) fail
+    the job with the refusal's own words. `registry` is the caller's
+    own registry on the game's jobs file when it holds one (the MCP
+    server does); the file is the same either way."""
+    backend = backends.for_game(game, backend_name)
+    registry = registry or registry_for(game)
+    subject = plan_kw.get("subject")
+    step = str(plan_kw.get("step") or "")
+    job = Job("generate", subject,
+              {"kind": kind, "type": plan_kw.get("type_id"), "step": step,
+               "backend": backend.id},
+              gpu=backend.id == "comfyui", simulated=False)
+    job.step = step or None
+    session = session_dir(game, job.id)
+
+    def body(job: Job) -> dict:
+        plan = runner.run(game, kind, backend=backend, dest=dest, timeout=timeout,
+                          cancelled=lambda: job.cancel_requested,
+                          emit=job.emit, session_dir=session,
+                          store=store, **plan_kw)
+        for warning in plan.warnings:
+            job.emit("log", warning)
+        added = register_back(game, store, subject, plan, route=backend.id,
+                              job_id=job.id, step=step)
+        outs = []
+        for path in plan.saved:
+            try:
+                outs.append(Path(path).resolve().relative_to(
+                    Path(game.root).resolve()).as_posix())
+            except (ValueError, OSError):
+                outs.append(str(path))
+        return {"ok": True, "outs": outs, "added": added,
+                "route": backend.id, "tool": plan.provenance.get("tool"),
+                "record": step_record(game, plan, route=backend.id, job_id=job.id)}
+
+    return registry.start(job, body)
+
+
+def run_to_end(game, store, kind: str, **kw) -> Job:
+    """Start a seam run and wait for its job to finish — the CLI's
+    shape: the caller blocks, the job record stands in the registry
+    the whole while, and another process can watch or answer it."""
+    job = start_run(game, store, kind, **kw)
+    while job.status in ACTIVE:
+        time.sleep(0.1)
+    return job

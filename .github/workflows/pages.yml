@@ -23,6 +23,13 @@ name: Pages demo
 # not retrigger this workflow (its paths filter excludes demo/) or
 # CI. Suppression is a property of who pushes, never of the commit
 # message: the message names no skip directive (issue #2164).
+#
+# The demo moves no derived surface a later change would pay for:
+# the demo tree stands outside the docs-size doc set and carries
+# no baseline entry, and its freshness judge (the release check)
+# runs on pull requests, which this carry serves rather than
+# bypasses. The full denomination of which derived surfaces each
+# carry can move stands in tools/carry_guard.py (issue #2133).
 
 on:
   push:

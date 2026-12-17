@@ -57,6 +57,32 @@ class Choose(Base):
         self.assertIn("'video'", str(caught.exception))
 
 
+class ChooseLeftOut(Base):
+    """Issue #1775: a run of a kind the active profile leaves out
+    refuses with the profile's own reason, instead of queueing the
+    catalog's first workflow of the kind — the over-budget setup the
+    profile was written to exclude."""
+
+    def test_a_left_out_kind_refuses_with_the_profiles_reason(self):
+        with self.assertRaises(R.LeftOutError) as caught:
+            R.choose(self.game, "review", host={"gpu": {"profile": "12gb"}})
+        words = str(caught.exception)
+        self.assertIn("your 12gb hardware profile leaves review out", words)
+        self.assertIn("12,502 MiB", words)
+        self.assertIsInstance(caught.exception, R.RunError)
+        self.assertEqual(caught.exception.kind, "review")
+        self.assertEqual(caught.exception.profile["id"], "12gb")
+
+    def test_a_game_pin_overrides_the_left_out(self):
+        self.game.config["models"] = {"review": "qwen3-vl-int8"}
+        w = R.choose(self.game, "review", host={"gpu": {"profile": "12gb"}})
+        self.assertEqual(w["id"], "qwen3-vl-int8")
+
+    def test_an_unmentioned_kind_still_chooses_the_catalog_workflow(self):
+        w = R.choose(self.game, "inpaint", host={"gpu": {"profile": "12gb"}})
+        self.assertEqual(w["id"], "proportion-fix")
+
+
 class Compose(Base):
     def test_order_and_dedupe(self):
         c = compose(self.game, "coin", "art", fields={"look": "Gold, worn edge."}, adjust="Brighter.")

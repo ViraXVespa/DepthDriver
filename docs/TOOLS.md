@@ -94,6 +94,11 @@ are found. The filters for reviews (below) use only Pillow and numpy, so they gi
 | `group` | one review sheet for a group (the frames of an area, the views of a subject): every picture fitted to one cell (`--cell smallest|largest|WxH`), `--cols`, `--names` or `--labels`, long side limited by `--max-side` |
 | `motion` | how much changes from frame to frame, and how many steps are completely still |
 
+### Region patches
+| Tool | What it does |
+|---|---|
+| `patch` | apply a **declared-region patch**: the patch names the one region it may touch (`box=`, `cell=` or `part=`), may carry the region's hash as an `expect:` precondition, and lands atomically — fill, colour-word swap, copy or stamp inside the region — with a counted audit (changed inside / changed outside, outside always zero). Refusals are named (`stale-base`, `global-effect`, `shell-mangled`, …) and write nothing. The patch travels as a quote-free line (`--patch 'region:box=0x0x32x64;fill:color=28b446'`) or as JSON on stdin (`--patch-stdin`, the route for paths and anything a shell would mangle); with `--region` alone it prints a region's hash, and with `--verify BEFORE` it judges a before/after pair against a region. The design is [region-patches.md](../design/region-patches.md) |
+
 ### Stack and frames
 | Tool | What it does |
 |---|---|
