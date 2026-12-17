@@ -1,4 +1,5 @@
 bump: patch
 ship: yes
+kind: fixed
 
 A brick's `requires`, `inputs` and `gates` are read now, as bricks.md §1.2 always said they were. A brick file is validated against the new brick schema when it loads, so an unknown key or a misshapen declaration is refused in plain words instead of passing silently. When a type includes a brick, the brick's declarations are judged for that type: an unknown action, op, workflow kind or node pack named in `requires` is a `dd check` problem naming the brick and the name, an input's `from` must name a step of the type, an output of an earlier included brick, or a declared relation, and a gate must name one of the brick's own steps and one of its declared inputs. A game brick that will not load is named by `dd check` even when nothing includes it yet. `dd doctor` and the Build list share one read of what an included brick still needs here: the Build list gains a "Bricks not set up" section, one row per brick with the types that include it, and the doctor names each unmet brick as a thing to fix. A conforming brick checks exactly as before.

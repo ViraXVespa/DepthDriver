@@ -250,6 +250,80 @@ class Collage(unittest.TestCase):
         self.assertTrue(res["ok"], res["problems"])
         self.assertEqual(res["measurements"]["grids"], [None] * 4)
 
+    def _strip_frames(self, strip=8, frames=4):
+        """The narrow-frame trigger shape: a strip picture sliced into
+        frames — at 8px across 4 frames, 2px-wide frames whose left
+        column is one uniform colour and whose right column is the
+        ground, so every grid candidate's seams read clean until the
+        largest candidate's last seam lands outside the frame."""
+        im = Image.new("RGB", (strip, strip), BG)
+        d = ImageDraw.Draw(im)
+        w = strip // frames
+        d.rectangle([0, 0, w - 1, strip - 1], fill=NAVY)
+        return [im.crop((i * w, 0, (i + 1) * w, strip)) for i in range(frames)]
+
+    def test_narrow_frames_are_named_not_a_crash(self):
+        """2px-wide frames (the strip shape above) used to raise
+        IndexError out of check_collage — the (4,4) candidate indexed
+        rgb[:, 2] on a 2-wide frame — with a Mean-of-empty-slice
+        warning in the same pass. Now the verdict names the shape and
+        what cannot be judged, and no warning fires."""
+        import warnings
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", RuntimeWarning)
+            res = animqa.check_collage(self._strip_frames())
+        self.assertFalse(res["ok"])
+        self.assertEqual(res["measurements"]["grids"], [None] * 4)
+        self.assertEqual(len(res["problems"]), 4)
+        for p in res["problems"]:
+            self.assertIn("too narrow to read for a collage grid", p)
+            self.assertIn("2 by 8", p)
+
+    def test_short_and_single_pixel_frames_are_named(self):
+        """The refusal covers either dimension under the grid: a wide
+        but 2px-tall frame, and a 1x1 frame, are named the same way."""
+        import warnings
+        wide_short = Image.new("RGB", (64, 2), BG)
+        single = Image.new("RGB", (1, 1), BG)
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", RuntimeWarning)
+            res = animqa.check_collage([wide_short])
+            one = animqa.check_collage([single])
+        self.assertFalse(res["ok"])
+        self.assertEqual(res["measurements"]["grids"], [None])
+        self.assertIn("64 by 2", res["problems"][0])
+        self.assertIn("too narrow to read for a collage grid", res["problems"][0])
+        self.assertFalse(one["ok"])
+        self.assertIn("1 by 1", one["problems"][0])
+        self.assertIn("too narrow to read for a collage grid", one["problems"][0])
+
+    def test_boundary_frames_are_judged_not_refused(self):
+        """At the boundary — 4px in the short dimension — the frame is
+        read for a grid exactly as before: a plain ground with a small
+        centred mark is no grid and draws no problem."""
+        at = Image.new("RGB", (4, 4), BG)
+        d = ImageDraw.Draw(at)
+        d.rectangle([1, 1, 2, 2], fill=NAVY)
+        wide = Image.new("RGB", (64, 4), BG)
+        d = ImageDraw.Draw(wide)
+        d.rectangle([8, 0, 23, 3], fill=NAVY)
+        res = animqa.check_collage([at])
+        wide_res = animqa.check_collage([wide])
+        self.assertTrue(res["ok"], res["problems"])
+        self.assertEqual(res["measurements"]["grids"], [None])
+        self.assertTrue(wide_res["ok"], wide_res["problems"])
+        self.assertEqual(wide_res["measurements"]["grids"], [None])
+
+    def test_animation_verdict_on_narrow_frames(self):
+        """Through the aggregate, the narrow frames return the verdict
+        dict the module promises any input — the collage problem named
+        in the message — instead of the raw IndexError escaping."""
+        res = animqa.check_animation(self._strip_frames())
+        self.assertFalse(res["ok"])
+        self.assertTrue(res["fail"])
+        self.assertIn("too narrow to read for a collage grid", res["message"])
+        self.assertTrue(res["checks"]["collage"]["problems"])
+
 
 class Readability(unittest.TestCase):
     def test_bold_figure_survives(self):

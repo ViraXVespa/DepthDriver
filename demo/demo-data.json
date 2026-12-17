@@ -1859,6 +1859,7 @@
         "exported": false,
         "id": "gold",
         "source": "assets/coins/gold.coin",
+        "stale": false,
         "state": "empty",
         "subject": false,
         "type": "coin"
@@ -1867,6 +1868,7 @@
         "exported": false,
         "id": "silver",
         "source": "assets/coins/silver.coin",
+        "stale": false,
         "state": "empty",
         "subject": false,
         "type": "coin"
@@ -1877,6 +1879,7 @@
         "exported": false,
         "id": "gold",
         "source": "assets/coins/gold.coin",
+        "stale": false,
         "state": "empty",
         "subject": false,
         "type": "coin"
@@ -1885,6 +1888,7 @@
         "exported": false,
         "id": "silver",
         "source": "assets/coins/silver.coin",
+        "stale": false,
         "state": "empty",
         "subject": false,
         "type": "coin"
@@ -10289,6 +10293,7 @@
           "sample": null,
           "slots": []
         },
+        "rev": 5,
         "review": {},
         "schema": "dd.subject/1",
         "sections": {
@@ -12118,6 +12123,7 @@
           "sample": null,
           "slots": []
         },
+        "rev": 7,
         "review": {},
         "schema": "dd.subject/1",
         "sections": {
@@ -13560,6 +13566,7 @@
           "sample": null,
           "slots": []
         },
+        "rev": 1,
         "review": {},
         "schema": "dd.subject/1",
         "sections": {
@@ -15275,6 +15282,7 @@
           "sample": null,
           "slots": []
         },
+        "rev": 6,
         "review": {},
         "schema": "dd.subject/1",
         "sections": {

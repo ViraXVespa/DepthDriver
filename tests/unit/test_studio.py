@@ -550,7 +550,7 @@ class PracticeWalk(GameCase):
             lines = [{"key": "meet", "text": "Stop right there.", "once": True, "when": ""}]
             for path, value in (("lore.description", "An unkillable officer."),
                                 ("lore.lore", "The story needs him alive."),
-                                ("dialog.lines", lines)):
+                                ("sections.dialog.lines", lines)):
                 code, out = w.call("POST", "/data/boss/jenkins", {"path": path, "value": value})
                 self.assertEqual(code, 200, out)
             for sid in ("start", "details", "description", "model", "phases"):
@@ -559,6 +559,11 @@ class PracticeWalk(GameCase):
                 w.make("jenkins", w.row("jenkins", sid), data)
             w.finish("jenkins", "stats")
             self.assertEqual(w.row("jenkins", "stats")["status"], "done")
+            # The dialog step stands between stats and animation
+            # (issue #1952 gave boss one); its lines are already
+            # written above, so finishing it is all the walk owes.
+            w.finish("jenkins", "dialog")
+            self.assertEqual(w.row("jenkins", "dialog")["status"], "done")
             row = w.row("jenkins", "animation")
             data = w.fill("jenkins", row)
             w.make("jenkins", w.row("jenkins", "animation"), data)
@@ -4277,6 +4282,46 @@ class AnimationActions(LoadedGameCase):
         self.assertEqual(boxes["down"][0], boxes["left"][0] + 5, boxes)
         self.assertEqual(boxes["down"][1], boxes["left"][1], boxes)
 
+    def test_overlay_keys_a_plate_picture_and_seats_the_subject_low(self):
+        """Issue #1694: the approved picture a generate leaves is opaque —
+        the subject on a flat plate — so fitting it by its alpha box fitted
+        the whole frame and the subject kept the generation's own size and
+        seat (small and high, on the flagged runs). Overlay keys the plate
+        first, so the fit seats the subject itself: whole, centred, on the
+        canvas's bottom edge, the way a worn item sits."""
+        from PIL import Image
+
+        from depthdriver.core.jobs import Job
+
+        backend = self._backend()
+        path = backend.wip() / "gen" / "hero-plate.png"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        im = Image.new("RGB", (200, 200), (205, 0, 160))
+        im.paste((150, 20, 20), (70, 15, 130, 105))   # the subject: small, high in its frame
+        im.save(path)
+        backend.register("hero", [path], Job("generate", "hero", {}, gpu=True, simulated=False))
+        doc = backend.store.load("hero")
+        doc.setdefault("studio", {}).setdefault("approvals", {})[backend.rel(path)] = \
+            {"state": "approved", "view": "front"}
+        backend.store.save(doc, propagate=False)
+        res = self._run(backend, "overlay", {"body": "default"})
+        self.assertTrue(res["ok"], res)
+        self.assertEqual(len(res["added"]), 4)
+        for row in res["added"]:
+            with Image.open(self.root / row["path"]) as out:
+                rgba = out.convert("RGBA")
+            self.assertEqual(rgba.split()[3].getpixel((0, 0)), 0, row)   # the plate is gone
+            import numpy as np
+
+            arr = np.asarray(rgba).astype(int)
+            subject = (arr[..., 3] > 200) & (arr[..., 0] > 110) & (arr[..., 0] < 190) \
+                & (arr[..., 1] < 70) & (arr[..., 2] < 70)
+            ys, xs = np.where(subject)
+            self.assertTrue(len(xs), row)
+            self.assertEqual(ys.max() + 1, rgba.height, row)   # seated on the bottom edge
+            self.assertEqual(ys.min(), 0, row)                # whole: fills the canvas height
+            self.assertAlmostEqual(xs.min(), rgba.width - 1 - xs.max(), delta=1, msg=str(row))  # centred
+
     def test_overlay_restacks_captured_piece_sheets(self):
         from PIL import Image
 
@@ -5623,6 +5668,135 @@ class PinAttemptLimit(unittest.TestCase):
         status, cookie, _, _ = self.login(port, self.PIN)
         self.assertEqual(status, 200)
         self.assertIsNotNone(cookie)
+
+
+class ChunkedBody(unittest.TestCase):
+    """Request bodies sent chunked (#1844): a body with no
+    Content-Length is read and handled like any other — never dropped
+    for lacking the header (the old read answered as if every field
+    were missing) — and the size cap is enforced on the bytes actually
+    read, so a streamed body cannot slip past it either."""
+
+    PIN = "2468"
+
+    def setUp(self):
+        self.root = fresh_game()
+        self.server = make_fastapi_server(load_game(self.root), host="127.0.0.1", port=0,
+                                          simulate=True, pin=self.PIN)
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.port = self.server.server_address[1]
+
+    def tearDown(self):
+        self.server.shutdown()
+        self.server.server_close()
+        cleanup(self.root)
+
+    def post(self, port, path, raw, chunked=False, cookie=None):
+        c = HTTPConnection("127.0.0.1", port, timeout=10)
+        headers = {"Content-Type": "application/json"}
+        if cookie:
+            headers["Cookie"] = cookie
+        if chunked:
+            # Several chunks and no Content-Length, the way a streaming
+            # client (or a proxy that re-chunks) sends a body.
+            pieces = [raw[i:i + 7] for i in range(0, len(raw), 7)] or [b""]
+            c.request("POST", path, pieces, headers, encode_chunked=True)
+        else:
+            c.request("POST", path, raw, headers)
+        r = c.getresponse()
+        data = r.read()
+        return r.status, r.getheader("Set-Cookie"), data
+
+    def login_cookie(self, port):
+        status, cookie, _ = self.post(port, "/api/studio/login",
+                                      json.dumps({"pin": self.PIN}).encode())
+        self.assertEqual(status, 200)
+        return cookie.split(";")[0]
+
+    def test_a_chunked_write_takes_effect_like_its_content_length_twin(self):
+        cookie = self.login_cookie(self.port)
+        body = json.dumps({"type": "coin", "name": "twinned"}).encode()
+        status, _, data = self.post(self.port, "/api/studio/subjects", body, cookie=cookie)
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(data)["subject"]["id"], "twinned")
+        body = json.dumps({"type": "coin", "name": "chunky"}).encode()
+        status, _, data = self.post(self.port, "/api/studio/subjects", body,
+                                    chunked=True, cookie=cookie)
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(data)["subject"]["id"], "chunky")
+
+    def test_a_chunked_login_reads_the_pin(self):
+        status, _, data = self.post(self.port, "/api/studio/login",
+                                    json.dumps({"pin": "0000"}).encode(), chunked=True)
+        self.assertEqual(status, 401)
+        self.assertEqual(json.loads(data)["error"], "That PIN is not right.")
+        status, cookie, _ = self.post(self.port, "/api/studio/login",
+                                      json.dumps({"pin": self.PIN}).encode(), chunked=True)
+        self.assertEqual(status, 200)
+        self.assertIsNotNone(cookie)
+
+    def test_a_chunked_body_that_is_not_json_gets_the_standing_400(self):
+        status, _, data = self.post(self.port, "/api/studio/login", b"not json",
+                                    chunked=True)
+        self.assertEqual(status, 400)
+        self.assertEqual(json.loads(data)["error"], "body is not JSON")
+
+    def test_a_streamed_body_over_the_cap_is_refused_like_a_declared_one(self):
+        patcher = mock.patch.multiple(fastapi_server, MAX_BODY=64)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        server = make_fastapi_server(load_game(self.root), host="127.0.0.1", port=0,
+                                     simulate=True, pin=self.PIN)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        port = server.server_address[1]
+        cookie = self.login_cookie(port)
+        body = json.dumps({"type": "coin", "name": "x" * 200}).encode()
+        status, _, data = self.post(port, "/api/studio/subjects", body, cookie=cookie)
+        self.assertEqual(status, 413)
+        self.assertEqual(json.loads(data)["error"], "request too large")
+        status, _, data = self.post(port, "/api/studio/subjects", body,
+                                    chunked=True, cookie=cookie)
+        self.assertEqual(status, 413)
+        self.assertEqual(json.loads(data)["error"], "request too large")
+
+    def test_a_body_that_cannot_be_read_is_refused_in_plain_words(self):
+        import asyncio
+
+        app = fastapi_server.make_fastapi_app(load_game(self.root), simulate=True,
+                                              pin=self.PIN)
+        scope = {
+            "type": "http", "http_version": "1.1", "method": "POST",
+            "scheme": "http", "path": "/api/studio/login",
+            "raw_path": b"/api/studio/login", "query_string": b"",
+            "root_path": "", "client": ("127.0.0.1", 50000),
+            "server": ("127.0.0.1", 80),
+            "headers": [(b"host", b"127.0.0.1"),
+                        (b"content-type", b"application/json")],
+        }
+        calls = []
+
+        async def receive():
+            if not calls:
+                calls.append(1)
+                return {"type": "http.request", "body": b'{"pin":', "more_body": True}
+            raise RuntimeError("the connection broke mid-body")
+
+        sent = []
+
+        async def send(message):
+            sent.append(message)
+
+        asyncio.run(app(scope, receive, send))
+        start = next(m for m in sent if m["type"] == "http.response.start")
+        self.assertEqual(start["status"], 400)
+        body = b"".join(m.get("body", b"") for m in sent
+                        if m["type"] == "http.response.body")
+        self.assertEqual(json.loads(body)["error"],
+                         "the request body could not be read")
+
+
 class OwnOrigin(unittest.TestCase):
     """The transport's boundary (#1841): the studio refuses requests that
     do not come from itself — a cross-site POST, an API post not sent as
@@ -8224,6 +8398,49 @@ class RecipeDoor(GameCase):
         self.assertEqual(out["recipe"]["prompt"], "One practice coin.")
         practice = [p for p in self.root.rglob("recipes/coin/art.yaml") if "_sim" in p.as_posix()]
         self.assertEqual(len(practice), 1)
+
+
+class SectionSaveFlagAnswers(GameCase):
+    """Issue #1919: a Studio section save answered with the flagged list
+    but no `mine` marks — it called linked_flags without the signer. A
+    store save raises its flags under the record's standing signature
+    (the `_flag_linked` rule), so the answer now marks with that name:
+    the flags the save raised read as the editor's own, and an unsigned
+    record's flags stand unmarked rather than invented."""
+
+    def setUp(self):
+        super().setUp()
+        from depthdriver.data import add_link
+        self.b = Backend(load_game(self.root))
+        self.b.create({"type": "hero", "name": "Hero", "id": "hero"})
+        self.b.create({"type": "coin", "name": "Gold", "id": "gold"})
+        add_link(self.b.store, "hero", "hero", "carries", "coin/gold")
+        self.b.set_step("hero", "start", {"action": "finish"})
+        self.clear_gold()
+
+    def clear_gold(self):
+        self.b.store.clear_flag("gold", kind="soft", all_soft=True)
+
+    def test_a_section_save_marks_the_flags_it_raised(self):
+        from depthdriver.data import set_field
+        set_field(self.b.store, "hero", "hero", "lore.description",
+                  "A brave keeper.", by="Alice")
+        self.clear_gold()
+        out = self.b.save_section("hero", "details", {"data": {}})
+        (row,) = out["flagged"]
+        self.assertEqual(row["id"], "gold")
+        self.assertEqual(row["soft"][0]["by"], "Alice",
+                         "the save raised its flag under the record's signature")
+        self.assertTrue(row["soft"][0]["mine"],
+                        "the answer marks that flag as the editor's own")
+
+    def test_an_unsigned_records_flags_stand_unmarked(self):
+        out = self.b.save_section("hero", "details", {"data": {}})
+        (row,) = out["flagged"]
+        self.assertEqual(row["id"], "gold")
+        self.assertNotIn("by", row["soft"][0], "no name known, none invented")
+        self.assertNotIn("mine", row["soft"][0],
+                         "an unmarked answer, not a guessed one")
 
 
 if __name__ == "__main__":

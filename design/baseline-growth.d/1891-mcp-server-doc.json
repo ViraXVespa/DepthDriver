@@ -1,0 +1,1 @@
+[{"baseline":"design/docs-baseline.json","from":107651,"issue":"#1891","path":"design/mcp-server.md","reason":"the read-only voicecheck fix (issue #1891): the operation table drops the command argument, and the read-only section gains the sentence recording that a look-only operation never runs a program the caller names","to":107992}]

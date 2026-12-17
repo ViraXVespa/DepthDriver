@@ -1,1 +1,50 @@
-[{"baseline":"design/file-cap-baseline.json","from":null,"issue":"#1914","path":"depthdriver/catalog/bricks.py","reason":"the brick declarations' reader lands here: the schema validation at load, brick_problems (a brick's requires, inputs and gates judged for the including type) and setup_rows, the one setup read dd doctor and the Build list share","to":16631},{"baseline":"design/file-cap-baseline.json","from":60701,"issue":"#1914","path":"depthdriver/cli/main.py","reason":"the doctor's brick lines: _doctor_bricks speaks the shared setup read for the bricks a game includes","to":61519},{"baseline":"design/file-cap-baseline.json","from":39490,"issue":"#1914","path":"depthdriver/config/load.py","reason":"include expansion judges the brick's declarations for the including type and records each inclusion on the game for the setup reads","to":41079},{"baseline":"design/file-cap-baseline.json","from":17208,"issue":"#1914","path":"depthdriver/core/buildlist.py","reason":"the Build list's Bricks not set up section and its count","to":18301},{"baseline":"design/file-cap-baseline.json","from":13068,"issue":"#1914","path":"depthdriver/core/check.py","reason":"dd check names a game brick that will not load, once, beside the style packs' broken list","to":13487},{"baseline":"design/docs-baseline.json","from":16732,"issue":"#1914","path":"design/bricks.md","reason":"the §1.2 shipped note: a brick's requires, inputs and gates are read and enforced","to":17285}]
+[
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "from": null,
+    "issue": "#1914",
+    "path": "depthdriver/catalog/bricks.py",
+    "reason": "the brick declarations' reader lands here: the schema validation at load, brick_problems (a brick's requires, inputs and gates judged for the including type) and setup_rows, the one setup read dd doctor and the Build list share",
+    "to": 16631
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "from": 61325,
+    "issue": "#1914",
+    "path": "depthdriver/cli/main.py",
+    "reason": "the doctor's brick lines: _doctor_bricks speaks the shared setup read for the bricks a game includes",
+    "to": 62143
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "from": 39490,
+    "issue": "#1914",
+    "path": "depthdriver/config/load.py",
+    "reason": "include expansion judges the brick's declarations for the including type and records each inclusion on the game for the setup reads",
+    "to": 41079
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "from": 17208,
+    "issue": "#1914",
+    "path": "depthdriver/core/buildlist.py",
+    "reason": "the Build list's Bricks not set up section and its count",
+    "to": 18301
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "from": 15102,
+    "issue": "#1914",
+    "path": "depthdriver/core/check.py",
+    "reason": "dd check names a game brick that will not load, once, beside the style packs' broken list",
+    "to": 15521
+  },
+  {
+    "baseline": "design/docs-baseline.json",
+    "from": 16732,
+    "issue": "#1914",
+    "path": "design/bricks.md",
+    "reason": "the §1.2 shipped note: a brick's requires, inputs and gates are read and enforced",
+    "to": 17285
+  }
+]
