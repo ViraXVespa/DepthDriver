@@ -425,14 +425,17 @@ localization layer's business, as it is for a line.
 
 **Delivery.** No new ask of the export contract, and no version
 bump: the scene's `decisions` and `options` are data of the script
-section, carried verbatim in `data.json` and in the scene's
-subject document, the way all section data is. No lifted key is
-added for them — the position story-scenes took on scene scripts
-stands (a lifted key is a reader-convenience question for when a
-game reader wants one, and a compatible change if it ever
-happens). A `picked` leaf naming a scene subject rides inside
-exported condition trees exactly as authored; the node shape is
-the one the leaf's own build already admitted.
+section, carried verbatim in the scene's subject document, the
+way all section data is. `data.json` carries the tables' names
+only — the decision-name index (issue #1911, under the Author's
+2026-12-13 ruling): each authoring subject appears under its
+`type/id` with its decision ids and their option ids, so a game
+reading a `picked` leaf can confirm the named decision and
+option exist in the one document it already loads. The full
+tables never ride `data.json`. A `picked` leaf naming a scene
+subject rides inside exported condition trees exactly as
+authored; the node shape is the one the leaf's own build already
+admitted.
 
 **What stays game-side.** Presenting the options over the panel
 (how they are shown, how ineligible ones are hidden or greyed);
@@ -460,16 +463,16 @@ and this design asks the contract for **no version bump**:
 
 - **Decisions ride the subject documents as section data.** The
   `decisions` and `options` tables are data of the dialog section,
-  carried verbatim in `data.json` and in the per-subject documents,
-  the way all section data is — sections are the type's own
-  business and may grow new keys without a bump. The lifted `dialog`
-  key stays what it is (the `lines` list): changing its shape would
-  be a breaking change, and no lift is needed for a reader to reach
-  the tables through the section. Whether the decision tables later
-  earn a lifted key of their own is a reader-convenience question
-  for when the first game reader is written — the same position
-  story-scenes took on scene scripts — and a new lifted key is
-  likewise a compatible change if it ever happens.
+  carried verbatim in the per-subject documents, the way all
+  section data is — sections are the type's own business and may
+  grow new keys without a bump. What `data.json` carries is the
+  decision-name index (issue #1911, under the Author's 2026-12-13
+  ruling): a top-level `decisions` map, each authoring subject
+  under its `type/id` with its decision ids and their option ids —
+  names only, so a condition checker can confirm a `picked` target
+  exists without opening subject files. The lifted `dialog` key
+  stays what it is (the `lines` list): changing its shape would
+  be a breaking change.
 - **The `picked` leaf rides inside exported condition trees** in
   `data.json`'s top-level `conditions`, as authored. The tree data
   gains a node shape; the data-export schema's node union widens
@@ -477,9 +480,13 @@ and this design asks the contract for **no version bump**:
   DepthDriver's own and a published version's meaning does not
   change: a tree without a `picked` leaf means exactly what it
   meant before.
-- Editing a subject's decision tables, or a condition that uses the
-  leaf, makes `data.json` stale until re-export, like any other
-  data change, and `dd check` says so.
+- Adding, removing or renaming a decision or an option changes
+  the decision-name index `data.json` carries, so it makes
+  `data.json` stale until re-export, like any other data change,
+  and `dd check` says so — as does editing a condition that uses
+  the leaf. Editing a table's text alone changes nothing in
+  `data.json`; the text rides the subject document, which the
+  subject export refreshes.
 
 ## Validation
 

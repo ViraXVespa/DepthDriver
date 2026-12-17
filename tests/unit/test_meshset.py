@@ -212,6 +212,19 @@ class Harness(unittest.TestCase):
         self.assertEqual(judged["suspicions"][0]["outcome"], cor.REFUTED)
         self.assertFalse(judged["flag_written"])
 
+    def test_the_judged_record_states_the_claim_count(self):
+        # Issue #2321: the count of claims a reading raised stands in
+        # the judged record — a count in the hundreds is a signal
+        # about the explanation itself, and it was invisible here.
+        judged = run.judge_reading(
+            self.entry,
+            _fail_review("The left arm appears to be a separate, detached piece. "
+                         "The head is missing."),
+            self.home)
+        self.assertEqual(judged["claim_count"], 2)
+        judged = run.judge_reading(self.entry, _pass_review(), self.home)
+        self.assertEqual(judged["claim_count"], 0)
+
     def test_an_instructed_proportion_fail_flags_a_gated_entry(self):
         # Issue #2176: the judging path end to end — a fail
         # explanation in the charge's instructed form ("too wide
@@ -511,6 +524,104 @@ class PartialRun(unittest.TestCase):
         self.assertEqual(code, 0)
         record = json.loads(out_path.read_text(encoding="utf-8"))
         self.assertNotIn("run", record)
+class AggregateShape(unittest.TestCase):
+    """Issue #2325: the aggregate refuses a record shape it cannot
+    score, naming the mismatch instead of dying on a bare KeyError,
+    and a crashed aggregate leaves its failure recorded where a
+    reader looks for the summary."""
+
+    def _judged_row(self, entry_id, judged=None):
+        return {"entry": entry_id, "model": "incumbent", "rep": "old",
+                "reading": 1,
+                "review": {"outcome": "pass", "answers": None,
+                           "explanation": ""},
+                "judged": judged or {"state": "clean", "suspicions": [],
+                                     "flag_written": False}}
+
+    def test_the_rxhr_record_set_aggregates_to_a_summary(self):
+        # The planted equivalent of the #2176 diagnosis run's
+        # record set: per-entry readings in the shape run.py's own
+        # output writes ({entry, model, rep, reading, review,
+        # judged}), over the two scored proportion entries, with
+        # their unscored good carriers standing in the entries.
+        body = _entry("defect-proportion-body", kind="defect",
+                      expected={"verdict": "flagged",
+                                "claims": ["proportion"]})
+        smooth = _entry("defect-proportion-smooth", kind="defect",
+                        expected={"verdict": "flagged",
+                                  "claims": ["proportion"]})
+        carriers = [_entry("good-body-character"),
+                    _entry("good-smooth-npc")]
+        caught = {"state": "flagged", "suspicions": [
+            {"outcome": cor.CORROBORATED, "class": "proportion",
+             "source": "vl"}], "flag_written": True}
+        rows = [self._judged_row(entry["id"], caught)
+                for entry in (body, smooth) for _ in range(3)]
+        score = run.score_configuration(rows, [body, smooth, *carriers])
+        self.assertEqual(
+            score["entries"]["defect-proportion-body"]["readings"], 3)
+        self.assertEqual(
+            score["entries"]["defect-proportion-smooth"]["caught"], 3)
+        self.assertEqual(
+            score["entries"]["good-body-character"]["readings"], 0)
+        self.assertTrue(score["bar_passed"], score["bar_failures"])
+
+    def test_the_swapped_call_is_refused_with_the_mismatch_named(self):
+        # The rxhr aggregate's own call: the set's entries handed
+        # over where the rows belong. That died on KeyError 'entry'
+        # at the aggregate's first index, after every reading was
+        # burned; it now refuses up front, in words.
+        entries = [_entry("defect-proportion-body", kind="defect",
+                          expected={"verdict": "flagged",
+                                    "claims": ["proportion"]})]
+        rows = [self._judged_row("defect-proportion-body")]
+        with self.assertRaises(ValueError) as refused:
+            run.score_configuration(entries, rows)
+        self.assertIn("'entry'", str(refused.exception))
+        self.assertIn("swapped", str(refused.exception))
+
+    def test_an_unjudged_row_is_refused_with_the_mismatch_named(self):
+        row = self._judged_row("good-figure")
+        del row["judged"]
+        with self.assertRaises(ValueError) as refused:
+            run.score_configuration([row], [_entry()])
+        self.assertIn("judged", str(refused.exception))
+
+    def test_a_crashed_aggregate_writes_its_failure_where_the_summary_goes(self):
+        import io
+        import json as json_mod
+        from contextlib import redirect_stdout
+        from unittest import mock
+        d = Path(tempfile.mkdtemp())
+        manifest = d / "manifest.yaml"
+        manifest.write_text(
+            f"schema: {setlib.SCHEMA}\nentries:\n- id: good-figure\n",
+            encoding="utf-8")
+        recorded = d / "rows.jsonl"
+        recorded.write_text(
+            '{"entry": "good-figure", "model": "m", "rep": "old",'
+            ' "reading": 1, "outcome": "pass", "explanation": ""}\n',
+            encoding="utf-8")
+        out_path = d / "summary.json"
+        out = io.StringIO()
+        with mock.patch.object(setlib, "verify_manifest", return_value=[]), \
+                mock.patch.object(
+                    run, "score_configuration",
+                    side_effect=RuntimeError("planted aggregate failure")):
+            with redirect_stdout(out):
+                code = run.main([
+                    "--home", str(d),
+                    "--manifest", str(manifest),
+                    "--recorded", str(recorded),
+                    "--out", str(out_path),
+                ])
+        self.assertEqual(code, 2)
+        self.assertIn("AGGREGATE PROBLEM", out.getvalue())
+        record = json_mod.loads(out_path.read_text(encoding="utf-8"))
+        self.assertIn("planted aggregate failure",
+                      record["aggregate_error"])
+        self.assertEqual(len(record["readings"]), 1)
+        self.assertNotIn("configurations", record)
 
 
 class GuardTool(unittest.TestCase):
@@ -930,6 +1041,11 @@ class PresentationAgreement(unittest.TestCase):
         self.assertIn("enrols declared structure for heads, arms and legs", hunyuan)
         self.assertIn("no proportion bands", hunyuan)
         self.assertNotIn("declares no part measures", hunyuan)
+        # Issue #2176: this shape's charge carries the proportion
+        # leg too — the size question is asked wherever declared
+        # parts stand, and the settlement sentence above names
+        # what little settles it here.
+        self.assertIn("compare the size of each declared part", hunyuan)
         # The smooth shape (#2155): declared parts and bands, no
         # reference presented — no counting against a figure that is
         # not attached, and a missing claim is never settled.

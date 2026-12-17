@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":48928,"issue":"#2325","path":"tools/meshset/run.py","reason":"the aggregate shape refusal and the failure record: _check_score_inputs names an unrecognised record shape before scoring, and main writes a crashed aggregate's failure where the summary goes (issue #2325)","to":52277}]

@@ -18,7 +18,7 @@ The flow's last step is `export`, labeled "Send to the game". It is wired to tha
 
 Four other writers sit beside this send and are not it:
 
-- `dd data export` writes `data.json` (facets, links, and pair records for every subject).
+- `dd data export` writes `data.json` (facets, links, and pair records for every subject, plus the decision-name index).
 - `depthdriver/data/dataset.py` writes a training set.
 - `depthdriver/export/godot/tileset.py` writes a Godot TileSet beside the subject's art. `docs/EXPORT.md` keeps that file outside the export-folder contract.
 - `depthdriver/godot/deliver.py` copies the portable testbed into a Godot project at setup. It is the setup step it already is.

@@ -626,6 +626,61 @@ class PracticeWalk(GameCase):
         self.assertEqual(w.bad, [])
 
 
+class MarkContract(GameCase):
+    """Issue #1840: the mark endpoint's error paths answer in contract.
+
+    `StepsMixin.mark` raised ApiError without importing it, so the
+    "reason is required" path crashed with a NameError and the client
+    got a bare 500. The tests exercise the error paths, not only the
+    happy one: that is the defect class — an error path that itself
+    errors. The neighbouring step endpoints' error paths stand here
+    too, so the sweep that found one missing import keeps its proof.
+    """
+
+    def walk(self) -> Walk:
+        w = Walk(make_api(load_game(self.root), True), "mark")
+        w.call("POST", "/subjects", {"type": "coin", "name": "Gold"})
+        return w
+
+    def test_mark_with_a_reason_records_the_hard_flag(self):
+        w = self.walk()
+        code, out = w.call("POST", "/subjects/gold/mark", {"reason": "wrong metal"})
+        self.assertEqual(code, 200, out)
+        self.assertEqual(out["subject"]["dirty"]["hard"], ["wrong metal"])
+        # The mark stands on the record, not only in the answer.
+        code, out = w.call("POST", "/subjects/gold/mark", {"reason": "too shiny"})
+        self.assertEqual(code, 200, out)
+        self.assertEqual(out["subject"]["dirty"]["hard"], ["wrong metal", "too shiny"])
+
+    def test_mark_without_a_reason_is_a_400_in_plain_words(self):
+        w = self.walk()
+        for body in ({}, {"reason": None}, {"reason": "   "}):
+            code, out = w.call("POST", "/subjects/gold/mark", body)
+            self.assertEqual(code, 400, (body, out))
+            self.assertEqual(out["error"], "reason is required")
+
+    def test_mark_on_an_unknown_subject_is_a_400_in_plain_words(self):
+        w = self.walk()
+        code, out = w.call("POST", "/subjects/nope/mark", {"reason": "wrong metal"})
+        self.assertEqual(code, 400, out)
+        self.assertEqual(out["error"], "no subject nope")
+
+    def test_neighbouring_step_error_paths_answer_in_contract(self):
+        w = self.walk()
+        code, out = w.call("POST", "/subjects/gold/clear", {"kind": "bogus"})
+        self.assertEqual((code, out["error"]), (400, "kind is hard or soft"), out)
+        code, out = w.call("POST", "/subjects/nope/clear", {"kind": "hard"})
+        self.assertEqual((code, out["error"]), (400, "no subject nope"), out)
+        code, out = w.call("POST", "/subjects/gold/links", {"rel": "", "to": "gold"})
+        self.assertEqual((code, out["error"]), (400, "rel is required"), out)
+        code, out = w.call("POST", "/subjects/gold/links", {"rel": "near", "to": "nope"})
+        self.assertEqual((code, out["error"]), (400, "no subject nope"), out)
+        code, out = w.call("POST", "/subjects/gold/steps/bogus", {"action": "finish"})
+        self.assertEqual((code, out["error"]), (404, "no step bogus on a coin"), out)
+        code, out = w.call("POST", "/subjects/gold/sections/bogus", {"data": {}})
+        self.assertEqual((code, out["error"]), (404, "no section bogus"), out)
+
+
 class StillOwnership(GameCase):
     """Issue #1953: a picture belongs to the subject it was made for.
     The scratch scan's name reading settles a file on the longest
@@ -2917,6 +2972,45 @@ class Guards(LoadedGameCase):
         shutil.copy(gen / "gold-ok.png", gen / "gold-deadbeef.png")
         stills = api.handle("GET", "/api/studio/subjects/gold", {})[1]["stills"]
         self.assertEqual([Path(s["path"]).name for s in stills], ["gold-ok.png"])
+
+    def test_hidden_file_gate_judges_case_the_way_the_host_does(self):
+        # Issue #1859: the gate tested the name as the client typed it,
+        # case-sensitively, so on a case-insensitive host a differently
+        # cased spelling of a hidden name opened the hidden file. The
+        # gate now follows the host's case rules; both rules are judged
+        # here by simulating each host in turn.
+        from depthdriver.config import load as load_mod
+        from depthdriver.studio.backend import ApiError, Backend
+
+        backend = Backend(self.game)
+        wip = backend.wip()
+        wip.mkdir(parents=True, exist_ok=True)
+        (wip / "secret.png").write_bytes(b"hidden")
+        (wip / "Secret.png").write_bytes(b"visible twin")
+        exact = backend.rel(wip / "secret.png")
+        variant = backend.rel(wip / "Secret.png")
+
+        with mock.patch.object(load_mod, "host_folds_name_case", lambda: False):
+            # An exact host: the hidden name is refused, as it always
+            # was, and the case-variant is the different, visible file
+            # it is there — it is served.
+            with self.assertRaises(ApiError) as caught:
+                backend.resolve_file(exact)
+            self.assertEqual(caught.exception.status, 404)
+            self.assertEqual(backend.resolve_file(variant), (wip / "Secret.png").resolve())
+
+        with mock.patch.object(load_mod, "host_folds_name_case", lambda: True):
+            # A folding host: the variant spelling names the same file
+            # as the hidden one, so it is refused too — and a spelling
+            # that exists nowhere on disk is refused on the name alone,
+            # the way the filesystem would have served the hidden file.
+            with self.assertRaises(ApiError) as caught:
+                backend.resolve_file(variant)
+            self.assertEqual(caught.exception.status, 404)
+            shouted = str(Path(exact).with_name("SECRET.PNG"))
+            with self.assertRaises(ApiError) as caught:
+                backend.resolve_file(shouted)
+            self.assertEqual(caught.exception.status, 404)
 
     def test_simulate_env_alias(self):
         self.assertTrue(simulate_on({"DD_SIMULATE": "1"}))
@@ -7712,6 +7806,189 @@ class SmokeFreshnessClock(unittest.TestCase):
         self.assertIsNone(data["code_lag"])
         self.assertEqual(data["code"]["checkout"], self.MOVED)
         self.assertEqual(self._row(data)["state"], "stale")
+
+
+class SmokeWatcherCodeClock(unittest.TestCase):
+    """The freshness clock's second hand (issue #2322): the ledger is
+    the watch's record, made under the watch's code, and the watch
+    and the studio keep separate checkouts — the watch advances its
+    own, the studio's moves only when a hand deploys it. A payload
+    derived with the serving code alone therefore judges the watch's
+    entries against fingerprints the watch never recorded under, and
+    a case the watch completes under current code reads stale
+    forever. While a live watch stands, the derivation is the
+    watch's code's — read fresh from the checkout its lock records
+    beside its stamp — and the payload names the serving process's
+    own code standing behind the watch's. A fresh read of the
+    watch's code that cannot be made stands the serving code's
+    figures, with the lag named against the watch's code.
+
+    The hands are the standing seams plus the lock file: the loaded
+    stamp is set on the instance, the checkout's head is the mixin's
+    probe, the fresh derivation is the freshderive module's route,
+    and the watch's record is a lock written beside the ledger."""
+
+    CASE = "workflow:klein-base-4b"
+    LOADED = "a" * 40
+    WATCH = "c" * 40
+
+    def setUp(self):
+        self.root = fresh_game()
+        self.td = tempfile.mkdtemp(prefix="dd-smoke-watchcode-")
+        self.ledger_file = Path(self.td) / "smoke.json"
+        self.env = mock.patch.dict(os.environ, {"DD_SMOKE_FILE": str(self.ledger_file)})
+        self.env.start()
+        self.api = make_api(load_game(self.root), False)
+        self.backend = self.api.b
+        from depthdriver.smoke import cases as cases_mod
+        from depthdriver.smoke import ledger as ledger_mod
+
+        self.cases = cases_mod.derive_cases()
+        self.case = next(c for c in self.cases if c.id == self.CASE)
+        self.watch_root = Path(self.td) / "watchtree"
+        entry = {"at": "2026-12-16T05:00:00-06:00", "by": None, "machine": "testbox",
+                 "profile": "rtx3080-16gb", "verdict": "pass", "seconds": 33.9,
+                 "vram_mib": 9059, "fingerprint": self.case.fingerprint,
+                 "measurements": {}, "problems": [], "notProven": [],
+                 "request": {"prompt": "a brass compass", "negative": None,
+                             "seed": 4242, "size": [512, 512],
+                             "workflow": "klein-base-4b", "models": [], "settings": {}}}
+        ledger_mod.record(self.CASE, entry, self.ledger_file)
+        # The standing studio: built on LOADED, its checkout unmoved.
+        self.backend._smoke_loaded_stamp = self.LOADED
+        self.backend._smoke_checkout_head = lambda: self.LOADED
+
+    def tearDown(self):
+        self.env.stop()
+        shutil.rmtree(self.td, ignore_errors=True)
+        cleanup(self.root)
+
+    def _payload(self):
+        status, data = self.api.handle("GET", "/api/studio/smoke", {})
+        self.assertEqual(status, 200)
+        return data
+
+    def _row(self, data):
+        return next(r for r in data["workflows"] if r["id"] == "klein-base-4b")
+
+    def _lock(self, doc):
+        (Path(self.td) / "smoke-watch.lock").write_text(json.dumps(doc), encoding="utf-8")
+
+    def _watch_lock(self, **fields):
+        doc = {"pid": os.getpid(), "started": "2026-12-16T09:00:00-06:00",
+               "code": self.WATCH}
+        doc.update(fields)
+        self._lock(doc)
+
+    def _moved_cases(self):
+        """The case list the serving code derives: the same cases,
+        but klein's fingerprint is a different string — the serving
+        checkout's judges moved since the entry was recorded, so
+        under the serving derivation the standing pass reads stale.
+        The watch's code derives the recorded fingerprint (the real
+        list above); that difference is the whole incident."""
+        import dataclasses
+
+        return [dataclasses.replace(c, fingerprint="f" * 16)
+                if c.id == self.CASE else c for c in self.cases]
+
+    def test_the_watchers_code_derives_and_the_recorded_pass_reads_pass(self):
+        from depthdriver.smoke import cases as cases_mod
+        from depthdriver.smoke import freshderive
+
+        self._watch_lock(checkout=str(self.watch_root))
+        with mock.patch.object(cases_mod, "derive_cases",
+                               return_value=self._moved_cases()), \
+                mock.patch.object(freshderive, "derive_fresh",
+                                  return_value=self.cases) as fresh:
+            data = self._payload()
+        fresh.assert_called_once_with(self.watch_root)
+        self.assertEqual(self._row(data)["state"], "pass",
+                         "a case the watch completed under its code reads "
+                         "stale in the payload — judged by the serving code")
+        self.assertEqual(data["code"]["checkout"], self.WATCH,
+                         "the payload does not name the watch's code as "
+                         "the code that computed the figures")
+        self.assertIsNone(data["code_lag"])
+        # The serving process's own code standing behind the watch's
+        # is named on the payload, beside the watch's own line.
+        self.assertEqual(data["code_behind_watcher"],
+                         {"serving": self.LOADED, "watcher_code": self.WATCH})
+        self.assertEqual(data["watcher"]["code"], self.WATCH)
+        # The watch's derivation is cached under its code: the next
+        # payload does not pay for the fresh read again.
+        with mock.patch.object(freshderive, "derive_fresh",
+                               side_effect=AssertionError("derived fresh again")):
+            self.assertEqual(self._payload()["code"]["checkout"], self.WATCH)
+
+    def test_a_failed_watch_read_stands_the_serving_code_and_names_the_lag(self):
+        from depthdriver.smoke import cases as cases_mod
+        from depthdriver.smoke import freshderive
+
+        self._watch_lock(checkout=str(self.watch_root))
+        with mock.patch.object(cases_mod, "derive_cases",
+                               return_value=self._moved_cases()), \
+                mock.patch.object(
+                    freshderive, "derive_fresh",
+                    side_effect=freshderive.FreshDerivationError("no read")):
+            data = self._payload()
+        self.assertEqual(data["code"]["checkout"], self.LOADED,
+                         "the payload names a code its figures were not "
+                         "computed with")
+        self.assertEqual(data["code_lag"],
+                         {"computed_with": self.LOADED, "watcher_code": self.WATCH})
+        self.assertEqual(data["code_behind_watcher"],
+                         {"serving": self.LOADED, "watcher_code": self.WATCH})
+
+    def test_a_watch_on_the_serving_code_needs_no_fresh_read(self):
+        from depthdriver.smoke import freshderive
+
+        self._lock({"pid": os.getpid(), "started": "2026-12-16T09:00:00-06:00",
+                    "code": self.LOADED, "checkout": str(self.watch_root)})
+        with mock.patch.object(freshderive, "derive_fresh",
+                               side_effect=AssertionError("derived fresh")):
+            data = self._payload()
+        self.assertEqual(self._row(data)["state"], "pass")
+        self.assertEqual(data["code"]["checkout"], self.LOADED)
+        self.assertIsNone(data["code_lag"])
+        self.assertIsNone(data["code_behind_watcher"],
+                          "the two codes agree — nothing stands behind")
+
+    def test_a_watch_code_the_serving_checkout_stands_at_derives_from_this_tree(self):
+        from depthdriver import REPO_DIR
+        from depthdriver.smoke import freshderive
+
+        # A watch from before checkout recording: its lock names the
+        # code but no tree. The serving checkout stands at that very
+        # code, so this tree IS the watch's code and the fresh read
+        # is made from it, as the standing clock reads a moved
+        # checkout.
+        self._watch_lock()
+        self.backend._smoke_checkout_head = lambda: self.WATCH
+        with mock.patch.object(freshderive, "derive_fresh",
+                               return_value=self.cases) as fresh:
+            data = self._payload()
+        fresh.assert_called_once_with(REPO_DIR)
+        self.assertEqual(self._row(data)["state"], "pass")
+        self.assertEqual(data["code"]["checkout"], self.WATCH)
+        self.assertIsNone(data["code_lag"])
+        self.assertEqual(data["code_behind_watcher"],
+                         {"serving": self.LOADED, "watcher_code": self.WATCH})
+
+    def test_a_watch_that_recorded_no_code_leaves_the_standing_clock(self):
+        from depthdriver.smoke import freshderive
+
+        self._lock({"pid": os.getpid(), "started": "2026-12-16T09:00:00-06:00",
+                    "activity": {"kind": "waiting",
+                                 "since": "2026-12-16T10:00:00-06:00"}})
+        with mock.patch.object(freshderive, "derive_fresh",
+                               side_effect=AssertionError("derived fresh")):
+            data = self._payload()
+        self.assertEqual(self._row(data)["state"], "pass")
+        self.assertEqual(data["code"]["checkout"], self.LOADED)
+        self.assertIsNone(data["code_lag"])
+        self.assertIsNone(data["code_behind_watcher"])
+        self.assertEqual(data["watcher"]["code"], "code unrecorded")
 
 
 class SmokeWatcherState(unittest.TestCase):
