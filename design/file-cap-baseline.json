@@ -1345,35 +1345,29 @@
   "bytes": 29155
  },
  {
-    "path": "depthdriver/studio/picchecks.py",
-    "bytes": 90146,
-    "raises": [
-      {
-        "from": 88940,
-        "to": 89262,
-        "reason": "the smooth review-reference fix: the smooth handler names the run's front picture, the runner records it as the review's reference, and the sim backend names it the same way",
-        "issue": "#2049"
-      },
-      {
-        "from": 89262,
-        "to": 89741,
-        "reason": "the edit handler returns the drawn picture's used entry, so an edit run records the prompt it sent",
-        "issue": "#2050"
-      },
-      {
-        "from": 89741,
-        "to": 90146,
-        "reason": "issues #2149, #2150, #2151, #2152: the checklist review's charge/settle agreement \u2014 one reply contract with no verdict field, the facing denomination and abstention, the frame-named scale charge",
-        "issue": "#2149"
-      },
-      {
-        "from": 90146,
-        "to": 90665,
-        "reason": "the overlay plate-keying fix: the _overlay docstring names the keying and its reason, and the fallback path keys the approved picture before fitting it (issue #1694)",
-        "issue": "#1694"
-      }
-    ]
-  },
+  "path": "depthdriver/studio/picchecks.py",
+  "bytes": 90146,
+  "raises": [
+   {
+    "from": 88940,
+    "to": 89262,
+    "reason": "the smooth review-reference fix: the smooth handler names the run's front picture, the runner records it as the review's reference, and the sim backend names it the same way",
+    "issue": "#2049"
+   },
+   {
+    "from": 89262,
+    "to": 89741,
+    "reason": "the edit handler returns the drawn picture's used entry, so an edit run records the prompt it sent",
+    "issue": "#2050"
+   },
+   {
+    "from": 89741,
+    "to": 90146,
+    "reason": "issues #2149, #2150, #2151, #2152: the checklist review's charge/settle agreement \u2014 one reply contract with no verdict field, the facing denomination and abstention, the frame-named scale charge",
+    "issue": "#2149"
+   }
+  ]
+ },
  {
   "path": "depthdriver/studio/sim.py",
   "bytes": 46417,
@@ -1523,47 +1517,41 @@
   "bytes": 14091
  },
  {
-    "path": "tools/affected_tests.py",
-    "bytes": 27036,
-    "raises": [
-      {
-        "from": 25726,
-        "to": 25758,
-        "reason": "tools/coupling.py is the coupling pattern's one tool: a single stdlib file carried identically by every coupled repo",
-        "issue": "#2112"
-      },
-      {
-        "from": 25758,
-        "to": 25901,
-        "reason": "the baseline pawl's guard inputs gain the growth denominations and the growth renderer",
-        "issue": "#2179"
-      },
-      {
-        "from": 25901,
-        "to": 27121,
-        "reason": "the workflow drift check enters as a new tool over the cap, and the guard wiring grows check_pr.py and affected_tests.py",
-        "issue": "#2184"
-      },
-      {
-        "from": 27121,
-        "to": 27488,
-        "reason": "the fingerprint-records guard step and its GUARD_INPUTS registration (issue #2212)",
-        "issue": "#2212"
-      },
-      {
-        "from": 26268,
-        "to": 27036,
-        "reason": "GameRight's baseline adjudication runs in the gate beside the pawl (issue #2241): the new baseline_gr_check guard, its check_pr step and guard inputs, and its code-map row",
-        "issue": "#2241"
-      },
-      {
-        "from": 27036,
-        "to": 27631,
-        "reason": "the affected-tests selector learns that a deleted test file selects nothing (issue #2312's whole-file test cuts were the first deletions to meet the defect)",
-        "issue": "#2312"
-      }
-    ]
-  },
+  "path": "tools/affected_tests.py",
+  "bytes": 27036,
+  "raises": [
+   {
+    "from": 25726,
+    "to": 25758,
+    "reason": "tools/coupling.py is the coupling pattern's one tool: a single stdlib file carried identically by every coupled repo",
+    "issue": "#2112"
+   },
+   {
+    "from": 25758,
+    "to": 25901,
+    "reason": "the baseline pawl's guard inputs gain the growth denominations and the growth renderer",
+    "issue": "#2179"
+   },
+   {
+    "from": 25901,
+    "to": 27121,
+    "reason": "the workflow drift check enters as a new tool over the cap, and the guard wiring grows check_pr.py and affected_tests.py",
+    "issue": "#2184"
+   },
+   {
+    "from": 27121,
+    "to": 27488,
+    "reason": "the fingerprint-records guard step and its GUARD_INPUTS registration (issue #2212)",
+    "issue": "#2212"
+   },
+   {
+    "from": 26268,
+    "to": 27036,
+    "reason": "GameRight's baseline adjudication runs in the gate beside the pawl (issue #2241): the new baseline_gr_check guard, its check_pr step and guard inputs, and its code-map row",
+    "issue": "#2241"
+   }
+  ]
+ },
  {
   "path": "tools/baseline_gr_check.py",
   "bytes": 10169,
