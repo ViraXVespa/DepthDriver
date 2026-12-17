@@ -30,7 +30,7 @@ import { fetchInfo, get, post, PinRequired } from "../api";
 import { useToast } from "../shell/toast";
 import "../smoke/smoke.css";
 import {
-  CATEGORIES, reviewQueue, smokeCounts, type CategoryKey,
+  CATEGORIES, isMachineAuthor, reviewQueue, setMachineAuthors, smokeCounts, type CategoryKey,
 } from "../smoke/categories";
 import { methodOf, modelOf, type RegistryShape } from "../smoke/record";
 import {
@@ -87,6 +87,13 @@ export function Smoke() {
   });
   const infoQuery = useQuery({ queryKey: ["info"], queryFn: fetchInfo, retry: false });
   const data = smokeQuery.data;
+  // The machine note authors' names ride the payload (issue
+  // #2300): the bucketing and the record read them from where this
+  // fetch lands them, so a rename on the backend alone changes
+  // what the surface treats as a machine author. Set on every
+  // render the payload stands behind — the read is idempotent,
+  // and a payload without the names clears them.
+  setMachineAuthors(data?.machine_authors);
   const registry = (infoQuery.data as unknown as { registry?: RegistryShape } | undefined)
     ?.registry ?? null;
 
@@ -222,10 +229,7 @@ export function Smoke() {
       ...(answer.person_flag !== undefined ? { person_flag: answer.person_flag } : {}),
       flagged: answer.notes.filter((n) => n.flagged && !n.resolution).length,
       vl_flagged: answer.notes.filter(
-        (n) =>
-          n.flagged &&
-          !n.resolution &&
-          (n.by === "VL review" || n.by === "Mesh corroboration"),
+        (n) => n.flagged && !n.resolution && isMachineAuthor(n.by),
       ).length,
     }));
   const applyReview = (row: SmokeRow, review: QueueRecord) =>
