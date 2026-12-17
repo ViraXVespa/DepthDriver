@@ -145,6 +145,33 @@ not a check.
   it. `laptop-queue.py staged` reads the registry and the feeder's
   state back; `unstage <entry-id>` marks an undispatched entry
   withdrawn.
+- **An entry may declare its own prep check (#2334).** The stage
+  checks judge an entry's shape; they cannot see inside a script
+  job's own prep — the ledger reads and record lookups its script
+  performs before any work — so a staged script whose prep would
+  refuse read identical to one whose prep would pass, right up to
+  dispatch (job 342z, #576: the refusal cost the channel's idle
+  gap and taught the house nothing until the feeder dispatched
+  it). `laptop-queue.py stage --prep-check "<command>"` declares
+  the job's prep as a command the stage route runs at stage time,
+  on the staging machine, against the current tree, before any
+  upload or registry contact; a failure refuses the stage with
+  the check's own output named, and `stage --preflight` runs it
+  and stages nothing. The staged payload rides in the environment
+  (`LQ_PREP_*`: kind, title, issue, checkout, and the command,
+  dd string, or local script path), so the check reads exactly
+  what the job's own prep will read; `--prep-timeout` bounds it
+  (default 300 s). The registered entry carries the declaration
+  (`prep_check`), and the feeder carries it onto the job file —
+  the denomination stands on the entry, so the check that runs
+  is the one the job itself declares. The feeder judges only the
+  declaration's shape (a present `prep_check` that is not a
+  command string is skipped and named); it never re-runs the
+  check — stage time is where it runs. An entry declaring no prep
+  check stages exactly as before, and its first prep run is still
+  at dispatch; for those, the interim practice stands (the
+  staging seat runs the job's prep checks by hand before staging
+  and names the evidence on the issue, #2336).
 - **The feeder number derives from the issue's `priority:*`
   label.** Two priority scales exist — this numeric one and the
   issues' `priority:critical/high/medium/low` labels — and the
@@ -363,3 +390,11 @@ hidden consoles and were verified windowless by the same sampling.
   The dd subcommand set is derived live from the CLI's parser on
   both sides, never copied; an unreadable set refuses, never
   passes silently.
+- 2026-12-17 (#2334): a staged entry may declare its own prep
+  check. The stage route runs the declared command at stage
+  time, before any upload or registry contact, and a failure
+  refuses the stage with the check's output named; the entry
+  carries the declaration and the feeder carries it onto the
+  job file. The interim hand-run practice (#2336) is the
+  declared check's manual form and stands for entries that
+  declare none.
