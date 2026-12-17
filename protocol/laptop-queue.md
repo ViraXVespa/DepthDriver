@@ -180,6 +180,44 @@ not a check.
   at dispatch; for those, the interim practice stands (the
   staging seat runs the job's prep checks by hand before staging
   and names the evidence on the issue, #2336).
+- **An entry may carry a release condition (#2394).** Staging a
+  programme's steps is not the same as releasing them: a step
+  whose input is its predecessor's product must not dispatch
+  because the lane is idle. `laptop-queue.py stage --after-entry
+  <entry-id>` (or `--after-job <job-id>` — one condition at most)
+  holds the entry in the feeder until the predecessor's job
+  stands in `done\` with result `succeeded`, read from the queue's
+  own records; the successor then promotes itself on a later
+  cycle, no agent act in the path. Stage refuses a condition
+  whose reference names nothing standing. A held entry is not a
+  candidate and never blocks the entries behind it; the feeder's
+  state names every hold with the condition's current state,
+  every cycle. A predecessor that ends failed / refused /
+  skipped / withdrawn never meets the condition: the hold names
+  the terminal state, and release is an agent act (unstage,
+  re-stage) — the feeder never guesses past a failure. The
+  condition rides onto the dispatched job file as provenance.
+- **An entry denominates its route, and failure is route-scoped
+  (#2394, as amended by the Author 2026-12-17: "Shouldn't it flag
+  that route as broken and move on to the next queued job that
+  uses different routes?").** `stage --route <name>` declares the
+  driver / workflow identity the entry runs; the denomination is
+  a requirement for a promotable entry, like a complete payload —
+  stage refuses without it, and the feeder holds a route-less
+  entry, named. When a feeder job lands failed / refused, its
+  route stands broken: the feeder writes the outcome onto the
+  registry entry itself, names the broken route in its state and
+  its log, and holds every entry on that route while promoting
+  the next promotable entry whose route differs. A route stands
+  broken until it is deliberately re-entered — a job on it lands
+  succeeded (the latest event decides), or a new entry on it is
+  staged after the failure (the re-stage is the desk's recorded
+  statement that the route was addressed; the stage checks are
+  where its evidence stands). The broken route's diagnosis
+  proceeds off the channel; moving on never re-runs the broken
+  route. The discipline that makes moving on possible is the
+  staging desks': denominated successors are staged as they are
+  denominated, so a failure leaves the queue somewhere to go.
 - **The feeder number derives from the issue's `priority:*`
   label.** Two priority scales exist — this numeric one and the
   issues' `priority:critical/high/medium/low` labels — and the
@@ -222,7 +260,8 @@ not a check.
   it. An unreadable registry is a no-op cycle — the feeder never
   invents a registry it could not read. A refused or failed
   dispatched job is the queue's own record (`done\<id>.result.json`);
-  the feeder does not retry it.
+  the feeder does not retry it — it flags the job's route broken
+  (the route bullet above) and moves on to different routes.
 - **State is read from the queue's records.** The registry (what is
   staged, dispatched, skipped, withdrawn — with job ids),
   `gpu-feeder.log` (append-only; a clean cycle logs nothing), and
@@ -495,3 +534,14 @@ hidden consoles and were verified windowless by the same sampling.
   is GPU-class in effect and serializes exactly as before; the
   client stamps the outcome once (`class_effective` /
   `class_reason`) and every reader reads the stamp.
+- 2026-12-17 (#2394): the feeder learns release conditions and
+  routes — the queue feeds itself through a programme, and a
+  failure stops a route, not the channel. An entry may carry one
+  release condition (`--after-entry` / `--after-job`), held
+  visibly until the predecessor's job succeeds and dead-held,
+  named, when it cannot; and every entry denominates its route
+  (`--route`, required at stage), so a failed job flags its
+  route broken on the queue's record and the promoter moves on
+  to the next promotable job on a different route. The design
+  denomination, with the Author's amendment of the same day,
+  stands on issue #431.
