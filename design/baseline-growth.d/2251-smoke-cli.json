@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":20617,"issue":"#2251","path":"depthdriver/smoke/cli.py","reason":"the watch start wires the lock's wait from the startup-gate flag, and the --idle-seconds help and the _cmd_watch docstring name the lock wait (issue #2251)","to":20902}]

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Fail when a hand-written copy of a fact drifts from the place that owns it.
 
-Seven copies are guarded here (the VRAM figures have their own guard,
+Nine copies are guarded here (the VRAM figures have their own guard,
 tools/vram_check.py, and the CLI table its generator, tools/cli_doc.py):
 
 - **Workflow notes.** The MarkdownNote inside a saved workflow cannot be kept
@@ -52,11 +52,32 @@ tools/vram_check.py, and the CLI table its generator, tools/cli_doc.py):
   resolved relative links, so nothing stopped the next one (issue
   #1865). Every relative `](...)` target in every tracked Markdown file
   must resolve to a tracked file (or a folder holding tracked files).
+- **Environment overrides.** docs/CONFIG.md's environment-override list
+  is the contract for the `DD_*` variables, and each variable stands in
+  the code as a quoted literal (the host loader's ENV map, an
+  environ.get, a program finder's argument). Four host overrides —
+  `DD_GODOT` and the voice tools' `*_CMD` variables — were honoured
+  for months with no doc naming them, so an env var set in the
+  environment silently won over the host file and nobody could see
+  why (issue #1929). Every variable the package reads must be named
+  in the list, or in the one doc home the table below assigns it;
+  the list may name only variables the code reads.
+- **Clip tools.** docs/TOOLS.md's Clips section is the operator
+  reference for `dd clip`, and its tool table and Python list are hand
+  copies of the registry in depthdriver/clip/cli.py. The copies
+  drifted: four tools (audiocheck, continuity, sigscan, seqextract)
+  stood in `--help` with no row anywhere in the docs, and the section
+  still said clips are written without sound, a claim #1083 reversed
+  (issue #1927). Every registered tool needs a table row and its
+  edit function a place in the Python list, neither list may name a
+  tool that does not exist, and the section may not claim clips are
+  written without sound.
 
 Run by tools/check_pr.py; run it by hand with `python tools/docs_check.py`.
 """
 from __future__ import annotations
 
+import ast
 import json
 import re
 import sys
@@ -358,10 +379,180 @@ def check_links() -> list[str]:
     return problems
 
 
+# Where a DD_* variable the code reads is documented, when its home is
+# not docs/CONFIG.md's environment-override list itself: the locators
+# are named in CONFIG.md's own prose, and each store-path override in
+# its subsystem's doc. A variable read in code with no place in the
+# list and no entry here fails check_env_overrides, so a new variable
+# cannot slip in undocumented (issue #1929).
+ENV_DOC_HOMES: dict[str, str] = {
+    "DD_HOST_FILE": "docs/CONFIG.md",
+    "DD_GAME": "docs/CONFIG.md",
+    "DD_BENCH_FILE": "docs/BENCHMARKS.md",
+    "DD_SIZES_FILE": "docs/SIZES.md",
+    "DD_GOLDEN_FILE": "docs/GOLDEN.md",
+    "DD_SMOKE_FILE": "docs/SMOKE.md",
+}
+
+_ENV_VAR_RE = re.compile(r"""["'](DD_[A-Z0-9_]+)["']""")
+
+
+def _code_env_vars() -> set[str]:
+    """Every DD_* name the package reads from the environment. Each one
+    stands in the code as a quoted literal: a key of the host loader's
+    ENV map, an environ.get argument, or the variable name a program
+    finder is handed."""
+    found: set[str] = set()
+    for path in sorted((REPO / "depthdriver").rglob("*.py")):
+        found |= set(_ENV_VAR_RE.findall(path.read_text(encoding="utf-8")))
+    return found
+
+
+def _config_env_list(doc: str) -> set[str]:
+    """The DD_* names in docs/CONFIG.md's environment-override paragraph."""
+    for paragraph in doc.split("\n\n"):
+        if paragraph.lstrip().startswith("Environment overrides:"):
+            return set(re.findall(r"DD_[A-Z0-9_]+", paragraph))
+    return set()
+
+
+def check_env_overrides() -> list[str]:
+    problems: list[str] = []
+    config = REPO / "docs" / "CONFIG.md"
+    if not config.is_file():
+        return ["docs/CONFIG.md: the config contract is missing"]
+    listed = _config_env_list(config.read_text(encoding="utf-8"))
+    if not listed:
+        problems.append("docs/CONFIG.md: the 'Environment overrides:' paragraph is missing")
+    homes: dict[str, str] = {}
+    for var, rel in ENV_DOC_HOMES.items():
+        home = REPO / rel
+        homes[var] = home.read_text(encoding="utf-8") if home.is_file() else ""
+    for var in sorted(_code_env_vars() - listed):
+        if var not in ENV_DOC_HOMES:
+            problems.append(
+                f"depthdriver: the code reads {var} from the environment but "
+                "docs/CONFIG.md's environment-override list never names it and "
+                "tools/docs_check.py holds no other doc home for it; name it in "
+                "the list or give it a home in ENV_DOC_HOMES")
+        elif var not in homes[var]:
+            problems.append(
+                f"depthdriver: the code reads {var} from the environment but "
+                f"{ENV_DOC_HOMES[var]}, its documented home, never names it")
+    for var in sorted(listed - _code_env_vars()):
+        problems.append(
+            f"docs/CONFIG.md: the environment-override list names {var}, but "
+            "no code in depthdriver/ reads it; remove it from the list or "
+            "restore the read")
+    return problems
+
+
+# How docs/TOOLS.md's Python list names a dd clip tool's function in
+# depthdriver.clip.edit, when the function's name differs from the
+# tool's: a tool whose function is missing from this table is expected
+# in the list under its own name. A tool with a differently-named
+# function and no entry here fails check_clip_tools, so it cannot
+# slip in silently (issue #1927).
+CLIP_EDIT_FUNCTIONS: dict[str, str] = {
+    "verify": "verify_join",
+}
+
+# The stale sound claim the Clips section may not make: since #1083 a
+# source's audio is carried through every clip tool, never silently
+# dropped.
+CLIP_SOUND_CLAIM = "without sound"
+
+
+def _clip_tool_names() -> list[str]:
+    """The dd clip tool names, from the registry that owns them: the
+    TOOLS list in depthdriver/clip/cli.py. The registry is a list
+    literal, so the parse below reads the registry itself."""
+    tree = ast.parse((REPO / "depthdriver" / "clip" / "cli.py").read_text(encoding="utf-8"))
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and any(
+                isinstance(t, ast.Name) and t.id == "TOOLS" for t in node.targets):
+            return [elt.elts[0].value for elt in node.value.elts
+                    if isinstance(elt, ast.Tuple) and elt.elts
+                    and isinstance(elt.elts[0], ast.Constant)
+                    and isinstance(elt.elts[0].value, str)]
+    return []
+
+
+def _clip_section(doc: str) -> str:
+    """docs/TOOLS.md's Clips section, from its heading to the next."""
+    parts = doc.split("## Clips: `dd clip`", 1)
+    if len(parts) < 2:
+        return ""
+    return parts[1].split("\n## ", 1)[0]
+
+
+def _clip_table_names(section: str) -> set[str]:
+    """The tool names in the first cells of the section's tool table
+    (one row may name several tools, as the crop/zoom/fit row does)."""
+    names: set[str] = set()
+    for line in section.splitlines():
+        if line.startswith("| `"):
+            names |= set(re.findall(r"`([^`]+)`", line.split("|")[1]))
+    return names
+
+
+def _clip_python_names(section: str) -> list[str] | None:
+    """The edit functions the section's 'From Python' list names, or
+    None when the list is not there."""
+    match = re.search(r"from depthdriver\.clip import edit` \(([^)]*)\)", section)
+    if not match:
+        return None
+    return re.findall(r"`([^`]+)`", match.group(1))
+
+
+def check_clip_tools() -> list[str]:
+    problems: list[str] = []
+    path = REPO / "docs" / "TOOLS.md"
+    if not path.is_file():
+        return ["docs/TOOLS.md: the operator reference is missing"]
+    section = _clip_section(path.read_text(encoding="utf-8"))
+    if not section:
+        return ["docs/TOOLS.md: the '## Clips: `dd clip`' section is missing"]
+    tools = _clip_tool_names()
+    if not tools:
+        return ["depthdriver/clip/cli.py: the TOOLS registry could not be read"]
+    table = _clip_table_names(section)
+    for name in tools:
+        if name not in table:
+            problems.append(
+                f"docs/TOOLS.md: `dd clip {name}` is a clip tool but has no row "
+                "in the Clips section's tool table")
+    for name in sorted(table - set(tools)):
+        problems.append(
+            f"docs/TOOLS.md: the Clips section's tool table names `{name}`, "
+            "which is not a dd clip tool; remove the row or restore the tool")
+    listed = _clip_python_names(section)
+    if listed is None:
+        problems.append("docs/TOOLS.md: the Clips section's 'From Python' list is missing")
+    else:
+        wanted = [CLIP_EDIT_FUNCTIONS.get(name, name) for name in tools]
+        for fn in wanted:
+            if fn not in listed:
+                problems.append(
+                    f"docs/TOOLS.md: the Clips section's Python list never names "
+                    f"`{fn}`, the edit function of a clip tool")
+        for fn in listed:
+            if fn not in wanted:
+                problems.append(
+                    f"docs/TOOLS.md: the Clips section's Python list names `{fn}`, "
+                    "which is no clip tool's edit function")
+    if CLIP_SOUND_CLAIM in section:
+        problems.append(
+            "docs/TOOLS.md: the Clips section says clips are written "
+            f"'{CLIP_SOUND_CLAIM}'; since #1083 a source's audio is carried "
+            "through every clip tool — say what happens to the soundtrack instead")
+    return problems
+
+
 def main() -> int:
     problems = (check_notes() + check_models() + check_starters() + check_field_notes()
                 + check_workflow_titles() + check_telemetry() + check_checks_copy()
-                + check_links())
+                + check_links() + check_env_overrides() + check_clip_tools())
     for problem in problems:
         print(f"docs_check: {problem}")
     if problems:
@@ -373,8 +564,12 @@ def main() -> int:
           f"({total} types, pixel in {with_pixel}), the field-notes routes, index, "
           f"and folder agree, the WORKFLOWS.md title table matches the catalog's "
           f"declared inputs, the TELEMETRY.md event list matches the code, "
-          f"the shipped checks.yaml matches the minigame fixture's copy, and "
-          f"every relative Markdown link resolves to a tracked file")
+          f"the shipped checks.yaml matches the minigame fixture's copy, "
+          f"every relative Markdown link resolves to a tracked file, "
+          f"the CONFIG.md environment-override list matches the DD_* "
+          f"variables the code reads, and the TOOLS.md Clips table and "
+          f"Python list match the clip tool registry, with no stale "
+          f"sound claim")
     return 0
 
 

@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":15744,"issue":"#1924","path":"depthdriver/ops/chains.py","reason":"recipe chains and review prepare pass the subject's type to Context.for_game (issue #1924)","to":15762}]

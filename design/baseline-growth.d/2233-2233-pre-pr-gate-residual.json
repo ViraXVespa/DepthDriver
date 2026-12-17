@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":16673,"issue":"#2233","path":"tools/pre_pr_gate.py","reason":"the gate's docstring records its residual nature (the #2233 shrink): the local runner for the declaration's direct steps, with the incapacity judgment retired from the step runner to the one landing-check consumption","to":17236}]
