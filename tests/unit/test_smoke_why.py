@@ -176,11 +176,10 @@ class WhyTests(unittest.TestCase):
         ComfyUI receives — not a bare 'something changed'."""
         text = self._planted(
             self.wcase, "driver",
-            lambda d: {**d, "files": {**d["files"],
-                                      "depthdriver.comfy.client": "0" * 16}})
+            lambda d: {**d, "code": "0" * 16})
         self.assertEqual(len(self._changed_lines(text)), 1, text)
         self.assertIn("the driver the run travels", text)
-        self.assertIn("depthdriver.comfy.client", text)  # the leaf that moved
+        self.assertIn("0" * 16, text)  # the leaf that moved
 
     def test_the_recorded_server_build_is_named(self):
         """An entry that records the server build (issue #1754) reads
