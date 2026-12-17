@@ -2,7 +2,7 @@
  "issues": [
   "#1808"
  ],
- "note": "The workflow view of the substitution seam's fingerprint move (issue #1808): the run path's execution leg moved behind the backend contract (drivers/backends.py) and the driver closure roots the local route's execute leg beside plan and run, so every workflow case's driver part changed shape and every fingerprint in this view moved with the tracked set's. The entries recorded under the old values read stale and are owed one re-run under the run path as it now stands. The move's own record is next-seam-1808.json; this companion carries the workflow cases, whose values stand outside the tracked baseline.",
+ "note": "The workflow view of the substitution seam's fingerprint move (issue #1808): the run path's execution leg moved behind the backend contract (drivers/backends.py) and the driver closure roots the local route's execute leg beside plan and run, so every workflow case's driver part changed shape and every fingerprint in this view moved with the tracked set's. The entries recorded under the old values read stale and are owed one re-run under the run path as it now stands. The move's own record is the seam-1808 record; this companion carries the workflow cases, whose values stand outside the tracked baseline.",
  "pin": "PRE_SEAM_1808_WORKFLOW_FINGERPRINTS",
  "seq": null,
  "supersedes": {
