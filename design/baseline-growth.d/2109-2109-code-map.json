@@ -1,1 +1,1 @@
-[{"baseline":"design/docs-baseline.json","from":13607,"issue":"#2109","path":"design/code-map.md","reason":"the Repo tooling row gains docs_gen.py","to":13622}]
+[{"baseline":"design/docs-baseline.json","from":13648,"issue":"#2109","path":"design/code-map.md","reason":"the Repo tooling row gains docs_gen.py and its test, test_docs_gen.py","to":13694}]
