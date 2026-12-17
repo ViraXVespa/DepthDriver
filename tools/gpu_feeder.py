@@ -71,6 +71,9 @@ def entry_problem(entry) -> str | None:
     if co is not None and (not isinstance(co, dict)
                            or co.get("mode") not in CHECKOUT_MODES):
         return "bad checkout"
+    prep = entry.get("prep_check")
+    if prep is not None and (not isinstance(prep, str) or not prep.strip()):
+        return "prep_check is not a command string"
     return None
 
 
@@ -121,6 +124,13 @@ def build_job(entry, job_id, when):
     }
     if entry.get("issue"):
         job["issue"] = entry["issue"]
+    if entry.get("prep_check"):
+        # The entry's declared prep check (issue #2334): the stage
+        # route already ran it, before the entry registered; the
+        # job file carries the denomination so the run's record
+        # names the check its staging stood on. The feeder does
+        # not re-run it — stage time is where it runs.
+        job["prep_check"] = entry["prep_check"]
     if entry["kind"] == "command":
         job["command"] = entry["command"]
     elif entry["kind"] == "dd":
