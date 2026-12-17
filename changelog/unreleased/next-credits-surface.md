@@ -1,5 +1,6 @@
 bump: patch
 ship: yes
+kind: added
 
 Credits: docs/credits.md added — the one place DepthDriver
 says thank you, in the GameRight credits format. It carries
