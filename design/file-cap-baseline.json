@@ -2036,7 +2036,7 @@
  },
  {
     "path": "tools/gpu_feeder.py",
-    "bytes": 33666,
+    "bytes": 35054,
     "raises": [
       {
         "from": null,
@@ -2060,6 +2060,12 @@
         "from": 19224,
         "to": 33666,
         "reason": "the #2394 release conditions and route standing: condition_state judges a staged entry's release condition (after_entry / after_job) from the queue's own records, plan_cycle holds unmet conditions and broken or undenominated routes by name without blocking the entries behind them, run_cycle reads route standing from done results joined to their job files and writes each outcome onto its registry entry, and build_job carries the condition and the route onto the job file; the file crosses the cap with the addition and stands recorded",
+        "issue": "#2394"
+      },
+      {
+        "from": 33666,
+        "to": 35054,
+        "reason": "the #2394 route-instant fix: _instant/_at_or_after/_strictly_after parse the two stamp shapes (staging-machine offset, runner offset) and route standing compares instants; the file crosses the cap with the addition and stands recorded",
         "issue": "#2394"
       }
     ]
