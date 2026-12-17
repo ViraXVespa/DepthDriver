@@ -667,7 +667,7 @@
  },
  {
   "path": "docs/TOOLS.md",
-  "bytes": 31679,
+  "bytes": 32392,
   "raises": [
    {
     "from": 25883,
@@ -701,8 +701,14 @@
    },
    {
     "from": 30623,
-    "to": 31679,
-    "reason": "the TOOLS.md Clips section gains the colourmatch row, its example line and its name in the Python list, as the docs_check clip-tools guard holds the section to the registry; re-denominated at the landing refresh onto ee59ed175 — main's #2091 raise had moved the base to 29609, and this change's growth is the same +1056 on the merged tree Re-denominated at the second landing refresh onto c8d65438c: #2073's landed raises had moved the bases (cli 19816, edit 109027, TOOLS 30623); this change's growth is unchanged (+951 / +8245 / +1056) and composes additively on the merged tree.",
+    "to": 31336,
+    "reason": "the title-animation landing, refreshed over the #2073 master landing: edit.py, cli.py and docs/TOOLS.md grow by the dd clip title tool on the merged tree, denominated per file in design/baseline-growth.d/2078-clip-edit.json, 2078-clip-cli.json and 2078-docs-tools.json (re-drafted on the merged tree)",
+    "issue": "#2078"
+   },
+   {
+    "from": 31336,
+    "to": 32392,
+    "reason": "the TOOLS.md Clips section gains the colourmatch row, its example line and its name in the Python list, as the docs_check clip-tools guard holds the section to the registry Re-denominated at the third landing refresh onto 4d3125e26: #2078's and #2393's landed raises had moved the bases (cli 21876, edit 114882, TOOLS 31336); this change's growth composes additively on the merged tree (the TOOLS list line now also carries #2078's `title`).",
     "issue": "#2076"
    }
   ]

@@ -159,7 +159,7 @@
  },
  {
   "path": "depthdriver/clip/cli.py",
-  "bytes": 20767,
+  "bytes": 22827,
   "raises": [
    {
     "from": 16211,
@@ -175,15 +175,21 @@
    },
    {
     "from": 19816,
-    "to": 20767,
-    "reason": "cli.py gains the colourmatch tool: its runner, its --ref and --strength flags, and its TOOLS registry entry Re-denominated at the second landing refresh onto c8d65438c: #2073's landed raises had moved the bases (cli 19816, edit 109027, TOOLS 30623); this change's growth is unchanged (+951 / +8245 / +1056) and composes additively on the merged tree.",
+    "to": 21876,
+    "reason": "the title-animation landing, refreshed over the #2073 master landing: edit.py, cli.py and docs/TOOLS.md grow by the dd clip title tool on the merged tree, denominated per file in design/baseline-growth.d/2078-clip-edit.json, 2078-clip-cli.json and 2078-docs-tools.json (re-drafted on the merged tree)",
+    "issue": "#2078"
+   },
+   {
+    "from": 21876,
+    "to": 22827,
+    "reason": "cli.py gains the colourmatch tool: its runner, its --ref and --strength flags, and its TOOLS registry entry Re-denominated at the third landing refresh onto 4d3125e26: #2078's and #2393's landed raises had moved the bases (cli 21876, edit 114882, TOOLS 31336); this change's growth composes additively on the merged tree (the TOOLS list line now also carries #2078's `title`).",
     "issue": "#2076"
    }
   ]
  },
  {
   "path": "depthdriver/clip/edit.py",
-  "bytes": 117272,
+  "bytes": 123127,
   "raises": [
    {
     "from": 95995,
@@ -199,8 +205,14 @@
    },
    {
     "from": 109027,
-    "to": 117272,
-    "reason": "edit.py gains the colour match: the per-scene palette statistics over continuity's sampled frames, the gain and offset derivation with its clamps, the per-scene lookup application, and the measured before/after account read off the delivered file Re-denominated at the second landing refresh onto c8d65438c: #2073's landed raises had moved the bases (cli 19816, edit 109027, TOOLS 30623); this change's growth is unchanged (+951 / +8245 / +1056) and composes additively on the merged tree.",
+    "to": 114882,
+    "reason": "the title-animation landing, refreshed over the #2073 master landing: edit.py, cli.py and docs/TOOLS.md grow by the dd clip title tool on the merged tree, denominated per file in design/baseline-growth.d/2078-clip-edit.json, 2078-clip-cli.json and 2078-docs-tools.json (re-drafted on the merged tree)",
+    "issue": "#2078"
+   },
+   {
+    "from": 114882,
+    "to": 123127,
+    "reason": "edit.py gains the colour match: the per-scene palette statistics over continuity's sampled frames, the gain and offset derivation with its clamps, the per-scene lookup application, and the measured before/after account read off the delivered file Re-denominated at the third landing refresh onto 4d3125e26: #2078's and #2393's landed raises had moved the bases (cli 21876, edit 114882, TOOLS 31336); this change's growth composes additively on the merged tree (the TOOLS list line now also carries #2078's `title`).",
     "issue": "#2076"
    }
   ]
@@ -1337,7 +1349,7 @@
  },
  {
   "path": "depthdriver/smoke/fixtures.py",
-  "bytes": 43536
+  "bytes": 43523
  },
  {
   "path": "depthdriver/smoke/genacct.py",
