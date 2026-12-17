@@ -2035,19 +2035,25 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
     r.step(f"every type ({len(types)}): steps page and first step read plainly", every_type)
 
     def scenario_route():
-        # Only games that carry a scenario can walk this; other games skip it
-        # (the starter has none yet, by design — the shipped catalog is empty).
+        # Only games that carry a scenario can walk this; other games skip
+        # it. What a game carries is the game's own — the minigame fixture's
+        # hand-authored scenario in one game, the starters `dd init`
+        # generates from the game's configuration in another (issue #1935)
+        # — so the walk describes the first listed scenario in its own
+        # words rather than assuming one game's content (issue #2369).
         st, out = r.api("/scenarios")
         assert st == 200, out
         if not out["scenarios"]:
             return
-        scid = out["scenarios"][0]["id"]
-        st, found = r.api(f"/scenarios/find?q={urllib.parse.quote('a hero with a coin')}")
+        first = out["scenarios"][0]
+        scid = first["id"]
+        ask = (first.get("asks") or [first.get("label") or ""])[0]
+        st, found = r.api(f"/scenarios/find?q={urllib.parse.quote(ask)}")
         assert st == 200 and [m["scenario"]["id"] for m in found["matches"]] == [scid], found
         go("/scenarios")
         pg.wait_for_selector("text=Start from a scenario")
-        pg.fill("input[placeholder='What do you want to make?']", "a hero with a coin")
-        pg.wait_for_selector("text=A hero who carries a coin")
+        pg.fill("input[placeholder='What do you want to make?']", ask)
+        pg.wait_for_selector(f"text={first['label']}")
         pg.wait_for_selector("text=You have this")
         shot("49-scenario-card", full=True)
         pg.fill("input[placeholder='Name for the first one']", "Routed Hero")
@@ -2057,8 +2063,18 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         pg.locator("#sheet button:has-text('Use this')").click()
         pg.wait_for_url("**/s/routed-hero")
         made = r.subj("routed-hero")["subject"]
-        assert made["scenario"] == f"{scid}@1.0.0", made.get("scenario")
-        assert any(l["rel"] == "carries" for l in made["links"]), made["links"]
+        assert made["scenario"] == f"{scid}@{first['version']}", made.get("scenario")
+        # Apply stands the links the scenario's own makes declare for the
+        # named subject — a link another outline declares to it, or one it
+        # declares to another outline — and no others (issue #2369).
+        outlines = found["matches"][0]["makes"]
+        head = outlines[0] if outlines else {}
+        linked = {link["id"] for link in made["links"]}
+        for other in outlines[1:]:
+            oid = f"routed-hero-{other.get('as')}"
+            declares = (other.get("link") or {}).get("to") == head.get("as") \
+                or (head.get("link") or {}).get("to") == other.get("as")
+            assert (oid in linked) == declares, made["links"]
     r.step("scenario: find, route card, preview sheet, apply stamps and links the subjects", scenario_route)
     ctx.close()
 

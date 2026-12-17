@@ -1,0 +1,5 @@
+bump: minor
+ship: yes
+kind: added
+
+The GPU feeder learns release conditions and routes (issue #2394; design denominated on issue #431). A staged entry may now carry one release condition — after_entry or after_job — and is held, visibly, in the feeder until the predecessor's job stands in done with result succeeded; the successor then promotes itself with no agent act in the path. A predecessor that ends failed, refused, skipped or withdrawn never meets its condition: the hold names the terminal state, and release is an agent act. Every entry also denominates its route — the driver or workflow identity it runs, declared at stage time (the client refuses a stage without one) and carried onto the job file — so a failed job flags its route broken on the queue's record and the promoter moves on to the next promotable job whose route differs, instead of the failure holding the channel. A route stands broken until it is deliberately re-entered: a job on it succeeds, or a new entry on it is staged after the failure. Holds never block the entries behind them, and the feeder's state read names every condition hold, route hold and broken route each cycle.

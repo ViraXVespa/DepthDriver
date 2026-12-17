@@ -28,6 +28,18 @@ name: What-it-does index
 # does not replace that check. It carries the page when main itself
 # moves. The last step runs the check, so a page that was carried
 # while its sources still disagree fails this job in the open.
+#
+# The page stands baselined in design/docs-baseline.json (the door
+# tier's recorded debt), so a regeneration that changes its size —
+# growth or shrinkage — would leave the docs baseline stale, and
+# no CI runs on this job's push to catch it; the next pull
+# request's docs-size prove would pay for a change it did not
+# cause. The step before the commit runs tools/carry_guard.py,
+# which fails this job closed on exactly that, naming the re-save
+# the baseline is owed; the re-save then lands in a pull request,
+# where the pawl and the prove judge it. The full denomination of
+# which derived surfaces each carry can move stands in
+# tools/carry_guard.py (issue #2133).
 
 on:
   push:
@@ -69,6 +81,8 @@ jobs:
       - run: pip install -r requirements.txt
       - name: Regenerate the index page
         run: python tools/index_doc.py --write
+      - name: The carried page does not leave the docs baseline stale
+        run: python tools/carry_guard.py docs/INDEX.md
       - name: Commit the page if it changed
         run: |
           if [ -n "$(git status --porcelain -- . ':!docs/INDEX.md')" ]; then

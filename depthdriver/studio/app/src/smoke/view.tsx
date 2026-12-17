@@ -174,19 +174,36 @@ export function SmokeView({
               than claiming instantaneity. */}
           {" The counts are counted from the ledger as this page updates, so they change as cases finish."}
           {checkout
-            ? ` Counted by the studio's code at checkout ${checkout} — the exact version of the studio that counted these.`
+            ? ` Counted by code at checkout ${checkout} — the exact version that counted these.`
             : ""}
           {/* The figures' freshness (issue #1978): the stamp above
               names the code that counted these, kept truthful by
               the freshness clock — a checkout that moved past the
               studio's loaded code is re-derived fresh, so the
-              stamp is that checkout's. When the fresh read cannot
-              be made, the lag stands here in plain words instead:
-              these are the older code's figures, and verdicts a
-              changed judge would mark out of date may still show
-              as current until the studio restarts. */}
-          {data.code_lag
-            ? ` The checkout has since moved to ${data.code_lag.checkout.slice(0, 7)}, and a fresh read of its code could not be made, so some of these figures may be out of date. Restart the studio to serve the new code.`
+              stamp is that checkout's; and while a watch stands,
+              the stamp is the watch's code, the code the results
+              were recorded under (issue #2322). When the fresh read
+              cannot be made, the lag stands here in plain words
+              instead: these are the older code's figures, and
+              verdicts a changed judge would mark out of date may
+              still show as current until the studio restarts. */}
+          {data.code_lag?.watcher_code
+            ? ` The watch runs code ${data.code_lag.watcher_code.slice(0, 7)}, and a fresh read of its code could not be made, so these figures are the studio's older code's and some may be out of date. Restart the studio to serve the watch's code.`
+            : data.code_lag
+              ? ` The checkout has since moved to ${data.code_lag.checkout?.slice(0, 7)}, and a fresh read of its code could not be made, so some of these figures may be out of date. Restart the studio to serve the new code.`
+              : ""}
+          {/* The serving process standing behind the watch's code
+              (issue #2322): the ledger is the watch's record, made
+              under the watch's code, and the two keep separate
+              checkouts — a studio serving older code than the watch
+              says so here, instead of its figures and the watch's
+              presenting as one unexplained contradiction. When the
+              figures could be derived with the watch's code (no lag
+              against it stands), the clause says that too: the
+              counts are the watch's code's even though the studio
+              itself is behind. */}
+          {data.code_behind_watcher && !data.code_lag?.watcher_code
+            ? ` The studio itself serves code from checkout ${data.code_behind_watcher.serving.slice(0, 7)}, behind the watch's ${data.code_behind_watcher.watcher_code.slice(0, 7)} — these figures are counted with the watch's code, the code the results were recorded under.`
             : ""}
         </p>
         {selection ? (

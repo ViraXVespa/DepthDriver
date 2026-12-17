@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":33768,"issue":"#1935","path":"depthdriver/catalog/scenarios.py","reason":"the starter-scenario generator (issue #1935): one starter per configured type from the game's types, its named style pack, and each type's declared capabilities, written only where no file stands and validated before it is written","to":40137}]
