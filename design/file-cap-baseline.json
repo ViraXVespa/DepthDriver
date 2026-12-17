@@ -632,17 +632,23 @@
   "bytes": 10158
  },
  {
-  "path": "depthdriver/drivers/proportion.py",
-  "bytes": 55217,
-  "raises": [
-   {
-    "from": 52498,
-    "to": 55217,
-    "reason": "issue #2092: mesh judging bound \u2014 context reuse, welded raster, hooking piece labels",
-    "issue": "#2092"
-   }
-  ]
- },
+    "path": "depthdriver/drivers/proportion.py",
+    "bytes": 55736,
+    "raises": [
+      {
+        "from": 52498,
+        "to": 55217,
+        "reason": "issue #2092: mesh judging bound \u2014 context reuse, welded raster, hooking piece labels",
+        "issue": "#2092"
+      },
+      {
+        "from": 55217,
+        "to": 55736,
+        "reason": "issue #2321: the panel verdict rides the corroboration context \u2014 _panel_verdict and the bounded progress record in corroborate.py; the progress line and the judged record's claim count in the meshset run",
+        "issue": "#2321"
+      }
+    ]
+  },
  {
   "path": "depthdriver/drivers/ref_fill.py",
   "bytes": 16977,
@@ -938,29 +944,35 @@
   ]
  },
  {
-  "path": "depthdriver/mesh/corroborate.py",
-  "bytes": 51125,
-  "raises": [
-   {
-    "from": 38074,
-    "to": 38545,
-    "reason": "the mesh prompt floors (issues #2008-#2012): the part-inventory charge in review.py, the occupancy-leg decoupling in corroborate.py, the shared clay frame and right view in the smoke media module",
-    "issue": "#2008"
-   },
-   {
-    "from": 38545,
-    "to": 40546,
-    "reason": "issue #2092: mesh judging bound \u2014 context reuse, welded raster, hooking piece labels",
-    "issue": "#2092"
-   },
-   {
-    "from": 40546,
-    "to": 51125,
-    "reason": "issue #2140: corroboration settler fixes \u2014 per-side counts, per-part pose and thinness, view denomination, word-grain features",
-    "issue": "#2140"
-   }
-  ]
- },
+    "path": "depthdriver/mesh/corroborate.py",
+    "bytes": 53273,
+    "raises": [
+      {
+        "from": 38074,
+        "to": 38545,
+        "reason": "the mesh prompt floors (issues #2008-#2012): the part-inventory charge in review.py, the occupancy-leg decoupling in corroborate.py, the shared clay frame and right view in the smoke media module",
+        "issue": "#2008"
+      },
+      {
+        "from": 38545,
+        "to": 40546,
+        "reason": "issue #2092: mesh judging bound \u2014 context reuse, welded raster, hooking piece labels",
+        "issue": "#2092"
+      },
+      {
+        "from": 40546,
+        "to": 51125,
+        "reason": "issue #2140: corroboration settler fixes \u2014 per-side counts, per-part pose and thinness, view denomination, word-grain features",
+        "issue": "#2140"
+      },
+      {
+        "from": 51125,
+        "to": 53273,
+        "reason": "issue #2321: the panel verdict rides the corroboration context \u2014 _panel_verdict and the bounded progress record in corroborate.py; the progress line and the judged record's claim count in the meshset run",
+        "issue": "#2321"
+      }
+    ]
+  },
  {
   "path": "depthdriver/mesh/glb.py",
   "bytes": 13157,
@@ -1147,53 +1159,59 @@
   "bytes": 15660
  },
  {
-  "path": "depthdriver/smoke/review.py",
-  "bytes": 109322,
-  "raises": [
-   {
-    "from": 87525,
-    "to": 90501,
-    "reason": "the mesh prompt floors (issues #2008-#2012): the part-inventory charge in review.py, the occupancy-leg decoupling in corroborate.py, the shared clay frame and right view in the smoke media module",
-    "issue": "#2008"
-   },
-   {
-    "from": 90501,
-    "to": 96318,
-    "reason": "the shared mesh-prompt defect fixes (#2045-#2048): the inventory charge rebuilt per case from corroborate.PARTS and the declared-parts derivation, the mesh question set, and the contract version 6 record",
-    "issue": "#2045"
-   },
-   {
-    "from": 96318,
-    "to": 97897,
-    "reason": "the review-words batch: the promptless action stand-in names the action and its inputs (review contract 7), and the runner derives setup roles from what the setup made",
-    "issue": "#2051"
-   },
-   {
-    "from": 97897,
-    "to": 97953,
-    "reason": "arbitrate_review carries the case's colour expectation to the colour settlement",
-    "issue": "#2136"
-   },
-   {
-    "from": 97953,
-    "to": 104122,
-    "reason": "the J7 meshset charge/presentation fix: the charge seam in review.py, plural-reference enrolment in harvest.py, presentation scoping and plural fabrication in run.py, the references/prompt contract in setlib.py",
-    "issue": "#2155"
-   },
-   {
-    "from": 104122,
-    "to": 106966,
-    "reason": "the proportion leg of the inventory charge: the size question the bands settlement promises, charged where declared parts stand with their bands",
-    "issue": "#2176"
-   },
-   {
-    "from": 106966,
-    "to": 109322,
-    "reason": "issue #2146: the promptless-declared charge presentation \u2014 the review slot denominates the declared shape and carries the case purpose as its charge (review.py), and coverage rows carry the action declared promptless shape (coverage.py)",
-    "issue": "#2146"
-   }
-  ]
- },
+    "path": "depthdriver/smoke/review.py",
+    "bytes": 109685,
+    "raises": [
+      {
+        "from": 87525,
+        "to": 90501,
+        "reason": "the mesh prompt floors (issues #2008-#2012): the part-inventory charge in review.py, the occupancy-leg decoupling in corroborate.py, the shared clay frame and right view in the smoke media module",
+        "issue": "#2008"
+      },
+      {
+        "from": 90501,
+        "to": 96318,
+        "reason": "the shared mesh-prompt defect fixes (#2045-#2048): the inventory charge rebuilt per case from corroborate.PARTS and the declared-parts derivation, the mesh question set, and the contract version 6 record",
+        "issue": "#2045"
+      },
+      {
+        "from": 96318,
+        "to": 97897,
+        "reason": "the review-words batch: the promptless action stand-in names the action and its inputs (review contract 7), and the runner derives setup roles from what the setup made",
+        "issue": "#2051"
+      },
+      {
+        "from": 97897,
+        "to": 97953,
+        "reason": "arbitrate_review carries the case's colour expectation to the colour settlement",
+        "issue": "#2136"
+      },
+      {
+        "from": 97953,
+        "to": 104122,
+        "reason": "the J7 meshset charge/presentation fix: the charge seam in review.py, plural-reference enrolment in harvest.py, presentation scoping and plural fabrication in run.py, the references/prompt contract in setlib.py",
+        "issue": "#2155"
+      },
+      {
+        "from": 104122,
+        "to": 106966,
+        "reason": "the proportion leg of the inventory charge: the size question the bands settlement promises, charged where declared parts stand with their bands",
+        "issue": "#2176"
+      },
+      {
+        "from": 106966,
+        "to": 109322,
+        "reason": "issue #2146: the promptless-declared charge presentation \u2014 the review slot denominates the declared shape and carries the case purpose as its charge (review.py), and coverage rows carry the action declared promptless shape (coverage.py)",
+        "issue": "#2146"
+      },
+      {
+        "from": 109322,
+        "to": 109685,
+        "reason": "issue #2321: the panel verdict rides the corroboration context \u2014 _panel_verdict and the bounded progress record in corroborate.py; the progress line and the judged record's claim count in the meshset run",
+        "issue": "#2321"
+      }
+    ]
+  },
  {
   "path": "depthdriver/smoke/runner.py",
   "bytes": 86924,
@@ -1809,29 +1827,35 @@
   ]
  },
  {
-  "path": "tools/meshset/run.py",
-  "bytes": 48928,
-  "raises": [
-   {
-    "from": 31963,
-    "to": 41626,
-    "reason": "the fabrication cache (#2057): the fingerprint, the cache read/write with provenance, the recording ask, and the cache-aware reading loop in the meshset harness",
-    "issue": "#2057"
-   },
-   {
-    "from": 41626,
-    "to": 42665,
-    "reason": "issue #2092: mesh judging bound \u2014 context reuse, welded raster, hooking piece labels",
-    "issue": "#2092"
-   },
-   {
-    "from": 42665,
-    "to": 48928,
-    "reason": "the J7 meshset charge/presentation fix: the charge seam in review.py, plural-reference enrolment in harvest.py, presentation scoping and plural fabrication in run.py, the references/prompt contract in setlib.py",
-    "issue": "#2155"
-   }
-  ]
- },
+    "path": "tools/meshset/run.py",
+    "bytes": 49369,
+    "raises": [
+      {
+        "from": 31963,
+        "to": 41626,
+        "reason": "the fabrication cache (#2057): the fingerprint, the cache read/write with provenance, the recording ask, and the cache-aware reading loop in the meshset harness",
+        "issue": "#2057"
+      },
+      {
+        "from": 41626,
+        "to": 42665,
+        "reason": "issue #2092: mesh judging bound \u2014 context reuse, welded raster, hooking piece labels",
+        "issue": "#2092"
+      },
+      {
+        "from": 42665,
+        "to": 48928,
+        "reason": "the J7 meshset charge/presentation fix: the charge seam in review.py, plural-reference enrolment in harvest.py, presentation scoping and plural fabrication in run.py, the references/prompt contract in setlib.py",
+        "issue": "#2155"
+      },
+      {
+        "from": 48928,
+        "to": 49369,
+        "reason": "issue #2321: the panel verdict rides the corroboration context \u2014 _panel_verdict and the bounded progress record in corroborate.py; the progress line and the judged record's claim count in the meshset run",
+        "issue": "#2321"
+      }
+    ]
+  },
  {
   "path": "tools/meshset/setlib.py",
   "bytes": 10329,
