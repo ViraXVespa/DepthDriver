@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":18340,"issue":"#2073","path":"depthdriver/clip/cli.py","reason":"cli.py gains the master tool: its argument shape (--target/--ceiling), the registry entry and the result's measured account with the miss failing the call","to":19816}]

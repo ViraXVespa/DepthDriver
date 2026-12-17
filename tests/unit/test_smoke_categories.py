@@ -28,7 +28,7 @@ import shutil
 import subprocess
 import unittest
 
-from depthdriver.smoke import coverage
+from depthdriver.smoke import coverage, review
 from tests.helpers import REPO
 
 LEGACY_JS = REPO / "depthdriver" / "studio" / "web" / "js" / "smoke_categories.js"
@@ -156,11 +156,22 @@ STANDINGS = {
     "never-run": ("notrun", False, False, False, False, False),
 }
 
+# The machine authors the payload serves: review.py's own names, in
+# the payload's field shape (machine_authors, issue #1861) — the
+# names the pages land before reading (issue #2300).
+SERVED_AUTHORS = {"vl_flag": review.AUTHOR,
+                  "corroboration": review.CORROBORATION_AUTHOR}
+
 DRIVER = """
 import * as legacy from {legacy};
 import * as spa from {spa};
 const rows = {rows};
 const names = {names};
+// The names the payload serves (issue #2300): the pages land them
+// from the payload before any read, and the reads below run under
+// them, as the pages' reads do.
+legacy.setMachineAuthors({authors});
+spa.setMachineAuthors({authors});
 function read(m, pf, pflag, r) {{
   return {{
     category: m.categoryOf(r),
@@ -195,7 +206,8 @@ class SmokePoolsParity(unittest.TestCase):
         script = DRIVER.format(legacy=json.dumps(LEGACY_JS.as_uri()),
                                spa=json.dumps(SPA_TS.as_uri()),
                                rows=json.dumps([POPULATION[n] for n in names]),
-                               names=json.dumps(names))
+                               names=json.dumps(names),
+                               authors=json.dumps(SERVED_AUTHORS))
         out = subprocess.run(["node", "--experimental-strip-types",
                               "--input-type=module", "-e", script],
                              capture_output=True, text=True, cwd=REPO)
@@ -247,7 +259,8 @@ class SmokePoolsParity(unittest.TestCase):
         r["person_flag"] = None
         script = DRIVER.format(legacy=json.dumps(LEGACY_JS.as_uri()),
                                spa=json.dumps(SPA_TS.as_uri()),
-                               rows=json.dumps([r]), names=json.dumps(["pin"]))
+                               rows=json.dumps([r]), names=json.dumps(["pin"]),
+                               authors=json.dumps(SERVED_AUTHORS))
         out = subprocess.run(["node", "--experimental-strip-types",
                               "--input-type=module", "-e", script],
                              capture_output=True, text=True, cwd=REPO)
@@ -256,6 +269,131 @@ class SmokePoolsParity(unittest.TestCase):
         for surface in ("legacy", "spa"):
             self.assertIsNone(got[surface]["pin"]["personFail"])
             self.assertEqual(got[surface]["pin"]["category"], "passed")
+
+
+def disposition_row(author):
+    """A look case whose one machine record is the VL review's flag
+    on the current run, already resolved: dispositioned exactly
+    when the flag's author is read as the VL review's name."""
+    return row(
+        notes=[note(id="vlf", by=author,
+                    text="The result is not what was asked for.",
+                    flagged=True,
+                    resolution={"at": "2026-12-14T11:00:00", "by": "Marty",
+                                "text": "Filed with its fix."})],
+        entry_review={"outcome": "fail", "at": AT, "fingerprint": FP},
+        flagged=0)
+
+
+AUTHORS_DRIVER = """
+import * as legacy from {legacy};
+import * as spa from {spa};
+const scenarios = {scenarios};
+const out = [];
+for (const s of scenarios) {{
+  if (s.set) {{ legacy.setMachineAuthors(s.names); spa.setMachineAuthors(s.names); }}
+  const read = (m, r) => ({{
+    disposition: !!m.dispositionOf(r),
+    dispositioned: m.isDispositioned(r),
+    category: m.categoryOf(r),
+  }});
+  out.push({{
+    vl: [legacy.vlFlagAuthor(), spa.vlFlagAuthor()],
+    corroboration: [legacy.corroborationAuthor(), spa.corroborationAuthor()],
+    legacy: s.rows.map((r) => read(legacy, r)),
+    spa: s.rows.map((r) => read(spa, r)),
+  }});
+}}
+console.log(JSON.stringify(out));
+"""
+
+
+@unittest.skipUnless(shutil.which("node"), "node not available to drive the surfaces' bucketing")
+class MachineAuthorsFromPayload(unittest.TestCase):
+    """The machine authors are the payload's, not the pages'
+    (issue #2300): both surfaces classify the VL review's flag —
+    the disposition read is the classification the categories
+    modules own — from the names setMachineAuthors landed, exactly
+    as the pages land them from the smoke payload. A rename served
+    in the payload moves the classification with no frontend edit;
+    no served names means no machine classification, and the row's
+    other standings are untouched."""
+
+    RENAMED = {"vl_flag": "VL review (second generation)",
+               "corroboration": "Mesh corroboration (second generation)"}
+
+    @classmethod
+    def setUpClass(cls):
+        scenarios = [
+            # Never set: a fresh page, before any payload lands.
+            {"set": False, "names": None,
+             "rows": [disposition_row(review.AUTHOR)]},
+            # The served names: review.py's own, as the payload
+            # carries them.
+            {"set": True, "names": SERVED_AUTHORS,
+             "rows": [disposition_row(review.AUTHOR)]},
+            # A rename on the backend alone: the payload serves the
+            # new names, and only the new name classifies.
+            {"set": True, "names": cls.RENAMED,
+             "rows": [disposition_row(cls.RENAMED["vl_flag"]),
+                      disposition_row(review.AUTHOR)]},
+            # A payload without the field clears the names again.
+            {"set": True, "names": None,
+             "rows": [disposition_row(review.AUTHOR)]},
+        ]
+        script = AUTHORS_DRIVER.format(
+            legacy=json.dumps(LEGACY_JS.as_uri()),
+            spa=json.dumps(SPA_TS.as_uri()),
+            scenarios=json.dumps(scenarios))
+        out = subprocess.run(["node", "--experimental-strip-types",
+                              "--input-type=module", "-e", script],
+                             capture_output=True, text=True, cwd=REPO)
+        assert out.returncode == 0, out.stderr
+        cls.got = json.loads(out.stdout)
+
+    def test_the_surfaces_agree_in_every_scenario(self):
+        for i, scenario in enumerate(self.got):
+            self.assertEqual(scenario["legacy"], scenario["spa"],
+                             f"the surfaces split in scenario {i}")
+
+    def test_no_served_names_no_machine_classification(self):
+        for i in (0, 3):
+            scenario = self.got[i]
+            self.assertEqual(scenario["vl"], [None, None])
+            self.assertEqual(scenario["corroboration"], [None, None])
+            for surface in ("legacy", "spa"):
+                read = scenario[surface][0]
+                self.assertFalse(read["disposition"], f"scenario {i}")
+                self.assertFalse(read["dispositioned"], f"scenario {i}")
+                # The row's other standings are untouched by the
+                # absence: it still needs a look on its review.
+                self.assertEqual(read["category"], "look", f"scenario {i}")
+
+    def test_the_served_names_classify(self):
+        scenario = self.got[1]
+        self.assertEqual(scenario["vl"], [review.AUTHOR, review.AUTHOR])
+        self.assertEqual(scenario["corroboration"],
+                         [review.CORROBORATION_AUTHOR,
+                          review.CORROBORATION_AUTHOR])
+        for surface in ("legacy", "spa"):
+            read = scenario[surface][0]
+            self.assertTrue(read["disposition"])
+            self.assertTrue(read["dispositioned"])
+            self.assertEqual(read["category"], "look")
+
+    def test_a_served_rename_moves_the_classification(self):
+        scenario = self.got[2]
+        self.assertEqual(scenario["vl"],
+                         [self.RENAMED["vl_flag"], self.RENAMED["vl_flag"]])
+        self.assertEqual(scenario["corroboration"],
+                         [self.RENAMED["corroboration"],
+                          self.RENAMED["corroboration"]])
+        for surface in ("legacy", "spa"):
+            renamed, standing = scenario[surface]
+            self.assertTrue(renamed["disposition"],
+                            f"{surface} does not read the served name")
+            self.assertFalse(standing["disposition"],
+                             f"{surface} still reads the old name")
 
 
 if __name__ == "__main__":

@@ -158,29 +158,41 @@
     ]
   },
  {
-  "path": "depthdriver/clip/cli.py",
-  "bytes": 18340,
-  "raises": [
-   {
-    "from": 16211,
-    "to": 18340,
-    "reason": "docs/TOOLS.md",
-    "issue": "#2077"
-   }
-  ]
- },
+    "path": "depthdriver/clip/cli.py",
+    "bytes": 19816,
+    "raises": [
+      {
+        "from": 16211,
+        "to": 18340,
+        "reason": "docs/TOOLS.md",
+        "issue": "#2077"
+      },
+      {
+        "from": 18340,
+        "to": 19816,
+        "reason": "the loudness master (issue #2073): edit.py gains edit.master and its measured account, cli.py gains the master tool's argument shape and registry entry, TOOLS.md gains the master row and example",
+        "issue": "#2073"
+      }
+    ]
+  },
  {
-  "path": "depthdriver/clip/edit.py",
-  "bytes": 104447,
-  "raises": [
-   {
-    "from": 95995,
-    "to": 104447,
-    "reason": "docs/TOOLS.md",
-    "issue": "#2077"
-   }
-  ]
- },
+    "path": "depthdriver/clip/edit.py",
+    "bytes": 109027,
+    "raises": [
+      {
+        "from": 95995,
+        "to": 104447,
+        "reason": "docs/TOOLS.md",
+        "issue": "#2077"
+      },
+      {
+        "from": 104447,
+        "to": 109027,
+        "reason": "the loudness master (issue #2073): edit.py gains edit.master and its measured account, cli.py gains the master tool's argument shape and registry entry, TOOLS.md gains the master row and example",
+        "issue": "#2073"
+      }
+    ]
+  },
  {
   "path": "depthdriver/comfy/client.py",
   "bytes": 28750
@@ -1238,17 +1250,23 @@
     ]
   },
  {
-  "path": "depthdriver/smoke/arbitrate.py",
-  "bytes": 21027,
-  "raises": [
-   {
-    "from": 15980,
-    "to": 21027,
-    "reason": "the arbitration settler's fixes: the centroid line, the colour waiver, the token-grain vocabulary, the blank line",
-    "issue": "#2136"
-   }
-  ]
- },
+    "path": "depthdriver/smoke/arbitrate.py",
+    "bytes": 34470,
+    "raises": [
+      {
+        "from": 15980,
+        "to": 21027,
+        "reason": "the arbitration settler's fixes: the centroid line, the colour waiver, the token-grain vocabulary, the blank line",
+        "issue": "#2136"
+      },
+      {
+        "from": 21027,
+        "to": 34470,
+        "reason": "the measurement-first replacement (issue #2357, slice 1): arbitrate.py gains the replacement denomination, two settlers, measured_verdicts and claim_disposed; review.py gains the measured standing in run_reviews \u2014 both denominated per-change in design/baseline-growth.d/2357-measurement-first-slice1.json",
+        "issue": "#2357"
+      }
+    ]
+  },
  {
   "path": "depthdriver/smoke/artifacts.py",
   "bytes": 14063
@@ -1336,7 +1354,7 @@
  },
  {
     "path": "depthdriver/smoke/review.py",
-    "bytes": 112051,
+    "bytes": 114315,
     "raises": [
       {
         "from": 87525,
@@ -1389,8 +1407,14 @@
       {
         "from": 111688,
         "to": 112051,
-        "reason": "issue #2321: the panel verdict rides the corroboration context — _panel_verdict and the bounded progress record in corroborate.py; the progress line and the judged record's claim count in the meshset run",
+        "reason": "issue #2321: the panel verdict rides the corroboration context \u2014 _panel_verdict and the bounded progress record in corroborate.py; the progress line and the judged record's claim count in the meshset run",
         "issue": "#2321"
+      },
+      {
+        "from": 112051,
+        "to": 114315,
+        "reason": "the measurement-first replacement (issue #2357, slice 1): arbitrate.py gains the replacement denomination, two settlers, measured_verdicts and claim_disposed; review.py gains the measured standing in run_reviews \u2014 both denominated per-change in design/baseline-growth.d/2357-measurement-first-slice1.json",
+        "issue": "#2357"
       }
     ]
   },
@@ -1588,7 +1612,7 @@
  },
  {
   "path": "depthdriver/studio/smoke.py",
-  "bytes": 55974,
+  "bytes": 56622,
   "raises": [
    {
     "from": 42632,
@@ -1613,7 +1637,13 @@
     "to": 55974,
     "reason": "issue #2322: the smoke payload's staleness is judged by the watch's code — watch.py's lock records the checkout beside the code stamp; studio/smoke.py carries the clock's second hand (the watch-code derivation routes, the behind-the-watch naming) with its docstrings",
     "issue": "#2322"
-   }
+   },
+      {
+        "from": 55974,
+        "to": 56622,
+        "reason": "the smoke payload serves the machine-author names (issue #1861)",
+        "issue": "#1861"
+      }
   ]
  },
  {
@@ -1736,7 +1766,7 @@
  },
  {
     "path": "tools/affected_tests.py",
-    "bytes": 27631,
+    "bytes": 27665,
     "raises": [
       {
         "from": 25726,
@@ -1773,6 +1803,12 @@
         "to": 27631,
         "reason": "the affected-tests selector learns that a deleted test file selects nothing (issue #2312's whole-file test cuts were the first deletions to meet the defect)",
         "issue": "#2312"
+      },
+      {
+        "from": 27631,
+        "to": 27665,
+        "reason": "Issue #2109: the docs-copies generator build \u2014 docs_gen.py enters as recorded debt, docs_check.py grows by the stub refusal, affected_tests.py by the guard wiring; each raise denominated in design/baseline-growth.d/2109-*.json",
+        "issue": "#2109"
       }
     ]
   },
@@ -1947,29 +1983,47 @@
   ]
  },
  {
-  "path": "tools/docs_check.py",
-  "bytes": 27369,
-  "raises": [
-   {
-    "from": 15793,
-    "to": 18454,
-    "reason": "docs_check gains a relative-Markdown-link guard resolving every link target against the tracked files (issue #1865)",
-    "issue": "#1865"
-   },
-   {
-    "from": 18454,
-    "to": 22227,
-    "reason": "docs_check gains the environment-override guard (issue #1929)",
-    "issue": "#1929"
-   },
-   {
-    "from": 22227,
-    "to": 27369,
-    "reason": "the TOOLS.md clip section gains the four missing tool rows, the audio-carry rule and the join manifest's audio disposition; docs_check.py gains the clip-tools guard",
-    "issue": "#1927"
-   }
-  ]
- },
+    "path": "tools/docs_check.py",
+    "bytes": 29010,
+    "raises": [
+      {
+        "from": 15793,
+        "to": 18454,
+        "reason": "docs_check gains a relative-Markdown-link guard resolving every link target against the tracked files (issue #1865)",
+        "issue": "#1865"
+      },
+      {
+        "from": 18454,
+        "to": 22227,
+        "reason": "docs_check gains the environment-override guard (issue #1929)",
+        "issue": "#1929"
+      },
+      {
+        "from": 22227,
+        "to": 27369,
+        "reason": "the TOOLS.md clip section gains the four missing tool rows, the audio-carry rule and the join manifest's audio disposition; docs_check.py gains the clip-tools guard",
+        "issue": "#1927"
+      },
+      {
+        "from": 27369,
+        "to": 29010,
+        "reason": "Issue #2109: the docs-copies generator build \u2014 docs_gen.py enters as recorded debt, docs_check.py grows by the stub refusal, affected_tests.py by the guard wiring; each raise denominated in design/baseline-growth.d/2109-*.json",
+        "issue": "#2109"
+      }
+    ]
+  },
+ {
+    "path": "tools/docs_gen.py",
+    "bytes": 18362,
+    "raises": [
+      {
+        "from": null,
+        "to": 18362,
+        "reason": "Issue #2109: the docs-copies generator build \u2014 docs_gen.py enters as recorded debt, docs_check.py grows by the stub refusal, affected_tests.py by the guard wiring; each raise denominated in design/baseline-growth.d/2109-*.json",
+        "issue": "#2109"
+      }
+    ]
+  },
  {
   "path": "tools/env_check.py",
   "bytes": 15238,
@@ -2018,7 +2072,7 @@
  },
  {
     "path": "tools/gpu_feeder.py",
-    "bytes": 33666,
+    "bytes": 35054,
     "raises": [
       {
         "from": null,
@@ -2042,6 +2096,12 @@
         "from": 19224,
         "to": 33666,
         "reason": "the #2394 release conditions and route standing: condition_state judges a staged entry's release condition (after_entry / after_job) from the queue's own records, plan_cycle holds unmet conditions and broken or undenominated routes by name without blocking the entries behind them, run_cycle reads route standing from done results joined to their job files and writes each outcome onto its registry entry, and build_job carries the condition and the route onto the job file; the file crosses the cap with the addition and stands recorded",
+        "issue": "#2394"
+      },
+      {
+        "from": 33666,
+        "to": 35054,
+        "reason": "the #2394 route-instant fix: _instant/_at_or_after/_strictly_after parse the two stamp shapes (staging-machine offset, runner offset) and route standing compares instants; the file crosses the cap with the addition and stands recorded",
         "issue": "#2394"
       }
     ]
