@@ -15,6 +15,14 @@ the GPU and cause constant model swapping. Submit and wait instead.
   is `run-laptop-queue.ps1` under the scheduled task
   `Muse\LaptopQueue`: one job at a time, FIFO; a higher `priority`
   number jumps ahead.
+- Beside the serial GPU line stands the **CPU lane** (issue #2353,
+  see "Job classes" below): `pending-cpu\` / `running-cpu\` folders
+  and a sibling runner, `run-laptop-queue-cpu.ps1` under the
+  scheduled task `Muse\LaptopQueueCpu`, admitting CPU-class jobs
+  alongside the GPU tenant under the lane caps in
+  `queue\settings.json`. Both lanes write their results into the
+  shared `done\`, so one read (`laptop-queue.py wait` / `status`)
+  covers both.
 - The runner's sources live in the agent workspace:
   `run-laptop-queue.ps1`, `register-laptop-queue-task.ps1`,
   `restart-queue-runner.ps1`, `laptop-queue.py`, and
@@ -149,21 +157,24 @@ not a check.
   the number the mapping gives; the number is never set by hand.
   The mapping governs new stagings: entries already standing in
   the registry keep the numbers they were staged with.
-- **The feeder dispatches causally.** `tools/gpu_feeder.py` (in the
+- **The feeder dispatches causally, per lane.** `tools/gpu_feeder.py` (in the
   repo; stdlib-only) runs on the laptop as the `Muse\GpuFeeder`
   scheduled task — a sibling cadence task in the substrate family
   (windowless via `run-hidden.vbs`, installed copy hash-verified,
   five-minute cycle), never a queue job (the queue is serial; a
   cadence cannot ride it) and never the runner itself (the runner's
-  contract stays untouched). Each cycle, when the queue stands
-  genuinely idle — nothing in `running\`, nothing in `pending\` —
-  and staged work stands waiting, it writes the plan-ordered next
+  contract stays untouched). Each cycle, when the GPU lane stands
+  idle — nothing in `running\`, nothing in `pending\` —
+  and staged GPU-class work stands waiting, it writes the plan-ordered next
   entry into `pending\` as a job file in the runner's own shape
   (beside-then-move, like the client's staging), and marks the
   entry dispatched with the job id. The runner picks the job up on
-  its poll; the watcher yields to it by design. At most one
-  dispatch per cycle, only into an idle queue: the feeder can never
-  jump the FIFO, never double-feed, and never touches the watcher.
+  its poll; the watcher yields to it by design. A CPU-class entry
+  dispatches the same way into `pending-cpu\` when the CPU lane
+  has admission room (see "Job classes"), independently of the GPU
+  lane's state. At most one
+  dispatch per lane per cycle, only into a lane that can take it: the feeder can never
+  jump a lane's FIFO, never double-feed, and never touches the watcher.
   Starvation is therefore bounded by one cycle plus the runner's
   pickup — the >1h shape is impossible by construction, not
   detected after the fact.
@@ -179,9 +190,85 @@ not a check.
   staged, dispatched, skipped, withdrawn — with job ids),
   `gpu-feeder.log` (append-only; a clean cycle logs nothing), and
   `gpu-feeder-state.json` (rewritten every cycle: staged entries,
-  the last dispatch, what the channel holds) — the same
+  the last dispatch, what each lane holds and the lane settings it
+  read) — the same
   state-file discipline as the substrate cadence, so a stale state
   file is how a dead feeder names itself.
+
+## Job classes (#2353)
+
+The serial line exists because jobs fight over shared state — the
+GPU, the shared checkout, the studio, shared scratch. A job that
+touches none of that gains nothing by waiting for the card. Jobs
+therefore declare a class, and the queue runs two lanes: the GPU
+line (everything that has ever run here, unchanged) and a CPU lane
+beside it.
+
+- **The declaration.** A job (or a staged entry, or a batch
+  run-list's top level) may carry `class`, `touches`, and `cpus` —
+  in the payload, or via `laptop-queue.py`'s `--class` /
+  `--touches` / `--cpus` flags on `submit`, `submit-batch`, and
+  `stage`. A CPU-class job MUST declare `class: "cpu"` and
+  `touches: []` — the touch list present and empty, from the closed
+  vocabulary `gpu` / `checkout` / `studio` / `scratch`: the tenant
+  affirmatively declares "this job touches nothing shared." A job
+  whose work writes only its own job home declares `touches: []`;
+  its own scratch is not shared scratch. `cpus: N` (a positive
+  integer) is optional and admission-binding.
+- **GPU in effect.** Anything else is GPU-class in effect, whatever
+  it declares: no `class` at all (every existing job is unchanged);
+  `class: "cpu"` with `touches` absent (an absent list is not an
+  empty list — the scratch-lock guard); a non-empty touch list; or
+  a **derived** touch, which the client unions in from the job's
+  own shape so a tenant cannot under-declare by omission — kind
+  `deploy-studio` derives `studio`; `checkout.mode` `main` or
+  `branch` derives `checkout`; kind `dd` derives `checkout` (it
+  runs the shared checkout's own code); a `workdir` inside the
+  shared checkout derives `checkout`, inside the studio checkout,
+  `studio`. An unknown `class` value or `touches` entry is refused
+  at submit/stage preflight, naming the bad value — a typo never
+  silently becomes a declaration. The feeder's `entry_problem` is
+  the second line: the same values make a staged entry malformed,
+  skipped and named.
+- **One derivation, stamped once.** The client computes the outcome
+  at submit/stage time and stamps `class_effective` (`gpu`/`cpu`)
+  and `class_reason` (plain words: which declaration or derived
+  touch decided it) on the payload. The runners, the feeder, and
+  the status read all read the stamp; nobody re-derives. The feeder
+  carries the declared fields and the stamp from entry to job file
+  unchanged.
+- **The CPU lane.** `run-laptop-queue-cpu.ps1` (task
+  `Muse\LaptopQueueCpu`, windowless like every Muse task) admits
+  stamped-CPU jobs from `pending-cpu\`: at most `cpu_lane_cap`
+  at once, and only while the running jobs' declared `cpus` plus
+  the candidate's fit `cpu_lane_cores` — an undeclared `cpus`
+  counts the whole budget, so the job runs lane-exclusive on cores
+  (safe, and slower to interleave; declaring honestly is strictly
+  beneficial). The caps are named settings in `queue\settings.json`
+  on the laptop, read by the runners and the feeder each cycle (a
+  change lands without a restart) and surfaced by
+  `laptop-queue.py status`. The starting denomination, from the
+  host's shape (i9-11980HK, 8 physical / 16 logical cores — the
+  other half of the machine is the GPU tenant's orchestration and
+  the resident substrate): `cpu_lane_cores: 8`, `cpu_lane_cap: 2`.
+  They are starting denominations, not verdicts: the
+  alongside-measurement below is the evidence that redraws them.
+  The lane is FIFO within itself (priority, then age), its
+  recovery is lane-scoped (a dead CPU runner's `running-cpu\` jobs
+  re-queue into `pending-cpu\` at startup; the GPU lane's folders
+  are never touched but for the shared `done\`), and a job file
+  found in `pending-cpu\` without the CPU stamp is moved to
+  `pending\` for the GPU lane, never run there — undeclared means
+  GPU-class in the lane's code too.
+- **First tenants, and the measurement that matters.** GR #946's
+  Windows witness batches are the lane's first tenants. The
+  acceptance measurement is denominated on #2353: a tuning
+  iteration's wall time with a witness batch alongside versus
+  without. If the CPU lane taxes the GPU tenant, the boundary is
+  redrawn with that evidence on the record. No measurement exists
+  until a real batch runs; the harness stands ready, and a
+  stand-in batch would manufacture the number it pretends to
+  measure.
 
 ## Run batching (#2030)
 
@@ -217,7 +304,8 @@ discovery is free.
   batches only with runs declaring the same tuple; a model
   shared across batches is named in the read as a load paid
   again. The feeder's contract is unchanged — dispatch only
-  into a genuinely idle queue.
+  into a lane that can take the work (the GPU lane on idleness,
+  the CPU lane on admission room, per "Job classes").
 
 ## The studio has its own checkout
 
@@ -345,3 +433,12 @@ hidden consoles and were verified windowless by the same sampling.
   priority scales are one system with the mapping declared in
   the feeder section above; staging no longer sets the number
   by hand.
+- 2026-12-17 (#2353): the queue learns job classes. A job that
+  declares `class: "cpu"` with `touches: []` — and derives no
+  shared-state touch from its own shape — runs in a CPU lane
+  alongside the serial GPU line, under the named caps in
+  `queue\settings.json` (`cpu_lane_cores: 8`, `cpu_lane_cap: 2`
+  at the first denomination). Everything undeclared or touching
+  is GPU-class in effect and serializes exactly as before; the
+  client stamps the outcome once (`class_effective` /
+  `class_reason`) and every reader reads the stamp.
