@@ -16,6 +16,14 @@ Three pins, matching the issue's three legs:
     (the duplicated-part count read and the view denomination) — no
     outcome moved, and the profiles, the structural source, the gates
     verdict, the piece labels and the pass state are byte-identical.
+    Refreshed a second time, for the proportion settle fix (#2176):
+    the audit found exactly one of the fourteen settled records
+    moved — the head proportion claim, whose refutation now rests
+    on the cited view's own measure, so its reason names the front
+    view and its measurements record the views consulted. Its
+    outcome and direction are unchanged, and every other pin in
+    this battery — profiles, structural source, gates verdict,
+    piece labels, both judged states — is byte-identical.
   * reuse — the meshset harness builds an entry's context once for
     all its rows, and a context build that fails still reports
     not_run per row in the same words.
