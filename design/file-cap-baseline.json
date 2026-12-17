@@ -169,18 +169,12 @@
       },
       {
         "from": 18340,
-        "to": 20400,
-        "reason": "the title-animation landing: edit.py, cli.py and docs/TOOLS.md grow by the dd clip title tool, denominated per file in design/baseline-growth.d/2078-clip-edit.json, 2078-clip-cli.json and 2078-docs-tools.json",
-        "issue": "#2078"
-      },
-      {
-        "from": 18340,
         "to": 19816,
         "reason": "the loudness master (issue #2073): edit.py gains edit.master and its measured account, cli.py gains the master tool's argument shape and registry entry, TOOLS.md gains the master row and example",
         "issue": "#2073"
       },
       {
-        "from": 20400,
+        "from": 19816,
         "to": 21876,
         "reason": "the title-animation landing, refreshed over the #2073 master landing: edit.py, cli.py and docs/TOOLS.md grow by the dd clip title tool on the merged tree, denominated per file in design/baseline-growth.d/2078-clip-edit.json, 2078-clip-cli.json and 2078-docs-tools.json (re-drafted on the merged tree)",
         "issue": "#2078"
@@ -199,18 +193,12 @@
       },
       {
         "from": 104447,
-        "to": 110303,
-        "reason": "the title-animation landing: edit.py, cli.py and docs/TOOLS.md grow by the dd clip title tool, denominated per file in design/baseline-growth.d/2078-clip-edit.json, 2078-clip-cli.json and 2078-docs-tools.json",
-        "issue": "#2078"
-      },
-      {
-        "from": 104447,
         "to": 109027,
         "reason": "the loudness master (issue #2073): edit.py gains edit.master and its measured account, cli.py gains the master tool's argument shape and registry entry, TOOLS.md gains the master row and example",
         "issue": "#2073"
       },
       {
-        "from": 110303,
+        "from": 109027,
         "to": 114882,
         "reason": "the title-animation landing, refreshed over the #2073 master landing: edit.py, cli.py and docs/TOOLS.md grow by the dd clip title tool on the merged tree, denominated per file in design/baseline-growth.d/2078-clip-edit.json, 2078-clip-cli.json and 2078-docs-tools.json (re-drafted on the merged tree)",
         "issue": "#2078"
@@ -1274,17 +1262,23 @@
     ]
   },
  {
-  "path": "depthdriver/smoke/arbitrate.py",
-  "bytes": 21027,
-  "raises": [
-   {
-    "from": 15980,
-    "to": 21027,
-    "reason": "the arbitration settler's fixes: the centroid line, the colour waiver, the token-grain vocabulary, the blank line",
-    "issue": "#2136"
-   }
-  ]
- },
+    "path": "depthdriver/smoke/arbitrate.py",
+    "bytes": 21027,
+    "raises": [
+      {
+        "from": 15980,
+        "to": 21027,
+        "reason": "the arbitration settler's fixes: the centroid line, the colour waiver, the token-grain vocabulary, the blank line",
+        "issue": "#2136"
+      },
+      {
+        "from": 21027,
+        "to": 34470,
+        "reason": "the measurement-first replacement (issue #2357, slice 1): arbitrate.py gains the replacement denomination, two settlers, measured_verdicts and claim_disposed; review.py gains the measured standing in run_reviews \u2014 both denominated per-change in design/baseline-growth.d/2357-measurement-first-slice1.json",
+        "issue": "#2357"
+      }
+    ]
+  },
  {
   "path": "depthdriver/smoke/artifacts.py",
   "bytes": 14063
@@ -1425,8 +1419,14 @@
       {
         "from": 111688,
         "to": 112051,
-        "reason": "issue #2321: the panel verdict rides the corroboration context — _panel_verdict and the bounded progress record in corroborate.py; the progress line and the judged record's claim count in the meshset run",
+        "reason": "issue #2321: the panel verdict rides the corroboration context \u2014 _panel_verdict and the bounded progress record in corroborate.py; the progress line and the judged record's claim count in the meshset run",
         "issue": "#2321"
+      },
+      {
+        "from": 112051,
+        "to": 114315,
+        "reason": "the measurement-first replacement (issue #2357, slice 1): arbitrate.py gains the replacement denomination, two settlers, measured_verdicts and claim_disposed; review.py gains the measured standing in run_reviews \u2014 both denominated per-change in design/baseline-growth.d/2357-measurement-first-slice1.json",
+        "issue": "#2357"
       }
     ]
   },
@@ -1815,6 +1815,12 @@
         "to": 27631,
         "reason": "the affected-tests selector learns that a deleted test file selects nothing (issue #2312's whole-file test cuts were the first deletions to meet the defect)",
         "issue": "#2312"
+      },
+      {
+        "from": 27631,
+        "to": 27665,
+        "reason": "Issue #2109: the docs-copies generator build \u2014 docs_gen.py enters as recorded debt, docs_check.py grows by the stub refusal, affected_tests.py by the guard wiring; each raise denominated in design/baseline-growth.d/2109-*.json",
+        "issue": "#2109"
       }
     ]
   },
@@ -1989,29 +1995,35 @@
   ]
  },
  {
-  "path": "tools/docs_check.py",
-  "bytes": 27369,
-  "raises": [
-   {
-    "from": 15793,
-    "to": 18454,
-    "reason": "docs_check gains a relative-Markdown-link guard resolving every link target against the tracked files (issue #1865)",
-    "issue": "#1865"
-   },
-   {
-    "from": 18454,
-    "to": 22227,
-    "reason": "docs_check gains the environment-override guard (issue #1929)",
-    "issue": "#1929"
-   },
-   {
-    "from": 22227,
-    "to": 27369,
-    "reason": "the TOOLS.md clip section gains the four missing tool rows, the audio-carry rule and the join manifest's audio disposition; docs_check.py gains the clip-tools guard",
-    "issue": "#1927"
-   }
-  ]
- },
+    "path": "tools/docs_check.py",
+    "bytes": 27369,
+    "raises": [
+      {
+        "from": 15793,
+        "to": 18454,
+        "reason": "docs_check gains a relative-Markdown-link guard resolving every link target against the tracked files (issue #1865)",
+        "issue": "#1865"
+      },
+      {
+        "from": 18454,
+        "to": 22227,
+        "reason": "docs_check gains the environment-override guard (issue #1929)",
+        "issue": "#1929"
+      },
+      {
+        "from": 22227,
+        "to": 27369,
+        "reason": "the TOOLS.md clip section gains the four missing tool rows, the audio-carry rule and the join manifest's audio disposition; docs_check.py gains the clip-tools guard",
+        "issue": "#1927"
+      },
+      {
+        "from": 27369,
+        "to": 29010,
+        "reason": "Issue #2109: the docs-copies generator build \u2014 docs_gen.py enters as recorded debt, docs_check.py grows by the stub refusal, affected_tests.py by the guard wiring; each raise denominated in design/baseline-growth.d/2109-*.json",
+        "issue": "#2109"
+      }
+    ]
+  },
  {
   "path": "tools/env_check.py",
   "bytes": 15238,
