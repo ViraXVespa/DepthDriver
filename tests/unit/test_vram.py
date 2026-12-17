@@ -83,6 +83,130 @@ class VramGuardRealFiles(unittest.TestCase):
             self.assertIn(wid, numbers)
 
 
+class VramSyncFigures(unittest.TestCase):
+    """The write (issue #2110): restated MiB figures are rendered from the
+    catalog, prose readings are not."""
+
+    def test_sync_rewrites_a_stale_mib_figure(self):
+        line, n = vc.sync_line("Qwen3-VL measured 12,233 MiB: fits, tight.", NUMBERS, TABLE)
+        self.assertEqual((line, n), ("Qwen3-VL measured 12,502 MiB: fits, tight.", 1))
+        self.assertEqual(problems(line), [])  # the synced line passes the check
+
+    def test_sync_pairs_each_figure_with_its_own_setup(self):
+        line = "Hi3D measured 8,889 MiB for the chain. Direct3D-V3 (11,267 MiB) also fits."
+        synced, n = vc.sync_line(line, NUMBERS, TABLE)
+        self.assertEqual(n, 2)
+        self.assertEqual(synced,
+                         "Hi3D measured 11,267 MiB for the chain. Direct3D-V3 (8,889 MiB) also fits.")
+
+    def test_sync_leaves_agreeing_figures_and_prose_readings(self):
+        for line in (
+            "Qwen3-VL measured 12,502 MiB: fits, tight.",
+            "Klein 4B: its measured peak of 8.73 GB is over this card.",  # a GB reading is prose
+            "review (Qwen3-VL is 12.5 GB), video",  # the decimal reading stands as written
+            "Hunyuan3D 2.0 multi-view / turbo | *est. 8-10 GB*",  # a range's bottom end has no source
+            "| Blender EEVEE render | *est. 1-2 GB* | Yes |",  # no catalog setup at all
+        ):
+            self.assertEqual(vc.sync_line(line, NUMBERS, TABLE), (line, 0))
+
+    def test_sync_cannot_invent_a_number(self):
+        line = "Qwen Image bf16 peaked at 19,500 MiB."  # qwen-bf16 carries no number in NUMBERS
+        self.assertEqual(vc.sync_line(line, NUMBERS, TABLE), (line, 0))
+        self.assertEqual(len(problems(line)), 1)  # the check names what the write left
+
+
+PROFILE16 = {"vram_gb": 16}
+ROWS = {wid: {"id": wid, "vram_mib": n, "vram_est_mib": None} for wid, n in NUMBERS.items()}
+
+
+def fits_problems(lines: list[str]) -> list[str]:
+    return vc.check_fits(lines, NUMBERS, TABLE, PROFILE16, ROWS)
+
+
+class VramFitsCells(unittest.TestCase):
+    """The VRAM.md table's Fits cells judge against the 16 GB profile's own
+    fit computation (depthdriver.core.profiles.fit)."""
+
+    def test_cells_that_match_the_fit_pass(self):
+        self.assertEqual(fits_problems([
+            "| Flux 2 Klein base 4B fp8 | 8,940 MiB | Yes |",
+            "| Qwen3-VL 8B int8 review | 12,502 MiB | Yes, tight |",
+        ]), [])
+
+    def test_a_stale_cell_fails_and_the_write_repairs_it(self):
+        row = "| Flux 2 Klein base 4B fp8 | 8,940 MiB | Yes, tight | a note |"
+        found = fits_problems([row])
+        self.assertEqual(len(found), 1)
+        self.assertIn("'Yes'", found[0])
+        synced, changed = vc.sync_fits_cell(row, NUMBERS, TABLE, PROFILE16, ROWS)
+        self.assertTrue(changed)
+        self.assertEqual(synced, "| Flux 2 Klein base 4B fp8 | 8,940 MiB | Yes | a note |")
+        self.assertEqual(fits_problems([synced]), [])
+
+    def test_a_peak_over_the_card_expects_no(self):
+        numbers = dict(NUMBERS, sdxl=17408)
+        table = vc._alias_table(numbers)
+        rows = {wid: {"id": wid, "vram_mib": n, "vram_est_mib": None}
+                for wid, n in numbers.items()}
+        row = "| Stable Diffusion XL still/edit | 17,408 MiB | Yes, tight |"
+        found = vc.check_fits([row], numbers, table, PROFILE16, rows)
+        self.assertEqual(len(found), 1)
+        self.assertIn("'No'", found[0])
+
+    def test_the_judgement_reads_the_profile_not_a_constant(self):
+        profile = {"vram_gb": 16, "tight_above_mib": 8000}  # Klein's 8,940 is tight here
+        row = "| Flux 2 Klein base 4B fp8 | 8,940 MiB | Yes |"
+        found = vc.check_fits([row], NUMBERS, TABLE, profile, ROWS)
+        self.assertEqual(len(found), 1)
+        self.assertIn("'Yes, tight'", found[0])
+
+    def test_lines_that_are_not_catalog_rows_are_not_judged(self):
+        self.assertEqual(fits_problems([
+            "| Blender EEVEE render | *est. 1-2 GB* | Yes |",  # no catalog peak
+            "| Peak | Shown as |",  # the fit-rules table names no setup
+            "Qwen3-VL measured 12,502 MiB in prose, not a table row.",
+            "| Qwen Image bf16 still | — | Yes |",  # no number in the catalog
+        ]), [])
+
+
+class VramSyncRealFiles(unittest.TestCase):
+    def test_the_shipped_table_fits_cells_agree(self):
+        numbers = vc.catalog_numbers()
+        table = vc._alias_table(numbers)
+        lines = (REPO / "docs" / "VRAM.md").read_text(encoding="utf-8").splitlines()
+        self.assertEqual(
+            vc.check_fits(lines, numbers, table, vc.baseline_profile(), vc.catalog_rows()), [])
+
+    def test_the_write_reproduces_the_shipped_files(self):
+        # Regeneration is the standing surface: syncing the shipped files
+        # against the shipped catalog changes nothing, byte for byte.
+        numbers = vc.catalog_numbers()
+        table = vc._alias_table(numbers)
+        profile = vc.baseline_profile()
+        rows = vc.catalog_rows()
+        for path in vc.restating_files():
+            text = path.read_text(encoding="utf-8")
+            synced, figures, cells = vc.sync_text(
+                text, numbers, table, profile, rows, fits=path.name == "VRAM.md")
+            self.assertEqual((synced, figures, cells), (text, 0, 0), path.name)
+
+    def test_a_catalog_move_makes_the_shipped_files_stale_until_the_write(self):
+        numbers = vc.catalog_numbers()
+        numbers["klein-base-4b"] = 9000  # a new measurement lands in the catalog
+        table = vc._alias_table(numbers)
+        found: list[str] = []
+        for path in vc.restating_files():
+            found += vc.check_file(path, numbers, table)
+        self.assertTrue(found)  # the check catches the un-regenerated restatements
+        text = (REPO / "profiles" / "16gb.toml").read_text(encoding="utf-8")
+        synced, figures, _cells = vc.sync_text(
+            text, numbers, table, vc.baseline_profile(), vc.catalog_rows(), fits=False)
+        self.assertGreaterEqual(figures, 2)
+        self.assertIn("9,000 MiB", synced)
+        moved = next(line for line in synced.splitlines() if "9,000 MiB" in line)
+        self.assertEqual(vc.check_line(moved, numbers, table), [])
+
+
 class SmokeVramReport(unittest.TestCase):
     CATALOG = [
         {"id": "klein-base-4b", "vram_mib": 8940, "vram_est_mib": None},

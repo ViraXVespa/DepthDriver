@@ -9,17 +9,6 @@ facets:
   fields:
   - {key: description, label: Description, kind: long}
   - {key: lore, label: Lore, kind: long}
-- id: dialog
-  label: Lines
-  fields:
-  - key: lines
-    label: Lines
-    kind: table
-    columns:
-    - {key: key, label: Key, kind: text}
-    - {key: text, label: Line, kind: long}
-    - {key: once, label: Plays once, kind: bool}
-    - {key: when, label: When, kind: text}
 - id: tags
   label: Tags
   kind: list
@@ -164,6 +153,16 @@ steps:
     kind: number
     min: 0
     step: 0.05
+- id: dialog
+  fields:
+  - key: lines
+    label: Lines
+    kind: table
+    columns:
+    - {key: key, label: Key, kind: text}
+    - {key: text, label: Line, kind: long}
+    - {key: once, label: Plays once, kind: bool}
+    - {key: when, label: When, kind: text}
 - id: animation
   fields:
   - key: clips

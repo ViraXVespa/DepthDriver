@@ -413,6 +413,7 @@ class StepsMixin:
             raise ApiError(400, str(exc)) from None
 
     def mark(self, subject_id: str, body: dict) -> dict:
+        from depthdriver.studio.backend import ApiError
         reason = str(body.get("reason") or "").strip()
         if not reason:
             raise ApiError(400, "reason is required")

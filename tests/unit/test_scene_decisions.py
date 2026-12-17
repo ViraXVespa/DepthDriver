@@ -23,7 +23,8 @@ from depthdriver.config.load import load_game
 from depthdriver.core.check import run_check
 from depthdriver.core.store import Layout, Store
 from depthdriver.data import (check_value, dialog_decisions, dialog_problems,
-                              export_data, subject_reference_problems)
+                              export_data, export_problems,
+                              subject_reference_problems)
 from depthdriver.data.progression import progression_problems
 from depthdriver.data import write_data_export
 from depthdriver.config.schema import validate as validate_schema
@@ -361,6 +362,35 @@ class PickedLeaf(RootCase):
         self.store.save(doc)
         problems = progression_problems(self.store)
         self.assertTrue(any("declares no decisions" in p for p in problems), problems)
+
+
+class DecisionNameIndex(RootCase):
+    """Issue #1911: a scene's decisions join data.json's decision-name
+    index like a dialog's — the scene under its type/id, its decision
+    ids with their option ids — while its script stays in the subject
+    document. The staleness read covers the scene's names too."""
+
+    def setUp(self):
+        self.root = template_game("Scene decisions")
+        self.store = filled_store(self.root)
+
+    def test_the_export_indexes_the_scene(self):
+        doc = export_data(self.store)
+        self.assertEqual(doc["decisions"],
+                         {"story-scene/caught-at-the-bins":
+                          {"caught": ["run", "stay-quiet"]}})
+        _path, written = write_data_export(self.store)
+        self.assertEqual(validate_schema(written, "data-export", "data export"), [])
+        self.assertEqual(export_problems(self.store), [])
+
+    def test_renaming_a_scene_option_makes_the_export_stale(self):
+        write_data_export(self.store)
+        self.assertEqual(export_problems(self.store), [])
+        doc = self.store.load("caught-at-the-bins")
+        doc["sections"]["script"]["data"]["options"][0]["id"] = "bolt"
+        self.store.save(doc)
+        self.assertEqual(export_problems(self.store),
+                         ["the data export is out of date: run dd data export"])
 
 
 class ExportPins(unittest.TestCase):

@@ -28,6 +28,7 @@ prompts:
 - {prompt: "List the links whose claim is only partial — the actor did part of it, with the rest done by others unnamed", type: should, expect: [links]}
 - {prompt: "Record that this pair was checked and no relation holds between them: claim absent, with the search's scope and where the evidence lives", type: should, expect: [pair]}
 - {prompt: "Take the checked-pair record between these two subjects off again — the audit was wrong", type: should, expect: [pair_remove]}
+- {prompt: "Remove this subject from the game entirely — the links pointing at it and the pair records naming it come off the other records, and every former neighbour is flagged Might need a look", type: should, expect: [remove_subject]}
 - {prompt: "List every checked pair in the game whose claim is unattested, and everything checked about this one pair in either direction", type: should, expect: [pairs]}
 - {prompt: "Turn a markdown file into a lore subject, taking its name from the file's first heading", type: should, expect: [upload_lore]}
 - {prompt: "Have the local model propose tags for one subject that a person can accept, saving nothing yet", type: should, expect: [suggest_tags]}
@@ -101,6 +102,10 @@ prompts:
 - {prompt: "Watch a single run and show its status, stage, progress and new events since a sequence number", type: should, expect: [job]}
 - {prompt: "List all the runs there have been, newest first", type: should, expect: [jobs]}
 - {prompt: "Ask a running job to stop", type: should, expect: [job_cancel]}
+# ---- should: generate ------------------------------------------------------
+- {prompt: "Generate this subject step's picture on the backend the game declares — I will make the art with my own image tool from the step request the run waits on, and the run files it with its step record when I answer", type: should, expect: [generate_start]}
+- {prompt: "Answer the standing generation run: here are the artifact files I made with my own tools, the tool I used, and what it cost", type: should, expect: [generate_answer]}
+- {prompt: "Show the generation run as it stands: its job, and the step request it waits on while my own tools are the route", type: should, expect: [generate_status]}
 # ---- should: tune --------------------------------------------------------
 - {prompt: "Start an agent-route tune loop over this subject step's starting picture: I will review each still against the checklist role and make the correction edits with my own tools, and the loop keeps the turn limit, the hold when a check goes unjudged, and the dd.tune/1 report", type: should, expect: [tune_start]}
 - {prompt: "Answer the standing question of my tune session: here is my review verdict — the failed check ids, the per-check rows, and the checks I did not judge under unjudged", type: should, expect: [tune_answer]}
@@ -152,6 +157,7 @@ prompts:
 - {prompt: "Count how many pixels are near a given colour or darker than a limit", type: should, expect: [img_count]}
 - {prompt: "Describe the subject row by row as runs of pixels and their colours", type: should, expect: [img_spans]}
 - {prompt: "Find the elements on a screen picture and check their layout for edges, overlaps and gaps", type: should, expect: [img_regions]}
+- {prompt: "Apply this patch to one declared region of the picture — fill and swap colours inside the badge area only, all of it or none of it, and prove with counts that nothing outside the region changed", type: should, expect: [img_patch]}
 - {prompt: "Measure the text contrast ratio inside a box, the WCAG way", type: should, expect: [img_contrast]}
 - {prompt: "Read the text inside a picture and rate how readable it is", type: should, expect: [img_ocr]}
 - {prompt: "Make an edge map or outline view of a picture to prepare it for a vision-model review", type: should, expect: [img_filter]}
@@ -250,6 +256,7 @@ prompts:
 - {prompt: "What tags does this subject already have, plus the tags of its linked neighbours?", type: near-miss, expect: [tag_pool]}
 - {prompt: "Compose the prompt for this subject's step and show me the packet — the prompt words and the negative, not the tags a prompt can reference", type: near-miss, expect: [prompt]}
 - {prompt: "Start a run of this step's generate action on the studio machine — actually run the generation, do not just plan it", type: near-miss, expect: [job_start]}
+- {prompt: "Compose the prompt packet for this step so I can generate elsewhere and file it back by hand — no run, just the packet", type: near-miss, expect: [prompt]}
 - {prompt: "Show me this subject's reference pool against its planned tree — just the pool and its slots, not the subject's steps", type: near-miss, expect: [refs]}
 - {prompt: "File this portrait in the pool under the signature expression the subject already declared — the picture is on this machine", type: near-miss, expect: [refs_add]}
 - {prompt: "Declare a whole new reference family for expressions in this game's own families file, replacing the shipped one", type: near-miss, expect: [refs_family_set]}

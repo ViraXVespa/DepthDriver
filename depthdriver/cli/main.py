@@ -1,4 +1,4 @@
-"""The `dd` command: init, check, doctor, migrate, profiles, studio, build-list, status, run, keyset, img, clip, mesh, ops, data, mcp, scenarios, smoke, bench, sizes, golden, ingest, video, audio, glyphs, brand, godot, setup, nodes, telemetry, version."""
+"""The `dd` command: init, check, doctor, migrate, profiles, studio, build-list, status, run, run-answer, keyset, img, clip, mesh, ops, data, mcp, scenarios, smoke, bench, sizes, golden, ingest, video, audio, glyphs, brand, godot, setup, nodes, telemetry, version."""
 from __future__ import annotations
 
 import argparse
@@ -74,6 +74,42 @@ def _yaml_fragment(entries: dict, indent: int) -> list[str]:
         for line in yamlio.dumps({name: doc}).splitlines():
             out.append(pad + line if line.strip() else line)
     return out
+
+
+def _starter_scenario_lines(game) -> list[str]:
+    """Generate the game's starter scenarios from its configuration and
+    say, in plain words, what was written and what was defaulted (issue
+    #1935). One starter per type the game is set up to make, written into
+    the game's own scenario tier; a file that already stands is the
+    game's own and is never overwritten, so a re-run of setup fills in
+    only the starters of types picked since. The style default is named
+    whenever it is taken: no pack named in the config, or a named pack
+    DepthDriver cannot find, leaves the starters written for any pack."""
+    from depthdriver.catalog import scenarios as scenarios_mod
+
+    report = scenarios_mod.write_starters(game)
+    lines: list[str] = []
+    for skip in report["skipped"]:
+        for problem in skip["problems"]:
+            lines.append(f"  problem: starter scenario {skip['id']!r} was not written: {problem}")
+    if report["written"]:
+        lines.append(f"Starter scenarios: wrote {len(report['written'])} "
+                     f"({', '.join(report['written'])}) in depthdriver/scenarios/ — one for each "
+                     "type this game is set up to make. They are yours: edit them freely; "
+                     "setup never overwrites one that stands.")
+        if report["pack"]:
+            lines.append(f"They are written for the style pack your config names ({report['pack']}).")
+        elif report["pack_missing"]:
+            named = str((game.config.get("style") or {}).get("pack") or "")
+            lines.append(f"Your config names the style pack {named!r}, which DepthDriver cannot "
+                         "find, so the starters are written to work with any style pack.")
+        else:
+            lines.append("No style pack is named in your config, so the starters are written "
+                         "to work with any style pack.")
+    elif report["kept"] and not report["skipped"]:
+        lines.append("Starter scenarios: every type this game is set up to make already has "
+                     "one standing; nothing was overwritten.")
+    return lines
 
 
 def _add_missing_starter_checks(dest: Path) -> list[str]:
@@ -315,6 +351,8 @@ def cmd_init(args) -> int:
     game = load_game(dest)
     for p in game.problems:
         print("  problem:", p)
+    for line in _starter_scenario_lines(game):
+        print(line)
     lay = Layout.real(game)
     if not game.problems and not lay.build.exists() and buildlist.write_if_changed(
             lay.build, buildlist.game_markdown(game, Status(game, Store(game, lay)).load())):
@@ -462,8 +500,19 @@ def _doctor_machine(host) -> dict | None:
         if models.is_dir():
             names = {p.name for p in models.rglob("*") if p.is_file()}
             for w in catalog.workflows():
-                for m in (w.get("models") or {}).get("files") or []:
-                    have = Path(m).name in names
+                spec = w.get("models") or {}
+                downloads = spec.get("download") or {}
+                for m in spec.get("files") or []:
+                    # A file whose download entry names a folder is only
+                    # present in that folder — the loader that reads it
+                    # looks nowhere else (issue #1745). The any-folder
+                    # base-name match is the fallback for files with no
+                    # recorded folder.
+                    folder = (downloads.get(Path(m).name) or {}).get("folder")
+                    if folder:
+                        have = (models / folder / Path(m).name).is_file()
+                    else:
+                        have = Path(m).name in names
                     _line(have, f"model file {m} (for {w['label']})")
     _doctor_optional()
     _doctor_ops_host(host)
@@ -535,6 +584,7 @@ def cmd_doctor(args) -> int:
         _line(None, ops_plugins.GAME_FOLDER_NOTE)
     _doctor_picks(game, prof, detected_gb)
     _doctor_nodes(host, game, prof)
+    _doctor_bricks(game)
     missing = [w["label"] for w in catalog.workflows() if catalog.workflow_file_state(w) == "missing"]
     _line(None, f"{len(missing)} of {len(catalog.workflows())} saved workflows are not in {NAME} yet (they arrive with later milestones)")
     print("OK" if not _FIX[0] else f"{_FIX[0]} thing(s) to fix")
@@ -571,6 +621,7 @@ def _doctor_optional() -> None:
     from depthdriver.imaging import HAVE_CV2
     from depthdriver.imaging.ocr import have_tesseract
     _line(None, "OpenCV (optional extra: dd img find, edges, sharpness, rim; a better keyer): " + ("installed" if HAVE_CV2 else 'not installed (pip install "depthdriver[cv]")'))
+    _line(None, "Studio server (optional extra: dd studio): " + ("installed" if not _missing_studio_packages() else 'not installed (pip install "depthdriver[studio]")'))
     _line(None, "ffmpeg (optional: dd clip): " + ("found" if have_ffmpeg() else "not found (install ffmpeg, or set DD_FFMPEG)"))
     _line(None, "Tesseract (optional: dd img ocr): " + ("found" if have_tesseract() else "not found (install tesseract, or set DD_TESSERACT)"))
 
@@ -625,12 +676,32 @@ def _doctor_picks(game, prof: dict | None, detected_gb: float | None = None) -> 
         wid, by = profiles.pick(kind, game.models, prof)
         w = catalog.workflow(wid) if wid else None
         if w is None:
+            why = profiles.left_out(kind, game.models, prof)
+            if why is not None:
+                _line(None, f"{kind}: no setup — your {prof['id']} hardware profile leaves {kind} out: {why}")
             continue
         f = profiles.fit(fit_prof, w)
         ok = True if f["state"] in ("fits", "tight") else None
         peak = f", {f['peak_mib']:,} MiB {f['source']}" if f["peak_mib"] else ""
         words = profiles.FIT_WORDS[f["state"]]
         _line(ok, f"{kind}: {w['id']} ({by} pick): {words}{peak}")
+
+
+def _doctor_bricks(game) -> None:
+    """Included bricks whose `requires` this machine has not met
+    (bricks.md §1.2): the Build list's "Bricks not set up" read, spoken
+    here — each unmet brick is a thing to fix, named with what it still
+    needs and the types that include it. Silent when the game includes
+    no bricks at all."""
+    from depthdriver.catalog import bricks as bricks_mod
+
+    rows = bricks_mod.setup_rows(game)
+    for row in rows:
+        _line(False, f"brick {row['id']!r} ({row['label']}) is not set up yet: "
+                     + "; ".join(m["words"] for m in row["missing"])
+                     + f" — included by {', '.join(row['types'])}")
+    if game.brick_uses and not rows:
+        _line(True, "bricks: every included brick's requires are set up")
 
 
 def _doctor_nodes(host: dict, game, prof: dict | None) -> None:
@@ -700,6 +771,18 @@ def cmd_profiles(args) -> int:
 
 
 # ---- studio --------------------------------------------------------------------------------
+# The [studio] extra's packages (pyproject.toml, issue #1782): the
+# serving shell's own dependencies, kept out of the core install so a
+# CLI-only or agent-only install carries no server.
+STUDIO_PACKAGES = ("fastapi", "uvicorn", "websockets")
+
+
+def _missing_studio_packages() -> list[str]:
+    """Which of the [studio] extra's packages this install does not have."""
+    return [name for name in STUDIO_PACKAGES
+            if importlib.util.find_spec(name) is None]
+
+
 def _studio_status(args) -> int:
     """`dd studio --status`: the liveness read (issue #1241) — is the
     studio answering, what checkout does it serve, and if it is down,
@@ -719,6 +802,17 @@ def cmd_studio(args) -> int:
 
     if getattr(args, "status", False):
         return _studio_status(args)
+    # Without the [studio] extra the studio cannot serve at all, so that
+    # is the first fact to name — in plain words on stderr, like every
+    # startup refusal (issue #1672), never an import traceback (#1782).
+    # --status above is a pure read and needs no server packages.
+    missing = _missing_studio_packages()
+    if missing:
+        print("The studio cannot start: its server packages are not "
+              f"installed (missing: {', '.join(missing)}). They are the "
+              '[studio] extra — install them with: pip install '
+              '"depthdriver[studio]"', file=sys.stderr)
+        return 1
     game, how = _game(args)
     if game.problems:
         # A startup refusal goes to stderr, never stdout (issue #1672):
@@ -954,6 +1048,13 @@ def cmd_run(args) -> int:
               seconds=args.seconds, size=size, settings=settings or None, host=load_host(),
               exclude_streams=exclude or None, pick=pick or None, drop=drop or None,
               store=Store(game, Layout.real(game)))
+    # The seam (issue #1808): a backend named per run, or the game's own
+    # [generation] declaration, routes the run through a registered
+    # execution backend as a job of record (drivers/execute.py). No
+    # backend named anywhere: the run below, the local route as always.
+    backend_name = getattr(args, "backend", None) or (game.generation.get("backend") or None)
+    if backend_name:
+        return _run_via_backend(args, game, kw, backend_name)
     try:
         plan = runner.run(game, args.kind, dry=args.dry_run, dest=Path(args.out) if args.out else None, **kw)
     except (runner.RunError, WorkflowError, ComfyError) as exc:
@@ -975,6 +1076,84 @@ def cmd_run(args) -> int:
         print(json.dumps(out, indent=1))
         return 0
     print(f"{w['label']}: saved {plan.dest}")
+    return 0
+
+
+def _run_via_backend(args, game, kw: dict, backend_name: str) -> int:
+    """`dd run` on a registered backend (issue #1808): the run as a job
+    of record, through drivers/execute.py. A dry run prints the step
+    request the backend would receive — the route-neutral packet — and
+    the planning-time capability refusal fires there too. A live agent
+    route prints its request as it waits, so the agent driving this
+    command sees the exact ask (the no-tool fallback: read the request,
+    make the artifact, answer with `dd run-answer`)."""
+    from depthdriver.comfy.workflows import WorkflowError
+    from depthdriver.drivers import backends, execute
+
+    try:
+        backend = backends.for_game(game, backend_name)
+    except backends.BackendError as exc:
+        print(f"{NAME}: {exc}")
+        return 1
+    if args.dry_run:
+        from depthdriver.drivers import run as runner
+        try:
+            plan = runner.run(game, args.kind, dry=True, **kw)
+        except (runner.RunError, WorkflowError) as exc:
+            print(f"{NAME}: {exc}")
+            return 1
+        missing = backend.missing(plan)
+        if missing:
+            print(f"{NAME}: {backend.refusal(plan, missing)}")
+            return 1
+        request = backends.request_from_plan(
+            plan, type_id=args.type, step=args.step, subject=args.subject,
+            mesh=kw.get("mesh"), mask=kw.get("mask"))
+        print(json.dumps({"backend": backend.id, "request": request}, indent=1))
+        return 0
+    store = kw.pop("store")
+    job = execute.start_run(game, store, args.kind, backend_name=backend_name,
+                            dest=Path(args.out) if args.out else None, **kw)
+    seen = 0
+    from depthdriver.core.jobs import ACTIVE
+    while job.status in ACTIVE:
+        for event in job.events[seen:]:
+            seen += 1
+            if event.get("kind") == "request":
+                print(f"{NAME}: the {backend.id} route waits in {event.get('session')}",
+                      file=sys.stderr)
+                print(json.dumps(event.get("request") or {}, indent=1), file=sys.stderr)
+            elif event.get("kind") == "log":
+                print(f"{NAME}: {event.get('msg')}", file=sys.stderr)
+        import time as _time
+        _time.sleep(0.1)
+    if job.status != "done":
+        print(f"{NAME}: {job.error or 'the run did not finish'}")
+        return 1
+    result = job.result or {}
+    for out in result.get("outs") or []:
+        print(f"{backend.id}: saved {out}")
+    print(f"{NAME}: job {job.id} done on the {backend.id} route; "
+          f"{len(result.get('added') or [])} artifact(s) registered")
+    return 0
+
+
+def cmd_run_answer(args) -> int:
+    """Answer one agent-route session (issue #1808): the artifacts an
+    agent made with its own tools, filed against the standing request."""
+    from depthdriver.drivers import backends, execute
+
+    game, _how = _game(args)
+    session = Path(args.session)
+    if not session.is_dir():
+        session = execute.session_dir(game, args.session)
+    try:
+        path = backends.write_answer(session, [Path(f) for f in args.file or []],
+                                     tool=args.tool, cost=args.cost)
+    except backends.BackendError as exc:
+        print(f"{NAME}: {exc}")
+        return 1
+    print(f"answered: {path}")
     return 0
 
 
@@ -1095,7 +1274,7 @@ def cmd_version(args) -> int:
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="dd", description=f"{NAME}: a phone studio and pipeline for game art made with ComfyUI.")
     sub = p.add_subparsers(dest="cmd", required=True)
-    s = sub.add_parser("init", help="set up a game: depthdriver.toml and starter types")
+    s = sub.add_parser("init", help="set up a game: depthdriver.toml, starter types, and a generated starter scenario per type")
     s.add_argument("path", nargs="?")
     s.add_argument("--name")
     s.add_argument("--types", nargs="*", help="only these starter types")
@@ -1137,7 +1316,7 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("status", help="list the game's Working / Broken marks and notes (read only)")
     s.add_argument("--game")
     s.set_defaults(fn=cmd_status)
-    s = sub.add_parser("run", help="run one saved ComfyUI workflow for a subject step (needs ComfyUI; --dry-run does not)")
+    s = sub.add_parser("run", help="run one workflow for a subject step on its route (the local ComfyUI route needs ComfyUI; --dry-run does not; --backend runs it as a job of record)")
     s.add_argument("kind", help="still, edit, review, mesh, refine, tile, audio, ... (a workflow kind)")
     s.add_argument("--game")
     s.add_argument("--type", help="subject type (or give --subject)")
@@ -1169,8 +1348,18 @@ def build_parser() -> argparse.ArgumentParser:
                    help="a reference to leave out of this run, by its path or file name "
                         "(repeat, or comma-join); the pool itself is untouched")
     s.add_argument("--out", help="folder for the outputs (default <wip>/gen/<subject>-<step>)")
+    s.add_argument("--backend", help="run on a registered generation backend (issue #1808: comfyui, agent) "
+                                     "as a job of record, instead of the plain local route; the game's "
+                                     "[generation] section can declare the route instead")
     s.add_argument("--dry-run", action="store_true", help="print the filled workflow; contacts nothing")
     s.set_defaults(fn=cmd_run)
+    s = sub.add_parser("run-answer", help="answer an agent-route run's request with the artifacts you made (issue #1808)")
+    s.add_argument("session", help="the session folder the run waits in, or its job id")
+    s.add_argument("--game")
+    s.add_argument("--file", action="append", required=True, help="one artifact file you made (repeat per file)")
+    s.add_argument("--tool", help="the tool that made them (the step record names it; the game's declaration is the fallback)")
+    s.add_argument("--cost", help="what the run cost, in your route's own terms, when it carries a cost")
+    s.set_defaults(fn=cmd_run_answer)
     s = sub.add_parser("keyset", help="generate a subject's pose keys as one set against a master key's skeleton (needs ComfyUI)")
     s.add_argument("--game")
     s.add_argument("--subject", required=True, help="subject id: its type and the step's fields drive the redraw runs")

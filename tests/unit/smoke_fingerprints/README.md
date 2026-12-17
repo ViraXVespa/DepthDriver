@@ -58,18 +58,29 @@ standing record edited or removed.
 
 ## Recording a move
 
-1. Make the change that moves the fingerprint(s), and read the new
-   fingerprint of every case it moved from the derivation on the
-   change's tree (the `TerritoryCaseTests` pin test names them: it
-   fails, listing each case whose live fingerprint differs from the
-   folded baseline).
-2. Add ONE file, `next-<slug>.json`, where `<slug>` is the issue
-   number (or a short word for a multi-issue move:
-   `next-currency.json`). A move with several pin views adds one
-   file per view — `next-<slug>-territory.json`,
-   `next-<slug>-workflow.json` — and the landing gives the move's
-   files one shared number, as the standing companions share
-   theirs. Push and merge your change as usual with the record
+1. Make the change that moves the fingerprint(s). (The
+   `TerritoryCaseTests` pin test names the tracked cases it
+   moved: it fails, listing each case whose live fingerprint
+   differs from the folded baseline.)
+2. Draft the record with `python tools/fingerprint_records.py
+   draft <slug>`, where `<slug>` is the issue number (or a short
+   word for a multi-issue move: `next-currency.json`). Draft
+   folds the records standing in the tree, derives the live
+   fingerprints, and writes the move's files with their
+   mechanical half filled — seq null, and the pin, supersedes
+   and values read from the fold and the derivations (the
+   unrecorded views' supersedes from the derivation on the
+   change's base tree). A move with several pin views gets one
+   file per view — `next-<slug>.json`,
+   `next-<slug>-territory.json`, `next-<slug>-workflow.json` —
+   and the landing gives the move's files one shared number, as
+   the standing companions share theirs. Draft numbers nothing,
+   commits nothing, and leaves `issues` and `note` empty: the
+   record is a decision, so author those two fields yourself —
+   a drafted record with its prose unwritten is not yet a
+   record. Cases draft cannot record (a case the change itself
+   declares, a case that no longer derives) are named in its
+   output and are authored by hand, as they always were. Push and merge your change as usual with the record
    unnumbered; then, as the last step of the landing sequence,
    open the numbering pull request: branch off current main, run
    `python tools/fingerprint_records.py land` (it assigns the
@@ -107,8 +118,9 @@ standing record edited or removed.
      and never equal to it case by case — a move that changes nothing
      is not a move.
 4. Nothing else is edited. The class attributes in `test_smoke.py`
-   gain one line (`PRE_<issue>_... = _PRE_PINS["PRE_<issue>_..."]`)
-   and the move's stale-read test is written against that attribute,
+   gain one line per pin (`PRE_<issue>_... =
+   _PRE_PINS["PRE_<issue>_..."]` — draft prints each one) and the
+   move's stale-read test is written against that attribute,
    as the existing ones are.
 
 Two declared exceptions, both with standing examples in the set:

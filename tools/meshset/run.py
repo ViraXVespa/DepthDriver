@@ -40,6 +40,16 @@ with an entry unflagged in all readings; unparseable readings at most
 one in three per entry. A machine-failed entry's corroboration state
 is scored as agreement — its flag already stands on the machine
 verdict, and the review path writes no second one.
+
+A live run's ending is denominated: every (model, representation,
+entry) cell owes the run's reading count, and a run that ends short
+of its denomination — an entry whose fabrication died mid-run, a
+reading the production path returned nothing for — is a partial
+run, named as one in the written record, the printed summary and
+the exit state (3), never a success on the readings that happen to
+stand (issue #2324). Recorded mode carries no denomination: a
+recorded file is evidence being re-scored, and its omissions are
+the file's own facts.
 """
 from __future__ import annotations
 
@@ -135,6 +145,7 @@ def judge_reading(entry: dict, review: dict, home: Path, ctx=None) -> dict:
     raised, so a broken entry still reports not_run per row in the
     same words a fresh build would have produced."""
     declared = entry.get("declared_parts")
+    claim_count = 0
     try:
         if ctx is None:
             ctx = _entry_context(entry, home)
@@ -144,7 +155,10 @@ def judge_reading(entry: dict, review: dict, home: Path, ctx=None) -> dict:
         if review.get("outcome") == "fail":
             settled = cor.corroborate(
                 review.get("explanation") or "", ctx, declared_parts=declared,
-                gates=entry.get("gates"))
+                gates=entry.get("gates"),
+                progress=lambda done, total: print(
+                    f"judging: {entry['id']}: {done}/{total} claims settled"))
+            claim_count = len(settled)
             suspicions.extend({**claim, "source": "vl"} for claim in settled)
             if not settled:
                 suspicions.append({
@@ -157,7 +171,7 @@ def judge_reading(entry: dict, review: dict, home: Path, ctx=None) -> dict:
             suspicions.append({"text": "", "side": None, "direction": None,
                                "view": None, **suspicion})
     except Exception as exc:  # a broken measurement must not sink the run
-        return {"state": "not_run", "suspicions": [],
+        return {"state": "not_run", "suspicions": [], "claim_count": claim_count,
                 "problems": [f"corroboration could not run ({type(exc).__name__}: {exc})"]}
     if any(s["outcome"] == cor.CORROBORATED for s in suspicions):
         state = "flagged"
@@ -167,7 +181,10 @@ def judge_reading(entry: dict, review: dict, home: Path, ctx=None) -> dict:
         state = "clean"
     else:
         state = "no_suspicions"
-    return {"state": state, "suspicions": suspicions,
+    # The judged record states how many claims the reading raised
+    # (issue #2321): a count in the hundreds is a signal about the
+    # explanation itself, and it was invisible in the record.
+    return {"state": state, "suspicions": suspicions, "claim_count": claim_count,
             "flag_written": state == "flagged" and entry.get("machine_verdict") != "fail"}
 
 
@@ -805,10 +822,55 @@ def _required_catch(n: int) -> int:
     return math.ceil(2 * n / 3)
 
 
+def _check_score_inputs(rows: list[dict], entries: list[dict]) -> None:
+    """Refuse a record shape the aggregate cannot score, naming the
+    mismatch. The aggregate used to index rows and entries blindly,
+    so a caller handing it the wrong shape — the #2176 diagnosis
+    driver passed the set's entries where its rows belonged — died
+    on a bare KeyError after every reading was already burned, and
+    the run produced no summary at all (issue #2325). A shape the
+    aggregate cannot score is refused here, up front, in words."""
+    for index, row in enumerate(rows):
+        if not isinstance(row, dict):
+            raise ValueError(
+                f"score_configuration refuses: row {index} is a "
+                f"{type(row).__name__}, not a judged reading record")
+        if "entry" not in row:
+            carried = ", ".join(sorted(str(k) for k in row.keys()))
+            tell = (" — it carries a set entry's keys, not a "
+                    "reading's; the rows and entries arguments may "
+                    "be swapped" if {"id", "kind"} & set(row) else "")
+            raise ValueError(
+                f"score_configuration refuses: row {index} carries "
+                f"no 'entry' key (keys: {carried}){tell}")
+        judged = row.get("judged")
+        if not isinstance(judged, dict) or "state" not in judged \
+                or "suspicions" not in judged:
+            raise ValueError(
+                f"score_configuration refuses: row {index} (entry "
+                f"{row['entry']!r}) carries no judged record with a "
+                "state and suspicions — score judged readings, not "
+                "raw ones")
+        if not isinstance(row.get("review"), dict):
+            raise ValueError(
+                f"score_configuration refuses: row {index} (entry "
+                f"{row['entry']!r}) carries no review record")
+    for index, entry in enumerate(entries):
+        if not isinstance(entry, dict) or "id" not in entry \
+                or "kind" not in entry:
+            carried = ", ".join(sorted(str(k) for k in entry.keys())) \
+                if isinstance(entry, dict) else type(entry).__name__
+            raise ValueError(
+                f"score_configuration refuses: entry {index} carries "
+                f"no 'id'/'kind' pair (keys: {carried}) — the entries "
+                "argument takes the set's manifest entries")
+
+
 def score_configuration(rows: list[dict], entries: list[dict]) -> dict:
     """Score one configuration's judged readings against the bar.
     `rows` are judged readings: {entry, model, rep, reading, review,
     judged}. Returns the per-entry record and the bar's verdict lines."""
+    _check_score_inputs(rows, entries)
     by_entry: dict[str, list[dict]] = {}
     for row in rows:
         by_entry.setdefault(row["entry"], []).append(row)
@@ -874,6 +936,41 @@ def score_configuration(rows: list[dict], entries: list[dict]) -> dict:
     return {"entries": entry_record, "good_flags": good_flags,
             "suspicion_heavy": suspicion_heavy, "classes": class_record,
             "bar_failures": lines, "bar_passed": not lines}
+
+
+def run_completeness(rows: list[dict], entries: list[dict], *, models: list[str],
+                     reps: list[str], readings: int) -> dict:
+    """A live run's completeness against its own denomination.
+
+    Every (model, rep, entry) cell owes `readings` readings. A cell
+    short of its denomination — an entry whose fabrication failed
+    mid-run, a reading the review path returned nothing for — is
+    named with the count it reached, so the partial state stands
+    wherever the run is read: the written record, the printed
+    summary, and the exit state all carry the same count (issue
+    #2324: job p8bm exited reporting success on 24 of 78 readings
+    when ComfyUI died mid-run, and the missing 54 were invisible to
+    every downstream reader)."""
+    from collections import Counter
+
+    completed: Counter = Counter()
+    for row in rows:
+        completed[(row.get("model"), row.get("rep"), row["entry"])] += 1
+    incomplete: list[dict] = []
+    done = 0
+    for model in models:
+        for rep in reps:
+            for entry in entries:
+                got = completed.get((model, rep, entry["id"]), 0)
+                done += got
+                if got < readings:
+                    incomplete.append({"entry": entry["id"], "model": model,
+                                       "rep": rep, "readings": got,
+                                       "denominated": readings})
+    return {"state": "partial" if incomplete else "complete",
+            "readings_completed": done,
+            "readings_denominated": len(models) * len(reps) * len(entries) * readings,
+            "incomplete": incomplete}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -952,23 +1049,47 @@ def main(argv: list[str] | None = None) -> int:
     configurations: dict[tuple, list[dict]] = {}
     for row in judged:
         configurations.setdefault((row.get("model"), row.get("rep")), []).append(row)
-    report: dict = {"configurations": {}}
-    for (model, rep), config_rows in sorted(configurations.items()):
-        score = score_configuration(config_rows, entries)
-        report["configurations"][f"{model} x {rep}"] = score
-        print(f"\n== {model} x {rep} ==")
-        for entry_id, record in sorted(score["entries"].items()):
-            print(f"  {entry_id}: {record}")
-        if score["bar_failures"]:
-            for line in score["bar_failures"]:
-                print(" ", line)
-        else:
-            print("  BAR: passed on the entries read")
     out_path = args.out or (args.home / "results" /
                             f"run-{time.strftime('%Y%m%d-%H%M%S')}.json")
     out_path.parent.mkdir(parents=True, exist_ok=True)
+    report: dict = {"configurations": {}}
+    try:
+        for (model, rep), config_rows in sorted(configurations.items()):
+            score = score_configuration(config_rows, entries)
+            report["configurations"][f"{model} x {rep}"] = score
+            print(f"\n== {model} x {rep} ==")
+            for entry_id, record in sorted(score["entries"].items()):
+                print(f"  {entry_id}: {record}")
+            if score["bar_failures"]:
+                for line in score["bar_failures"]:
+                    print(" ", line)
+            else:
+                print("  BAR: passed on the entries read")
+    except Exception as exc:
+        # A crashed aggregate must not read as a completed run: the
+        # failure is written where a reader looks for the summary,
+        # with the readings themselves, and the run exits failed
+        # (issue #2325 — the #2176 diagnosis run's readings all
+        # completed and its aggregate died, leaving neither a
+        # summary nor a failure record where one was looked for).
+        failure = {"aggregate_error": f"{type(exc).__name__}: {exc}",
+                   "readings": [{k: v for k, v in row.items()} for row in judged]}
+        out_path.write_text(json.dumps(failure, indent=1, default=str),
+                            encoding="utf-8")
+        print(f"\nAGGREGATE PROBLEM: {type(exc).__name__}: {exc}")
+        print("wrote", out_path, "(the failure record; no summary stands)")
+        return 2
+    # A live run's ending is judged against its own denomination
+    # before anything is written: the record, the printed summary
+    # and the exit state below all carry this one count (#2324).
+    completeness = None
+    if args.live:
+        completeness = run_completeness(
+            judged, entries, models=models, reps=reps, readings=args.readings)
     serialisable = {"configurations": report["configurations"],
                     "readings": [{k: v for k, v in row.items()} for row in judged]}
+    if completeness is not None:
+        serialisable["run"] = completeness
     out_path.write_text(json.dumps(serialisable, indent=1, default=str), encoding="utf-8")
     print("\nwrote", out_path)
     # A partial recorded file may omit entries; those simply were not
@@ -980,6 +1101,18 @@ def main(argv: list[str] | None = None) -> int:
         print("RECORDED PROBLEM: the recorded file scored no readings")
     if unmatched or (args.recorded and not rows):
         return 1
+    if completeness is not None and completeness["state"] == "partial":
+        short_by_entry: dict[str, int] = {}
+        for cell in completeness["incomplete"]:
+            short_by_entry[cell["entry"]] = (
+                short_by_entry.get(cell["entry"], 0)
+                + cell["denominated"] - cell["readings"])
+        names = ", ".join(f"{entry_id} (short {n})"
+                          for entry_id, n in short_by_entry.items())
+        print(f"PARTIAL RUN: {completeness['readings_completed']} of "
+              f"{completeness['readings_denominated']} denominated readings "
+              f"completed; incomplete entries: {names}")
+        return 3
     return 0
 
 

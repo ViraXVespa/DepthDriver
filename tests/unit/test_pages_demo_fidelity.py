@@ -64,6 +64,7 @@ DEMO_OMITS = {
     ("GET", "/data"): "the demo answers data questions from the subject pages it snapshots",
     ("GET", "/data/{}/{}"): "the demo answers data questions from the subject pages it snapshots",
     ("GET", "/data/{}/{}/graph"): "the demo answers data questions from the subject pages it snapshots",
+    ("POST", "/data/{}/{}/remove"): "the demo is a snapshot of subject pages; removing a subject is a write against a real store, not mirrored",
     ("POST", "/me"): "the demo has no builder identity to record",
     ("GET", "/subjects/{}/run-plan"): "the demo starts jobs from its own fabricated stage table, not the backend's run plan",
     ("GET", "/refs/families"): "the refs workspace works on files on a real disk; the demo mirrors only the start step's single reference",
