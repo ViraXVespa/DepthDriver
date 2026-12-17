@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":27369,"issue":"#2109","path":"tools/docs_check.py","reason":"the docs-gen stub refusal (check_stubs) and the generator's place in the docstring land","to":29010}]

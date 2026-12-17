@@ -4,7 +4,7 @@
   ],
   "note": "The fingerprints the thirty-seven tracked workflow cases carried until the YAML loader's boolean resolution narrowed: depthdriver/yamlio.py's loader now resolves only true/false as booleans (issue #1902), where PyYAML's YAML 1.1 resolver also read yes/no/on/off/y/n as booleans \u2014 so the documented option id `yes` loads as the string its author wrote, and a boolean meant as a boolean still loads as one. Every driver's run path loads its catalogs through yamlio, and the driver identity's code closure carries the loader, so every case's driver part changed and every fingerprint moved: the machinery change itself, the same trade the currency fix and the per-action closure made before it. No case's declaration, fixture material or workflow bytes moved, and the cases that carry no driver part \u2014 the op and command cases \u2014 did not move. The entries the laptop holds under the old values were proved under a loader that read the 1.1 words as booleans; they read stale and are owed one re-run under the loader as it now stands.",
   "pin": "PRE_1902_WORKFLOW_FINGERPRINTS",
-  "seq": null,
+  "seq": 93,
   "supersedes": {
     "workflow:ace-step-1.5-turbo": "6305b6f7a079a4b5",
     "workflow:direct3d-v3-1536": "3e45e30be845426f",

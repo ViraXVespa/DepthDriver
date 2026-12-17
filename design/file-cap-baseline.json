@@ -1263,13 +1263,19 @@
  },
  {
   "path": "depthdriver/smoke/arbitrate.py",
-  "bytes": 21027,
+  "bytes": 34470,
   "raises": [
    {
     "from": 15980,
     "to": 21027,
     "reason": "the arbitration settler's fixes: the centroid line, the colour waiver, the token-grain vocabulary, the blank line",
     "issue": "#2136"
+   },
+   {
+    "from": 21027,
+    "to": 34470,
+    "reason": "the measurement-first replacement (issue #2357, slice 1): arbitrate.py gains the replacement denomination, two settlers, measured_verdicts and claim_disposed; review.py gains the measured standing in run_reviews — both denominated per-change in design/baseline-growth.d/2357-measurement-first-slice1.json",
+    "issue": "#2357"
    }
   ]
  },
@@ -1360,7 +1366,7 @@
  },
  {
   "path": "depthdriver/smoke/review.py",
-  "bytes": 112051,
+  "bytes": 114315,
   "raises": [
    {
     "from": 87525,
@@ -1415,6 +1421,12 @@
     "to": 112051,
     "reason": "issue #2321: the panel verdict rides the corroboration context — _panel_verdict and the bounded progress record in corroborate.py; the progress line and the judged record's claim count in the meshset run",
     "issue": "#2321"
+   },
+   {
+    "from": 112051,
+    "to": 114315,
+    "reason": "the measurement-first replacement (issue #2357, slice 1): arbitrate.py gains the replacement denomination, two settlers, measured_verdicts and claim_disposed; review.py gains the measured standing in run_reviews — both denominated per-change in design/baseline-growth.d/2357-measurement-first-slice1.json",
+    "issue": "#2357"
    }
   ]
  },
@@ -1766,7 +1778,7 @@
  },
  {
   "path": "tools/affected_tests.py",
-  "bytes": 27631,
+  "bytes": 27665,
   "raises": [
    {
     "from": 25726,
@@ -1803,6 +1815,12 @@
     "to": 27631,
     "reason": "the affected-tests selector learns that a deleted test file selects nothing (issue #2312's whole-file test cuts were the first deletions to meet the defect)",
     "issue": "#2312"
+   },
+   {
+    "from": 27631,
+    "to": 27665,
+    "reason": "Issue #2109: the docs-copies generator build — docs_gen.py enters as recorded debt, docs_check.py grows by the stub refusal, affected_tests.py by the guard wiring; each raise denominated in design/baseline-growth.d/2109-*.json",
+    "issue": "#2109"
    }
   ]
  },
@@ -1978,7 +1996,7 @@
  },
  {
   "path": "tools/docs_check.py",
-  "bytes": 27369,
+  "bytes": 29010,
   "raises": [
    {
     "from": 15793,
@@ -1997,6 +2015,24 @@
     "to": 27369,
     "reason": "the TOOLS.md clip section gains the four missing tool rows, the audio-carry rule and the join manifest's audio disposition; docs_check.py gains the clip-tools guard",
     "issue": "#1927"
+   },
+   {
+    "from": 27369,
+    "to": 29010,
+    "reason": "Issue #2109: the docs-copies generator build — docs_gen.py enters as recorded debt, docs_check.py grows by the stub refusal, affected_tests.py by the guard wiring; each raise denominated in design/baseline-growth.d/2109-*.json",
+    "issue": "#2109"
+   }
+  ]
+ },
+ {
+  "path": "tools/docs_gen.py",
+  "bytes": 18362,
+  "raises": [
+   {
+    "from": null,
+    "to": 18362,
+    "reason": "Issue #2109: the docs-copies generator build — docs_gen.py enters as recorded debt, docs_check.py grows by the stub refusal, affected_tests.py by the guard wiring; each raise denominated in design/baseline-growth.d/2109-*.json",
+    "issue": "#2109"
    }
   ]
  },
