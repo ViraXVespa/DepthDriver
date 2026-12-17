@@ -18,7 +18,13 @@ landed read, is planted here: a chain that folds whole passes, a
 record standing in flight form is named on the strict read and
 permitted on the in-flight one, a seq that disagrees with its
 name is named, a duplicate pin is named, and a record written
-against the wrong base is named by the fold.
+against the wrong base is named by the fold. Draft, the PR-time
+derivation aid (issue #2100), is planted here too: the tracked
+view filled from the fold and the live derivation, the unrecorded
+companions from the base derivation, a drafted set folding whole
+and meeting the derivation, and the cases a draft may not record
+— a case the change declares, a case that no longer derives, a
+pin another record already feeds — named instead of drafted.
 """
 import importlib.util
 import json
@@ -291,6 +297,149 @@ class VerifyTests(unittest.TestCase):
         named = {p.split(":", 1)[0]
                  for p in fr.verify_records(files, False)}
         self.assertEqual(named, in_flight)
+
+
+def draft_live():
+    """The change tree's derivation, case id -> (fingerprint,
+    kind): one tracked case moved, one untracked action case and
+    one workflow case moved against the base, one case of each
+    view unmoved, one new untracked case, and an op case standing
+    outside the records' surface."""
+    return {
+        "action:tile": ("ffff0000ffff0000", "action"),
+        "action:wang": ("dddd0000dddd0000", "action"),
+        "action:mesh": ("1111000011110000", "action"),
+        "action:animate": ("2222000022220000", "action"),
+        "action:newcase": ("7777000077770000", "action"),
+        "workflow:sd3": ("3333000033330000", "workflow"),
+        "workflow:sdxl": ("5555000055550000", "workflow"),
+        "op:layout": ("6666000066660000", "op"),
+    }
+
+
+def draft_base():
+    """The base tree's derivation, case id -> fingerprint: the
+    pre-move values of the untracked views, plus one workflow
+    case the change removed."""
+    return {
+        "action:tile": "eeee0000eeee0000",
+        "action:wang": "dddd0000dddd0000",
+        "action:mesh": "0000111100001111",
+        "action:animate": "2222000022220000",
+        "workflow:sd3": "4444000044440000",
+        "workflow:sdxl": "5555000055550000",
+        "workflow:gone": "8888000088880000",
+        "op:layout": "6666000066660000",
+    }
+
+
+class DraftTests(unittest.TestCase):
+    def test_the_draft_fills_the_tracked_view_from_the_fold_and_the_derivation(self):
+        """The tracked record's superseded values are the fold's
+        standings (the chain above: tile stands at the second
+        move's value), its new values the live derivation, its
+        seq null and its pin the move's view — and the unmoved
+        tracked case is not in it: a move records the cases it
+        moves."""
+        drafts, _notes = fr.draft_records(
+            "9003", chain(), draft_live(), draft_base())
+        rec = drafts["next-9003.json"]
+        self.assertEqual(rec["pin"], "PRE_9003_ACTION_FINGERPRINTS")
+        self.assertIsNone(rec["seq"])
+        self.assertEqual(rec["supersedes"],
+                         {"action:tile": "eeee0000eeee0000"})
+        self.assertEqual(rec["values"],
+                         {"action:tile": "ffff0000ffff0000"})
+        self.assertEqual(rec["issues"], [])
+        self.assertEqual(rec["note"], "")
+
+    def test_the_draft_writes_the_unrecorded_companions_from_the_base_derivation(self):
+        """The territory and workflow companions carry the base
+        derivation as their superseded values and no values at
+        all, under values_unrecorded — the standing companions'
+        form — and only the cases that moved are in them."""
+        drafts, _notes = fr.draft_records(
+            "9003", chain(), draft_live(), draft_base())
+        territory = drafts["next-9003-territory.json"]
+        self.assertEqual(territory["pin"],
+                         "PRE_9003_TERRITORY_ACTION_FINGERPRINTS")
+        self.assertEqual(territory["supersedes"],
+                         {"action:mesh": "0000111100001111"})
+        self.assertEqual(territory["values"], {})
+        self.assertTrue(territory["values_unrecorded"])
+        workflow = drafts["next-9003-workflow.json"]
+        self.assertEqual(workflow["pin"], "PRE_9003_WORKFLOW_FINGERPRINTS")
+        self.assertEqual(workflow["supersedes"],
+                         {"workflow:sd3": "4444000044440000"})
+        self.assertEqual(workflow["values"], {})
+        self.assertTrue(workflow["values_unrecorded"])
+
+    def test_a_drafted_set_folds_whole_and_meets_the_derivation(self):
+        """The drafted records, authored (issues and note filled
+        as a worker leaves them), join the standing set without a
+        problem from the landed read, and the fold they leave
+        holds the live derivation for every tracked case — the
+        read the suite's pin test makes, so a drafted move is
+        the record the pins ask for."""
+        drafts, _notes = fr.draft_records(
+            "9003", chain(), draft_live(), draft_base())
+        files = chain()
+        for name, rec in drafts.items():
+            rec = dict(rec, issues=["#9003"],
+                       note="authored by the worker whose change "
+                            "moved the closure")
+            files[name] = json.dumps(rec, indent=2, sort_keys=True) + "\n"
+        self.assertEqual(fr.verify_records(files, True), [])
+        fold = {}
+        for rec in fr._parsed_records(files):
+            fold.update(rec["values"])
+        live = draft_live()
+        for case, value in fold.items():
+            self.assertEqual(live[case][0], value, case)
+
+    def test_the_draft_names_the_cases_it_cannot_record(self):
+        """A case the change declares stood at no base, and a case
+        that no longer derives stood at one — neither has a
+        superseded value a draft may write, so both are named in
+        the notes and absent from the drafts; and an op case,
+        outside this surface, is neither drafted nor named."""
+        drafts, notes = fr.draft_records(
+            "9003", chain(), draft_live(), draft_base())
+        named = "\n".join(notes)
+        self.assertIn("action:newcase", named)
+        self.assertIn("workflow:gone", named)
+        self.assertNotIn("op:layout", named)
+        for rec in drafts.values():
+            self.assertNotIn("action:newcase", rec["supersedes"])
+            self.assertNotIn("workflow:gone", rec["supersedes"])
+            self.assertNotIn("op:layout", rec["supersedes"])
+
+    def test_a_record_feeding_the_moves_pin_already_standing_drafts_nothing_for_that_view(self):
+        """A move whose action pin an in-flight record already
+        feeds is that record's to carry: the draft writes nothing
+        for the tracked view and names the standing file, while
+        the other views draft as usual."""
+        files = chain()
+        files["next-9003.json"] = move(
+            None, "PRE_9003_ACTION_FINGERPRINTS",
+            {"action:tile": "eeee0000eeee0000"},
+            {"action:tile": "9999000099990000"})
+        drafts, notes = fr.draft_records(
+            "9003", files, draft_live(), draft_base())
+        self.assertNotIn("next-9003.json", drafts)
+        self.assertIn("next-9003-territory.json", drafts)
+        self.assertTrue(any("next-9003.json" in n for n in notes))
+
+    def test_no_move_drafts_nothing(self):
+        """When the derivation agrees with the fold and the base
+        in every view, there is no move to record."""
+        live = {case: (fp, "workflow" if case.startswith("workflow:")
+                       else "action")
+                for case, fp in draft_base().items()}
+        base = draft_base()
+        live["action:tile"] = ("eeee0000eeee0000", "action")
+        drafts, _notes = fr.draft_records("9003", chain(), live, base)
+        self.assertEqual(drafts, {})
 
 
 if __name__ == "__main__":
