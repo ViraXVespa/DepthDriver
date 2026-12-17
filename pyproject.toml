@@ -10,7 +10,7 @@ readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
 requires-python = ">=3.11"
-dependencies = ["PyYAML>=6", "Pillow>=10", "numpy>=1.24", "fastapi>=0.110", "uvicorn>=0.29", "websockets>=12"]
+dependencies = ["PyYAML>=6", "Pillow>=10", "numpy>=1.24"]
 authors = [{ name = "ViraXVespa" }]
 keywords = ["comfyui", "game-dev", "godot", "pixel-art", "asset-pipeline"]
 classifiers = [
@@ -22,6 +22,10 @@ classifiers = [
 
 [project.optional-dependencies]
 cv = ["opencv-python-headless>=4.8"]
+# The studio's serving shell (issue #1782): the only extra beyond the
+# tool-specific ones. A CLI-only or agent-only install does not carry a
+# server; `dd studio` names this extra when it is missing.
+studio = ["fastapi>=0.110", "uvicorn>=0.29", "websockets>=12"]
 # Playwright is pinned exactly, on purpose: the CI e2e jobs cache the
 # browser it downloads under a key hashed from this file, so the version
 # must live here. A bump changes this file, changes the key, and the new

@@ -60,6 +60,7 @@ class FeederCase(unittest.TestCase):
 
     def cycle(self, **kw):
         kw.setdefault("script_exists", lambda p: True)
+        kw.setdefault("subcommands", {"smoke"})
         return gf.run_cycle(self.root, **kw)
 
 
@@ -152,6 +153,63 @@ class MalformedTests(FeederCase):
         log = (self.feeder / "gpu-feeder.log").read_text(encoding="utf-8")
         self.assertIn("skip bad", log)
         self.assertIn("dispatch good", log)
+
+    def test_dd_entry_naming_no_real_subcommand_is_skipped_named(self):
+        # The gicg shape (issue #2310): the issue ref itself staged
+        # as a dd entry's only argument — no dd command at all.
+        gicg = entry("gicg", kind="dd", args=["DepthDriver#1699"],
+                     command=None)
+        good = entry("good", priority=1)
+        self.stage([gicg, good])
+        self.cycle()
+        by_id = {e["id"]: e for e in self.registry()}
+        self.assertEqual(by_id["gicg"]["status"], "skipped")
+        self.assertIn("no real dd subcommand",
+                      by_id["gicg"]["skip_reason"])
+        self.assertIn("DepthDriver#1699", by_id["gicg"]["skip_reason"])
+        self.assertEqual(by_id["good"]["status"], "dispatched")
+
+    def test_dd_entry_with_no_args_is_skipped(self):
+        self.stage([entry("bare", kind="dd", args=[], command=None)])
+        self.cycle()
+        self.assertEqual(self.pending_jobs(), [])
+        self.assertEqual(self.registry()[0]["status"], "skipped")
+        self.assertIn("carries no args", self.registry()[0]["skip_reason"])
+
+    def test_dd_entry_with_non_string_args_is_skipped(self):
+        self.stage([entry("mixed", kind="dd", args=["smoke", 3],
+                          command=None)])
+        self.cycle()
+        self.assertEqual(self.pending_jobs(), [])
+        self.assertEqual(self.registry()[0]["status"], "skipped")
+        self.assertIn("not all strings", self.registry()[0]["skip_reason"])
+
+    def test_blank_command_is_skipped(self):
+        self.stage([entry("blank", command="   ")])
+        self.cycle()
+        self.assertEqual(self.pending_jobs(), [])
+        self.assertEqual(self.registry()[0]["status"], "skipped")
+        self.assertIn("blank command text",
+                      self.registry()[0]["skip_reason"])
+
+    def test_unreadable_subcommand_set_skips_dd_not_command(self):
+        dd_entry = entry("ddx", kind="dd", args=["smoke", "--coverage"],
+                         command=None, priority=9)
+        cmd = entry("cmd", priority=1)
+        self.stage([dd_entry, cmd])
+        self.cycle(subcommands=None)
+        by_id = {e["id"]: e for e in self.registry()}
+        self.assertEqual(by_id["ddx"]["status"], "skipped")
+        self.assertIn("could not be read", by_id["ddx"]["skip_reason"])
+        self.assertEqual(by_id["cmd"]["status"], "dispatched")
+
+    def test_unreadable_subcommand_set_leaves_script_entries_alone(self):
+        script = entry("scr", kind="script", script=r"C:\x\a.ps1",
+                       command=None)
+        self.stage([script])
+        self.cycle(subcommands=None)
+        self.assertEqual(self.registry()[0]["status"], "dispatched")
+        self.assertEqual(len(self.pending_jobs()), 1)
 
     def test_missing_script_file_skips_the_entry(self):
         gone = entry("gone", kind="script", script=r"C:\nope\gone.ps1",

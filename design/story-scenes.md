@@ -262,7 +262,13 @@ contract for **no changes**:
   script, beats, panels and variant sets are section data — and the
   contract's version rules already name new content inside a section's
   data a *compatible* change, because sections are the type's own
-  business, carried verbatim. Dialogue keys ride inside the script
+  business, carried verbatim in the subject document. `data.json`
+  itself carries no section data: a scene stands there as a subject
+  row like any other, and its decisions join the decision-name index
+  (decision and option ids only, keyed by the scene's `type/id` —
+  see dialogue-choices.md, Delivery) so a `picked` leaf naming the
+  scene resolves in the one document a condition checker loads.
+  Dialogue keys ride inside the script
   section as data; the game's localization layer resolves them, the
   same as any dialog line's key today (the export already lifts a
   dialog section's lines to the top level; whether scene scripts earn

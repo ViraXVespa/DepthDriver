@@ -60,7 +60,7 @@ message you can paste to it.
 git clone https://github.com/ViraXVespa/DepthDriver
 cd DepthDriver
 python -m venv .venv && . .venv/bin/activate      # Windows: .venv\Scripts\activate
-pip install -e ".[e2e]"                            # the dd command, plus Playwright for the phone tests
+pip install -e ".[e2e,studio]"                     # the dd command, Playwright for the phone tests, and the studio
 python -m playwright install chromium              # or pass --chrome /path/to/chrome to the e2e run
 ```
 
