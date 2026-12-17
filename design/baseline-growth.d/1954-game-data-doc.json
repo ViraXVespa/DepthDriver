@@ -1,0 +1,10 @@
+[
+ {
+  "baseline": "design/docs-baseline.json",
+  "from": 76153,
+  "issue": "#1954",
+  "path": "design/game-data.md",
+  "reason": "the remove-subject operation and the referential sweep denominated in section 3.5",
+  "to": 77761
+ }
+]
