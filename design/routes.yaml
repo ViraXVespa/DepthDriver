@@ -163,6 +163,10 @@ doors:
     file: design/style-packs.md
     read_when: "art style packs: contributable presets a game's style lock builds on"
     systems: [Style]
+  region-patches:
+    file: design/region-patches.md
+    read_when: "region patches: an agent-route edit that declares its region first — the patch format, its precondition, atomic apply and counted audit"
+    jobs: {}
 
 # The deliberate no-door decisions: the code-map rows no
 # design doc governs. Each stands here because its system's

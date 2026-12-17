@@ -198,9 +198,10 @@ class Api:
         """One facet edit through the data layer, with the linked subjects it
         flagged "Might need a look" — the same `flagged` list a section save
         answers, so the studio can say who was told either way."""
+        signer = body.get("by") or who()
         doc = data_set(self.b.store, type_id, sid, str(body.get("path") or ""), body.get("value"),
-                       by=body.get("by") or who())
-        return {"subject": doc, "flagged": linked_flags(self.b.store, sid)}
+                       by=signer)
+        return {"subject": doc, "flagged": linked_flags(self.b.store, sid, by=signer)}
 
     def info(self, q: dict, body: dict) -> dict:
         busy = self.jobs.busy_gpu()

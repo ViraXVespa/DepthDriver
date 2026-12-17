@@ -117,7 +117,7 @@ class RenderTest(unittest.TestCase):
             results.append(f"{axis}: RESULT PASS items=4 done=1")
         return builder.render_page(
             views, provenance, results, "ViraXVespa/DepthDriver",
-            "test source", "2026-12-13 12:00 UTC",
+            "gameright 0.0.0 (test machinery)", "2026-12-13 12:00 UTC",
         )
 
     def test_page_carries_the_derivation_verbatim(self):
@@ -145,6 +145,9 @@ class RenderTest(unittest.TestCase):
             "#890</a>", page)
         # The tool's own RESULT lines are on the face.
         self.assertIn("row: RESULT PASS items=4 done=1", page)
+        # The machinery is named in its own words, as composed by
+        # the build (machinery_note) — the render prints it verbatim.
+        self.assertIn("gameright 0.0.0 (test machinery)", page)
 
     def test_render_is_deterministic(self):
         self.assertEqual(self.render(), self.render())
@@ -174,6 +177,20 @@ FAKE_FAIL = """\
 import sys
 print("the read failed for another reason", file=sys.stderr)
 sys.exit(1)
+"""
+
+FAKE_VERSION = """\
+#!/usr/bin/env python3
+print("gameright 9.9.9")
+"""
+
+FAKE_ARGV = """\
+#!/usr/bin/env python3
+import sys
+from pathlib import Path
+Path({record!r}).write_text("\\n".join(sys.argv[1:]), encoding="utf-8")
+print("# roadmap triage by row under /x (0 items, 0 done)")
+print("RESULT PASS items=0 done=0")
 """
 
 
@@ -216,6 +233,66 @@ class RunTriageTest(unittest.TestCase):
         with self.assertRaises(builder.TriageError) as ctx:
             builder.run_triage(fake, "row", self.scratch, None, self.scratch)
         self.assertNotIsInstance(ctx.exception, builder.MissingSurface)
+
+    def test_no_repo_is_passed_by_default(self):
+        """Issue #2233: the derivation resolves its own repo from
+        the root — the builder passes --repo only as an explicit
+        override, never a locally derived default."""
+        record = self.scratch / "argv.txt"
+        fake = self.fake(FAKE_ARGV.format(record=str(record)))
+        builder.run_triage(fake, "row", self.scratch, None, self.scratch)
+        argv = record.read_text(encoding="utf-8").splitlines()
+        self.assertNotIn("--repo", argv)
+
+    def test_an_explicit_repo_is_passed_through(self):
+        record = self.scratch / "argv.txt"
+        fake = self.fake(FAKE_ARGV.format(record=str(record)))
+        builder.run_triage(fake, "row", self.scratch,
+                           "ViraXVespa/DepthDriver", self.scratch)
+        argv = record.read_text(encoding="utf-8").splitlines()
+        self.assertIn("--repo", argv)
+        self.assertEqual(argv[argv.index("--repo") + 1],
+                         "ViraXVespa/DepthDriver")
+
+
+class MachineryNoteTest(unittest.TestCase):
+    """Issue #2233: the page names the machinery in the executable's
+    own words (its --version) — never from a scan of this builder's
+    environment, whose packages are not necessarily the ones that
+    ran the listing."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory(prefix="triage-note-")
+        self.scratch = Path(self.tmp.name)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def fake(self, source: str) -> str:
+        path = self.scratch / "fameright"
+        path.write_text(source, encoding="utf-8")
+        path.chmod(path.stat().st_mode | stat.S_IEXEC)
+        return str(path)
+
+    def test_the_executables_own_version_names_it(self):
+        note = builder.machinery_note(self.fake(FAKE_VERSION), None)
+        self.assertEqual(note, "gameright 9.9.9")
+
+    def test_the_source_note_rides_along(self):
+        note = builder.machinery_note(self.fake(FAKE_VERSION),
+                                      "installed from a named source")
+        self.assertEqual(note,
+                         "gameright 9.9.9; installed from a named source")
+
+    def test_a_silent_executable_is_named_as_such(self):
+        note = builder.machinery_note(self.fake(FAKE_FAIL), None)
+        self.assertEqual(
+            note, "gameright (version not reported by the install)")
+
+    def test_a_missing_executable_is_named_as_such(self):
+        note = builder.machinery_note(str(self.scratch / "nope"), None)
+        self.assertEqual(
+            note, "gameright (version not reported by the install)")
 
 
 if __name__ == "__main__":

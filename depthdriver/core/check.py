@@ -6,7 +6,8 @@ streams file, the subject records (each validated against the
 published subject schema, their chain edits swept, authored
 dialog decisions, their named subject references, their referential
 integrity, mirrored links, stored links swept against the relation
-declarations and the data export) and the marks file.
+declarations and the data export), the files store's index swept
+against its record files, and the marks file.
 It returns the result as data (counts, problems, notes, ok) with
 the entries in print order, so the CLI prints from it and the MCP `check`
 tool returns it — neither holds its own copy of the composition.
@@ -21,7 +22,8 @@ from depthdriver.core.notproven import CHECK_NOT_PROVEN, not_proven
 from depthdriver.core.status import Status
 from depthdriver.core.store import Layout, Store
 from depthdriver.core.subjectschema import subject_schema_problems
-from depthdriver.data import (dialog_problems, export_problems, find_mirrored_links,
+from depthdriver.data import (condition_key_notes, dialog_problems, export_problems,
+                              find_mirrored_links,
                               image_field_problems, known_relations, load_relations,
                               load_streams, ref_pool_notes, ref_pool_problems,
                               ref_primary_notes, referential_problems,
@@ -166,9 +168,11 @@ def run_check(game, how: str = "") -> dict:
     for p in registry_problems():
         problem(p)
     from depthdriver.comfy.pairs import workflow_pair_problems
-    from depthdriver.comfy.variants import workflow_variant_problems
+    from depthdriver.comfy.variants import workflow_loader_problems, workflow_variant_problems
 
     for p in workflow_variant_problems():
+        problem(p)
+    for p in workflow_loader_problems():
         problem(p)
     for p in workflow_pair_problems():
         problem(p)
@@ -199,10 +203,24 @@ def run_check(game, how: str = "") -> dict:
         # the snapshot reads each record once and every sweep reads
         # from it, where each sweep used to read the whole store again.
         with store.snapshot():
+            # The files store's index against its record files (issue
+            # #1957): every sweep below reads through the index, so its
+            # disagreements are named first, before they can colour
+            # another sweep's read. The sweep reads the backend's files
+            # directly, not the snapshot — the index is what it judges.
+            for p in store.index_problems():
+                problem(p)
             for p in progression_problems(store):
                 problem(p)
             for p in dialog_problems(store):
                 problem(p)
+            # Content condition keys (#2121): a key naming no declared
+            # condition is the game's own and legal, and a declared key
+            # is exact — but a key one letter from a declared condition
+            # is that condition mistyped, and silence would leave the
+            # content unable to ever fire on it. A note, not a problem.
+            for n in condition_key_notes(store):
+                note(n)
             for p in subject_reference_problems(store):
                 problem(p)
             # Referential integrity (#1954): the store's own references —

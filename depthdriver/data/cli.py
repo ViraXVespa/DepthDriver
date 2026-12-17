@@ -237,7 +237,11 @@ def cmd_set(args) -> int:
         type_id, subject_id = _split(args.subject)
         store = _store(args)
         doc = set_field(store, type_id, subject_id, args.path, _value(args.value), by=args.by)
-        flagged = linked_flags(store, subject_id, by=args.by)
+        # The answer marks the editor's own flags with the name the save
+        # signed with: the explicit --by, else the host [me] name the
+        # `_sign` rule falls back to (issue #1919).
+        signer = (args.by or "").strip() or who(load_host())
+        flagged = linked_flags(store, subject_id, by=signer)
     except ValueError as exc:
         print(f"{NAME}: {exc}")
         return 1
@@ -248,8 +252,9 @@ def cmd_set(args) -> int:
         for row in flagged:
             for flag in row["soft"]:
                 raised = flag.get("by")
-                who = f"raised by {raised}" if raised else "unattributed"
-                print(f"{row['name']} might need a look: linked {doc['name']} changed ({who})")
+                label = f"raised by {raised}" if raised else "unattributed"
+                mine = " — your change" if flag.get("mine") else ""
+                print(f"{row['name']} might need a look: linked {doc['name']} changed ({label}){mine}")
     return 0
 
 
@@ -1544,8 +1549,9 @@ def cmd_migrate_store(args) -> int:
 
     The marks document moves with the records — one storage system, nothing
     left behind in the old one. The source is only read; the copy refuses
-    when the target already holds subjects, or when both stores hold marks,
-    so two stores are never silently merged. Whichever store a game uses day
+    when the target already holds subjects, when both stores hold marks,
+    or when the source's index disagrees with its record files, so two
+    stores are never silently merged and drift is never carried silently. Whichever store a game uses day
     to day is still the game's `[storage]` choice — after migrating, set it
     (or rely on the rule that a store with data keeps its backend).
     """

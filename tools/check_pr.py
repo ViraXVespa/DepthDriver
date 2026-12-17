@@ -33,8 +33,10 @@ cross-cutting guards: release check, generated lists,
 hardware profiles, the VRAM-figure guard, the docs guards (workflow notes,
 model license rows, starter-type counts, the workflow title table, the
 telemetry event list), the generated CLI table and the
-generated MCP tool inventory, the studio app bundle's freshness when the
-change touches the app (tools/build_app.py --check), dd check on the
+generated MCP tool inventory, the studio app bundle's carriage when the
+change touches the app (tools/app_bundle_check.py on the PR path: app
+sources land alone and the bundle follows as its own carry, judged
+byte-exact; tools/build_app.py --check unscoped), dd check on the
 fake game and a fresh dd
 init, the mesh set's manifest contract (tools/meshset_check.py), the
 Python-floor scan (tools/floor_check.py: no syntax or stdlib call newer
@@ -384,9 +386,11 @@ def guard_steps(files: list[str], tmp_path: Path, scoped: bool = False
     Api over the fixture game dominates), release check 8.4s. The
     fresh-init chain's three steps are order-dependent (init, then check,
     then build-list) and keep their order as one block. The SPA bundle
-    guard, when the change touches the app, is the longest guard of all
-    (a full npm ci + tsc + vite build; 1m44s wall measured on the shared
-    worker VM 2026-12-09, npm ci alone 36s of it) and goes last; the
+    guard goes last: unscoped it is the longest guard of all (a full
+    npm ci + tsc + vite build; 1m44s wall measured on the shared
+    worker VM 2026-12-09, npm ci alone 36s of it); on the PR path the
+    carriage judge pays that build only for a bundle carry, and reads
+    every other app change's shape without building (issue #2107); the
     wheel smoke (15s on CI) runs after the guards in main() - the one
     inversion, disclosed on PR #863: the wheel is a packaging smoke, not
     a tree check, and it is the guards job's final word either way.
@@ -446,6 +450,10 @@ def guard_steps(files: list[str], tmp_path: Path, scoped: bool = False
     tagged.append(("baseline_pawl",
                    "baseline pawl: no upward re-save without its record",
                    [VENV, "tools/baseline_pawl.py"], None))
+    tagged.append(("baselines_gr",
+                   "GameRight baselines: no upward re-save without its "
+                   "raise record on the entry",
+                   [VENV, "tools/baseline_gr_check.py"], None))
     tagged.append(("floor",
                    "Python floor: no syntax or stdlib call newer than the floor",
                    [VENV, "tools/floor_check.py"], None))
@@ -454,13 +462,25 @@ def guard_steps(files: list[str], tmp_path: Path, scoped: bool = False
                    [VENV, "tools/front_door_check.py"], None))
     tagged.append(("release", "release check", [VENV, "tools/release_check.py"], None))
     if affected_tests.guard_needed("app_bundle", files):
-        # The SPA freshness guard (SPA design §3.2): the committed bundle
+        # The SPA bundle guard (SPA design §3.2): the committed bundle
         # must be what the committed source builds. Only for changes that
         # touch the app — Node is a VM-side build tool, and unrelated PRs
         # never pay for it. (This guard has always been input-scoped;
         # it is the model the others now follow on the PR path.)
-        tagged.append(("app_bundle", "studio app bundle is current",
-                       [VENV, "tools/build_app.py", "--check"], None))
+        # The bundle is machine-carried (issue #2107): on the PR path
+        # the carriage judge reads the change's shape — sources land
+        # alone with the build unpaid and the landing's carry printed,
+        # the bundle lands alone as a carry judged byte-exact against
+        # the build, a change mixing the two is refused. Unscoped (a
+        # push to main, a local run) the read is the tree whole, as
+        # before: the committed bundle against the build of the
+        # committed source.
+        if scoped:
+            tagged.append(("app_bundle", "studio app bundle is current",
+                           [VENV, "tools/app_bundle_check.py"], None))
+        else:
+            tagged.append(("app_bundle", "studio app bundle is current",
+                           [VENV, "tools/build_app.py", "--check"], None))
     if scoped:
         needed = affected_tests.needed_guards(files)
         tagged = [step for step in tagged if step[0] in needed]

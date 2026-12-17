@@ -47,6 +47,19 @@ game whose marks still sit in a `status.json` beside a SQLite store has
 them moved in — verified, the old file kept as a backup — the first time
 the store opens (see `Store.migrate_marks`).
 
+**The concurrency contract (issue #1947; Vira's ruling of 2026-12-13) is
+stated in design/game-data.md §3.4 and enforced here and in `Store`.** In
+short: the Studio, the MCP server and the CLI are separate processes on one
+store, so every record carries a revision (`rev`, raised by one on every
+save; a record written before revisions counts as 0). A save states the
+revision its writer read, and the write lands only if the stored record
+still stands at that revision — compared inside the files backend's
+cross-process lock (the job registry's lock, shared with #1847's fix as
+the issue suggested) and inside the SQLite write transaction. A record
+that moved under its writer is merged by `Store` against the version the
+writer read; only a field both writers changed refuses the save. Nothing
+is ever silently overwritten, and temp files are unique per writer.
+
 What does NOT live in either backend, in both cases: approved asset files and
 lore source files (they sit under `subjects/<type>/<id>/` and
 `subjects/lore/<id>.md` on disk), and generated artifacts (the export files,
@@ -54,17 +67,46 @@ the Build list, the GPU lock). Those stay files whichever backend a game picks.
 """
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
+import os
 import sqlite3
 import threading
+import uuid
 from datetime import datetime, timezone
 from pathlib import Path
+
+from depthdriver.core.jobs import _acquire_lock, _release_lock
 
 INDEX_SCHEMA = "dd.subjects.index/1"
 LINKS_SCHEMA = "dd.subjects.links/1"
 SQLITE_SCHEMA = "dd.store.sqlite/1"
 DEFAULT_DB_NAME = "subjects.sqlite"
+
+
+class RevisionConflict(ValueError):
+    """A conditional write found its record at another revision.
+
+    Raised by a backend when a write that stated the revision it read
+    (the concurrency contract, above) finds the stored record moved.
+    `Store` reads it as the race signal — re-read, re-merge, retry —
+    and only a true same-field clash refuses the save itself."""
+
+    def __init__(self, subject_id: str, expected: int, found: int) -> None:
+        self.subject_id = subject_id
+        self.expected = expected
+        self.found = found
+        super().__init__(f"subject {subject_id} is at revision {found}, not {expected}")
+
+
+def _rev_of(doc: dict | None) -> int:
+    """A stored record's revision: the `rev` its last save stamped, or 0
+    for a record written before revisions existed (issue #1947)."""
+    if not doc:
+        return 0
+    rev = doc.get("rev")
+    return rev if isinstance(rev, int) and not isinstance(rev, bool) else 0
 
 
 def _read(path: Path) -> dict:
@@ -73,7 +115,13 @@ def _read(path: Path) -> dict:
 
 def _write(path: Path, doc: dict, *, ensure_ascii: bool = True) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(path.suffix + ".tmp")
+    # The temp name is unique to this writer (process + random suffix):
+    # two processes writing the same file at once — the CLI beside the
+    # MCP server, two studio requests — must never write into one shared
+    # temp and replace the target with a blend (issue #1947). The
+    # replace is atomic, so a reader sees a whole old or a whole new
+    # document, never a torn one.
+    tmp = path.with_name(f"{path.name}.{os.getpid()}.{uuid.uuid4().hex[:12]}.tmp")
     tmp.write_text(json.dumps(doc, indent=2, ensure_ascii=ensure_ascii) + "\n", encoding="utf-8")
     tmp.replace(path)
 
@@ -283,6 +331,67 @@ class FilesBackend:
     def _path(self, type_name: str, subject_id: str) -> Path:
         return self.subjects / type_name / f"{subject_id}.json"
 
+    @contextlib.contextmanager
+    def _locked(self):
+        """The cross-process write lock: one writer at a time, machine-wide.
+
+        The lock file (`subjects.lock`) sits beside the subjects folder,
+        next to `status.json` and the SQLite database, and the lock itself
+        is the job registry's (#1847, depthdriver.core.jobs) — the one
+        machine-level coordinator issue #1947 names for both. It covers
+        the record-plus-index write as one section, so two processes can
+        never interleave a record write with another's index rewrite and
+        drop each other's rows. A writer that cannot get the lock inside
+        the registry's 30 seconds is refused in plain words rather than
+        left hanging."""
+        path = self.subjects.parent / (self.subjects.name + ".lock")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        fh = open(path, "a+b")
+        try:
+            try:
+                _acquire_lock(fh)
+            except TimeoutError:
+                raise ValueError("the subject store is locked by another writer and did not "
+                                 "free up in 30 seconds; try the save again") from None
+            try:
+                yield
+            finally:
+                _release_lock(fh)
+        finally:
+            fh.close()
+
+    def _stored(self, type_name: str, subject_id: str) -> dict | None:
+        """The record as stored, read from its file directly.
+
+        The read never goes through the index: a write's revision check
+        must not trip the index derivation's own refusals, because the
+        write's standing order is the record file first and the index
+        derivation's judgement after (issue #1264). A record whose file
+        sits under another type's folder (a drift the store's checks
+        name elsewhere) is still found, by its id."""
+        path = self._path(type_name, subject_id)
+        if path.is_file():
+            return _read(path)
+        if self.subjects.is_dir():
+            for other in sorted(self.subjects.glob(f"*/{subject_id}.json")):
+                return _read(other)
+        return None
+
+    def _check_rev(self, doc: dict, expect_rev: int) -> None:
+        """Refuse a conditional write whose record moved (issue #1947).
+
+        The caller holds the write lock, so the revision read here is the
+        revision the write lands on: no other writer can slip between
+        the comparison and the write it guards."""
+        found = _rev_of(self._stored(doc["type"], doc["id"]))
+        if found != expect_rev:
+            raise RevisionConflict(doc["id"], expect_rev, found)
+
+    def read_for_save(self, doc: dict) -> dict | None:
+        """The stored version a save reconciles against (issue #1947):
+        the record file itself, never the index — see `_stored`."""
+        return self._stored(doc["type"], doc["id"])
+
     def _rows_from_records(self) -> list[dict]:
         """Rows read from the record files when the index is not there.
 
@@ -331,6 +440,93 @@ class FilesBackend:
         if doc.get("schema") != INDEX_SCHEMA or not isinstance(doc.get("subjects"), list):
             raise ValueError(f"invalid subject index: {path}")
         return doc
+
+    def index_problems(self) -> list[str]:
+        """The written index against the record files, compared whole.
+
+        `index.json` is a derived copy of each record's id, type, name and
+        updated stamp, but reads trust it — so a hand edit or a git merge
+        that changes a record file leaves the index stale in silence:
+        listings, `find` and the export index show the old name, and no
+        surface compared the two (issue #1957). This sweep names every
+        disagreement, in plain words: an index row whose name, type or
+        updated stamp differs from its record file; a row with no record
+        file behind it; a record file with no row; two rows or two files
+        claiming one id; a record whose own id or type disagrees with the
+        path it sits at; a record file that cannot be read. It never
+        raises — a store too damaged to compare is named, not crashed on.
+
+        An absent index is not drift: it is rebuilt from the records (see
+        `load_index`), so only the duplicate-file disagreement can stand
+        then, and only that is named.
+        """
+        problems: list[str] = []
+        # The record files, by id: id -> [(folder, path, doc or None)].
+        files: dict[str, list[tuple[str, Path, dict | None]]] = {}
+        if self.subjects.is_dir():
+            for path in sorted(self.subjects.glob("*/*.json")):
+                folder, sid = path.parent.name, path.stem
+                doc: dict | None = None
+                try:
+                    read = _read(path)
+                except (ValueError, OSError) as exc:
+                    problems.append(f"subjects/{folder}/{path.name} cannot be read ({exc}), "
+                                    f"so the index cannot be checked against it")
+                else:
+                    if isinstance(read, dict):
+                        doc = read
+                    else:
+                        problems.append(f"subjects/{folder}/{path.name} is not a subject record, "
+                                        f"so the index cannot be checked against it")
+                files.setdefault(sid, []).append((folder, path, doc))
+        for sid, entries in files.items():
+            if len(entries) > 1:
+                places = " and ".join(f"subjects/{folder}/{path.name}" for folder, path, _ in entries)
+                problems.append(f"two record files claim subject {sid}: {places} — "
+                                f"one id stands in exactly one file")
+            for folder, path, doc in entries:
+                if doc is not None and (doc.get("id") != sid or doc.get("type") != folder):
+                    problems.append(f"subjects/{folder}/{path.name} says id {doc.get('id')!r} and "
+                                    f"type {doc.get('type')!r}, but it sits at {folder}/{sid}")
+        if not self._index_path().is_file():
+            return problems
+        try:
+            rows = self.load_index()["subjects"]
+        except (ValueError, OSError) as exc:
+            return problems + [f"the subjects index cannot be read ({exc}), "
+                               f"so it cannot be checked against the record files"]
+        by_id: dict[str, dict] = {}
+        for row in rows:
+            if not isinstance(row, dict) or not isinstance(row.get("id"), str):
+                problems.append("the subjects index holds a row with no id")
+                continue
+            if row["id"] in by_id:
+                problems.append(f"the subjects index holds two rows for subject {row['id']}")
+            by_id[row["id"]] = row
+        for sid, row in by_id.items():
+            entries = files.get(sid) or []
+            if not entries:
+                problems.append(f"the subjects index lists {sid} as a {row.get('type')}, "
+                                f"but no record file stands at subjects/{row.get('type')}/{sid}.json")
+                continue
+            named = [entry for entry in entries if entry[0] == row.get("type")]
+            folder, _path_, doc = named[0] if named else entries[0]
+            if doc is None:
+                continue  # the unreadable file is already named above
+            for field in ("name", "type", "updated"):
+                theirs = doc.get(field)
+                if field == "updated" and not isinstance(theirs, str):
+                    theirs = ""  # a record with no stamp reads as unstamped, as in _rows_from_records
+                if row.get(field) != theirs:
+                    problems.append(f"the subjects index says {sid}'s {field} is {row.get(field)!r}, "
+                                    f"but subjects/{folder}/{sid}.json says {theirs!r} — "
+                                    f"reads trust the index, so the stale {field} is what listings show")
+        for sid, entries in files.items():
+            if sid not in by_id:
+                for folder, path, _doc in entries:
+                    problems.append(f"subjects/{folder}/{path.name} has no row in the subjects index — "
+                                    f"reads trust the index, so {sid} is invisible to listings")
+        return problems
 
     def _index_stamp(self) -> tuple:
         """A token naming the index's standing state, cheap to recompute:
@@ -533,6 +729,28 @@ class FilesBackend:
             if path.is_file():
                 out[row["id"]] = _read(path)
         return out
+    def _remove_other_copies(self, doc: dict) -> None:
+        """Remove any other record file claiming this doc's id.
+
+        A record whose type changed MOVES: the old type's file is removed
+        in the same act as the new one is written, so one id never stands
+        in two files (issue #1957). Each candidate is read before it is
+        removed — a file that does not claim this id (a misplaced file,
+        an unreadable one) is left standing for the index sweep to name,
+        never deleted on a guess.
+        """
+        keep = self._path(doc["type"], doc["id"])
+        if not self.subjects.is_dir():
+            return
+        for path in sorted(self.subjects.glob(f"*/{doc['id']}.json")):
+            if path == keep:
+                continue
+            try:
+                other = _read(path)
+            except (ValueError, OSError):
+                continue
+            if isinstance(other, dict) and other.get("id") == doc["id"]:
+                path.unlink(missing_ok=True)
 
     def ids_with_tag(self, tag: str) -> set[str]:
         """The ids carrying one tag, from the index rows — the rows this
@@ -550,10 +768,22 @@ class FilesBackend:
                 out.add(row["id"])
         return out
 
-    def write(self, doc: dict) -> None:
-        with self._lock:
+    def write(self, doc: dict, *, expect_rev: int | None = None) -> None:
+        """Write one record and its index row, under the write lock.
+
+        With `expect_rev` the write is the concurrency contract's
+        conditional form (issue #1947): it lands only if the stored
+        record still stands at that revision, compared inside the lock.
+        Without it the write is unconditional, as direct callers (a
+        migration's copy) have always had it. The reverse-link index is
+        maintained inside the same section, from the digest taken
+        before the write."""
+        with self._locked():
+            if expect_rev is not None:
+                self._check_rev(doc, expect_rev)
             before = self._before_digest()
             _write(self._path(doc["type"], doc["id"]), doc)
+            self._remove_other_copies(doc)
             index = self.load_index()
             rows = [r for r in index["subjects"] if r["id"] != doc["id"]]
             rows.append(_row(doc))
@@ -562,7 +792,7 @@ class FilesBackend:
             _write(self._index_path(), index)
             self._maintain_links([doc], before)
 
-    def write_many(self, docs: list[dict]) -> None:
+    def write_many(self, docs: list[dict], *, expect_revs: list[int] | None = None) -> None:
         """Write many records with the subjects index written once.
 
         `write` re-reads and rewrites `index.json` for every record, so
@@ -570,15 +800,24 @@ class FilesBackend:
         whole index per record — quadratic bytes in the batch's size.
         Here the record files are written first and the index rows are
         merged in one read-modify-write: the same rows `write` would
-        have left, from one index write. The links file is maintained
-        once for the batch, the same way.
+        have left, from one index write. The whole batch is one lock
+        section, and with `expect_revs` every record's revision is
+        compared before any file is written, so a refused batch leaves
+        no record written (issue #1947). The links file is maintained
+        once for the batch, the same way. A record whose type changed
+        moves, exactly as in `write`.
         """
         if not docs:
             return
-        with self._lock:
+        with self._locked():
+            if expect_revs is not None:
+                for doc, expect in zip(docs, expect_revs):
+                    self._check_rev(doc, expect)
             before = self._before_digest()
             for doc in docs:
                 _write(self._path(doc["type"], doc["id"]), doc)
+            for doc in {doc["id"]: doc for doc in docs}.values():
+                self._remove_other_copies(doc)
             index = self.load_index()
             rows = {r["id"]: r for r in index["subjects"]}
             for doc in docs:
@@ -671,6 +910,12 @@ class SqliteBackend:
         if self._con is None:
             self.db_path.parent.mkdir(parents=True, exist_ok=True)
             con = sqlite3.connect(self.db_path, check_same_thread=False)
+            # A second process's write transaction makes this one wait
+            # (up to 5 s) instead of failing with "database is locked":
+            # the wait is what lets the writer reach the revision check
+            # inside its own transaction and be refused or merged on the
+            # contract's terms, not on a lock error (issue #1947).
+            con.execute("PRAGMA busy_timeout = 5000")
             con.execute("CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
             con.execute("CREATE TABLE IF NOT EXISTS subjects ("
                         "id TEXT PRIMARY KEY, type TEXT NOT NULL, name TEXT NOT NULL,"
@@ -752,6 +997,21 @@ class SqliteBackend:
                 "SELECT doc FROM subjects WHERE id = ?", (subject_id,)).fetchone()
         return json.loads(row[0]) if row else None
 
+    def read_for_save(self, doc: dict) -> dict | None:
+        """The stored version a save reconciles against (issue #1947):
+        the record row itself, read directly — the seam's own read, not
+        the public one, the way the files backend reads its record file
+        rather than going through its public read. A save's measured
+        reads stay the caller's own: the reconcile's look at the stored
+        record is part of the write, not a read the store makes of
+        itself (issue #1956's count)."""
+        if not self.db_path.is_file():
+            return None
+        with self._lock:
+            row = self._connect().execute(
+                "SELECT doc FROM subjects WHERE id = ?", (doc["id"],)).fetchone()
+        return json.loads(row[0]) if row else None
+
     def read_all(self) -> dict[str, dict]:
         """Every record in the store, by id, in one SELECT: the whole
         table's documents in a single query, where `read` pays one point
@@ -773,20 +1033,29 @@ class SqliteBackend:
                 "SELECT subject_id FROM subject_tags WHERE tag = ?", (tag,)).fetchall()
         return {r[0] for r in found}
 
-    def write(self, doc: dict) -> None:
+    def write(self, doc: dict, *, expect_rev: int | None = None) -> None:
         with self._lock, self._connect() as con:
-            self._write_doc(con, doc)
+            # BEGIN IMMEDIATE takes the database's write lock up front,
+            # so the revision comparison and the update it guards are
+            # one section: no other process's write can land between
+            # them (issue #1947).
+            con.execute("BEGIN IMMEDIATE")
+            self._write_doc(con, doc, expect_rev)
 
-    def write_many(self, docs: list[dict]) -> None:
+    def write_many(self, docs: list[dict], *, expect_revs: list[int] | None = None) -> None:
         """Write many records in one transaction: the batch form of
         `write`, for a save that stamps many records at once (an export
         run). Each record still gets its own change-record entry, in the
-        same transaction, so a record and its history never disagree."""
+        same transaction, so a record and its history never disagree.
+        With `expect_revs` every record's revision is compared inside
+        the transaction, and one mismatch rolls the whole batch back —
+        a refused batch leaves no record written (issue #1947)."""
         if not docs:
             return
         with self._lock, self._connect() as con:
-            for doc in docs:
-                self._write_doc(con, doc)
+            con.execute("BEGIN IMMEDIATE")
+            for i, doc in enumerate(docs):
+                self._write_doc(con, doc, None if expect_revs is None else expect_revs[i])
 
     def delete(self, subject_id: str, by: str | None = None) -> dict | None:
         """Take one subject's row out of the store, returning the record
@@ -812,9 +1081,16 @@ class SqliteBackend:
         return doc
 
     @staticmethod
-    def _write_doc(con: sqlite3.Connection, doc: dict) -> None:
+    def _write_doc(con: sqlite3.Connection, doc: dict, expect_rev: int | None = None) -> None:
         row = con.execute("SELECT doc FROM subjects WHERE id = ?", (doc["id"],)).fetchone()
         old = json.loads(row[0]) if row else None
+        if expect_rev is not None:
+            # The contract's revision check, inside the update's own
+            # transaction (issue #1947): the save lands only on the
+            # revision its writer read.
+            found = _rev_of(old)
+            if found != expect_rev:
+                raise RevisionConflict(doc["id"], expect_rev, found)
         con.execute("INSERT INTO subjects (id, type, name, updated, doc) VALUES (?, ?, ?, ?, ?) "
                     "ON CONFLICT(id) DO UPDATE SET type = excluded.type, name = excluded.name,"
                     " updated = excluded.updated, doc = excluded.doc",
@@ -982,11 +1258,21 @@ def copy_store(source, target) -> int:
     """Copy every record from one backend to an empty other; returns the count.
 
     Refuses in plain words when the target already holds any record, so a
-    migration never silently merges two stores. The source is only read.
+    migration never silently merges two stores — and when the source's
+    index disagrees with its record files (the files backend's sweep,
+    issue #1957), since a copy reads through the index. The source is
+    only read.
     """
     if target.has_data():
         raise ValueError("the target store already has subjects in it; refusing to merge two stores. "
                          "Move the target's data away first, or pick an empty target.")
+    sweep = getattr(source, "index_problems", None)
+    if sweep is not None:
+        problems = sweep()
+        if problems:
+            raise ValueError("the source store's index disagrees with its record files, and a copy "
+                             "reads through the index — it would drop or misname records silently: "
+                             + "; ".join(problems))
     count = 0
     for row in source.rows():
         doc = source.read(row["id"])

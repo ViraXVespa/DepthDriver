@@ -140,7 +140,7 @@ class Selector(unittest.TestCase):
         self.assertEqual(set(at.GUARD_INPUTS), {
             "roadmap", "vram", "mcp_doc", "cli_doc", "index_doc", "showcase", "docs",
             "profiles", "game_list", "dd_check", "meshset", "fresh_init",
-            "verb_registration", "floor", "front_door", "baseline_pawl", "app_bundle",
+            "verb_registration", "floor", "front_door", "baseline_pawl", "baselines_gr", "app_bundle",
             "wheel", "code_map", "load_graph", "file_cap", "contracts", "fingerprint_records"})
         self.assertEqual(at.ALL_GUARDS, set(at.GUARD_INPUTS) | {"release"})
 
@@ -156,7 +156,7 @@ class Selector(unittest.TestCase):
         for guard in ("roadmap", "vram", "mcp_doc", "cli_doc", "index_doc", "showcase",
                       "profiles", "game_list", "dd_check", "meshset",
                       "fresh_init", "verb_registration", "floor", "front_door",
-                      "baseline_pawl", "app_bundle", "wheel", "code_map",
+                      "baseline_pawl", "baselines_gr", "app_bundle", "wheel", "code_map",
                       "load_graph", "file_cap", "contracts", "fingerprint_records"):
             self.assertNotIn(guard, needed, guard)
 
@@ -192,6 +192,9 @@ class Selector(unittest.TestCase):
             (["design/baseline-growth.d/2179-x.json"], "baseline_pawl"),
             (["tools/baseline_pawl.py"], "baseline_pawl"),
             (["tools/baseline_growth.py"], "baseline_pawl"),
+            (["design/file-cap-baseline.json"], "baselines_gr"),
+            (["design/baseline-growth.d/2241-x.json"], "baselines_gr"),
+            (["tools/baseline_gr_check.py"], "baselines_gr"),
             (["tests/unit/smoke_fingerprints/next-9001.json"], "fingerprint_records"),
             (["tools/fingerprint_records.py"], "fingerprint_records"),
         ]

@@ -238,6 +238,24 @@ mostly prose in `design/`.
   guide is docs/STORAGE.md. (Revised 2026-12-07: the marks moved behind the same seam — a second
   document kind beside the records, `status.json` in a file store, a document in the database under
   SQLite with its changes in the change record. Vira's call, issue #193 overruling #188.)
+- **Concurrency (decided 2026-12-16, issue #1947; Vira's ruling of 2026-12-13).** The Studio, the
+  MCP server and the CLI are separate processes on one store, so the store carries a contract for
+  two writers at once. Every record carries a revision (`rev`, raised by one on every save; a record
+  written before revisions counts as revision 0). A save states the revision its writer read. If the
+  record still stands there, the save lands as it is. If the record moved since the read, the two
+  edits merge three-way against the version the writer read: a field only one side changed takes
+  that side's value (lists merge as sets of entries — an entry either side added is kept, an entry
+  one side removed and the other left alone is removed), and a field both sides changed to different
+  values refuses the whole save with a message naming the field and telling the writer to reload
+  and make the change again. A change is never silently overwritten, and a writer whose read the
+  store cannot produce a merge base for is refused the same way rather than allowed to guess. The
+  revision check is enforced where the write lands: the files backend writes the record and its
+  index row in one section under a cross-process lock (the job registry's lock file beside the
+  store, shared with #1847's coordinator) and compares the stored revision inside it; the SQLite
+  backend compares the revision inside its write transaction, with a busy timeout so a second
+  writer queues for the check instead of failing on a locked database. Temp files are unique per
+  writer, so no two writers ever write through one temp name. `save_many` reconciles every record
+  before writing any, so one refusal leaves the whole batch unwritten.
 - Localized text: the record holds the **source language** text and a stable key
   (`item.ash_bell.desc`); translations live in `.po` files that DepthDriver will read and write
   (`depthdriver/locale/<lang>.po`, or the game's own `scripts/data/locale/` via a path in `[locale]`) —
@@ -250,7 +268,7 @@ mostly prose in `design/`.
 
 - `dd data create <type> "Name" [--id slug] [--template <id>]` (a new subject, blank or copied from a
   template subject of the same type; the MCP `create` tool is the same call), `dd data get <type>/<id> [--json]`, `dd data find --type enemy --tag undead`, `dd data set <type>/<id>
-  lore.description "..."`, `dd data link enemy/wolf drops item/wolf-pelt --chance 0.25`, `dd data graph
+  lore.description "..."`, `dd data link enemy/wolf drops item/wolf-pelt --prop chance=0.25`, `dd data graph
   enemy/wolf` (neighbors), `dd data upload-lore fall.md` (a markdown file becomes a lore subject),
   `dd data tags <type>/<id>` (the tags a prompt can reference for one subject),
   `dd data suggest-tags <type>/<id>` (tag suggestions from the local model; saves nothing). Every write goes through the same validation the studio uses.
@@ -496,9 +514,9 @@ mostly prose in `design/`.
   in plain words that the run read its subject with streams missing: an ablated run's output looks
   exactly like a whole one, so the record is the only place the ablation can be attributed.
 - **Tuning has to be a few calls** (question 13). Anything an agent may need to tune, stats and drop tables above
-  all, is editable with one or two commands: for example `dd data set enemy/wolf stats.hp 40`, `dd data link
-  enemy/wolf drops item/wolf-pelt --chance 0.3`, and a bulk form that applies one change to everything matching a
-  `find` (shape not designed yet). `dd data export` then regenerates the game's files.
+  all, is editable with one or two commands: for example `dd data set enemy/wolf sections.stats.hp 40`, `dd data link
+  enemy/wolf drops item/wolf-pelt --prop chance=0.3`, and a bulk form that applies one change to everything matching a
+  `find` (the MCP `set_many` tool, over the data layer's `set_many`). `dd data export` then regenerates the game's files.
 - The studio's JSON API gets `/data/...` routes with the same shapes. `dd img` (the image tools) is exposed the
   same way, so one JSON layer serves the CLI, the studio and agents.
 - **A thin MCP server, started early (question 17, decided).** Vira asked for whichever is more efficient long

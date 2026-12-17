@@ -129,7 +129,11 @@ def plan_files(workflow_ids: list[str], models_dir: Path | None) -> list[dict]:
     "ready" (present, and the size matches the recorded source when one is
     known), "wrong-size" (present but not the recorded size — never
     overwritten silently), "missing", or "unknown" (no models folder to look
-    in). Presence is judged the way `dd doctor` judges it: the file name
+    in). Presence is judged the way `dd doctor` judges it (issue #1745):
+    a file whose source names a folder is only present at its dest — a
+    copy in another folder is one the loader that reads it never sees,
+    so the row reads "missing" and setup fetches the file to the right
+    home. A file with no recorded folder is judged by its file name
     anywhere under the models folder. dest is where a download lands:
     <models>/<folder>/<file>.
 
@@ -176,7 +180,10 @@ def plan_files(workflow_ids: list[str], models_dir: Path | None) -> list[dict]:
                 row["source_conflicts"] = entries
         src = row["source"]
         row["dest"] = (models_dir / src["folder"] / row["file"]) if (src and models_dir is not None) else None
-        have = present.get(row["file"])
+        if src and src.get("folder") and row["dest"] is not None:
+            have = row["dest"] if row["dest"].is_file() else None
+        else:
+            have = present.get(row["file"])
         if models_dir is None:
             row["state"] = "unknown"
         elif have is None:
