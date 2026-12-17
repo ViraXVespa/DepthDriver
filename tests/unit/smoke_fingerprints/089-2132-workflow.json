@@ -4,7 +4,7 @@
   ],
   "note": "The fingerprints the thirty-seven workflow cases carried until issue #2132, recorded with the move's tracked record (next-2132): the driver part's whole-file component was retired and the part is the per-action closure alone, so every workflow case's fingerprint moved once. These cases stand outside the tracked baseline, so this record is the only home their old values have. Entries recorded under them read stale and are owed one re-run. Re-recorded on the merged tree at the landing-prep pass, against the standings after record 088 (#2176), for the same reason as the tracked record (next-2132).",
   "pin": "PRE_2132_WORKFLOW_FINGERPRINTS",
-  "seq": null,
+  "seq": 89,
   "supersedes": {
     "workflow:ace-step-1.5-turbo": "c78bb137d8562627",
     "workflow:direct3d-v3-1536": "0219d93450756fc4",
