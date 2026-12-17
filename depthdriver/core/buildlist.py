@@ -20,6 +20,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from depthdriver.catalog import bricks as bricks_mod
 from depthdriver.config.load import Game
 
 from . import catalog, chain, flow
@@ -263,10 +264,22 @@ def game_rows(game: Game, status: dict) -> dict:
                                     "unwired", acts[a]["label"], key=a, port=acts[a].get("port"), where=where,
                                     where_ids=[[t, s] for _, t, s in entries],
                                     needs=_action_needs(a)))
+    brick_rows = []
+    for srow in bricks_mod.setup_rows(game):
+        type_words = ", ".join((game.types.get(t) or {}).get("label") or t for t in srow["types"])
+        brick_rows.append(_row(f"- **{srow['label']}** (`{srow['id']}`, brick): not set up yet — "
+                               + "; ".join(m["words"] for m in srow["missing"])
+                               + f"; included by {type_words}",
+                               "brick", srow["label"], key=srow["id"], where=srow["types"],
+                               missing=[m["words"] for m in srow["missing"]],
+                               needs="gpu" if any(m["kind"] in ("node pack", "workflow kind")
+                                                  for m in srow["missing"]) else "none"))
     sections = [
         ("broken", "Broken", "Marked Broken in the studio, with the notes left there.", broken),
         ("unmarked", "Not marked yet", "Saved workflows nobody has marked yet. Run each once from the studio and answer \"Did that work?\".", unmarked),
         ("missing", "Missing workflows", "Workflows with no saved file in DepthDriver yet. Save one from ComfyUI (docs/WORKFLOWS.md).", missing),
+        ("bricks", "Bricks not set up", "Bricks this game's types include whose requires are not met here: ops this game "
+         "cannot use, node packs not installed, workflow kinds with no saved workflow (design/bricks.md §1.6).", brick_rows),
         ("unwired", "Missing actions", "Actions this game's steps offer that DepthDriver has not set up yet. Real mode says "
          "\"Not set up yet\" on each; practice mode runs them with made-up results.", missing_actions + no_recipe),
         ("seams", "Game seams", "Work this game still needs on its own side (`[[seams]]` in depthdriver.toml).",
@@ -275,7 +288,7 @@ def game_rows(game: Game, status: dict) -> dict:
         ("notes", "Notes on steps and actions", "Notes left in the studio on rows that are not Broken.", notes),
     ]
     counts = {"working": working, "broken": len(broken), "unmarked": len(unmarked), "missing": len(missing),
-              "unwired": len(missing_actions)}
+              "unwired": len(missing_actions), "bricks": len(brick_rows)}
     return {"counts": counts, "sections": [{"id": i, "title": t, "about": ab, "rows": r, "groups": _groups(r)}
                                             for i, t, ab, r in sections]}
 

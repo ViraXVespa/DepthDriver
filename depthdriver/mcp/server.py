@@ -34,7 +34,7 @@ from depthdriver.data import (add_link, add_pair_record, add_ref, add_ref_rule,
                               place_ref,
                               read_cell_catalog, ref_drift, ref_tree, reject_fill, remove_family,
                               remove_pair_record,
-                              remove_ref, remove_ref_rule, remove_signature, rule_feed,
+                              remove_ref, remove_ref_rule, remove_signature, remove_subject, rule_feed,
                               rule_words,
                               seed_ref, set_family, set_field, set_fields,
                               set_many, subject_fills, subject_ref_rules, tag_pool,
@@ -480,6 +480,10 @@ def _data_tools() -> list[_Tool]:
                      about_rel=_opt(_str("only the record about this relation")),
                      by=_opt(_str("who wrote it"))),
               _h_pair_remove),
+        _Tool("remove_subject", "Remove a subject from the game: the links pointing at it and the checked pairs naming it come off the subjects that hold them, links about it lose their about, and every subject it was connected to is flagged 'Might need a look'. The removal is never refused because other subjects link to it. The report names what was taken and what was flagged, and the subject's folder (left standing, with its file count). Needs --write. Not for removing one link; not for removing a checked pair, use pair_remove.",
+              _args("type", "id", type=_str("the subject type"), id=_str("the subject id"),
+                    by=_opt(_str("who removed it"))),
+              _h_remove_subject),
         _Tool("pairs", "Pair records across the whole game matching every filter given: the claim word, the relation a record is about, the holder or the other subject (as type/id), or pair — the two subjects as type/id,type/id — for everything checked about one pair, either direction. Each result names the holder, the other subject, the claim and the record's fields. Pair records are checked pairs, never links. Read-only. Not for links, use links; not for one subject's neighbours, use graph.",
               _args(claim=_opt(_str("only this claim: absent, unattested, distinct or co-present")),
                     about_rel=_opt(_str("only records about this relation")),
@@ -921,6 +925,12 @@ def _h_pair_remove(server: "Server", args: dict) -> dict:
     return remove_pair_record(server.backend.store, args["type"], args["id"], args["target"],
                               claim=args.get("claim"), about_rel=args.get("about_rel"),
                               by=args.get("by") or server.by)
+
+
+def _h_remove_subject(server: "Server", args: dict) -> dict:
+    server._need_write()
+    return remove_subject(server.backend.store, args["type"], args["id"],
+                          by=args.get("by") or server.by)
 
 
 def _h_pairs(server: "Server", args: dict) -> dict:

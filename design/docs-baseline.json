@@ -1,634 +1,668 @@
 [
-  {
-    "path": "CONTRIBUTING.md",
-    "bytes": 33863,
-    "raises": [
-      {
-        "from": 33345,
-        "to": 33399,
-        "reason": "the [ops] allow wording in CONTRIBUTING.md, docs/TOOLS.md and docs/CONFIG.md now states the pkg:op shape keyed by distribution name, as issue #1926 rules it",
-        "issue": "#1926"
-      },
-      {
-        "from": 33399,
-        "to": 33863,
-        "reason": "CONTRIBUTING.md grew stating the three-command cold-start read (issue #2231)",
-        "issue": "#2231"
-      }
-    ]
-  },
-  {
-    "path": "README.md",
-    "bytes": 28383,
-    "raises": [
-      {
-        "from": 28376,
-        "to": 28383,
-        "reason": "ROADMAP.md,README.md,design/code-map.md",
-        "issue": "#1956"
-      }
-    ]
-  },
-  {
-    "path": "ROADMAP.md",
-    "bytes": 46029,
-    "raises": [
-      {
-        "from": 45915,
-        "to": 46029,
-        "reason": "ROADMAP.md,README.md,design/code-map.md",
-        "issue": "#1956"
-      }
-    ]
-  },
-  {
-    "path": "design/README.md",
-    "bytes": 9056,
-    "raises": [
-      {
-        "from": 8201,
-        "to": 8427,
-        "reason": "brand assets coverage: the code map's Package shell row names brand.py, the design index gains the brand.md row, and the what-it-does index regenerates with the brand command's row",
-        "issue": "#2084"
-      },
-      {
-        "from": 8427,
-        "to": 8645,
-        "reason": "the design index names the output-target seam",
-        "issue": "#1945"
-      },
-      {
-        "from": 8645,
-        "to": 8876,
-        "reason": "the design index gains the checklist-coverage row for the articulation and identity checks",
-        "issue": "#2113"
-      },
-      {
-        "from": 8876,
-        "to": 9056,
-        "reason": "issue #2091: the region-patch format lands \u2014 recomposed over the moved main, its doc surfaces re-raised at their composed sizes",
-        "issue": "#2091"
-      }
-    ]
-  },
-  {
-    "path": "design/bricks.md",
-    "bytes": 16732
-  },
-  {
-    "path": "design/code-map.md",
-    "bytes": 13648,
-    "raises": [
-      {
-        "from": 12272,
-        "to": 12289,
-        "reason": "the roadmap re-render for the current board, the GAMERIGHT.md install block rewritten for both platforms, and the code-map row naming tools/venv_paths.py (issues #1741, #1838, #1851)",
-        "issue": "#1851"
-      },
-      {
-        "from": 12397,
-        "to": 12494,
-        "reason": "dd nodes lands (issue #2024): the code-map's ComfyUI client row gains the depthdriver/nodes package group",
-        "issue": "#2024"
-      },
-      {
-        "from": 12494,
-        "to": 12508,
-        "reason": "merge with main: the MCP server row naming depthdriver/mcp/service.py (issue #2033) lands in the same file",
-        "issue": "#2033"
-      },
-      {
-        "from": 12508,
-        "to": 12662,
-        "reason": "the agent-route tune exposure (#2065): the tune family's section in mcp-server.md and agent_tune.py's line in the code map",
-        "issue": "#2065"
-      },
-      {
-        "from": 12662,
-        "to": 12674,
-        "reason": "tools/route.py joins the Repo tooling row",
-        "issue": "#2116"
-      },
-      {
-        "from": 12674,
-        "to": 12686,
-        "reason": "brand assets coverage: the code map's Package shell row names brand.py, the design index gains the brand.md row, and the what-it-does index regenerates with the brand command's row",
-        "issue": "#2084"
-      },
-      {
-        "from": 12686,
-        "to": 12701,
-        "reason": "the Repo tooling row gains tools/coupling.py, the coupling pattern's tool",
-        "issue": "#2112"
-      },
-      {
-        "from": 12701,
-        "to": 12720,
-        "reason": "design/code-map.md",
-        "issue": "#2162"
-      },
-      {
-        "from": 12720,
-        "to": 12996,
-        "reason": "the code map's Smoke row names the documented-issue link map module (issue #2043)",
-        "issue": "#2043"
-      },
-      {
-        "from": 12996,
-        "to": 13018,
-        "reason": "the code-map's Repo tooling row names tools/baseline_growth.py",
-        "issue": "#2179"
-      },
-      {
-        "from": 13018,
-        "to": 13039,
-        "reason": "the code-map's Repo tooling row names tools/workflow_drift.py",
-        "issue": "#2184"
-      },
-      {
-        "from": 13039,
-        "to": 13058,
-        "reason": "the Repo tooling row names the new tools/run_batching.py, the run batching planner (issue #2030)",
-        "issue": "#2030"
-      },
-      {
-        "from": 13058,
-        "to": 13271,
-        "reason": "the code-map's Smoke row names ghstate.py, split out of docissues.py under the file-cap cutback",
-        "issue": "#2023"
-      },
-      {
-        "from": 13271,
-        "to": 13452,
-        "reason": "design/file-cap-baseline.json,design/docs-baseline.json",
-        "issue": "#1950"
-      },
-      {
-        "from": 13452,
-        "to": 13469,
-        "reason": "issue #1901: the sorting revision grows design/issue-organization.md and the code-map patch grows design/code-map.md, both denominated in design/baseline-growth.d/",
-        "issue": "#1901"
-      },
-      {
-        "from": 13469,
-        "to": 13495,
-        "reason": "the code-map row names the fingerprint-records tool (issue #2212)",
-        "issue": "#2212"
-      },
-      {
-        "from": 13474,
-        "to": 13566,
-        "reason": "ROADMAP.md,README.md,design/code-map.md",
-        "issue": "#1956"
-      },
-      {
-        "from": 13566,
-        "to": 13583,
-        "reason": "the migration registry (issue #1948): the registry section in docs/STORAGE.md, the dd migrate row in docs/INDEX.md, and migrations.py in design/code-map.md",
-        "issue": "#1948"
-      },
-      {
-        "from": 13583,
-        "to": 13607,
-        "reason": "GameRight's baseline adjudication runs in the gate beside the pawl (issue #2241): the new baseline_gr_check guard, its check_pr step and guard inputs, and its code-map row",
-        "issue": "#2241"
-      },
-      {
-        "from": 13607,
-        "to": 13630,
-        "reason": "issue #2107: check_pr.py's bundle step gains the carriage judge's scoped form; the code-map row gains tools/app_bundle_check.py",
-        "issue": "#2107"
-      },
-      {
-        "from": 13630,
-        "to": 13648,
-        "reason": "issue #2091: the region-patch format lands \u2014 recomposed over the moved main, its doc surfaces re-raised at their composed sizes",
-        "issue": "#2091"
-      }
-    ]
-  },
-  {
-    "path": "design/contributor-protocol.md",
-    "bytes": 28812,
-    "raises": [
-      {
-        "from": 28639,
-        "to": 28812,
-        "reason": "the pin ruling's last standing prescriptions come off design/contributor-protocol.md (issue #2294): the entry path and the appendix now name the coupled GameRight route instead of 'the version this repo pins', which grows the doc by 173 bytes over its recorded size",
-        "issue": "#2294"
-      }
-    ]
-  },
-  {
-    "path": "design/dialogue-choices.md",
-    "bytes": 31700,
-    "raises": [
-      {
-        "from": 31695,
-        "to": 31700,
-        "reason": "the dialogue-choices design doc's export link now points at ../docs/EXPORT.md (issue #1865)",
-        "issue": "#1865"
-      }
-    ]
-  },
-  {
-    "path": "design/game-data.md",
-    "bytes": 76153,
-    "raises": [
-      {
-        "from": 73842,
-        "to": 74193,
-        "reason": "the prompts block marked legacy in the record spec and the MCP inventory",
-        "issue": "#2062"
-      },
-      {
-        "from": 74193,
-        "to": 74364,
-        "reason": "the fixed project id documented in the config key table and the game-data design record (issue #1959)",
-        "issue": "#1959"
-      },
-      {
-        "from": 74364,
-        "to": 74418,
-        "reason": "\u00a73.5's worked dd data examples corrected to the forms that run; the bulk-form note points at set_many",
-        "issue": "#1913"
-      },
-      {
-        "from": 74418,
-        "to": 76153,
-        "reason": "the cross-process concurrency contract (issue #1947): the contract is stated in game-data.md and in STORAGE.md's two-writers-at-once section",
-        "issue": "#1947"
-      }
-    ]
-  },
-  {
-    "path": "design/issue-organization.md",
-    "bytes": 20627,
-    "raises": [
-      {
-        "from": 13622,
-        "to": 16922,
-        "reason": "issue #1901: the sorting revision grows design/issue-organization.md and the code-map patch grows design/code-map.md, both denominated in design/baseline-growth.d/",
-        "issue": "#1901"
-      },
-      {
-        "from": 16922,
-        "to": 20627,
-        "reason": "the state-label consolidation: issue-organization.md restates the state axis in the consolidated vocabulary and records the consolidation revision",
-        "issue": "#2242"
-      }
-    ]
-  },
-  {
-    "path": "design/mcp-server.md",
-    "bytes": 108326,
-    "raises": [
-      {
-        "from": 99404,
-        "to": 99839,
-        "reason": "the resident-service section states the service is optional, per-machine setup (the Author's direction on #2033)",
-        "issue": "#2033"
-      },
-      {
-        "from": 99839,
-        "to": 100269,
-        "reason": "the startup-refusal behaviour is documented in the MCP design doc's Startup section",
-        "issue": "#2061"
-      },
-      {
-        "from": 100269,
-        "to": 100682,
-        "reason": "the subjects inventory row regenerates with the set description stating the registry schemas",
-        "issue": "#2064"
-      },
-      {
-        "from": 100682,
-        "to": 100830,
-        "reason": "the prompts block marked legacy in the record spec and the MCP inventory",
-        "issue": "#2062"
-      },
-      {
-        "from": 100830,
-        "to": 101718,
-        "reason": "the prompt packet's identity, parts and premises parts documented in the MCP design doc",
-        "issue": "#2063"
-      },
-      {
-        "from": 101718,
-        "to": 104939,
-        "reason": "the agent-route tune exposure (#2065): the tune family's section in mcp-server.md and agent_tune.py's line in the code map",
-        "issue": "#2065"
-      },
-      {
-        "from": 104939,
-        "to": 107384,
-        "reason": "the pagination contract made true of the surface: the eleven operations' rows carry their paging shape and the exemption list is named (issue #1925)",
-        "issue": "#1925"
-      },
-      {
-        "from": 107384,
-        "to": 107651,
-        "reason": "the read-only section names refs_drift among the writes for its out argument and the refs_drift row carries the gate; the regenerated index carries the gated out clause (issue #1843)",
-        "issue": "#1843"
-      },
-      {
-        "from": 107651,
-        "to": 107992,
-        "reason": "issue #1891: the read-only voicecheck fix \u2014 the handler's refusal comment in server.py, and the design doc's operation-table correction plus the read-only section's no-caller-named-program sentence",
-        "issue": "#1891"
-      },
-      {
-        "from": 107992,
-        "to": 108230,
-        "reason": "issue #2091: the region-patch format lands \u2014 recomposed over the moved main, its doc surfaces re-raised at their composed sizes",
-        "issue": "#2091"
-      },
-      {
-        "from": 108230,
-        "to": 108326,
-        "reason": "issue #2091: the MCP doc's read-only section names patch among the conditional writers, and the server carries its gate case",
-        "issue": "#2091"
-      }
-    ]
-  },
-  {
-    "path": "design/scenarios.md",
-    "bytes": 18909
-  },
-  {
-    "path": "design/signal-chain.md",
-    "bytes": 17288
-  },
-  {
-    "path": "design/story-scenes.md",
-    "bytes": 20357
-  },
-  {
-    "path": "design/studio-rebuild.md",
-    "bytes": 73309
-  },
-  {
-    "path": "docs/ARCHITECTURE.md",
-    "bytes": 9088
-  },
-  {
-    "path": "docs/BENCHMARKS.md",
-    "bytes": 8510
-  },
-  {
-    "path": "docs/CONFIG.md",
-    "bytes": 17425,
-    "raises": [
-      {
-        "from": 16885,
-        "to": 16969,
-        "reason": "the [ops] allow wording in CONTRIBUTING.md, docs/TOOLS.md and docs/CONFIG.md now states the pkg:op shape keyed by distribution name, as issue #1926 rules it",
-        "issue": "#1926"
-      },
-      {
-        "from": 16969,
-        "to": 17237,
-        "reason": "the config key table documents the fixed project id (issue #1959)",
-        "issue": "#1959"
-      },
-      {
-        "from": 17237,
-        "to": 17425,
-        "reason": "docs name the DD_* environment overrides the code already read (issue #1929)",
-        "issue": "#1929"
-      }
-    ]
-  },
-  {
-    "path": "docs/EXPORT.md",
-    "bytes": 19554
-  },
-  {
-    "path": "docs/GAMERIGHT.md",
-    "bytes": 35539,
-    "raises": [
-      {
-        "from": 29126,
-        "to": 29366,
-        "reason": "the roadmap re-render for the current board, the GAMERIGHT.md install block rewritten for both platforms, and the code-map row naming tools/venv_paths.py (issues #1741, #1838, #1851)",
-        "issue": "#1851"
-      },
-      {
-        "from": 29321,
-        "to": 35539,
-        "reason": "the public-surface sweep adoption record (issue #2232): the dated section records the verdict-equivalence proof and the denomination that gameright sweep is the standing tool for GitHub-surface sweeps while the local guards stand",
-        "issue": "#2232"
-      }
-    ]
-  },
-  {
-    "path": "docs/INDEX.md",
-    "bytes": 46832,
-    "raises": [
-      {
-        "from": 44717,
-        "to": 44863,
-        "reason": "dd nodes lands (issue #2024): the regenerated what-it-does index gains the nodes command's row",
-        "issue": "#2024"
-      },
-      {
-        "from": 44863,
-        "to": 45276,
-        "reason": "the what-it-does index regenerates with the subjects row carrying the stated registry schemas",
-        "issue": "#2064"
-      },
-      {
-        "from": 45276,
-        "to": 46381,
-        "reason": "the what-it-does index regenerates with the tune family's tools in it (#2065)",
-        "issue": "#2065"
-      },
-      {
-        "from": 46381,
-        "to": 46471,
-        "reason": "brand assets coverage: the code map's Package shell row names brand.py, the design index gains the brand.md row, and the what-it-does index regenerates with the brand command's row",
-        "issue": "#2084"
-      },
-      {
-        "from": 46471,
-        "to": 46487,
-        "reason": "the read-only section names refs_drift among the writes for its out argument and the refs_drift row carries the gate; the regenerated index carries the gated out clause (issue #1843)",
-        "issue": "#1843"
-      },
-      {
-        "from": 46487,
-        "to": 46594,
-        "reason": "the migration registry (issue #1948): the registry section in docs/STORAGE.md, the dd migrate row in docs/INDEX.md, and migrations.py in design/code-map.md",
-        "issue": "#1948"
-      },
-      {
-        "from": 46594,
-        "to": 46832,
-        "reason": "issue #2091: the region-patch format lands \u2014 recomposed over the moved main, its doc surfaces re-raised at their composed sizes",
-        "issue": "#2091"
-      }
-    ]
-  },
-  {
-    "path": "docs/ROADMAP-0.2.0.md",
-    "bytes": 13048
-  },
-  {
-    "path": "docs/SIZES.md",
-    "bytes": 8478
-  },
-  {
-    "path": "docs/SMOKE.md",
-    "bytes": 55189,
-    "raises": [
-      {
-        "from": 53412,
-        "to": 53477,
-        "reason": "the clay panel description updated for the five-side set drawn in one shared frame (issues #2009, #2012)",
-        "issue": "#2012"
-      },
-      {
-        "from": 53477,
-        "to": 53949,
-        "reason": "SMOKE.md documents the kept-run read in the command list and the reads list (#2037)",
-        "issue": "#2037"
-      },
-      {
-        "from": 53949,
-        "to": 55127,
-        "reason": "the review phase gains its bound (issue #2018): watch.py carries the review deadline, its set-aside record and the phase doc; cli.py carries the --review-timeout-seconds flag; SMOKE.md names the bound in the watch section",
-        "issue": "#2018"
-      },
-      {
-        "from": 53949,
-        "to": 54011,
-        "reason": "docs name the DD_* environment overrides the code already read (issue #1929)",
-        "issue": "#1929"
-      },
-      {
-        "from": 55127,
-        "to": 55189,
-        "reason": "the merged docs/SMOKE.md carries both this branch's review-bound bullet (issue #2018) and the DD_SMOKE_FILE sentence that landed on main under issue #1929 while this branch stood open; the join measures 55189 bytes",
-        "issue": "#2018"
-      }
-    ]
-  },
-  {
-    "path": "docs/STORAGE.md",
-    "bytes": 9855,
-    "raises": [
-      {
-        "from": null,
-        "to": 9131,
-        "reason": "the migration registry (issue #1948): the registry section in docs/STORAGE.md, the dd migrate row in docs/INDEX.md, and migrations.py in design/code-map.md",
-        "issue": "#1948"
-      },
-      {
-        "from": 9131,
-        "to": 9855,
-        "reason": "the cross-process concurrency contract (issue #1947): the contract is stated in game-data.md and in STORAGE.md's two-writers-at-once section",
-        "issue": "#1947"
-      }
-    ]
-  },
-  {
-    "path": "docs/TOOLS.md",
-    "bytes": 29609,
-    "raises": [
-      {
-        "from": 25883,
-        "to": 26004,
-        "reason": "the [ops] allow wording in CONTRIBUTING.md, docs/TOOLS.md and docs/CONFIG.md now states the pkg:op shape keyed by distribution name, as issue #1926 rules it",
-        "issue": "#1926"
-      },
-      {
-        "from": 26004,
-        "to": 28032,
-        "reason": "the TOOLS.md clip section gains the four missing tool rows, the audio-carry rule and the join manifest's audio disposition; docs_check.py gains the clip-tools guard",
-        "issue": "#1927"
-      },
-      {
-        "from": 28032,
-        "to": 28746,
-        "reason": "docs/TOOLS.md",
-        "issue": "#2077"
-      },
-      {
-        "from": 28746,
-        "to": 29609,
-        "reason": "issue #2091: the region-patch format lands \u2014 recomposed over the moved main, its doc surfaces re-raised at their composed sizes",
-        "issue": "#2091"
-      }
-    ]
-  },
-  {
-    "path": "docs/VRAM.md",
-    "bytes": 9342,
-    "raises": [
-      {
-        "from": 8744,
-        "to": 9342,
-        "reason": "design/file-cap-baseline.json,design/docs-baseline.json",
-        "issue": "#1950"
-      }
-    ]
-  },
-  {
-    "path": "docs/decisions.md",
-    "bytes": 14092,
-    "raises": [
-      {
-        "from": 13706,
-        "to": 14092,
-        "reason": "the decisions log records that articulation and identity are named checks, decided against the subject's reference pictures, and that they stay off the one-image review",
-        "issue": "#2113"
-      }
-    ]
-  },
-  {
-    "path": "docs/design/design-questions.md",
-    "bytes": 18648
-  },
-  {
-    "path": "docs/field-notes/practice/generated-files.md",
-    "bytes": 11127,
-    "raises": [
-      {
-        "from": 8167,
-        "to": 8470,
-        "reason": "the generated-files note records that main carries the MCP inventory table",
-        "issue": "#2102"
-      },
-      {
-        "from": 8470,
-        "to": 9103,
-        "reason": "the generated-files inventory gains the what-it-does index's carry row",
-        "issue": "#2103"
-      },
-      {
-        "from": 9103,
-        "to": 9526,
-        "reason": "the generated-files note records that main carries the CLI command table",
-        "issue": "#2101"
-      },
-      {
-        "from": 9526,
-        "to": 10024,
-        "reason": "the generated-files note's build-list row records that main carries the fixture build list",
-        "issue": "#2106"
-      },
-      {
-        "from": 9987,
-        "to": 10422,
-        "reason": "the generated-files note's variants row records that main carries the workflow API variants",
-        "issue": "#2105"
-      },
-      {
-        "from": 10422,
-        "to": 11127,
-        "reason": "the generated-files note gains the showcase page's carry row",
-        "issue": "#2104"
-      }
-    ]
-  }
+ {
+  "path": "CONTRIBUTING.md",
+  "bytes": 33863,
+  "raises": [
+   {
+    "from": 33345,
+    "to": 33399,
+    "reason": "the [ops] allow wording in CONTRIBUTING.md, docs/TOOLS.md and docs/CONFIG.md now states the pkg:op shape keyed by distribution name, as issue #1926 rules it",
+    "issue": "#1926"
+   },
+   {
+    "from": 33399,
+    "to": 33863,
+    "reason": "CONTRIBUTING.md grew stating the three-command cold-start read (issue #2231)",
+    "issue": "#2231"
+   }
+  ]
+ },
+ {
+  "path": "README.md",
+  "bytes": 28383,
+  "raises": [
+   {
+    "from": 28376,
+    "to": 28383,
+    "reason": "ROADMAP.md,README.md,design/code-map.md",
+    "issue": "#1956"
+   }
+  ]
+ },
+ {
+  "path": "ROADMAP.md",
+  "bytes": 46029,
+  "raises": [
+   {
+    "from": 45915,
+    "to": 46029,
+    "reason": "ROADMAP.md,README.md,design/code-map.md",
+    "issue": "#1956"
+   }
+  ]
+ },
+ {
+  "path": "design/README.md",
+  "bytes": 9056,
+  "raises": [
+   {
+    "from": 8201,
+    "to": 8427,
+    "reason": "brand assets coverage: the code map's Package shell row names brand.py, the design index gains the brand.md row, and the what-it-does index regenerates with the brand command's row",
+    "issue": "#2084"
+   },
+   {
+    "from": 8427,
+    "to": 8645,
+    "reason": "the design index names the output-target seam",
+    "issue": "#1945"
+   },
+   {
+    "from": 8645,
+    "to": 8876,
+    "reason": "the design index gains the checklist-coverage row for the articulation and identity checks",
+    "issue": "#2113"
+   },
+   {
+    "from": 8876,
+    "to": 9056,
+    "reason": "issue #2091: the region-patch format lands \u2014 recomposed over the moved main, its doc surfaces re-raised at their composed sizes",
+    "issue": "#2091"
+   }
+  ]
+ },
+ {
+  "path": "design/bricks.md",
+  "bytes": 17285,
+  "raises": [
+   {
+    "from": 16732,
+    "to": 17285,
+    "reason": "issue #1914: the shipped note in design/bricks.md \u00a71.2 \u2014 a brick's requires, inputs and gates are read and enforced",
+    "issue": "#1914"
+   }
+  ]
+ },
+ {
+  "path": "design/code-map.md",
+  "bytes": 13648,
+  "raises": [
+   {
+    "from": 12272,
+    "to": 12289,
+    "reason": "the roadmap re-render for the current board, the GAMERIGHT.md install block rewritten for both platforms, and the code-map row naming tools/venv_paths.py (issues #1741, #1838, #1851)",
+    "issue": "#1851"
+   },
+   {
+    "from": 12397,
+    "to": 12494,
+    "reason": "dd nodes lands (issue #2024): the code-map's ComfyUI client row gains the depthdriver/nodes package group",
+    "issue": "#2024"
+   },
+   {
+    "from": 12494,
+    "to": 12508,
+    "reason": "merge with main: the MCP server row naming depthdriver/mcp/service.py (issue #2033) lands in the same file",
+    "issue": "#2033"
+   },
+   {
+    "from": 12508,
+    "to": 12662,
+    "reason": "the agent-route tune exposure (#2065): the tune family's section in mcp-server.md and agent_tune.py's line in the code map",
+    "issue": "#2065"
+   },
+   {
+    "from": 12662,
+    "to": 12674,
+    "reason": "tools/route.py joins the Repo tooling row",
+    "issue": "#2116"
+   },
+   {
+    "from": 12674,
+    "to": 12686,
+    "reason": "brand assets coverage: the code map's Package shell row names brand.py, the design index gains the brand.md row, and the what-it-does index regenerates with the brand command's row",
+    "issue": "#2084"
+   },
+   {
+    "from": 12686,
+    "to": 12701,
+    "reason": "the Repo tooling row gains tools/coupling.py, the coupling pattern's tool",
+    "issue": "#2112"
+   },
+   {
+    "from": 12701,
+    "to": 12720,
+    "reason": "design/code-map.md",
+    "issue": "#2162"
+   },
+   {
+    "from": 12720,
+    "to": 12996,
+    "reason": "the code map's Smoke row names the documented-issue link map module (issue #2043)",
+    "issue": "#2043"
+   },
+   {
+    "from": 12996,
+    "to": 13018,
+    "reason": "the code-map's Repo tooling row names tools/baseline_growth.py",
+    "issue": "#2179"
+   },
+   {
+    "from": 13018,
+    "to": 13039,
+    "reason": "the code-map's Repo tooling row names tools/workflow_drift.py",
+    "issue": "#2184"
+   },
+   {
+    "from": 13039,
+    "to": 13058,
+    "reason": "the Repo tooling row names the new tools/run_batching.py, the run batching planner (issue #2030)",
+    "issue": "#2030"
+   },
+   {
+    "from": 13058,
+    "to": 13271,
+    "reason": "the code-map's Smoke row names ghstate.py, split out of docissues.py under the file-cap cutback",
+    "issue": "#2023"
+   },
+   {
+    "from": 13271,
+    "to": 13452,
+    "reason": "design/file-cap-baseline.json,design/docs-baseline.json",
+    "issue": "#1950"
+   },
+   {
+    "from": 13452,
+    "to": 13469,
+    "reason": "issue #1901: the sorting revision grows design/issue-organization.md and the code-map patch grows design/code-map.md, both denominated in design/baseline-growth.d/",
+    "issue": "#1901"
+   },
+   {
+    "from": 13469,
+    "to": 13495,
+    "reason": "the code-map row names the fingerprint-records tool (issue #2212)",
+    "issue": "#2212"
+   },
+   {
+    "from": 13474,
+    "to": 13566,
+    "reason": "ROADMAP.md,README.md,design/code-map.md",
+    "issue": "#1956"
+   },
+   {
+    "from": 13566,
+    "to": 13583,
+    "reason": "the migration registry (issue #1948): the registry section in docs/STORAGE.md, the dd migrate row in docs/INDEX.md, and migrations.py in design/code-map.md",
+    "issue": "#1948"
+   },
+   {
+    "from": 13583,
+    "to": 13607,
+    "reason": "GameRight's baseline adjudication runs in the gate beside the pawl (issue #2241): the new baseline_gr_check guard, its check_pr step and guard inputs, and its code-map row",
+    "issue": "#2241"
+   },
+   {
+    "from": 13607,
+    "to": 13630,
+    "reason": "issue #2107: check_pr.py's bundle step gains the carriage judge's scoped form; the code-map row gains tools/app_bundle_check.py",
+    "issue": "#2107"
+   },
+   {
+    "from": 13630,
+    "to": 13648,
+    "reason": "issue #2091: the region-patch format lands \u2014 recomposed over the moved main, its doc surfaces re-raised at their composed sizes",
+    "issue": "#2091"
+   }
+  ]
+ },
+ {
+  "path": "design/contributor-protocol.md",
+  "bytes": 28812,
+  "raises": [
+   {
+    "from": 28639,
+    "to": 28812,
+    "reason": "the pin ruling's last standing prescriptions come off design/contributor-protocol.md (issue #2294): the entry path and the appendix now name the coupled GameRight route instead of 'the version this repo pins', which grows the doc by 173 bytes over its recorded size",
+    "issue": "#2294"
+   }
+  ]
+ },
+ {
+  "path": "design/dialogue-choices.md",
+  "bytes": 31700,
+  "raises": [
+   {
+    "from": 31695,
+    "to": 31700,
+    "reason": "the dialogue-choices design doc's export link now points at ../docs/EXPORT.md (issue #1865)",
+    "issue": "#1865"
+   }
+  ]
+ },
+ {
+  "path": "design/game-data.md",
+  "bytes": 77761,
+  "raises": [
+   {
+    "from": 73842,
+    "to": 74193,
+    "reason": "the prompts block marked legacy in the record spec and the MCP inventory",
+    "issue": "#2062"
+   },
+   {
+    "from": 74193,
+    "to": 74364,
+    "reason": "the fixed project id documented in the config key table and the game-data design record (issue #1959)",
+    "issue": "#1959"
+   },
+   {
+    "from": 74364,
+    "to": 74418,
+    "reason": "\u00a73.5's worked dd data examples corrected to the forms that run; the bulk-form note points at set_many",
+    "issue": "#1913"
+   },
+   {
+    "from": 74418,
+    "to": 76153,
+    "reason": "the cross-process concurrency contract (issue #1947): the contract is stated in game-data.md and in STORAGE.md's two-writers-at-once section",
+    "issue": "#1947"
+   },
+   {
+    "from": 76153,
+    "to": 77761,
+    "reason": "the remove-subject operation and the referential sweep denominated in section 3.5",
+    "issue": "#1954"
+   }
+  ]
+ },
+ {
+  "path": "design/issue-organization.md",
+  "bytes": 20627,
+  "raises": [
+   {
+    "from": 13622,
+    "to": 16922,
+    "reason": "issue #1901: the sorting revision grows design/issue-organization.md and the code-map patch grows design/code-map.md, both denominated in design/baseline-growth.d/",
+    "issue": "#1901"
+   },
+   {
+    "from": 16922,
+    "to": 20627,
+    "reason": "the state-label consolidation: issue-organization.md restates the state axis in the consolidated vocabulary and records the consolidation revision",
+    "issue": "#2242"
+   }
+  ]
+ },
+ {
+  "path": "design/mcp-server.md",
+  "bytes": 109055,
+  "raises": [
+   {
+    "from": 99404,
+    "to": 99839,
+    "reason": "the resident-service section states the service is optional, per-machine setup (the Author's direction on #2033)",
+    "issue": "#2033"
+   },
+   {
+    "from": 99839,
+    "to": 100269,
+    "reason": "the startup-refusal behaviour is documented in the MCP design doc's Startup section",
+    "issue": "#2061"
+   },
+   {
+    "from": 100269,
+    "to": 100682,
+    "reason": "the subjects inventory row regenerates with the set description stating the registry schemas",
+    "issue": "#2064"
+   },
+   {
+    "from": 100682,
+    "to": 100830,
+    "reason": "the prompts block marked legacy in the record spec and the MCP inventory",
+    "issue": "#2062"
+   },
+   {
+    "from": 100830,
+    "to": 101718,
+    "reason": "the prompt packet's identity, parts and premises parts documented in the MCP design doc",
+    "issue": "#2063"
+   },
+   {
+    "from": 101718,
+    "to": 104939,
+    "reason": "the agent-route tune exposure (#2065): the tune family's section in mcp-server.md and agent_tune.py's line in the code map",
+    "issue": "#2065"
+   },
+   {
+    "from": 104939,
+    "to": 107384,
+    "reason": "the pagination contract made true of the surface: the eleven operations' rows carry their paging shape and the exemption list is named (issue #1925)",
+    "issue": "#1925"
+   },
+   {
+    "from": 107384,
+    "to": 107651,
+    "reason": "the read-only section names refs_drift among the writes for its out argument and the refs_drift row carries the gate; the regenerated index carries the gated out clause (issue #1843)",
+    "issue": "#1843"
+   },
+   {
+    "from": 107651,
+    "to": 107992,
+    "reason": "issue #1891: the read-only voicecheck fix \u2014 the handler's refusal comment in server.py, and the design doc's operation-table correction plus the read-only section's no-caller-named-program sentence",
+    "issue": "#1891"
+   },
+   {
+    "from": 107992,
+    "to": 108230,
+    "reason": "issue #2091: the region-patch format lands \u2014 recomposed over the moved main, its doc surfaces re-raised at their composed sizes",
+    "issue": "#2091"
+   },
+   {
+    "from": 108230,
+    "to": 108326,
+    "reason": "issue #2091: the MCP doc's read-only section names patch among the conditional writers, and the server carries its gate case",
+    "issue": "#2091"
+   },
+   {
+    "from": 108326,
+    "to": 109055,
+    "reason": "the remove_subject row in the subjects table and its name in the read-only section's write list",
+    "issue": "#1954"
+   }
+  ]
+ },
+ {
+  "path": "design/scenarios.md",
+  "bytes": 18909
+ },
+ {
+  "path": "design/signal-chain.md",
+  "bytes": 17288
+ },
+ {
+  "path": "design/story-scenes.md",
+  "bytes": 20357
+ },
+ {
+  "path": "design/studio-rebuild.md",
+  "bytes": 73309
+ },
+ {
+  "path": "docs/ARCHITECTURE.md",
+  "bytes": 9088
+ },
+ {
+  "path": "docs/BENCHMARKS.md",
+  "bytes": 8510
+ },
+ {
+  "path": "docs/CONFIG.md",
+  "bytes": 17425,
+  "raises": [
+   {
+    "from": 16885,
+    "to": 16969,
+    "reason": "the [ops] allow wording in CONTRIBUTING.md, docs/TOOLS.md and docs/CONFIG.md now states the pkg:op shape keyed by distribution name, as issue #1926 rules it",
+    "issue": "#1926"
+   },
+   {
+    "from": 16969,
+    "to": 17237,
+    "reason": "the config key table documents the fixed project id (issue #1959)",
+    "issue": "#1959"
+   },
+   {
+    "from": 17237,
+    "to": 17425,
+    "reason": "docs name the DD_* environment overrides the code already read (issue #1929)",
+    "issue": "#1929"
+   }
+  ]
+ },
+ {
+  "path": "docs/EXPORT.md",
+  "bytes": 20220,
+  "raises": [
+   {
+    "from": 19554,
+    "to": 20220,
+    "reason": "issue #1952: EXPORT.md documents the data document's dialog lift and the retired dialog facet copy",
+    "issue": "#1952"
+   }
+  ]
+ },
+ {
+  "path": "docs/GAMERIGHT.md",
+  "bytes": 35539,
+  "raises": [
+   {
+    "from": 29126,
+    "to": 29366,
+    "reason": "the roadmap re-render for the current board, the GAMERIGHT.md install block rewritten for both platforms, and the code-map row naming tools/venv_paths.py (issues #1741, #1838, #1851)",
+    "issue": "#1851"
+   },
+   {
+    "from": 29321,
+    "to": 35539,
+    "reason": "the public-surface sweep adoption record (issue #2232): the dated section records the verdict-equivalence proof and the denomination that gameright sweep is the standing tool for GitHub-surface sweeps while the local guards stand",
+    "issue": "#2232"
+   }
+  ]
+ },
+ {
+  "path": "docs/INDEX.md",
+  "bytes": 47081,
+  "raises": [
+   {
+    "from": 44717,
+    "to": 44863,
+    "reason": "dd nodes lands (issue #2024): the regenerated what-it-does index gains the nodes command's row",
+    "issue": "#2024"
+   },
+   {
+    "from": 44863,
+    "to": 45276,
+    "reason": "the what-it-does index regenerates with the subjects row carrying the stated registry schemas",
+    "issue": "#2064"
+   },
+   {
+    "from": 45276,
+    "to": 46381,
+    "reason": "the what-it-does index regenerates with the tune family's tools in it (#2065)",
+    "issue": "#2065"
+   },
+   {
+    "from": 46381,
+    "to": 46471,
+    "reason": "brand assets coverage: the code map's Package shell row names brand.py, the design index gains the brand.md row, and the what-it-does index regenerates with the brand command's row",
+    "issue": "#2084"
+   },
+   {
+    "from": 46471,
+    "to": 46487,
+    "reason": "the read-only section names refs_drift among the writes for its out argument and the refs_drift row carries the gate; the regenerated index carries the gated out clause (issue #1843)",
+    "issue": "#1843"
+   },
+   {
+    "from": 46487,
+    "to": 46594,
+    "reason": "the migration registry (issue #1948): the registry section in docs/STORAGE.md, the dd migrate row in docs/INDEX.md, and migrations.py in design/code-map.md",
+    "issue": "#1948"
+   },
+   {
+    "from": 46594,
+    "to": 46832,
+    "reason": "issue #2091: the region-patch format lands \u2014 recomposed over the moved main, its doc surfaces re-raised at their composed sizes",
+    "issue": "#2091"
+   },
+   {
+    "from": 46832,
+    "to": 47081,
+    "reason": "the what-it-does index regenerates with the remove_subject operation (the subjects tool reaches 80 operations)",
+    "issue": "#1954"
+   }
+  ]
+ },
+ {
+  "path": "docs/ROADMAP-0.2.0.md",
+  "bytes": 13048
+ },
+ {
+  "path": "docs/SIZES.md",
+  "bytes": 8478
+ },
+ {
+  "path": "docs/SMOKE.md",
+  "bytes": 55189,
+  "raises": [
+   {
+    "from": 53412,
+    "to": 53477,
+    "reason": "the clay panel description updated for the five-side set drawn in one shared frame (issues #2009, #2012)",
+    "issue": "#2012"
+   },
+   {
+    "from": 53477,
+    "to": 53949,
+    "reason": "SMOKE.md documents the kept-run read in the command list and the reads list (#2037)",
+    "issue": "#2037"
+   },
+   {
+    "from": 53949,
+    "to": 55127,
+    "reason": "the review phase gains its bound (issue #2018): watch.py carries the review deadline, its set-aside record and the phase doc; cli.py carries the --review-timeout-seconds flag; SMOKE.md names the bound in the watch section",
+    "issue": "#2018"
+   },
+   {
+    "from": 53949,
+    "to": 54011,
+    "reason": "docs name the DD_* environment overrides the code already read (issue #1929)",
+    "issue": "#1929"
+   },
+   {
+    "from": 55127,
+    "to": 55189,
+    "reason": "the merged docs/SMOKE.md carries both this branch's review-bound bullet (issue #2018) and the DD_SMOKE_FILE sentence that landed on main under issue #1929 while this branch stood open; the join measures 55189 bytes",
+    "issue": "#2018"
+   }
+  ]
+ },
+ {
+  "path": "docs/STORAGE.md",
+  "bytes": 9855,
+  "raises": [
+   {
+    "from": null,
+    "to": 9131,
+    "reason": "the migration registry (issue #1948): the registry section in docs/STORAGE.md, the dd migrate row in docs/INDEX.md, and migrations.py in design/code-map.md",
+    "issue": "#1948"
+   },
+   {
+    "from": 9131,
+    "to": 9855,
+    "reason": "the cross-process concurrency contract (issue #1947): the contract is stated in game-data.md and in STORAGE.md's two-writers-at-once section",
+    "issue": "#1947"
+   }
+  ]
+ },
+ {
+  "path": "docs/TOOLS.md",
+  "bytes": 29609,
+  "raises": [
+   {
+    "from": 25883,
+    "to": 26004,
+    "reason": "the [ops] allow wording in CONTRIBUTING.md, docs/TOOLS.md and docs/CONFIG.md now states the pkg:op shape keyed by distribution name, as issue #1926 rules it",
+    "issue": "#1926"
+   },
+   {
+    "from": 26004,
+    "to": 28032,
+    "reason": "the TOOLS.md clip section gains the four missing tool rows, the audio-carry rule and the join manifest's audio disposition; docs_check.py gains the clip-tools guard",
+    "issue": "#1927"
+   },
+   {
+    "from": 28032,
+    "to": 28746,
+    "reason": "docs/TOOLS.md",
+    "issue": "#2077"
+   },
+   {
+    "from": 28746,
+    "to": 29609,
+    "reason": "issue #2091: the region-patch format lands \u2014 recomposed over the moved main, its doc surfaces re-raised at their composed sizes",
+    "issue": "#2091"
+   }
+  ]
+ },
+ {
+  "path": "docs/VRAM.md",
+  "bytes": 9342,
+  "raises": [
+   {
+    "from": 8744,
+    "to": 9342,
+    "reason": "design/file-cap-baseline.json,design/docs-baseline.json",
+    "issue": "#1950"
+   }
+  ]
+ },
+ {
+  "path": "docs/decisions.md",
+  "bytes": 14092,
+  "raises": [
+   {
+    "from": 13706,
+    "to": 14092,
+    "reason": "the decisions log records that articulation and identity are named checks, decided against the subject's reference pictures, and that they stay off the one-image review",
+    "issue": "#2113"
+   }
+  ]
+ },
+ {
+  "path": "docs/design/design-questions.md",
+  "bytes": 18648
+ },
+ {
+  "path": "docs/field-notes/practice/generated-files.md",
+  "bytes": 11127,
+  "raises": [
+   {
+    "from": 8167,
+    "to": 8470,
+    "reason": "the generated-files note records that main carries the MCP inventory table",
+    "issue": "#2102"
+   },
+   {
+    "from": 8470,
+    "to": 9103,
+    "reason": "the generated-files inventory gains the what-it-does index's carry row",
+    "issue": "#2103"
+   },
+   {
+    "from": 9103,
+    "to": 9526,
+    "reason": "the generated-files note records that main carries the CLI command table",
+    "issue": "#2101"
+   },
+   {
+    "from": 9526,
+    "to": 10024,
+    "reason": "the generated-files note's build-list row records that main carries the fixture build list",
+    "issue": "#2106"
+   },
+   {
+    "from": 9987,
+    "to": 10422,
+    "reason": "the generated-files note's variants row records that main carries the workflow API variants",
+    "issue": "#2105"
+   },
+   {
+    "from": 10422,
+    "to": 11127,
+    "reason": "the generated-files note gains the showcase page's carry row",
+    "issue": "#2104"
+   }
+  ]
+ }
 ]

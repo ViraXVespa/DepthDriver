@@ -550,7 +550,7 @@ class PracticeWalk(GameCase):
             lines = [{"key": "meet", "text": "Stop right there.", "once": True, "when": ""}]
             for path, value in (("lore.description", "An unkillable officer."),
                                 ("lore.lore", "The story needs him alive."),
-                                ("dialog.lines", lines)):
+                                ("sections.dialog.lines", lines)):
                 code, out = w.call("POST", "/data/boss/jenkins", {"path": path, "value": value})
                 self.assertEqual(code, 200, out)
             for sid in ("start", "details", "description", "model", "phases"):
@@ -559,6 +559,11 @@ class PracticeWalk(GameCase):
                 w.make("jenkins", w.row("jenkins", sid), data)
             w.finish("jenkins", "stats")
             self.assertEqual(w.row("jenkins", "stats")["status"], "done")
+            # The dialog step stands between stats and animation
+            # (issue #1952 gave boss one); its lines are already
+            # written above, so finishing it is all the walk owes.
+            w.finish("jenkins", "dialog")
+            self.assertEqual(w.row("jenkins", "dialog")["status"], "done")
             row = w.row("jenkins", "animation")
             data = w.fill("jenkins", row)
             w.make("jenkins", w.row("jenkins", "animation"), data)
@@ -2913,6 +2918,45 @@ class Guards(LoadedGameCase):
         stills = api.handle("GET", "/api/studio/subjects/gold", {})[1]["stills"]
         self.assertEqual([Path(s["path"]).name for s in stills], ["gold-ok.png"])
 
+    def test_hidden_file_gate_judges_case_the_way_the_host_does(self):
+        # Issue #1859: the gate tested the name as the client typed it,
+        # case-sensitively, so on a case-insensitive host a differently
+        # cased spelling of a hidden name opened the hidden file. The
+        # gate now follows the host's case rules; both rules are judged
+        # here by simulating each host in turn.
+        from depthdriver.config import load as load_mod
+        from depthdriver.studio.backend import ApiError, Backend
+
+        backend = Backend(self.game)
+        wip = backend.wip()
+        wip.mkdir(parents=True, exist_ok=True)
+        (wip / "secret.png").write_bytes(b"hidden")
+        (wip / "Secret.png").write_bytes(b"visible twin")
+        exact = backend.rel(wip / "secret.png")
+        variant = backend.rel(wip / "Secret.png")
+
+        with mock.patch.object(load_mod, "host_folds_name_case", lambda: False):
+            # An exact host: the hidden name is refused, as it always
+            # was, and the case-variant is the different, visible file
+            # it is there — it is served.
+            with self.assertRaises(ApiError) as caught:
+                backend.resolve_file(exact)
+            self.assertEqual(caught.exception.status, 404)
+            self.assertEqual(backend.resolve_file(variant), (wip / "Secret.png").resolve())
+
+        with mock.patch.object(load_mod, "host_folds_name_case", lambda: True):
+            # A folding host: the variant spelling names the same file
+            # as the hidden one, so it is refused too — and a spelling
+            # that exists nowhere on disk is refused on the name alone,
+            # the way the filesystem would have served the hidden file.
+            with self.assertRaises(ApiError) as caught:
+                backend.resolve_file(variant)
+            self.assertEqual(caught.exception.status, 404)
+            shouted = str(Path(exact).with_name("SECRET.PNG"))
+            with self.assertRaises(ApiError) as caught:
+                backend.resolve_file(shouted)
+            self.assertEqual(caught.exception.status, 404)
+
     def test_simulate_env_alias(self):
         self.assertTrue(simulate_on({"DD_SIMULATE": "1"}))
         self.assertTrue(simulate_on({"WDB_PIPELINE_SIMULATE": "yes"}))  # release-check: allow
@@ -4276,6 +4320,46 @@ class AnimationActions(LoadedGameCase):
                 boxes[facing] = im.convert("RGBA").getbbox()
         self.assertEqual(boxes["down"][0], boxes["left"][0] + 5, boxes)
         self.assertEqual(boxes["down"][1], boxes["left"][1], boxes)
+
+    def test_overlay_keys_a_plate_picture_and_seats_the_subject_low(self):
+        """Issue #1694: the approved picture a generate leaves is opaque —
+        the subject on a flat plate — so fitting it by its alpha box fitted
+        the whole frame and the subject kept the generation's own size and
+        seat (small and high, on the flagged runs). Overlay keys the plate
+        first, so the fit seats the subject itself: whole, centred, on the
+        canvas's bottom edge, the way a worn item sits."""
+        from PIL import Image
+
+        from depthdriver.core.jobs import Job
+
+        backend = self._backend()
+        path = backend.wip() / "gen" / "hero-plate.png"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        im = Image.new("RGB", (200, 200), (205, 0, 160))
+        im.paste((150, 20, 20), (70, 15, 130, 105))   # the subject: small, high in its frame
+        im.save(path)
+        backend.register("hero", [path], Job("generate", "hero", {}, gpu=True, simulated=False))
+        doc = backend.store.load("hero")
+        doc.setdefault("studio", {}).setdefault("approvals", {})[backend.rel(path)] = \
+            {"state": "approved", "view": "front"}
+        backend.store.save(doc, propagate=False)
+        res = self._run(backend, "overlay", {"body": "default"})
+        self.assertTrue(res["ok"], res)
+        self.assertEqual(len(res["added"]), 4)
+        for row in res["added"]:
+            with Image.open(self.root / row["path"]) as out:
+                rgba = out.convert("RGBA")
+            self.assertEqual(rgba.split()[3].getpixel((0, 0)), 0, row)   # the plate is gone
+            import numpy as np
+
+            arr = np.asarray(rgba).astype(int)
+            subject = (arr[..., 3] > 200) & (arr[..., 0] > 110) & (arr[..., 0] < 190) \
+                & (arr[..., 1] < 70) & (arr[..., 2] < 70)
+            ys, xs = np.where(subject)
+            self.assertTrue(len(xs), row)
+            self.assertEqual(ys.max() + 1, rgba.height, row)   # seated on the bottom edge
+            self.assertEqual(ys.min(), 0, row)                # whole: fills the canvas height
+            self.assertAlmostEqual(xs.min(), rgba.width - 1 - xs.max(), delta=1, msg=str(row))  # centred
 
     def test_overlay_restacks_captured_piece_sheets(self):
         from PIL import Image
