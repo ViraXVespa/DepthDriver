@@ -5031,6 +5031,9 @@ class TerritoryCaseTests(unittest.TestCase):
     PRE_1859_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1859_ACTION_FINGERPRINTS"]
     PRE_1859_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_1859_WORKFLOW_FINGERPRINTS"]
     PRE_1859_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1859_TERRITORY_ACTION_FINGERPRINTS"]
+    PRE_1902_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1902_ACTION_FINGERPRINTS"]
+    PRE_1902_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1902_TERRITORY_ACTION_FINGERPRINTS"]
+    PRE_1902_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_1902_WORKFLOW_FINGERPRINTS"]
 
     # The fingerprint action:variant carried until the card judge
     # learned to read each region's colour as a number beside the
@@ -7071,6 +7074,53 @@ class TerritoryCaseTests(unittest.TestCase):
         A skipped case reads skipped, ahead of any entry's
         freshness."""
         old = self.PRE_2132_TERRITORY_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
+
+    def test_entries_recorded_before_the_1902_loader_read_stale(self):
+        """Entries for the twenty-four tracked action cases from
+        before the YAML loader's boolean resolution narrowed
+        (issue #1902) read stale: yamlio's loader is part of every
+        driver's code closure, and it now resolves only true/false
+        as booleans, where PyYAML's YAML 1.1 resolver also read
+        yes/no/on/off as booleans — so the cases' driver parts all
+        moved at once, the machinery change itself."""
+        old = self.PRE_1902_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_workflow_entries_recorded_before_the_1902_loader_read_stale(self):
+        """The workflow entries from before the loader's boolean
+        resolution narrowed read stale, the same read as the
+        tracked set: every workflow case's driver part carries
+        the loader. Their old values stand outside the tracked
+        baseline, kept only by the #1902 move's workflow record."""
+        old = self.PRE_1902_WORKFLOW_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
+
+    def test_territory_entries_recorded_before_the_1902_loader_read_stale(self):
+        """The territory entries from before the loader's boolean
+        resolution narrowed read stale, the same read as the
+        baseline set. Their old values stand outside the tracked
+        baseline, kept only by the #1902 move's territory record.
+        A skipped case reads skipped, ahead of any entry's
+        freshness."""
+        old = self.PRE_1902_TERRITORY_ACTION_FINGERPRINTS
         doc = {"schema": ledger_mod.SCHEMA, "cases": {
             case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
         self.assertEqual(ledger_mod.validate_doc(doc), [])
