@@ -116,7 +116,7 @@ Execution through the seam is a job in the one job registry
 by `drivers/execute.py`:
 
 - **CLI:** `dd run --backend <id>` (or any `dd run` in a game whose
-  `[generation]` names a non-default route) runs through the registry:
+  `[generation]` names a route) runs through the registry:
   the run is created, watched to its end by the caller, and its record
   stands in the registry beside the studio's jobs. `dd run-answer`
   writes an agent session's answer (the artifact files, the tool, the
