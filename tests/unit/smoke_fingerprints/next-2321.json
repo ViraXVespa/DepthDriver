@@ -1,1 +1,18 @@
-{"issues":["#2321"],"note":"The fingerprints action:body, action:proportion and action:smooth carried until the mesh judging stopped reloading the judged mesh for every panel claim a reading raises (issue #2321). The mesh corroboration layer stands in the judge part those three cases carry: the panel verdict now reads off the corroboration context's own front raster \u2014 the same reading the path verdict returns \u2014 computed once per entry instead of a reload, weld and raster per claim; the settling reports its progress in the run's log as it goes; and the review's corroboration block states the claim count the reading raised. Only the three mesh-judged action cases moved \u2014 no other case's closure reaches the corroboration layer. The entries the laptop holds under the old values read stale and are owed one re-run under the judging as it now stands. The move was first recorded against the standings after record 084 (#1696); the #1952 record landed in flight while the branch stood open, moving all three values itself, so the record was re-recorded on the merged tree at the finishing pass.","pin":"PRE_2321_ACTION_FINGERPRINTS","seq":null,"supersedes":{"action:body":"85df90390bbc784e","action:proportion":"8a13a920822bd934","action:smooth":"8cd8a8e856f7b1b4"},"values":{"action:body":"611776042711ac0a","action:proportion":"3a9a93fe92f84a50","action:smooth":"4a334779f9fa1743"}}
+{
+  "issues": [
+    "#2321"
+  ],
+  "note": "The fingerprints action:body, action:proportion and action:smooth carried until the mesh judging stopped reloading the judged mesh for every panel claim a reading raises (issue #2321). The mesh corroboration layer stands in the judge part those three cases carry: the panel verdict now reads off the corroboration context's own front raster \u2014 the same reading the path verdict returns \u2014 computed once per entry instead of a reload, weld and raster per claim; the settling reports its progress in the run's log as it goes; and the review's corroboration block states the claim count the reading raised. Only the three mesh-judged action cases moved \u2014 no other case's closure reaches the corroboration layer. The entries the laptop holds under the old values read stale and are owed one re-run under the judging as it now stands. The move was first recorded against the standings after record 084 (#1696); the #1952 record landed in flight while the branch stood open and stands as record 085, moving all three values itself, and the #1914 record then landed on main in flight form behind it, moving all three values again, so the record was re-recorded on the merged tree at the landing prep, against the fold after record 085 with the #1914 record folding after it.",
+  "pin": "PRE_2321_ACTION_FINGERPRINTS",
+  "seq": null,
+  "supersedes": {
+    "action:body": "7c305f6bab939896",
+    "action:proportion": "2f420c2d4a490397",
+    "action:smooth": "5b4092d533099399"
+  },
+  "values": {
+    "action:body": "42b01992fd1219c6",
+    "action:proportion": "cae0105dd6c234fb",
+    "action:smooth": "5451418c7307b18b"
+  }
+}
