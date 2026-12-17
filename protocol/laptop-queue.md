@@ -131,7 +131,15 @@ not a check.
   as `submit`: `--command` / `--dd` / `--script`, plus `--issue`
   and `--priority`). The entry lands in `queue\feeder\staged.json`
   on the laptop; a `--script` payload is uploaded at stage time to
-  `queue\feeder\scripts\`. The priority number is the triage plan's
+  `queue\feeder\scripts\`. Staging validates the payload first
+  (issue #2310): `stage` refuses — before any upload or registry
+  write — an entry with a blank title, a non-positive timeout, an
+  out-of-range priority, blank command text, a script file that is
+  not a readable, non-empty local file, or a `dd` entry whose first
+  argument is not a real dd subcommand (the set is derived live
+  from the CLI's own parser, never a copied list; a set that cannot
+  be read refuses the stage rather than passing it). `stage
+  --preflight` runs the same checks and stages nothing. The priority number is the triage plan's
   staging order, derived from the issue's priority label (next
   bullet) — the feeder executes that order and never re-decides
   it. `laptop-queue.py staged` reads the registry and the feeder's
@@ -168,7 +176,9 @@ not a check.
   pickup — the >1h shape is impossible by construction, not
   detected after the fact.
 - **Failures name themselves.** A malformed entry (bad kind,
-  missing payload, a script file not on the laptop) is marked
+  missing payload, blank command text, a dd entry naming no real
+  dd subcommand — or whose subcommand set could not be read — a
+  script file not on the laptop) is marked
   `skipped` with its reason in the registry and named in
   `queue\feeder\gpu-feeder.log`; it never blocks the entries behind
   it. An unreadable registry is a no-op cycle — the feeder never
@@ -345,3 +355,11 @@ hidden consoles and were verified windowless by the same sampling.
   priority scales are one system with the mapping declared in
   the feeder section above; staging no longer sets the number
   by hand.
+- 2026-12-16 (#2310): a staged entry is validated at staging
+  (`laptop-queue.py stage` refuses a malformed payload before it
+  reaches the registry) and again at dispatch (the feeder skips
+  and names an entry that cannot run — a dd entry naming no real
+  subcommand, blank command text, an empty dd argument list).
+  The dd subcommand set is derived live from the CLI's parser on
+  both sides, never copied; an unreadable set refuses, never
+  passes silently.
