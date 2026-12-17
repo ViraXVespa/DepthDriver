@@ -4,7 +4,7 @@
   ],
   "note": "The fingerprints the twenty-four tracked action cases carried until a kind a hardware profile leaves out stopped falling back to the catalog's first workflow of that kind (issue #1775), re-recorded on the merged tree against the fold as it stands after record 090 (the #2321 move; records 086-089 - the #1914, #1859, #2176 and #2132 moves - landed behind the fold this record was first written against, each moving these values itself). The run driver and the hardware-profiles module are part of every action case's fingerprint, and that code moved: profiles.pick no longer falls back to the catalog for a kind the active profile leaves out on purpose (a [why] line for the kind and no [models] pick), drivers.run.choose refuses such a run with the profile's own reason, and the smoke sweep records a case of such a kind blocked rather than failed. What a case is fed and how it is judged are unchanged; the code that picks its workflow is what moved. Entries recorded under the superseded values read stale and are owed one re-run under the code as it now stands.",
   "pin": "PRE_1775_ACTION_FINGERPRINTS",
-  "seq": null,
+  "seq": 91,
   "supersedes": {
     "action:body": "4808a22e4cbc9b62",
     "action:correct": "4356a055aed496fd",

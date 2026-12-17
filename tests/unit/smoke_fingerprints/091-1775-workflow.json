@@ -4,7 +4,7 @@
   ],
   "note": "The workflow cases' fingerprints before the #1775 left-out change, kept the standing way for this view: the current values are derived live and never pinned, so this record is the old values' only home. The old values were re-read on current main (the fold after record 090, the #2321 move) at the merge refresh. The workflow cases' fingerprints cover the driver closure that runs them, and that code moved with the change \u2014 the run driver refuses a kind the active hardware profile leaves out instead of queueing the catalog's first workflow of it, and the profiles module's pick stands in that closure. Entries recorded under these values read stale and are owed one re-run under the code as it now stands.",
   "pin": "PRE_1775_WORKFLOW_FINGERPRINTS",
-  "seq": null,
+  "seq": 91,
   "supersedes": {
     "workflow:ace-step-1.5-turbo": "0bb353b7053605d7",
     "workflow:direct3d-v3-1536": "7dbbaa271c7317c2",

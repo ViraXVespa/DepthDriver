@@ -4,7 +4,7 @@
   ],
   "note": "The territory cases' fingerprints before the #1775 left-out change, kept the standing way for this view: the current values are derived live and never pinned, so this record is the old values' only home. The old values were re-read on current main (the fold after record 090, the #2321 move) at the merge refresh. The territory cases run through the same driver closure as the tracked action cases, and that code moved with the change \u2014 the run driver refuses a kind the active hardware profile leaves out instead of queueing the catalog's first workflow of it. Entries recorded under these values read stale and are owed one re-run under the code as it now stands.",
   "pin": "PRE_1775_TERRITORY_ACTION_FINGERPRINTS",
-  "seq": null,
+  "seq": 91,
   "supersedes": {
     "action:animate": "117135a01c5a00bb",
     "action:body@boss/model": "4f65dc036ab58649",
