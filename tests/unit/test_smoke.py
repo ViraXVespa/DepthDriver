@@ -5009,6 +5009,7 @@ class TerritoryCaseTests(unittest.TestCase):
     PRE_1962_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1962_ACTION_FINGERPRINTS"]
     PRE_1952_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1952_ACTION_FINGERPRINTS"]
     PRE_1696_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1696_ACTION_FINGERPRINTS"]
+    PRE_2321_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2321_ACTION_FINGERPRINTS"]
     PRE_1957_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1957_ACTION_FINGERPRINTS"]
     PRE_1947_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1947_ACTION_FINGERPRINTS"]
     PRE_2176_SETTLE_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2176_SETTLE_ACTION_FINGERPRINTS"]
@@ -6072,6 +6073,28 @@ class TerritoryCaseTests(unittest.TestCase):
             expected = "skipped" if self.by_id[case_id].skip else "stale"
             self.assertEqual(cov["cases"][case_id], expected, case_id)
 
+    def test_entries_recorded_before_the_2321_panel_context_fix_read_stale(self):
+        """The mesh-judged action entries from before the panel
+        verdict rode the corroboration context (issue #2321) read
+        stale: the corroboration layer stands in the judge part
+        the body, proportion and smooth cases carry, and that
+        layer now reads the panel verdict off the context's own
+        raster instead of reloading the mesh per claim, reports
+        the settling's progress, and states the claim count in
+        the record, so the code the entries were judged under is
+        not the code that stands now, and the old values are owed
+        a re-run under it. Only the three mesh-judged cases moved
+        — no other case's closure reaches the corroboration
+        layer."""
+        old = self.PRE_2321_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
+
     def test_entries_recorded_before_the_2176_proportion_settle_read_stale(self):
         """The twelve action entries from before the proportion
         settle and charge fix (issue #2176) read stale: the mesh
@@ -6094,7 +6117,6 @@ class TerritoryCaseTests(unittest.TestCase):
         for case_id in old:
             expected = "skipped" if self.by_id[case_id].skip else "stale"
             self.assertEqual(cov["cases"][case_id], expected, case_id)
-
     def test_workflow_entries_recorded_before_the_1954_record_removal_read_stale(self):
         """The workflow entries from before the store's record
         removal read stale, the same read as the tracked set.
@@ -14922,6 +14944,9 @@ class ReviewTests(TempDirCase):
         block = entry["review"]["corroboration"]
         self.assertEqual(block["state"], "unverified")
         self.assertFalse(block["flag_written"])
+        # The block states the claim count the reading raised (#2321):
+        # this explanation raised none a check can settle.
+        self.assertEqual(block["claim_count"], 0)
 
     # The opening of the hunyuan-2.1 mesh review's recorded reply
     # (issue #709), trimmed: all three questions answered, in prose

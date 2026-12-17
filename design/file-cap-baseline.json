@@ -689,13 +689,19 @@
  },
  {
   "path": "depthdriver/drivers/proportion.py",
-  "bytes": 55217,
+  "bytes": 55736,
   "raises": [
    {
     "from": 52498,
     "to": 55217,
     "reason": "issue #2092: mesh judging bound \u2014 context reuse, welded raster, hooking piece labels",
     "issue": "#2092"
+   },
+   {
+    "from": 55217,
+    "to": 55736,
+    "reason": "issue #2321: the panel verdict rides the corroboration context — _panel_verdict and the bounded progress record in corroborate.py; the progress line and the judged record's claim count in the meshset run",
+    "issue": "#2321"
    }
   ]
  },
@@ -995,7 +1001,7 @@
  },
  {
     "path": "depthdriver/mesh/corroborate.py",
-    "bytes": 55456,
+    "bytes": 57604,
     "raises": [
       {
         "from": 38074,
@@ -1020,6 +1026,12 @@
         "to": 55456,
         "reason": "the proportion fix (issue #2176): the view-scoped proportion settlement in corroborate.py, and in review.py the proportion leg charged wherever declared parts stand with the diminished-part naming and the version 10 contract note \u2014 the size question asked in every enrolment shape, settled only on a view whose measure was successfully taken",
         "issue": "#2176"
+      },
+      {
+        "from": 55456,
+        "to": 57604,
+        "reason": "issue #2321: the panel verdict rides the corroboration context — _panel_verdict and the bounded progress record in corroborate.py; the progress line and the judged record's claim count in the meshset run",
+        "issue": "#2321"
       }
     ]
   },
@@ -1210,7 +1222,7 @@
  },
  {
     "path": "depthdriver/smoke/review.py",
-    "bytes": 111688,
+    "bytes": 112051,
     "raises": [
       {
         "from": 87525,
@@ -1259,6 +1271,12 @@
         "to": 111688,
         "reason": "the proportion fix (issue #2176): the view-scoped proportion settlement in corroborate.py, and in review.py the proportion leg charged wherever declared parts stand with the diminished-part naming and the version 10 contract note \u2014 the size question asked in every enrolment shape, settled only on a view whose measure was successfully taken",
         "issue": "#2176"
+      },
+      {
+        "from": 111688,
+        "to": 112051,
+        "reason": "issue #2321: the panel verdict rides the corroboration context — _panel_verdict and the bounded progress record in corroborate.py; the progress line and the judged record's claim count in the meshset run",
+        "issue": "#2321"
       }
     ]
   },
@@ -1908,7 +1926,7 @@
  },
  {
     "path": "tools/meshset/run.py",
-    "bytes": 52277,
+    "bytes": 52718,
     "raises": [
       {
         "from": 31963,
@@ -1933,6 +1951,12 @@
         "to": 52277,
         "reason": "the aggregate shape refusal and the failure record: _check_score_inputs names an unrecognised record shape before scoring, and main writes a crashed aggregate's failure where the summary goes (issue #2325)",
         "issue": "#2325"
+      },
+      {
+        "from": 52277,
+        "to": 52718,
+        "reason": "issue #2321: the panel verdict rides the corroboration context — _panel_verdict and the bounded progress record in corroborate.py; the progress line and the judged record's claim count in the meshset run",
+        "issue": "#2321"
       }
     ]
   },

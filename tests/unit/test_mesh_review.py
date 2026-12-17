@@ -399,6 +399,7 @@ class MeshReview(TempDirCase):
         block = self._entry(case_id)["review"]["corroboration"]
         self.assertEqual(block["state"], "clean")
         self.assertEqual(block["suspicions"], [])
+        self.assertEqual(block["claim_count"], 0)
         self.assertEqual(self._notes(case_id), [])
 
     # -- a corroborated VL claim flags, exactly once
@@ -418,6 +419,8 @@ class MeshReview(TempDirCase):
         self.assertIn("pieces", notes[0]["text"])
         review = self._entry(case_id)["review"]
         self.assertEqual(review["corroboration"]["state"], "flagged")
+        # The block states the claim count the reading raised (#2321).
+        self.assertEqual(review["corroboration"]["claim_count"], 1)
         # The same review flagged again adds no second note.
         self.assertIsNone(review_mod.flag_corroborated(
             self.cases[case_id], entry, review, notes_file=self.notes_file))

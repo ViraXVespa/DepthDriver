@@ -212,6 +212,19 @@ class Harness(unittest.TestCase):
         self.assertEqual(judged["suspicions"][0]["outcome"], cor.REFUTED)
         self.assertFalse(judged["flag_written"])
 
+    def test_the_judged_record_states_the_claim_count(self):
+        # Issue #2321: the count of claims a reading raised stands in
+        # the judged record — a count in the hundreds is a signal
+        # about the explanation itself, and it was invisible here.
+        judged = run.judge_reading(
+            self.entry,
+            _fail_review("The left arm appears to be a separate, detached piece. "
+                         "The head is missing."),
+            self.home)
+        self.assertEqual(judged["claim_count"], 2)
+        judged = run.judge_reading(self.entry, _pass_review(), self.home)
+        self.assertEqual(judged["claim_count"], 0)
+
     def test_an_instructed_proportion_fail_flags_a_gated_entry(self):
         # Issue #2176: the judging path end to end — a fail
         # explanation in the charge's instructed form ("too wide
