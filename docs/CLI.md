@@ -9,7 +9,7 @@ command's own `--help`; the bigger ones have feature docs too
 
 | Command | What it does |
 |---|---|
-| `dd init` | set up a game: depthdriver.toml and starter types |
+| `dd init` | set up a game: depthdriver.toml, starter types, and a generated starter scenario per type |
 | `dd check` | validate the game's config, types, recipes and lists (offline) |
 | `dd doctor` | check this machine and the game; runs nothing |
 | `dd migrate` | upgrade the project's versioned documents through the migration registry (list them first with --dry-run), move pre-unification marks into the store, move old marks to their new homes, remove mirrored link copies and rewrite map-shaped lists as key arrays |
@@ -17,7 +17,8 @@ command's own `--help`; the bigger ones have feature docs too
 | `dd studio` | start the phone studio |
 | `dd build-list` | write the game's depthdriver/BUILD.md |
 | `dd status` | list the game's Working / Broken marks and notes (read only) |
-| `dd run` | run one saved ComfyUI workflow for a subject step (needs ComfyUI; --dry-run does not) |
+| `dd run` | run one workflow for a subject step on its route (the local ComfyUI route needs ComfyUI; --dry-run does not; --backend runs it as a job of record) |
+| `dd run-answer` | answer an agent-route run's request with the artifacts you made (issue #1808) |
 | `dd keyset` | generate a subject's pose keys as one set against a master key's skeleton (needs ComfyUI) |
 | `dd img` | image tools: crop, stack, compare, key, palette, ... (dd img --help) |
 | `dd clip` | video clip tools: trim, join, caption, wipe, export (needs ffmpeg) |
@@ -46,6 +47,8 @@ reads the studio's liveness (answering? its checkout? its last recorded exit?)
 and starts nothing; `dd build-list --check`
 and `dd profiles --check` validate without writing (CI runs both). The `dd img`
 OpenCV checks need `pip install "depthdriver[cv]"`, and its `ocr` needs the Tesseract
-program.
+program. The studio's server is an extra too: `dd studio` needs
+`pip install "depthdriver[studio]"`, and names that install itself when
+the extra is missing.
 
 Config reference: [CONFIG.md](CONFIG.md). Architecture: [ARCHITECTURE.md](ARCHITECTURE.md).

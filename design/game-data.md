@@ -428,6 +428,24 @@ mostly prose in `design/`.
   truth-maintenance system: no
   inference, no transitivity, no auto-expiry, and no "undecided" claim word — a record is a
   finished check, not a parking lot for an unmade modelling decision.
+- **Removing a subject, and the referential sweep (shipped, #1954).** A subject leaves the
+  game through the data layer — `remove_subject`, wrapped by `dd data remove-subject`, the
+  MCP `remove_subject` tool and the Studio's `POST /data/<type>/<id>/remove` — never by
+  deleting its record by hand. The removal is never refused because other records name the
+  subject: the links pointing at it come off the records that hold them, the pair records
+  naming it come off with them, and a link that was *about* it keeps its ends and loses
+  only its about. Every former neighbour — the records edited, and the subjects the removed
+  record itself linked to or pair-checked — is flagged "Might need a look" with a soft flag
+  naming the removal. Two things stand: a copy's `template_of` naming the removed subject
+  (provenance, not a live reference), and the subject's folder — its art is a person's, not
+  the record's; the removal report names the folder and its file count instead of deleting
+  it. What removal leaves behind is what `dd check`'s referential sweep judges: a stored
+  link whose target is not in the store, a `template_of` naming no subject, and a picture
+  approval whose `kept` file is not there are problems naming the record, the reference and
+  what it pointed at; a picture or video file in a subject's folder that no record names —
+  not its pool, its sample, its fills, its picture registry or its image fields — is a
+  note. (Pair records naming a missing subject and links about one stay the pair and
+  qualifier fits' to name; the sweep does not name them twice.)
 - A subject's step changes are data too: `dd data set <type>/<id> chain.edits '<json list>'` replaces the
   subject's chain edits (the same list the studio's steps editor writes), checked against the chain before
   anything is written; `dd check` sweeps every subject's edits and names the ones that no longer fit.
@@ -560,7 +578,10 @@ there. Anything an agent may need to tune is made easy through a few CLI calls (
   entries). Generated files carry a "generated, do not edit" header, and CI fails when they are stale, like
   `BUILD.md`.
 - **Shipped** as `dd data export` (the name §3.5 already used): it writes one JSON file, `data.json`, in the
-  game's export folder, holding every subject's facets, links and pair records in id order (schema
+  game's export folder, holding every subject's facets, links and pair records in id order and a
+  top-level decision-name index — each authoring subject's decision and option ids, keyed by
+  `type/id`, so a `picked` leaf's target can be confirmed from the one document (the decision and
+  option tables themselves ride the per-subject documents; schema
   `dd.data-export/1`; the MCP server wraps it as `export_data`). Pair records ride under each subject's
   own `pair_records` key, beside its `links` and never inside them. The generated marker is a field in the document (JSON has no
   comments), and the document carries no timestamps, so an unchanged game exports the same bytes. `dd check`
@@ -603,8 +624,8 @@ summary:
   authors them and validates every reference in `dd check`. (Question 4: the game evaluates; authoring is
   the YAML file, like `relations.yaml`.)
 - **Agents and export** (question 5): `dd data flags` / `dd data conditions` (and the MCP `flags` /
-  `conditions` tools) read the definitions; `dd data export` carries `flags`, `conditions` and `relations`
-  as top-level keys of `data.json`, so a game's evaluator needs the one document it already loads.
+  `conditions` tools) read the definitions; `dd data export` carries `flags`, `conditions`, `relations`
+  and the `decisions` name index as top-level keys of `data.json`, so a game's evaluator needs the one document it already loads.
 - **Player decisions in dialogue** are designed in [dialogue-choices.md](dialogue-choices.md): decisions and
   their options are authored as tables on the dialog step beside the lines, and what the player picked is
   tested through a first-class `picked` leaf in the condition trees above — authored, validatable content,

@@ -1,0 +1,5 @@
+bump: patch
+ship: no
+kind: fixed
+
+The phone e2e's scenario route walk no longer assumes the first scenario a game lists is the minigame fixture's hero-and-coin scenario. The step was written for that fixture — its find query, route-card title and link assertion were the fixture's own words — and skipped any game carrying no scenario, which the starter game was until setup began generating starter scenarios from a game's configuration (issue #1935). Since that landing the starter game carries eighteen generated starters, the step walks, and its fixture words match none of them: find returned no matches and the required e2e-starter check stood red on unmodified main (issue #2369). The walk now describes the first listed scenario in its own words — the find query from its own first ask, the card by its own label, the apply stamp by its own id and version, and the made subject's links checked against the links its own makes declare — at the same strength on every game: on the minigame that is still the hero's `carries` link; on the starter, the links its makes declare, which is none.

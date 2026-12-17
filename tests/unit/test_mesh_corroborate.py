@@ -13,6 +13,7 @@ corroborate.
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import numpy as np
 from PIL import Image
@@ -277,6 +278,120 @@ class Corroborate(unittest.TestCase):
         mine = [r for r in held if r["class"] == "proportion"]
         self.assertEqual(mine[0]["outcome"], cor.REFUTED, mine[0])
 
+    # -- the cited view's own measure (issue #2176) ----------------------
+    #
+    # The diagnosis record: a leg claim citing the side views was
+    # refuted on the combined failure list — "the declared thigh
+    # measure reads inside its band" — while the side view's own
+    # verdict had taken no measure at all (its silhouette had no
+    # ribcage to measure; its failure list carried tokens no
+    # measurement earned). A settlement now rests only on a view
+    # whose measure was successfully taken, and a claim citing a
+    # view settles on that view alone. These tests seed the verdict
+    # cache with hand-built per-view verdicts in check_glb's own
+    # shapes: a taken view carries its chest reading; an untaken
+    # one (closed, skipped or panel) carries blank readings.
+
+    def _gates_ctx(self, front, side):
+        gates = proportion.gates_for({"measures": [
+            {"id": "head", "view": "front", "min": 0.2, "max": 0.6},
+            {"id": "head", "view": "side", "min": 0.2, "max": 0.6},
+            {"id": "thigh", "view": "front", "min": 0.2, "max": 0.8},
+            {"id": "thigh", "view": "side", "min": 0.2, "max": 0.8}]})
+        failed = [f"front {t}" for t in front["failed"]] + \
+                 [f"side {t}" for t in side["failed"]]
+        verdict = {"ok": not failed, "reason": "seeded", "failed": failed,
+                   "front": front, "side": side}
+        return gates, {"_glb_verdict": (gates, verdict)}
+
+    @staticmethod
+    def _taken(view, failed=()):
+        return {"ok": not failed, "view": view, "failed": list(failed),
+                "reason": f"{view} head 0.50 thigh 0.30 calf 0.20",
+                "head_ratio": 0.5, "thigh_ratio": 0.3, "calf_ratio": 0.2,
+                "aspect_ratio": 0.4, "head_px": 40, "chest_px": 80,
+                "thigh_px": 24, "calf_px": 16}
+
+    @staticmethod
+    def _untaken(view, failed=()):
+        return {"ok": False, "view": view, "failed": list(failed),
+                "reason": "no ribcage to measure",
+                "head_ratio": 0.0, "thigh_ratio": 0.0, "calf_ratio": 0.0,
+                "aspect_ratio": 0.0, "head_px": 0, "chest_px": 0,
+                "thigh_px": 0, "calf_px": 0}
+
+    def test_a_side_view_claim_is_not_refuted_on_an_untaken_side_measure(self):
+        # The diagnosis shape: the front thigh measure taken and
+        # passing, the side view unmeasured — its failure list
+        # carries the head's and thigh's high tokens unearned.
+        gates, ctx = self._gates_ctx(self._taken("front"),
+                                     self._untaken("side", ["head_wide", "thigh_thick"]))
+        claim = {"class": "proportion", "part": "leg", "direction": "low",
+                 "view": "side", "side": None, "text": "legs too short in the side views"}
+        r = cor.check_claim(claim, ctx, gates=gates)
+        self.assertEqual(r["outcome"], cor.INDETERMINATE, r)
+        self.assertEqual(r["measurements"]["view"], "side")
+        self.assertIs(r["measurements"]["view_consulted"], False)
+
+    def test_a_side_view_claim_settles_on_the_side_views_own_measure(self):
+        gates, ctx = self._gates_ctx(self._taken("front"),
+                                     self._taken("side"))
+        claim = {"class": "proportion", "part": "leg", "direction": "low",
+                 "view": "side", "side": None, "text": "legs too short in the side views"}
+        r = cor.check_claim(claim, ctx, gates=gates)
+        self.assertEqual(r["outcome"], cor.REFUTED, r)
+        self.assertIs(r["measurements"]["view_consulted"], True)
+        gates, ctx = self._gates_ctx(self._taken("front"),
+                                     self._taken("side", ["thigh_thin"]))
+        r = cor.check_claim(claim, ctx, gates=gates)
+        self.assertEqual(r["outcome"], cor.CORROBORATED, r)
+        self.assertIs(r["measurements"]["view_consulted"], True)
+
+    def test_a_side_view_claim_is_not_settled_by_the_front_views_measure(self):
+        # The front measure fails while the cited side measure
+        # stands taken and passing: the claim is about the side
+        # view, and only the side view's evidence settles it.
+        gates, ctx = self._gates_ctx(self._taken("front", ["thigh_thin"]),
+                                     self._taken("side"))
+        claim = {"class": "proportion", "part": "leg", "direction": "low",
+                 "view": "side", "side": None, "text": "legs too short in the side views"}
+        r = cor.check_claim(claim, ctx, gates=gates)
+        self.assertEqual(r["outcome"], cor.REFUTED, r)
+        self.assertIs(r["measurements"]["view_consulted"], True)
+
+    def test_a_viewless_claim_rests_only_on_views_that_took_the_measure(self):
+        gates, ctx = self._gates_ctx(self._taken("front"),
+                                     self._untaken("side", ["head_wide", "thigh_thick"]))
+        claim = {"class": "proportion", "part": "leg", "direction": "high",
+                 "view": None, "side": None, "text": "legs too thick"}
+        r = cor.check_claim(claim, ctx, gates=gates)
+        # The untaken side's unearned thigh_thick token corroborates
+        # nothing; the taken front measure reads inside its band.
+        self.assertEqual(r["outcome"], cor.REFUTED, r)
+        self.assertEqual(r["measurements"]["views_consulted"], ["front"])
+
+    def test_a_claim_citing_a_view_the_gates_do_not_declare_abstains(self):
+        gates, ctx = self._gates_ctx(self._taken("front"), self._taken("side"))
+        claim = {"class": "proportion", "part": "leg", "direction": "low",
+                 "view": "back", "side": None, "text": "legs too short in the back view"}
+        r = cor.check_claim(claim, ctx, gates=gates)
+        self.assertEqual(r["outcome"], cor.INDETERMINATE, r)
+        self.assertIs(r["measurements"]["view_consulted"], False)
+
+    def test_the_diagnosis_sentence_abstains_on_an_untaken_side_measure(self):
+        # The reviewer's own sentence from the #2176 diagnosis,
+        # classified by production classify() and settled end to end.
+        gates, ctx = self._gates_ctx(self._taken("front"),
+                                     self._untaken("side", ["head_wide", "thigh_thick"]))
+        results = cor.corroborate(
+            "The legs are too short in the side views compared to the reference, "
+            "making them appear undersized.", ctx, gates=gates)
+        mine = [r for r in results if r["class"] == "proportion"]
+        self.assertEqual(len(mine), 1, results)
+        self.assertEqual(mine[0]["part"], "leg")
+        self.assertEqual(mine[0]["view"], "side")
+        self.assertEqual(mine[0]["outcome"], cor.INDETERMINATE, mine[0])
+
     def test_a_duplicated_head_corroborates(self):
         results = self.settle("The figure has two heads.", self.ctx_two_heads)
         mine = [r for r in results if r["class"] == "duplicated_part"]
@@ -297,6 +412,60 @@ class Corroborate(unittest.TestCase):
         held = self.settle("A flat panel is attached behind the figure.", self.ctx)
         mine = [r for r in held if r["class"] == "panel"]
         self.assertEqual(mine[0]["outcome"], cor.REFUTED, mine[0])
+
+    # -- the panel verdict rides the context (#2321) -------------------
+
+    _PANEL_CLAIM = {"class": "panel", "part": None, "side": None,
+                    "direction": None, "view": None, "text": ""}
+
+    def test_the_panel_verdict_is_the_path_verdict(self):
+        # Outcome-identity: the verdict read off the context's own
+        # front raster is the verdict the pre-fix code returns on the
+        # same mesh — a context carrying nothing but the path settles
+        # through proportion.panel_verdict itself. Both a panel mesh
+        # (verdict stands) and a figure mesh (verdict None) are read.
+        for ctx in (self.ctx_panel, self.ctx):
+            with self.subTest(path=ctx["path"]):
+                via_context = cor.check_panel(self._PANEL_CLAIM,
+                                              cor.load_context(ctx["path"]))
+                via_path = cor.check_panel(self._PANEL_CLAIM, {"path": ctx["path"]})
+                self.assertEqual(via_context, via_path)
+
+    def test_the_panel_verdict_is_computed_once_per_context(self):
+        ctx = cor.load_context(self.ctx_panel["path"])
+        with mock.patch.object(proportion, "panel_verdict_from_raster",
+                               wraps=proportion.panel_verdict_from_raster) as from_raster, \
+             mock.patch.object(proportion, "panel_verdict",
+                               wraps=proportion.panel_verdict) as by_path:
+            first = cor.check_panel(self._PANEL_CLAIM, ctx)
+            for _ in range(10):
+                self.assertEqual(cor.check_panel(self._PANEL_CLAIM, ctx), first)
+        self.assertEqual(from_raster.call_count, 1)
+        self.assertEqual(by_path.call_count, 0)
+        # A context without the raster falls back to the path verdict,
+        # memoised the same way: one computation, however many claims.
+        bare = {"path": self.ctx_panel["path"]}
+        with mock.patch.object(proportion, "panel_verdict",
+                               wraps=proportion.panel_verdict) as by_path:
+            first = cor.check_panel(self._PANEL_CLAIM, bare)
+            for _ in range(10):
+                self.assertEqual(cor.check_panel(self._PANEL_CLAIM, bare), first)
+        self.assertEqual(by_path.call_count, 1)
+        self.assertIn("_panel_verdict", bare)
+
+    def test_a_long_judging_reports_its_progress(self):
+        seen = []
+        text = " ".join(["A flat panel is attached behind the figure."] * 60)
+        settled = cor.corroborate(text, self.ctx_panel,
+                                  progress=lambda done, total: seen.append((done, total)))
+        self.assertEqual(len(settled), 60)
+        self.assertEqual(seen, [(25, 60), (50, 60), (60, 60)])
+
+    def test_a_short_judging_stays_silent(self):
+        seen = []
+        cor.corroborate("A flat panel is attached behind the figure.", self.ctx_panel,
+                        progress=lambda done, total: seen.append((done, total)))
+        self.assertEqual(seen, [])
 
     # -- the opt-in rule -------------------------------------------------
 

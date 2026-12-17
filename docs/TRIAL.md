@@ -14,7 +14,7 @@ anything. Your game does not change shape around it, and removing
 the trial is deleting the folder.
 
 You need: a Godot 4 project, and DepthDriver installed (clone this
-repo and `pip install -e .`, which gives you the `dd` command). No
+repo and `pip install -e ".[studio]"`, which gives you the `dd` command and the studio). No
 GPU and no ComfyUI are needed for the trial itself.
 
 ## 1. Build the trial

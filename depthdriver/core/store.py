@@ -306,6 +306,15 @@ class Store:
     def list_subjects(self) -> list[dict]:
         return list(self.load_index()["subjects"])
 
+    def index_problems(self) -> list[str]:
+        """The store's index against its records, named disagreement by
+        disagreement — for a backend whose index is a separate artifact
+        that can drift from the records (the files backend's `index.json`,
+        issue #1957). A backend whose index rows are the records' own
+        table (SQLite) cannot disagree with them and reports nothing."""
+        sweep = getattr(self.backend, "index_problems", None)
+        return sweep() if sweep is not None else []
+
     def exists(self, subject_id: str) -> bool:
         return self.backend.read(subject_id) is not None
 
@@ -1003,6 +1012,18 @@ class Store:
             doc = self.blank(type_name, subject_id, name.strip())
         return self.save(doc, propagate=False)
 
+    def remove(self, subject_id: str, *, by: str | None = None) -> dict:
+        """Remove one subject's record from the store, returning it as it
+        stood. The record only: what the removal does to the records that
+        named this subject — the links, the pair records, the flags — is
+        the data layer's remove_subject, which builds the ruled behaviour
+        on this. The subject's folder is not the record and stays."""
+        doc = self.backend.read(subject_id)
+        if doc is None:
+            raise ValueError(f"no subject {subject_id}")
+        self.backend.delete(subject_id, by=by)
+        return doc
+
     def link(self, subject_id: str, rel: str, other_id: str) -> dict:
         if not rel.strip():
             raise ValueError("rel is required")
@@ -1126,13 +1147,88 @@ class Store:
     def export_path(self, doc: dict) -> Path:
         return self.lay.export / doc["type"] / f"{doc['id']}.json"
 
+    # ---- export staleness (issue #1955) -------------------------------------------------
+    def _export_rows(self) -> list[dict]:
+        path = self._export_index_path()
+        return list(_read(path).get("subjects") or []) if path.is_file() else []
+
+    def export_stale(self, doc: dict) -> bool:
+        """Whether the export on disk for this record is out of date:
+        the document a send would write now, from the record as it
+        stands, differs from the one the game reads. The comparison
+        rebuilds the document with the areas and the bypass the file
+        itself declares, and the file's own stamp, so the stamp alone
+        never reads as a change and an unsent area's edit never counts
+        against a partial send. A rebuild the record now refuses — a
+        redo flag raised since the send, an area it no longer has —
+        is out of date by construction: a resend would not reproduce
+        what the game holds. A missing or unreadable file is out of
+        date: the index names a send the game cannot read."""
+        path = self.export_path(doc)
+        if not path.is_file():
+            return True
+        try:
+            on_disk = _read(path)
+        except (OSError, ValueError):
+            return True
+        if not isinstance(on_disk, dict):
+            return True
+        try:
+            rebuilt = self._build_export(doc, on_disk.get("areas"),
+                                         bypass_hard="bypassed" in on_disk,
+                                         stamp=on_disk.get("exported_at"))
+        except ValueError:
+            return True
+        return rebuilt != on_disk
+
+    def stale_exports(self) -> list[dict]:
+        """The exported subjects whose send no longer matches their
+        record, one row per subject, saying which of the two surfaces
+        that present the send stands out of date: the per-subject
+        document the game reads (`file`), the export index row
+        (`row`). A row naming a subject the store no longer holds is
+        not this pass's to judge."""
+        out = []
+        for row in self._export_rows():
+            try:
+                doc = self.load(row["id"])
+            except ValueError:
+                continue
+            file_stale = self.export_stale(doc)
+            row_stale = row.get("name") != doc["name"] or row.get("type") != doc["type"]
+            if file_stale or row_stale:
+                out.append({"id": doc["id"], "type": doc["type"], "name": doc["name"],
+                            "row_name": row.get("name"), "file": file_stale, "row": row_stale})
+        return out
+
+    def stale_export_problems(self) -> list[str]:
+        """Plain-words problems with the per-subject exports, for
+        `dd check`: a sent subject edited since its send reads as out
+        of date on each surface that presents the send, and sending
+        it again is the cure."""
+        problems = []
+        for stale in self.stale_exports():
+            if stale["file"]:
+                problems.append(f"the export of {stale['id']} is out of date: the record changed "
+                                "since it was sent to the game — send it again")
+            if stale["row"]:
+                problems.append(f"the export index row for {stale['id']} is out of date: it names "
+                                f"\"{stale['row_name']}\" but the record is \"{stale['name']}\" "
+                                "— send it again")
+        return problems
+
     # ---- coverage -------------------------------------------------------------------------
     def coverage(self) -> dict:
         slots = self.game.coverage_slots()
         exported = self.exported_ids()
+        stale = {s["id"] for s in self.stale_exports()}
         missing = []
         for slot in slots:
-            slot["exported"] = slot["id"] in exported
+            # A slot whose send no longer matches its record is not
+            # filled: it stands open as needing a resend, marked stale
+            # so the surface can say why (issue #1955).
+            slot["stale"] = slot["id"] in stale
+            slot["exported"] = slot["id"] in exported and not slot["stale"]
             if not slot["exported"]:
                 missing.append(slot)
         # "all" carries every slot, filled ones included: a surface that

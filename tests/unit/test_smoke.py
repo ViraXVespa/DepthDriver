@@ -4997,14 +4997,40 @@ class TerritoryCaseTests(unittest.TestCase):
     PRE_2146_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2146_ACTION_FINGERPRINTS"]
     PRE_2146_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_2146_WORKFLOW_FINGERPRINTS"]
     PRE_2146_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2146_TERRITORY_ACTION_FINGERPRINTS"]
+    PRE_1955_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1955_ACTION_FINGERPRINTS"]
+    PRE_1955_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_1955_WORKFLOW_FINGERPRINTS"]
+    PRE_1955_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1955_TERRITORY_ACTION_FINGERPRINTS"]
+    PRE_1954_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1954_ACTION_FINGERPRINTS"]
+    PRE_1954_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_1954_WORKFLOW_FINGERPRINTS"]
+    PRE_1954_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1954_TERRITORY_ACTION_FINGERPRINTS"]
     PRE_1956_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1956_ACTION_FINGERPRINTS"]
     PRE_1956_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_1956_WORKFLOW_FINGERPRINTS"]
     PRE_1956_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1956_TERRITORY_ACTION_FINGERPRINTS"]
     PRE_1962_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1962_ACTION_FINGERPRINTS"]
+    PRE_1952_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1952_ACTION_FINGERPRINTS"]
+    PRE_1696_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1696_ACTION_FINGERPRINTS"]
+    PRE_2321_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2321_ACTION_FINGERPRINTS"]
+    PRE_SEAM_1808_ACTION_FINGERPRINTS = _PRE_PINS["PRE_SEAM_1808_ACTION_FINGERPRINTS"]
+    PRE_SEAM_1808_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_SEAM_1808_TERRITORY_ACTION_FINGERPRINTS"]
+    PRE_SEAM_1808_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_SEAM_1808_WORKFLOW_FINGERPRINTS"]
+    PRE_1957_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1957_ACTION_FINGERPRINTS"]
     PRE_1947_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1947_ACTION_FINGERPRINTS"]
+    PRE_2176_SETTLE_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2176_SETTLE_ACTION_FINGERPRINTS"]
     PRE_1959_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1959_ACTION_FINGERPRINTS"]
     PRE_1959_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1959_TERRITORY_ACTION_FINGERPRINTS"]
     PRE_1959_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_1959_WORKFLOW_FINGERPRINTS"]
+    PRE_1914_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1914_ACTION_FINGERPRINTS"]
+    PRE_1914_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_1914_WORKFLOW_FINGERPRINTS"]
+    PRE_1914_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1914_TERRITORY_ACTION_FINGERPRINTS"]
+    PRE_1775_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1775_ACTION_FINGERPRINTS"]
+    PRE_1775_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_1775_WORKFLOW_FINGERPRINTS"]
+    PRE_1775_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1775_TERRITORY_ACTION_FINGERPRINTS"]
+    PRE_2132_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2132_ACTION_FINGERPRINTS"]
+    PRE_2132_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2132_TERRITORY_ACTION_FINGERPRINTS"]
+    PRE_2132_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_2132_WORKFLOW_FINGERPRINTS"]
+    PRE_1859_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1859_ACTION_FINGERPRINTS"]
+    PRE_1859_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_1859_WORKFLOW_FINGERPRINTS"]
+    PRE_1859_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1859_TERRITORY_ACTION_FINGERPRINTS"]
 
     # The fingerprint action:variant carried until the card judge
     # learned to read each region's colour as a number beside the
@@ -5990,6 +6016,17 @@ class TerritoryCaseTests(unittest.TestCase):
             expected = "skipped" if self.by_id[case_id].skip else "stale"
             self.assertEqual(cov["cases"][case_id], expected, case_id)
 
+    def test_entries_recorded_before_the_1954_record_removal_read_stale(self):
+        """The twenty-four tracked entries from before the store
+        learned to remove a subject's record (issue #1954) read
+        stale. The run path's plan reads its subjects through
+        depthdriver.core.store.Store — the one unit the change
+        edits inside the run path's source closure, which gains
+        Store.remove — and the driver identity hashes that closure
+        into every ComfyUI-path case, so the edit stales the set
+        by design. The old values are owed a re-run under the code
+        as it now stands."""
+        old = self.PRE_1954_ACTION_FINGERPRINTS
     def test_territory_entries_recorded_before_the_1956_reverse_link_index_read_stale(self):
         """The untracked territory entries from before the
         reverse-link index read stale, the same read as the
@@ -6023,6 +6060,134 @@ class TerritoryCaseTests(unittest.TestCase):
             expected = "skipped" if self.by_id[case_id].skip else "stale"
             self.assertEqual(cov["cases"][case_id], expected, case_id)
 
+    def test_entries_recorded_before_the_1696_narrow_frame_fix_read_stale(self):
+        """The action:flatanim entry from before the collage
+        narrow-frame fix (issue #1696) reads stale: the collage
+        check stands in the strip judge's code its judge part
+        carries, and that check now names a frame too narrow to
+        read for a collage grid instead of raising IndexError on
+        it, so the code the entry was judged under is not the code
+        that stands now, and the old value is owed a re-run under
+        it. Only flatanim moved — no other case's closure reaches
+        the collage check."""
+        old = self.PRE_1696_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
+
+    def test_entries_recorded_before_the_2321_panel_context_fix_read_stale(self):
+        """The mesh-judged action entries from before the panel
+        verdict rode the corroboration context (issue #2321) read
+        stale: the corroboration layer stands in the judge part
+        the body, proportion and smooth cases carry, and that
+        layer now reads the panel verdict off the context's own
+        raster instead of reloading the mesh per claim, reports
+        the settling's progress, and states the claim count in
+        the record, so the code the entries were judged under is
+        not the code that stands now, and the old values are owed
+        a re-run under it. Only the three mesh-judged cases moved
+        — no other case's closure reaches the corroboration
+        layer."""
+        old = self.PRE_2321_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
+
+    def test_entries_recorded_before_the_1808_backend_seam_read_stale(self):
+        """The action entries from before the substitution seam
+        (issue #1808) read stale: the run path's execution leg moved
+        behind the backend contract — run() delegates to the
+        registered backend, whose local route performs the execution
+        — and the driver closure roots that execute leg beside plan
+        and run, so the driver part of every case's fingerprint
+        changed shape and the code the entries were proved under is
+        not the code that stands now. The old values are owed one
+        re-run under the run path as it now stands."""
+        old = self.PRE_SEAM_1808_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
+
+    def test_workflow_entries_recorded_before_the_1808_backend_seam_read_stale(self):
+        """The workflow entries from before the substitution seam
+        read stale, the same read as the tracked set: the driver
+        part's shape changed for every workflow case when the
+        execution leg moved behind the backend contract. Their old
+        values stand outside the tracked baseline, kept only by the
+        #1808 move's workflow record."""
+        old = self.PRE_SEAM_1808_WORKFLOW_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
+
+    def test_territory_entries_recorded_before_the_1808_backend_seam_read_stale(self):
+        """The untracked action and territory entries from before
+        the substitution seam read stale, the same read as the
+        baseline set. Their old values stand outside the tracked
+        baseline, kept only by the #1808 move's territory record.
+        A skipped case reads skipped, ahead of any entry's
+        freshness."""
+        old = self.PRE_SEAM_1808_TERRITORY_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
+
+    def test_entries_recorded_before_the_2176_proportion_settle_read_stale(self):
+        """The twelve action entries from before the proportion
+        settle and charge fix (issue #2176) read stale: the mesh
+        judge's proportion claims now settle on the cited view's
+        own measure instead of a measure that may belong to
+        another view or may have failed, and the mesh review's
+        charge now asks the size question wherever a subject
+        declares parts instead of only of body-declaring subjects.
+        The mesh judge's code is part of the mesh-judged cases'
+        fingerprints and the review's text is part of the reviewed
+        cases' review identity, so the entries those cases were
+        judged under were judged under a settle and a charge that
+        no longer stand, and the old values are owed a re-run
+        under them."""
+        old = self.PRE_2176_SETTLE_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
+    def test_workflow_entries_recorded_before_the_1954_record_removal_read_stale(self):
+        """The workflow entries from before the store's record
+        removal read stale, the same read as the tracked set.
+        Their old values stand outside the tracked baseline, kept
+        only by this move's fingerprint record."""
+        old = self.PRE_1954_WORKFLOW_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
+
     def test_workflow_entries_recorded_before_the_2146_charge_words_read_stale(self):
         """The workflow entries from before the promptless charge
         read stale, the same read as the tracked set: the review's
@@ -6030,6 +6195,22 @@ class TerritoryCaseTests(unittest.TestCase):
         stand outside the tracked baseline, kept only by record
         073."""
         old = self.PRE_2146_WORKFLOW_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
+
+    def test_territory_entries_recorded_before_the_1954_record_removal_read_stale(self):
+        """The untracked action and territory entries from before
+        the store's record removal read stale, the same read as
+        the baseline set. Their old values stand outside the
+        tracked baseline, kept only by this move's fingerprint
+        record. A skipped case reads skipped, ahead of any
+        entry's freshness."""
+        old = self.PRE_1954_TERRITORY_ACTION_FINGERPRINTS
         doc = {"schema": ledger_mod.SCHEMA, "cases": {
             case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
         self.assertEqual(ledger_mod.validate_doc(doc), [])
@@ -6047,6 +6228,55 @@ class TerritoryCaseTests(unittest.TestCase):
         baseline, kept only by record 073. A skipped case reads
         skipped, ahead of any entry's freshness."""
         old = self.PRE_2146_TERRITORY_ACTION_FINGERPRINTS
+
+    def test_entries_recorded_before_the_1955_store_growth_read_stale(self):
+        """The twenty-four tracked entries from before the export
+        staleness judgment (issue #1955) read stale: the judgment
+        grew the Store class — an export is now compared against
+        its record and Coverage counts only a current send — and
+        the driver identity's source closure reaches the Store
+        class, so the code those entries' runs travelled is not
+        the code that stands now, and the old values are owed a
+        re-run under it."""
+        old = self.PRE_1955_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
+
+    def test_workflow_entries_recorded_before_the_1955_store_growth_read_stale(self):
+        """The workflow entries from before the export staleness
+        judgment read stale, the same read as the tracked set: the
+        driver closure reaches the Store class the judgment grew.
+        Their old values stand outside the tracked baseline, kept
+        only by the 1955 record."""
+        old = self.PRE_1955_WORKFLOW_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
+
+    def test_territory_entries_recorded_before_the_1955_store_growth_read_stale(self):
+        """The untracked action and territory entries from before
+        the export staleness judgment read stale, the same read as
+        the baseline set: the driver closure reaches the Store
+        class the judgment grew. Their old values stand outside
+        the tracked baseline, kept only by the 1955 record. A skipped
+        case reads skipped, ahead of any entry's freshness."""
+        old = self.PRE_1955_TERRITORY_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
 
     def test_territory_body_standards_close_on_what_the_sheet_shows(self):
         """The four territory body scenarios' success standards
@@ -6547,6 +6777,134 @@ class TerritoryCaseTests(unittest.TestCase):
         for case_id in old:
             self.assertEqual(cov["cases"][case_id], "stale", case_id)
 
+    def test_entries_recorded_before_the_1952_dialog_one_home_read_stale(self):
+        """Entries for the five body-family action cases from before
+        dialog lines got one home (issue #1952) read stale: the
+        character type file is part of these cases' fingerprints,
+        and that file moved — its dialog facet is retired and a
+        dialog step carrying the lines table stands in its place.
+        The cases judge what they judged; the template they run
+        through changed shape."""
+        old = self.PRE_1952_ACTION_FINGERPRINTS
+    def test_entries_recorded_before_the_1914_brick_reader_read_stale(self):
+        """The twenty-four tracked entries from before a brick's
+        requires, inputs and gates got their reader (issue #1914)
+        read stale: the game loader's include expansion and the
+        brick declarations reader are part of every action case's
+        fingerprint — the driver identity's source closure runs
+        through them — and that code moved: an including type's
+        load now judges the brick's declarations for that type,
+        and the expansion records each inclusion on the game. The
+        cases ask what they always asked; the code under every
+        action run changed, so their verdicts are re-proved under
+        the loader as it now stands."""
+        old = self.PRE_1914_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_workflow_entries_recorded_before_the_1914_brick_reader_read_stale(self):
+        """The workflow entries from before a brick's requires,
+        inputs and gates got their reader read stale, the same
+        read as the tracked set. Their old values stand outside
+        the tracked baseline, kept only by this move's fingerprint
+        record."""
+        old = self.PRE_1914_WORKFLOW_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
+
+    def test_territory_entries_recorded_before_the_1914_brick_reader_read_stale(self):
+        """The untracked action and territory entries from before
+        a brick's requires, inputs and gates got their reader read
+        stale, the same read as the baseline set. Their old values
+        stand outside the tracked baseline, kept only by this
+        move's fingerprint record. A skipped case reads skipped,
+        ahead of any entry's freshness."""
+        old = self.PRE_1914_TERRITORY_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
+
+    def test_entries_recorded_before_the_1859_hidden_gate_case_rules_read_stale(self):
+        """The twenty-four tracked entries from before the studio's
+        hidden-file gate learned the host's case rules (issue #1859)
+        read stale: the game loader is part of every action case's
+        fingerprint — the driver identity's source closure runs
+        through it — and that code moved: Game.hidden now folds
+        letter case the way the host's filesystem does before
+        judging a requested name against a game's [[hide]] rows.
+        The cases ask what they always asked; the code under every
+        action run changed, so their verdicts are re-proved under
+        the loader as it now stands."""
+        old = self.PRE_1859_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_workflow_entries_recorded_before_the_1859_hidden_gate_case_rules_read_stale(self):
+        """The workflow entries from before the studio's hidden-file
+        gate learned the host's case rules read stale, the same
+        read as the tracked set. Their old values stand outside
+        the tracked baseline, kept only by this move's fingerprint
+        record."""
+        old = self.PRE_1859_WORKFLOW_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
+
+    def test_territory_entries_recorded_before_the_1859_hidden_gate_case_rules_read_stale(self):
+        """The untracked action and territory entries from before
+        the studio's hidden-file gate learned the host's case rules
+        read stale, the same read as the baseline set. Their old
+        values stand outside the tracked baseline, kept only by
+        this move's fingerprint record. A skipped case reads
+        skipped, ahead of any entry's freshness."""
+        old = self.PRE_1859_TERRITORY_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
+
+    def test_entries_recorded_before_the_1957_index_sweep_read_stale(self):
+        """Entries for the twenty-four tracked action cases from
+        before dd check learned to sweep the files store's index
+        against its record files (issue #1957) read stale: the
+        store, backends and check code is part of every action
+        case's fingerprint, and that code moved — the check names
+        an index row that disagrees with its record, and a type
+        change moves the record instead of leaving a second copy.
+        The verdicts are unchanged; the code that reaches them
+        moved."""
+        old = self.PRE_1957_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
     def test_entries_recorded_before_the_1947_store_contract_read_stale(self):
         """Entries for the twenty-four action cases from before the
         subject store gained its cross-process concurrency contract
@@ -6583,6 +6941,58 @@ class TerritoryCaseTests(unittest.TestCase):
         for case_id in old:
             self.assertEqual(cov["cases"][case_id], "stale", case_id)
 
+    def test_entries_recorded_before_the_1775_left_out_read_stale(self):
+        """Entries for the twenty-four action cases from before a kind
+        a hardware profile leaves out stopped falling back to the
+        catalog's first workflow of that kind (issue #1775) read
+        stale: the run driver and the hardware-profiles module are
+        part of every action case's fingerprint, and that code
+        moved — the pick no longer hands a left-out kind the
+        over-budget catalog workflow, and the run refuses it with
+        the profile's own reason. What a case is fed and how it is
+        judged are unchanged; the code that picks its workflow is
+        what moved."""
+        old = self.PRE_1775_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_workflow_entries_recorded_before_the_1775_left_out_read_stale(self):
+        """The workflow entries from before the #1775 left-out change
+        read stale, the same read as the tracked set: the workflow
+        cases' fingerprints cover the driver closure that runs them,
+        and that code moved — a run of a kind the active profile
+        leaves out now refuses instead of queueing the catalog's
+        first workflow of it. Their old values stand outside the
+        tracked baseline, kept only by this move's record."""
+        old = self.PRE_1775_WORKFLOW_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_territory_entries_recorded_before_the_1775_left_out_read_stale(self):
+        """The untracked territory entries from before the #1775
+        left-out change read stale, the same read as the baseline
+        set: the territory cases run through the same driver closure
+        as the tracked action cases, and that code moved. Their old
+        values stand outside the tracked baseline, kept only by this
+        move's record. A skipped case reads skipped, ahead of any
+        entry's freshness."""
+        old = self.PRE_1775_TERRITORY_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
+
     def test_workflow_entries_recorded_before_the_1959_fixed_id_read_stale(self):
         """The workflow entries from before the fixed id read
         stale, the same read as the tracked set. Their old values
@@ -6611,6 +7021,56 @@ class TerritoryCaseTests(unittest.TestCase):
         from. A skipped case reads skipped, ahead of any entry's
         freshness."""
         old = self.PRE_1959_TERRITORY_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
+
+    def test_entries_recorded_before_the_2132_per_action_closure_read_stale(self):
+        """Entries for the twenty-four tracked action cases from
+        before the driver part's per-action closure (issue #2132)
+        read stale: the part carried the three run-path modules
+        hashed whole beside the source closure, so its payload
+        changed shape when the whole-file component was retired —
+        every workflow and action case moved once, the currency
+        cost of the machinery change itself. The verdicts those
+        entries record were proved under a fingerprint that named
+        file membership as part of what the case tests; they are
+        owed one re-run under the closure grain."""
+        old = self.PRE_2132_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_workflow_entries_recorded_before_the_2132_per_action_closure_read_stale(self):
+        """The workflow entries from before the per-action closure
+        read stale, the same read as the tracked set: the driver
+        part's shape changed for every workflow case. Their old
+        values stand outside the tracked baseline, kept only by
+        the #2132 move's workflow record."""
+        old = self.PRE_2132_WORKFLOW_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
+
+    def test_territory_entries_recorded_before_the_2132_per_action_closure_read_stale(self):
+        """The untracked action and territory entries from before
+        the per-action closure read stale, the same read as the
+        baseline set. Their old values stand outside the tracked
+        baseline, kept only by the #2132 move's territory record.
+        A skipped case reads skipped, ahead of any entry's
+        freshness."""
+        old = self.PRE_2132_TERRITORY_ACTION_FINGERPRINTS
         doc = {"schema": ledger_mod.SCHEMA, "cases": {
             case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
         self.assertEqual(ledger_mod.validate_doc(doc), [])
@@ -9441,6 +9901,34 @@ class SetupBlockedTests(TempDirCase):
         self.assertEqual(row["verdict"], "blocked", row)
         self.assertIn("Tesseract", row["problems"][0])
         self.assertNotIn("op:ocr", self._ledger_cases())
+
+    def test_a_kind_the_profile_leaves_out_blocks_with_its_reason(self):
+        """Issue #1775: a case whose kind the active hardware profile
+        leaves out never ran — the run refuses with the profile's
+        reason before anything is queued (the sweep used to attempt
+        the kind on the catalog's over-budget workflow and fail it).
+        Planted at the action runner in the refusal's own shape —
+        the classifier is what run_cases owns: blocked with the
+        profile's words, no ledger entry, never a fail."""
+        from depthdriver.core import profiles as profiles_mod
+        from depthdriver.drivers.run import LeftOutError
+
+        p12 = profiles_mod.all_profiles()["12gb"]
+        real = runner_mod._run_action_case
+
+        def left_out(case, studio, fixture_paths):
+            raise LeftOutError("review", p12, profiles_mod.left_out("review", {}, p12))
+
+        runner_mod._run_action_case = left_out
+        try:
+            outcome = self._run(SetupFakeComfy(self.made["mesh"]), "action:generate")
+        finally:
+            runner_mod._run_action_case = real
+        row = outcome["results"][0]
+        self.assertEqual(row["verdict"], "blocked", row)
+        self.assertIn("leaves review out", row["problems"][0])
+        self.assertIn("12,502 MiB", row["problems"][0])
+        self.assertNotIn("action:generate", self._ledger_cases())
 
     def test_an_action_job_that_lost_the_server_blocks_and_stops(self):
         """The body's eight action cases: a generate job ending in
@@ -13759,6 +14247,28 @@ class LockTests(TempDirCase):
         self.assertEqual(watch_mod.status(ledger)["code"], "e" * 40)
         lock.release()
 
+    def test_code_is_recorded_with_the_checkout_it_lives_in(self):
+        """Issue #2322: the lock names the watch's checkout beside
+        its code stamp — the tree this code stands in, resolved by
+        the same probe that reads the stamp — so a reader serving
+        another checkout (the studio on its standing tree) can
+        derive the ledger's cases with the code that recorded them.
+        The checkout rides every later record the holder writes,
+        the way the stamp does, and status() hands it to readers."""
+        ledger = Path(self.td.name) / "smoke.json"
+        lock = watch_mod.WatchLock(self.path)
+        self.assertIsNone(lock.acquire())
+        lock.note_code("e" * 40)
+        doc = json.loads(self.path.read_text(encoding="utf-8"))
+        self.assertEqual(doc["code"], "e" * 40)
+        self.assertEqual(doc["checkout"], str(watch_mod._own_checkout(None)))
+        lock.note_activity({"kind": "waiting", "since": "2026-12-16T10:05:00-06:00"})
+        doc = json.loads(self.path.read_text(encoding="utf-8"))
+        self.assertEqual(doc["checkout"], str(watch_mod._own_checkout(None)))
+        self.assertEqual(watch_mod.status(ledger)["checkout"],
+                         str(watch_mod._own_checkout(None)))
+        lock.release()
+
     def test_a_denied_code_write_still_lands_with_the_next_record(self):
         """Issue #2218, the measured incident's exact shape: the code
         record's own write is denied at the watch's restart (the
@@ -14571,6 +15081,9 @@ class ReviewTests(TempDirCase):
         block = entry["review"]["corroboration"]
         self.assertEqual(block["state"], "unverified")
         self.assertFalse(block["flag_written"])
+        # The block states the claim count the reading raised (#2321):
+        # this explanation raised none a check can settle.
+        self.assertEqual(block["claim_count"], 0)
 
     # The opening of the hunyuan-2.1 mesh review's recorded reply
     # (issue #709), trimmed: all three questions answered, in prose

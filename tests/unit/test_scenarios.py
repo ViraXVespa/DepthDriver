@@ -179,6 +179,26 @@ class TestResolveAndFind(GameCase):
         self.assertEqual([m["scenario"]["id"] for m in matches], ["hero-and-coin"])
         self.assertEqual(sc.find_scenarios(self.game, "unrelated words entirely"), [])
 
+    def test_find_asks_match_whole_words_not_substrings(self):
+        # Issue #1912's repro: the ask "hero and coin" must not fire
+        # inside "superhero and coins", and filler-word overlap alone
+        # ("a", "who") must not carry a label match.
+        for query in ("who is a cat", "a dragon who breathes fire",
+                      "superhero and coins"):
+            self.assertEqual(sc.find_scenarios(self.game, query), [], query)
+
+    def test_find_whole_word_ask_still_matches(self):
+        matches = sc.find_scenarios(self.game, "i want a hero and coin, please")
+        self.assertEqual([m["scenario"]["id"] for m in matches], ["hero-and-coin"])
+
+    def test_find_label_match_counts_content_words_only(self):
+        # No ask phrase stands whole in this request; the label's
+        # content words do, across different filler words.
+        matches = sc.find_scenarios(self.game, "the hero carries the coin")
+        self.assertEqual([m["scenario"]["id"] for m in matches], ["hero-and-coin"])
+        # One shared content word is not a label match.
+        self.assertEqual(sc.find_scenarios(self.game, "hero villain"), [])
+
 
 class TestApply(GameCase):
     def setUp(self):
@@ -272,6 +292,88 @@ class TestApply(GameCase):
         lines = _report_lines(sc.resolve_scenario(self.game, doc))
         self.assertTrue(any(line.startswith("  Problem:") and "drops" in line
                             for line in lines), lines)
+
+
+class TestStarterGeneration(LoadedGameCase):
+    """Setup generates one starter scenario per type the game is set up
+    to make, from the project's configuration (issue #1935)."""
+
+    def test_one_starter_per_type_in_config_order(self):
+        docs = sc.starter_scenarios(self.game)
+        self.assertEqual([d["id"] for d in docs],
+                         ["starter-hero", "starter-slime", "starter-coin", "starter-lore"])
+        hero = docs[0]
+        self.assertEqual(hero["label"], "One hero")
+        self.assertEqual(hero["makes"], [{"type": "hero", "as": "hero"}])
+        self.assertEqual(hero["uses"]["types"], ["hero@1"])
+        self.assertEqual(hero["uses"]["bricks"], [])
+        self.assertEqual(hero["uses"]["ops"], [])
+        self.assertNotIn("fits", hero)  # evidence is measured, never generated
+
+    def test_kinds_come_from_the_types_declared_capabilities(self):
+        by_id = {d["id"]: d for d in sc.starter_scenarios(self.game)}
+        # hero's steps need mesh and clips; the kinds stand in KINDS order.
+        self.assertEqual(by_id["starter-hero"]["uses"]["kinds"], ["mesh", "video"])
+        # coin's steps need pictures, which still workflows make.
+        self.assertEqual(by_id["starter-coin"]["uses"]["kinds"], ["still"])
+        # lore declares no capabilities, so its starter names no kinds.
+        self.assertEqual(by_id["starter-lore"]["uses"]["kinds"], [])
+
+    def test_generated_starters_validate_clean_against_the_game(self):
+        for doc in sc.starter_scenarios(self.game):
+            candidate = sc.normalize_scenario(doc)
+            self.assertEqual(sc.validate_scenario(self.game, candidate), [], doc["id"])
+
+    def test_no_pack_named_defaults_to_any(self):
+        for doc in sc.starter_scenarios(self.game):
+            self.assertEqual(doc["styles"], ["any"])
+        report = sc.write_starters(self.game)
+        self.assertIsNone(report["pack"])
+        self.assertFalse(report["pack_missing"])
+
+    def test_the_config_named_pack_is_written_for(self):
+        cfg = self.root / "depthdriver.toml"
+        cfg.write_text(cfg.read_text(encoding="utf-8").replace(
+            "[style]\n", "[style]\npack = \"pixel-art@1\"\n", 1), encoding="utf-8")
+        game = load_game(self.root)
+        self.assertIsNotNone(game.pack)
+        for doc in sc.starter_scenarios(game):
+            self.assertEqual(doc["styles"], ["pixel-art@1"])
+        report = sc.write_starters(game)
+        self.assertEqual(report["pack"], "pixel-art@1")
+        self.assertFalse(report["pack_missing"])
+
+    def test_a_pack_named_but_missing_defaults_in_the_open(self):
+        cfg = self.root / "depthdriver.toml"
+        cfg.write_text(cfg.read_text(encoding="utf-8").replace(
+            "[style]\n", "[style]\npack = \"nope@1\"\n", 1), encoding="utf-8")
+        game = load_game(self.root)
+        self.assertIsNone(game.pack)
+        for doc in sc.starter_scenarios(game):
+            self.assertEqual(doc["styles"], ["any"])
+        report = sc.write_starters(game)
+        self.assertIsNone(report["pack"])
+        self.assertTrue(report["pack_missing"])
+
+    def test_write_starters_lands_in_the_game_tier_and_never_overwrites(self):
+        report = sc.write_starters(self.game)
+        self.assertEqual(sorted(report["written"]),
+                         ["starter-coin", "starter-hero", "starter-lore", "starter-slime"])
+        self.assertEqual(report["kept"], [])
+        found = sc.list_scenarios(self.root)
+        self.assertEqual({s["id"] for s in found["scenarios"]},
+                         {"hero-and-coin", "starter-hero", "starter-slime",
+                          "starter-coin", "starter-lore"})
+        self.assertEqual(found["broken"], [])
+        # An edited starter is the game's own: a second write keeps it.
+        path = self.root / "depthdriver" / "scenarios" / "starter-coin.yaml"
+        path.write_text(path.read_text(encoding="utf-8") + "# my own edit\n", encoding="utf-8")
+        settled = path.read_bytes()
+        report = sc.write_starters(self.game)
+        self.assertEqual(report["written"], [])
+        self.assertEqual(sorted(report["kept"]),
+                         ["starter-coin", "starter-hero", "starter-lore", "starter-slime"])
+        self.assertEqual(path.read_bytes(), settled)
 
 
 class TestDamagedMarks(LoadedGameCase):
