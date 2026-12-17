@@ -263,7 +263,7 @@
  },
  {
   "path": "depthdriver/core/check.py",
-  "bytes": 14974,
+  "bytes": 15102,
   "raises": [
    {
     "from": 11150,
@@ -318,6 +318,12 @@
     "to": 14974,
     "reason": "issue #1955's export-staleness judgment: the store judges a sent subject's export against its record (core/store.py) and dd check composes the store's stale-export problems beside the data export's own (core/check.py)",
     "issue": "#1955"
+   },
+   {
+    "from": 14974,
+    "to": 15102,
+    "reason": "issue #1952: the data layer carries the dialog and marker one-home machinery on the merged tree",
+    "issue": "#1952"
    }
   ]
  },
@@ -461,7 +467,7 @@
  },
  {
   "path": "depthdriver/data/__init__.py",
-  "bytes": 192630,
+  "bytes": 199834,
   "raises": [
    {
     "from": 161972,
@@ -516,6 +522,12 @@
     "to": 192630,
     "reason": "remove_subject and the referential sweep (referential_problems and the named-path walk) land in the data module",
     "issue": "#1954"
+   },
+   {
+    "from": 192630,
+    "to": 199834,
+    "reason": "issue #1952: the data layer carries the dialog and marker one-home machinery on the merged tree",
+    "issue": "#1952"
    }
   ]
  },

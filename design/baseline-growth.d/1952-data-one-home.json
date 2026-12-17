@@ -1,0 +1,1 @@
+[{"baseline": "design/file-cap-baseline.json", "from": 192630, "issue": "#1952", "path": "depthdriver/data/__init__.py", "reason": "the data layer gains the one-home machinery (issue #1952): the dialog lines lift for the data export, the retired-home dialog problems and the marker-home sweep", "to": 199834}]
