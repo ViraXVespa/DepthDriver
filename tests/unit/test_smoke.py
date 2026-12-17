@@ -3104,6 +3104,75 @@ class VerdictTests(TempDirCase):
         self.assertGreater(len(faces), 18)
         self.assertNotEqual(made["grass"].read_bytes(), made["stone"].read_bytes())
 
+    def test_the_four_view_fixtures_agree_as_one_figure(self):
+        """The four views the multi-view mesh cases feed are one figure in
+        one pose, read the way the #874 diagnosis read them: every view
+        spans the same heights; the head is the same width from the front
+        and from the side; each profile's legs stand together in one
+        column a leg wide, centred where the front's legs centre; the
+        back is the front mirrored and the right the left mirrored. A
+        view set that disagrees — a stride in the sides against legs
+        together in the front — is the corruption #874 convicted, and
+        this test is its standing guard."""
+        import numpy as np
+
+        made = fixtures.build(self.dir / "fx")
+
+        def mask(name):
+            with Image.open(made[name]) as im:
+                arr = np.array(im)
+            return (arr != np.array(fixtures.MAGENTA)).any(axis=2)
+
+        def runs(m, y):
+            row = np.where(m[y])[0]
+            out = []
+            if len(row):
+                start = prev = row[0]
+                for x in row[1:]:
+                    if x > prev + 1:
+                        out.append((start, prev))
+                        start = x
+                    prev = x
+                out.append((start, prev))
+            return out
+
+        def band(m, y0, y1):
+            cols = np.where(m[y0:y1].any(axis=0))[0]
+            return cols.min(), cols.max()
+
+        views = {n: mask(n) for n in
+                 ("view_front", "view_left", "view_back", "view_right")}
+        spans = set()
+        for m in views.values():
+            rows = np.where(m.any(axis=1))[0]
+            spans.add((rows.min(), rows.max()))
+        self.assertEqual(len(spans), 1)  # one height, four views
+        head_front = band(views["view_front"], 30, 40)
+        head_left = band(views["view_left"], 30, 40)
+        self.assertEqual(head_front[1] - head_front[0],
+                         head_left[1] - head_left[0])  # the head at one size
+        front_legs = runs(views["view_front"], 200)
+        self.assertEqual(len(front_legs), 2)  # the front's legs stand apart
+        centre = (front_legs[0][0] + front_legs[-1][1]) / 2
+        for side in ("view_left", "view_right"):
+            legs = runs(views[side], 200)
+            self.assertEqual(len(legs), 1)  # together from the side
+            self.assertAlmostEqual((legs[0][0] + legs[0][1]) / 2, centre,
+                                   delta=1.5)
+            self.assertAlmostEqual(legs[0][1] - legs[0][0],
+                                   front_legs[0][1] - front_legs[0][0],
+                                   delta=1)
+        with Image.open(made["view_front"]) as front_im, \
+                Image.open(made["view_back"]) as back_im:
+            self.assertEqual(
+                front_im.transpose(Image.FLIP_LEFT_RIGHT).tobytes(),
+                back_im.tobytes())  # the back is the front mirrored
+        with Image.open(made["view_left"]) as left_im, \
+                Image.open(made["view_right"]) as right_im:
+            self.assertEqual(
+                left_im.transpose(Image.FLIP_LEFT_RIGHT).tobytes(),
+                right_im.tobytes())  # the right is the left mirrored
+
     def test_imgop_fixture_shapes(self):
         """The picture-operation fixtures carry what their cases rely on:
         the noised card measures near its noise level in the flat areas
@@ -5034,6 +5103,8 @@ class TerritoryCaseTests(unittest.TestCase):
     PRE_1902_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1902_ACTION_FINGERPRINTS"]
     PRE_1902_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1902_TERRITORY_ACTION_FINGERPRINTS"]
     PRE_1902_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_1902_WORKFLOW_FINGERPRINTS"]
+    PRE_2393_VIEW_PREPARATION_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2393_VIEW_PREPARATION_TERRITORY_ACTION_FINGERPRINTS"]
+    PRE_2393_VIEW_PREPARATION_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_2393_VIEW_PREPARATION_WORKFLOW_FINGERPRINTS"]
 
     # The fingerprint action:variant carried until the card judge
     # learned to read each region's colour as a number beside the
@@ -6147,6 +6218,43 @@ class TerritoryCaseTests(unittest.TestCase):
         A skipped case reads skipped, ahead of any entry's
         freshness."""
         old = self.PRE_SEAM_1808_TERRITORY_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
+
+    def test_workflow_entries_recorded_before_the_2393_view_fix_read_stale(self):
+        """The workflow entries from before the view-preparation
+        fix (issue #2393) read stale: the side fixtures the
+        multi-view mesh cases feed were redrawn as the front's
+        own pose from the side — the profiles' invented stride,
+        shrunken head and off-axis framing were the #874
+        corruption — and a case's fingerprint carries the hashes
+        of the fixtures it feeds, so the entries proved under
+        the contradicting views were proved under views that no
+        longer stand, and the old values are owed a re-run under
+        the views as they now stand. The flux3-klein-edit case
+        moves with them: it feeds the left view as a reference."""
+        old = self.PRE_2393_VIEW_PREPARATION_WORKFLOW_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
+
+    def test_territory_entries_recorded_before_the_2393_view_fix_read_stale(self):
+        """The untracked body entry from before the view fix
+        reads stale, the same read as the workflow set: the
+        character body case's derivation feeds the view
+        fixtures, so the profiles' redraw moved its fingerprint
+        too. Its old value stands outside the tracked baseline,
+        kept only by the #2393 move's territory record."""
+        old = self.PRE_2393_VIEW_PREPARATION_TERRITORY_ACTION_FINGERPRINTS
         doc = {"schema": ledger_mod.SCHEMA, "cases": {
             case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
         self.assertEqual(ledger_mod.validate_doc(doc), [])

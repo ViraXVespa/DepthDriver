@@ -1337,7 +1337,7 @@
  },
  {
   "path": "depthdriver/smoke/fixtures.py",
-  "bytes": 43536
+  "bytes": 43523
  },
  {
   "path": "depthdriver/smoke/genacct.py",
