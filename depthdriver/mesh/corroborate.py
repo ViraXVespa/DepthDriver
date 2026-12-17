@@ -6,11 +6,21 @@ views". The #709/#718 record shows those claims are a small, recurring
 vocabulary, and that most of it is measurable. This module is the
 measurement layer that settles them: each claim class has one check, run
 on the judged GLB itself (never on the renders the reviewer saw), and
-every check ends in exactly one of three outcomes:
+every check ends in exactly one of these outcomes:
 
   corroborated   the check measures the claimed defect present
   refuted        the check affirmatively measures the claimed defect absent
   indeterminate  no check can settle this claim on this subject
+  direction_contradiction
+                 the proportion gates leg only: the claim's cited
+                 measure fails as the opposite direction token to the
+                 claim's — the claim is wrong in direction; the claimed
+                 part carries the defect the measure names, in the
+                 other direction (issue #2340, iteration 4). It is not
+                 a corroboration of the claim as stated, not a
+                 manufactured flag, and not a clean refutation: a clean
+                 refutation is reserved for the cited measure reading
+                 inside its band.
 
 Pure measurement: nothing here reads or writes the review path, the
 ledger or the notes store. Slice 2 (#799) wires it between the review
@@ -40,6 +50,7 @@ from depthdriver.mesh import glb
 CORROBORATED = "corroborated"
 REFUTED = "refuted"
 INDETERMINATE = "indeterminate"
+DIRECTION_CONTRADICTION = "direction_contradiction"
 
 # The one-body line in force for corroboration, shared with glb.analyse's
 # min_share default. (verdicts.judge_mesh draws a stricter line of its
@@ -672,10 +683,19 @@ def _proportion_gates_leg(claim: dict, ctx: dict, gates: dict,
     is a dismissal on evidence the claim never named — the #2176
     diagnosis caught exactly that shape, a leg claim refuted on a
     combined failure list whose side view had taken no measure at
-    all. Returns None when the leg does not settle (no row reads
-    the claim's direction, or a view-less claim whose measure no
-    declaring view successfully took), leaving the reference leg
-    and the standing abstention to speak."""
+    all. Direction settles as its own outcome (issue #2340,
+    iteration 4): a taken view whose measure fails as the opposite
+    direction token to the claim's settles direction_contradiction,
+    never a clean refutation — the #2340 record caught a head claim
+    refuted with "reads inside its band" on measurements carrying
+    the opposite token's failure. The inside-band prose below is
+    therefore emitted only from the branch where the cited measure
+    carries no failure token of its own: the prose is a function of
+    the measurements it cites. Returns None when the leg does not
+    settle (no row reads the claim's direction, or a view-less
+    claim whose measure no declaring view successfully took),
+    leaving the reference leg and the standing abstention to
+    speak."""
     rows = [r for r in gates.get("measures") or [] if r.get("id") == measure_id]
     token_key = "high" if direction == "high" else "low"
     rows = [r for r in rows if r.get(token_key)]
@@ -720,22 +740,46 @@ def _proportion_gates_leg(claim: dict, ctx: dict, gates: dict,
                            f"the declared {measure_id} measure fails as {token} "
                            f"on the {cited} view the claim cites",
                            **base, view_consulted=True, failed=failed)
+        opposite = row.get("low" if direction == "high" else "high")
+        if opposite and opposite in failed:
+            return _result(DIRECTION_CONTRADICTION,
+                           f"the declared {measure_id} measure fails as "
+                           f"{opposite} on the {cited} view the claim cites — "
+                           f"the opposite direction to the claim's "
+                           f"{direction}: the claimed part carries the defect "
+                           f"the measure names, in the other direction",
+                           **base, view_consulted=True, failed=failed)
         return _result(REFUTED,
                        f"the declared {measure_id} measure reads inside its "
                        f"band on the {cited} view the claim cites",
                        **base, view_consulted=True, failed=failed)
     settled_views: list[str] = []
+    contradicted: list[tuple[str, str]] = []
     for view in ("front", "side"):
         row = row_for(view)
         if row is None or not taken(view):
             continue
+        failed = (verdict.get(view) or {}).get("failed") or []
         token = row[token_key]
-        if token in ((verdict.get(view) or {}).get("failed") or []):
+        if token in failed:
             return _result(CORROBORATED,
                            f"the declared {measure_id} measure fails as {token} "
                            f"on the {view} view",
                            measure=measure_id, failed=verdict.get("failed"))
+        opposite = row.get("low" if direction == "high" else "high")
+        if opposite and opposite in failed:
+            contradicted.append((view, opposite))
+            continue
         settled_views.append(view)
+    if contradicted:
+        view, opposite = contradicted[0]
+        return _result(DIRECTION_CONTRADICTION,
+                       f"the declared {measure_id} measure fails as {opposite} "
+                       f"on the {view} view — the opposite direction to the "
+                       f"claim's {direction}: the claimed part carries the "
+                       f"defect the measure names, in the other direction",
+                       measure=measure_id, failed=verdict.get("failed"),
+                       views_consulted=settled_views + [v for v, _ in contradicted])
     if settled_views:
         return _result(REFUTED,
                        f"the declared {measure_id} measure reads inside its "
