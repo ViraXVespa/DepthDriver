@@ -383,6 +383,136 @@ class Harness(unittest.TestCase):
         self.assertIn("no readings", out.getvalue())
 
 
+class PartialRun(unittest.TestCase):
+    """A live run's ending against its denomination (#2324): job
+    p8bm exited reporting success on 24 of 78 readings when ComfyUI
+    died mid-run — the entries that failed at fabrication left no
+    rows, and nothing in the exit state, the summary, or the written
+    record named the shortfall. The ask layer is stubbed; the short
+    entry's readings simply never materialise, as they did not there."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.dir = tempfile.TemporaryDirectory()
+        d = Path(cls.dir.name)
+        points, faces = figure()
+        cls.home = d / "home"
+        (cls.home / "meshes").mkdir(parents=True)
+        (cls.home / "refs").mkdir(parents=True)
+        mesh = glb.write_glb(d / "figure.glb", points, faces)
+        reference = _front_reference(points, faces, d / "reference.png")
+        cls.entries = [_entry("good-a"), _entry("good-b")]
+        for entry in cls.entries:
+            (cls.home / "meshes" / f"{entry['id']}.glb").write_bytes(
+                Path(mesh).read_bytes())
+            (cls.home / "refs" / f"{entry['id']}.png").write_bytes(
+                Path(reference).read_bytes())
+        cls.manifest = d / "manifest.yaml"
+        lines = [f"schema: {setlib.SCHEMA}", "entries:"]
+        for entry in cls.entries:
+            lines.append(f"- id: {entry['id']}")
+            lines.append("  kind: good")
+            lines.append(f"  mesh: meshes/{entry['id']}.glb")
+            lines.append(f"  reference: refs/{entry['id']}.png")
+        cls.manifest.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+    def _run_live(self, present_ids):
+        import io
+        import json
+        from contextlib import redirect_stdout
+        from unittest import mock
+
+        def fake_take(entries_, home_, *, models, reps, readings, **kwargs):
+            rows = []
+            for model in models:
+                for rep in reps:
+                    for entry in entries_:
+                        if entry["id"] not in present_ids:
+                            continue  # fabrication died: no rows at all
+                        for n in range(1, readings + 1):
+                            rows.append({"entry": entry["id"], "model": model,
+                                         "rep": rep, "reading": n,
+                                         "review": _pass_review(),
+                                         "fabrication": "fabricated",
+                                         "fingerprint": "fp"})
+            return rows
+
+        out_path = Path(self.dir.name) / "results.json"
+        out = io.StringIO()
+        with mock.patch.object(setlib, "verify_manifest", return_value=[]), \
+                mock.patch.object(run, "take_live_readings", fake_take):
+            with redirect_stdout(out):
+                code = run.main([
+                    "--home", str(self.home),
+                    "--manifest", str(self.manifest),
+                    "--live", "--models", "incumbent", "--reps", "old",
+                    "--readings", "3", "--out", str(out_path),
+                ])
+        record = json.loads(out_path.read_text(encoding="utf-8"))
+        return code, out.getvalue(), record
+
+    def test_a_partial_live_run_exits_partial_and_names_the_shortfall(self):
+        code, printed, record = self._run_live({"good-a"})
+        self.assertEqual(code, 3)
+        self.assertIn("PARTIAL RUN: 3 of 6", printed)
+        self.assertIn("good-b (short 3)", printed)
+        self.assertEqual(record["run"]["state"], "partial")
+        self.assertEqual(record["run"]["readings_completed"], 3)
+        self.assertEqual(record["run"]["readings_denominated"], 6)
+        self.assertEqual(record["run"]["incomplete"],
+                         [{"entry": "good-b", "model": "incumbent",
+                           "rep": "old", "readings": 0, "denominated": 3}])
+
+    def test_a_complete_live_run_exits_success_as_today(self):
+        code, printed, record = self._run_live({"good-a", "good-b"})
+        self.assertEqual(code, 0)
+        self.assertNotIn("PARTIAL", printed)
+        self.assertEqual(record["run"],
+                         {"state": "complete", "readings_completed": 6,
+                          "readings_denominated": 6, "incomplete": []})
+
+    def test_run_completeness_counts_each_cell_against_the_denomination(self):
+        rows = [{"entry": "good-a", "model": "m", "rep": "old", "reading": n}
+                for n in (1, 2, 3)]
+        rows += [{"entry": "good-a", "model": "m", "rep": "sprite", "reading": 1}]
+        record = run.run_completeness(
+            rows, self.entries, models=["m"], reps=["old", "sprite"],
+            readings=3)
+        self.assertEqual(record["state"], "partial")
+        self.assertEqual(record["readings_completed"], 4)
+        self.assertEqual(record["readings_denominated"], 12)
+        short = {(c["entry"], c["rep"]) for c in record["incomplete"]}
+        self.assertEqual(short, {("good-a", "sprite"), ("good-b", "old"),
+                                 ("good-b", "sprite")})
+
+    def test_a_recorded_run_carries_no_completeness_verdict(self):
+        # Recorded mode is evidence being re-scored: its omissions
+        # are the file's own facts, so a file covering one entry of
+        # two still exits as it does today and writes no run record.
+        import io
+        import json
+        from contextlib import redirect_stdout
+        from unittest import mock
+        d = Path(self.dir.name)
+        recorded = d / "one-entry.jsonl"
+        recorded.write_text(
+            '{"entry": "good-a", "model": "m", "rep": "old", "reading": 1,'
+            ' "outcome": "pass", "explanation": ""}\n', encoding="utf-8")
+        out_path = d / "recorded-results.json"
+        out = io.StringIO()
+        with mock.patch.object(setlib, "verify_manifest", return_value=[]):
+            with redirect_stdout(out):
+                code = run.main([
+                    "--home", str(self.home),
+                    "--manifest", str(self.manifest),
+                    "--recorded", str(recorded),
+                    "--out", str(out_path),
+                ])
+        self.assertEqual(code, 0)
+        record = json.loads(out_path.read_text(encoding="utf-8"))
+        self.assertNotIn("run", record)
+
+
 class GuardTool(unittest.TestCase):
     """The check_pr guard (issue #944): the committed manifest is
     judged by the set's own validation, in the gate."""
