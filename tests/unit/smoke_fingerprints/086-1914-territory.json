@@ -4,7 +4,7 @@
   ],
   "note": "The untracked action and territory fingerprints from before a brick's requires, inputs and gates got their reader (issue #1914), the same move as the tracked record: the run path's source closure changed at the game loader's include expansion and the brick declarations reader, which the driver identity hashes into every ComfyUI-path case. Their old values stand outside the tracked baseline, kept only by this record. Entries recorded under them read stale and are owed one re-run.",
   "pin": "PRE_1914_TERRITORY_ACTION_FINGERPRINTS",
-  "seq": null,
+  "seq": 86,
   "supersedes": {
     "action:animate": "90b7daa5823ceead",
     "action:body@boss/model": "7a5eb8036cc2e6d8",
