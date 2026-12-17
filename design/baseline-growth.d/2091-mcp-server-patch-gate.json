@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":194511,"issue":"#2091","path":"depthdriver/mcp/server.py","reason":"patch's conditional case in _img_writes: the region-hash read and the verify audit write nothing and stand open in read-only mode; an apply is refused there \u2014 the classification the write-gate test pins for every img tool","to":194788}]

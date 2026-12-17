@@ -510,6 +510,13 @@ class WatchLock:
         # lands even when the code record's own write was the one
         # denied (issue #2218).
         self._code_stamp: str | None = None
+        # The checkout that code lives in, remembered the same way
+        # (issue #2322): the stamp names the watch's code, and the
+        # checkout names where that code stands, so a reader on
+        # another checkout — the studio, serving an older tree —
+        # can derive the cases with the code that recorded the
+        # ledger instead of its own.
+        self._code_checkout: str | None = None
 
     def _holder(self) -> dict:
         try:
@@ -695,9 +702,13 @@ class WatchLock:
         folded into the document first: the stamp rides every record
         the holder writes, so it lands with the next write that
         succeeds even when the code record's own write was denied
-        (issue #2218)."""
+        (issue #2218). The checkout the code lives in folds the
+        same way, beside it (issue #2322)."""
         if self._code_stamp is not None and doc.get("code") != self._code_stamp:
             doc["code"] = self._code_stamp
+        if self._code_checkout is not None \
+                and doc.get("checkout") != self._code_checkout:
+            doc["checkout"] = self._code_checkout
         tmp = self.path.with_suffix(".tmp")
         tmp.write_text(json.dumps(doc, indent=1) + "\n", encoding="utf-8")
         os.replace(tmp, self.path)
@@ -733,8 +744,22 @@ class WatchLock:
         if not self.acquired:
             return
         self._code_stamp = stamp
+        # The checkout this code lives in rides beside the stamp
+        # (issue #2322): this module's own tree, resolved by the
+        # same probe that reads the stamp — the lock's holder is
+        # the watch, so the tree this code stands in is the watch's
+        # checkout. A reader serving another checkout (the studio
+        # on its standing tree) derives the ledger's cases from
+        # this tree, so its staleness judgements are the recording
+        # code's, not the serving code's. Installed code resolves
+        # no checkout and records none — the absence is the truth.
+        root = _own_checkout(None)
+        if root is not None:
+            self._code_checkout = str(root)
         doc = self._holder()
         doc.update({"pid": os.getpid(), "code": stamp})
+        if self._code_checkout is not None:
+            doc["checkout"] = self._code_checkout
         self._store(doc)
 
     def note_set_asides(self, case_ids) -> None:
@@ -825,7 +850,11 @@ def status(ledger_file: Path | None = None) -> dict | None:
     "code" is the checkout stamp of the code the holder is running
     (see WatchLock.note_code); a watch from before code recording
     holds a lock without one, and that absence is the truth the same
-    way. "set_asides" is the holder's generation set-asides (see
+    way. "checkout" is the tree that code lives in, recorded beside
+    the stamp (issue #2322); a watch from before checkout recording
+    — or running installed code, which resolves no checkout —
+    holds a lock without one, under the same rule. "set_asides" is
+    the holder's generation set-asides (see
     WatchLock.note_set_asides); a watch from before set-aside
     recording holds a lock without one, and that absence is the truth
     the same way. "blocked_set_asides" is the holder's blocked

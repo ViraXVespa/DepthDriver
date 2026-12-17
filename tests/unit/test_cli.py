@@ -2,10 +2,12 @@ import argparse
 import io
 import tempfile
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
+from depthdriver.cli import main as cli_main
 from depthdriver.cli.main import build_parser, main
 from depthdriver.config.load import load_game
 from tests.helpers import MINIGAME
@@ -16,6 +18,55 @@ def run(*argv):
     with redirect_stdout(out):
         code = main(list(argv))
     return code, out.getvalue()
+
+
+class StudioExtra(unittest.TestCase):
+    """Issue #1782: the studio's server packages are the [studio] extra.
+    Without them `dd studio` refuses in plain words naming the install —
+    never an import traceback — while --status (a pure read) and every
+    other command keep working."""
+
+    def _args(self, **over):
+        base = {"status": False, "game": None, "simulate": False,
+                "host": None, "port": None, "pin": None}
+        base.update(over)
+        return SimpleNamespace(**base)
+
+    def test_a_missing_extra_refuses_plainly_and_names_the_install(self):
+        err = io.StringIO()
+        with mock.patch.object(cli_main, "_missing_studio_packages",
+                               return_value=["fastapi", "uvicorn"]), \
+                redirect_stderr(err):
+            code = cli_main.cmd_studio(self._args())
+        self.assertEqual(code, 1)
+        self.assertIn('pip install "depthdriver[studio]"', err.getvalue())
+        self.assertIn("fastapi", err.getvalue())
+        self.assertNotIn("Traceback", err.getvalue())
+
+    def test_with_the_extra_present_the_studio_flow_runs_on(self):
+        # The extra check passes, so the next refusal in line — the
+        # game's own problems — is the answer, not the install message.
+        game = SimpleNamespace(problems=["a planted problem"], name="G")
+        err = io.StringIO()
+        with mock.patch.object(cli_main, "_missing_studio_packages",
+                               return_value=[]), \
+                mock.patch.object(cli_main, "_game",
+                                  return_value=(game, "test")), \
+                redirect_stderr(err):
+            code = cli_main.cmd_studio(self._args())
+        self.assertEqual(code, 1)
+        self.assertIn("a planted problem", err.getvalue())
+        self.assertNotIn("depthdriver[studio]", err.getvalue())
+
+    def test_status_needs_no_server_packages(self):
+        with mock.patch.object(cli_main, "_missing_studio_packages",
+                               return_value=["fastapi", "uvicorn",
+                                               "websockets"]), \
+                mock.patch.object(cli_main, "_studio_status",
+                                  return_value=7) as status:
+            code = cli_main.cmd_studio(self._args(status=True))
+        self.assertEqual(code, 7)
+        status.assert_called_once()
 
 
 class Cli(unittest.TestCase):
@@ -210,6 +261,47 @@ class Cli(unittest.TestCase):
             code, out = run("init", str(game), "--types", "enemy", "item", "--no-host")
             self.assertEqual(code, 0, out)
             self.assertEqual(load_game(game).type_ids(), ["enemy", "item"])
+
+    def test_init_generates_starter_scenarios_from_the_configuration(self):
+        # Issue #1935: setup generates one starter scenario per type the
+        # game is set up to make, in the game's own tier, and the fresh
+        # game still checks clean with them standing.
+        with tempfile.TemporaryDirectory() as tmp:
+            game = Path(tmp) / "g"
+            code, out = run("init", str(game), "--name", "T", "--no-host")
+            self.assertEqual(code, 0, out)
+            self.assertIn("Starter scenarios: wrote", out)
+            self.assertIn("any style pack", out)  # the default, named
+            folder = game / "depthdriver" / "scenarios"
+            written = {p.stem for p in folder.glob("*.yaml")}
+            self.assertEqual(written, {f"starter-{t}" for t in load_game(game).type_ids()})
+            code, out = run("check", "--game", str(game))
+            self.assertEqual(code, 0, out)
+            code, out = run("scenarios", "find", "new character", "--game", str(game))
+            self.assertEqual(code, 0, out)
+            self.assertIn("starter-character", out)
+
+    def test_init_some_types_generates_only_their_starters(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            game = Path(tmp) / "g"
+            code, out = run("init", str(game), "--types", "enemy", "item", "--no-host")
+            self.assertEqual(code, 0, out)
+            folder = game / "depthdriver" / "scenarios"
+            self.assertEqual({p.stem for p in folder.glob("*.yaml")},
+                             {"starter-enemy", "starter-item"})
+
+    def test_init_never_overwrites_a_standing_starter_scenario(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            game = Path(tmp) / "g"
+            self.assertEqual(run("init", str(game), "--no-host")[0], 0)
+            path = game / "depthdriver" / "scenarios" / "starter-item.yaml"
+            path.write_text(path.read_text(encoding="utf-8") + "# my own edit\n",
+                            encoding="utf-8")
+            settled = path.read_bytes()
+            code, out = run("init", str(game), "--force", "--no-host")
+            self.assertEqual(code, 0, out)
+            self.assertIn("nothing was overwritten", out)
+            self.assertEqual(path.read_bytes(), settled)
 
     def test_init_a_single_type_still_passes_check(self):
         # Issue #1776: a subset init trims the starter relations and

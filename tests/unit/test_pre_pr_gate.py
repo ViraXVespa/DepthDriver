@@ -8,10 +8,13 @@ decides."""
 import contextlib
 import importlib.util
 import io
+import os
 import re
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 import unittest
 from pathlib import Path
 
@@ -322,6 +325,67 @@ class CheckMessages(unittest.TestCase):
         self.assertIn("CI-skip directive, bracketed form", joined)
         self.assertNotIn(self.ARMED, joined)
         self.assertTrue(r.fix)
+
+
+class GateSlot(unittest.TestCase):
+    """The host cap (issue #2349): at most GATE_SLOTS gates run
+    their checks on this host at once; a gate past the cap waits,
+    and the wait is printed — announced, heartbeated, and closed
+    with the acquisition line — never silent."""
+
+    def acquire(self, directory: Path, slots: int = 2) -> pg.GateSlot:
+        return pg.GateSlot.acquire(slots=slots, slot_dir=directory,
+                                   poll=0.05, heartbeat=0.2)
+
+    def test_a_free_slot_is_taken_silently(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                slot = self.acquire(Path(tmp))
+            self.assertLess(slot.waited, 1.0)
+            self.assertEqual(out.getvalue(), "")
+            slot.release()
+
+    def test_the_slot_file_names_its_holder(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            slot = self.acquire(directory, slots=1)
+            named = (directory / "slot-0").read_text(encoding="utf-8").split()
+            self.assertEqual(int(named[0]), os.getpid())
+            slot.release()
+
+    def test_release_frees_the_slot_for_the_next_gate(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            first = self.acquire(directory, slots=1)
+            first.release()
+            second = self.acquire(directory, slots=1)
+            self.assertLess(second.waited, 1.0)
+            second.release()
+
+    def test_the_third_gate_waits_and_says_so_until_a_slot_frees(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            one = self.acquire(directory)
+            two = self.acquire(directory)
+            taken: list[pg.GateSlot] = []
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                worker = threading.Thread(
+                    target=lambda: taken.append(self.acquire(directory)))
+                worker.start()
+                time.sleep(0.6)
+                self.assertTrue(worker.is_alive())  # the cap holds it
+                one.release()
+                worker.join(timeout=10)
+            self.assertFalse(worker.is_alive())
+            self.assertEqual(len(taken), 1)
+            said = out.getvalue()
+            self.assertIn("waiting for one to free", said)
+            self.assertIn("still waiting for a gate slot", said)
+            self.assertIn("gate slot acquired after", said)
+            taken[0].release()
+            two.release()
 
 
 if __name__ == "__main__":
