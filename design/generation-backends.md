@@ -94,7 +94,7 @@ A game declares its generation route in `depthdriver.toml`:
 backend = "agent"            # the route a run takes when none is named
 
 [generation.agent]
-tool = "Muse"         # the tool name written into step records
+tool = "agent-image-tools"  # the tool name written into step records
 capabilities = ["text-to-image", "image-edit", "multi-reference",
                 "image-to-video", "first-last-frame", "audio"]
 ```

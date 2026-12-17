@@ -42,35 +42,41 @@
   ]
  },
  {
-  "path": "design/README.md",
-  "bytes": 9056,
-  "raises": [
-   {
-    "from": 8201,
-    "to": 8427,
-    "reason": "brand assets coverage: the code map's Package shell row names brand.py, the design index gains the brand.md row, and the what-it-does index regenerates with the brand command's row",
-    "issue": "#2084"
-   },
-   {
-    "from": 8427,
-    "to": 8645,
-    "reason": "the design index names the output-target seam",
-    "issue": "#1945"
-   },
-   {
-    "from": 8645,
-    "to": 8876,
-    "reason": "the design index gains the checklist-coverage row for the articulation and identity checks",
-    "issue": "#2113"
-   },
-   {
-    "from": 8876,
-    "to": 9056,
-    "reason": "issue #2091: the region-patch format lands \u2014 recomposed over the moved main, its doc surfaces re-raised at their composed sizes",
-    "issue": "#2091"
-   }
-  ]
- },
+    "path": "design/README.md",
+    "bytes": 9387,
+    "raises": [
+      {
+        "from": 8201,
+        "to": 8427,
+        "reason": "brand assets coverage: the code map's Package shell row names brand.py, the design index gains the brand.md row, and the what-it-does index regenerates with the brand command's row",
+        "issue": "#2084"
+      },
+      {
+        "from": 8427,
+        "to": 8645,
+        "reason": "the design index names the output-target seam",
+        "issue": "#1945"
+      },
+      {
+        "from": 8645,
+        "to": 8876,
+        "reason": "the design index gains the checklist-coverage row for the articulation and identity checks",
+        "issue": "#2113"
+      },
+      {
+        "from": 8876,
+        "to": 9056,
+        "reason": "issue #2091: the region-patch format lands \u2014 recomposed over the moved main, its doc surfaces re-raised at their composed sizes",
+        "issue": "#2091"
+      },
+      {
+        "from": 9056,
+        "to": 9387,
+        "reason": "the substitution seam (issue #1808): the registered generation backends, the execute layer's CLI/MCP surfaces, the [generation] declaration, and the docs they carry",
+        "issue": "#1808"
+      }
+    ]
+  },
  {
   "path": "design/bricks.md",
   "bytes": 17285,
@@ -307,7 +313,7 @@
  },
  {
     "path": "design/mcp-server.md",
-    "bytes": 109080,
+    "bytes": 112951,
     "raises": [
       {
         "from": 99404,
@@ -386,6 +392,12 @@
         "to": 109080,
         "reason": "the decision-name index lands in the data export (#1911): export_decisions and the export's decisions key in depthdriver/data/__init__.py, the export command/tool descriptions naming it, and the docs that state what data.json carries (docs/EXPORT.md, design/dialogue-choices.md, design/story-scenes.md, design/game-data.md, with the MCP inventory and docs index regenerated)",
         "issue": "#1911"
+      },
+      {
+        "from": 109080,
+        "to": 112951,
+        "reason": "the substitution seam (issue #1808): the registered generation backends, the execute layer's CLI/MCP surfaces, the [generation] declaration, and the docs they carry",
+        "issue": "#1808"
       }
     ]
   },
@@ -422,29 +434,35 @@
   "bytes": 8510
  },
  {
-  "path": "docs/CONFIG.md",
-  "bytes": 17425,
-  "raises": [
-   {
-    "from": 16885,
-    "to": 16969,
-    "reason": "the [ops] allow wording in CONTRIBUTING.md, docs/TOOLS.md and docs/CONFIG.md now states the pkg:op shape keyed by distribution name, as issue #1926 rules it",
-    "issue": "#1926"
-   },
-   {
-    "from": 16969,
-    "to": 17237,
-    "reason": "the config key table documents the fixed project id (issue #1959)",
-    "issue": "#1959"
-   },
-   {
-    "from": 17237,
-    "to": 17425,
-    "reason": "docs name the DD_* environment overrides the code already read (issue #1929)",
-    "issue": "#1929"
-   }
-  ]
- },
+    "path": "docs/CONFIG.md",
+    "bytes": 18164,
+    "raises": [
+      {
+        "from": 16885,
+        "to": 16969,
+        "reason": "the [ops] allow wording in CONTRIBUTING.md, docs/TOOLS.md and docs/CONFIG.md now states the pkg:op shape keyed by distribution name, as issue #1926 rules it",
+        "issue": "#1926"
+      },
+      {
+        "from": 16969,
+        "to": 17237,
+        "reason": "the config key table documents the fixed project id (issue #1959)",
+        "issue": "#1959"
+      },
+      {
+        "from": 17237,
+        "to": 17425,
+        "reason": "docs name the DD_* environment overrides the code already read (issue #1929)",
+        "issue": "#1929"
+      },
+      {
+        "from": 17425,
+        "to": 18164,
+        "reason": "the substitution seam (issue #1808): the registered generation backends, the execute layer's CLI/MCP surfaces, the [generation] declaration, and the docs they carry",
+        "issue": "#1808"
+      }
+    ]
+  },
  {
     "path": "docs/EXPORT.md",
     "bytes": 21177,
@@ -483,7 +501,7 @@
  },
  {
     "path": "docs/INDEX.md",
-    "bytes": 47106,
+    "bytes": 48434,
     "raises": [
       {
         "from": 44717,
@@ -538,6 +556,12 @@
         "to": 47106,
         "reason": "the decision-name index lands in the data export (#1911): export_decisions and the export's decisions key in depthdriver/data/__init__.py, the export command/tool descriptions naming it, and the docs that state what data.json carries (docs/EXPORT.md, design/dialogue-choices.md, design/story-scenes.md, design/game-data.md, with the MCP inventory and docs index regenerated)",
         "issue": "#1911"
+      },
+      {
+        "from": 47106,
+        "to": 48434,
+        "reason": "the substitution seam (issue #1808): the registered generation backends, the execute layer's CLI/MCP surfaces, the [generation] declaration, and the docs they carry",
+        "issue": "#1808"
       }
     ]
   },

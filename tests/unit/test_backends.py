@@ -3,9 +3,9 @@ behind the run path — the capability derivation and its planning-time
 refusals, the agent route's session round trip, execution as a job of
 record with register-back carrying the step record, and the
 [generation] declaration at project setup. No ComfyUI anywhere: the
-local route's own behaviour is covered by test_drivers_run.py, and
-the scripted backend here stands in the registry the way a future
-route would."""
+local route's own behaviour is covered by the run driver's existing
+tests, and the scripted backend here stands in the registry the way
+a future route would."""
 import io
 import json
 import threading

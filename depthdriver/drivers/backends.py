@@ -28,7 +28,7 @@ Two backends ship:
   a session folder and the backend waits for an answer — the agent
   (or a person; the request is a readable file) generates with its
   own tools and answers with the artifact files, in the session shape
-  `drivers/agent_tune.py` set for the tune loop.
+  the tune loop set for its own agent route.
 
 A backend declares the **capabilities** it holds, from the closed
 vocabulary below. What a step requires is derived from its plan
