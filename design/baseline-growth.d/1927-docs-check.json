@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":22227,"issue":"#1927","path":"tools/docs_check.py","reason":"docs_check gains the clip-tools guard: the TOOLS.md Clips table and Python list held to the clip registry, and the stale sound claim refused","to":27369}]

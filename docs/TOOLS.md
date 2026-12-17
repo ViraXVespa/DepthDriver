@@ -94,6 +94,11 @@ are found. The filters for reviews (below) use only Pillow and numpy, so they gi
 | `group` | one review sheet for a group (the frames of an area, the views of a subject): every picture fitted to one cell (`--cell smallest|largest|WxH`), `--cols`, `--names` or `--labels`, long side limited by `--max-side` |
 | `motion` | how much changes from frame to frame, and how many steps are completely still |
 
+### Region patches
+| Tool | What it does |
+|---|---|
+| `patch` | apply a **declared-region patch**: the patch names the one region it may touch (`box=`, `cell=` or `part=`), may carry the region's hash as an `expect:` precondition, and lands atomically — fill, colour-word swap, copy or stamp inside the region — with a counted audit (changed inside / changed outside, outside always zero). Refusals are named (`stale-base`, `global-effect`, `shell-mangled`, …) and write nothing. The patch travels as a quote-free line (`--patch 'region:box=0x0x32x64;fill:color=28b446'`) or as JSON on stdin (`--patch-stdin`, the route for paths and anything a shell would mangle); with `--region` alone it prints a region's hash, and with `--verify BEFORE` it judges a before/after pair against a region. The design is [region-patches.md](../design/region-patches.md) |
+
 ### Stack and frames
 | Tool | What it does |
 |---|---|
@@ -167,16 +172,22 @@ and the result says so.
 
 ## Clips: `dd clip`
 
-Trim, join, caption, compare and size short clips for sharing. **ffmpeg is an optional external program**; without it
-every `dd clip` tool stops with how to install it (exit 3, `"error": "needs_ffmpeg"`) and nothing else is affected.
-Clips are written as H.264 MP4 without sound under `./dd-clip-out/`, or where `--out` says. Captions and labels are
-drawn with Pillow and laid over the clip by ffmpeg, so no font library or `drawtext` build is needed (`--font` takes
-a TrueType file).
+Trim, join, caption, compare, check and size short clips for sharing. **ffmpeg is an optional external program**;
+without it every `dd clip` tool stops with how to install it (exit 3, `"error": "needs_ffmpeg"`) and nothing else
+is affected. Clips are written as H.264 MP4 under `./dd-clip-out/`, or where `--out` says. A source's audio is
+carried through every tool, never silently dropped: each result carries an `audio` account of what the source
+held and what the output holds, and a silent source is reported as silent. Captions and labels are drawn with
+Pillow and laid over the clip by ffmpeg, so no font library or `drawtext` build is needed (`--font` takes a
+TrueType file).
 
 ```
 dd clip trim demo.mp4 --start 1.5 --end 6
 dd clip join a.mp4 b.mp4 c.mp4 --fade 0.5 --transition wipeleft
 dd clip verify dd-clip-out/a-join.mp4                       # check the joined clip against the manifest its join published
+dd clip audiocheck film.mp4 score.wav --template 12,14 --frame 340   # prove the soundtrack sits where the picture says
+dd clip mix ad.mp4 bed.wav --duck 12 --hit 4.2 --hit 9.8    # the bed under the voice, ducked, with hits on the cuts
+dd clip continuity film.mp4                                 # the cuts, blends and palette shifts inside a clip
+dd clip seqextract film.mp4 0 41 96                         # save frames by index, counted by decoding in order
 dd clip caption demo.mp4 --cue 0,2,"Before" --cue 2,4,"After" --pos bottom
 dd clip wipe before.mp4 after.mp4 --labels Before,After     # a line sweeps across and reveals the second clip
 dd clip export demo.mp4 --to x                              # inside 1280x720, 140 s, 512 MB, 60 fps
@@ -186,20 +197,26 @@ dd clip export demo.mp4 --to x                              # inside 1280x720, 1
 |---|---|
 | `info` | size, frame rate, length, file size, codec |
 | `trim` | keep `--start` to `--end` |
-| `join` | clips in order; a plain cut, or `--fade` seconds of crossfade with any ffmpeg `--transition`. Later clips are fitted to the first one's size. Also writes the join's interval manifest beside the output (`<name>-join.json`): each part's source, length, start/end in the output, the fade at each end, and the total |
+| `join` | clips in order; a plain cut, or `--fade` seconds of crossfade with any ffmpeg `--transition`. Later clips are fitted to the first one's size. Also writes the join's interval manifest beside the output (`<name>-join.json`): each part's source, length, start/end in the output, the fade at each end, each part's audio disposition (`present-reencoded` when its soundtrack is in the output — the join resamples, mixes and re-encodes its parts' audio, never a stream copy — or `absent` when it has none), the total, and the join's audio account: `all-present`, `none`, or `mixed`, where a mixed join names its silent parts, whose slots are padded with silence so the soundtrack runs the full length |
 | `verify` | check a joined clip against its join manifest: re-probes the clip and fails (exit 1, naming the part) if a boundary, a span or the total has drifted from the manifest by more than `--tol` seconds (default 0.25) |
+| `audiocheck` | prove a clip's soundtrack sits where its picture says: find a window of the source it was laid from in the delivered audio (`--template START,END` of the `source` file; `--expect` and `--search` place and bound the search), check the attack peak against a claimed frame (`--frame`, or `--at` a time), the RMS continuity, and the closing fade (`--fade`) |
+| `mix` | lay a music bed under a clip's voice: the bed (a clip or an audio file; only its soundtrack is used) loops or trims to the clip's length, ducks by `--duck` dB where the voice speaks (`--attack` and `--release` time the duck's move), and takes a hit of `--hit-db` dB over `--hit-dur` seconds at each `--hit` cut point. The picture is carried untouched, and the result carries the mix's measured account: each track's state (a silent voice or bed is reported silent), the bed's treatment and the gain it actually reached, any scaling a hot mix took, and the output's peak and RMS |
+| `continuity` | read a clip's internal continuity: the scene cuts, blends and palette shifts inside it, each with its time, and the palette of each scene |
+| `sigscan` | count a colour signature in every frame (`--near COLOR`, `--tol` per channel, `--box` to restrict the area, `--floor` the count a frame needs to hold it): the per-frame counts, the frames it is present in, the highest count in any frame, and whether the clip is clean of it |
 | `caption` | one caption (`--text --start --end`) or timed `--cue START,END,TEXT` captions; `--pos` top, bottom, top-left, top-right |
 | `sbs` | two clips side by side (`--stack v`: one over the other) with labels |
 | `wipe` | before/after slider with labels; `--hold`, `--sweep`, `--once` |
 | `pip` | a small clip in a corner of a big one |
 | `crop`, `zoom`, `fit` | cut to a box (`x,y,w,h`, or fractions); animated zoom and pan between two boxes; scale to an exact size with `--fill pad|crop|blur` |
 | `frames` | save PNG frames `--every` N seconds or `--at` given seconds |
+| `seqextract` | save the frames at the given indexes as PNG, counted by decoding the stream in order — safe on joined files, where a frame-counting filter's counter restarts at a mid-stream parameter change |
 | `export` | a copy sized for posting. `--to x`: MP4 inside 1280x720 (720x1280 for a tall source), at most 140 s, 512 MB, 60 fps. `--to gif`: 15 fps, 640 px wide, 15 MB. A copy over a limit is still written, and the tool exits 1 and says which limit |
 
-From Python: `from depthdriver.clip import edit` (`trim`, `join`, `caption`, `sbs`, `wipe`, `pip`, `crop`, `zoom`,
-`fit`, `frames`, `export`, `info`); every function raises `NeedsFFmpeg` when ffmpeg is missing and `ClipError` with
-ffmpeg's last message when it fails. Clip tools stay **CLI-only** (and this Python module). They are not registered
-as ops: ops are picture and mesh steps a recipe can run.
+From Python: `from depthdriver.clip import edit` (`info`, `trim`, `join`, `verify_join`, `audiocheck`,
+`mix`, `continuity`, `sigscan`, `caption`, `sbs`, `wipe`, `pip`, `crop`, `zoom`, `fit`, `frames`, `seqextract`,
+`export`); every function raises `NeedsFFmpeg` when ffmpeg is missing and `ClipError` with ffmpeg's last message
+when it fails. Clip tools stay **CLI-only** (and this Python module). They are not registered as ops: ops are
+picture and mesh steps a recipe can run.
 
 ## 3D models: `dd mesh`
 

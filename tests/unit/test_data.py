@@ -451,9 +451,9 @@ class SetFieldsSingleSave(RootCase):
         self.writes = []
         original = self.store.backend.write
 
-        def counting(doc):
+        def counting(doc, **kwargs):
             self.writes.append(doc["id"])
-            return original(doc)
+            return original(doc, **kwargs)
 
         self.store.backend.write = counting
 
