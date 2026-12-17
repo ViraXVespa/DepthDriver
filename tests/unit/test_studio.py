@@ -550,7 +550,7 @@ class PracticeWalk(GameCase):
             lines = [{"key": "meet", "text": "Stop right there.", "once": True, "when": ""}]
             for path, value in (("lore.description", "An unkillable officer."),
                                 ("lore.lore", "The story needs him alive."),
-                                ("dialog.lines", lines)):
+                                ("sections.dialog.lines", lines)):
                 code, out = w.call("POST", "/data/boss/jenkins", {"path": path, "value": value})
                 self.assertEqual(code, 200, out)
             for sid in ("start", "details", "description", "model", "phases"):
@@ -559,6 +559,11 @@ class PracticeWalk(GameCase):
                 w.make("jenkins", w.row("jenkins", sid), data)
             w.finish("jenkins", "stats")
             self.assertEqual(w.row("jenkins", "stats")["status"], "done")
+            # The dialog step stands between stats and animation
+            # (issue #1952 gave boss one); its lines are already
+            # written above, so finishing it is all the walk owes.
+            w.finish("jenkins", "dialog")
+            self.assertEqual(w.row("jenkins", "dialog")["status"], "done")
             row = w.row("jenkins", "animation")
             data = w.fill("jenkins", row)
             w.make("jenkins", w.row("jenkins", "animation"), data)
@@ -4315,6 +4320,46 @@ class AnimationActions(LoadedGameCase):
                 boxes[facing] = im.convert("RGBA").getbbox()
         self.assertEqual(boxes["down"][0], boxes["left"][0] + 5, boxes)
         self.assertEqual(boxes["down"][1], boxes["left"][1], boxes)
+
+    def test_overlay_keys_a_plate_picture_and_seats_the_subject_low(self):
+        """Issue #1694: the approved picture a generate leaves is opaque —
+        the subject on a flat plate — so fitting it by its alpha box fitted
+        the whole frame and the subject kept the generation's own size and
+        seat (small and high, on the flagged runs). Overlay keys the plate
+        first, so the fit seats the subject itself: whole, centred, on the
+        canvas's bottom edge, the way a worn item sits."""
+        from PIL import Image
+
+        from depthdriver.core.jobs import Job
+
+        backend = self._backend()
+        path = backend.wip() / "gen" / "hero-plate.png"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        im = Image.new("RGB", (200, 200), (205, 0, 160))
+        im.paste((150, 20, 20), (70, 15, 130, 105))   # the subject: small, high in its frame
+        im.save(path)
+        backend.register("hero", [path], Job("generate", "hero", {}, gpu=True, simulated=False))
+        doc = backend.store.load("hero")
+        doc.setdefault("studio", {}).setdefault("approvals", {})[backend.rel(path)] = \
+            {"state": "approved", "view": "front"}
+        backend.store.save(doc, propagate=False)
+        res = self._run(backend, "overlay", {"body": "default"})
+        self.assertTrue(res["ok"], res)
+        self.assertEqual(len(res["added"]), 4)
+        for row in res["added"]:
+            with Image.open(self.root / row["path"]) as out:
+                rgba = out.convert("RGBA")
+            self.assertEqual(rgba.split()[3].getpixel((0, 0)), 0, row)   # the plate is gone
+            import numpy as np
+
+            arr = np.asarray(rgba).astype(int)
+            subject = (arr[..., 3] > 200) & (arr[..., 0] > 110) & (arr[..., 0] < 190) \
+                & (arr[..., 1] < 70) & (arr[..., 2] < 70)
+            ys, xs = np.where(subject)
+            self.assertTrue(len(xs), row)
+            self.assertEqual(ys.max() + 1, rgba.height, row)   # seated on the bottom edge
+            self.assertEqual(ys.min(), 0, row)                # whole: fills the canvas height
+            self.assertAlmostEqual(xs.min(), rgba.width - 1 - xs.max(), delta=1, msg=str(row))  # centred
 
     def test_overlay_restacks_captured_piece_sheets(self):
         from PIL import Image
@@ -8392,6 +8437,49 @@ class RecipeDoor(GameCase):
         self.assertEqual(out["recipe"]["prompt"], "One practice coin.")
         practice = [p for p in self.root.rglob("recipes/coin/art.yaml") if "_sim" in p.as_posix()]
         self.assertEqual(len(practice), 1)
+
+
+class SectionSaveFlagAnswers(GameCase):
+    """Issue #1919: a Studio section save answered with the flagged list
+    but no `mine` marks — it called linked_flags without the signer. A
+    store save raises its flags under the record's standing signature
+    (the `_flag_linked` rule), so the answer now marks with that name:
+    the flags the save raised read as the editor's own, and an unsigned
+    record's flags stand unmarked rather than invented."""
+
+    def setUp(self):
+        super().setUp()
+        from depthdriver.data import add_link
+        self.b = Backend(load_game(self.root))
+        self.b.create({"type": "hero", "name": "Hero", "id": "hero"})
+        self.b.create({"type": "coin", "name": "Gold", "id": "gold"})
+        add_link(self.b.store, "hero", "hero", "carries", "coin/gold")
+        self.b.set_step("hero", "start", {"action": "finish"})
+        self.clear_gold()
+
+    def clear_gold(self):
+        self.b.store.clear_flag("gold", kind="soft", all_soft=True)
+
+    def test_a_section_save_marks_the_flags_it_raised(self):
+        from depthdriver.data import set_field
+        set_field(self.b.store, "hero", "hero", "lore.description",
+                  "A brave keeper.", by="Alice")
+        self.clear_gold()
+        out = self.b.save_section("hero", "details", {"data": {}})
+        (row,) = out["flagged"]
+        self.assertEqual(row["id"], "gold")
+        self.assertEqual(row["soft"][0]["by"], "Alice",
+                         "the save raised its flag under the record's signature")
+        self.assertTrue(row["soft"][0]["mine"],
+                        "the answer marks that flag as the editor's own")
+
+    def test_an_unsigned_records_flags_stand_unmarked(self):
+        out = self.b.save_section("hero", "details", {"data": {}})
+        (row,) = out["flagged"]
+        self.assertEqual(row["id"], "gold")
+        self.assertNotIn("by", row["soft"][0], "no name known, none invented")
+        self.assertNotIn("mine", row["soft"][0],
+                         "an unmarked answer, not a guessed one")
 
 
 if __name__ == "__main__":

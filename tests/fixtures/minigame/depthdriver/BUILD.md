@@ -62,6 +62,12 @@ Workflows with no saved file in DepthDriver yet. Save one from ComfyUI (docs/WOR
 
 Nothing here.
 
+## Bricks not set up (0)
+
+Bricks this game's types include whose requires are not met here: ops this game cannot use, node packs not installed, workflow kinds with no saved workflow (design/bricks.md §1.6).
+
+Nothing here.
+
 ## Missing actions (4)
 
 Actions this game's steps offer that DepthDriver has not set up yet. Real mode says "Not set up yet" on each; practice mode runs them with made-up results.

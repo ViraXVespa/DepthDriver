@@ -15,8 +15,8 @@ from urllib.error import URLError
 
 from depthdriver.cli.main import main
 from depthdriver.config.host import load_host, update_host
-from depthdriver.core import catalog
-from depthdriver.setup import core
+from depthdriver.core import catalog, profiles
+from depthdriver.setup import cli, core
 
 
 def _runner(stdout):
@@ -270,6 +270,78 @@ class Assess(unittest.TestCase):
         self.assertIsNone(v["auto"])
 
 
+def _planted_profile(pid, label, vram_gb, status):
+    return {"id": pid, "label": label, "vram_gb": vram_gb, "status": status}
+
+
+class ChooseProfileInteractive(unittest.TestCase):
+    """The interactive picker's Enter offer names the profile it takes
+    (issue #1845): the number, the label and the id, exactly as the printed
+    list presents that profile — never a bare "the tested fit" when the
+    person answering cannot tell which profile that is."""
+
+    def _pick(self, vram_gb, answers, allp=None):
+        prompts = []
+
+        def fake_ask(prompt):
+            prompts.append(prompt)
+            return answers.pop(0) if answers else ""
+
+        out = io.StringIO()
+        patches = [mock.patch.object(cli, "_ask", fake_ask)]
+        if allp is not None:
+            patches.append(mock.patch.object(profiles, "all_profiles", return_value=allp))
+        for p in patches:
+            p.start()
+        try:
+            with redirect_stdout(out):
+                picked = cli._choose_profile({"vram_gb": vram_gb}, Path("host.toml"), True)
+        finally:
+            for p in patches:
+                p.stop()
+        return picked, prompts, out.getvalue()
+
+    def test_enter_offer_names_the_tested_fit_and_enter_takes_it(self):
+        picked, prompts, listing = self._pick(16.0, [""])
+        self.assertEqual(picked["id"], "16gb")
+        self.assertEqual(len(prompts), 1)
+        prompt = prompts[0]
+        # The number named is the picked profile's own row in the list above.
+        row = next(line for line in listing.splitlines() if "(16gb," in line)
+        number = row.strip().split(".", 1)[0]
+        self.assertIn(f"Enter for the tested fit: {number} = 16 GB GPU (baseline) (16gb)", prompt)
+
+    def test_the_named_profile_is_the_one_the_fit_test_picked(self):
+        # Two tested profiles stand within the ±2 GB rule of a 16 GB card;
+        # the fit test picks the exact one (16 GB), which stands second in
+        # the list. The offer must name that one, at its own number.
+        allp = {
+            "bigref": _planted_profile("bigref", "18 GB GPU (planted)", 18, "reference"),
+            "exactref": _planted_profile("exactref", "16 GB GPU (planted)", 16, "reference"),
+            "small": _planted_profile("small", "8 GB GPU (planted)", 8, "community"),
+        }
+        picked, prompts, _ = self._pick(16.0, [""], allp)
+        self.assertEqual(picked["id"], "exactref")
+        self.assertIn("Enter for the tested fit: 2 = 16 GB GPU (planted) (exactref)", prompts[0])
+        self.assertNotIn("1 = 18 GB GPU (planted)", prompts[0])
+
+    def test_typing_the_named_number_takes_the_same_profile(self):
+        allp = {
+            "bigref": _planted_profile("bigref", "18 GB GPU (planted)", 18, "reference"),
+            "exactref": _planted_profile("exactref", "16 GB GPU (planted)", 16, "reference"),
+        }
+        picked, _, _ = self._pick(16.0, ["2"], allp)
+        self.assertEqual(picked["id"], "exactref")
+        picked, _, _ = self._pick(16.0, ["1"], allp)
+        self.assertEqual(picked["id"], "bigref")
+
+    def test_no_tested_fit_keeps_the_plain_prompt(self):
+        # A 12 GB card has no tested fit: the offer is the pre-#1845 wording,
+        # with no Enter clause at all.
+        _, prompts, _ = self._pick(12.0, ["1"])
+        self.assertEqual(prompts[0], "Which profile? [number] ")
+
+
 class PlanFiles(TempDirCase):
     def setUp(self):
         super().setUp()
@@ -280,7 +352,9 @@ class PlanFiles(TempDirCase):
         rows = core.plan_files(["klein-base-4b"], self.models)
         self.assertEqual({r["state"] for r in rows}, {"missing"})
         for r in rows:
-            dest = self.models / "wherever" / r["file"]
+            # Placed at the recorded dest — the only home the loader
+            # that reads the file ever looks in (issue #1745).
+            dest = r["dest"]
             dest.parent.mkdir(exist_ok=True)
             with open(dest, "wb") as fh:
                 fh.truncate(int(r["source"]["size"]))
@@ -288,9 +362,63 @@ class PlanFiles(TempDirCase):
         self.assertEqual({r["state"] for r in rows}, {"ready"})
 
     def test_wrong_size_is_named_not_overwritten(self):
-        (self.models / "flux2-vae.safetensors").write_bytes(b"tiny")
+        vae = self.models / "vae"
+        vae.mkdir()
+        (vae / "flux2-vae.safetensors").write_bytes(b"tiny")
         rows = {r["file"]: r for r in core.plan_files(["klein-base-4b"], self.models)}
         self.assertEqual(rows["flux2-vae.safetensors"]["state"], "wrong-size")
+
+    def test_a_file_in_the_wrong_folder_reads_missing(self):
+        # Issue #1745: presence for a file whose source names a folder
+        # is judged at its dest. A copy in another folder is one the
+        # loader never reads, so the row reads "missing" and setup
+        # fetches the file to its recorded home; at the dest the same
+        # file reads "ready" when its size matches, "wrong-size" when
+        # it does not.
+        src = {"repo": "Example/Repo", "path": "checkpoints/f.safetensors",
+               "folder": "checkpoints", "size": 3, "license": "MIT",
+               "page": "https://example.invalid", "gated": False}
+        fake = {"w": {"id": "w", "models": {"files": ["f.safetensors"],
+                                            "download": {"f.safetensors": src}}}}
+        with mock.patch.object(core.catalog, "workflow",
+                               side_effect=lambda wid: fake.get(wid)):
+            wrong = self.models / "diffusion_models"
+            wrong.mkdir()
+            (wrong / "f.safetensors").write_bytes(b"abc")
+            rows = {r["file"]: r for r in core.plan_files(["w"], self.models)}
+            self.assertEqual(rows["f.safetensors"]["state"], "missing")
+            self.assertEqual(rows["f.safetensors"]["dest"],
+                             self.models / "checkpoints" / "f.safetensors")
+            right = self.models / "checkpoints"
+            right.mkdir()
+            (right / "f.safetensors").write_bytes(b"abc")
+            rows = {r["file"]: r for r in core.plan_files(["w"], self.models)}
+            self.assertEqual(rows["f.safetensors"]["state"], "ready")
+            (right / "f.safetensors").write_bytes(b"abcd")
+            rows = {r["file"]: r for r in core.plan_files(["w"], self.models)}
+            self.assertEqual(rows["f.safetensors"]["state"], "wrong-size")
+
+    def test_a_file_with_no_recorded_folder_matches_by_name_anywhere(self):
+        # The fallback the folder judgement keeps: no download entry,
+        # no recorded folder — the base-name match anywhere still counts.
+        fake = {"w": {"id": "w", "models": {"files": ["f.safetensors"]}}}
+        with mock.patch.object(core.catalog, "workflow",
+                               side_effect=lambda wid: fake.get(wid)):
+            sub = self.models / "anywhere"
+            sub.mkdir()
+            (sub / "f.safetensors").write_bytes(b"abc")
+            rows = {r["file"]: r for r in core.plan_files(["w"], self.models)}
+            self.assertEqual(rows["f.safetensors"]["state"], "ready")
+
+    def test_sd35_checkpoint_plans_to_checkpoints(self):
+        # Issue #1745: sd3 and sd3-edit load sd3.5_medium.safetensors
+        # through CheckpointLoaderSimple, which reads ComfyUI's
+        # checkpoints folder — the download dest is that folder.
+        for wid in ("sd3", "sd3-edit"):
+            rows = {r["file"]: r for r in core.plan_files([wid], self.models)}
+            self.assertEqual(rows["sd3.5_medium.safetensors"]["dest"],
+                             self.models / "checkpoints" / "sd3.5_medium.safetensors",
+                             wid)
 
     def test_unrecorded_source_is_none_not_guessed(self):
         rows = {r["file"]: r for r in core.plan_files(["sdxl"], self.models)}

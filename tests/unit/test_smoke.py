@@ -4997,11 +4997,26 @@ class TerritoryCaseTests(unittest.TestCase):
     PRE_2146_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2146_ACTION_FINGERPRINTS"]
     PRE_2146_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_2146_WORKFLOW_FINGERPRINTS"]
     PRE_2146_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2146_TERRITORY_ACTION_FINGERPRINTS"]
+    PRE_1955_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1955_ACTION_FINGERPRINTS"]
+    PRE_1955_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_1955_WORKFLOW_FINGERPRINTS"]
+    PRE_1955_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1955_TERRITORY_ACTION_FINGERPRINTS"]
+    PRE_1954_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1954_ACTION_FINGERPRINTS"]
+    PRE_1954_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_1954_WORKFLOW_FINGERPRINTS"]
+    PRE_1954_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1954_TERRITORY_ACTION_FINGERPRINTS"]
     PRE_1956_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1956_ACTION_FINGERPRINTS"]
     PRE_1956_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_1956_WORKFLOW_FINGERPRINTS"]
     PRE_1956_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1956_TERRITORY_ACTION_FINGERPRINTS"]
     PRE_1962_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1962_ACTION_FINGERPRINTS"]
+    PRE_1952_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1952_ACTION_FINGERPRINTS"]
+    PRE_1696_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1696_ACTION_FINGERPRINTS"]
+    PRE_1957_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1957_ACTION_FINGERPRINTS"]
+    PRE_1947_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1947_ACTION_FINGERPRINTS"]
     PRE_1959_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1959_ACTION_FINGERPRINTS"]
+    PRE_1959_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1959_TERRITORY_ACTION_FINGERPRINTS"]
+    PRE_1959_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_1959_WORKFLOW_FINGERPRINTS"]
+    PRE_1914_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1914_ACTION_FINGERPRINTS"]
+    PRE_1914_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_1914_WORKFLOW_FINGERPRINTS"]
+    PRE_1914_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1914_TERRITORY_ACTION_FINGERPRINTS"]
 
     # The fingerprint action:variant carried until the card judge
     # learned to read each region's colour as a number beside the
@@ -5987,6 +6002,17 @@ class TerritoryCaseTests(unittest.TestCase):
             expected = "skipped" if self.by_id[case_id].skip else "stale"
             self.assertEqual(cov["cases"][case_id], expected, case_id)
 
+    def test_entries_recorded_before_the_1954_record_removal_read_stale(self):
+        """The twenty-four tracked entries from before the store
+        learned to remove a subject's record (issue #1954) read
+        stale. The run path's plan reads its subjects through
+        depthdriver.core.store.Store — the one unit the change
+        edits inside the run path's source closure, which gains
+        Store.remove — and the driver identity hashes that closure
+        into every ComfyUI-path case, so the edit stales the set
+        by design. The old values are owed a re-run under the code
+        as it now stands."""
+        old = self.PRE_1954_ACTION_FINGERPRINTS
     def test_territory_entries_recorded_before_the_1956_reverse_link_index_read_stale(self):
         """The untracked territory entries from before the
         reverse-link index read stale, the same read as the
@@ -6020,6 +6046,39 @@ class TerritoryCaseTests(unittest.TestCase):
             expected = "skipped" if self.by_id[case_id].skip else "stale"
             self.assertEqual(cov["cases"][case_id], expected, case_id)
 
+    def test_entries_recorded_before_the_1696_narrow_frame_fix_read_stale(self):
+        """The action:flatanim entry from before the collage
+        narrow-frame fix (issue #1696) reads stale: the collage
+        check stands in the strip judge's code its judge part
+        carries, and that check now names a frame too narrow to
+        read for a collage grid instead of raising IndexError on
+        it, so the code the entry was judged under is not the code
+        that stands now, and the old value is owed a re-run under
+        it. Only flatanim moved — no other case's closure reaches
+        the collage check."""
+        old = self.PRE_1696_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
+
+    def test_workflow_entries_recorded_before_the_1954_record_removal_read_stale(self):
+        """The workflow entries from before the store's record
+        removal read stale, the same read as the tracked set.
+        Their old values stand outside the tracked baseline, kept
+        only by this move's fingerprint record."""
+        old = self.PRE_1954_WORKFLOW_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
+
     def test_workflow_entries_recorded_before_the_2146_charge_words_read_stale(self):
         """The workflow entries from before the promptless charge
         read stale, the same read as the tracked set: the review's
@@ -6027,6 +6086,22 @@ class TerritoryCaseTests(unittest.TestCase):
         stand outside the tracked baseline, kept only by record
         073."""
         old = self.PRE_2146_WORKFLOW_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
+
+    def test_territory_entries_recorded_before_the_1954_record_removal_read_stale(self):
+        """The untracked action and territory entries from before
+        the store's record removal read stale, the same read as
+        the baseline set. Their old values stand outside the
+        tracked baseline, kept only by this move's fingerprint
+        record. A skipped case reads skipped, ahead of any
+        entry's freshness."""
+        old = self.PRE_1954_TERRITORY_ACTION_FINGERPRINTS
         doc = {"schema": ledger_mod.SCHEMA, "cases": {
             case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
         self.assertEqual(ledger_mod.validate_doc(doc), [])
@@ -6044,6 +6119,55 @@ class TerritoryCaseTests(unittest.TestCase):
         baseline, kept only by record 073. A skipped case reads
         skipped, ahead of any entry's freshness."""
         old = self.PRE_2146_TERRITORY_ACTION_FINGERPRINTS
+
+    def test_entries_recorded_before_the_1955_store_growth_read_stale(self):
+        """The twenty-four tracked entries from before the export
+        staleness judgment (issue #1955) read stale: the judgment
+        grew the Store class — an export is now compared against
+        its record and Coverage counts only a current send — and
+        the driver identity's source closure reaches the Store
+        class, so the code those entries' runs travelled is not
+        the code that stands now, and the old values are owed a
+        re-run under it."""
+        old = self.PRE_1955_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
+
+    def test_workflow_entries_recorded_before_the_1955_store_growth_read_stale(self):
+        """The workflow entries from before the export staleness
+        judgment read stale, the same read as the tracked set: the
+        driver closure reaches the Store class the judgment grew.
+        Their old values stand outside the tracked baseline, kept
+        only by the 1955 record."""
+        old = self.PRE_1955_WORKFLOW_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
+
+    def test_territory_entries_recorded_before_the_1955_store_growth_read_stale(self):
+        """The untracked action and territory entries from before
+        the export staleness judgment read stale, the same read as
+        the baseline set: the driver closure reaches the Store
+        class the judgment grew. Their old values stand outside
+        the tracked baseline, kept only by the 1955 record. A skipped
+        case reads skipped, ahead of any entry's freshness."""
+        old = self.PRE_1955_TERRITORY_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
 
     def test_territory_body_standards_close_on_what_the_sheet_shows(self):
         """The four territory body scenarios' success standards
@@ -6544,6 +6668,103 @@ class TerritoryCaseTests(unittest.TestCase):
         for case_id in old:
             self.assertEqual(cov["cases"][case_id], "stale", case_id)
 
+    def test_entries_recorded_before_the_1952_dialog_one_home_read_stale(self):
+        """Entries for the five body-family action cases from before
+        dialog lines got one home (issue #1952) read stale: the
+        character type file is part of these cases' fingerprints,
+        and that file moved — its dialog facet is retired and a
+        dialog step carrying the lines table stands in its place.
+        The cases judge what they judged; the template they run
+        through changed shape."""
+        old = self.PRE_1952_ACTION_FINGERPRINTS
+    def test_entries_recorded_before_the_1914_brick_reader_read_stale(self):
+        """The twenty-four tracked entries from before a brick's
+        requires, inputs and gates got their reader (issue #1914)
+        read stale: the game loader's include expansion and the
+        brick declarations reader are part of every action case's
+        fingerprint — the driver identity's source closure runs
+        through them — and that code moved: an including type's
+        load now judges the brick's declarations for that type,
+        and the expansion records each inclusion on the game. The
+        cases ask what they always asked; the code under every
+        action run changed, so their verdicts are re-proved under
+        the loader as it now stands."""
+        old = self.PRE_1914_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_workflow_entries_recorded_before_the_1914_brick_reader_read_stale(self):
+        """The workflow entries from before a brick's requires,
+        inputs and gates got their reader read stale, the same
+        read as the tracked set. Their old values stand outside
+        the tracked baseline, kept only by this move's fingerprint
+        record."""
+        old = self.PRE_1914_WORKFLOW_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
+
+    def test_territory_entries_recorded_before_the_1914_brick_reader_read_stale(self):
+        """The untracked action and territory entries from before
+        a brick's requires, inputs and gates got their reader read
+        stale, the same read as the baseline set. Their old values
+        stand outside the tracked baseline, kept only by this
+        move's fingerprint record. A skipped case reads skipped,
+        ahead of any entry's freshness."""
+        old = self.PRE_1914_TERRITORY_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
+
+    def test_entries_recorded_before_the_1957_index_sweep_read_stale(self):
+        """Entries for the twenty-four tracked action cases from
+        before dd check learned to sweep the files store's index
+        against its record files (issue #1957) read stale: the
+        store, backends and check code is part of every action
+        case's fingerprint, and that code moved — the check names
+        an index row that disagrees with its record, and a type
+        change moves the record instead of leaving a second copy.
+        The verdicts are unchanged; the code that reaches them
+        moved."""
+        old = self.PRE_1957_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_entries_recorded_before_the_1947_store_contract_read_stale(self):
+        """Entries for the twenty-four action cases from before the
+        subject store gained its cross-process concurrency contract
+        (issue #1947) read stale: the store is part of every action
+        case's fingerprint — the run path's source closure runs
+        through it — and that code moved: records carry a revision,
+        saves reconcile against the stored record, and the backends
+        compare the revision inside the write's lock or transaction.
+        The cases ask what they always asked; the code under every
+        action run changed, so their verdicts are re-proved under
+        the store as it now stands."""
+        old = self.PRE_1947_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
     def test_entries_recorded_before_the_1959_fixed_id_read_stale(self):
         """Entries for the twenty-four action cases from before a
         record's project became the project's fixed id (issue #1959)
@@ -6560,6 +6781,42 @@ class TerritoryCaseTests(unittest.TestCase):
         cov = coverage_mod.coverage(doc)
         for case_id in old:
             self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_workflow_entries_recorded_before_the_1959_fixed_id_read_stale(self):
+        """The workflow entries from before the fixed id read
+        stale, the same read as the tracked set. Their old values
+        stand outside the tracked baseline, kept only by move
+        077's late workflow record (issue #2293): the move
+        recorded only the tracked view, so the pre-1959 workflow
+        values stood unrecorded until that record was authored
+        from the derivation at the tree the change forked from."""
+        old = self.PRE_1959_WORKFLOW_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
+
+    def test_territory_entries_recorded_before_the_1959_fixed_id_read_stale(self):
+        """The untracked territory entries from before the fixed
+        id read stale, the same read as the baseline set. Their
+        old values stand outside the tracked baseline, kept only
+        by move 077's late territory record (issue #2293): the
+        move recorded only the tracked view, so the pre-1959
+        territory values stood unrecorded until that record was
+        authored from the derivation at the tree the change forked
+        from. A skipped case reads skipped, ahead of any entry's
+        freshness."""
+        old = self.PRE_1959_TERRITORY_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
 
     def test_entries_recorded_before_the_1077_one_body_line_read_stale(self):
         """action:body and action:smooth entries from before the mesh
@@ -12049,6 +12306,157 @@ class WatchTests(TempDirCase):
         self.assertIn(case.id, returned[0])
         self.assertIn("the review code changed under the watcher", returned[0])
         self.assertIn(tile.id, watcher.session_failed)
+
+    def test_the_review_deadline_poll_turns_at_the_bound(self):
+        """Issue #2018: the poll a review's waits make is the guard's,
+        plus the review's deadline — quiet before the bound, true at
+        it, so a wait whose collection never lands is cancelled by
+        its own poll instead of burning every one of its own
+        timeouts in turn while the activity record goes on saying
+        `reviewing`."""
+        watcher = self._make_watcher(review_timeout_seconds=60)
+        cancelled = watcher._review_cancelled(self.clock())
+        self.assertFalse(cancelled())
+        self.clock.sleep(59)
+        self.assertFalse(cancelled())
+        self.clock.sleep(1)
+        self.assertTrue(cancelled())
+
+    def test_a_hung_review_times_out_at_the_bound_and_is_set_aside(self):
+        """Issue #2018: a review whose wait never completes is
+        bounded the way a run is. The ask below stands in for the
+        production ask's wait at the moment the deadline's poll
+        cancels it: the whole bound has passed on the clock and the
+        wait raises its cancelled error — the state the real path
+        reaches when a collection never lands. The interrupt is
+        read as a timeout, not a yield: named in the log, recorded
+        on the case's entry (its review state reads could-not-run,
+        so the case stays owed), and the case is set aside for the
+        session, out of the review queue."""
+        watcher = self._make_watcher(review_timeout_seconds=60)
+        case = next(c for c in cases_mod.derive_cases() if c.id == "workflow:qwen-int8")
+        self._record_reviewable(case)
+
+        def hung(_picture, _text):
+            self.clock.sleep(3600)  # the wait consumed far past the bound
+            raise ComfyCancelled("Cancelled")
+
+        watcher.review_ask = hung
+        self.assertFalse(watcher._run_one_review(case))
+        named = [line for line in self.lines if "timed out" in line]
+        self.assertEqual(len(named), 1, self.lines)
+        self.assertIn(case.id, named[0])
+        self.assertIn("did not finish in 60 s", named[0])
+        self.assertFalse(any("yielded during the review" in line for line in self.lines),
+                         self.lines)
+        # the record carries the timeout, and the case stays owed
+        doc = ledger_mod.load(self.ledger_file)
+        entry = doc["cases"][case.id]
+        self.assertNotIn("review", entry)
+        problems = (entry.get("review_error") or {}).get("problems") or []
+        self.assertEqual(len(problems), 1, entry)
+        self.assertIn("timed out", problems[0])
+        self.assertIn("did not finish in 60 s", problems[0])
+        self.assertEqual(coverage_mod.review_state(case, doc), "could-not-run")
+        self.assertTrue(review_mod.review_owed(case, doc))
+        # set aside for the session: out of this watch's queue — but
+        # a fresh watch owes it again, so the drain re-earns it
+        # through the standing path once the set-aside lifts
+        self.assertIn(case.id, watcher.session_review_failed)
+        self.assertNotIn(case.id, [c.id for c in watcher.review_owed_cases()])
+        fresh = self._make_watcher()
+        self.assertIn(case.id, [c.id for c in fresh.review_owed_cases()])
+
+    def test_a_slow_review_inside_the_bound_judges_normally(self):
+        """Issue #2018: the bound names a hang, not a slow review.
+        A review that takes most of its bound and answers judges
+        exactly as before: the verdict is recorded, nothing is set
+        aside, and no timeout stands on the entry."""
+        watcher = self._make_watcher(review_timeout_seconds=60)
+        case = next(c for c in cases_mod.derive_cases() if c.id == "workflow:qwen-int8")
+        self._record_reviewable(case)
+
+        def slow(_picture, _text):
+            self.clock.sleep(45)  # most of the bound, inside it
+            return "1. Yes\n2. Yes\n3. Yes"
+
+        watcher.review_ask = slow
+        self.assertTrue(watcher._run_one_review(case))
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertEqual(entry["review"]["outcome"], "pass")
+        self.assertNotIn("review_error", entry)
+        self.assertNotIn(case.id, watcher.session_review_failed)
+        self.assertFalse(any("timed out" in line for line in self.lines), self.lines)
+
+    def test_a_yield_past_the_bound_is_still_a_yield(self):
+        """Issue #2018: the deadline names only what neither a stop
+        nor a yield explains. A review interrupted by foreign work
+        after the bound has passed is a yield — the standing words,
+        the case merely owed, no timeout on its record and no
+        set-aside: the interrupt's cause is the other work, not
+        the wait."""
+        watcher = self._make_watcher(review_timeout_seconds=60)
+        case = next(c for c in cases_mod.derive_cases() if c.id == "workflow:qwen-int8")
+        self._record_reviewable(case)
+
+        def yielded(_picture, _text):
+            self.clock.sleep(3600)  # past the bound, and past the guard's history throttle
+            self.fake.history.add("foreign-1")  # other work came and went on the card
+            watcher.guard.cancelled()  # the wait's poll sees it in history and yields
+            raise ComfyCancelled("Cancelled")
+
+        watcher.review_ask = yielded
+        self.assertFalse(watcher._run_one_review(case))
+        self.assertTrue(any("yielded during the review" in line for line in self.lines),
+                        self.lines)
+        self.assertFalse(any("timed out" in line for line in self.lines), self.lines)
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertNotIn("review_error", entry)
+        self.assertNotIn(case.id, watcher.session_review_failed)
+        self.assertIn(case.id, [c.id for c in watcher.review_owed_cases()])
+
+    def test_the_watch_moves_on_to_the_next_review_after_a_timeout(self):
+        """Issue #2018, end to end: the hung review costs its bound
+        and nothing more — the watch names the timeout, sets the
+        case aside, and reviews the next owed case in the same
+        session, instead of presenting the hang as activity until
+        someone restarts it."""
+        watcher = self._make_watcher(review_timeout_seconds=60)
+        for case_id in ("workflow:qwen-int8", "workflow:klein-base-4b"):
+            case = next(c for c in cases_mod.derive_cases() if c.id == case_id)
+            self._record_reviewable(case)
+        owed = watcher.review_owed_cases()
+        self.assertEqual(len(owed), 2, [c.id for c in owed])
+        hung_case, next_case = owed
+        calls = []
+
+        def ask(_picture, _text):
+            calls.append(1)
+            if len(calls) == 1:
+                self.clock.sleep(3600)  # the first review's wait never completes
+                raise ComfyCancelled("Cancelled")
+            return "1. Yes\n2. Yes\n3. Yes"
+
+        watcher.review_ask = ask
+        watcher.owed_cases = lambda: []  # generation is caught up; reviews are the work
+
+        def progress(line):
+            self._progress(line)
+            if "VL PASS" in line:
+                watcher.stop()
+
+        watcher.progress = progress
+        watcher.run()
+        doc = ledger_mod.load(self.ledger_file)
+        hung_entry = doc["cases"][hung_case.id]
+        problems = (hung_entry.get("review_error") or {}).get("problems") or []
+        self.assertEqual(len(problems), 1, hung_entry)
+        self.assertIn("timed out", problems[0])
+        self.assertIn(hung_case.id, watcher.session_review_failed)
+        self.assertEqual(doc["cases"][next_case.id]["review"]["outcome"], "pass")
+        timeout_at = next(i for i, line in enumerate(self.lines) if "timed out" in line)
+        pass_at = next(i for i, line in enumerate(self.lines) if "VL PASS" in line)
+        self.assertLess(timeout_at, pass_at)
 
     def test_a_contract_move_returns_a_failed_to_judge_case_to_the_watch(self):
         """Issue #812, end to end: a case whose review failed to judge
