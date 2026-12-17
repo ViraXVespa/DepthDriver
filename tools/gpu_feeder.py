@@ -51,6 +51,27 @@ def new_job_id(title: str) -> str:
 PAYLOAD = {"command": ("command", str), "dd": ("args", list),
            "script": ("script", str)}
 
+_SUBCOMMANDS_UNSET = object()
+
+
+def dd_subcommands():
+    """The dd CLI's subcommand names, derived live from its parser —
+    never a copied list, so a renamed or added subcommand is judged
+    by the CLI that would run it. None when the set could not be
+    read: an unreadable set refuses dd entries, never passes them
+    silently."""
+    try:
+        from depthdriver.cli.main import build_parser
+
+        parser = build_parser()
+    except Exception:
+        return None
+    for action in parser._actions:
+        choices = getattr(action, "choices", None)
+        if choices:
+            return set(choices)
+    return None
+
 
 def entry_problem(entry) -> str | None:
     """Why this staged entry can never dispatch, or None if it can."""
@@ -67,6 +88,13 @@ def entry_problem(entry) -> str | None:
     field, kind_type = PAYLOAD[kind]
     if not isinstance(entry.get(field), kind_type):
         return f"{kind} entry carries no {field}"
+    if kind == "command" and not entry["command"].strip():
+        return "command entry carries blank command text"
+    if kind == "dd":
+        if not entry["args"]:
+            return "dd entry carries no args"
+        if not all(isinstance(arg, str) for arg in entry["args"]):
+            return "dd entry args are not all strings"
     co = entry.get("checkout")
     if co is not None and (not isinstance(co, dict)
                            or co.get("mode") not in CHECKOUT_MODES):
@@ -78,10 +106,15 @@ def order_key(entry):
     return (-entry["priority"], entry["staged_at"], entry["id"])
 
 
-def plan_cycle(entries, pending, running, script_exists):
+def plan_cycle(entries, pending, running, script_exists,
+               subcommands=_SUBCOMMANDS_UNSET):
     """One cycle's decision, pure: {skips, dispatch, why}. Malformed
     entries are named for skipping whether or not the queue is idle;
-    dispatch itself requires a genuinely idle queue."""
+    dispatch itself requires a genuinely idle queue. A dd entry is
+    judged against the CLI's subcommand set: `subcommands` injects
+    that set (a set of names, or None when it could not be read);
+    left unset, the set is derived lazily through dd_subcommands()
+    the first time a dd entry needs it."""
     standing = [e for e in entries if isinstance(e, dict)
                 and e.get("status", "staged") == "staged"]
     skips, candidate = [], None
@@ -90,6 +123,14 @@ def plan_cycle(entries, pending, running, script_exists):
         if problem is None and entry["kind"] == "script" \
                 and not script_exists(entry["script"]):
             problem = f"script file not on the laptop: {entry['script']}"
+        if problem is None and entry["kind"] == "dd":
+            if subcommands is _SUBCOMMANDS_UNSET:
+                subcommands = dd_subcommands()
+            if subcommands is None:
+                problem = "dd subcommand set could not be read"
+            elif entry["args"][0] not in subcommands:
+                problem = (f"dd entry names no real dd subcommand: "
+                           f"{entry['args'][0]!r}")
         if problem is not None:
             skips.append((entry, problem))
         elif candidate is None:
@@ -152,7 +193,8 @@ def job_ids(folder):
     return sorted(p.name[:-5] for p in folder.glob("*.json"))
 
 
-def run_cycle(queue_root, dry_run=False, script_exists=None):
+def run_cycle(queue_root, dry_run=False, script_exists=None,
+              subcommands=_SUBCOMMANDS_UNSET):
     """One feeder cycle over a queue root; returns the state dict
     it wrote (or would write, under dry_run)."""
     if script_exists is None:
@@ -180,7 +222,8 @@ def run_cycle(queue_root, dry_run=False, script_exists=None):
 
     pending = job_ids(queue_root / "pending")
     running = job_ids(queue_root / "running")
-    plan = plan_cycle(entries, pending, running, script_exists)
+    plan = plan_cycle(entries, pending, running, script_exists,
+                      subcommands=subcommands)
     mutations, log_lines = {}, []
     for entry, reason in plan["skips"]:
         mutations[entry["id"]] = {"status": "skipped", "skip_reason": reason,
