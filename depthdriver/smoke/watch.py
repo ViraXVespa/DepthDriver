@@ -858,7 +858,7 @@ class WatchLock:
         """Record the holder's VL-meter set — the review-owed cases
         whose review phase the specimen list's meter holds (see
         Watcher) — in the lock itself, under the same holder-only,
-        atomic-write rules as note_set_asides. Each record is
+        atomic-write rules as the set-aside notes. Each record is
         {"case": the id, "fingerprint": the standing entry's
         fingerprint the case was metered under}: the studio's Smoke
         page counts the held reviews as their own class (issue
@@ -890,7 +890,10 @@ def status(ledger_file: Path | None = None) -> dict | None:
     way. "checkout" is the tree that code lives in, recorded beside
     the stamp (issue #2322); a watch from before checkout recording
     — or running installed code, which resolves no checkout —
-    holds a lock without one, under the same rule. "set_asides" is
+    holds a lock without one, under the same rule. "metered" is
+    the holder's VL-meter set — the review-owed cases whose review
+    phase the specimen list's meter holds (see
+    WatchLock.note_metered) — under the same rule. "set_asides" is
     the holder's generation set-asides (see
     WatchLock.note_set_asides); a watch from before set-aside
     recording holds a lock without one, and that absence is the truth
@@ -900,10 +903,7 @@ def status(ledger_file: Path | None = None) -> dict | None:
     for cases the runner itself raised on (see
     WatchLock.note_unrunnable_set_asides), and "timeout_set_asides"
     its set-asides for consecutively timing-out cases (see
-    WatchLock.note_timeout_set_asides), under the same rule.
-    "metered" is the holder's VL-meter set — the review-owed cases
-    whose review phase the specimen list's meter holds (see
-    WatchLock.note_metered) — under the same rule again."""
+    WatchLock.note_timeout_set_asides), under the same rule."""
     path = lock_path(ledger_file)
     try:
         doc = json.loads(path.read_text(encoding="utf-8"))
@@ -1596,7 +1596,7 @@ class Watcher:
         {"case", "fingerprint"} record per held case, sorted by
         case, so the studio can count the held reviews as their own
         class. A failed write is said in the log and never stops the
-        watch, as with _note_set_asides."""
+        watch, as with the set-aside notes."""
         if self._metered_note is None:
             return
         records = [{"case": case_id, "fingerprint": self._metered[case_id]}
