@@ -304,13 +304,13 @@ def view_back(path: Path) -> Path:
 
 def _profile(d: ImageDraw.ImageDraw, fill) -> None:
     """The figure from the side, facing left: the front's pose as its
-    side projection — the head at the front's size (FIGURE_HEAD), the nose
-    on the facing side, the torso at its depth (figure_mesh's depth
+    side projection — the head at the front's size and spans, the nose
+    on the facing side, the torso at its depth (the mesh figure's depth
     against the front's width), the legs together in one column a leg
-    wide, on the front's axis and spans. The arms
-    project inside the torso's depth, so none shows. A second pose here
-    contradicts the front, and meshes built from contradicting views
-    multiply them into fins and crosses (#874)."""
+    wide, on the front's axis. The arms project inside the torso's
+    depth, so none shows. A second pose here contradicts the front,
+    and meshes built from contradicting views multiply them into fins
+    and crosses (#874)."""
     d.ellipse(list(FIGURE_HEAD), fill=fill)                 # head
     d.polygon([(108, 45), (99, 52), (108, 59)], fill=fill)  # nose
     d.rectangle([115, 68, 141, 160], fill=fill)              # torso, at its depth
@@ -326,7 +326,7 @@ def view_left(path: Path) -> Path:
 
 
 def view_right(path: Path) -> Path:
-    """The left view mirrored, as view_back mirrors the front."""
+    """The left view mirrored, as the back view mirrors the front."""
     im = Image.new("RGB", (SIZE, SIZE), MAGENTA)
     _profile(ImageDraw.Draw(im), FIGURE)
     im = im.transpose(Image.FLIP_LEFT_RIGHT)
