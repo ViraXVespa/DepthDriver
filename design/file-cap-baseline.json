@@ -1821,29 +1821,35 @@
   ]
  },
  {
-  "path": "tools/meshset/run.py",
-  "bytes": 48928,
-  "raises": [
-   {
-    "from": 31963,
-    "to": 41626,
-    "reason": "the fabrication cache (#2057): the fingerprint, the cache read/write with provenance, the recording ask, and the cache-aware reading loop in the meshset harness",
-    "issue": "#2057"
-   },
-   {
-    "from": 41626,
-    "to": 42665,
-    "reason": "issue #2092: mesh judging bound \u2014 context reuse, welded raster, hooking piece labels",
-    "issue": "#2092"
-   },
-   {
-    "from": 42665,
-    "to": 48928,
-    "reason": "the J7 meshset charge/presentation fix: the charge seam in review.py, plural-reference enrolment in harvest.py, presentation scoping and plural fabrication in run.py, the references/prompt contract in setlib.py",
-    "issue": "#2155"
-   }
-  ]
- },
+    "path": "tools/meshset/run.py",
+    "bytes": 52277,
+    "raises": [
+      {
+        "from": 31963,
+        "to": 41626,
+        "reason": "the fabrication cache (#2057): the fingerprint, the cache read/write with provenance, the recording ask, and the cache-aware reading loop in the meshset harness",
+        "issue": "#2057"
+      },
+      {
+        "from": 41626,
+        "to": 42665,
+        "reason": "issue #2092: mesh judging bound \u2014 context reuse, welded raster, hooking piece labels",
+        "issue": "#2092"
+      },
+      {
+        "from": 42665,
+        "to": 48928,
+        "reason": "the J7 meshset charge/presentation fix: the charge seam in review.py, plural-reference enrolment in harvest.py, presentation scoping and plural fabrication in run.py, the references/prompt contract in setlib.py",
+        "issue": "#2155"
+      },
+      {
+        "from": 48928,
+        "to": 52277,
+        "reason": "the aggregate shape refusal and the failure record: _check_score_inputs names an unrecognised record shape before scoring, and main writes a crashed aggregate's failure where the summary goes (issue #2325)",
+        "issue": "#2325"
+      }
+    ]
+  },
  {
   "path": "tools/meshset/setlib.py",
   "bytes": 10329,
