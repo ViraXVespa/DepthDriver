@@ -239,6 +239,45 @@ class MalformedTests(FeederCase):
         self.assertFalse((self.feeder / "gpu-feeder-state.json").exists())
 
 
+class PrepCheckTests(FeederCase):
+    """The declared prep check (issue #2334): the denomination
+    belongs on the entry. The stage route runs the check before
+    the entry registers; the feeder's half is carriage and shape —
+    a well-formed declaration rides the entry onto the job file,
+    and a declaration that cannot be run as declared is skipped
+    and named, never dispatched blind."""
+
+    def test_declared_prep_check_rides_the_job(self):
+        self.stage([entry(prep_check="python prep.py --ledger")])
+        self.cycle()
+        job = self.pending_jobs()[0]
+        self.assertEqual(job["prep_check"], "python prep.py --ledger")
+        self.assertEqual(self.registry()[0]["status"], "dispatched")
+
+    def test_no_prep_check_no_key_on_the_job(self):
+        self.stage([entry()])
+        self.cycle()
+        self.assertNotIn("prep_check", self.pending_jobs()[0])
+
+    def test_blank_prep_check_is_skipped_named_and_never_blocks(self):
+        bad = entry("bad", prep_check="   ", priority=9)
+        good = entry("good", priority=1)
+        self.stage([bad, good])
+        self.cycle()
+        by_id = {e["id"]: e for e in self.registry()}
+        self.assertEqual(by_id["bad"]["status"], "skipped")
+        self.assertIn("prep_check", by_id["bad"]["skip_reason"])
+        self.assertEqual(by_id["good"]["status"], "dispatched")
+
+    def test_non_string_prep_check_is_skipped_named(self):
+        self.stage([entry(prep_check=42)])
+        self.cycle()
+        self.assertEqual(self.pending_jobs(), [])
+        self.assertEqual(self.registry()[0]["status"], "skipped")
+        self.assertIn("prep_check is not a command string",
+                      self.registry()[0]["skip_reason"])
+
+
 class MergeTests(FeederCase):
     def test_mutations_preserve_entries_staged_mid_cycle(self):
         # script_exists is consulted after the feeder's first
