@@ -463,6 +463,9 @@
           "facets": {
             "type": "object"
           },
+          "dialog": {
+            "type": "array"
+          },
           "links": {
             "type": "array",
             "items": {
