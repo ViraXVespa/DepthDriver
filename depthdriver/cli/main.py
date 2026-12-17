@@ -1,4 +1,4 @@
-"""The `dd` command: init, check, doctor, migrate, profiles, studio, build-list, status, run, keyset, img, clip, mesh, ops, data, mcp, scenarios, smoke, bench, sizes, golden, ingest, video, audio, glyphs, brand, godot, setup, nodes, telemetry, version."""
+"""The `dd` command: init, check, doctor, migrate, profiles, studio, build-list, status, run, run-answer, keyset, img, clip, mesh, ops, data, mcp, scenarios, smoke, bench, sizes, golden, ingest, video, audio, glyphs, brand, godot, setup, nodes, telemetry, version."""
 from __future__ import annotations
 
 import argparse
@@ -983,6 +983,13 @@ def cmd_run(args) -> int:
               seconds=args.seconds, size=size, settings=settings or None, host=load_host(),
               exclude_streams=exclude or None, pick=pick or None, drop=drop or None,
               store=Store(game, Layout.real(game)))
+    # The seam (issue #1808): a backend named per run, or the game's own
+    # [generation] declaration, routes the run through a registered
+    # execution backend as a job of record (drivers/execute.py). No
+    # backend named anywhere: the run below, the local route as always.
+    backend_name = getattr(args, "backend", None) or (game.generation.get("backend") or None)
+    if backend_name:
+        return _run_via_backend(args, game, kw, backend_name)
     try:
         plan = runner.run(game, args.kind, dry=args.dry_run, dest=Path(args.out) if args.out else None, **kw)
     except (runner.RunError, WorkflowError, ComfyError) as exc:
@@ -1004,6 +1011,84 @@ def cmd_run(args) -> int:
         print(json.dumps(out, indent=1))
         return 0
     print(f"{w['label']}: saved {plan.dest}")
+    return 0
+
+
+def _run_via_backend(args, game, kw: dict, backend_name: str) -> int:
+    """`dd run` on a registered backend (issue #1808): the run as a job
+    of record, through drivers/execute.py. A dry run prints the step
+    request the backend would receive — the route-neutral packet — and
+    the planning-time capability refusal fires there too. A live agent
+    route prints its request as it waits, so the agent driving this
+    command sees the exact ask (the no-tool fallback: read the request,
+    make the artifact, answer with `dd run-answer`)."""
+    from depthdriver.comfy.workflows import WorkflowError
+    from depthdriver.drivers import backends, execute
+
+    try:
+        backend = backends.for_game(game, backend_name)
+    except backends.BackendError as exc:
+        print(f"{NAME}: {exc}")
+        return 1
+    if args.dry_run:
+        from depthdriver.drivers import run as runner
+        try:
+            plan = runner.run(game, args.kind, dry=True, **kw)
+        except (runner.RunError, WorkflowError) as exc:
+            print(f"{NAME}: {exc}")
+            return 1
+        missing = backend.missing(plan)
+        if missing:
+            print(f"{NAME}: {backend.refusal(plan, missing)}")
+            return 1
+        request = backends.request_from_plan(
+            plan, type_id=args.type, step=args.step, subject=args.subject,
+            mesh=kw.get("mesh"), mask=kw.get("mask"))
+        print(json.dumps({"backend": backend.id, "request": request}, indent=1))
+        return 0
+    store = kw.pop("store")
+    job = execute.start_run(game, store, args.kind, backend_name=backend_name,
+                            dest=Path(args.out) if args.out else None, **kw)
+    seen = 0
+    from depthdriver.core.jobs import ACTIVE
+    while job.status in ACTIVE:
+        for event in job.events[seen:]:
+            seen += 1
+            if event.get("kind") == "request":
+                print(f"{NAME}: the {backend.id} route waits in {event.get('session')}",
+                      file=sys.stderr)
+                print(json.dumps(event.get("request") or {}, indent=1), file=sys.stderr)
+            elif event.get("kind") == "log":
+                print(f"{NAME}: {event.get('msg')}", file=sys.stderr)
+        import time as _time
+        _time.sleep(0.1)
+    if job.status != "done":
+        print(f"{NAME}: {job.error or 'the run did not finish'}")
+        return 1
+    result = job.result or {}
+    for out in result.get("outs") or []:
+        print(f"{backend.id}: saved {out}")
+    print(f"{NAME}: job {job.id} done on the {backend.id} route; "
+          f"{len(result.get('added') or [])} artifact(s) registered")
+    return 0
+
+
+def cmd_run_answer(args) -> int:
+    """Answer one agent-route session (issue #1808): the artifacts an
+    agent made with its own tools, filed against the standing request."""
+    from depthdriver.drivers import backends, execute
+
+    game, _how = _game(args)
+    session = Path(args.session)
+    if not session.is_dir():
+        session = execute.session_dir(game, args.session)
+    try:
+        path = backends.write_answer(session, [Path(f) for f in args.file or []],
+                                     tool=args.tool, cost=args.cost)
+    except backends.BackendError as exc:
+        print(f"{NAME}: {exc}")
+        return 1
+    print(f"answered: {path}")
     return 0
 
 
@@ -1166,7 +1251,7 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("status", help="list the game's Working / Broken marks and notes (read only)")
     s.add_argument("--game")
     s.set_defaults(fn=cmd_status)
-    s = sub.add_parser("run", help="run one saved ComfyUI workflow for a subject step (needs ComfyUI; --dry-run does not)")
+    s = sub.add_parser("run", help="run one workflow for a subject step on its route (the local ComfyUI route needs ComfyUI; --dry-run does not; --backend runs it as a job of record)")
     s.add_argument("kind", help="still, edit, review, mesh, refine, tile, audio, ... (a workflow kind)")
     s.add_argument("--game")
     s.add_argument("--type", help="subject type (or give --subject)")
@@ -1198,8 +1283,18 @@ def build_parser() -> argparse.ArgumentParser:
                    help="a reference to leave out of this run, by its path or file name "
                         "(repeat, or comma-join); the pool itself is untouched")
     s.add_argument("--out", help="folder for the outputs (default <wip>/gen/<subject>-<step>)")
+    s.add_argument("--backend", help="run on a registered generation backend (issue #1808: comfyui, agent) "
+                                     "as a job of record, instead of the plain local route; the game's "
+                                     "[generation] section can declare the route instead")
     s.add_argument("--dry-run", action="store_true", help="print the filled workflow; contacts nothing")
     s.set_defaults(fn=cmd_run)
+    s = sub.add_parser("run-answer", help="answer an agent-route run's request with the artifacts you made (issue #1808)")
+    s.add_argument("session", help="the session folder the run waits in, or its job id")
+    s.add_argument("--game")
+    s.add_argument("--file", action="append", required=True, help="one artifact file you made (repeat per file)")
+    s.add_argument("--tool", help="the tool that made them (the step record names it; the game's declaration is the fallback)")
+    s.add_argument("--cost", help="what the run cost, in your route's own terms, when it carries a cost")
+    s.set_defaults(fn=cmd_run_answer)
     s = sub.add_parser("keyset", help="generate a subject's pose keys as one set against a master key's skeleton (needs ComfyUI)")
     s.add_argument("--game")
     s.add_argument("--subject", required=True, help="subject id: its type and the step's fields drive the redraw runs")

@@ -1,0 +1,473 @@
+"""Execution backends behind the run path (issue #1808): who actually
+makes a run's artifacts, behind one route-neutral step contract.
+
+Until this module, the run path's only execution protocol was the
+ComfyUI client's — plan, upload the filled graph's files, queue the
+graph, wait, save — constructed inside `drivers/run.py` itself, so an
+agent's own image/video tools could not stand behind a run without
+first becoming a ComfyUI client, and a substituted run left no record
+naming the substitution (the blocker census, #2362). The seam: a run
+is planned once by the one composer, and a **backend** — resolved from
+this module's registry, never constructed ad hoc by a caller —
+receives the plan and returns the artifacts it made plus their
+provenance. The full design stands in design/generation-backends.md.
+
+The step request (schema ``dd.step-request/1``) is the plan's portable
+form: the step, the composed words, the reference pictures with their
+role records, the output spec. The step outcome is what a backend
+hands back: the saved artifact files, and the provenance the step
+record carries — the tool that made them, and the cost when the route
+carries one. DepthDriver computes each artifact's sha256 itself at
+filing (drivers/execute.py); a backend never reports its own hashes.
+
+Two backends ship:
+
+- ``comfyui`` — the local route: exactly the execution the run path
+  always performed, moved behind the contract unchanged.
+- ``agent`` — the substituted route: the step request is written into
+  a session folder and the backend waits for an answer — the agent
+  (or a person; the request is a readable file) generates with its
+  own tools and answers with the artifact files, in the session shape
+  `drivers/agent_tune.py` set for the tune loop.
+
+A backend declares the **capabilities** it holds, from the closed
+vocabulary below. What a step requires is derived from its plan
+(`required_capabilities`); a backend that does not hold a required
+capability refuses the run in plain words at planning time — before
+anything executes — so an unsatisfiable step is named at setup, never
+discovered mid-run. The local route declares every capability (its
+workflows are the catalogue's own). The agent route's declaration is
+the project's, written at setup in the game's ``[generation]``
+section; an agent backend with no declaration holds none, and every
+step it is asked to run names the missing declaration.
+"""
+from __future__ import annotations
+
+import json
+import shutil
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+
+# The capability vocabulary (issue #1808, step 1 of its pattern): the
+# media tools a route can declare it holds. Closed on purpose — a new
+# word is a contract change, not a spelling.
+CAPABILITIES = ("text-to-image", "image-edit", "multi-reference",
+                "image-to-video", "first-last-frame", "audio")
+
+# What a workflow kind's run makes, in the artifact family's words —
+# the same family split the run path's save keys have always used
+# (mesh and refine save 3d, audio saves audio, review saves text).
+MAKES = {"mesh": "mesh", "refine": "mesh", "audio": "audio",
+         "video": "video", "review": "text"}
+
+# The file extensions each artifact family is made of. An agent-route
+# answer naming a file outside its step's family is refused in plain
+# words: it is not the artifact the step asked for.
+MAKES_EXTS = {"pictures": (".png", ".jpg", ".jpeg", ".webp"),
+              "video": (".mp4", ".webm", ".mov"),
+              "audio": (".wav", ".mp3", ".flac", ".ogg"),
+              "mesh": (".glb", ".gltf", ".obj"),
+              "text": (".txt", ".md", ".json")}
+
+# The base capability each workflow kind's step requires. Kinds absent
+# here ask for no generation capability of their own: a review is a
+# judgment the route's own eyes make (the tune loop's agent route is
+# the precedent), and a segment's mask is an edit-shaped act on a given
+# picture, so it stands under image-edit.
+_BASE_CAPABILITY = {"still": "text-to-image", "edit": "image-edit",
+                    "multi-ref-still": "text-to-image",
+                    "inpaint": "image-edit", "tile": "text-to-image",
+                    "wang-tile": "text-to-image", "frames": "text-to-image",
+                    "video": "image-to-video", "audio": "audio",
+                    "segment": "image-edit"}
+
+REQUEST_SCHEMA = "dd.step-request/1"
+ANSWER_FILE = "answer.json"
+REQUEST_FILE = "request.json"
+
+
+class BackendError(ValueError):
+    """A backend refused or failed a run, in plain words for the caller."""
+
+
+@dataclass
+class Outcome:
+    """What a backend hands back from one run: the plan as executed
+    (the local route re-plans against its upload names, so its plan is
+    the executed one), the artifact files it saved under the run's
+    folder, and the provenance the step record carries."""
+    plan: object
+    saved: list[Path] = field(default_factory=list)
+    provenance: dict = field(default_factory=dict)
+
+
+def makes_for(kind: str) -> str:
+    """The artifact family a workflow kind's run makes."""
+    return MAKES.get(kind, "pictures")
+
+
+def required_capabilities(plan) -> list[str]:
+    """The capabilities one planned step requires, derived from the
+    plan itself: the workflow kind's base capability, multi-reference
+    when the run is fed more than one reference picture, and
+    first-last-frame when a video run is fed two or more pictures (the
+    first and the last are the control the route must hold). In the
+    vocabulary's order, so refusal words are stable."""
+    kind = plan.workflow["kind"]
+    needed: set[str] = set()
+    base = _BASE_CAPABILITY.get(kind)
+    if base:
+        needed.add(base)
+    pictures = [p for p in plan.uploads
+                if p.suffix.lower() in MAKES_EXTS["pictures"]]
+    if kind in ("still", "edit", "multi-ref-still", "inpaint", "tile",
+                "wang-tile", "frames") and len(pictures) > 1:
+        needed.add("multi-reference")
+    if kind == "video" and len(pictures) >= 2:
+        needed.add("first-last-frame")
+    return [c for c in CAPABILITIES if c in needed]
+
+
+def request_from_plan(plan, *, type_id: str, step: str, subject: str | None,
+                      mesh: Path | None = None, mask: Path | None = None) -> dict:
+    """One planned run as the step request every backend receives: the
+    plan's portable parts, denominated against its local cargo the way
+    the MCP prompt packet denominates them (issue #2063). The filled
+    ComfyUI graph is the local route's own and never travels.
+
+    References are the picture files the run is fed (the plan's
+    uploads, in feed order), each enriched with its role record from
+    the plan (who chose it, the family and slot it came from) when the
+    plan carries one for its file name."""
+    roles: dict[str, dict] = {}
+    for entry in plan.refs_used:
+        roles.setdefault(Path(str(entry.get("path") or "")).name, entry)
+    references = []
+    for pic in plan.uploads:
+        pic = Path(pic)
+        if pic.suffix.lower() not in MAKES_EXTS["pictures"]:
+            continue
+        role = roles.get(pic.name) or {}
+        references.append({"path": str(pic), "name": pic.name,
+                           "chose": role.get("chose"),
+                           "family": role.get("family"),
+                           "slot": role.get("slot")})
+    used = plan.used or {}
+    size = None
+    if used.get("width") is not None and used.get("height") is not None:
+        size = {"width": int(used["width"]), "height": int(used["height"])}
+    request = {"schema": REQUEST_SCHEMA,
+               "subject": subject, "type": type_id, "step": step,
+               "kind": plan.workflow["kind"], "workflow": plan.workflow["id"],
+               "prompt": plan.sent.get("prompt", plan.composed.get("prompt", "")),
+               "negative": plan.sent.get("negative", plan.composed.get("negative", "")),
+               "references": references,
+               "size": size,
+               "seed": used.get("seed"),
+               "seconds": used.get("seconds"),
+               "makes": makes_for(plan.workflow["kind"]),
+               "settings": {k: v for k, v in used.items() if k != "seed"},
+               "warnings": list(plan.warnings)}
+    if mesh is not None:
+        request["mesh"] = str(mesh)
+    if mask is not None:
+        request["mask"] = str(mask)
+    return request
+
+
+class Backend:
+    """One execution route. `capabilities` is the frozenset the route
+    declares it holds, or None for a route that satisfies every step
+    by construction (the local route: its workflows are the
+    catalogue's own)."""
+
+    id = ""
+    label = ""
+    capabilities: frozenset | None = frozenset()
+
+    def missing(self, plan) -> list[str]:
+        """The capabilities this step requires that the route does not
+        hold — the planning-time check, empty when the step can run."""
+        if self.capabilities is None:
+            return []
+        return [c for c in required_capabilities(plan)
+                if c not in self.capabilities]
+
+    def refusal(self, plan, missing: list[str]) -> str:
+        """Why this step cannot run on this route, in plain words."""
+        return (f"this step needs {', '.join(missing)}, and the {self.id} route "
+                f"does not hold {'it' if len(missing) == 1 else 'them'} — "
+                f"declare the capability where the route is set up, or run the "
+                f"step on a route that holds it")
+
+    def execute(self, game, plan, *, kind: str, dest: Path | None,
+                timeout: float, cancelled, replan, emit,
+                session_dir: Path | None, request: dict) -> Outcome:
+        raise NotImplementedError
+
+
+class ComfyBackend(Backend):
+    """The local route: a saved ComfyUI workflow, executed exactly as
+    the run path always executed it — upload the plan's files, queue
+    the filled graph, wait, save the outputs under the run's folder.
+    `client` is the caller's own ComfyUI client when it holds one (the
+    studio passes its); otherwise the host's is constructed here, as
+    the run path constructed it."""
+
+    id = "comfyui"
+    label = "ComfyUI (the local route)"
+    capabilities = None
+
+    def __init__(self, client=None) -> None:
+        self.client = client
+
+    def execute(self, game, plan, *, kind: str, dest: Path | None,
+                timeout: float, cancelled, replan, emit,
+                session_dir: Path | None, request: dict) -> Outcome:
+        from depthdriver import telemetry
+        from depthdriver.comfy import workflows as W
+
+        client = self.client
+        if client is None:
+            from depthdriver.comfy.client import Client
+            from depthdriver.config.host import load_host
+            client = Client.from_host(load_host(), game.wip)
+        # Every real run funnels through here (studio jobs, CLI runs,
+        # tune edits, mesh builds, smoke workflow cases), so this is
+        # the one place a model_run report is measured. A passthrough
+        # when telemetry is off.
+        with telemetry.measure_run(client, model=str(plan.workflow.get("id") or ""),
+                                   kind=kind) as outcome:
+            names = {p: client.upload(p) for p in plan.uploads}
+            p = replan(names)
+            item = client.wait(client.queue(W.strip_meta(p.api)), timeout,
+                               cancelled=cancelled)
+            leaf = f"{request.get('subject') or request.get('type')}-{request.get('step')}"
+            folder = dest or (game.wip / "gen" / leaf)
+            keys = {"mesh": ("3d",), "refine": ("3d",), "audio": ("audio",),
+                    "review": ("text", "images")}.get(p.workflow["kind"], ("images",))
+            saved = client.save_all(item, folder, keys)
+            if not saved and p.workflow["kind"] == "review":
+                p.dest = folder
+                outcome["ok"] = True
+                return Outcome(plan=p, saved=[], provenance={"tool": "comfyui"})
+            if not saved:
+                from depthdriver.comfy.client import ComfyError
+                raise ComfyError("ComfyUI finished but saved nothing")
+            p.dest = saved[0]
+            outcome["ok"] = True
+            return Outcome(plan=p, saved=list(saved),
+                           provenance={"tool": "comfyui"})
+
+
+class AgentBackend(Backend):
+    """The substituted route: the step request is written into a
+    session folder, and the backend waits for the answer — the agent
+    generates with its own tools and answers with the artifact files
+    it made (see `write_answer`). The answered artifacts are copied
+    into the run's folder, so a substituted run's outputs live where
+    every run's outputs live.
+
+    The declaration is the project's: `tool` names the tool written
+    into step records (an answer may name its own, which wins — the
+    record names the tool actually used), and `capabilities` is the
+    declared set from the game's `[generation]` section — empty when
+    the project declared none, in which case every step names the
+    missing declaration at planning time."""
+
+    id = "agent"
+    label = "the agent's own tools (the substituted route)"
+
+    def __init__(self, *, tool: str | None = None,
+                 capabilities=(), session_root: Path | None = None) -> None:
+        self.tool = tool
+        self.capabilities = frozenset(capabilities)
+        self.session_root = session_root
+
+    def refusal(self, plan, missing: list[str]) -> str:
+        if not self.capabilities:
+            return (f"this step needs {', '.join(missing)}, and this game declares "
+                    f"no agent-route capabilities — declare what the agent's tools "
+                    f"hold in the game's [generation] section at setup, or run the "
+                    f"step on the local route")
+        return (f"this step needs {', '.join(missing)}, and the agent route this "
+                f"game declares does not hold {'it' if len(missing) == 1 else 'them'} "
+                f"(it declares: {', '.join(sorted(self.capabilities))}) — extend the "
+                f"declaration in the game's [generation] section if the tools have "
+                f"grown, or run the step on a route that holds it")
+
+    def execute(self, game, plan, *, kind: str, dest: Path | None,
+                timeout: float, cancelled, replan, emit,
+                session_dir: Path | None, request: dict) -> Outcome:
+        from depthdriver.comfy.client import ComfyCancelled
+
+        session = session_dir or (
+            (self.session_root or (game.wip / "agent-runs"))
+            / f"{plan.workflow['kind']}-{int(time.time())}")
+        session.mkdir(parents=True, exist_ok=True)
+        request = dict(request)
+        request["answer"] = (
+            "Generate the artifact this request names with your own tools, "
+            "then answer: write answer.json in this folder — "
+            "{\"artifacts\": [{\"file\": \"<path of each file you made>\"}], "
+            "\"tool\": \"<the tool you used>\", \"cost\": \"<what it cost, when "
+            "your route carries a cost>\"} — or answer through DepthDriver "
+            "(dd run-answer, the MCP generate_answer). DepthDriver files the "
+            "artifacts and writes the step record itself.")
+        _write_json(session / REQUEST_FILE, request)
+        if emit is not None:
+            emit("request", f"the {self.id} route waits on the agent's tools",
+                 request=request, session=str(session))
+        answer_path = session / ANSWER_FILE
+        deadline = time.time() + timeout
+        while not answer_path.is_file():
+            if cancelled is not None and cancelled():
+                raise ComfyCancelled("the run was cancelled while the agent "
+                                     "route waited for its answer")
+            if time.time() >= deadline:
+                raise BackendError(
+                    f"the agent route waited {timeout:g} seconds and no answer "
+                    f"landed in {session} — the request stands there "
+                    f"({REQUEST_FILE}); answer it, or run the step on the "
+                    f"local route")
+            time.sleep(0.2)
+        answer = _read_answer(answer_path, request)
+        leaf = f"{request.get('subject') or request.get('type')}-{request.get('step')}"
+        folder = dest or (game.wip / "gen" / leaf)
+        folder.mkdir(parents=True, exist_ok=True)
+        saved: list[Path] = []
+        for row in answer["artifacts"]:
+            src = Path(row["file"])
+            target = folder / src.name
+            if target.is_file() and _same_bytes(target, src):
+                saved.append(target)
+                continue
+            if target.exists():
+                target = folder / f"{src.parent.name}-{src.name}"
+            shutil.copy2(src, target)
+            saved.append(target)
+        provenance = {"tool": answer.get("tool") or self.tool or "agent"}
+        if answer.get("cost") not in (None, ""):
+            provenance["cost"] = answer["cost"]
+        plan.dest = saved[0] if saved else None
+        return Outcome(plan=plan, saved=saved, provenance=provenance)
+
+
+def _same_bytes(a: Path, b: Path) -> bool:
+    try:
+        return a.stat().st_size == b.stat().st_size and a.read_bytes() == b.read_bytes()
+    except OSError:
+        return False
+
+
+def _write_json(path: Path, doc: dict) -> None:
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text(json.dumps(doc, indent=1), encoding="utf-8")
+    tmp.replace(path)
+
+
+def _read_answer(path: Path, request: dict) -> dict:
+    """An agent session's answer, checked against its request: the
+    shape is right, every named file stands, and each file is of the
+    artifact family the step asked for. A bad answer is refused in
+    plain words and never filed."""
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise BackendError(f"the answer in {path} cannot be read: {exc}") from None
+    if not isinstance(doc, dict) or not isinstance(doc.get("artifacts"), list) \
+            or not doc["artifacts"]:
+        raise BackendError("the answer names no artifacts: write "
+                           "{\"artifacts\": [{\"file\": \"<path>\"}, ...]}")
+    makes = request.get("makes") or "pictures"
+    exts = MAKES_EXTS.get(makes, ())
+    for row in doc["artifacts"]:
+        if not isinstance(row, dict) or not row.get("file"):
+            raise BackendError("every artifact in the answer names its file")
+        f = Path(str(row["file"]))
+        if not f.is_file():
+            raise BackendError(f"the answer names {f}, which is not a file")
+        if exts and f.suffix.lower() not in exts:
+            raise BackendError(f"the answer names {f.name}, a {f.suffix.lower()} "
+                               f"file, but this step makes {makes} "
+                               f"({'/'.join(exts)})")
+    return doc
+
+
+def write_answer(session: Path, files: list[Path], *, tool: str | None = None,
+                 cost: object = None) -> Path:
+    """Write one agent session's answer — the surface `dd run-answer`
+    and the MCP `generate_answer` share, so an answer is the same
+    record whichever face wrote it. The files are named as given; the
+    waiting backend checks them against the request when it wakes."""
+    session = Path(session)
+    if not (session / REQUEST_FILE).is_file():
+        raise BackendError(f"no step request stands in {session} — there is "
+                           f"nothing to answer there")
+    for f in files:
+        if not Path(f).is_file():
+            raise BackendError(f"{f} is not a file")
+    doc: dict = {"artifacts": [{"file": str(f)} for f in files]}
+    if tool:
+        doc["tool"] = tool
+    if cost not in (None, ""):
+        doc["cost"] = cost
+    _write_json(session / ANSWER_FILE, doc)
+    return session / ANSWER_FILE
+
+
+# ---- the registry -----------------------------------------------------------
+
+_BACKENDS: dict[str, Backend] = {}
+
+
+def register(backend: Backend) -> Backend:
+    """Register one backend under its id (a later registration with
+    the same id replaces the earlier — how a test or a future route
+    stands in for a shipped one)."""
+    _BACKENDS[backend.id] = backend
+    return backend
+
+
+def get(backend_id: str) -> Backend:
+    """One registered backend by id, or a plain-words refusal naming
+    the registered routes."""
+    backend = _BACKENDS.get(backend_id)
+    if backend is None:
+        raise BackendError(f"no generation backend called {backend_id!r}; "
+                           f"the registered routes are: "
+                           f"{', '.join(sorted(_BACKENDS))}")
+    return backend
+
+
+def registered() -> list[str]:
+    return sorted(_BACKENDS)
+
+
+def for_game(game, name: str | None = None) -> Backend:
+    """The backend a run on this game takes: the per-run name when one
+    is given, else the game's `[generation]` declaration, else the
+    local route. The agent route is built from the game's own
+    declaration — its tool name and its declared capabilities — so the
+    declaration at setup is the one the planning-time check judges."""
+    section = getattr(game, "generation", {}) or {}
+    backend_id = name or section.get("backend") or "comfyui"
+    if backend_id == AgentBackend.id:
+        decl = section.get("agent") or {}
+        caps = decl.get("capabilities") or ()
+        unknown = [c for c in caps if c not in CAPABILITIES]
+        if unknown:
+            raise BackendError(
+                f"the game's [generation] declaration names "
+                f"{', '.join(sorted(unknown))}, which "
+                f"{'is' if len(unknown) == 1 else 'are'} not in the capability "
+                f"vocabulary ({', '.join(CAPABILITIES)})")
+        return AgentBackend(tool=decl.get("tool"),
+                            capabilities=tuple(caps),
+                            session_root=game.wip / "agent-runs")
+    return get(str(backend_id))
+
+
+register(ComfyBackend())
+register(AgentBackend())

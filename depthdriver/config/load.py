@@ -141,6 +141,16 @@ class Game:
         return dict(self.config.get("models") or {})
 
     @property
+    def generation(self) -> dict:
+        """The `[generation]` declaration (issue #1808): which execution
+        backend a run takes when none is named, and the agent route's
+        own declaration under it (its tool name and the capabilities
+        its tools hold), declared at project setup. Empty when the game
+        declares none — the run path then takes the local route, and an
+        agent route asked for by name holds no capabilities."""
+        return dict(self.config.get("generation") or {})
+
+    @property
     def storage_backend(self) -> str | None:
         """The `[storage] backend` a game picked ('files' or 'sqlite'), or None
         when it picked none — the store then keeps an existing store's backend

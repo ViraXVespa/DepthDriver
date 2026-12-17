@@ -106,6 +106,18 @@ mode = "replace"
 prompt = "A cinematic story panel: a painted illustration, soft painterly light, rich detail, staged like a film still, no text, no border."
 negative = "pixel art, game sprite, flat magenta background, icon, screenshot, text, letters, watermark, border, frame"
 
+# Which execution route makes this game's media (issue #1808). Left commented out on purpose: a run
+# takes the local ComfyUI route unless a route is declared here or named per run. To run generation
+# on an agent's own image/video tools instead, declare the agent route and what its tools can do —
+# the declaration is made at setup, and a step the declared tools cannot satisfy is named at
+# planning time, before anything runs. The capability words are: text-to-image, image-edit,
+# multi-reference, image-to-video, first-last-frame, audio.
+# [generation]
+# backend = "agent"
+# [generation.agent]
+# tool = "Muse"
+# capabilities = ["text-to-image", "image-edit", "multi-reference", "image-to-video", "first-last-frame", "audio"]
+
 # Which model each job uses. Left commented out on purpose: your machine's hardware profile picks models that
 # fit it. Uncomment a line (and the [models] heading) to pin that job to one model on every machine.
 # The profile default for still and edit is FLUX.2 klein base 4B (Apache-2.0). NOTE: Qwen-Image is under a

@@ -2265,6 +2265,132 @@ def _h_tune_status(server: "Server", args: dict) -> dict:
     return {"session": args["session"], "dest": str(dest), **agent_tune.status(dest)}
 
 
+def _generate_tools() -> list[_Tool]:
+    return [
+        _Tool("generate_start", "Start one subject step's generation run on a registered "
+              "execution backend (issue #1808): the run is planned by the one composer and "
+              "executed by the backend the game declares in its [generation] section, or "
+              "the one backend names — comfyui (the local ComfyUI route) or agent (your "
+              "own image/video tools: the run waits as a job while you generate from its "
+              "step request and answer with generate_answer). The run is a job of record "
+              "in the same registry the jobs family reads, and when it lands its artifacts "
+              "are registered on the subject's record with the step record (route, tool, "
+              "sha256, references used, prompt, cost). A step the declared backend cannot "
+              "satisfy — a capability it does not hold — fails the job at planning time "
+              "with the refusal in plain words. Needs --write. Not for the composed packet "
+              "alone, use prompt; not for a studio action, use job_start; not for the "
+              "tune loop, use tune_start.",
+              _args("type", "id", "step", "kind",
+                    type=_str("the subject type"), id=_str("the subject id"),
+                    step=_str("the subject's step to generate for"),
+                    kind=_str("the workflow kind: still, edit, video, audio, ..."),
+                    backend=_opt(_str("the backend to run on: comfyui or agent; "
+                                      "default the game's [generation] declaration")),
+                    workflow=_opt(_str("a catalog workflow id to run instead of the pick")),
+                    prompt=_opt(_str("replace the recipe prompt (the style lock still applies)")),
+                    negative=_opt(_str("replace the recipe avoid-list")),
+                    adjust=_opt(_str("extra words after the recipe")),
+                    seed=_opt(_int("the run's seed")),
+                    size=_opt(_str("the output size as 512 or 512x768")),
+                    image=_opt(_strs("input pictures, in order, for edit and video runs")),
+                    pick=_opt(_strs("references from the subject's pool to feed this run")),
+                    drop=_opt(_strs("references to leave out of this run")),
+                    exclude=_opt(_strs("stream names to leave out of the subject this run reads"))),
+              _h_generate_start),
+        _Tool("generate_answer", "Answer a standing agent-route generation run: the "
+              "artifact files you made with your own tools from the run's step request, "
+              "the tool you used, and the cost when your route carries one. The waiting "
+              "job files the artifacts and writes the step record itself (its sha256 is "
+              "computed at filing, never reported). An answer naming a file that is not "
+              "of the family the step makes is refused in plain words and the run keeps "
+              "waiting. Needs --write. Not for reading the run, use generate_status; not "
+              "for answering a tune session, use tune_answer.",
+              _args("job",
+                    job=_str("the job id generate_start returned"),
+                    files=_strs("the artifact files you made, one per output"),
+                    tool=_opt(_str("the tool that made them; the game's declaration is the fallback")),
+                    cost=_opt(_str("what the run cost, in your route's own terms"))),
+              _h_generate_answer),
+        _Tool("generate_status", "One generation run as it stands: its job, and — while "
+              "an agent-route run waits — the step request it waits on (the composed "
+              "prompt, the references with their roles, the output spec) and the session "
+              "folder it waits in. Read-only. Not for answering the request, use "
+              "generate_answer; not for every run, use jobs.",
+              _args("job", job=_str("the job id generate_start returned")),
+              _h_generate_status),
+    ]
+
+
+def _generate_view(server: "Server", job) -> dict:
+    """A generate job as its surfaces show it: the job's own view, plus
+    the standing step request while an agent-route run waits on one."""
+    from depthdriver.drivers import execute
+
+    view = {"job": job.view()}
+    request = None
+    for event in job.events:
+        if event.get("kind") == "request":
+            request = event.get("request")
+    if request is not None and job.status in ("queued", "running"):
+        view["request"] = request
+        view["session"] = str(execute.session_dir(server.backend.store.game, job.id))
+    return view
+
+
+def _h_generate_start(server: "Server", args: dict) -> dict:
+    server._need_write()
+    from pathlib import Path
+
+    from depthdriver.config.host import load_host
+    from depthdriver.drivers import execute
+
+    store = server.backend.store
+    doc = store.load(args["id"])
+    if doc.get("type") != args["type"]:
+        raise ValueError(f"{args['id']} is a {doc.get('type')}, not a {args['type']}")
+    data = ((doc.get("sections") or {}).get(args["step"]) or {}).get("data")
+    fields = data if isinstance(data, dict) else {}
+    size = None
+    if args.get("size"):
+        w, _, h = str(args["size"]).lower().partition("x")
+        try:
+            size = (int(w), int(h or w))
+        except ValueError:
+            raise ValueError(f"size {args['size']!r} is not a size: write it as 1280x720") from None
+    job = execute.start_run(
+        store.game, store, args["kind"], backend_name=args.get("backend"),
+        registry=server.jobs,
+        type_id=args["type"], step=args["step"], subject=args["id"], fields=fields,
+        images=[Path(p) for p in args.get("image") or []], seed=args.get("seed"),
+        workflow=args.get("workflow"), adjust=args.get("adjust") or "",
+        prompt=args.get("prompt"), negative=args.get("negative"), size=size,
+        host=load_host(), pick=args.get("pick") or None, drop=args.get("drop") or None,
+        exclude_streams=args.get("exclude") or None)
+    return _generate_view(server, job)
+
+
+def _h_generate_answer(server: "Server", args: dict) -> dict:
+    server._need_write()
+    from pathlib import Path
+
+    from depthdriver.drivers import backends, execute
+
+    job = server.jobs.get(args["job"])
+    if job is None or job.cmd != "generate":
+        raise ValueError(f"no generation run {args['job']!r}")
+    session = execute.session_dir(server.backend.store.game, job.id)
+    backends.write_answer(session, [Path(f) for f in args["files"]],
+                          tool=args.get("tool"), cost=args.get("cost"))
+    return _generate_view(server, job)
+
+
+def _h_generate_status(server: "Server", args: dict) -> dict:
+    job = server.jobs.get(args["job"])
+    if job is None or job.cmd != "generate":
+        raise ValueError(f"no generation run {args['job']!r}")
+    return _generate_view(server, job)
+
+
 def _status_tools() -> list[_Tool]:
     return [
         _Tool("status", "The game's existing Working / Broken marks and notes, with counts by state. Not for leaving a mark, use mark; not for pending checks, use verify.",
@@ -2478,6 +2604,10 @@ _FAMILIES = (
     ("tune", _tune_tools,
      "Tuning: the review/edit loop over a subject step's picture, run "
      "with the agent as its execution layer."),
+    ("generate", _generate_tools,
+     "Generation: one subject step's run on a registered execution "
+     "backend — the local ComfyUI route, or the agent's own tools "
+     "standing in for it (issue #1808)."),
     ("status", _status_tools,
      "Marks and verification state: the game's status, its marks and "
      "the verify reads."),
