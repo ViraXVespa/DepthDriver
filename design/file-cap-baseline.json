@@ -75,7 +75,7 @@
   },
  {
     "path": "depthdriver/cli/main.py",
-    "bytes": 70423,
+    "bytes": 65839,
     "raises": [
       {
         "from": 51536,
@@ -145,9 +145,9 @@
       },
       {
         "from": 65633,
-        "to": 70423,
-        "reason": "the substitution seam (issue #1808): the registered generation backends, the execute layer's CLI/MCP surfaces, the [generation] declaration, and the docs they carry",
-        "issue": "#1808"
+        "to": 65839,
+        "reason": "depthdriver/sizes/runner.py",
+        "issue": "#1775"
       }
     ]
   },
@@ -222,47 +222,41 @@
   ]
  },
  {
-    "path": "depthdriver/config/load.py",
-    "bytes": 42729,
-    "raises": [
-      {
-        "from": 35228,
-        "to": 35645,
-        "reason": "issue #1933 adds the palette-snap skip and its plain-words warning to the pack, check, load and pack-choice surfaces",
-        "issue": "#1933"
-      },
-      {
-        "from": 35645,
-        "to": 38760,
-        "reason": "the brick override pass reads help, names keys it cannot set, and refuses reused field keys; type validation gains the duplicate-field-key check (issue #1915)",
-        "issue": "#1915"
-      },
-      {
-        "from": 38760,
-        "to": 39490,
-        "reason": "the fixed project id: Game.project_id, the init minting, the record stamp and the resolve caller (issue #1959)",
-        "issue": "#1959"
-      },
-      {
-        "from": 39490,
-        "to": 41079,
-        "reason": "issue #1914: a brick's requires, inputs and gates are read \u2014 the declarations reader lands in catalog/bricks.py and its shares land in load, check, the Build list and the doctor",
-        "issue": "#1914"
-      },
-      {
-        "from": 41079,
-        "to": 42201,
-        "reason": "the hidden-name gate learns the host's case rules (issue #1859): host_folds_name_case and the folding comparison in Game.hidden",
-        "issue": "#1859"
-      },
-      {
-        "from": 42201,
-        "to": 42729,
-        "reason": "the substitution seam (issue #1808): the registered generation backends, the execute layer's CLI/MCP surfaces, the [generation] declaration, and the docs they carry",
-        "issue": "#1808"
-      }
-    ]
-  },
+  "path": "depthdriver/config/load.py",
+  "bytes": 42201,
+  "raises": [
+   {
+    "from": 35228,
+    "to": 35645,
+    "reason": "issue #1933 adds the palette-snap skip and its plain-words warning to the pack, check, load and pack-choice surfaces",
+    "issue": "#1933"
+   },
+   {
+    "from": 35645,
+    "to": 38760,
+    "reason": "the brick override pass reads help, names keys it cannot set, and refuses reused field keys; type validation gains the duplicate-field-key check (issue #1915)",
+    "issue": "#1915"
+   },
+   {
+    "from": 38760,
+    "to": 39490,
+    "reason": "the fixed project id: Game.project_id, the init minting, the record stamp and the resolve caller (issue #1959)",
+    "issue": "#1959"
+   },
+   {
+    "from": 39490,
+    "to": 41079,
+    "reason": "issue #1914: a brick's requires, inputs and gates are read \u2014 the declarations reader lands in catalog/bricks.py and its shares land in load, check, the Build list and the doctor",
+    "issue": "#1914"
+   },
+   {
+    "from": 41079,
+    "to": 42201,
+    "reason": "the hidden-name gate learns the host's case rules (issue #1859): host_folds_name_case and the folding comparison in Game.hidden",
+    "issue": "#1859"
+   }
+  ]
+ },
  {
   "path": "depthdriver/core/backends.py",
   "bytes": 63509,
@@ -462,17 +456,23 @@
   ]
  },
  {
-  "path": "depthdriver/core/profiles.py",
-  "bytes": 11853,
-  "raises": [
-   {
-    "from": 11702,
-    "to": 11853,
-    "reason": "design/file-cap-baseline.json,design/docs-baseline.json",
-    "issue": "#1950"
-   }
-  ]
- },
+    "path": "depthdriver/core/profiles.py",
+    "bytes": 13372,
+    "raises": [
+      {
+        "from": 11702,
+        "to": 11853,
+        "reason": "design/file-cap-baseline.json,design/docs-baseline.json",
+        "issue": "#1950"
+      },
+      {
+        "from": 11853,
+        "to": 13372,
+        "reason": "depthdriver/sizes/runner.py",
+        "issue": "#1775"
+      }
+    ]
+  },
  {
   "path": "depthdriver/core/store.py",
   "bytes": 73717,
@@ -702,18 +702,6 @@
   "bytes": 18439
  },
  {
-    "path": "depthdriver/drivers/backends.py",
-    "bytes": 22065,
-    "raises": [
-      {
-        "from": null,
-        "to": 22065,
-        "reason": "the substitution seam (issue #1808): the registered generation backends, the execute layer's CLI/MCP surfaces, the [generation] declaration, and the docs they carry",
-        "issue": "#1808"
-      }
-    ]
-  },
- {
   "path": "depthdriver/drivers/cutout.py",
   "bytes": 16820,
   "raises": [
@@ -791,13 +779,13 @@
  },
  {
     "path": "depthdriver/drivers/run.py",
-    "bytes": 35501,
+    "bytes": 35492,
     "raises": [
       {
         "from": 34375,
-        "to": 35501,
-        "reason": "the substitution seam (issue #1808): the registered generation backends, the execute layer's CLI/MCP surfaces, the [generation] declaration, and the docs they carry",
-        "issue": "#1808"
+        "to": 35492,
+        "reason": "depthdriver/sizes/runner.py",
+        "issue": "#1775"
       }
     ]
   },
@@ -991,7 +979,7 @@
  },
  {
     "path": "depthdriver/mcp/server.py",
-    "bytes": 202996,
+    "bytes": 195767,
     "raises": [
       {
         "from": 177543,
@@ -1070,12 +1058,6 @@
         "to": 195767,
         "reason": "the decision-name index lands in the data export (#1911): export_decisions and the export's decisions key in depthdriver/data/__init__.py, the export command/tool descriptions naming it, and the docs that state what data.json carries (docs/EXPORT.md, design/dialogue-choices.md, design/story-scenes.md, design/game-data.md, with the MCP inventory and docs index regenerated)",
         "issue": "#1911"
-      },
-      {
-        "from": 195767,
-        "to": 202996,
-        "reason": "the substitution seam (issue #1808): the registered generation backends, the execute layer's CLI/MCP surfaces, the [generation] declaration, and the docs they carry",
-        "issue": "#1808"
       }
     ]
   },
@@ -1200,9 +1182,17 @@
   "bytes": 10173
  },
  {
-  "path": "depthdriver/sizes/runner.py",
-  "bytes": 10230
- },
+    "path": "depthdriver/sizes/runner.py",
+    "bytes": 10600,
+    "raises": [
+      {
+        "from": 10230,
+        "to": 10600,
+        "reason": "depthdriver/sizes/runner.py",
+        "issue": "#1775"
+      }
+    ]
+  },
  {
   "path": "depthdriver/smoke/arbitrate.py",
   "bytes": 21027,
@@ -1361,23 +1351,29 @@
     ]
   },
  {
-  "path": "depthdriver/smoke/runner.py",
-  "bytes": 86924,
-  "raises": [
-   {
-    "from": 85088,
-    "to": 86004,
-    "reason": "the smooth review-reference fix: the smooth handler names the run's front picture, the runner records it as the review's reference, and the sim backend names it the same way",
-    "issue": "#2049"
-   },
-   {
-    "from": 86004,
-    "to": 86924,
-    "reason": "the review-words batch: the promptless action stand-in names the action and its inputs (review contract 7), and the runner derives setup roles from what the setup made",
-    "issue": "#2051"
-   }
-  ]
- },
+    "path": "depthdriver/smoke/runner.py",
+    "bytes": 87204,
+    "raises": [
+      {
+        "from": 85088,
+        "to": 86004,
+        "reason": "the smooth review-reference fix: the smooth handler names the run's front picture, the runner records it as the review's reference, and the sim backend names it the same way",
+        "issue": "#2049"
+      },
+      {
+        "from": 86004,
+        "to": 86924,
+        "reason": "the review-words batch: the promptless action stand-in names the action and its inputs (review contract 7), and the runner derives setup roles from what the setup made",
+        "issue": "#2051"
+      },
+      {
+        "from": 86924,
+        "to": 87204,
+        "reason": "depthdriver/sizes/runner.py",
+        "issue": "#1775"
+      }
+    ]
+  },
  {
   "path": "depthdriver/smoke/verdicts.py",
   "bytes": 126749
@@ -1823,6 +1819,18 @@
   ]
  },
  {
+  "path": "tools/carry_guard.py",
+  "bytes": 16786,
+  "raises": [
+   {
+    "from": null,
+    "to": 16786,
+    "reason": "the carry guard (issue #2133) is one read with its denomination table in its docstring \u2014 the table is the issue's owed denomination, written where the carries' operators read it, and the file stands over the cap by that record's size",
+    "issue": "#2133"
+   }
+  ]
+ },
+ {
   "path": "tools/check_pr.py",
   "bytes": 35012,
   "raises": [
@@ -1965,17 +1973,29 @@
   "bytes": 21841
  },
  {
-  "path": "tools/gpu_feeder.py",
-  "bytes": 11719,
-  "raises": [
-   {
-    "from": null,
-    "to": 11719,
-    "reason": "the #2310 feeder validation: dd_subcommands derives the CLI subcommand set live from build_parser, entry_problem judges dd/command content, plan_cycle skips and names a dd entry naming no real subcommand",
-    "issue": "#2310"
-   }
-  ]
- },
+    "path": "tools/gpu_feeder.py",
+    "bytes": 19224,
+    "raises": [
+      {
+        "from": null,
+        "to": 11719,
+        "reason": "the #2310 feeder validation: dd_subcommands derives the CLI subcommand set live from build_parser, entry_problem judges dd/command content, plan_cycle skips and names a dd entry naming no real subcommand",
+        "issue": "#2310"
+      },
+      {
+        "from": 11719,
+        "to": 12280,
+        "reason": "tools/gpu_feeder.py",
+        "issue": "#2334"
+      },
+      {
+        "from": 12280,
+        "to": 19224,
+        "reason": "the #2353 job classes: entry_problem judges the class denomination (an unknown class or touch is named, never dispatched on a guess), plan_cycle dispatches per lane \u2014 GPU entries on channel idleness, CPU entries on the CPU lane's admission room under queue/settings.json \u2014 and build_job carries the denomination onto the job file; the file crosses the cap with the addition and stands recorded",
+        "issue": "#2353"
+      }
+    ]
+  },
  {
   "path": "tools/issue_sort.py",
   "bytes": 22034,
@@ -2012,7 +2032,7 @@
  },
  {
     "path": "tools/meshset/run.py",
-    "bytes": 52718,
+    "bytes": 55998,
     "raises": [
       {
         "from": 31963,
@@ -2041,8 +2061,14 @@
       {
         "from": 52277,
         "to": 52718,
-        "reason": "issue #2321: the panel verdict rides the corroboration context — _panel_verdict and the bounded progress record in corroborate.py; the progress line and the judged record's claim count in the meshset run",
+        "reason": "issue #2321: the panel verdict rides the corroboration context \u2014 _panel_verdict and the bounded progress record in corroborate.py; the progress line and the judged record's claim count in the meshset run",
         "issue": "#2321"
+      },
+      {
+        "from": 52718,
+        "to": 55998,
+        "reason": "tools/meshset/run.py",
+        "issue": "#2324"
       }
     ]
   },

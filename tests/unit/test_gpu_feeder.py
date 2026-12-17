@@ -38,7 +38,8 @@ class FeederCase(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.root = Path(self.tmp.name) / "queue"
-        for folder in ("pending", "running", "done"):
+        for folder in ("pending", "running", "done",
+                       "pending-cpu", "running-cpu"):
             (self.root / folder).mkdir(parents=True)
         self.feeder = self.root / "feeder"
         self.feeder.mkdir()
@@ -57,6 +58,14 @@ class FeederCase(unittest.TestCase):
     def pending_jobs(self):
         return [json.loads(p.read_text(encoding="utf-8"))
                 for p in sorted((self.root / "pending").glob("*.json"))]
+
+    def cpu_pending_jobs(self):
+        return [json.loads(p.read_text(encoding="utf-8"))
+                for p in sorted((self.root / "pending-cpu").glob("*.json"))]
+
+    def cpu_job_file(self, name, **fields):
+        (self.root / "running-cpu" / f"{name}.json").write_text(
+            json.dumps(fields), encoding="utf-8")
 
     def cycle(self, **kw):
         kw.setdefault("script_exists", lambda p: True)
@@ -237,6 +246,145 @@ class MalformedTests(FeederCase):
         self.assertEqual(self.pending_jobs(), [])
         self.assertEqual(self.registry()[0]["status"], "staged")
         self.assertFalse((self.feeder / "gpu-feeder-state.json").exists())
+
+
+def cpu_entry(entry_id="c1", **over):
+    """A staged CPU-class entry as the client writes it: the
+    declaration and the stamp, computed at stage time (#2353)."""
+    base = {"class": "cpu", "touches": [], "cpus": 2,
+            "class_effective": "cpu",
+            "class_reason": "declared class cpu with touches [] "
+                            "and no derived touches"}
+    base.update(over)
+    return entry(entry_id, **base)
+
+
+class ClassTests(FeederCase):
+    def test_cpu_entry_dispatches_alongside_a_busy_gpu_lane(self):
+        (self.root / "running" / "gpu-job.json").write_text("{}")
+        self.stage([entry("gpu-next"), cpu_entry("cpu-next")])
+        state = self.cycle()
+        self.assertEqual(self.pending_jobs(), [])
+        jobs = self.cpu_pending_jobs()
+        self.assertEqual(len(jobs), 1)
+        self.assertEqual(jobs[0]["feeder_entry"], "cpu-next")
+        by_id = {e["id"]: e for e in self.registry()}
+        self.assertEqual(by_id["cpu-next"]["status"], "dispatched")
+        self.assertEqual(by_id["gpu-next"]["status"], "staged")
+        self.assertIn("gpu-job", state["last_action"])
+        self.assertIn("cpu lane", state["last_action"])
+
+    def test_build_job_carries_the_class_denomination_unchanged(self):
+        self.stage([cpu_entry()])
+        self.cycle()
+        job = self.cpu_pending_jobs()[0]
+        self.assertEqual(job["class"], "cpu")
+        self.assertEqual(job["touches"], [])
+        self.assertEqual(job["cpus"], 2)
+        self.assertEqual(job["class_effective"], "cpu")
+        self.assertIn("declared class cpu", job["class_reason"])
+
+    def test_unstamped_entry_is_gpu_class(self):
+        self.stage([entry("plain")])
+        self.cycle()
+        self.assertEqual(len(self.pending_jobs()), 1)
+        self.assertEqual(self.cpu_pending_jobs(), [])
+        self.assertNotIn("class_effective", self.pending_jobs()[0])
+
+    def test_cpu_entry_held_when_the_core_budget_is_spent(self):
+        self.cpu_job_file("tenant-a", cpus=7)
+        self.stage([cpu_entry(cpus=2)])
+        state = self.cycle()
+        self.assertEqual(self.cpu_pending_jobs(), [])
+        self.assertEqual(self.registry()[0]["status"], "staged")
+        self.assertIn("core budget", state["last_action"])
+
+    def test_cpu_entry_held_at_the_lane_cap(self):
+        self.cpu_job_file("tenant-a", cpus=1)
+        self.cpu_job_file("tenant-b", cpus=1)
+        self.stage([cpu_entry(cpus=1)])
+        state = self.cycle()
+        self.assertEqual(self.cpu_pending_jobs(), [])
+        self.assertIn("at cap 2", state["last_action"])
+
+    def test_undeclared_cpus_counts_the_whole_budget(self):
+        self.cpu_job_file("tenant-a", cpus=1)
+        self.stage([cpu_entry(cpus=None)])
+        state = self.cycle()
+        self.assertEqual(self.cpu_pending_jobs(), [])
+        self.assertIn("core budget", state["last_action"])
+
+    def test_settings_file_denominates_the_lane(self):
+        (self.root / "settings.json").write_text(
+            json.dumps({"cpu_lane_cores": 16, "cpu_lane_cap": 3}),
+            encoding="utf-8")
+        self.cpu_job_file("tenant-a", cpus=5)
+        self.cpu_job_file("tenant-b", cpus=3)
+        self.stage([cpu_entry(cpus=2)])
+        state = self.cycle()
+        self.assertEqual(len(self.cpu_pending_jobs()), 1)
+        self.assertEqual(state["cpu_lane"]["cores"], 16)
+        self.assertEqual(state["cpu_lane"]["settings_source"],
+                         "settings.json")
+
+    def test_unknown_class_entry_is_skipped_and_named(self):
+        bad = cpu_entry("bad", **{"class": "quantum"})
+        good = cpu_entry("good")
+        self.stage([bad, good])
+        self.cycle()
+        by_id = {e["id"]: e for e in self.registry()}
+        self.assertEqual(by_id["bad"]["status"], "skipped")
+        self.assertIn("unknown class 'quantum'",
+                      by_id["bad"]["skip_reason"])
+        self.assertEqual(by_id["good"]["status"], "dispatched")
+
+    def test_unknown_touch_entry_is_skipped_and_named(self):
+        bad = cpu_entry("bad", touches=["scratch", "vibes"])
+        self.stage([bad])
+        self.cycle()
+        self.assertEqual(self.registry()[0]["status"], "skipped")
+        self.assertIn("unknown touch 'vibes'",
+                      self.registry()[0]["skip_reason"])
+        self.assertEqual(self.cpu_pending_jobs(), [])
+
+
+class PrepCheckTests(FeederCase):
+    """The declared prep check (issue #2334): the denomination
+    belongs on the entry. The stage route runs the check before
+    the entry registers; the feeder's half is carriage and shape —
+    a well-formed declaration rides the entry onto the job file,
+    and a declaration that cannot be run as declared is skipped
+    and named, never dispatched blind."""
+
+    def test_declared_prep_check_rides_the_job(self):
+        self.stage([entry(prep_check="python prep.py --ledger")])
+        self.cycle()
+        job = self.pending_jobs()[0]
+        self.assertEqual(job["prep_check"], "python prep.py --ledger")
+        self.assertEqual(self.registry()[0]["status"], "dispatched")
+
+    def test_no_prep_check_no_key_on_the_job(self):
+        self.stage([entry()])
+        self.cycle()
+        self.assertNotIn("prep_check", self.pending_jobs()[0])
+
+    def test_blank_prep_check_is_skipped_named_and_never_blocks(self):
+        bad = entry("bad", prep_check="   ", priority=9)
+        good = entry("good", priority=1)
+        self.stage([bad, good])
+        self.cycle()
+        by_id = {e["id"]: e for e in self.registry()}
+        self.assertEqual(by_id["bad"]["status"], "skipped")
+        self.assertIn("prep_check", by_id["bad"]["skip_reason"])
+        self.assertEqual(by_id["good"]["status"], "dispatched")
+
+    def test_non_string_prep_check_is_skipped_named(self):
+        self.stage([entry(prep_check=42)])
+        self.cycle()
+        self.assertEqual(self.pending_jobs(), [])
+        self.assertEqual(self.registry()[0]["status"], "skipped")
+        self.assertIn("prep_check is not a command string",
+                      self.registry()[0]["skip_reason"])
 
 
 class MergeTests(FeederCase):

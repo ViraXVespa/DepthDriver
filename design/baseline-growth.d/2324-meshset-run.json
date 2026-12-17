@@ -1,0 +1,1 @@
+[{"baseline": "design/file-cap-baseline.json", "from": 52718, "issue": "#2324", "path": "tools/meshset/run.py", "reason": "the denominated ending (#2324): run_completeness counts a live run's judged rows against its own denomination, and main's ending writes the run record and exits partial on a short run", "to": 55998}]

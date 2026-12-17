@@ -28,6 +28,16 @@ name: CLI command table
 # not replace that check. It carries the table when main itself moves.
 # The last step runs the check, so a table that was carried while the
 # hand-written prose still disagrees fails this job in the open.
+#
+# The table's file stands in the docs-size doc set unbaselined,
+# under the default tier's budget, so the docs baseline is a latent
+# surface here: growth across that budget would stand the file as a
+# new over-budget doc and fail the next pull request's docs-size
+# prove for a growth this carry caused. The step before the commit
+# runs tools/carry_guard.py, which fails this job closed on that
+# crossing, naming the baseline record owed; the full denomination
+# of which derived surfaces each carry can move stands in
+# tools/carry_guard.py (issue #2133).
 
 on:
   push:
@@ -61,6 +71,8 @@ jobs:
       - run: pip install -r requirements.txt
       - name: Regenerate the command table
         run: python tools/cli_doc.py --write
+      - name: The carried table does not cross the docs baseline's budget
+        run: python tools/carry_guard.py docs/CLI.md
       - name: Commit the table if it changed
         run: |
           if ! git diff --quiet -- depthdriver/cli/main.py; then
