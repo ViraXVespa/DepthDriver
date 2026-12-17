@@ -19,7 +19,8 @@ folder sits is the game's own setting (`[paths] export` in
 ```
 <export>/
   index.json          every subject whose subject export has run
-  data.json           every subject in the store: facets, dialog lines, links and pair records
+  data.json           every subject in the store: facets, dialog lines, links and pair records,
+                      plus the decision-name index
   <type>/<id>.json    one subject document per exported subject
 ```
 
@@ -163,6 +164,7 @@ in `sections`, untouched).
                "pair_records": [{"with": "coin/silver", "claim": "co-present",
                                  "scope": "the market scene",
                                  "source": "corpus audit"}]}],
+ "decisions": {"npc/mara": {"join": ["yes", "no", "later"]}},
  "flags": [{"id": "main-quest", "stages": ["started", "guild-joined"]}],
  "conditions": [{"id": "cellar-door-opens",
                  "all": [{"flag": "main-quest", "stage": "guild-joined"}]}],
@@ -202,6 +204,19 @@ in `sections`, untouched).
   or `co-present`). A reader counting a store's relation claims from
   this document must read `pair_records` as its own list, not fold it
   into `links`.
+- `decisions` is the decision-name index: every subject that authors
+  decisions, named as a `picked` leaf names it (`type/id`), with each
+  decision's option ids in authored order. It carries names only —
+  enough for a condition checker to confirm a `picked` target exists
+  without opening subject files. The decision and option tables
+  themselves (option text, beats, lines, scene scripts) are section
+  data and ride only the per-subject documents. The key is always
+  present, as an empty object when no subject authors decisions.
+  Because the index is part of this document, adding, removing or
+  renaming a decision or an option makes `data.json` stale until
+  re-export, and `dd check` says so; editing a table's text alone
+  changes nothing here — that text lives in the subject document,
+  which the subject export refreshes.
 - `flags`, `conditions` and `relations` are the game's authored story-state
   definitions, carried as declared (in `depthdriver/progression.yaml` and
   `depthdriver/relations.yaml`): the progression flags (plain marks, and
