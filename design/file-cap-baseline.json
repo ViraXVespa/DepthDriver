@@ -1154,7 +1154,7 @@
  },
  {
     "path": "depthdriver/smoke/review.py",
-    "bytes": 111706,
+    "bytes": 111688,
     "raises": [
       {
         "from": 87525,
