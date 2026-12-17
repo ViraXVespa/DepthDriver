@@ -2918,6 +2918,45 @@ class Guards(LoadedGameCase):
         stills = api.handle("GET", "/api/studio/subjects/gold", {})[1]["stills"]
         self.assertEqual([Path(s["path"]).name for s in stills], ["gold-ok.png"])
 
+    def test_hidden_file_gate_judges_case_the_way_the_host_does(self):
+        # Issue #1859: the gate tested the name as the client typed it,
+        # case-sensitively, so on a case-insensitive host a differently
+        # cased spelling of a hidden name opened the hidden file. The
+        # gate now follows the host's case rules; both rules are judged
+        # here by simulating each host in turn.
+        from depthdriver.config import load as load_mod
+        from depthdriver.studio.backend import ApiError, Backend
+
+        backend = Backend(self.game)
+        wip = backend.wip()
+        wip.mkdir(parents=True, exist_ok=True)
+        (wip / "secret.png").write_bytes(b"hidden")
+        (wip / "Secret.png").write_bytes(b"visible twin")
+        exact = backend.rel(wip / "secret.png")
+        variant = backend.rel(wip / "Secret.png")
+
+        with mock.patch.object(load_mod, "host_folds_name_case", lambda: False):
+            # An exact host: the hidden name is refused, as it always
+            # was, and the case-variant is the different, visible file
+            # it is there — it is served.
+            with self.assertRaises(ApiError) as caught:
+                backend.resolve_file(exact)
+            self.assertEqual(caught.exception.status, 404)
+            self.assertEqual(backend.resolve_file(variant), (wip / "Secret.png").resolve())
+
+        with mock.patch.object(load_mod, "host_folds_name_case", lambda: True):
+            # A folding host: the variant spelling names the same file
+            # as the hidden one, so it is refused too — and a spelling
+            # that exists nowhere on disk is refused on the name alone,
+            # the way the filesystem would have served the hidden file.
+            with self.assertRaises(ApiError) as caught:
+                backend.resolve_file(variant)
+            self.assertEqual(caught.exception.status, 404)
+            shouted = str(Path(exact).with_name("SECRET.PNG"))
+            with self.assertRaises(ApiError) as caught:
+                backend.resolve_file(shouted)
+            self.assertEqual(caught.exception.status, 404)
+
     def test_simulate_env_alias(self):
         self.assertTrue(simulate_on({"DD_SIMULATE": "1"}))
         self.assertTrue(simulate_on({"WDB_PIPELINE_SIMULATE": "yes"}))  # release-check: allow

@@ -1,0 +1,1 @@
+[{"baseline": "design/file-cap-baseline.json", "from": 41079, "issue": "#1859", "path": "depthdriver/config/load.py", "reason": "the hidden-name gate learns the host's case rules (issue #1859): host_folds_name_case and the folding comparison in Game.hidden", "to": 42201}]
