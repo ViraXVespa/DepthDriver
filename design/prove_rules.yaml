@@ -90,6 +90,22 @@ checks:
       - "design/baseline-growth.json|tools/workflow_drift.py"
       - "design/docs-baseline.json|tools/workflow_drift.py"
       - "design/prove_rules.yaml|tools/workflow_drift.py"
+      # The numbering of the substitution seam's fingerprint
+      # move (issue #1808, record 092) removed the move's
+      # in-flight record, tests/unit/smoke_fingerprints/
+      # next-seam-1808.json. Its name survives only in the two
+      # numbered companion records' notes, which named the
+      # move's own record by the name it carried in flight —
+      # the records are append-only, so the notes stand as
+      # written, naming what was true then, not a route
+      # anything still takes. Those surviving namings are
+      # confessed here, file by file — this ruleset's own
+      # naming of it, in this confession, included; any other
+      # naming of the removed file is drift and fails
+      # (issue #2387).
+      - "tests/unit/smoke_fingerprints/092-seam-1808-territory.json|tests/unit/smoke_fingerprints/next-seam-1808.json"
+      - "tests/unit/smoke_fingerprints/092-seam-1808-workflow.json|tests/unit/smoke_fingerprints/next-seam-1808.json"
+      - "design/prove_rules.yaml|tests/unit/smoke_fingerprints/next-seam-1808.json"
   docs-size:
     limit: 8000
     tiers:
