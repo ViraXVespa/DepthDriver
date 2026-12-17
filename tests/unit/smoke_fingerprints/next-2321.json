@@ -2,17 +2,17 @@
   "issues": [
     "#2321"
   ],
-  "note": "The fingerprints action:body, action:proportion and action:smooth carried until the mesh judging stopped reloading the judged mesh for every panel claim a reading raises (issue #2321). The mesh corroboration layer stands in the judge part those three cases carry: the panel verdict now reads off the corroboration context's own front raster \u2014 the same reading the path verdict returns \u2014 computed once per entry instead of a reload, weld and raster per claim; the settling reports its progress in the run's log as it goes; and the review's corroboration block states the claim count the reading raised. Only the three mesh-judged action cases moved \u2014 no other case's closure reaches the corroboration layer. The entries the laptop holds under the old values read stale and are owed one re-run under the judging as it now stands. The move was first recorded against the standings after record 084 (#1696); the #1952 record landed in flight while the branch stood open and stands as record 085, moving all three values itself, and the #1914 record then landed on main in flight form behind it, moving all three values again, so the record was re-recorded on the merged tree at the landing prep, against the fold after record 085 with the #1914 record folding after it.",
+  "note": "The fingerprints action:body, action:proportion and action:smooth carried until the mesh judging stopped reloading the judged mesh for every panel claim a reading raises (issue #2321). The mesh corroboration layer stands in the judge part those three cases carry: the panel verdict now reads off the corroboration context's own front raster \u2014 the same reading the path verdict returns \u2014 computed once per entry instead of a reload, weld and raster per claim; the settling reports its progress in the run's log as it goes; and the review's corroboration block states the claim count the reading raised. Only the three mesh-judged action cases moved \u2014 no other case's closure reaches the corroboration layer. The entries the laptop holds under the old values read stale and are owed one re-run under the judging as it now stands. The move was first recorded against the standings after record 084 (#1696); records 085 (#1952), 086 (#1914), 087 (#1859) and 088 (#2176) landed while the branch stood in flight, each moving these values itself, and record 089 (#2132, the per-action granularity split) landed behind them, moving all three values again, so the record was re-recorded on the merged tree at the landing prep, against the standings after record 089.",
   "pin": "PRE_2321_ACTION_FINGERPRINTS",
   "seq": null,
   "supersedes": {
-    "action:body": "7c305f6bab939896",
-    "action:proportion": "2f420c2d4a490397",
-    "action:smooth": "5b4092d533099399"
+    "action:body": "f9f6e6b2177c2d2d",
+    "action:proportion": "d1f26bd805299466",
+    "action:smooth": "327df4dd1975ebb8"
   },
   "values": {
-    "action:body": "42b01992fd1219c6",
-    "action:proportion": "cae0105dd6c234fb",
-    "action:smooth": "5451418c7307b18b"
+    "action:body": "4808a22e4cbc9b62",
+    "action:proportion": "5415944d53a2e9c0",
+    "action:smooth": "cff281082cd0f3a7"
   }
 }
