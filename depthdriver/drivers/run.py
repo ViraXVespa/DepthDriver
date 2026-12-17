@@ -75,6 +75,25 @@ class RunError(ValueError):
     pass
 
 
+class LeftOutError(RunError):
+    """The run's kind is one the active hardware profile leaves out on
+    purpose (profiles.left_out): no setup of that kind fits the card, so
+    the run refuses with the profile's own reason instead of queueing
+    the catalog's first workflow of the kind — the setup the profile
+    was written to exclude (issue #1775). Carries the kind, the profile
+    and the why line, so a reader that reports refusals in its own
+    shape (the smoke sweep records such a case blocked, not failed)
+    can name them without parsing these words."""
+
+    def __init__(self, kind: str, profile: dict, why: str):
+        self.kind = kind
+        self.profile = profile
+        self.why = why
+        pid = str(profile.get("id") or "active")
+        super().__init__(f"no workflow for {kind!r}: your {pid} hardware profile "
+                         f"leaves {kind} out: {why}")
+
+
 @dataclass
 class Plan:
     workflow: dict
@@ -214,12 +233,17 @@ def _no_workflow_words(kind: str) -> str:
 
 def choose(game, kind: str, *, workflow: str | None = None, recipe_model: str | None = None, host: dict | None = None) -> dict:
     wid = workflow or recipe_model
+    profile = None
     if not wid:
-        wid, _by = profiles.pick(kind, game.models, profiles.active(host or {}))
+        profile = profiles.active(host or {})
+        wid, _by = profiles.pick(kind, game.models, profile)
     w = catalog.workflow(str(wid)) if wid else None
     if w is None:
         if wid:
             raise RunError(f"no workflow {wid!r} for {kind}")
+        why = profiles.left_out(kind, game.models, profile) if profile is not None else None
+        if why is not None:
+            raise LeftOutError(kind, profile, why)
         raise RunError(_no_workflow_words(kind))
     if workflow is None and recipe_model is None and w["kind"] != kind and not (kind == "still" and w["kind"] == "multi-ref-still"):
         raise RunError(f"{w['id']} is a {w['kind']} workflow, not {kind}")

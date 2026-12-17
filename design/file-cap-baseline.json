@@ -75,7 +75,7 @@
   },
  {
     "path": "depthdriver/cli/main.py",
-    "bytes": 65633,
+    "bytes": 65839,
     "raises": [
       {
         "from": 51536,
@@ -142,6 +142,12 @@
         "to": 65633,
         "reason": "CONTRIBUTING.md",
         "issue": "#1782"
+      },
+      {
+        "from": 65633,
+        "to": 65839,
+        "reason": "depthdriver/sizes/runner.py",
+        "issue": "#1775"
       }
     ]
   },
@@ -450,17 +456,23 @@
   ]
  },
  {
-  "path": "depthdriver/core/profiles.py",
-  "bytes": 11853,
-  "raises": [
-   {
-    "from": 11702,
-    "to": 11853,
-    "reason": "design/file-cap-baseline.json,design/docs-baseline.json",
-    "issue": "#1950"
-   }
-  ]
- },
+    "path": "depthdriver/core/profiles.py",
+    "bytes": 13372,
+    "raises": [
+      {
+        "from": 11702,
+        "to": 11853,
+        "reason": "design/file-cap-baseline.json,design/docs-baseline.json",
+        "issue": "#1950"
+      },
+      {
+        "from": 11853,
+        "to": 13372,
+        "reason": "depthdriver/sizes/runner.py",
+        "issue": "#1775"
+      }
+    ]
+  },
  {
   "path": "depthdriver/core/store.py",
   "bytes": 73717,
@@ -766,9 +778,17 @@
   ]
  },
  {
-  "path": "depthdriver/drivers/run.py",
-  "bytes": 34375
- },
+    "path": "depthdriver/drivers/run.py",
+    "bytes": 35492,
+    "raises": [
+      {
+        "from": 34375,
+        "to": 35492,
+        "reason": "depthdriver/sizes/runner.py",
+        "issue": "#1775"
+      }
+    ]
+  },
  {
   "path": "depthdriver/drivers/tune.py",
   "bytes": 12758,
@@ -1162,9 +1182,17 @@
   "bytes": 10173
  },
  {
-  "path": "depthdriver/sizes/runner.py",
-  "bytes": 10230
- },
+    "path": "depthdriver/sizes/runner.py",
+    "bytes": 10600,
+    "raises": [
+      {
+        "from": 10230,
+        "to": 10600,
+        "reason": "depthdriver/sizes/runner.py",
+        "issue": "#1775"
+      }
+    ]
+  },
  {
   "path": "depthdriver/smoke/arbitrate.py",
   "bytes": 21027,
@@ -1323,23 +1351,29 @@
     ]
   },
  {
-  "path": "depthdriver/smoke/runner.py",
-  "bytes": 86924,
-  "raises": [
-   {
-    "from": 85088,
-    "to": 86004,
-    "reason": "the smooth review-reference fix: the smooth handler names the run's front picture, the runner records it as the review's reference, and the sim backend names it the same way",
-    "issue": "#2049"
-   },
-   {
-    "from": 86004,
-    "to": 86924,
-    "reason": "the review-words batch: the promptless action stand-in names the action and its inputs (review contract 7), and the runner derives setup roles from what the setup made",
-    "issue": "#2051"
-   }
-  ]
- },
+    "path": "depthdriver/smoke/runner.py",
+    "bytes": 87204,
+    "raises": [
+      {
+        "from": 85088,
+        "to": 86004,
+        "reason": "the smooth review-reference fix: the smooth handler names the run's front picture, the runner records it as the review's reference, and the sim backend names it the same way",
+        "issue": "#2049"
+      },
+      {
+        "from": 86004,
+        "to": 86924,
+        "reason": "the review-words batch: the promptless action stand-in names the action and its inputs (review contract 7), and the runner derives setup roles from what the setup made",
+        "issue": "#2051"
+      },
+      {
+        "from": 86924,
+        "to": 87204,
+        "reason": "depthdriver/sizes/runner.py",
+        "issue": "#1775"
+      }
+    ]
+  },
  {
   "path": "depthdriver/smoke/verdicts.py",
   "bytes": 126749
@@ -1940,7 +1974,7 @@
  },
  {
     "path": "tools/gpu_feeder.py",
-    "bytes": 12280,
+    "bytes": 19224,
     "raises": [
       {
         "from": null,
@@ -1953,6 +1987,12 @@
         "to": 12280,
         "reason": "tools/gpu_feeder.py",
         "issue": "#2334"
+      },
+      {
+        "from": 12280,
+        "to": 19224,
+        "reason": "the #2353 job classes: entry_problem judges the class denomination (an unknown class or touch is named, never dispatched on a guess), plan_cycle dispatches per lane \u2014 GPU entries on channel idleness, CPU entries on the CPU lane's admission room under queue/settings.json \u2014 and build_job carries the denomination onto the job file; the file crosses the cap with the addition and stands recorded",
+        "issue": "#2353"
       }
     ]
   },
