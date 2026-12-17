@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":34055,"issue":"#2107","path":"tools/check_pr.py","reason":"the bundle guard's scoped form: check_pr runs the carriage judge (tools/app_bundle_check.py) on the PR path and keeps the tree-whole build read unscoped (issue #2107)","to":35012}]

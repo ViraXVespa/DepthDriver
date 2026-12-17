@@ -8,8 +8,9 @@ Run by .github/workflows/claims.yml with the built-in GITHUB_TOKEN only (standar
     python tools/claims.py closeout   list open issues a merged pull request is linked to; change nothing
     python tools/claims.py check-pr   soft check: warn when a PR is not linked to an issue its author claimed
 
-Settings live in .github/claims.yml. State lives on the issue itself: the `claimed` label, the assignee and
-small hidden markers inside the bot's own comments, so nothing else needs storing.
+Settings live in .github/claims.yml. State lives on the issue itself: the `claimed` label, the `desk:` label
+a claim moves and its release returns, the assignee and small hidden markers inside the bot's own comments,
+so nothing else needs storing.
 """
 from __future__ import annotations
 
@@ -34,6 +35,7 @@ DEFAULTS = {
     "release_minutes": 150,
     "max_active_claims": 10,
     "maintainer_associations": ["OWNER", "MEMBER", "COLLABORATOR"],
+    "desks": [],
 }
 CLOSING = re.compile(r"\b(?:close[sd]?|fix(?:es|ed)?|resolve[sd]?)\s*:?\s+(?:[\w.-]+/[\w.-]+)?#(\d+)", re.I)
 MARKER = re.compile(r"<!--\s*" + MARK + r":(\w+)((?:\s+\w+=\S+)*)\s*-->")
@@ -112,6 +114,29 @@ def command_of(body: str) -> str | None:
     return None
 
 
+def desk_of(body: str) -> str | None:
+    """The `desk:<name>` argument on a command's own line (`/claim desk:cutter`), if it carries one.
+
+    The desk rides the command line, as the Author's ruling (2026-12-13, issue #1900) wrote it;
+    a `desk:` word anywhere else in the comment is prose, not the argument."""
+    for line in (body or "").splitlines():
+        line = line.strip()
+        if line:
+            m = re.search(r"\bdesk:([A-Za-z0-9][\w-]*)", line)
+            return m.group(1) if m else None
+    return None
+
+
+def desk_map(cfg: dict) -> dict:
+    """claims.yml's login->desk fallbacks: `desks: [login=desk, ...]`, read when a /claim names no desk."""
+    out = {}
+    for entry in cfg.get("desks", []):
+        login, sep, desk = entry.partition("=")
+        if sep and login.strip() and desk.strip():
+            out[login.strip()] = desk.strip()
+    return out
+
+
 def is_bot(user: dict | None) -> bool:
     user = user or {}
     return user.get("type") == "Bot" or str(user.get("login", "")).endswith("[bot]")
@@ -128,6 +153,7 @@ class Claims:
         self.gh, self.cfg = gh, cfg
         self.now = now or datetime.now(timezone.utc)
         self.label = cfg["label"]
+        self.desks = desk_map(cfg)
         self.warn = timedelta(minutes=cfg["warn_minutes"])
         self.release = timedelta(minutes=cfg["release_minutes"])
 
@@ -188,11 +214,21 @@ class Claims:
                 f"and open a new draft PR with `Closes #{number}` that mentions the earlier one (or ask a maintainer to let you push to it) instead of starting over.")
 
     # -- /claim
-    def claim(self, number: int, user: str) -> str:
+    def claim(self, number: int, user: str, desk: str | None = None) -> str:
         issue = self.gh.issue(number)
         if issue["state"] != "open":
             self.gh.comment(number, f"@{user} this issue is closed, so there is nothing to claim. Pick an open issue labeled `good first issue`, or one from the roadmap.")
             return "closed"
+        # The claim convention's third act: the claim moves the board's `desk:` label to the
+        # claiming desk. The desk is known the Author's two ways (ruling, 2026-12-13, #1900):
+        # the /claim comment's `desk:` argument first, claims.yml's login mapping as fallback.
+        desk = desk or self.desks.get(user)
+        if desk:
+            standing = sorted(l.removeprefix("desk:") for l in self.gh.repo_labels() if l.startswith("desk:"))
+            if desk not in standing:
+                self.gh.comment(number, f"@{user} `desk:{desk}` is not a desk this repository carries — its labels name "
+                                        f"{', '.join('desk:' + d for d in standing)}. Claim again naming one of those, or no desk at all.")
+                return "bad-desk"
         comments = self.gh.comments(number)
         who, since, via = self.holder(issue, comments)
         if who:
@@ -217,18 +253,36 @@ class Claims:
             return "limit"
         # one claimant at a time (the workflow also serializes per issue)
         self.gh.add_label(number, self.label)
+        prior_desk = next((l.removeprefix("desk:") for l in issue["labels"] if l.startswith("desk:")), None)
+        if desk and desk != prior_desk:
+            if prior_desk:
+                self.gh.remove_label(number, f"desk:{prior_desk}")
+            self.gh.add_label(number, f"desk:{desk}")
         try:
             assigned = self.gh.add_assignees(number, [user])
         except RuntimeError:
             assigned = []
         until = self.now + self.release
         note = "" if user in assigned else "\n\n(GitHub would not assign you, so this claim is tracked by the label and this comment.)"
+        desk_note = ""
+        if desk:
+            if prior_desk and prior_desk != desk:
+                desk_note = f" The claim moves the board's desk label from `desk:{prior_desk}` to `desk:{desk}`; releasing returns it."
+            elif prior_desk == desk:
+                desk_note = f" The board already reads `desk:{desk}`; the claim stands under it."
+            else:
+                desk_note = f" The claim puts the board's desk label at `desk:{desk}`; releasing returns it to `desk:pool`."
+        fields = {"holder": user, "claimed": fmt_time(self.now), "expires": fmt_time(until)}
+        if desk:
+            fields["desk"] = desk
+            if prior_desk and prior_desk != desk:
+                fields["desk_was"] = prior_desk
         earlier = self._pr_links(number, user, others=True)
         before = ("\n\n**Earlier work to continue from:** " + ", ".join(f"#{pr['number']} (by @{pr['author']})" for pr in earlier)
                   + ". Run `gh pr checkout N`, push it to your branch or fork, and open your draft PR from there instead of starting over.") if earlier else ""
         self.gh.comment(number, (
-            f"{marker('claim', holder=user, claimed=fmt_time(self.now), expires=fmt_time(until))}\n"
-            f"@{user} is on it. Claimed {nice(self.now)}.\n\n"
+            f"{marker('claim', **fields)}\n"
+            f"@{user} is on it. Claimed {nice(self.now)}.{desk_note}\n\n"
             f"**Right now:** open a **draft pull request** with `Closes #{number}` in its description (from your branch or fork), and keep pushing your work in progress to it. "
             f"That PR is the handoff point if you have to stop.\n\n"
             f"- **Before the draft PR:** run the pre-PR landing gate — `python tools/pre_pr_gate.py` — and let it pass on the branch (protocol/worker-discipline.md). A `/checkin` comment here keeps the claim alive while you work.\n"
@@ -275,6 +329,36 @@ class Claims:
         self.gh.remove_assignees(number, [who])
         if self.label in issue["labels"]:
             self.gh.remove_label(number, self.label)
+        self._return_desk(number, issue)
+
+    def _return_desk(self, number: int, issue: dict) -> None:
+        """Undo the claim's desk move, reversing the claim convention's third act.
+
+        The claim marker is the record: it names the desk the claim took
+        (`desk`) and the desk that stood before it (`desk_was`, defaulting
+        to the pool a claim is normally taken from). A claim that moved no
+        desk — none was named or mapped — leaves the labels alone, and so
+        does a hand assignment, which carries no marker at all. The idle
+        sweep frees through here too, so its releases return the desk by
+        the same read."""
+        fields: dict = {}
+        for c in self.gh.comments(number):
+            kind = read_marker(c["body"]) if is_bot(c.get("user")) else None
+            if not kind:
+                continue
+            if kind[0] == "claim":
+                fields = kind[1]
+            elif kind[0] == "release":
+                fields = {}
+        if "desk" not in fields:
+            return
+        back = fields.get("desk_was", "pool")
+        current = [l for l in issue["labels"] if l.startswith("desk:")]
+        for label in current:
+            if label != f"desk:{back}":
+                self.gh.remove_label(number, label)
+        if f"desk:{back}" not in current:
+            self.gh.add_label(number, f"desk:{back}")
 
     def on_closed(self, number: int) -> str:
         issue = self.gh.issue(number)
@@ -402,6 +486,9 @@ class Gh:
     def comment(self, n: int, body: str) -> None:
         self._req("POST", f"/repos/{self.repo}/issues/{n}/comments", {"body": body})
 
+    def repo_labels(self) -> list[str]:
+        return [l["name"] for l in self._pages(f"/repos/{self.repo}/labels")]
+
     def add_label(self, n: int, label: str) -> None:
         self._req("POST", f"/repos/{self.repo}/issues/{n}/labels", {"labels": [label]})
 
@@ -477,7 +564,7 @@ def run_event(claims: Claims, event_name: str, event: dict) -> str:
             return "pr-checkin-unlinked"
         return ",".join(results)
     if cmd == "claim":
-        return claims.claim(number, login)
+        return claims.claim(number, login, desk_of(comment.get("body", "")))
     if cmd == "release":
         return claims.release_by(number, login, comment.get("author_association", "NONE"))
     if cmd == "checkin":
