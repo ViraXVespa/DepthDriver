@@ -103,9 +103,9 @@ checks:
       # naming of it, in this confession, included; any other
       # naming of the removed file is drift and fails
       # (issue #2387).
-      - "tests/unit/smoke_fingerprints/092-seam-1808-territory.json|tests/unit/smoke_fingerprints/next-seam-1808.json"
-      - "tests/unit/smoke_fingerprints/092-seam-1808-workflow.json|tests/unit/smoke_fingerprints/next-seam-1808.json"
-      - "design/prove_rules.yaml|tests/unit/smoke_fingerprints/next-seam-1808.json"
+      - "tests/unit/smoke_fingerprints/092-seam-1808-territory.json|next-seam-1808.json"
+      - "tests/unit/smoke_fingerprints/092-seam-1808-workflow.json|next-seam-1808.json"
+      - "design/prove_rules.yaml|next-seam-1808.json"
   docs-size:
     limit: 8000
     tiers:
