@@ -2155,5 +2155,17 @@
     "issue": "#1954"
    }
   ]
- }
+ },
+ {
+    "path": "tools/vram_check.py",
+    "bytes": 17152,
+    "raises": [
+      {
+        "from": null,
+        "to": 17152,
+        "reason": "the VRAM sync (issue #2110): vram_check gains the --write mode and the Fits judgement; VRAM.md's intro and the generated-files inventory row name the write",
+        "issue": "#2110"
+      }
+    ]
+  }
 ]
