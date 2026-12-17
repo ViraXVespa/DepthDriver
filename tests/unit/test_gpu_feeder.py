@@ -628,6 +628,31 @@ class RouteTests(FeederCase):
         self.assertEqual([j["feeder_entry"] for j in self.pending_jobs()],
                          ["a2"])
 
+    def test_route_standing_compares_instants_not_strings(self):
+        # The live shape that taught this: staged_at is stamped by
+        # the staging machine in ITS offset (here UTC), a result's
+        # finished_at by the laptop's runner in its own (-06:00).
+        # As strings, 21:35Z reads AFTER 15:40-06:00; as instants,
+        # the staging (15:35 local) precedes the failure (15:40
+        # local) — the route stands broken.
+        a1 = entry("a1", priority=9, route="route-a",
+                   staged_at="2026-12-14T21:35:44+00:00")
+        self.stage([a1])
+        self.cycle()
+        self.finish_job(self.pending_jobs()[0], "refused",
+                        "2026-12-14T15:40:29-06:00")
+        self.restage(entry("a2", priority=8, route="route-a",
+                           staged_at="2026-12-14T21:36:06+00:00"))
+        state = self.cycle()
+        self.assertEqual(state["broken_routes"][0]["route"], "route-a")
+        self.assertEqual(state["route_holds"][0]["entry"], "a2")
+        # A re-stage genuinely after the failure — 23:00Z is
+        # 17:00 local — re-enters the route, in any offset.
+        self.restage(entry("a3", priority=7, route="route-a",
+                           staged_at="2026-12-14T23:00:00+00:00"))
+        state = self.cycle()
+        self.assertEqual(state["broken_routes"], [])
+
     def test_blank_route_is_skipped_named(self):
         self.stage([entry("bad", route="  ")])
         self.cycle()

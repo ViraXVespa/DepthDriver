@@ -240,13 +240,38 @@ export const inFlagged = (row) => EYES_CATEGORIES.includes(categoryOf(row)) && !
 // left standing: an unjudged-by-design case whose review passed
 // raised no flag, so nothing in the store can stand it down — it
 // waits for a person's review, as it always has.
-export const VL_FLAG_AUTHOR = "VL review";
+// The note authors that are not a person: the VL review's follow-up
+// flag and the mesh corroboration's backed claim. The names are the
+// backend's — smoke/review.py owns them (its AUTHOR and
+// CORROBORATION_AUTHOR) — and the smoke payload carries them
+// (payload.machine_authors, read from review.py where the payload
+// is built, issue #1861), so the page reads them from the payload
+// it already fetches and no frontend source transcribes them (issue
+// #2300): a rename in review.py alone changes what the page treats
+// as a machine author. Until a payload carrying the names has been
+// read — and on a payload from before the field — no name stands
+// here: the disposition read below simply never matches a machine
+// author, so nothing is classified as a machine's on an invented
+// name, and the standings the coverage layer's accounting carries
+// on the rows are untouched.
+let machineAuthors = null;
+
+export function setMachineAuthors(names) {
+  machineAuthors =
+    names && typeof names.vl_flag === "string" && typeof names.corroboration === "string"
+      ? { vl_flag: names.vl_flag, corroboration: names.corroboration }
+      : null;
+}
+
+export const vlFlagAuthor = () => (machineAuthors ? machineAuthors.vl_flag : null);
+export const corroborationAuthor = () =>
+  (machineAuthors ? machineAuthors.corroboration : null);
 
 export function dispositionOf(row) {
   const e = row.entry;
   if (!e || !row.entry_current) return null;
   for (const n of row.notes || []) {
-    if (n.by !== VL_FLAG_AUTHOR || !n.flagged
+    if (n.by !== vlFlagAuthor() || !n.flagged
       || !n.resolution || typeof n.resolution !== "object") continue;
     const run = n.run || {};
     if (run.at !== e.at || run.fingerprint !== e.fingerprint) continue;

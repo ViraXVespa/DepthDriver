@@ -875,6 +875,7 @@ class SmokeMixin:
     def _smoke_payload(self, doc: dict) -> dict:
         from depthdriver.smoke import coverage as smoke_coverage
         from depthdriver.smoke import ledger as smoke_ledger
+        from depthdriver.smoke import review as smoke_review
 
         cases = self._smoke_cases()
         # Practice claims no checkout stamp (#833): snapshots rebuild
@@ -971,6 +972,16 @@ class SmokeMixin:
                 "counts": counts, "reviews": cov["reviews"],
                 "flagged": cov["flagged"],
                 "vl_flagged": cov["vl_flagged"],
+                # The machine note authors, served from the one source
+                # (smoke/review.py, issue #929) so a page tells a
+                # machine's note from a person's by the names the API
+                # hands it, not by a transcription of its own (issue
+                # #1861: the serving half of the author-names loosening;
+                # the pages' consumption is issue #2300).
+                "machine_authors": {
+                    "vl_flag": smoke_review.AUTHOR,
+                    "corroboration": smoke_review.CORROBORATION_AUTHOR,
+                },
                 "reviewers": smoke_coverage.reviewer_reliability(doc),
                 "covered": counts.get("pass", 0),
                 "total": len(cov["workflows"]) + len(cov["actions"]),

@@ -1,33 +1,22 @@
 """The stale-start probe is required on every watch (issue #936).
 
 A launcher that forgot `remote_stamp` used to build a resident watch
-that silently skipped the refusal. The argument has no default, and
-every production construction passes the real probe.
+that silently skipped the refusal. The argument has no default — a
+construction that omits it fails at call time — and the one
+production construction (the smoke watch command) is exercised here
+at its seam and seen to pass the real probe. An AST scan of all
+production code for Watcher(...) calls stood here until issue #1861:
+with no default to fall back on, the scan only added upkeep.
 """
 from __future__ import annotations
 
-import ast
 import inspect
+import signal
 import unittest
-from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
 
 from depthdriver.smoke import watch as watch_mod
-
-ROOT = Path(__file__).resolve().parents[2]
-
-
-def _watcher_calls(path: Path) -> list[ast.Call]:
-    tree = ast.parse(path.read_text(encoding="utf-8"))
-    found = []
-    for node in ast.walk(tree):
-        if not isinstance(node, ast.Call):
-            continue
-        func = node.func
-        name = func.id if isinstance(func, ast.Name) else (
-            func.attr if isinstance(func, ast.Attribute) else None)
-        if name == "Watcher":
-            found.append(node)
-    return found
 
 
 class StaleStartWiring(unittest.TestCase):
@@ -35,24 +24,40 @@ class StaleStartWiring(unittest.TestCase):
         with self.assertRaises(TypeError):
             watch_mod.Watcher(object())
 
-    def test_every_production_watch_wires_the_real_probe(self):
+    def test_the_probe_argument_has_no_default(self):
         param = inspect.signature(watch_mod.Watcher.__init__).parameters["remote_stamp"]
         self.assertIs(param.default, inspect.Parameter.empty)
-        problems = []
-        callers = []
-        for path in (ROOT / "depthdriver").rglob("*.py"):
-            for call in _watcher_calls(path):
-                callers.append(path)
-                wired = next((kw.value for kw in call.keywords if kw.arg == "remote_stamp"), None)
-                where = f"{path.relative_to(ROOT)}:{call.lineno}"
-                if wired is None:
-                    problems.append(f"{where} constructs a Watcher without remote_stamp")
-                elif isinstance(wired, ast.Constant) and wired.value is None:
-                    problems.append(f"{where} passes remote_stamp=None")
-        self.assertEqual(problems, [])
-        self.assertTrue(callers, "no production Watcher construction to check")
-        cli = (ROOT / "depthdriver" / "smoke" / "cli.py").read_text(encoding="utf-8")
-        self.assertIn("remote_stamp=watch_mod.checkout_remote_head", cli)
+
+    def test_the_watch_command_wires_the_real_probe(self):
+        # Run the production construction with its machinery mocked at
+        # the seams (the lock, the ComfyUI client, the watcher itself)
+        # and read what the command actually hands the watcher: the
+        # behaviour, judged where the wiring happens.
+        from depthdriver.smoke import cli as smoke_cli
+
+        captured = {}
+
+        class CapturingWatcher:
+            def __init__(self, client, **kwargs):
+                captured.update(kwargs)
+
+            def run(self):
+                return {}
+
+        lock = mock.Mock()
+        lock.acquire.return_value = None
+        client = mock.Mock()
+        client.queue_depth.return_value = 1
+        args = SimpleNamespace(idle_seconds=0, confirm_seconds=0,
+                               settle_seconds=0, review_timeout_seconds=0)
+        with mock.patch.object(watch_mod, "WatchLock", return_value=lock), \
+                mock.patch.object(watch_mod, "Watcher", CapturingWatcher), \
+                mock.patch("depthdriver.comfy.client.Client") as client_cls, \
+                mock.patch("depthdriver.config.host.load_host", return_value=object()), \
+                mock.patch.object(signal, "signal", lambda *a, **k: None):
+            client_cls.from_host.return_value = client
+            self.assertEqual(smoke_cli._cmd_watch(args), 0)
+        self.assertIs(captured["remote_stamp"], watch_mod.checkout_remote_head)
 
 
 if __name__ == "__main__":

@@ -16863,6 +16863,10 @@
     },
     "covered": 0,
     "flagged": 0,
+    "machine_authors": {
+      "corroboration": "Mesh corroboration",
+      "vl_flag": "VL review"
+    },
     "models": [
       {
         "file": "CLIP-ViT-H-14-laion2B-s32B-b79K.safetensors",

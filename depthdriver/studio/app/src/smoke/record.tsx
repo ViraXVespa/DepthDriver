@@ -23,7 +23,7 @@ import {
   needsEyes,
   personFailNote,
   personFlagNote,
-  CORROBORATION_AUTHOR,
+  corroborationAuthor,
 } from "./categories";
 import { artifactView, inputView, itemPair, judgeKindOf, madeHead, outputView } from "./media";
 import type { ArtifactRef, SmokeEntry, SmokeNote, SmokeRow, Suspicion } from "./types";
@@ -293,7 +293,7 @@ export function ReviewBlock({ entry }: { entry: SmokeEntry }) {
 // deleting anything. #693: on the judging surface a note WITH WORDS
 // is the review itself; a flag-only save is not a verdict.
 function flagWords(note: SmokeNote): string {
-  return note.by === CORROBORATION_AUTHOR
+  return note.by === corroborationAuthor()
     ? "Mesh corroboration — a defect claim checked against the mesh and backed by measurement"
     : "Flagged for a look";
 }
@@ -477,7 +477,7 @@ export function NotesBlock({
             <summary>{notes.length === 1 ? "1 earlier note" : `${notes.length} earlier notes`}</summary>
             <ul className="notes">
               {notes.map((n) => (
-                <li key={n.id} className={[n.resolution ? "resolved" : "", n.by === CORROBORATION_AUTHOR ? "corroborated" : ""].filter(Boolean).join(" ") || undefined}>
+                <li key={n.id} className={[n.resolution ? "resolved" : "", n.by === corroborationAuthor() ? "corroborated" : ""].filter(Boolean).join(" ") || undefined}>
                   <div className="grow">
                     {noteLine(n, row, { onResolve: beginResolve, onEdit: beginEdit })}
                     {editorFor(n)}
@@ -499,7 +499,7 @@ export function NotesBlock({
       {notes.length ? (
         <ul className="notes">
           {notes.map((n) => (
-            <li key={n.id} className={[n.resolution ? "resolved" : "", n.by === CORROBORATION_AUTHOR ? "corroborated" : ""].filter(Boolean).join(" ") || undefined}>
+            <li key={n.id} className={[n.resolution ? "resolved" : "", n.by === corroborationAuthor() ? "corroborated" : ""].filter(Boolean).join(" ") || undefined}>
               <div className="grow">
                 {noteLine(n, row, { onResolve: beginResolve, onEdit: beginEdit })}
                 {editorFor(n)}
