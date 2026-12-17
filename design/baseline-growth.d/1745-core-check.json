@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":13551,"issue":"#1745","path":"depthdriver/core/check.py","reason":"issue #1745: dd check wires the loader-folder guard beside the variant guard","to":13637}]

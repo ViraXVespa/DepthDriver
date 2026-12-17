@@ -90,6 +90,7 @@ Rules that apply to every doc here:
 | Doc | Covers | Status |
 |---|---|---|
 | `studio-rebuild.md` | The studio interface layer, designed as if the old UI does not exist: §§2–6 the system (palette, colour semantics, state vocabulary, navigation, components), §7 every screen, §8 the responsive system, §9 the failings register, §10 the extension rules, §13 the verification standard. | in build |
+| design/region-patches.md | region patches: an agent-route edit that declares its region first — the patch format, its precondition, atomic apply and counted audit | in build |
 
 ## The tool's designs (promoted from `docs/design/`, 2026-12-09)
 
