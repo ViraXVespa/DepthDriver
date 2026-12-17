@@ -1,0 +1,5 @@
+bump: patch
+ship: yes
+kind: changed
+
+Case fingerprints now price the driver material a case's own run exercises, per action (issue #2132). The driver part of a workflow or action case's fingerprint carried the three run-path modules — `drivers/run.py`, `comfy/workflows.py`, `comfy/client.py` — hashed whole beside the source closure of the run path (issue #1754), so any edit to those files staled every case that travels the ComfyUI path, reached or not: a 23-line change to `comfy.workflows.splice` (issue #1928) moved 95 of 122 fingerprints, though splice stands in no kind's closure and is exercised only by the studio's chain compile, a route no smoke case runs. The whole-file component is retired; the part is the case's driver kind and the closure's identity alone, so an edit to code the path reaches stales exactly the cases whose closures include it, and an edit to material no case's path reaches stales none. Every workflow and action case's fingerprint moved once at this change — the currency cost of the machinery moving — recorded as the #2132 fingerprint move with its three views; entries recorded under the old values read stale and are owed one re-run.

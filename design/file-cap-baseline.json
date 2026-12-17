@@ -193,7 +193,7 @@
  },
  {
   "path": "depthdriver/config/load.py",
-  "bytes": 41079,
+  "bytes": 42201,
   "raises": [
    {
     "from": 35228,
@@ -218,6 +218,12 @@
     "to": 41079,
     "reason": "issue #1914: a brick's requires, inputs and gates are read \u2014 the declarations reader lands in catalog/bricks.py and its shares land in load, check, the Build list and the doctor",
     "issue": "#1914"
+   },
+   {
+    "from": 41079,
+    "to": 42201,
+    "reason": "the hidden-name gate learns the host's case rules (issue #1859): host_folds_name_case and the folding comparison in Game.hidden",
+    "issue": "#1859"
    }
   ]
  },
@@ -504,101 +510,113 @@
   ]
  },
  {
-  "path": "depthdriver/data/__init__.py",
-  "bytes": 199834,
-  "raises": [
-   {
-    "from": 161972,
-    "to": 162514,
-    "reason": "the prompts block marked legacy on the surfaces that present it, and the set_fields refusal note",
-    "issue": "#2062"
-   },
-   {
-    "from": 162514,
-    "to": 166706,
-    "reason": "the scene panel-graph check (_scene_panel_problems) and its dialog_problems wiring land in the data module",
-    "issue": "#2120"
-   },
-   {
-    "from": 166706,
-    "to": 168790,
-    "reason": "the inverse-name collision check (_check_inverse_names) and its load_relations wiring land in the data module",
-    "issue": "#1921"
-   },
-   {
-    "from": 168790,
-    "to": 170766,
-    "reason": "set_fields applies its batch to one in-memory copy and saves once: the _apply_* split of set_field and its dispatched setters lands in the data module",
-    "issue": "#1964"
-   },
-   {
-    "from": 170766,
-    "to": 171627,
-    "reason": "the lookups answer from the index: the derived tag table and tag index on the SQLite backend, tags on the files index rows, and the index-row name comparison in find and resolve_subject (issue #1962)",
-    "issue": "#1962"
-   },
-   {
-    "from": 171627,
-    "to": 171777,
-    "reason": "the fixed project id: Game.project_id, the init minting, the record stamp and the resolve caller (issue #1959)",
-    "issue": "#1959"
-   },
-   {
-    "from": 171777,
-    "to": 172548,
-    "reason": "set_field refuses a step-named path with the sections path written out",
-    "issue": "#1913"
-   },
-   {
-    "from": 172548,
-    "to": 179811,
-    "reason": "the condition-key near-miss sweep (condition_key_notes in the data module), its dd check wiring and its progression design words land",
-    "issue": "#2121"
-   },
-   {
-    "from": 179811,
-    "to": 192630,
-    "reason": "remove_subject and the referential sweep (referential_problems and the named-path walk) land in the data module",
-    "issue": "#1954"
-   },
-   {
-    "from": 192630,
-    "to": 199834,
-    "reason": "issue #1952: the data layer carries the dialog and marker one-home machinery on the merged tree",
-    "issue": "#1952"
-   }
-  ]
- },
+    "path": "depthdriver/data/__init__.py",
+    "bytes": 200700,
+    "raises": [
+      {
+        "from": 161972,
+        "to": 162514,
+        "reason": "the prompts block marked legacy on the surfaces that present it, and the set_fields refusal note",
+        "issue": "#2062"
+      },
+      {
+        "from": 162514,
+        "to": 166706,
+        "reason": "the scene panel-graph check (_scene_panel_problems) and its dialog_problems wiring land in the data module",
+        "issue": "#2120"
+      },
+      {
+        "from": 166706,
+        "to": 168790,
+        "reason": "the inverse-name collision check (_check_inverse_names) and its load_relations wiring land in the data module",
+        "issue": "#1921"
+      },
+      {
+        "from": 168790,
+        "to": 170766,
+        "reason": "set_fields applies its batch to one in-memory copy and saves once: the _apply_* split of set_field and its dispatched setters lands in the data module",
+        "issue": "#1964"
+      },
+      {
+        "from": 170766,
+        "to": 171627,
+        "reason": "the lookups answer from the index: the derived tag table and tag index on the SQLite backend, tags on the files index rows, and the index-row name comparison in find and resolve_subject (issue #1962)",
+        "issue": "#1962"
+      },
+      {
+        "from": 171627,
+        "to": 171777,
+        "reason": "the fixed project id: Game.project_id, the init minting, the record stamp and the resolve caller (issue #1959)",
+        "issue": "#1959"
+      },
+      {
+        "from": 171777,
+        "to": 172548,
+        "reason": "set_field refuses a step-named path with the sections path written out",
+        "issue": "#1913"
+      },
+      {
+        "from": 172548,
+        "to": 179811,
+        "reason": "the condition-key near-miss sweep (condition_key_notes in the data module), its dd check wiring and its progression design words land",
+        "issue": "#2121"
+      },
+      {
+        "from": 179811,
+        "to": 192630,
+        "reason": "remove_subject and the referential sweep (referential_problems and the named-path walk) land in the data module",
+        "issue": "#1954"
+      },
+      {
+        "from": 192630,
+        "to": 199834,
+        "reason": "issue #1952: the data layer carries the dialog and marker one-home machinery on the merged tree",
+        "issue": "#1952"
+      },
+      {
+        "from": 199834,
+        "to": 200700,
+        "reason": "the decision-name index lands in the data export (#1911): export_decisions and the export's decisions key in depthdriver/data/__init__.py, the export command/tool descriptions naming it, and the docs that state what data.json carries (docs/EXPORT.md, design/dialogue-choices.md, design/story-scenes.md, design/game-data.md, with the MCP inventory and docs index regenerated)",
+        "issue": "#1911"
+      }
+    ]
+  },
  {
-  "path": "depthdriver/data/cli.py",
-  "bytes": 106329,
-  "raises": [
-   {
-    "from": 103812,
-    "to": 103825,
-    "reason": "the prompts block marked legacy on the surfaces that present it, and the set_fields refusal note",
-    "issue": "#2062"
-   },
-   {
-    "from": 103825,
-    "to": 104160,
-    "reason": "the #1919 mine-marking lands on all four surfaces at once: the CLI answer, the Studio data save and section save, and the MCP set answers with their flagged list",
-    "issue": "#1919"
-   },
-   {
-    "from": 104160,
-    "to": 104257,
-    "reason": "the files store's index sweep and type-change move (issue #1957), composed on current main at the finishing pass",
-    "issue": "#1957"
-   },
-   {
-    "from": 104257,
-    "to": 106329,
-    "reason": "the remove-subject verb and its report printing, and graph's missing-subject rendering",
-    "issue": "#1954"
-   }
-  ]
- },
+    "path": "depthdriver/data/cli.py",
+    "bytes": 106354,
+    "raises": [
+      {
+        "from": 103812,
+        "to": 103825,
+        "reason": "the prompts block marked legacy on the surfaces that present it, and the set_fields refusal note",
+        "issue": "#2062"
+      },
+      {
+        "from": 103825,
+        "to": 104160,
+        "reason": "the #1919 mine-marking lands on all four surfaces at once: the CLI answer, the Studio data save and section save, and the MCP set answers with their flagged list",
+        "issue": "#1919"
+      },
+      {
+        "from": 104160,
+        "to": 104257,
+        "reason": "the files store's index sweep and type-change move (issue #1957), composed on current main at the finishing pass",
+        "issue": "#1957"
+      },
+      {
+        "from": 104257,
+        "to": 106329,
+        "reason": "the remove-subject verb and its report printing, and graph's missing-subject rendering",
+        "issue": "#1954"
+      },
+      {
+        "from": 106329,
+        "to": 106354,
+        "reason": "the decision-name index lands in the data export (#1911): export_decisions and the export's decisions key in depthdriver/data/__init__.py, the export command/tool descriptions naming it, and the docs that state what data.json carries (docs/EXPORT.md, design/dialogue-choices.md, design/story-scenes.md, design/game-data.md, with the MCP inventory and docs index regenerated)",
+        "issue": "#1911"
+      }
+    ]
+  },
  {
   "path": "depthdriver/data/dataset.py",
   "bytes": 24820
@@ -683,13 +701,19 @@
  },
  {
   "path": "depthdriver/drivers/proportion.py",
-  "bytes": 55217,
+  "bytes": 55736,
   "raises": [
    {
     "from": 52498,
     "to": 55217,
     "reason": "issue #2092: mesh judging bound \u2014 context reuse, welded raster, hooking piece labels",
     "issue": "#2092"
+   },
+   {
+    "from": 55217,
+    "to": 55736,
+    "reason": "issue #2321: the panel verdict rides the corroboration context — _panel_verdict and the bounded progress record in corroborate.py; the progress line and the judged record's claim count in the meshset run",
+    "issue": "#2321"
    }
   ]
  },
@@ -910,107 +934,125 @@
   "bytes": 13675
  },
  {
-  "path": "depthdriver/mcp/server.py",
-  "bytes": 195742,
-  "raises": [
-   {
-    "from": 177543,
-    "to": 178964,
-    "reason": "the startup refusal loop (serve_refusal) lands in the MCP server module",
-    "issue": "#2061"
-   },
-   {
-    "from": 178964,
-    "to": 179750,
-    "reason": "the set tool description states the pictures row schema and the chain.edits change rows",
-    "issue": "#2064"
-   },
-   {
-    "from": 179750,
-    "to": 179923,
-    "reason": "the prompts block marked legacy on the surfaces that present it, and the set_fields refusal note",
-    "issue": "#2062"
-   },
-   {
-    "from": 179923,
-    "to": 183118,
-    "reason": "the prompt packet gains its identity, parts and premises parts",
-    "issue": "#2063"
-   },
-   {
-    "from": 183118,
-    "to": 188660,
-    "reason": "the agent-route tune exposure (#2065): run_tune's standing lines in tune.py, and the MCP tune family (tune_start/tune_answer/tune_status) in server.py",
-    "issue": "#2065"
-   },
-   {
-    "from": 188660,
-    "to": 192334,
-    "reason": "the eleven unpaged MCP list operations take the contract's limit/offset paging (issue #1925)",
-    "issue": "#1925"
-   },
-   {
-    "from": 192334,
-    "to": 192397,
-    "reason": "issue #1933 adds the palette-snap skip and its plain-words warning to the pack, check, load and pack-choice surfaces",
-    "issue": "#1933"
-   },
-   {
-    "from": 192397,
-    "to": 192894,
-    "reason": "refs_drift's out argument goes through the MCP write gate: the named _h_refs_drift handler, and the gate named in the refs_drift, set and set_many descriptions (issue #1843)",
-    "issue": "#1843"
-   },
-   {
-    "from": 192894,
-    "to": 194476,
-    "reason": "the #1919 mine-marking lands on all four surfaces at once: the CLI answer, the Studio data save and section save, and the MCP set answers with their flagged list",
-    "issue": "#1919"
-   },
-   {
-    "from": 194476,
-    "to": 194511,
-    "reason": "issue #1891: the read-only voicecheck fix \u2014 the handler's refusal comment in server.py, re-based on the merged tree",
-    "issue": "#1891"
-   },
-   {
-    "from": 194511,
-    "to": 194788,
-    "reason": "issue #2091: patch classified in the MCP write gate \u2014 its conditional case in _img_writes",
-    "issue": "#2091"
-   },
-   {
-    "from": 194788,
-    "to": 195742,
-    "reason": "the remove_subject tool and its handler join the subjects family",
-    "issue": "#1954"
-   }
-  ]
- },
+    "path": "depthdriver/mcp/server.py",
+    "bytes": 195767,
+    "raises": [
+      {
+        "from": 177543,
+        "to": 178964,
+        "reason": "the startup refusal loop (serve_refusal) lands in the MCP server module",
+        "issue": "#2061"
+      },
+      {
+        "from": 178964,
+        "to": 179750,
+        "reason": "the set tool description states the pictures row schema and the chain.edits change rows",
+        "issue": "#2064"
+      },
+      {
+        "from": 179750,
+        "to": 179923,
+        "reason": "the prompts block marked legacy on the surfaces that present it, and the set_fields refusal note",
+        "issue": "#2062"
+      },
+      {
+        "from": 179923,
+        "to": 183118,
+        "reason": "the prompt packet gains its identity, parts and premises parts",
+        "issue": "#2063"
+      },
+      {
+        "from": 183118,
+        "to": 188660,
+        "reason": "the agent-route tune exposure (#2065): run_tune's standing lines in tune.py, and the MCP tune family (tune_start/tune_answer/tune_status) in server.py",
+        "issue": "#2065"
+      },
+      {
+        "from": 188660,
+        "to": 192334,
+        "reason": "the eleven unpaged MCP list operations take the contract's limit/offset paging (issue #1925)",
+        "issue": "#1925"
+      },
+      {
+        "from": 192334,
+        "to": 192397,
+        "reason": "issue #1933 adds the palette-snap skip and its plain-words warning to the pack, check, load and pack-choice surfaces",
+        "issue": "#1933"
+      },
+      {
+        "from": 192397,
+        "to": 192894,
+        "reason": "refs_drift's out argument goes through the MCP write gate: the named _h_refs_drift handler, and the gate named in the refs_drift, set and set_many descriptions (issue #1843)",
+        "issue": "#1843"
+      },
+      {
+        "from": 192894,
+        "to": 194476,
+        "reason": "the #1919 mine-marking lands on all four surfaces at once: the CLI answer, the Studio data save and section save, and the MCP set answers with their flagged list",
+        "issue": "#1919"
+      },
+      {
+        "from": 194476,
+        "to": 194511,
+        "reason": "issue #1891: the read-only voicecheck fix \u2014 the handler's refusal comment in server.py, re-based on the merged tree",
+        "issue": "#1891"
+      },
+      {
+        "from": 194511,
+        "to": 194788,
+        "reason": "issue #2091: patch classified in the MCP write gate \u2014 its conditional case in _img_writes",
+        "issue": "#2091"
+      },
+      {
+        "from": 194788,
+        "to": 195742,
+        "reason": "the remove_subject tool and its handler join the subjects family",
+        "issue": "#1954"
+      },
+      {
+        "from": 195742,
+        "to": 195767,
+        "reason": "the decision-name index lands in the data export (#1911): export_decisions and the export's decisions key in depthdriver/data/__init__.py, the export command/tool descriptions naming it, and the docs that state what data.json carries (docs/EXPORT.md, design/dialogue-choices.md, design/story-scenes.md, design/game-data.md, with the MCP inventory and docs index regenerated)",
+        "issue": "#1911"
+      }
+    ]
+  },
  {
-  "path": "depthdriver/mesh/corroborate.py",
-  "bytes": 51125,
-  "raises": [
-   {
-    "from": 38074,
-    "to": 38545,
-    "reason": "the mesh prompt floors (issues #2008-#2012): the part-inventory charge in review.py, the occupancy-leg decoupling in corroborate.py, the shared clay frame and right view in the smoke media module",
-    "issue": "#2008"
-   },
-   {
-    "from": 38545,
-    "to": 40546,
-    "reason": "issue #2092: mesh judging bound \u2014 context reuse, welded raster, hooking piece labels",
-    "issue": "#2092"
-   },
-   {
-    "from": 40546,
-    "to": 51125,
-    "reason": "issue #2140: corroboration settler fixes \u2014 per-side counts, per-part pose and thinness, view denomination, word-grain features",
-    "issue": "#2140"
-   }
-  ]
- },
+    "path": "depthdriver/mesh/corroborate.py",
+    "bytes": 57604,
+    "raises": [
+      {
+        "from": 38074,
+        "to": 38545,
+        "reason": "the mesh prompt floors (issues #2008-#2012): the part-inventory charge in review.py, the occupancy-leg decoupling in corroborate.py, the shared clay frame and right view in the smoke media module",
+        "issue": "#2008"
+      },
+      {
+        "from": 38545,
+        "to": 40546,
+        "reason": "issue #2092: mesh judging bound \u2014 context reuse, welded raster, hooking piece labels",
+        "issue": "#2092"
+      },
+      {
+        "from": 40546,
+        "to": 51125,
+        "reason": "issue #2140: corroboration settler fixes \u2014 per-side counts, per-part pose and thinness, view denomination, word-grain features",
+        "issue": "#2140"
+      },
+      {
+        "from": 51125,
+        "to": 55456,
+        "reason": "the proportion fix (issue #2176): the view-scoped proportion settlement in corroborate.py, and in review.py the proportion leg charged wherever declared parts stand with the diminished-part naming and the version 10 contract note \u2014 the size question asked in every enrolment shape, settled only on a view whose measure was successfully taken",
+        "issue": "#2176"
+      },
+      {
+        "from": 55456,
+        "to": 57604,
+        "reason": "issue #2321: the panel verdict rides the corroboration context — _panel_verdict and the bounded progress record in corroborate.py; the progress line and the judged record's claim count in the meshset run",
+        "issue": "#2321"
+      }
+    ]
+  },
  {
   "path": "depthdriver/mesh/glb.py",
   "bytes": 13157,
@@ -1197,53 +1239,65 @@
   "bytes": 15660
  },
  {
-  "path": "depthdriver/smoke/review.py",
-  "bytes": 109322,
-  "raises": [
-   {
-    "from": 87525,
-    "to": 90501,
-    "reason": "the mesh prompt floors (issues #2008-#2012): the part-inventory charge in review.py, the occupancy-leg decoupling in corroborate.py, the shared clay frame and right view in the smoke media module",
-    "issue": "#2008"
-   },
-   {
-    "from": 90501,
-    "to": 96318,
-    "reason": "the shared mesh-prompt defect fixes (#2045-#2048): the inventory charge rebuilt per case from corroborate.PARTS and the declared-parts derivation, the mesh question set, and the contract version 6 record",
-    "issue": "#2045"
-   },
-   {
-    "from": 96318,
-    "to": 97897,
-    "reason": "the review-words batch: the promptless action stand-in names the action and its inputs (review contract 7), and the runner derives setup roles from what the setup made",
-    "issue": "#2051"
-   },
-   {
-    "from": 97897,
-    "to": 97953,
-    "reason": "arbitrate_review carries the case's colour expectation to the colour settlement",
-    "issue": "#2136"
-   },
-   {
-    "from": 97953,
-    "to": 104122,
-    "reason": "the J7 meshset charge/presentation fix: the charge seam in review.py, plural-reference enrolment in harvest.py, presentation scoping and plural fabrication in run.py, the references/prompt contract in setlib.py",
-    "issue": "#2155"
-   },
-   {
-    "from": 104122,
-    "to": 106966,
-    "reason": "the proportion leg of the inventory charge: the size question the bands settlement promises, charged where declared parts stand with their bands",
-    "issue": "#2176"
-   },
-   {
-    "from": 106966,
-    "to": 109322,
-    "reason": "issue #2146: the promptless-declared charge presentation \u2014 the review slot denominates the declared shape and carries the case purpose as its charge (review.py), and coverage rows carry the action declared promptless shape (coverage.py)",
-    "issue": "#2146"
-   }
-  ]
- },
+    "path": "depthdriver/smoke/review.py",
+    "bytes": 112051,
+    "raises": [
+      {
+        "from": 87525,
+        "to": 90501,
+        "reason": "the mesh prompt floors (issues #2008-#2012): the part-inventory charge in review.py, the occupancy-leg decoupling in corroborate.py, the shared clay frame and right view in the smoke media module",
+        "issue": "#2008"
+      },
+      {
+        "from": 90501,
+        "to": 96318,
+        "reason": "the shared mesh-prompt defect fixes (#2045-#2048): the inventory charge rebuilt per case from corroborate.PARTS and the declared-parts derivation, the mesh question set, and the contract version 6 record",
+        "issue": "#2045"
+      },
+      {
+        "from": 96318,
+        "to": 97897,
+        "reason": "the review-words batch: the promptless action stand-in names the action and its inputs (review contract 7), and the runner derives setup roles from what the setup made",
+        "issue": "#2051"
+      },
+      {
+        "from": 97897,
+        "to": 97953,
+        "reason": "arbitrate_review carries the case's colour expectation to the colour settlement",
+        "issue": "#2136"
+      },
+      {
+        "from": 97953,
+        "to": 104122,
+        "reason": "the J7 meshset charge/presentation fix: the charge seam in review.py, plural-reference enrolment in harvest.py, presentation scoping and plural fabrication in run.py, the references/prompt contract in setlib.py",
+        "issue": "#2155"
+      },
+      {
+        "from": 104122,
+        "to": 106966,
+        "reason": "the proportion leg of the inventory charge: the size question the bands settlement promises, charged where declared parts stand with their bands",
+        "issue": "#2176"
+      },
+      {
+        "from": 106966,
+        "to": 109322,
+        "reason": "issue #2146: the promptless-declared charge presentation \u2014 the review slot denominates the declared shape and carries the case purpose as its charge (review.py), and coverage rows carry the action declared promptless shape (coverage.py)",
+        "issue": "#2146"
+      },
+      {
+        "from": 109322,
+        "to": 111688,
+        "reason": "the proportion fix (issue #2176): the view-scoped proportion settlement in corroborate.py, and in review.py the proportion leg charged wherever declared parts stand with the diminished-part naming and the version 10 contract note \u2014 the size question asked in every enrolment shape, settled only on a view whose measure was successfully taken",
+        "issue": "#2176"
+      },
+      {
+        "from": 111688,
+        "to": 112051,
+        "reason": "issue #2321: the panel verdict rides the corroboration context — _panel_verdict and the bounded progress record in corroborate.py; the progress line and the judged record's claim count in the meshset run",
+        "issue": "#2321"
+      }
+    ]
+  },
  {
   "path": "depthdriver/smoke/runner.py",
   "bytes": 86924,
@@ -1268,7 +1322,7 @@
  },
  {
   "path": "depthdriver/smoke/watch.py",
-  "bytes": 127101,
+  "bytes": 128805,
   "raises": [
    {
     "from": 93191,
@@ -1299,6 +1353,12 @@
     "to": 127101,
     "reason": "the review phase gains its bound (issue #2018): watch.py carries the review deadline, its set-aside record and the phase doc; cli.py carries the --review-timeout-seconds flag; SMOKE.md names the bound in the watch section",
     "issue": "#2018"
+   },
+   {
+    "from": 127101,
+    "to": 128805,
+    "reason": "issue #2322: the smoke payload's staleness is judged by the watch's code — watch.py's lock records the checkout beside the code stamp; studio/smoke.py carries the clock's second hand (the watch-code derivation routes, the behind-the-watch naming) with its docstrings",
+    "issue": "#2322"
    }
   ]
  },
@@ -1426,7 +1486,7 @@
  },
  {
   "path": "depthdriver/studio/smoke.py",
-  "bytes": 47699,
+  "bytes": 55974,
   "raises": [
    {
     "from": 42632,
@@ -1445,6 +1505,12 @@
     "to": 47699,
     "reason": "the note-write accounting: _smoke_note_accounting computes the coverage layer's person verdict and flag for one case from the store a note write landed in, and the four note endpoints carry it in their answers",
     "issue": "#2005"
+   },
+   {
+    "from": 47699,
+    "to": 55974,
+    "reason": "issue #2322: the smoke payload's staleness is judged by the watch's code — watch.py's lock records the checkout beside the code stamp; studio/smoke.py carries the clock's second hand (the watch-code derivation routes, the behind-the-watch naming) with its docstrings",
+    "issue": "#2322"
    }
   ]
  },
@@ -1804,7 +1870,7 @@
  },
  {
   "path": "tools/fingerprint_records.py",
-  "bytes": 24139,
+  "bytes": 39395,
   "raises": [
    {
     "from": null,
@@ -1823,12 +1889,30 @@
     "to": 24160,
     "reason": "the numbering read (issue #2238): check learns the pure numbering diff \u2014 the plan recomputed over the base's standing chain and each added record compared against the record it numbers",
     "issue": "#2238"
+   },
+   {
+    "from": 24139,
+    "to": 39395,
+    "reason": "the draft verb: the PR-time derivation aid that fills a fingerprint move record's mechanical half \u2014 the fold and pin helpers, the per-view drafting, and the here/base derivations (issue #2100)",
+    "issue": "#2100"
    }
   ]
  },
  {
   "path": "tools/front_door_check.py",
   "bytes": 21841
+ },
+ {
+  "path": "tools/gpu_feeder.py",
+  "bytes": 11719,
+  "raises": [
+   {
+    "from": null,
+    "to": 11719,
+    "reason": "the #2310 feeder validation: dd_subcommands derives the CLI subcommand set live from build_parser, entry_problem judges dd/command content, plan_cycle skips and names a dd entry naming no real subcommand",
+    "issue": "#2310"
+   }
+  ]
  },
  {
   "path": "tools/issue_sort.py",
@@ -1865,29 +1949,41 @@
   ]
  },
  {
-  "path": "tools/meshset/run.py",
-  "bytes": 48928,
-  "raises": [
-   {
-    "from": 31963,
-    "to": 41626,
-    "reason": "the fabrication cache (#2057): the fingerprint, the cache read/write with provenance, the recording ask, and the cache-aware reading loop in the meshset harness",
-    "issue": "#2057"
-   },
-   {
-    "from": 41626,
-    "to": 42665,
-    "reason": "issue #2092: mesh judging bound \u2014 context reuse, welded raster, hooking piece labels",
-    "issue": "#2092"
-   },
-   {
-    "from": 42665,
-    "to": 48928,
-    "reason": "the J7 meshset charge/presentation fix: the charge seam in review.py, plural-reference enrolment in harvest.py, presentation scoping and plural fabrication in run.py, the references/prompt contract in setlib.py",
-    "issue": "#2155"
-   }
-  ]
- },
+    "path": "tools/meshset/run.py",
+    "bytes": 52718,
+    "raises": [
+      {
+        "from": 31963,
+        "to": 41626,
+        "reason": "the fabrication cache (#2057): the fingerprint, the cache read/write with provenance, the recording ask, and the cache-aware reading loop in the meshset harness",
+        "issue": "#2057"
+      },
+      {
+        "from": 41626,
+        "to": 42665,
+        "reason": "issue #2092: mesh judging bound \u2014 context reuse, welded raster, hooking piece labels",
+        "issue": "#2092"
+      },
+      {
+        "from": 42665,
+        "to": 48928,
+        "reason": "the J7 meshset charge/presentation fix: the charge seam in review.py, plural-reference enrolment in harvest.py, presentation scoping and plural fabrication in run.py, the references/prompt contract in setlib.py",
+        "issue": "#2155"
+      },
+      {
+        "from": 48928,
+        "to": 52277,
+        "reason": "the aggregate shape refusal and the failure record: _check_score_inputs names an unrecognised record shape before scoring, and main writes a crashed aggregate's failure where the summary goes (issue #2325)",
+        "issue": "#2325"
+      },
+      {
+        "from": 52277,
+        "to": 52718,
+        "reason": "issue #2321: the panel verdict rides the corroboration context — _panel_verdict and the bounded progress record in corroborate.py; the progress line and the judged record's claim count in the meshset run",
+        "issue": "#2321"
+      }
+    ]
+  },
  {
   "path": "tools/meshset/setlib.py",
   "bytes": 10329,
@@ -1919,35 +2015,41 @@
   ]
  },
  {
-  "path": "tools/pre_pr_gate.py",
-  "bytes": 17236,
-  "raises": [
-   {
-    "from": 14734,
-    "to": 14907,
-    "reason": "the gate collects the declared code-map check's verdict with the other declared checks, and its header names the #2055 reconciliation",
-    "issue": "#2055"
-   },
-   {
-    "from": 14907,
-    "to": 15021,
-    "reason": "tools/coupling.py is the coupling pattern's one tool: a single stdlib file carried identically by every coupled repo",
-    "issue": "#2112"
-   },
-   {
-    "from": 15021,
-    "to": 16673,
-    "reason": "tools/pre_pr_gate.py",
-    "issue": "#2162"
-   },
-   {
-    "from": 16673,
-    "to": 17236,
-    "reason": "the gate's docstring records its residual nature (the #2233 shrink): the local runner for the declaration's direct steps, with the incapacity judgment retired from the step runner to the one landing-check consumption",
-    "issue": "#2233"
-   }
-  ]
- },
+    "path": "tools/pre_pr_gate.py",
+    "bytes": 22265,
+    "raises": [
+      {
+        "from": 14734,
+        "to": 14907,
+        "reason": "the gate collects the declared code-map check's verdict with the other declared checks, and its header names the #2055 reconciliation",
+        "issue": "#2055"
+      },
+      {
+        "from": 14907,
+        "to": 15021,
+        "reason": "tools/coupling.py is the coupling pattern's one tool: a single stdlib file carried identically by every coupled repo",
+        "issue": "#2112"
+      },
+      {
+        "from": 15021,
+        "to": 16673,
+        "reason": "tools/pre_pr_gate.py",
+        "issue": "#2162"
+      },
+      {
+        "from": 16673,
+        "to": 17236,
+        "reason": "the gate's docstring records its residual nature (the #2233 shrink): the local runner for the declaration's direct steps, with the incapacity judgment retired from the step runner to the one landing-check consumption",
+        "issue": "#2233"
+      },
+      {
+        "from": 17236,
+        "to": 22265,
+        "reason": "the gate gains the host gate-slot semaphore (issue #2349): at most two gates run their checks on this host at once, held as an flock slot for the whole run, with printed waiting lines \u2014 the cap as mechanism, not convention",
+        "issue": "#2349"
+      }
+    ]
+  },
  {
   "path": "tools/release_check.py",
   "bytes": 23516
