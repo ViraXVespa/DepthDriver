@@ -105,6 +105,7 @@ Rules that apply to every doc here:
 | `cutout-rig.md` | 2D cutout rigs: turning one finished character picture into named full-canvas layers plus the parts data an engine needs to pose them. Built in the M7 pass. | settled |
 | `dialogue-choices.md` | Authored dialogue decisions: the points where a conversation offers options, and the identity a picked option carries so conditions can test it. | in build |
 | `game-data.md` | The game data store: a game's things, descriptions, lore, dialogue, tags, typed relationships and assets in one place. | settled |
+| `generation-backends.md` | Generation backends: the route-neutral step contract (issue #1808) — a registered execution backend behind the run path, capability declared at project setup, execution as a job of record, and register-back with the step record, so ComfyUI and an agent's own tools serve the same steps. | in build |
 | `guide-redraw.md` | Guide-render → redraw → verify-against-guide: making views and frames that agree with each other. | settled |
 | `interaction-history.md` | Interaction history and progression conditions: what interactions subjects can have had, the game's global flags, and compound conditions over both. | settled |
 | `issue-organization.md` | Issue organization: the two layers (the roadmap.yaml spine that derives, the lane/state/desk labels that filter), the six birth fields and citation rule, the claim convention, and the triage rule that the board itself is the triage. | in build |

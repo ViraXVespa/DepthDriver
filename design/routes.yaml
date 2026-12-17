@@ -125,6 +125,10 @@ doors:
     file: design/game-data.md
     read_when: "the game data store: where a game's things, lore, dialogue and assets live"
     systems: [Game data]
+  generation-backends:
+    file: design/generation-backends.md
+    read_when: "generation backends: the route-neutral step contract, the capability vocabulary, and the agent route's session round trip"
+    systems: [Drivers, CLI, MCP server]
   guide-redraw:
     file: design/guide-redraw.md
     read_when: "guide-render, redraw, verify-against-guide: views and frames that agree with each other"

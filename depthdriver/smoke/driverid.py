@@ -18,7 +18,10 @@ So the fingerprint's driver part is an identity, on the judge part's
 shape: the case's driver kind, and a hash of the code the run
 travels. The code hash is a source closure, the judge identity's own
 mechanism (judgeid's walker, shared): starting from
-`drivers.run.plan` and `drivers.run.run`, it follows every
+`drivers.run.plan`, `drivers.run.run` and the local route's
+execution leg (`drivers.backends.ComfyBackend.execute`, a root
+since the substitution seam moved the execution behind the backend
+contract, issue #1808), it follows every
 DepthDriver function and module constant the run path reaches — the
 workflow pick, the prompt composition, the fill and its read-back
 proof, the client's queue and wait. A review-kind run travels one
@@ -78,13 +81,21 @@ _CLOSURE = _Closure()
 
 def _roots(kind: str | None) -> list:
     """The run path's entry points for one driver kind: the driver's
-    plan and run, for every kind — plus, for the review kind, the
-    review driver's asker, the one leg of the path that kind alone
-    travels (a workflow review case is asked through it; an action
-    whose kind is review is judged from its reading)."""
+    plan and run, for every kind — plus the local route's execution
+    leg, `ComfyBackend.execute`, which the run delegates to since the
+    substitution seam (issue #1808): the walker records a reached
+    class whole but does not follow its methods' references, so the
+    execute function stands as a root the way the review kind's
+    asker does, keeping the client's queue and wait, the telemetry
+    wrap and the host read inside the closure. Plus, for the review
+    kind, the review driver's asker, the one leg of the path that
+    kind alone travels (a workflow review case is asked through it;
+    an action whose kind is review is judged from its reading)."""
+    from depthdriver.drivers import backends as backends_driver
     from depthdriver.drivers import run as run_driver
 
-    roots = [run_driver.plan, run_driver.run]
+    roots = [run_driver.plan, run_driver.run,
+             backends_driver.ComfyBackend.execute]
     if kind == "review":
         from depthdriver.drivers.review import comfy_asker
 

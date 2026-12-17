@@ -213,6 +213,37 @@
         }
       }
     },
+    "generation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "backend": {
+          "type": "string"
+        },
+        "agent": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "tool": {
+              "type": "string"
+            },
+            "capabilities": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "text-to-image",
+                  "image-edit",
+                  "multi-reference",
+                  "image-to-video",
+                  "first-last-frame",
+                  "audio"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
     "protect": {
       "type": "array",
       "items": {
