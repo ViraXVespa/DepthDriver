@@ -1444,7 +1444,7 @@
   },
   {
     "path": "tools/affected_tests.py",
-    "bytes": 27036,
+    "bytes": 27631,
     "raises": [
       {
         "from": 25726,
@@ -1475,6 +1475,12 @@
         "to": 27036,
         "reason": "GameRight's baseline adjudication runs in the gate beside the pawl (issue #2241): the new baseline_gr_check guard, its check_pr step and guard inputs, and its code-map row",
         "issue": "#2241"
+      },
+      {
+        "from": 27036,
+        "to": 27631,
+        "reason": "the affected-tests selector learns that a deleted test file selects nothing (issue #2312's whole-file test cuts were the first deletions to meet the defect)",
+        "issue": "#2312"
       }
     ]
   },
