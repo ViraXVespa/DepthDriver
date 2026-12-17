@@ -5018,6 +5018,9 @@ class TerritoryCaseTests(unittest.TestCase):
     PRE_1914_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1914_ACTION_FINGERPRINTS"]
     PRE_1914_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_1914_WORKFLOW_FINGERPRINTS"]
     PRE_1914_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1914_TERRITORY_ACTION_FINGERPRINTS"]
+    PRE_1859_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1859_ACTION_FINGERPRINTS"]
+    PRE_1859_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_1859_WORKFLOW_FINGERPRINTS"]
+    PRE_1859_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1859_TERRITORY_ACTION_FINGERPRINTS"]
 
     # The fingerprint action:variant carried until the card judge
     # learned to read each region's colour as a number beside the
@@ -6744,6 +6747,56 @@ class TerritoryCaseTests(unittest.TestCase):
         move's fingerprint record. A skipped case reads skipped,
         ahead of any entry's freshness."""
         old = self.PRE_1914_TERRITORY_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
+
+    def test_entries_recorded_before_the_1859_hidden_gate_case_rules_read_stale(self):
+        """The twenty-four tracked entries from before the studio's
+        hidden-file gate learned the host's case rules (issue #1859)
+        read stale: the game loader is part of every action case's
+        fingerprint — the driver identity's source closure runs
+        through it — and that code moved: Game.hidden now folds
+        letter case the way the host's filesystem does before
+        judging a requested name against a game's [[hide]] rows.
+        The cases ask what they always asked; the code under every
+        action run changed, so their verdicts are re-proved under
+        the loader as it now stands."""
+        old = self.PRE_1859_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_workflow_entries_recorded_before_the_1859_hidden_gate_case_rules_read_stale(self):
+        """The workflow entries from before the studio's hidden-file
+        gate learned the host's case rules read stale, the same
+        read as the tracked set. Their old values stand outside
+        the tracked baseline, kept only by this move's fingerprint
+        record."""
+        old = self.PRE_1859_WORKFLOW_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
+
+    def test_territory_entries_recorded_before_the_1859_hidden_gate_case_rules_read_stale(self):
+        """The untracked action and territory entries from before
+        the studio's hidden-file gate learned the host's case rules
+        read stale, the same read as the baseline set. Their old
+        values stand outside the tracked baseline, kept only by
+        this move's fingerprint record. A skipped case reads
+        skipped, ahead of any entry's freshness."""
+        old = self.PRE_1859_TERRITORY_ACTION_FINGERPRINTS
         doc = {"schema": ledger_mod.SCHEMA, "cases": {
             case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
         self.assertEqual(ledger_mod.validate_doc(doc), [])
