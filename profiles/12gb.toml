@@ -18,7 +18,7 @@ refine = "hi3d-int8"
 audio = "stable-audio-3"
 
 [why]
-still = "Flux 2 Klein base 4B fp8, the starter default: measured peak 8.73 GB on a 16 GB card, which leaves about 3 GB here."
+still = "Flux 2 Klein base 4B fp8, the starter default: measured peak 8,940 MiB on a 16 GB card, which leaves about 3 GB here."
 edit = "Same model as still."
 multi-ref-still = "Klein 4B, the same measured peak as still: 8,940 MiB."
 review = "Left out: Qwen3-VL 8B int8 peaked at 12,502 MiB, over 12 GB. A smaller vision model is wanted."

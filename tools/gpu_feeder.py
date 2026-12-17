@@ -76,6 +76,27 @@ def new_job_id(title: str) -> str:
 PAYLOAD = {"command": ("command", str), "dd": ("args", list),
            "script": ("script", str)}
 
+_SUBCOMMANDS_UNSET = object()
+
+
+def dd_subcommands():
+    """The dd CLI's subcommand names, derived live from its parser —
+    never a copied list, so a renamed or added subcommand is judged
+    by the CLI that would run it. None when the set could not be
+    read: an unreadable set refuses dd entries, never passes them
+    silently."""
+    try:
+        from depthdriver.cli.main import build_parser
+
+        parser = build_parser()
+    except Exception:
+        return None
+    for action in parser._actions:
+        choices = getattr(action, "choices", None)
+        if choices:
+            return set(choices)
+    return None
+
 
 def entry_problem(entry) -> str | None:
     """Why this staged entry can never dispatch, or None if it can."""
@@ -92,6 +113,13 @@ def entry_problem(entry) -> str | None:
     field, kind_type = PAYLOAD[kind]
     if not isinstance(entry.get(field), kind_type):
         return f"{kind} entry carries no {field}"
+    if kind == "command" and not entry["command"].strip():
+        return "command entry carries blank command text"
+    if kind == "dd":
+        if not entry["args"]:
+            return "dd entry carries no args"
+        if not all(isinstance(arg, str) for arg in entry["args"]):
+            return "dd entry args are not all strings"
     co = entry.get("checkout")
     if co is not None and (not isinstance(co, dict)
                            or co.get("mode") not in CHECKOUT_MODES):
@@ -113,6 +141,9 @@ def entry_problem(entry) -> str | None:
     stamp = entry.get("class_effective")
     if stamp is not None and stamp not in CLASS_VALUES:
         return f"unknown class_effective {stamp!r}"
+    prep = entry.get("prep_check")
+    if prep is not None and (not isinstance(prep, str) or not prep.strip()):
+        return "prep_check is not a command string"
     return None
 
 
@@ -138,7 +169,7 @@ def effective_cpus(job, lane_cores: int) -> int:
 
 
 def plan_cycle(entries, gpu_pending, gpu_running, cpu_jobs, lane,
-               script_exists):
+               script_exists, subcommands=_SUBCOMMANDS_UNSET):
     """One cycle's decision, pure: {skips, dispatches, why}.
     dispatches is a list of (entry, lane_name) — at most one per
     lane. cpu_jobs is the CPU lane's standing job files (pending-cpu
@@ -147,7 +178,11 @@ def plan_cycle(entries, gpu_pending, gpu_running, cpu_jobs, lane,
     lane can take work; a lane dispatches its plan-ordered head only
     when that lane has room — the GPU lane on idleness, as always,
     the CPU lane on admission room (count under cap, core budget
-    not exceeded by the standing jobs plus the candidate)."""
+    not exceeded by the standing jobs plus the candidate). A dd
+    entry is judged against the CLI's subcommand set: `subcommands`
+    injects that set (a set of names, or None when it could not be
+    read); left unset, the set is derived lazily from the
+    CLI's own parser the first time a dd entry needs it."""
     standing = [e for e in entries if isinstance(e, dict)
                 and e.get("status", "staged") == "staged"]
     skips, candidates = [], {}
@@ -156,6 +191,14 @@ def plan_cycle(entries, gpu_pending, gpu_running, cpu_jobs, lane,
         if problem is None and entry["kind"] == "script" \
                 and not script_exists(entry["script"]):
             problem = f"script file not on the laptop: {entry['script']}"
+        if problem is None and entry["kind"] == "dd":
+            if subcommands is _SUBCOMMANDS_UNSET:
+                subcommands = dd_subcommands()
+            if subcommands is None:
+                problem = "dd subcommand set could not be read"
+            elif entry["args"][0] not in subcommands:
+                problem = (f"dd entry names no real dd subcommand: "
+                           f"{entry['args'][0]!r}")
         if problem is not None:
             skips.append((entry, problem))
         else:
@@ -214,6 +257,13 @@ def build_job(entry, job_id, when):
                   "class_reason"):
         if entry.get(field) is not None:
             job[field] = entry[field]
+    if entry.get("prep_check"):
+        # The entry's declared prep check (issue #2334): the stage
+        # route already ran it, before the entry registered; the
+        # job file carries the denomination so the run's record
+        # names the check its staging stood on. The feeder does
+        # not re-run it — stage time is where it runs.
+        job["prep_check"] = entry["prep_check"]
     if entry["kind"] == "command":
         job["command"] = entry["command"]
     elif entry["kind"] == "dd":
@@ -279,7 +329,8 @@ def lane_settings(queue_root):
     return lane, "settings.json"
 
 
-def run_cycle(queue_root, dry_run=False, script_exists=None):
+def run_cycle(queue_root, dry_run=False, script_exists=None,
+              subcommands=_SUBCOMMANDS_UNSET):
     """One feeder cycle over a queue root; returns the state dict
     it wrote (or would write, under dry_run)."""
     if script_exists is None:
@@ -313,7 +364,7 @@ def run_cycle(queue_root, dry_run=False, script_exists=None):
         + job_files(queue_root / "running-cpu")
     lane, lane_source = lane_settings(queue_root)
     plan = plan_cycle(entries, pending, running, cpu_jobs, lane,
-                      script_exists)
+                      script_exists, subcommands=subcommands)
     mutations, log_lines = {}, []
     for entry, reason in plan["skips"]:
         mutations[entry["id"]] = {"status": "skipped", "skip_reason": reason,

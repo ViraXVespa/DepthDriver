@@ -24,6 +24,12 @@ Three pins, matching the issue's three legs:
     outcome and direction are unchanged, and every other pin in
     this battery — profiles, structural source, gates verdict,
     piece labels, both judged states — is byte-identical.
+    Refreshed again for #2321 (the panel verdict riding the context,
+    the judging progress record, the claim count in the judged
+    record): the diff was audited the same way, and the only moved
+    values are the two judged records gaining their claim_count
+    (14 on the fail reading, 0 on the pass) — every settled claim,
+    profile and state is byte-identical.
   * reuse — the meshset harness builds an entry's context once for
     all its rows, and a context build that fails still reports
     not_run per row in the same words.

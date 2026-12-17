@@ -984,8 +984,37 @@ def check_pose(claim: dict, ctx: dict) -> dict:
     return _result(INDETERMINATE, "the arm pattern sits between the lines", **m)
 
 
+_PANEL_VERDICT_UNSET = object()
+
+
+def _panel_verdict(ctx: dict) -> dict | None:
+    """The context mesh's panel verdict, computed once per context and
+    ridden on it (issue #2321): the verdict is a pure function of the
+    mesh, and a long fail explanation can raise panel claims by the
+    hundred — settling each one by reloading, welding and rastering
+    the whole mesh burned two hours on a single reading of a 73 MB
+    mesh. Where the context carries its front raster (load_context
+    rasters the front projection at the panel reading's own size),
+    the verdict reads off that raster — the same reading
+    panel_verdict returns on the same mesh, since the raster is the
+    mesh's front projection either way; a context without the raster
+    falls back to the path verdict, memoised the same way. None is a
+    real verdict here (the mesh carries no panel), so the memo rides
+    behind a sentinel, not a None check."""
+    verdict = ctx.get("_panel_verdict", _PANEL_VERDICT_UNSET)
+    if verdict is _PANEL_VERDICT_UNSET:
+        front = ctx.get("front_mask")
+        if front is not None:
+            mask, size = front
+            verdict = proportion.panel_verdict_from_raster(mask, size)
+        else:
+            verdict = proportion.panel_verdict(ctx["path"])
+        ctx["_panel_verdict"] = verdict
+    return verdict
+
+
 def check_panel(claim: dict, ctx: dict) -> dict:
-    verdict = proportion.panel_verdict(ctx["path"])
+    verdict = _panel_verdict(ctx)
     if verdict is not None:
         return _result(CORROBORATED, verdict["reason"], fill=verdict["fill"], cover=verdict["cover"])
     return _result(REFUTED, "the front projection is a figure, not a panel: its outline does not fill")
@@ -1033,9 +1062,29 @@ def check_claim(claim: dict, ctx: dict, *, declared_parts=None, gates: dict | No
     return {**claim, **out}
 
 
-def corroborate(text: str, ctx: dict, **kw) -> list[dict]:
-    """Classify a review explanation and settle every claim it raises."""
-    return [check_claim(claim, ctx, **kw) for claim in classify_text(text)]
+# A judging's progress record fires at most this often, in settled
+# claims, so the record is bounded however many claims a reading
+# raises (issue #2321).
+PROGRESS_EVERY = 25
+
+
+def corroborate(text: str, ctx: dict, *, progress=None, **kw) -> list[dict]:
+    """Classify a review explanation and settle every claim it raises.
+
+    progress, when given, is called as progress(settled, total) as
+    the settling goes — every PROGRESS_EVERY claims and once at the
+    end, and only for a judging long enough to cross the interval:
+    a judging that runs long names where it stands in the run's own
+    log instead of burning silently for hours (issue #2321)."""
+    claims = classify_text(text)
+    settled: list[dict] = []
+    for claim in claims:
+        settled.append(check_claim(claim, ctx, **kw))
+        done = len(settled)
+        if progress is not None and len(claims) > PROGRESS_EVERY and (
+                done % PROGRESS_EVERY == 0 or done == len(claims)):
+            progress(done, len(claims))
+    return settled
 
 
 # ---------------------------------------------------------------------------

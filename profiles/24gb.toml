@@ -21,7 +21,7 @@ video = "wan2.2-ti2v-5b"
 audio = "stable-audio-3"
 
 [why]
-still = "Flux 2 Klein base 4B fp8, the starter default: measured peak 8.73 GB on a 16 GB card, comfortable here."
+still = "Flux 2 Klein base 4B fp8, the starter default: measured peak 8,940 MiB on a 16 GB card, comfortable here."
 edit = "Same model as still."
 multi-ref-still = "Klein 4B, the same measured peak as still: 8,940 MiB."
 review = "Qwen3-VL measured 12,502 MiB: comfortable here."

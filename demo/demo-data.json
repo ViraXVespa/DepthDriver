@@ -2301,7 +2301,7 @@
             },
             "kind": "still",
             "label": "Picture from a description (Flux 2 Klein)",
-            "why": "Flux 2 Klein base 4B fp8, the starter default: its measured peak of 8.73 GB on a 16 GB card is over this card on paper, so expect --lowvram and CPU offload to carry it. Untested here.",
+            "why": "Flux 2 Klein base 4B fp8, the starter default: its measured peak of 8,940 MiB on a 16 GB card is over this card on paper, so expect --lowvram and CPU offload to carry it. Untested here.",
             "workflow": "klein-base-4b"
           },
           {
@@ -2395,7 +2395,7 @@
             },
             "kind": "still",
             "label": "Picture from a description (Flux 2 Klein)",
-            "why": "Flux 2 Klein base 4B fp8, the starter default: measured peak 8.73 GB on a 16 GB card, which leaves about 3 GB here.",
+            "why": "Flux 2 Klein base 4B fp8, the starter default: measured peak 8,940 MiB on a 16 GB card, which leaves about 3 GB here.",
             "workflow": "klein-base-4b"
           },
           {
@@ -2495,7 +2495,7 @@
             },
             "kind": "still",
             "label": "Picture from a description (Flux 2 Klein)",
-            "why": "Flux 2 Klein base 4B fp8, the starter default since Vira's 2026-12-07 pick from the model comparison: measured peak 8.73 GB at 512x512 and about 17 s a picture here.",
+            "why": "Flux 2 Klein base 4B fp8, the starter default since Vira's 2026-12-07 pick from the model comparison: measured peak 8,940 MiB at 512x512 and about 17 s a picture here.",
             "workflow": "klein-base-4b"
           },
           {
@@ -2619,7 +2619,7 @@
             },
             "kind": "still",
             "label": "Picture from a description (Flux 2 Klein)",
-            "why": "Flux 2 Klein base 4B fp8, the starter default: measured peak 8.73 GB on a 16 GB card, comfortable here.",
+            "why": "Flux 2 Klein base 4B fp8, the starter default: measured peak 8,940 MiB on a 16 GB card, comfortable here.",
             "workflow": "klein-base-4b"
           },
           {
@@ -16853,6 +16853,7 @@
     "code": {
       "checkout": null
     },
+    "code_behind_watcher": null,
     "code_lag": null,
     "counts": {
       "documented": 0,

@@ -5009,6 +5009,7 @@ class TerritoryCaseTests(unittest.TestCase):
     PRE_1962_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1962_ACTION_FINGERPRINTS"]
     PRE_1952_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1952_ACTION_FINGERPRINTS"]
     PRE_1696_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1696_ACTION_FINGERPRINTS"]
+    PRE_2321_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2321_ACTION_FINGERPRINTS"]
     PRE_1957_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1957_ACTION_FINGERPRINTS"]
     PRE_1947_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1947_ACTION_FINGERPRINTS"]
     PRE_2176_SETTLE_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2176_SETTLE_ACTION_FINGERPRINTS"]
@@ -5018,6 +5019,9 @@ class TerritoryCaseTests(unittest.TestCase):
     PRE_1914_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1914_ACTION_FINGERPRINTS"]
     PRE_1914_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_1914_WORKFLOW_FINGERPRINTS"]
     PRE_1914_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1914_TERRITORY_ACTION_FINGERPRINTS"]
+    PRE_2132_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2132_ACTION_FINGERPRINTS"]
+    PRE_2132_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2132_TERRITORY_ACTION_FINGERPRINTS"]
+    PRE_2132_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_2132_WORKFLOW_FINGERPRINTS"]
     PRE_1859_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1859_ACTION_FINGERPRINTS"]
     PRE_1859_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_1859_WORKFLOW_FINGERPRINTS"]
     PRE_1859_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1859_TERRITORY_ACTION_FINGERPRINTS"]
@@ -6069,6 +6073,28 @@ class TerritoryCaseTests(unittest.TestCase):
             expected = "skipped" if self.by_id[case_id].skip else "stale"
             self.assertEqual(cov["cases"][case_id], expected, case_id)
 
+    def test_entries_recorded_before_the_2321_panel_context_fix_read_stale(self):
+        """The mesh-judged action entries from before the panel
+        verdict rode the corroboration context (issue #2321) read
+        stale: the corroboration layer stands in the judge part
+        the body, proportion and smooth cases carry, and that
+        layer now reads the panel verdict off the context's own
+        raster instead of reloading the mesh per claim, reports
+        the settling's progress, and states the claim count in
+        the record, so the code the entries were judged under is
+        not the code that stands now, and the old values are owed
+        a re-run under it. Only the three mesh-judged cases moved
+        — no other case's closure reaches the corroboration
+        layer."""
+        old = self.PRE_2321_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
+
     def test_entries_recorded_before_the_2176_proportion_settle_read_stale(self):
         """The twelve action entries from before the proportion
         settle and charge fix (issue #2176) read stale: the mesh
@@ -6091,7 +6117,6 @@ class TerritoryCaseTests(unittest.TestCase):
         for case_id in old:
             expected = "skipped" if self.by_id[case_id].skip else "stale"
             self.assertEqual(cov["cases"][case_id], expected, case_id)
-
     def test_workflow_entries_recorded_before_the_1954_record_removal_read_stale(self):
         """The workflow entries from before the store's record
         removal read stale, the same read as the tracked set.
@@ -6887,6 +6912,56 @@ class TerritoryCaseTests(unittest.TestCase):
         from. A skipped case reads skipped, ahead of any entry's
         freshness."""
         old = self.PRE_1959_TERRITORY_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
+
+    def test_entries_recorded_before_the_2132_per_action_closure_read_stale(self):
+        """Entries for the twenty-four tracked action cases from
+        before the driver part's per-action closure (issue #2132)
+        read stale: the part carried the three run-path modules
+        hashed whole beside the source closure, so its payload
+        changed shape when the whole-file component was retired —
+        every workflow and action case moved once, the currency
+        cost of the machinery change itself. The verdicts those
+        entries record were proved under a fingerprint that named
+        file membership as part of what the case tests; they are
+        owed one re-run under the closure grain."""
+        old = self.PRE_2132_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_workflow_entries_recorded_before_the_2132_per_action_closure_read_stale(self):
+        """The workflow entries from before the per-action closure
+        read stale, the same read as the tracked set: the driver
+        part's shape changed for every workflow case. Their old
+        values stand outside the tracked baseline, kept only by
+        the #2132 move's workflow record."""
+        old = self.PRE_2132_WORKFLOW_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
+
+    def test_territory_entries_recorded_before_the_2132_per_action_closure_read_stale(self):
+        """The untracked action and territory entries from before
+        the per-action closure read stale, the same read as the
+        baseline set. Their old values stand outside the tracked
+        baseline, kept only by the #2132 move's territory record.
+        A skipped case reads skipped, ahead of any entry's
+        freshness."""
+        old = self.PRE_2132_TERRITORY_ACTION_FINGERPRINTS
         doc = {"schema": ledger_mod.SCHEMA, "cases": {
             case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
         self.assertEqual(ledger_mod.validate_doc(doc), [])
@@ -14035,6 +14110,28 @@ class LockTests(TempDirCase):
         self.assertEqual(watch_mod.status(ledger)["code"], "e" * 40)
         lock.release()
 
+    def test_code_is_recorded_with_the_checkout_it_lives_in(self):
+        """Issue #2322: the lock names the watch's checkout beside
+        its code stamp — the tree this code stands in, resolved by
+        the same probe that reads the stamp — so a reader serving
+        another checkout (the studio on its standing tree) can
+        derive the ledger's cases with the code that recorded them.
+        The checkout rides every later record the holder writes,
+        the way the stamp does, and status() hands it to readers."""
+        ledger = Path(self.td.name) / "smoke.json"
+        lock = watch_mod.WatchLock(self.path)
+        self.assertIsNone(lock.acquire())
+        lock.note_code("e" * 40)
+        doc = json.loads(self.path.read_text(encoding="utf-8"))
+        self.assertEqual(doc["code"], "e" * 40)
+        self.assertEqual(doc["checkout"], str(watch_mod._own_checkout(None)))
+        lock.note_activity({"kind": "waiting", "since": "2026-12-16T10:05:00-06:00"})
+        doc = json.loads(self.path.read_text(encoding="utf-8"))
+        self.assertEqual(doc["checkout"], str(watch_mod._own_checkout(None)))
+        self.assertEqual(watch_mod.status(ledger)["checkout"],
+                         str(watch_mod._own_checkout(None)))
+        lock.release()
+
     def test_a_denied_code_write_still_lands_with_the_next_record(self):
         """Issue #2218, the measured incident's exact shape: the code
         record's own write is denied at the watch's restart (the
@@ -14847,6 +14944,9 @@ class ReviewTests(TempDirCase):
         block = entry["review"]["corroboration"]
         self.assertEqual(block["state"], "unverified")
         self.assertFalse(block["flag_written"])
+        # The block states the claim count the reading raised (#2321):
+        # this explanation raised none a check can settle.
+        self.assertEqual(block["claim_count"], 0)
 
     # The opening of the hunyuan-2.1 mesh review's recorded reply
     # (issue #709), trimmed: all three questions answered, in prose

@@ -15,28 +15,47 @@ the "everything was planned but nothing was wired" failure the cases
 exist to catch, and no case re-ran for it; only a hand `--force` did.
 
 So the fingerprint's driver part is an identity, on the judge part's
-shape: the case's driver kind, a hash of the code the run travels,
-and the run-path files hashed whole. The code hash is a source
-closure, the judge identity's own mechanism (judgeid's walker,
-shared): starting from `drivers.run.plan` and `drivers.run.run`, it
-follows every DepthDriver function and module constant the run path
-reaches — the workflow pick, the prompt composition, the fill and
-its read-back proof, the client's queue and wait. A review-kind run
-travels one more leg — the review driver's `comfy_asker`, which
-builds the ask its workflow runs under — so the review kind's roots
-add it, and an edit there stales exactly the review cases.
+shape: the case's driver kind, and a hash of the code the run
+travels. The code hash is a source closure, the judge identity's own
+mechanism (judgeid's walker, shared): starting from
+`drivers.run.plan` and `drivers.run.run`, it follows every
+DepthDriver function and module constant the run path reaches — the
+workflow pick, the prompt composition, the fill and its read-back
+proof, the client's queue and wait. A review-kind run travels one
+more leg — the review driver's `comfy_asker`, which builds the ask
+its workflow runs under — so the review kind's roots add it, and an
+edit there stales exactly the review cases.
 
-The closure alone cannot see everything the audit proved must
-stale a case: a function appended to a run-path file but called by
-nothing is reached by no walk, yet the file the run loads is not
-the file the pass was proved under. So the three run-path modules
-are also hashed whole, the dataset part's whole-file idiom
-(commandcase.py): any edit to `drivers/run.py`,
-`comfy/workflows.py` or `comfy/client.py` — reached or not —
-stales every case whose run travels the ComfyUI path. The op and
-command cases carry no driver part: their runs travel no ComfyUI
-path (the ops execute in-process; the command case runs the dataset
-exporter, whose own file its payload already hashes).
+Issue #1754 also hashed the three run-path modules whole beside the
+closure, against an edit no walk reaches: a function appended to a
+run-path file but called by nothing is reached by no walk, yet the
+file the run loads is not the file the pass was proved under. Issue
+#2132's determination retired that component. The measured ground:
+a 23-line change to `comfy.workflows.splice` (issue #1928) moved 95
+of 122 fingerprints — every one of them through the whole-file
+hash, because splice stands in no kind's closure. Splice is
+exercised by exactly one route, the studio's chain compile, which
+no smoke case travels: workflow cases run through `drivers.run`,
+and action cases run their step jobs one by one. The Author's
+no-drain ruling prices that churn — a moved fingerprint alone never
+re-owes a documented failure — and whole-file hashing manufactures
+moved fingerprints at file scale for line-scale changes in material
+most cases never exercise. So the driver part's grain is the
+per-action closure (issue #2132, denominated on its face): a case's
+fingerprint covers the driver material its own action exercises,
+derived from the case's own declaration — its driver path, keyed by
+its kind — not from file membership. An edit to code the path
+reaches stales exactly the cases whose closures include it; an edit
+to material no case's path reaches (splice, `api_to_ui`,
+`graph_problems`) stales none. The #1754 trade is taken knowingly:
+an unreached append changes no code any run executes, and the
+audit's underlying concern — a run-path regression leaving proved
+passes standing — remains covered for every function the path
+actually calls, the set a regression can act through.
+
+The op and command cases carry no driver part: their runs travel
+no ComfyUI path (the ops execute in-process; the command case runs
+the dataset exporter, whose own file its payload already hashes).
 
 The kind keys the part the way the judge kind keys the judge part.
 Workflow cases key on their workflow's kind; action cases on their
@@ -49,18 +68,7 @@ read, the same posture as the rest of case derivation.
 """
 from __future__ import annotations
 
-import importlib
-from pathlib import Path
-
-from depthdriver.smoke.casecore import _file_hash
 from depthdriver.smoke.judgeid import _Closure, _hash
-
-# The run path's three modules, hashed whole beside the closure: an
-# edit no walk reaches (a function appended and not yet called — the
-# audit's own experiment) still changes the file a run loads, so it
-# still stales the cases that run through it.
-_RUN_FILES = ("depthdriver.drivers.run", "depthdriver.comfy.workflows",
-              "depthdriver.comfy.client")
 
 # One closure for the whole process: the kinds' subtrees overlap
 # heavily (every kind walks plan/run), and the units are facts about
@@ -103,33 +111,12 @@ def driver_sources(kind: str | None) -> dict[str, str]:
     return _SOURCES_CACHE[kind]
 
 
-def _file_parts() -> dict[str, str]:
-    """The run-path modules' whole-file hashes, by dotted name: the
-    dataset part's idiom — the hash is of the file's bytes, a fact
-    about the checkout, never a machine path."""
-    parts = {}
-    for name in _RUN_FILES:
-        module = importlib.import_module(name)
-        parts[name] = _file_hash(Path(module.__file__))
-    return parts
-
-
-_FILES_CACHE: dict[str, str] | None = None
-
-
-def _files() -> dict[str, str]:
-    global _FILES_CACHE
-    if _FILES_CACHE is None:
-        _FILES_CACHE = _file_parts()
-    return _FILES_CACHE
-
-
 def part(kind: str | None) -> dict:
     """The driver component of a case's fingerprint: the case's
-    driver kind, the identity of the code its run travels (the
-    source closure of the run path for that kind), and the run-path
-    files hashed whole — so a change to any of them stales the case
-    through the ordinary machinery, the way a judge change does."""
+    driver kind, and the identity of the code its run travels (the
+    source closure of the run path for that kind) — so a change to
+    material the run reaches stales the case through the ordinary
+    machinery, the way a judge change does, and a change to material
+    no case's path reaches stales none of them (issue #2132)."""
     return {"kind": kind,
-            "code": _hash({"kind": kind, "units": driver_sources(kind)}),
-            "files": dict(_files())}
+            "code": _hash({"kind": kind, "units": driver_sources(kind)})}

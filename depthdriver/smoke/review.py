@@ -1774,7 +1774,10 @@ def corroborate_review(case, entry: dict, review: dict, *, ledger_file: Path | N
     not let it through.
 
     Returns the corroboration block the review record gains:
-    {"state", "suspicions", "flag_written"} — the state is "flagged"
+    {"state", "suspicions", "flag_written", "claim_count"} — the
+    claim count states how many claims the reading raised (issue
+    #2321: a count in the hundreds is a signal about the explanation
+    itself, and it was invisible in the record). The state is "flagged"
     when at least one suspicion is corroborated (the note itself is
     flag_corroborated's call, and a machine-failed case gains none),
     "unverified" when suspicions stand with none corroborated,
@@ -1785,12 +1788,13 @@ def corroborate_review(case, entry: dict, review: dict, *, ledger_file: Path | N
     requires a measurement, not a fallback."""
     glb_path = _kept_result(case, entry, ledger_file)
     if glb_path is None:
-        return {"state": "not_run", "suspicions": [], "flag_written": False,
+        return {"state": "not_run", "suspicions": [], "flag_written": False, "claim_count": 0,
                 "problems": ["the run's kept mesh is not on record, so no claim could be checked"]}
     references = reference_images(case, entry, ledger_file=ledger_file,
                                   fixture_paths=fixture_paths)
     reference_path = references[0][0] if references else None
     gates, declared = _mesh_expectations(case)
+    claim_count = 0
     try:
         ctx = corroborate_mod.load_context(glb_path, reference_path)
         suspicions: list[dict] = []
@@ -1798,6 +1802,7 @@ def corroborate_review(case, entry: dict, review: dict, *, ledger_file: Path | N
             settled = corroborate_mod.corroborate(
                 review.get("explanation") or "", ctx, declared_parts=declared,
                 gates=gates)
+            claim_count = len(settled)
             suspicions.extend({**claim, "source": "vl"} for claim in settled)
             if not settled:
                 suspicions.append({
@@ -1811,6 +1816,7 @@ def corroborate_review(case, entry: dict, review: dict, *, ledger_file: Path | N
                                **suspicion})
     except Exception as exc:  # a broken measurement must not sink the phase
         return {"state": "not_run", "suspicions": [], "flag_written": False,
+                "claim_count": claim_count,
                 "problems": [f"corroboration could not run ({type(exc).__name__}: {exc})"]}
     if any(s["outcome"] == corroborate_mod.CORROBORATED for s in suspicions):
         state = "flagged"
@@ -1820,7 +1826,8 @@ def corroborate_review(case, entry: dict, review: dict, *, ledger_file: Path | N
         state = "clean"
     else:
         state = "no_suspicions"
-    return {"state": state, "suspicions": suspicions, "flag_written": False}
+    return {"state": state, "suspicions": suspicions, "flag_written": False,
+            "claim_count": claim_count}
 
 
 def _measurement_words(measurements: dict) -> str:
