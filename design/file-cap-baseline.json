@@ -713,7 +713,15 @@
  },
  {
   "path": "depthdriver/imaging/animqa.py",
-  "bytes": 39948
+  "bytes": 41392,
+  "raises": [
+   {
+    "from": 39948,
+    "to": 41392,
+    "reason": "check_collage names a frame too narrow to read for a collage grid instead of crashing on it (#1696)",
+    "issue": "#1696"
+   }
+  ]
  },
  {
   "path": "depthdriver/imaging/cli.py",

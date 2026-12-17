@@ -5007,6 +5007,7 @@ class TerritoryCaseTests(unittest.TestCase):
     PRE_1956_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_1956_WORKFLOW_FINGERPRINTS"]
     PRE_1956_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1956_TERRITORY_ACTION_FINGERPRINTS"]
     PRE_1962_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1962_ACTION_FINGERPRINTS"]
+    PRE_1696_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1696_ACTION_FINGERPRINTS"]
     PRE_1957_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1957_ACTION_FINGERPRINTS"]
     PRE_1947_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1947_ACTION_FINGERPRINTS"]
     PRE_1959_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1959_ACTION_FINGERPRINTS"]
@@ -6033,6 +6034,25 @@ class TerritoryCaseTests(unittest.TestCase):
         words that stand now, and the old values are owed a re-run
         under them."""
         old = self.PRE_2146_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
+
+    def test_entries_recorded_before_the_1696_narrow_frame_fix_read_stale(self):
+        """The action:flatanim entry from before the collage
+        narrow-frame fix (issue #1696) reads stale: the collage
+        check stands in the strip judge's code its judge part
+        carries, and that check now names a frame too narrow to
+        read for a collage grid instead of raising IndexError on
+        it, so the code the entry was judged under is not the code
+        that stands now, and the old value is owed a re-run under
+        it. Only flatanim moved — no other case's closure reaches
+        the collage check."""
+        old = self.PRE_1696_ACTION_FINGERPRINTS
         doc = {"schema": ledger_mod.SCHEMA, "cases": {
             case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
         self.assertEqual(ledger_mod.validate_doc(doc), [])
