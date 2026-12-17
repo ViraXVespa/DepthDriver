@@ -14706,6 +14706,9 @@ class ReviewTests(TempDirCase):
         block = entry["review"]["corroboration"]
         self.assertEqual(block["state"], "unverified")
         self.assertFalse(block["flag_written"])
+        # The block states the claim count the reading raised (#2321):
+        # this explanation raised none a check can settle.
+        self.assertEqual(block["claim_count"], 0)
 
     # The opening of the hunyuan-2.1 mesh review's recorded reply
     # (issue #709), trimmed: all three questions answered, in prose
