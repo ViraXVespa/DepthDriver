@@ -900,6 +900,11 @@ class PresentationAgreement(unittest.TestCase):
         self.assertIn("enrols declared structure for heads, arms and legs", hunyuan)
         self.assertIn("no proportion bands", hunyuan)
         self.assertNotIn("declares no part measures", hunyuan)
+        # Issue #2176: this shape's charge carries the proportion
+        # leg too — the size question is asked wherever declared
+        # parts stand, and the settlement sentence above names
+        # what little settles it here.
+        self.assertIn("compare the size of each declared part", hunyuan)
         # The smooth shape (#2155): declared parts and bands, no
         # reference presented — no counting against a figure that is
         # not attached, and a missing claim is never settled.

@@ -294,7 +294,22 @@ OUTCOMES = ("pass", "fail", "unparseable")
 # keeps the standing words for a run that recorded none. A
 # review that failed to judge under version 8 is owed a fresh ask
 # under the new words.
-CONTRACT_VERSION = 9
+# Version 10 (issue #2176): the inventory charge's proportion leg
+# is no longer keyed on the declared bands — it is charged
+# wherever declared parts stand, in both presentation variants,
+# and it names a drastically diminished part as off-size rather
+# than absent. The version 8 wording asked the size question
+# only where bands stood behind the parts; the #2176 diagnosis
+# then measured a subject whose charge never asked (its
+# enrolment declared the parts without the bands reaching the
+# charge) raising no proportion claim at all — the break
+# surfaced misclassified as missing parts — while the bands
+# shapes' settlement sentence had promised the asking all
+# along. The bands now decide only what the settlement sentence
+# may promise, and that sentence names each shape's settlement
+# exactly. A mesh review that failed to judge under version 9
+# is owed a fresh ask under the new words.
+CONTRACT_VERSION = 10
 
 # The review prompt. The scenario and the verbatim prompt are filled
 # per case; the reference section appears only when the run was given
@@ -392,20 +407,31 @@ def _listing(parts: list[str]) -> str:
 
 def _proportion_leg(named: str, *, reference: bool) -> str:
     """The proportion leg of the inventory charge (issue #2176): the
-    instruction that asks the size question the charge's settlement
-    sentence has always promised to settle. It is charged exactly
-    where that settlement stands behind it — declared parts with
-    declared bands — and in the court's own size vocabulary
-    (corroborate's _SIZE_HIGH / _SIZE_LOW), so a defect named in
-    the instructed form classifies to the proportion claim that
-    settles it. "thin" is deliberately not instructed: it names
-    the thinness class, a different claim with its own check, and
-    the charge keeps the two vocabularies separate. With a
-    reference the comparison's term is the reference figure;
-    without one it is the figure's own frame — the gates leg
-    settles a proportion claim against the mesh's own declared
-    bands, so the question stands without a reference to compare
-    against."""
+    instruction that asks the size question. It is charged wherever
+    declared parts stand — with or without declared bands — in the
+    court's own size vocabulary (corroborate's _SIZE_HIGH /
+    _SIZE_LOW), so a defect named in the instructed form classifies
+    to the proportion claim that settles it. The first wording
+    charged it only where bands stood, keying the asking on the
+    settlement's strongest instrument; the #2176 diagnosis then
+    measured a subject whose charge never asked — its enrolment
+    declared the parts without the bands reaching the charge —
+    and the break surfaced misclassified as missing parts, the
+    proportion claim never raised at all. The asking is therefore
+    not keyed on the bands: what the bands change is only what the
+    settlement sentence may promise, and that sentence names each
+    shape's settlement exactly. "thin" is deliberately not
+    instructed: it names the thinness class, a different claim
+    with its own check, and the charge keeps the two vocabularies
+    separate. With a reference the comparison's term is the
+    reference figure; without one it is the figure's own frame —
+    the gates leg settles a proportion claim against the mesh's
+    own declared bands, so the question stands without a
+    reference to compare against. A part that is present but
+    drastically diminished is named in the size words too: the
+    diagnosis's subject had its break read as missing parts
+    because a part at a fraction of its size reads as absent
+    until the charge says otherwise."""
     if reference:
         terms = "the reference figure"
         frame = ""
@@ -419,7 +445,11 @@ def _proportion_leg(named: str, *, reference: bool) -> str:
             f"large, oversized, broad or long, or too narrow, small "
             f"or short — and name the direction it is off in. A "
             f"declared part that reads clearly off-size against "
-            f"{terms} makes the answer to the second question No.")
+            f"{terms} makes the answer to the second question No. "
+            f"A part that is there but reads drastically diminished "
+            f"against {terms} — a fraction of the size it should "
+            f"be — is off-size, not absent: name it too narrow, "
+            f"small or short rather than missing.")
 
 
 def _inventory_charge(declared_parts: list[str], *, bands: bool = True,
@@ -432,14 +462,17 @@ def _inventory_charge(declared_parts: list[str], *, bands: bool = True,
     reads the mesh against the reference — the head's width step),
     and `reference` says whether a reference figure is presented at
     all (without one there is nothing to count against, and no check
-    reads an absence, so a missing claim can never settle). Where
-    declared parts stand with their bands, the charge also carries
-    the proportion leg (_proportion_leg): the size question asked
-    in the court's vocabulary, so the settlement the bands sentence
-    promises is one the charge actually solicits (issue #2176).
-    The production call passes neither: its cases declare their
-    measures with their bands and present a reference, and its
-    text is the standing one."""
+    reads an absence, so a missing claim can never settle). Wherever
+    declared parts stand, the charge also carries the proportion
+    leg: the size question asked in the court's vocabulary, so a
+    proportion defect is solicited under its own
+    class in every enrolment shape — the bands decide only what
+    the settlement sentence may promise (the declared bands, a
+    reference reading, or a recorded suspicion standing unsettled),
+    and that sentence names the shape's settlement exactly (issue
+    #2176). The production call passes neither: its cases declare
+    their measures with their bands and present a reference, and
+    its text is the standing one."""
     listing = _listing([_part_plural(part) for part in _INVENTORY_PARTS])
     extra = " or ".join(_part_plural(part) for part in _INVENTORY_WHERE_SHOWN)
     if not reference:
@@ -470,13 +503,16 @@ def _inventory_charge(declared_parts: list[str], *, bands: bool = True,
                      f"claim of any kind: they stand as recorded suspicions too.")
         elif declared_parts:
             named = _listing([_part_plural(part) for part in declared_parts])
+            text += _proportion_leg(named, reference=False)
             text += (f" This entry enrols declared structure for {named}: a "
                      f"duplicated claim about those parts is settled against the "
                      f"count each part is declared to carry. A missing or proportion "
-                     f"claim about them is not settled — no check reads an absence or "
-                     f"a proportion without the reference figure or declared bands — "
-                     f"so they stand as recorded suspicions. For the other parts in "
-                     f"the list, no check settles a claim of any kind.")
+                     f"claim about them is not settled — no check reads an absence "
+                     f"without the reference figure, and no measure or reference "
+                     f"reading settles a proportion without declared bands — so "
+                     f"they stand as recorded suspicions, named in the words above "
+                     f"so the record carries them under their own class. For the "
+                     f"other parts in the list, no check settles a claim of any kind.")
         else:
             text += (f" This entry declares no part structure, so no check settles "
                      f"a claim about any part in the list: every claim stands as a "
@@ -509,6 +545,7 @@ def _inventory_charge(declared_parts: list[str], *, bands: bool = True,
                  f"get.")
     elif declared_parts:
         named = _listing([_part_plural(part) for part in declared_parts])
+        text += _proportion_leg(named, reference=True)
         text += (f" This entry enrols declared structure for {named}: a missing or "
                  f"duplicated claim about those parts is settled against the mesh "
                  f"itself. It enrols no proportion bands for them, so a proportion "

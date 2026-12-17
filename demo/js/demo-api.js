@@ -1342,8 +1342,9 @@
 
   // The Build list, re-bucketed from the snapshot rows by the current marks:
   // a row moves when its mark changes, so marking something Working or Broken
-  // moves it on the page, like the real studio. The unwired, seams, decide and
-  // spec sections never depend on marks, so they stay as snapshotted.
+  // moves it on the page, like the real studio. The unwired, bricks, seams,
+  // decide and spec sections never depend on marks, so they stay as
+  // snapshotted.
   function buildList() {
     var snap = S.build;
     var counts = { working: 0, broken: 0, unmarked: 0, missing: 0, unwired: 0 };
@@ -1402,6 +1403,7 @@
     counts.unmarked = untested.length;
     counts.missing = missing.length;
     counts.unwired = ((snap.counts || {}).unwired) || 0;
+    counts.bricks = ((snap.counts || {}).bricks) || 0;
     // The hardware subgroups, recomputed for the re-bucketed sections (the
     // snapshot's other sections keep the groups they were built with).
     var NEEDS_TITLES = { none: "No hardware needed", gpu: "Needs a GPU / ComfyUI" };

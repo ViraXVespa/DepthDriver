@@ -122,6 +122,19 @@ state. What the gate removes is the open → red → fix → green loop
 on checks the branch could have run itself (PR #1980 and the
 triage wave's first eight PRs are the measured pattern).
 
+A gate run holds one of the host's two gate slots for the whole
+run (issue #2349). Finishing passes run in parallel by design,
+and before the slot an uncapped drain stacked eight-plus gates
+on this 1.5-CPU box until each stretched past a thousand seconds
+and a working pass read as a hang. The cap is mechanism, not
+convention: at most two gates run their checks on this host at
+once, whatever the drain's width. A gate that finds both slots
+held prints that it is waiting, and repeats the word every
+30 seconds — **a gate printing its waiting lines is queued, not
+hung**; read the slot directory (`~/.cache/dd-pre-pr-gate/`)
+to see which pids hold the host. Do not kill a waiting gate,
+and do not read its silence between heartbeats as a stall.
+
 The gate pins nothing and installs nothing: it judges with the
 GameRight tooling the repo's finder resolves at run time —
 $GAMERIGHT_BIN, then PATH, then the dedicated ~/.venvs/gameright
