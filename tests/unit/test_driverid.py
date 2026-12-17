@@ -9,16 +9,11 @@ from __future__ import annotations
 
 import ast
 import unittest
-from pathlib import Path
 
 from depthdriver.comfy import workflows as workflows_mod
 from depthdriver.core import catalog
 from depthdriver.smoke import cases as cases_mod
 from depthdriver.smoke import driverid, judgeid
-from depthdriver.smoke.casecore import _file_hash
-
-_RUN_FILE_MODULES = {"depthdriver.drivers.run", "depthdriver.comfy.workflows",
-                     "depthdriver.comfy.client"}
 
 
 class DriverPartTests(unittest.TestCase):
@@ -36,16 +31,33 @@ class DriverPartTests(unittest.TestCase):
             else:
                 self.assertNotIn("driver", case.parts, case.id)
 
-    def test_the_part_names_kind_code_and_files(self):
+    def test_the_part_names_kind_and_code_only(self):
+        """The part is the kind and the closure's identity, nothing
+        else: issue #2132 retired the whole-file component (the
+        three run-path modules hashed whole), so no file's bytes
+        stand behind the part for an edit outside the closure to
+        move — the part is exactly the per-action closure."""
         part = self.by_id["workflow:sdxl"].parts["driver"]
         self.assertEqual(part["kind"], "still")
-        self.assertEqual(set(part["files"]), _RUN_FILE_MODULES)
-        import depthdriver.comfy.client as client_mod
-        import depthdriver.drivers.run as run_mod
-        for name, module in (("depthdriver.drivers.run", run_mod),
-                             ("depthdriver.comfy.workflows", workflows_mod),
-                             ("depthdriver.comfy.client", client_mod)):
-            self.assertEqual(part["files"][name], _file_hash(Path(module.__file__)), name)
+        self.assertEqual(set(part), {"kind", "code"})
+        self.assertEqual(part["code"], judgeid._hash(
+            {"kind": "still", "units": driverid.driver_sources("still")}))
+
+    def test_material_no_case_travels_stands_in_no_closure(self):
+        """The #1928 regression pin, at the grain issue #2132
+        denominated: `comfy.workflows.splice` is exercised only by
+        the studio's chain compile, a route no smoke case travels,
+        so it stands in no kind's closure — and neither do the
+        module's other run-path-external functions. Under the
+        retired whole-file hash a splice edit staled 95 of 122
+        cases; under the closure it stales none, because no case's
+        fingerprint covers it."""
+        for kind in ("still", "edit", "review", "mesh", None):
+            units = driverid.driver_sources(kind)
+            for dotted in ("depthdriver.comfy.workflows.splice",
+                           "depthdriver.comfy.workflows.api_to_ui",
+                           "depthdriver.comfy.workflows.graph_problems"):
+                self.assertNotIn(dotted, units, (kind, dotted))
 
     def test_workflow_cases_key_on_their_workflows_kind(self):
         for case in self.by_id.values():

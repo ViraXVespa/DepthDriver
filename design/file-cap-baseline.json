@@ -193,7 +193,7 @@
  },
  {
   "path": "depthdriver/config/load.py",
-  "bytes": 41079,
+  "bytes": 42201,
   "raises": [
    {
     "from": 35228,
@@ -218,6 +218,12 @@
     "to": 41079,
     "reason": "issue #1914: a brick's requires, inputs and gates are read \u2014 the declarations reader lands in catalog/bricks.py and its shares land in load, check, the Build list and the doctor",
     "issue": "#1914"
+   },
+   {
+    "from": 41079,
+    "to": 42201,
+    "reason": "the hidden-name gate learns the host's case rules (issue #1859): host_folds_name_case and the folding comparison in Game.hidden",
+    "issue": "#1859"
    }
   ]
  },
@@ -988,29 +994,35 @@
   ]
  },
  {
-  "path": "depthdriver/mesh/corroborate.py",
-  "bytes": 51125,
-  "raises": [
-   {
-    "from": 38074,
-    "to": 38545,
-    "reason": "the mesh prompt floors (issues #2008-#2012): the part-inventory charge in review.py, the occupancy-leg decoupling in corroborate.py, the shared clay frame and right view in the smoke media module",
-    "issue": "#2008"
-   },
-   {
-    "from": 38545,
-    "to": 40546,
-    "reason": "issue #2092: mesh judging bound \u2014 context reuse, welded raster, hooking piece labels",
-    "issue": "#2092"
-   },
-   {
-    "from": 40546,
-    "to": 51125,
-    "reason": "issue #2140: corroboration settler fixes \u2014 per-side counts, per-part pose and thinness, view denomination, word-grain features",
-    "issue": "#2140"
-   }
-  ]
- },
+    "path": "depthdriver/mesh/corroborate.py",
+    "bytes": 55456,
+    "raises": [
+      {
+        "from": 38074,
+        "to": 38545,
+        "reason": "the mesh prompt floors (issues #2008-#2012): the part-inventory charge in review.py, the occupancy-leg decoupling in corroborate.py, the shared clay frame and right view in the smoke media module",
+        "issue": "#2008"
+      },
+      {
+        "from": 38545,
+        "to": 40546,
+        "reason": "issue #2092: mesh judging bound \u2014 context reuse, welded raster, hooking piece labels",
+        "issue": "#2092"
+      },
+      {
+        "from": 40546,
+        "to": 51125,
+        "reason": "issue #2140: corroboration settler fixes \u2014 per-side counts, per-part pose and thinness, view denomination, word-grain features",
+        "issue": "#2140"
+      },
+      {
+        "from": 51125,
+        "to": 55456,
+        "reason": "the proportion fix (issue #2176): the view-scoped proportion settlement in corroborate.py, and in review.py the proportion leg charged wherever declared parts stand with the diminished-part naming and the version 10 contract note \u2014 the size question asked in every enrolment shape, settled only on a view whose measure was successfully taken",
+        "issue": "#2176"
+      }
+    ]
+  },
  {
   "path": "depthdriver/mesh/glb.py",
   "bytes": 13157,
@@ -1197,53 +1209,59 @@
   "bytes": 15660
  },
  {
-  "path": "depthdriver/smoke/review.py",
-  "bytes": 109322,
-  "raises": [
-   {
-    "from": 87525,
-    "to": 90501,
-    "reason": "the mesh prompt floors (issues #2008-#2012): the part-inventory charge in review.py, the occupancy-leg decoupling in corroborate.py, the shared clay frame and right view in the smoke media module",
-    "issue": "#2008"
-   },
-   {
-    "from": 90501,
-    "to": 96318,
-    "reason": "the shared mesh-prompt defect fixes (#2045-#2048): the inventory charge rebuilt per case from corroborate.PARTS and the declared-parts derivation, the mesh question set, and the contract version 6 record",
-    "issue": "#2045"
-   },
-   {
-    "from": 96318,
-    "to": 97897,
-    "reason": "the review-words batch: the promptless action stand-in names the action and its inputs (review contract 7), and the runner derives setup roles from what the setup made",
-    "issue": "#2051"
-   },
-   {
-    "from": 97897,
-    "to": 97953,
-    "reason": "arbitrate_review carries the case's colour expectation to the colour settlement",
-    "issue": "#2136"
-   },
-   {
-    "from": 97953,
-    "to": 104122,
-    "reason": "the J7 meshset charge/presentation fix: the charge seam in review.py, plural-reference enrolment in harvest.py, presentation scoping and plural fabrication in run.py, the references/prompt contract in setlib.py",
-    "issue": "#2155"
-   },
-   {
-    "from": 104122,
-    "to": 106966,
-    "reason": "the proportion leg of the inventory charge: the size question the bands settlement promises, charged where declared parts stand with their bands",
-    "issue": "#2176"
-   },
-   {
-    "from": 106966,
-    "to": 109322,
-    "reason": "issue #2146: the promptless-declared charge presentation \u2014 the review slot denominates the declared shape and carries the case purpose as its charge (review.py), and coverage rows carry the action declared promptless shape (coverage.py)",
-    "issue": "#2146"
-   }
-  ]
- },
+    "path": "depthdriver/smoke/review.py",
+    "bytes": 111688,
+    "raises": [
+      {
+        "from": 87525,
+        "to": 90501,
+        "reason": "the mesh prompt floors (issues #2008-#2012): the part-inventory charge in review.py, the occupancy-leg decoupling in corroborate.py, the shared clay frame and right view in the smoke media module",
+        "issue": "#2008"
+      },
+      {
+        "from": 90501,
+        "to": 96318,
+        "reason": "the shared mesh-prompt defect fixes (#2045-#2048): the inventory charge rebuilt per case from corroborate.PARTS and the declared-parts derivation, the mesh question set, and the contract version 6 record",
+        "issue": "#2045"
+      },
+      {
+        "from": 96318,
+        "to": 97897,
+        "reason": "the review-words batch: the promptless action stand-in names the action and its inputs (review contract 7), and the runner derives setup roles from what the setup made",
+        "issue": "#2051"
+      },
+      {
+        "from": 97897,
+        "to": 97953,
+        "reason": "arbitrate_review carries the case's colour expectation to the colour settlement",
+        "issue": "#2136"
+      },
+      {
+        "from": 97953,
+        "to": 104122,
+        "reason": "the J7 meshset charge/presentation fix: the charge seam in review.py, plural-reference enrolment in harvest.py, presentation scoping and plural fabrication in run.py, the references/prompt contract in setlib.py",
+        "issue": "#2155"
+      },
+      {
+        "from": 104122,
+        "to": 106966,
+        "reason": "the proportion leg of the inventory charge: the size question the bands settlement promises, charged where declared parts stand with their bands",
+        "issue": "#2176"
+      },
+      {
+        "from": 106966,
+        "to": 109322,
+        "reason": "issue #2146: the promptless-declared charge presentation \u2014 the review slot denominates the declared shape and carries the case purpose as its charge (review.py), and coverage rows carry the action declared promptless shape (coverage.py)",
+        "issue": "#2146"
+      },
+      {
+        "from": 109322,
+        "to": 111688,
+        "reason": "the proportion fix (issue #2176): the view-scoped proportion settlement in corroborate.py, and in review.py the proportion leg charged wherever declared parts stand with the diminished-part naming and the version 10 contract note \u2014 the size question asked in every enrolment shape, settled only on a view whose measure was successfully taken",
+        "issue": "#2176"
+      }
+    ]
+  },
  {
   "path": "depthdriver/smoke/runner.py",
   "bytes": 86924,
@@ -1798,7 +1816,7 @@
  },
  {
   "path": "tools/fingerprint_records.py",
-  "bytes": 24139,
+  "bytes": 39395,
   "raises": [
    {
     "from": null,
@@ -1817,6 +1835,12 @@
     "to": 24160,
     "reason": "the numbering read (issue #2238): check learns the pure numbering diff \u2014 the plan recomputed over the base's standing chain and each added record compared against the record it numbers",
     "issue": "#2238"
+   },
+   {
+    "from": 24139,
+    "to": 39395,
+    "reason": "the draft verb: the PR-time derivation aid that fills a fingerprint move record's mechanical half \u2014 the fold and pin helpers, the per-view drafting, and the here/base derivations (issue #2100)",
+    "issue": "#2100"
    }
   ]
  },
