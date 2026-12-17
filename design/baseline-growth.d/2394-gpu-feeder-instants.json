@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":33666,"issue":"#2394","path":"tools/gpu_feeder.py","reason":"the #2394 route-instant fix: _instant/_at_or_after/_strictly_after parse the two stamp shapes (staging-machine offset, runner offset) and route standing compares instants; the file crosses the cap with the addition and stands recorded","to":35054}]

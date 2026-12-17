@@ -342,6 +342,72 @@ class PickedRoundTrip(RootCase):
         self.assertIn("join-the-guild", out)
 
 
+BOOL_PROGRESSION = """schema: dd.progression/1
+flags:
+- {id: on}
+- id: off
+  stages: [no, yes]
+conditions:
+- id: ash-joined-the-guild
+  picked: {subject: hero/ash, decision: join-the-guild, option: yes}
+"""
+
+BOOL_RELATIONS = """schema: dd.relations/1
+relations:
+- {id: knows, from: [hero], to: [hero], inverse: known_by, interactions: [yes, no]}
+"""
+
+
+class BoolWordIds(RootCase):
+    """The YAML 1.1 boolean words as ids (issue #1902): the documented
+    option id is `yes`, and PyYAML's 1.1 resolver loaded it as a bool,
+    so the documented leaf failed dd check as 'should be string, got
+    bool'. yamlio's loader keeps only true/false as booleans, so the
+    1.1 words load as the strings the author wrote."""
+
+    def test_the_documented_yes_pick_loads_and_checks_clean(self):
+        self.root, game, store = game_with(relations=BOOL_RELATIONS,
+                                           progression=BOOL_PROGRESSION)
+        doc = store.load("ash")
+        doc["facets"]["dialog"] = dict(ASH_DIALOG)
+        store.save(doc)
+        loaded = load_progression(game)
+        leaf = condition_for(loaded, "ash-joined-the-guild")["picked"]
+        self.assertEqual(leaf["option"], "yes")
+        self.assertIsInstance(leaf["option"], str)
+        self.assertEqual(progression_problems(store), [])
+        result = run_check(game, "test")
+        self.assertFalse(any("progression" in p for p in result["problems"]),
+                         result["problems"])
+
+    def test_bool_word_ids_load_as_strings_everywhere(self):
+        self.root, game, _store = game_with(relations=BOOL_RELATIONS,
+                                            progression=BOOL_PROGRESSION)
+        loaded = load_progression(game)
+        self.assertEqual([f["id"] for f in loaded["flags"]], ["on", "off"])
+        self.assertEqual(loaded["flags"][1]["stages"], ["no", "yes"])
+        relations = load_relations(game)
+        self.assertEqual(relations["relations"][0]["interactions"], ["yes", "no"])
+
+    def test_a_genuine_boolean_stays_a_boolean(self):
+        self.root, _game, _store = game_with(relations=None, progression=None)
+        path = self.root / "mixed.yaml"
+        path.write_text("id: yes\nrequired: true\narchived: FALSE\n", encoding="utf-8")
+        doc = yamlio.load(path)
+        self.assertEqual(doc["id"], "yes")
+        self.assertIs(doc["required"], True)
+        self.assertIs(doc["archived"], False)
+
+    def test_a_quoted_id_is_untouched(self):
+        self.root, game, _store = game_with(
+            relations=None,
+            progression='schema: dd.progression/1\nflags:\n- {id: "true"}\n'
+                        '- {id: "yes"}\n')
+        loaded = load_progression(game)
+        self.assertEqual([f["id"] for f in loaded["flags"]], ["true", "yes"])
+        self.assertTrue(all(isinstance(f["id"], str) for f in loaded["flags"]))
+
+
 class ExportAndCheck(unittest.TestCase):
     def tearDown(self):
         if getattr(self, "root", None):

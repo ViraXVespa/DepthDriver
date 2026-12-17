@@ -14,6 +14,7 @@ import numpy as np
 from PIL import Image
 
 from depthdriver import clip
+from depthdriver.audio_measures import measure_audio
 from depthdriver.cli.main import main
 from depthdriver.clip import edit
 from tests.helpers import REPO, TempDirCase
@@ -840,6 +841,119 @@ class ClipsMix(unittest.TestCase):
             "--out", str(self.dir / "cb.mp4"), "--json", expect=2)
         with self.assertRaises(ValueError):
             edit.mix(self.voice, self.bed, self.dir / "x.mp4", duck=-1.0)
+
+
+def loudness_of(path):
+    """A file's (integrated LUFS, true peak dBTP) read off the file itself with the house
+    measure — the delivered file's own numbers, never a tool's account of them."""
+    m = measure_audio(path, sec=edit.audio_info(path)["sec"] or None)
+    return m["integrated_lufs"], m["true_peak_dbtp"]
+
+
+@needs_ffmpeg
+class ClipsMaster(unittest.TestCase):
+    """Issue #2073: the loudness master — a clip's soundtrack brought to a named target,
+    its true peak held under a ceiling. Every level is read off the delivered file with
+    the house measure, never off the master's own say-so."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls._tmp = tempfile.TemporaryDirectory()
+        cls.dir = Path(cls._tmp.name)
+        self = cls
+        sr = 48000
+        t = np.arange(3 * sr) / sr
+
+        def clip_with(sig, name):
+            wav = make_wav(self.dir / f"{name}.wav", sig)
+            out = self.dir / f"{name}.mp4"
+            clip.run(["-f", "lavfi", "-i", "testsrc2=size=160x90:rate=12:duration=3",
+                      "-i", str(wav), "-pix_fmt", "yuv420p", "-c:v", "libx264",
+                      "-c:a", "aac", str(out)])
+            return out
+
+        self.quiet = clip_with(0.05 * np.sin(2 * np.pi * 1000 * t), "quiet")
+        self.loud = clip_with(0.8 * np.sin(2 * np.pi * 1000 * t), "loud")
+        # Peaky: a near-silent bed and three very short full-scale bursts — the integrated
+        # loudness sits far under the target while the true peak already crowds full scale,
+        # so the ceiling must bind long before the target is reached.
+        peaky = 0.01 * np.sin(2 * np.pi * 1000 * t)
+        for at in (0.5, 1.5, 2.5):
+            peaky[int(at * sr):int((at + 0.02) * sr)] = \
+                0.99 * np.sin(2 * np.pi * 1000 * t[int(at * sr):int((at + 0.02) * sr)])
+        self.peaky = clip_with(peaky, "peaky")
+        self.silent = clip_with(np.zeros(3 * sr), "silent")
+        self.noaudio = make_clip(self.dir / "noaudio.mp4", sec=3)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls._tmp.cleanup()
+
+    def test_a_quiet_clip_is_mastered_to_the_target_and_the_file_proves_it(self):
+        before, _ = loudness_of(self.quiet)
+        self.assertLess(before, -20.0)  # the fixture is quiet, so the master has work to do
+        out, facts = edit.master(self.quiet, self.dir / "mq.mp4")
+        after, _ = loudness_of(out)
+        self.assertAlmostEqual(after, -14.0, delta=0.5)
+        self.assertAlmostEqual(facts["after_lufs"], after, delta=0.2)
+        self.assertAlmostEqual(facts["before_lufs"], before, delta=0.2)
+        self.assertAlmostEqual(facts["gain_db"], -14.0 - before, delta=0.2)
+        self.assertFalse(facts["ceiling_limited"])
+        self.assertAlmostEqual(facts["miss_lu"], after - -14.0, delta=0.2)
+        # The picture is the source's, frame for frame: a master changes the soundtrack.
+        got = edit.frames(out, self.dir / "mfr", at=[0.2, 2.0])
+        ref = edit.frames(self.quiet, self.dir / "mref", at=[0.2, 2.0])
+        diff = lambda p, q: sum(abs(x - y) for a, b in zip(p.getdata(), q.getdata()) for x, y in zip(a, b))  # noqa: E731
+        for g, r in zip(got, ref):
+            self.assertEqual(diff(Image.open(self.dir / "mfr" / g).convert("RGB"),
+                                  Image.open(self.dir / "mref" / r).convert("RGB")), 0)
+
+    def test_a_loud_clip_is_mastered_down_and_its_peak_stays_under_the_ceiling(self):
+        out, facts = edit.master(self.loud, self.dir / "ml.mp4")
+        after, peak = loudness_of(out)
+        self.assertLess(facts["gain_db"], 0.0)
+        self.assertAlmostEqual(after, -14.0, delta=0.5)
+        self.assertLessEqual(peak, -1.0 + 0.3)
+
+    def test_a_named_target_is_the_one_hit(self):
+        out, facts = edit.master(self.quiet, self.dir / "mt.mp4", target=-20.0)
+        after, _ = loudness_of(out)
+        self.assertEqual(facts["target_lufs"], -20.0)
+        self.assertAlmostEqual(after, -20.0, delta=0.5)
+
+    def test_the_ceiling_limits_the_gain_and_the_shortfall_is_named(self):
+        before, peak = loudness_of(self.peaky)
+        # The fixture's shape: the gain the target needs exceeds the room the ceiling leaves.
+        self.assertGreater(-14.0 - before, -1.0 - peak)
+        out, facts = edit.master(self.peaky, self.dir / "mp.mp4")
+        self.assertTrue(facts["ceiling_limited"])
+        self.assertAlmostEqual(facts["gain_db"], -1.0 - peak, delta=0.05)
+        after, after_peak = loudness_of(out)
+        self.assertLessEqual(after_peak, -1.0 + 0.3)
+        self.assertLess(after, -14.0 - 0.5)  # the miss is real, and the facts name it
+        self.assertAlmostEqual(facts["miss_lu"], after - -14.0, delta=0.2)
+        self.assertLess(facts["miss_lu"], -0.5)
+
+    def test_a_silent_soundtrack_and_a_missing_one_are_refused_by_name(self):
+        with self.assertRaises(clip.ClipError) as cm:
+            edit.master(self.silent, self.dir / "ms.mp4")
+        self.assertIn("silent", str(cm.exception))
+        with self.assertRaises(clip.ClipError) as cm:
+            edit.master(self.noaudio, self.dir / "mn.mp4")
+        self.assertIn("no audio stream", str(cm.exception))
+        with self.assertRaises(ValueError):
+            edit.master(self.quiet, self.dir / "mx.mp4", ceiling=0.5)
+
+    def test_the_cli_surfaces_the_account_and_a_miss_fails(self):
+        o, _ = cli("master", str(self.quiet), "--out", str(self.dir / "cq.mp4"), "--json")
+        res = json.loads(o)
+        self.assertTrue(res["ok"])
+        self.assertEqual(res["target_lufs"], -14.0)
+        self.assertGreater(res["gain_db"], 0.0)
+        self.assertAlmostEqual(res["after_lufs"], -14.0, delta=0.5)
+        self.assertTrue(res["result"]["audio"])
+        cli("master", str(self.peaky), "--out", str(self.dir / "cp.mp4"), "--json", expect=1)
+        cli("master", str(self.noaudio), "--out", str(self.dir / "cn.mp4"), "--json", expect=2)
 
 
 class WithoutFFmpeg(unittest.TestCase):

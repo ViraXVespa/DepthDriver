@@ -14,6 +14,8 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
+from depthdriver.audio_measures import measure_audio
+
 from . import ClipError, ffmpeg_path, ffprobe_path, probe, run
 
 H264 = ["-c:v", "libx264", "-preset", "medium", "-crf", "20", "-pix_fmt", "yuv420p", "-movflags", "+faststart"]
@@ -553,6 +555,76 @@ def mix(voice, bed, out, duck: float = 12.0, attack: float = 0.05, release: floa
              "bed_how": bed_how, "voice_how": vox_how,
              "scaled_db": scaled_db,
              "peak_db": _db(out_peak), "rms_db": _db(out_rms)}
+    return out_path, facts
+
+
+# ---------------------------------------------------------------- mastering a soundtrack
+# The last audio step before a clip posts (issue #2073): audiocheck proves a soundtrack sits
+# where its picture says, but nothing brought its loudness to the level the platforms post at —
+# a clip could pass every check and still post quiet, loud or uneven against the target. The
+# master is measured, not approximated, in the family's shape: the soundtrack is measured first
+# (BS.1770 integrated loudness, true peak and loudness range, through the house measure —
+# ffmpeg's ebur128), one linear gain brings the integrated
+# loudness to the named target, and the delivered file is re-measured, so the facts report what
+# the file measurably holds, never what the gain arithmetic intended. The gain is linear — the
+# dynamics are the mix's own business, and a master that reshapes them is a different tool —
+# and it is limited by the true-peak ceiling: when the ceiling binds, the gain stops there and
+# the shortfall against the target is named in the facts (`ceiling_limited`, `miss_lu`), never
+# absorbed quietly. The picture is stream-copied: a master changes the soundtrack, not a
+# frame. A clip with no soundtrack is refused by name; a silent soundtrack is refused by name
+# too — silence has no loudness to bring to a target, and no finite gain masters it.
+
+MASTER_TARGET = -14.0  # the posting loudness, LUFS: the platforms a posted video lands on normalise here
+MASTER_CEILING = -1.0  # the posting true-peak ceiling, dBTP
+MASTER_TOL = 0.5  # LU: a delivered file measuring further than this from its target has missed it
+
+
+def _loudness(path) -> dict:
+    """A file's BS.1770 loudness read — {lufs, true_peak_dbtp, lra_lu} — through the house
+    measure (ffmpeg's ebur128, with its provenance)."""
+    m = measure_audio(path, sec=audio_info(path)["sec"] or None)
+    return {"lufs": m["integrated_lufs"], "true_peak_dbtp": m["true_peak_dbtp"],
+            "lra_lu": m["lra_lu"]}
+
+
+def master(path, out, target: float = MASTER_TARGET, ceiling: float = MASTER_CEILING) -> tuple[Path, dict]:
+    """Master the soundtrack of the clip `path` to a named loudness and write it over the
+    clip's (stream-copied) picture to `out`.
+
+    The soundtrack is measured (BS.1770 integrated loudness, true peak, loudness range); one
+    linear gain — `target` minus the measured loudness — is applied to the soundtrack whole,
+    limited so the measured true peak cannot pass `ceiling`: when the ceiling binds, the gain
+    stops at the ceiling and the target is missed by the shortfall the facts name. The
+    delivered file is re-measured, and the returned facts carry the whole account: the target
+    and ceiling, the loudness / true peak / loudness range before and after, the gain applied,
+    whether the ceiling limited it, and `miss_lu` — the delivered loudness minus the target.
+    A clip with no audio stream is refused by name, and so is a silent soundtrack."""
+    if ceiling > 0:
+        raise ValueError("ceiling is a true-peak ceiling in dBTP: 0 or less, since a peak cannot pass full scale")
+    path = Path(path)
+    info(path)  # a file with no video stream is refused by name here: this masters clips
+    if not audio_info(path)["present"]:
+        raise ClipError(f"{path} has no audio stream — there is no soundtrack to master")
+    samples = _decode_audio(path)
+    if not len(samples) or float(np.sqrt(np.mean(samples ** 2))) < AUDIOCHECK_SILENCE:
+        raise ClipError(f"{path}'s soundtrack is silent — silence has no loudness to bring to a target")
+    before = _loudness(path)
+    gain = round(float(target) - before["lufs"], 2)
+    room = round(float(ceiling) - before["true_peak_dbtp"], 2)
+    limited = gain > room
+    if limited:
+        gain = room
+    out_path = _out(out)
+    run(["-i", str(path), "-map", "0:v:0", "-map", "0:a:0", "-c:v", "copy",
+         "-af", f"volume={gain:.2f}dB", "-c:a", "aac", "-b:a", "160k", str(out_path)])
+    after = _loudness(out_path)
+    facts = {"target_lufs": float(target), "ceiling_dbtp": float(ceiling),
+             "before_lufs": before["lufs"], "before_true_peak_dbtp": before["true_peak_dbtp"],
+             "before_lra_lu": before["lra_lu"],
+             "gain_db": gain, "ceiling_limited": limited,
+             "after_lufs": after["lufs"], "after_true_peak_dbtp": after["true_peak_dbtp"],
+             "after_lra_lu": after["lra_lu"],
+             "miss_lu": round(after["lufs"] - float(target), 2)}
     return out_path, facts
 
 
