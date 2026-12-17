@@ -47,6 +47,8 @@ reads the studio's liveness (answering? its checkout? its last recorded exit?)
 and starts nothing; `dd build-list --check`
 and `dd profiles --check` validate without writing (CI runs both). The `dd img`
 OpenCV checks need `pip install "depthdriver[cv]"`, and its `ocr` needs the Tesseract
-program.
+program. The studio's server is an extra too: `dd studio` needs
+`pip install "depthdriver[studio]"`, and names that install itself when
+the extra is missing.
 
 Config reference: [CONFIG.md](CONFIG.md). Architecture: [ARCHITECTURE.md](ARCHITECTURE.md).

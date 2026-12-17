@@ -2,10 +2,12 @@ import argparse
 import io
 import tempfile
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
+from depthdriver.cli import main as cli_main
 from depthdriver.cli.main import build_parser, main
 from depthdriver.config.load import load_game
 from tests.helpers import MINIGAME
@@ -16,6 +18,55 @@ def run(*argv):
     with redirect_stdout(out):
         code = main(list(argv))
     return code, out.getvalue()
+
+
+class StudioExtra(unittest.TestCase):
+    """Issue #1782: the studio's server packages are the [studio] extra.
+    Without them `dd studio` refuses in plain words naming the install —
+    never an import traceback — while --status (a pure read) and every
+    other command keep working."""
+
+    def _args(self, **over):
+        base = {"status": False, "game": None, "simulate": False,
+                "host": None, "port": None, "pin": None}
+        base.update(over)
+        return SimpleNamespace(**base)
+
+    def test_a_missing_extra_refuses_plainly_and_names_the_install(self):
+        err = io.StringIO()
+        with mock.patch.object(cli_main, "_missing_studio_packages",
+                               return_value=["fastapi", "uvicorn"]), \
+                redirect_stderr(err):
+            code = cli_main.cmd_studio(self._args())
+        self.assertEqual(code, 1)
+        self.assertIn('pip install "depthdriver[studio]"', err.getvalue())
+        self.assertIn("fastapi", err.getvalue())
+        self.assertNotIn("Traceback", err.getvalue())
+
+    def test_with_the_extra_present_the_studio_flow_runs_on(self):
+        # The extra check passes, so the next refusal in line — the
+        # game's own problems — is the answer, not the install message.
+        game = SimpleNamespace(problems=["a planted problem"], name="G")
+        err = io.StringIO()
+        with mock.patch.object(cli_main, "_missing_studio_packages",
+                               return_value=[]), \
+                mock.patch.object(cli_main, "_game",
+                                  return_value=(game, "test")), \
+                redirect_stderr(err):
+            code = cli_main.cmd_studio(self._args())
+        self.assertEqual(code, 1)
+        self.assertIn("a planted problem", err.getvalue())
+        self.assertNotIn("depthdriver[studio]", err.getvalue())
+
+    def test_status_needs_no_server_packages(self):
+        with mock.patch.object(cli_main, "_missing_studio_packages",
+                               return_value=["fastapi", "uvicorn",
+                                               "websockets"]), \
+                mock.patch.object(cli_main, "_studio_status",
+                                  return_value=7) as status:
+            code = cli_main.cmd_studio(self._args(status=True))
+        self.assertEqual(code, 7)
+        status.assert_called_once()
 
 
 class Cli(unittest.TestCase):

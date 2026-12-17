@@ -131,6 +131,41 @@ class ReleaseCheck(unittest.TestCase):
         self.assertEqual(len(problems), 1)
         self.assertIn("disagree", problems[0])
 
+    def test_the_studio_extra_is_part_of_the_environment_list(self):
+        # requirements.txt is the repo's own environment list, so it
+        # carries the [studio] extra beside the core list (issue #1782):
+        # the two agree only when the extra's lines stand in both.
+        from unittest import mock
+
+        proj = ('[project]\ndependencies = ["PyYAML>=6"]\n'
+                '[project.optional-dependencies]\n'
+                'studio = ["fastapi>=0.110", "uvicorn>=0.29"]\n')
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "pyproject.toml").write_text(proj, encoding="utf-8")
+            (root / "requirements.txt").write_text(
+                "PyYAML>=6\nfastapi>=0.110\nuvicorn>=0.29\n", encoding="utf-8")
+            with mock.patch.object(rc, "REPO", root):
+                self.assertEqual(rc.dependency_lists(), [])
+            (root / "requirements.txt").write_text(
+                "PyYAML>=6\nfastapi>=0.110\n", encoding="utf-8")
+            with mock.patch.object(rc, "REPO", root):
+                problems = rc.dependency_lists()
+        self.assertEqual(len(problems), 1)
+        self.assertIn("disagree", problems[0])
+
+    def test_the_studio_packages_live_in_the_extra_not_the_core(self):
+        import tomllib
+
+        project = tomllib.loads(
+            (rc.REPO / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+        core = " ".join(project["dependencies"])
+        for name in ("fastapi", "uvicorn", "websockets"):
+            self.assertNotIn(name, core)
+        studio = project["optional-dependencies"]["studio"]
+        self.assertEqual([s.split(">")[0].split("=")[0] for s in studio],
+                         ["fastapi", "uvicorn", "websockets"])
+
     def test_project_names_scope(self):
         for rel in ("README.md", "ROADMAP.md", "docs/GUIDE.md", "design/roadmap.yaml"):
             self.assertTrue(rc.in_name_scope(rel), rel)

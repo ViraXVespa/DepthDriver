@@ -1,7 +1,7 @@
 [
  {
   "path": "CONTRIBUTING.md",
-  "bytes": 33863,
+  "bytes": 33874,
   "raises": [
    {
     "from": 33345,
@@ -14,18 +14,30 @@
     "to": 33863,
     "reason": "CONTRIBUTING.md grew stating the three-command cold-start read (issue #2231)",
     "issue": "#2231"
+   },
+   {
+    "from": 33863,
+    "to": 33874,
+    "reason": "the [studio] extra (issue #1782): cli/main.py learns the missing-extra refusal and the doctor's studio line, release_check's dependency guard learns the core-plus-studio list, and the README quick start and CONTRIBUTING's dev setup name the extra",
+    "issue": "#1782"
    }
   ]
  },
  {
   "path": "README.md",
-  "bytes": 28383,
+  "bytes": 28397,
   "raises": [
    {
     "from": 28376,
     "to": 28383,
     "reason": "ROADMAP.md,README.md,design/code-map.md",
     "issue": "#1956"
+   },
+   {
+    "from": 28383,
+    "to": 28397,
+    "reason": "the [studio] extra (issue #1782): cli/main.py learns the missing-extra refusal and the doctor's studio line, release_check's dependency guard learns the core-plus-studio list, and the README quick start and CONTRIBUTING's dev setup name the extra",
+    "issue": "#1782"
    }
   ]
  },
@@ -672,17 +684,23 @@
   ]
  },
  {
-  "path": "docs/VRAM.md",
-  "bytes": 9342,
-  "raises": [
-   {
-    "from": 8744,
-    "to": 9342,
-    "reason": "design/file-cap-baseline.json,design/docs-baseline.json",
-    "issue": "#1950"
-   }
-  ]
- },
+    "path": "docs/VRAM.md",
+    "bytes": 9558,
+    "raises": [
+      {
+        "from": 8744,
+        "to": 9342,
+        "reason": "design/file-cap-baseline.json,design/docs-baseline.json",
+        "issue": "#1950"
+      },
+      {
+        "from": 9342,
+        "to": 9558,
+        "reason": "the VRAM sync (issue #2110): vram_check gains the --write mode and the Fits judgement; VRAM.md's intro and the generated-files inventory row name the write",
+        "issue": "#2110"
+      }
+    ]
+  },
  {
   "path": "docs/decisions.md",
   "bytes": 14092,
@@ -700,45 +718,51 @@
   "bytes": 18648
  },
  {
-  "path": "docs/field-notes/practice/generated-files.md",
-  "bytes": 11127,
-  "raises": [
-   {
-    "from": 8167,
-    "to": 8470,
-    "reason": "the generated-files note records that main carries the MCP inventory table",
-    "issue": "#2102"
-   },
-   {
-    "from": 8470,
-    "to": 9103,
-    "reason": "the generated-files inventory gains the what-it-does index's carry row",
-    "issue": "#2103"
-   },
-   {
-    "from": 9103,
-    "to": 9526,
-    "reason": "the generated-files note records that main carries the CLI command table",
-    "issue": "#2101"
-   },
-   {
-    "from": 9526,
-    "to": 10024,
-    "reason": "the generated-files note's build-list row records that main carries the fixture build list",
-    "issue": "#2106"
-   },
-   {
-    "from": 9987,
-    "to": 10422,
-    "reason": "the generated-files note's variants row records that main carries the workflow API variants",
-    "issue": "#2105"
-   },
-   {
-    "from": 10422,
-    "to": 11127,
-    "reason": "the generated-files note gains the showcase page's carry row",
-    "issue": "#2104"
-   }
-  ]
- }
+    "path": "docs/field-notes/practice/generated-files.md",
+    "bytes": 11216,
+    "raises": [
+      {
+        "from": 8167,
+        "to": 8470,
+        "reason": "the generated-files note records that main carries the MCP inventory table",
+        "issue": "#2102"
+      },
+      {
+        "from": 8470,
+        "to": 9103,
+        "reason": "the generated-files inventory gains the what-it-does index's carry row",
+        "issue": "#2103"
+      },
+      {
+        "from": 9103,
+        "to": 9526,
+        "reason": "the generated-files note records that main carries the CLI command table",
+        "issue": "#2101"
+      },
+      {
+        "from": 9526,
+        "to": 10024,
+        "reason": "the generated-files note's build-list row records that main carries the fixture build list",
+        "issue": "#2106"
+      },
+      {
+        "from": 9987,
+        "to": 10422,
+        "reason": "the generated-files note's variants row records that main carries the workflow API variants",
+        "issue": "#2105"
+      },
+      {
+        "from": 10422,
+        "to": 11127,
+        "reason": "the generated-files note gains the showcase page's carry row",
+        "issue": "#2104"
+      },
+      {
+        "from": 11127,
+        "to": 11216,
+        "reason": "the VRAM sync (issue #2110): vram_check gains the --write mode and the Fits judgement; VRAM.md's intro and the generated-files inventory row name the write",
+        "issue": "#2110"
+      }
+    ]
+  }
 ]

@@ -621,6 +621,7 @@ def _doctor_optional() -> None:
     from depthdriver.imaging import HAVE_CV2
     from depthdriver.imaging.ocr import have_tesseract
     _line(None, "OpenCV (optional extra: dd img find, edges, sharpness, rim; a better keyer): " + ("installed" if HAVE_CV2 else 'not installed (pip install "depthdriver[cv]")'))
+    _line(None, "Studio server (optional extra: dd studio): " + ("installed" if not _missing_studio_packages() else 'not installed (pip install "depthdriver[studio]")'))
     _line(None, "ffmpeg (optional: dd clip): " + ("found" if have_ffmpeg() else "not found (install ffmpeg, or set DD_FFMPEG)"))
     _line(None, "Tesseract (optional: dd img ocr): " + ("found" if have_tesseract() else "not found (install tesseract, or set DD_TESSERACT)"))
 
@@ -767,6 +768,18 @@ def cmd_profiles(args) -> int:
 
 
 # ---- studio --------------------------------------------------------------------------------
+# The [studio] extra's packages (pyproject.toml, issue #1782): the
+# serving shell's own dependencies, kept out of the core install so a
+# CLI-only or agent-only install carries no server.
+STUDIO_PACKAGES = ("fastapi", "uvicorn", "websockets")
+
+
+def _missing_studio_packages() -> list[str]:
+    """Which of the [studio] extra's packages this install does not have."""
+    return [name for name in STUDIO_PACKAGES
+            if importlib.util.find_spec(name) is None]
+
+
 def _studio_status(args) -> int:
     """`dd studio --status`: the liveness read (issue #1241) — is the
     studio answering, what checkout does it serve, and if it is down,
@@ -786,6 +799,17 @@ def cmd_studio(args) -> int:
 
     if getattr(args, "status", False):
         return _studio_status(args)
+    # Without the [studio] extra the studio cannot serve at all, so that
+    # is the first fact to name — in plain words on stderr, like every
+    # startup refusal (issue #1672), never an import traceback (#1782).
+    # --status above is a pure read and needs no server packages.
+    missing = _missing_studio_packages()
+    if missing:
+        print("The studio cannot start: its server packages are not "
+              f"installed (missing: {', '.join(missing)}). They are the "
+              '[studio] extra — install them with: pip install '
+              '"depthdriver[studio]"', file=sys.stderr)
+        return 1
     game, how = _game(args)
     if game.problems:
         # A startup refusal goes to stderr, never stdout (issue #1672):

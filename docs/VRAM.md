@@ -6,8 +6,10 @@ card. Other sizes are community setup recommendations: untested until someone ru
 Rule: **one model family resident at a time.** Before a family switch DepthDriver asks ComfyUI to free memory.
 The studio never runs two GPU jobs at once. Numbers are measured peaks unless marked *est.* Every number lives in
 one place — `vram_mib` (or `vram_est_mib` while a setup is still estimated) in
-[workflows/catalog.yaml](../workflows/catalog.yaml) — and this page and the hardware profiles restate it; the PR
-checks fail when a restated figure disagrees with the catalog. A new measurement gets into the catalog by hand:
+[workflows/catalog.yaml](../workflows/catalog.yaml) — and this page and the hardware profiles restate it. The
+restatements are written by machine, not by hand: after a catalog edit, `python tools/vram_check.py --write`
+rewrites every restated MiB figure on this page and in the profiles, and this table's Fits cells, from the
+catalog, and the PR check fails when a restated figure disagrees. A new measurement gets into the catalog by hand:
 `dd smoke --vram` prints, per workflow, what the catalog says next to what this machine's smoke runs measured,
 so the number to copy is never buried in run notes.
 

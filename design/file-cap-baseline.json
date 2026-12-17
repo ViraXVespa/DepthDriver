@@ -50,26 +50,32 @@
   ]
  },
  {
-  "path": "depthdriver/catalog/scenarios.py",
-  "bytes": 40137,
-  "raises": [
-   {
-    "from": 29596,
-    "to": 33768,
-    "reason": "Apply names the scenario link it does not make instead of dropping it in silence (issue #1917): the relation-refusal read and its plain-words ends, the rows the plan predicts and the result reports, and the skipped-outline row",
-    "issue": "#1917"
-   },
-   {
-    "from": 33768,
-    "to": 40137,
-    "reason": "the starter-scenario generator (issue #1935): one starter per configured type from the game's types, its named style pack, and each type's declared capabilities, written only where no file stands and validated before it is written",
-    "issue": "#1935"
-   }
-  ]
- },
+    "path": "depthdriver/catalog/scenarios.py",
+    "bytes": 40989,
+    "raises": [
+      {
+        "from": 29596,
+        "to": 33768,
+        "reason": "Apply names the scenario link it does not make instead of dropping it in silence (issue #1917): the relation-refusal read and its plain-words ends, the rows the plan predicts and the result reports, and the skipped-outline row",
+        "issue": "#1917"
+      },
+      {
+        "from": 33768,
+        "to": 40137,
+        "reason": "the starter-scenario generator (issue #1935): one starter per configured type from the game's types, its named style pack, and each type's declared capabilities, written only where no file stands and validated before it is written",
+        "issue": "#1935"
+      },
+      {
+        "from": 40137,
+        "to": 40989,
+        "reason": "depthdriver/catalog/scenarios.py",
+        "issue": "#1912"
+      }
+    ]
+  },
  {
     "path": "depthdriver/cli/main.py",
-    "bytes": 69158,
+    "bytes": 70423,
     "raises": [
       {
         "from": 51536,
@@ -133,7 +139,13 @@
       },
       {
         "from": 64368,
-        "to": 69158,
+        "to": 65633,
+        "reason": "CONTRIBUTING.md",
+        "issue": "#1782"
+      },
+      {
+        "from": 65633,
+        "to": 70423,
         "reason": "the substitution seam (issue #1808): the registered generation backends, the execute layer's CLI/MCP surfaces, the [generation] declaration, and the docs they carry",
         "issue": "#1808"
       }
@@ -2101,9 +2113,17 @@
     ]
   },
  {
-  "path": "tools/release_check.py",
-  "bytes": 23516
- },
+    "path": "tools/release_check.py",
+    "bytes": 23945,
+    "raises": [
+      {
+        "from": 23516,
+        "to": 23945,
+        "reason": "CONTRIBUTING.md",
+        "issue": "#1782"
+      }
+    ]
+  },
  {
   "path": "tools/resolve_generated.py",
   "bytes": 14237
@@ -2173,5 +2193,17 @@
     "issue": "#1954"
    }
   ]
- }
+ },
+ {
+    "path": "tools/vram_check.py",
+    "bytes": 17152,
+    "raises": [
+      {
+        "from": null,
+        "to": 17152,
+        "reason": "the VRAM sync (issue #2110): vram_check gains the --write mode and the Fits judgement; VRAM.md's intro and the generated-files inventory row name the write",
+        "issue": "#2110"
+      }
+    ]
+  }
 ]
