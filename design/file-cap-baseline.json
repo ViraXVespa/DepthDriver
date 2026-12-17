@@ -1328,7 +1328,7 @@
  },
  {
     "path": "depthdriver/smoke/review.py",
-    "bytes": 112051,
+    "bytes": 114587,
     "raises": [
       {
         "from": 87525,
@@ -1381,8 +1381,14 @@
       {
         "from": 111688,
         "to": 112051,
-        "reason": "issue #2321: the panel verdict rides the corroboration context — _panel_verdict and the bounded progress record in corroborate.py; the progress line and the judged record's claim count in the meshset run",
+        "reason": "issue #2321: the panel verdict rides the corroboration context \u2014 _panel_verdict and the bounded progress record in corroborate.py; the progress line and the judged record's claim count in the meshset run",
         "issue": "#2321"
+      },
+      {
+        "from": 112051,
+        "to": 114587,
+        "reason": "issue #2356: the arbitration gate \u2014 flag_review writes a VL flag only through a corroborated claim, the run_reviews standing and progress lines, and the module docstring rewritten to the gated architecture",
+        "issue": "#2356"
       }
     ]
   },
