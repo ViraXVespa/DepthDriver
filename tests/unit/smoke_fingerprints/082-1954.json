@@ -4,7 +4,7 @@
   ],
   "note": "The fingerprints the twenty-four tracked action cases carried until the store learned to remove a subject's record (issue #1954). The record is authored in flight (issue #2212) and takes its standing number at landing; its superseded values are the standings after record 081 (the #1957 files-index record), the whole standing chain on the merged tree. The move was first recorded against the standings after record 072; records 073 (#2146), 074 (#1960) and 075 (#1962) landed while the branch stood in flight, each hashing the same closures, so the record was re-recorded on the merged tree; records 076 (#1956), 077 to 079 (#1959, with #2293), 080 (#1947) and 081 (#1957) then landed the same way, and the record was re-recorded on the merged tree again at the finishing pass. The change's one edit inside the run path's source closure is depthdriver.core.store.Store \u2014 the store class the run's plan reads its subjects through \u2014 which gains Store.remove, the record removal beneath the data layer's remove_subject, and the driver identity (issues #717, #1754) hashes that closure into every case whose run travels the ComfyUI path, so one unit's edit stales ninety-five cases by design: the code a run travels is part of what its pass proves. Entries recorded under the superseded values read stale and are owed one re-run under the code as it now stands.",
   "pin": "PRE_1954_ACTION_FINGERPRINTS",
-  "seq": null,
+  "seq": 82,
   "supersedes": {
     "action:body": "eca2fb768113000b",
     "action:correct": "750d344d77fd7960",
