@@ -122,9 +122,51 @@ class Pick(unittest.TestCase):
         p8 = profiles.all_profiles()["8gb"]
         self.assertEqual(profiles.pick("edit", {}, p8), ("klein-base-4b-edit", "profile"))
         self.assertEqual(profiles.pick("edit", {"edit": "qwen-int8-edit"}, p8), ("qwen-int8-edit", "game"))
-        self.assertEqual(profiles.pick("review", {}, p8), ("qwen3-vl-int8", "catalog"))
         self.assertEqual(profiles.pick("edit", {"edit": "not-a-workflow"}, p8), ("klein-base-4b-edit", "profile"))
         self.assertEqual(profiles.pick(None, {}, p8), (None, "catalog"))
+
+    def test_a_left_out_kind_has_no_pick(self):
+        # Issue #1775: the community profiles leave kinds out on purpose,
+        # with the reason in the kind's [why] line. The catalog fallback
+        # used to hand a run of such a kind the catalog's first workflow
+        # of it — the over-budget setup the profile was written to
+        # exclude. A left-out kind now has no pick at all.
+        p8 = profiles.all_profiles()["8gb"]
+        for kind in ("review", "refine", "video"):
+            self.assertEqual(profiles.pick(kind, {}, p8), (None, "profile"), kind)
+            self.assertTrue(profiles.left_out(kind, {}, p8).startswith("Left out:"), kind)
+        p12 = profiles.all_profiles()["12gb"]
+        for kind in ("review", "video"):
+            self.assertEqual(profiles.pick(kind, {}, p12), (None, "profile"), kind)
+        # A kind the profile picks is not left out, why line and all.
+        self.assertEqual(profiles.pick("refine", {}, p12), ("hi3d-int8", "profile"))
+        self.assertIsNone(profiles.left_out("refine", {}, p12))
+        p16 = profiles.all_profiles()["16gb"]
+        self.assertEqual(profiles.pick("review", {}, p16), ("qwen3-vl-int8", "profile"))
+        self.assertIsNone(profiles.left_out("review", {}, p16))
+
+    def test_a_game_pin_overrides_a_left_out_kind(self):
+        # Pinning in the game's [models] overrides the omission on
+        # purpose; a pin that names no standing workflow does not.
+        p8 = profiles.all_profiles()["8gb"]
+        self.assertEqual(profiles.pick("review", {"review": "qwen3-vl-int8"}, p8),
+                         ("qwen3-vl-int8", "game"))
+        self.assertIsNone(profiles.left_out("review", {"review": "qwen3-vl-int8"}, p8))
+        self.assertEqual(profiles.pick("review", {"review": "not-a-workflow"}, p8),
+                         (None, "profile"))
+
+    def test_an_unmentioned_kind_still_falls_back_to_the_catalog(self):
+        # Only a deliberate omission is honoured: a kind the profile
+        # neither picks nor leaves out (no [why] line) still takes the
+        # catalog's first workflow of the kind, on every profile.
+        p8 = profiles.all_profiles()["8gb"]
+        self.assertEqual(profiles.pick("inpaint", {}, p8), ("proportion-fix", "catalog"))
+        self.assertIsNone(profiles.left_out("inpaint", {}, p8))
+        p16 = profiles.all_profiles()["16gb"]
+        self.assertEqual(profiles.pick("segment", {}, p16), ("sam3-segment", "catalog"))
+        # No profile at all: nothing is left out.
+        self.assertEqual(profiles.pick("review", {}, None), ("qwen3-vl-int8", "catalog"))
+        self.assertIsNone(profiles.left_out("review", {}, None))
 
 
 class Wiring(GameCase):
@@ -139,6 +181,19 @@ class Wiring(GameCase):
         self.assertIn("hardware profile 12gb: 12 GB GPU", text)
         self.assertIn("community recommendation, untested", text)
         self.assertIn("still: klein-base-4b (", text)
+
+    def test_doctor_names_a_left_out_kind_instead_of_the_catalog_pick(self):
+        # Issue #1775: on the 12 GB profile the doctor used to report
+        # review and video as catalog picks it knew were too big. It
+        # now names them as what they are — kinds the profile leaves
+        # out, with the profile's own reason.
+        code, text = self.run_cli("doctor", "--game", str(self.root), env={"DD_GPU_PROFILE": "12gb"})
+        self.assertIn("review: no setup — your 12gb hardware profile leaves review out: "
+                      "Left out: Qwen3-VL 8B int8 peaked at 12,502 MiB, over 12 GB.", text)
+        self.assertIn("video: no setup — your 12gb hardware profile leaves video out: "
+                      "Left out: Wan 2.2 5B measured 13,809 MiB, over 12 GB.", text)
+        self.assertNotIn("qwen3-vl-int8 (catalog pick)", text)
+        self.assertNotIn("wan2.2-ti2v-5b (catalog pick)", text)
 
     def test_doctor_flags_an_unknown_profile(self):
         code, text = self.run_cli("doctor", "--game", str(self.root), env={"DD_GPU_PROFILE": "3gb"})

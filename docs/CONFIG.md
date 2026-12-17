@@ -40,6 +40,8 @@ the current folder, then the parent repo when DepthDriver is a submodule.
 | `[models]` | `still`, `edit`, `review`, `mesh`, `refine`, ... | workflow id per kind from `workflows/catalog.yaml` |
 | `[storage]` | `backend` (`sqlite` or `files`), `file`, `changelog_keep_months` | where subject records live; `sqlite` is the default for new stores, an existing file store keeps its files until it migrates — see [STORAGE.md](STORAGE.md) |
 | `[gpu]` | `profile` | the hardware profile the `[models]` picks were tuned on; `dd doctor` notes a machine that uses another one |
+| `[generation]` | `backend` | which execution route a run takes when none is named (issue #1808): `comfyui` (the local route) or `agent` (the agent's own image/video tools); a run may name a route per run instead (`dd run --backend`, the MCP `generate_start`) |
+| `[generation.agent]` | `tool`, `capabilities` | the agent route's declaration, made at project setup: `tool` is the name written into step records, and `capabilities` is what the declared tools hold, from the closed vocabulary `text-to-image`, `image-edit`, `multi-reference`, `image-to-video`, `first-last-frame`, `audio`. A step needing a capability the declaration does not hold is refused in plain words at planning time; an agent route with no declaration holds none |
 | `[[protect]]` | `subject`, `actions`, `reason` | actions the studio refuses on that subject |
 | `[[reserve]]` | `id`, `reason` | ids a new subject cannot take |
 | `[[hide]]` | `files`, `tokens` | file names, or parts of names, the studio never shows |

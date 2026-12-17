@@ -1,7 +1,7 @@
 Work on DepthDriver (https://github.com/ViraXVespa/DepthDriver). Follow these steps in order.
 
 1. Fork and clone (`gh repo fork ViraXVespa/DepthDriver --clone`), then read AGENTS.md and CONTRIBUTING.md.
-   Install with `pip install -e ".[e2e]"` (Python 3.11+). No GPU or ComfyUI is needed: practice mode
+   Install with `pip install -e ".[e2e,studio]"` (Python 3.11+). No GPU or ComfyUI is needed: practice mode
    (`--simulate`) fakes every job.
 2. Pick unclaimed work. Run
    `gh issue list --repo ViraXVespa/DepthDriver --label "good first issue" --state open --search "no:assignee -label:claimed"`

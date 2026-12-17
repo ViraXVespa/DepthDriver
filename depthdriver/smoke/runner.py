@@ -1372,7 +1372,8 @@ def _run_action_case(case, studio: _Studio, fixture_paths: dict) -> tuple[dict, 
 #
 # A case that never ran because the machine is not set up for it — a
 # model ComfyUI cannot see, a node pack that is not installed, the
-# server gone, an optional extra missing — is not a failed case: no
+# server gone, an optional extra missing, a kind the hardware profile
+# leaves out — is not a failed case: no
 # graph was judged. Those record `blocked` with a plain reason and
 # no ledger entry, the busy queue's own treatment, so the ledger and
 # the coverage page keep `fail` for the one thing it means: a graph
@@ -1519,16 +1520,20 @@ def _setup_block(exc: Exception) -> tuple[str, bool] | None:
 
     The shapes: the server stopped answering (the sweep stops); an
     optional local extra is missing (its own exception names the
-    install); and the queue's validation refusal naming a value the
-    server does not offer or a node class it does not have — the
-    cases the preflight cannot read ahead (a value the run's fill
-    chose, an action's graph built inside its job). The refusal's
-    text is ComfyUI's JSON, cut where the client cuts it (the cut
-    itself is #1748's concern, not this one's); the plain reason is
-    read from what stands."""
+    install); the active hardware profile leaves the case's kind out
+    (its own exception carries the profile's reason); and the queue's
+    validation refusal naming a value the server does not offer or a
+    node class it does not have — the cases the preflight cannot read
+    ahead (a value the run's fill chose, an action's graph built
+    inside its job). The refusal's text is ComfyUI's JSON, cut where
+    the client cuts it (the cut itself is #1748's concern, not this
+    one's); the plain reason is read from what stands."""
+    from depthdriver.drivers.run import LeftOutError
     from depthdriver.imaging import NeedsOpenCV, NeedsTesseract
 
     if isinstance(exc, (NeedsOpenCV, NeedsTesseract)):
+        return f"setup: {exc}", False
+    if isinstance(exc, LeftOutError):
         return f"setup: {exc}", False
     if _is_connection_loss(exc):
         return _WENT_AWAY, True

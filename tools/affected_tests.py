@@ -364,11 +364,21 @@ def select_tests(files: list[str]) -> set[str]:
     if not files:
         return all_test_modules()
     selected: set[str] = set()
+    mapped_deletion = False
     for f in files:
         if any(f == t or f.startswith(t) for t in FULL_TRIGGERS):
             return all_test_modules()
         if f.startswith("tests/unit/test_") and f.endswith(".py"):
-            selected.add("tests.unit." + Path(f).stem)
+            # A deleted test file stands in the diff but not in the tree:
+            # its module cannot run, so it selects nothing — and the
+            # deletion itself is a mapped change, so the tail rule below
+            # must not read a tests-only deletion as unmapped and answer
+            # with the whole suite (issue #2312, whose whole-file cuts
+            # were the first deletions to meet this).
+            if (UNIT_DIR / Path(f).name).is_file():
+                selected.add("tests.unit." + Path(f).stem)
+            else:
+                mapped_deletion = True
         elif f.startswith("tests/unit/smoke_fingerprints/"):
             # A fingerprint record: the smoke suite folds and pins them.
             selected.add("tests.unit.test_smoke")
@@ -432,7 +442,8 @@ def select_tests(files: list[str]) -> set[str]:
             pass
         else:
             return all_test_modules()
-    if not selected and any(f.startswith(("depthdriver/", "tools/", "tests/unit/")) for f in files):
+    if (not selected and not mapped_deletion
+            and any(f.startswith(("depthdriver/", "tools/", "tests/unit/")) for f in files)):
         return all_test_modules()
     return selected
 

@@ -56,7 +56,8 @@ class LiveRegistrations(unittest.TestCase):
         verbs, problems = verb_registration.studio_verbs()
         self.assertEqual(problems, [])
         self.assertEqual(verbs, {"find", "get", "set", "link", "graph",
-                                 "tag_pool", "suggest_tags", "upload_lore"})
+                                 "remove_subject", "tag_pool", "suggest_tags",
+                                 "upload_lore"})
 
 
 class PlantedDivergence(unittest.TestCase):
