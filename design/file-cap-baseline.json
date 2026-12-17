@@ -1263,7 +1263,7 @@
   },
  {
     "path": "depthdriver/smoke/arbitrate.py",
-    "bytes": 21027,
+    "bytes": 34470,
     "raises": [
       {
         "from": 15980,
@@ -1366,7 +1366,7 @@
  },
  {
     "path": "depthdriver/smoke/review.py",
-    "bytes": 112051,
+    "bytes": 114315,
     "raises": [
       {
         "from": 87525,
@@ -1778,7 +1778,7 @@
  },
  {
     "path": "tools/affected_tests.py",
-    "bytes": 27631,
+    "bytes": 27665,
     "raises": [
       {
         "from": 25726,
@@ -1996,7 +1996,7 @@
  },
  {
     "path": "tools/docs_check.py",
-    "bytes": 27369,
+    "bytes": 29010,
     "raises": [
       {
         "from": 15793,
@@ -2019,6 +2019,18 @@
       {
         "from": 27369,
         "to": 29010,
+        "reason": "Issue #2109: the docs-copies generator build \u2014 docs_gen.py enters as recorded debt, docs_check.py grows by the stub refusal, affected_tests.py by the guard wiring; each raise denominated in design/baseline-growth.d/2109-*.json",
+        "issue": "#2109"
+      }
+    ]
+  },
+ {
+    "path": "tools/docs_gen.py",
+    "bytes": 18362,
+    "raises": [
+      {
+        "from": null,
+        "to": 18362,
         "reason": "Issue #2109: the docs-copies generator build \u2014 docs_gen.py enters as recorded debt, docs_check.py grows by the stub refusal, affected_tests.py by the guard wiring; each raise denominated in design/baseline-growth.d/2109-*.json",
         "issue": "#2109"
       }

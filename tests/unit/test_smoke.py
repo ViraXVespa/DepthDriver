@@ -5031,6 +5031,9 @@ class TerritoryCaseTests(unittest.TestCase):
     PRE_1859_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1859_ACTION_FINGERPRINTS"]
     PRE_1859_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_1859_WORKFLOW_FINGERPRINTS"]
     PRE_1859_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1859_TERRITORY_ACTION_FINGERPRINTS"]
+    PRE_1902_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1902_ACTION_FINGERPRINTS"]
+    PRE_1902_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1902_TERRITORY_ACTION_FINGERPRINTS"]
+    PRE_1902_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_1902_WORKFLOW_FINGERPRINTS"]
 
     # The fingerprint action:variant carried until the card judge
     # learned to read each region's colour as a number beside the
@@ -7071,6 +7074,53 @@ class TerritoryCaseTests(unittest.TestCase):
         A skipped case reads skipped, ahead of any entry's
         freshness."""
         old = self.PRE_2132_TERRITORY_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
+
+    def test_entries_recorded_before_the_1902_loader_read_stale(self):
+        """Entries for the twenty-four tracked action cases from
+        before the YAML loader's boolean resolution narrowed
+        (issue #1902) read stale: yamlio's loader is part of every
+        driver's code closure, and it now resolves only true/false
+        as booleans, where PyYAML's YAML 1.1 resolver also read
+        yes/no/on/off as booleans — so the cases' driver parts all
+        moved at once, the machinery change itself."""
+        old = self.PRE_1902_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_workflow_entries_recorded_before_the_1902_loader_read_stale(self):
+        """The workflow entries from before the loader's boolean
+        resolution narrowed read stale, the same read as the
+        tracked set: every workflow case's driver part carries
+        the loader. Their old values stand outside the tracked
+        baseline, kept only by the #1902 move's workflow record."""
+        old = self.PRE_1902_WORKFLOW_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
+
+    def test_territory_entries_recorded_before_the_1902_loader_read_stale(self):
+        """The territory entries from before the loader's boolean
+        resolution narrowed read stale, the same read as the
+        baseline set. Their old values stand outside the tracked
+        baseline, kept only by the #1902 move's territory record.
+        A skipped case reads skipped, ahead of any entry's
+        freshness."""
+        old = self.PRE_1902_TERRITORY_ACTION_FINGERPRINTS
         doc = {"schema": ledger_mod.SCHEMA, "cases": {
             case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
         self.assertEqual(ledger_mod.validate_doc(doc), [])
@@ -16446,10 +16496,13 @@ Explanation:
             case, entry, {"outcome": "pass", "explanation": "The proportions are distorted."})
         self.assertEqual(block, {"state": "unarbitrated", "claims": [], "flag_written": False})
 
-    def test_a_contradicted_flag_still_flags_and_carries_its_measurements(self):
-        # The flag stands — a person settles flags, not the
-        # arbitration — but the record marks it contradicted and the
-        # note carries the measurement beside the claim.
+    def test_a_fully_refuted_review_writes_no_flag_and_the_measures_carry_it(self):
+        # Issue #2357 replaces issue #1236's annotation-only
+        # standing (the test this one supersedes asserted the flag
+        # stood, marked contradicted): a failed review whose claims
+        # the measures all dispose of writes no flag — the measure
+        # is the recorded verdict for the property, and it stands
+        # on the review record as a measured verdict.
         case = self.cases["workflow:guide-redraw"]
         self._record_measured(case.id, {"guide_iou": 0.9346, "guide_box_iou": 0.9883,
                                         "guide_centroid_shift": 0.012})
@@ -16458,18 +16511,192 @@ Explanation:
         outcome = self._reviews(case.id, ask=lambda p, t: reply)
         row = outcome["results"][0]
         self.assertEqual(row["outcome"], "fail")
-        self.assertTrue(row["flagged"])
+        self.assertFalse(row["flagged"])
         self.assertEqual(row["arbitration"], "contradicted")
         entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
         block = entry["review"]["arbitration"]
         self.assertEqual(block["state"], "contradicted")
+        self.assertFalse(block["flag_written"])
+        notes = notes_mod.for_case(notes_mod.load(self.notes_file), case.id)
+        self.assertEqual(notes, [])
+        verdicts = entry["review"]["measurement_verdicts"]
+        self.assertEqual([(v["property"], v["verdict"]) for v in verdicts],
+                         [("guide fidelity", "pass")])
+        self.assertEqual(verdicts[0]["measurements"]["guide_iou"], 0.9346)
+
+    # -- replacement (issue #2357): the measure is the recorded
+    # verdict for the properties it settles, validated against
+    # corpus v2's specimens from their own recorded readings (the
+    # guide cells: B2 klein-base-4b at 41% overlap and B4
+    # krea2-turbo at 18% fail; G2/G3, the guide redraws, pass at
+    # theirs; G4's noise pair; G1's mask on the head).
+
+    def test_measured_verdicts_read_the_corpus_v2_guide_cells(self):
+        def verdict(readings):
+            got = arbitrate_mod.measured_verdicts("guide", readings)
+            self.assertEqual([v["property"] for v in got], ["guide fidelity"])
+            return got[0]["verdict"]
+
+        self.assertEqual(verdict({"guide_iou": 0.41, "guide_box_iou": 0.55,
+                                  "guide_centroid_shift": 0.03}), "fail")   # B2
+        self.assertEqual(verdict({"guide_iou": 0.18, "guide_box_iou": 0.40,
+                                  "guide_centroid_shift": 0.03}), "fail")   # B4
+        self.assertEqual(verdict({"guide_iou": 0.9346, "guide_box_iou": 0.9883,
+                                  "guide_centroid_shift": 0.012}), "pass")  # G2
+        self.assertEqual(verdict({"guide_iou": 0.9598, "guide_box_iou": 0.9883,
+                                  "guide_centroid_shift": 0.02}), "pass")   # G3
+        # A reading the entry does not carry in full records nothing.
+        self.assertEqual(arbitrate_mod.measured_verdicts(
+            "guide", {"guide_iou": 0.9346}), [])
+
+    def test_measured_verdicts_for_the_other_replaced_properties(self):
+        def props(judge, readings, **kw):
+            return {v["property"]: v["verdict"]
+                    for v in arbitrate_mod.measured_verdicts(judge, readings, **kw)}
+
+        self.assertEqual(props("denoise", {"noise_before": 17.5, "noise_after": 1.88}),
+                         {"noise": "pass"})   # G4
+        self.assertEqual(props("denoise", {"noise_before": 17.5, "noise_after": 12.4}),
+                         {"noise": "fail"})
+        self.assertEqual(props("tile", {"seam_verdict": "ok", "seam_worst": 1.2}),
+                         {"seam": "pass"})
+        self.assertEqual(props("tile", {"seam_verdict": "seam", "seam_worst": 3.1}),
+                         {"seam": "fail"})
+        self.assertEqual(props("mask", {"coverage": 0.21}), {"mask coverage": "pass"})
+        self.assertEqual(props("mask", {"coverage": 0.0}), {"mask coverage": "fail"})
+        self.assertEqual(props("mask", {"coverage": 0.99}), {"mask coverage": "fail"})
+        self.assertEqual(props("mask", {"coverage": 0.21, "head_iou": 0.9,
+                                        "head_containment": 0.97,
+                                        "head_coverage": 0.93}),
+                         {"mask coverage": "pass", "mask placement": "pass"})  # G1
+        self.assertEqual(props("mask", {"coverage": 0.21, "head_containment": 0.05,
+                                        "head_coverage": 0.9})["mask placement"], "fail")
+        self.assertEqual(props("picture", {"brightness_std": 61.0,
+                                           "elsewhere_share": 0.42, "saturation": 0.31}),
+                         {"blank picture": "pass", "colour": "pass"})
+        self.assertEqual(props("picture", {"brightness_std": 1.0,
+                                           "elsewhere_share": 0.42,
+                                           "saturation": 0.31})["blank picture"], "fail")
+        self.assertEqual(props("picture", {"brightness_std": 61.0,
+                                           "elsewhere_share": 0.42,
+                                           "saturation": 0.01})["colour"], "fail")
+
+    _FIGURE_HEALTHY = {"figure_share": "0.150 (reference 0.152)",
+                       "figure_aspect": "0.51 (reference 0.507)",
+                       "figure_centre": "0.50, 0.52 (reference 0.50, 0.51)",
+                       "reach_right_high": "0.172", "reach_left_low": "0.055",
+                       "cloak_red_share": "0.420"}
+
+    def test_measured_verdicts_for_the_figure_read(self):
+        got = arbitrate_mod.measured_verdicts("figure", dict(self._FIGURE_HEALTHY))
+        self.assertEqual([(v["property"], v["verdict"]) for v in got
+                          if v["property"] == "figure keeping"],
+                         [("figure keeping", "pass")])
+        hurt = dict(self._FIGURE_HEALTHY, reach_right_high="0.010")
+        got = arbitrate_mod.measured_verdicts("figure", hurt)
+        hurt_verdict = next(v for v in got if v["property"] == "figure keeping")
+        self.assertEqual(hurt_verdict["verdict"], "fail")
+        self.assertIn("raised arm", hurt_verdict["reason"])
+
+    def test_arbitration_mask_placement_claim_settles_against_the_head_read(self):
+        case = self.cases["workflow:sam3-segment"]
+        entry = {"measurements": {"coverage": 0.21, "head_iou": 0.9,
+                                  "head_containment": 0.97, "head_coverage": 0.93}}
+        block = review_mod.arbitrate_review(case, entry, self._failed_review(
+            "The mask is on the ground, not on the head."))
+        self.assertEqual(block["claims"][0]["class"], "mask placement")
+        self.assertEqual(block["claims"][0]["outcome"], arbitrate_mod.REFUTED)
+        entry = {"measurements": {"coverage": 0.6, "head_containment": 0.05,
+                                  "head_coverage": 0.9}}
+        block = review_mod.arbitrate_review(case, entry, self._failed_review(
+            "The mask is on the ground, not on the head."))
+        self.assertEqual(block["claims"][0]["outcome"], arbitrate_mod.CORROBORATED)
+        entry = {"measurements": {"coverage": 0.21}}
+        block = review_mod.arbitrate_review(case, entry, self._failed_review(
+            "The mask is on the ground, not on the head."))
+        self.assertEqual(block["claims"][0]["outcome"], arbitrate_mod.INDETERMINATE)
+
+    def test_arbitration_figure_claim_settles_against_the_figure_read(self):
+        # B3's property: workflow:krea2-turbo-edit, the named raised
+        # arm — the figure judge's own reach read settles the claim.
+        case = self.cases["workflow:krea2-turbo-edit"]
+        hurt = dict(self._FIGURE_HEALTHY, reach_right_high="0.010")
+        block = review_mod.arbitrate_review(case, {"measurements": hurt},
+                                            self._failed_review(
+            "The raised arm is missing — the arm hangs lowered instead."))
+        self.assertEqual(block["claims"][0]["class"], "figure keeping")
+        self.assertEqual(block["claims"][0]["outcome"], arbitrate_mod.CORROBORATED)
+        self.assertIn("raised arm", block["claims"][0]["reason"])
+        block = review_mod.arbitrate_review(
+            case, {"measurements": dict(self._FIGURE_HEALTHY)},
+            self._failed_review("The raised arm is missing."))
+        self.assertEqual(block["claims"][0]["outcome"], arbitrate_mod.REFUTED)
+
+    def test_arbitration_blank_claim_settles_on_a_guide_case(self):
+        # The picture checks run inside the guide judge too, so its
+        # entry carries the readings a blank claim settles against.
+        case = self.cases["workflow:guide-redraw"]
+        entry = {"measurements": {"guide_iou": 0.9346, "guide_box_iou": 0.9883,
+                                  "guide_centroid_shift": 0.012,
+                                  "brightness_std": 61.0, "elsewhere_share": 0.42,
+                                  "saturation": 0.31}}
+        block = review_mod.arbitrate_review(case, entry, self._failed_review(
+            "The picture is blank."))
+        self.assertEqual(block["claims"][0]["class"], "blank picture")
+        self.assertEqual(block["claims"][0]["outcome"], arbitrate_mod.REFUTED)
+
+    def test_a_corroborated_measured_claim_adds_no_flag_to_a_machine_failed_case(self):
+        # The measure fails the property and the machine judge
+        # already failed the case at the same lines: the fail
+        # stands on the machine verdict, the way a mesh case's does.
+        case = self.cases["workflow:guide-redraw"]
+        self._record_measured(case.id, {"guide_iou": 0.42, "guide_box_iou": 0.51,
+                                        "guide_centroid_shift": 0.2}, verdict="fail")
+        reply = ("Final Answer: No, No, Yes\n"
+                 "The proportions are distorted — the figure does not keep its guide.")
+        outcome = self._reviews(case.id, ask=lambda p, t: reply)
+        row = outcome["results"][0]
+        self.assertEqual(row["outcome"], "fail")
+        self.assertFalse(row["flagged"])
+        self.assertEqual(row["arbitration"], "corroborated")
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertFalse(entry["review"]["arbitration"]["flag_written"])
+        self.assertEqual(notes_mod.for_case(notes_mod.load(self.notes_file), case.id), [])
+        verdicts = entry["review"]["measurement_verdicts"]
+        self.assertEqual([(v["property"], v["verdict"]) for v in verdicts],
+                         [("guide fidelity", "fail")])
+
+    def test_a_review_mixing_disposed_claims_and_residue_still_flags(self):
+        # One sentence the measures dispose of, one naming a content
+        # defect no measure settles: the flag stands on the residue.
+        case = self.cases["workflow:guide-redraw"]
+        self._record_measured(case.id, {"guide_iou": 0.9346, "guide_box_iou": 0.9883,
+                                        "guide_centroid_shift": 0.012})
+        reply = ("Final Answer: No, No, Yes\n"
+                 "The proportions are distorted. "
+                 "The bottle in the scene is the wrong shape entirely.")
+        outcome = self._reviews(case.id, ask=lambda p, t: reply)
+        row = outcome["results"][0]
+        self.assertTrue(row["flagged"])
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        block = entry["review"]["arbitration"]
         self.assertTrue(block["flag_written"])
+        self.assertEqual(block["residue"], ["The bottle in the scene is the wrong shape entirely"])
         notes = notes_mod.for_case(notes_mod.load(self.notes_file), case.id)
         self.assertEqual(len(notes), 1)
-        self.assertIn("Why: The proportions are distorted", notes[0]["text"])
-        self.assertIn("This flag is contradicted by the case's own measurements",
-                      notes[0]["text"])
-        self.assertIn("guide_iou 0.935", notes[0]["text"])
+
+    def test_a_passed_review_records_its_measurement_verdicts(self):
+        case = self.cases["workflow:guide-redraw"]
+        self._record_measured(case.id, {"guide_iou": 0.9346, "guide_box_iou": 0.9883,
+                                        "guide_centroid_shift": 0.012})
+        reply = "Final Answer: Yes, Yes, Yes\nThe drawing keeps its guide."
+        outcome = self._reviews(case.id, ask=lambda p, t: reply)
+        row = outcome["results"][0]
+        self.assertEqual(row["outcome"], "pass")
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertEqual([(v["property"], v["verdict"])
+                          for v in entry["review"]["measurement_verdicts"]],
+                         [("guide fidelity", "pass")])
 
     def test_an_unmeasured_claim_flags_as_before_with_the_block_on_record(self):
         case = self.cases["workflow:qwen-int8"]

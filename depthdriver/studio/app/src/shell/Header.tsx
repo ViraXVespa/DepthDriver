@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ageWords, comfyWords, comfyWorking, fetchComfy, fetchJobs, get, watcherStalled, type JobRow } from "../api";
-import { smokeCounts } from "../smoke/categories";
+import { setMachineAuthors, smokeCounts } from "../smoke/categories";
 import { allRows, type SmokePayload } from "../smoke/types";
 import { watcherLine } from "../smoke/watcher";
 
@@ -91,6 +91,10 @@ function Ticker({ simulated }: { simulated: boolean }) {
   const watch = useMemo(() => {
     const payload = smokeQuery.data;
     if (!payload || payload.simulated) return null;
+    // The counts below read the machine authors' names from where
+    // the payload lands them (issue #2300), the same read the
+    // Smoke surface makes of its own fetch.
+    setMachineAuthors(payload.machine_authors);
     const rows = allRows(payload);
     return watcherLine(payload, rows, smokeCounts(rows));
   }, [smokeQuery.data]);
