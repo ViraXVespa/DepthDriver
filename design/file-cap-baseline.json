@@ -1974,7 +1974,7 @@
  },
  {
     "path": "tools/gpu_feeder.py",
-    "bytes": 12280,
+    "bytes": 19224,
     "raises": [
       {
         "from": null,
@@ -1987,6 +1987,12 @@
         "to": 12280,
         "reason": "tools/gpu_feeder.py",
         "issue": "#2334"
+      },
+      {
+        "from": 12280,
+        "to": 19224,
+        "reason": "the #2353 job classes: entry_problem judges the class denomination (an unknown class or touch is named, never dispatched on a guess), plan_cycle dispatches per lane \u2014 GPU entries on channel idleness, CPU entries on the CPU lane's admission room under queue/settings.json \u2014 and build_job carries the denomination onto the job file; the file crosses the cap with the addition and stands recorded",
+        "issue": "#2353"
       }
     ]
   },
