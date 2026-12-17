@@ -706,6 +706,142 @@ class ClipsAudiocheck(unittest.TestCase):
             "--template", "3.2,4.1", "--json", expect=2)
 
 
+def make_wav(path: Path, sig: np.ndarray, sr=48000) -> Path:
+    """A WAV written from float samples, the make_score way (ffmpeg from raw stdin)."""
+    subprocess.run([clip.ffmpeg_path(), "-v", "error", "-y", "-f", "f32le", "-ar", str(sr), "-ac", "1",
+                    "-i", "-", "-c:a", "pcm_s16le", str(path)],
+                   input=sig.astype(np.float32).tobytes(), check=True)
+    return path
+
+
+def band_db(path: Path, a: float, b: float, freq: float) -> float:
+    """The level of one tone's band in a delivered file's soundtrack, in dB, measured from the
+    decode: the FFT band around `freq` over the window [a, b]. Only differences between windows
+    of the same file are read, so the band's absolute calibration cancels."""
+    p = subprocess.run([clip.ffmpeg_path(), "-v", "error", "-i", str(path), "-map", "0:a:0",
+                        "-ac", "1", "-ar", "44100", "-f", "f32le", "-"], capture_output=True, check=True)
+    x = np.frombuffer(p.stdout, dtype=np.float32).astype(np.float64)
+    seg = x[int(a * 44100):int(b * 44100)]
+    spec = np.abs(np.fft.rfft(seg * np.hanning(len(seg))))
+    freqs = np.fft.rfftfreq(len(seg), 1 / 44100)
+    band = spec[(freqs >= freq * 0.8) & (freqs <= freq * 1.25)]
+    level = np.sqrt(np.mean(band ** 2)) / (len(seg) / 2)
+    return 20 * np.log10(max(level, 1e-9))
+
+
+@needs_ffmpeg
+class ClipsMix(unittest.TestCase):
+    """Issue #2077: the mix — a bed laid under a voice, ducked where the voice speaks, hit at
+    the cut points. The levels are read off the delivered file, never off the mix's own say-so."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls._tmp = tempfile.TemporaryDirectory()
+        cls.dir = Path(cls._tmp.name)
+        self = cls
+        sr = 48000
+        t = np.arange(4 * sr) / sr
+        voice = np.zeros(4 * sr)
+        for a, b in ((0.5, 1.5), (2.5, 3.5)):
+            voice[int(a * sr):int(b * sr)] = 0.6 * np.sin(2 * np.pi * 1000 * t[int(a * sr):int(b * sr)])
+        self.voice_wav = make_wav(self.dir / "voice.wav", voice)
+        self.voice = self.dir / "voice.mp4"
+        clip.run(["-f", "lavfi", "-i", "testsrc2=size=160x90:rate=12:duration=4",
+                  "-i", str(self.voice_wav), "-pix_fmt", "yuv420p", "-c:v", "libx264",
+                  "-c:a", "aac", str(self.voice)])
+        self.bed = make_wav(self.dir / "bed.wav", 0.4 * np.sin(2 * np.pi * 200 * t))
+        self.short_bed = make_wav(self.dir / "short-bed.wav",
+                                  0.4 * np.sin(2 * np.pi * 200 * np.arange(1.5 * sr) / sr))
+        self.long_bed = make_wav(self.dir / "long-bed.wav",
+                                 0.4 * np.sin(2 * np.pi * 200 * np.arange(6 * sr) / sr))
+        self.silent_bed = make_wav(self.dir / "silent-bed.wav", np.zeros(4 * sr))
+        silent_wav = make_wav(self.dir / "silent-voice.wav", np.zeros(4 * sr))
+        self.silent_voice = self.dir / "silent-voice.mp4"
+        clip.run(["-f", "lavfi", "-i", "testsrc2=size=160x90:rate=12:duration=4",
+                  "-i", str(silent_wav), "-pix_fmt", "yuv420p", "-c:v", "libx264",
+                  "-c:a", "aac", str(self.silent_voice)])
+
+    @classmethod
+    def tearDownClass(cls):
+        cls._tmp.cleanup()
+
+    def test_the_bed_ducks_by_the_named_level_and_takes_its_hit(self):
+        out, facts = edit.mix(self.voice, self.bed, self.dir / "m.mp4", duck=12.0, hits=[2.0])
+        self.assertEqual(facts["bed_gain_min_db"], -12.0)   # the curve the mix applied
+        self.assertEqual(facts["bed_gain_max_db"], 6.0)
+        full = band_db(out, 0.1, 0.4, 200)                  # the bed alone, before any speech
+        ducked = band_db(out, 1.0, 1.4, 200)                # mid-burst: the duck is fully in
+        self.assertAlmostEqual(ducked - full, -12.0, delta=2.0)
+        hit = band_db(out, 2.1, 2.3, 200)                   # the hit at 2.0 peaks at 2.2
+        self.assertAlmostEqual(hit - full, 6.0, delta=2.5)
+        spoken = band_db(out, 1.0, 1.4, 1000)               # the voice itself rides over it
+        self.assertGreater(spoken - band_db(out, 0.1, 0.4, 1000), 20.0)
+
+    def test_audiocheck_proves_the_mix(self):
+        out, _ = edit.mix(self.voice, self.bed, self.dir / "m.mp4", duck=12.0)
+        res = edit.audiocheck(out, self.voice_wav, (0.6, 1.4))
+        self.assertTrue(res["ok"], res["problems"])
+
+    def test_a_short_bed_loops_and_a_long_one_trims(self):
+        out, facts = edit.mix(self.voice, self.short_bed, self.dir / "ml.mp4")
+        self.assertTrue(facts["bed_how"].startswith("looped"), facts)
+        self.assertGreater(band_db(out, 3.7, 3.95, 200), -55.0)   # the bed is still there at the end
+        _, facts = edit.mix(self.voice, self.long_bed, self.dir / "mt.mp4")
+        self.assertTrue(facts["bed_how"].startswith("trimmed"), facts)
+
+    def test_a_silent_bed_is_reported_and_the_mix_still_runs(self):
+        out, facts = edit.mix(self.voice, self.silent_bed, self.dir / "ms.mp4")
+        self.assertEqual(facts["bed_state"], "silent")
+        self.assertTrue(edit.audio_info(out)["present"])
+        o, _ = cli("mix", str(self.voice), str(self.silent_bed), "--out", str(self.dir / "mc.mp4"), "--json")
+        self.assertTrue(json.loads(o)["audio"]["bed"].startswith("silent"))
+
+    def test_a_silent_voice_ducks_nothing_and_is_reported(self):
+        out, facts = edit.mix(self.silent_voice, self.bed, self.dir / "mv.mp4", duck=12.0)
+        self.assertEqual(facts["voice_state"], "silent")
+        early = band_db(out, 0.1, 0.4, 200)
+        in_burst = band_db(out, 1.0, 1.4, 200)   # where a voice would speak, if it had one
+        self.assertAlmostEqual(in_burst - early, 0.0, delta=1.5)
+
+    def test_a_track_with_no_audio_is_refused_by_name(self):
+        plain = make_clip(self.dir / "plain.mp4", sec=2)
+        with self.assertRaises(clip.ClipError) as cm:
+            edit.mix(plain, self.bed, self.dir / "x.mp4")
+        self.assertIn("no audio stream", str(cm.exception))
+        with self.assertRaises(clip.ClipError) as cm:
+            edit.mix(self.voice, plain, self.dir / "x.mp4")
+        self.assertIn("no audio stream", str(cm.exception))
+
+    def test_a_hot_mix_is_scaled_and_the_scaling_is_named(self):
+        sr = 48000
+        t = np.arange(4 * sr) / sr
+        hot_voice = make_wav(self.dir / "hot-voice.wav", 0.95 * np.sin(2 * np.pi * 1000 * t))
+        hot = self.dir / "hot.mp4"
+        clip.run(["-f", "lavfi", "-i", "testsrc2=size=160x90:rate=12:duration=4",
+                  "-i", str(hot_voice), "-pix_fmt", "yuv420p", "-c:v", "libx264",
+                  "-c:a", "aac", str(hot)])
+        hot_bed = make_wav(self.dir / "hot-bed.wav", 0.95 * np.sin(2 * np.pi * 200 * t))
+        out, facts = edit.mix(hot, hot_bed, self.dir / "mh.mp4", duck=0.0)
+        self.assertLess(facts["scaled_db"], 0.0)
+        self.assertLessEqual(facts["peak_db"], 0.0)
+
+    def test_the_cli_surfaces_the_account_and_validates(self):
+        o, _ = cli("mix", str(self.voice), str(self.bed), "--duck", "12", "--hit", "2",
+                   "--out", str(self.dir / "cc.mp4"), "--json")
+        res = json.loads(o)
+        self.assertTrue(res["ok"])
+        self.assertTrue(res["audio"]["voice"].startswith("present"))
+        self.assertTrue(res["audio"]["bed"].startswith("present"))
+        self.assertTrue(res["audio"]["output"].startswith("present"))
+        self.assertEqual(res["duck_db"], 12.0)
+        self.assertEqual(res["hits"], [2.0])
+        self.assertTrue(res["result"]["audio"])
+        cli("mix", str(self.voice), str(self.bed), "--hit", "9",
+            "--out", str(self.dir / "cb.mp4"), "--json", expect=2)
+        with self.assertRaises(ValueError):
+            edit.mix(self.voice, self.bed, self.dir / "x.mp4", duck=-1.0)
+
+
 class WithoutFFmpeg(unittest.TestCase):
     def test_a_plain_message_and_exit_3(self):
         code = "import sys\nfrom depthdriver.cli.main import main\nsys.exit(main(sys.argv[1:]))\n"

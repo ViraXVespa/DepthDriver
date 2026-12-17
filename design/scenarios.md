@@ -276,3 +276,38 @@ Deliberately out of the first build, recorded so they are not silently dropped:
 - Anything that acts on provenance — the stamp is recorded and shown (§5.10), but nothing reads
   it yet; a bricks-style "Might need a look" on a scenario major change can follow.
 - Surfacing routes from the Build list — decided against for v1 (§5.10).
+
+## 5.12 Setup generates the starters (issue #1935)
+
+The shipped catalog still ships empty (§5.10 stands: it is DepthDriver's own tier, and no
+shipped scenario could fully resolve before the first bricks land). A new game is not left
+with an empty list, though: `dd init` generates one **starter scenario** per type the game is
+set up to make, into the game's own tier (`depthdriver/scenarios/starter-<type>.yaml`). The
+ruling is Vira's, 2026-12-13: "Starters for setting up based on the project configuration is
+what I had in mind."
+
+Three configuration facts pick the starters, all of them standing in the game at setup time:
+
+- **The types** the game is set up with (the config's `[types]` order, as init picked them) —
+  one starter each. It makes one outline of its type and pins that type at its own major.
+- **The style pack** the config names (`[style] pack`) — the starter's `styles` is that pack.
+  A game naming none gets the standing default, `[any]`; a game naming one DepthDriver cannot
+  find gets the same default, and setup names the miss in plain words as it writes.
+- **The capabilities each type declares** (its steps' `needs`) — each names what the type's
+  pipeline makes, and the starter's workflow kinds are the kinds that make those things, in
+  the run layer's own words (pictures, panels and views are made by `still` workflows, clips
+  by `video`, sound by `audio`, a mesh by `mesh`). A capability with no kind word is not named
+  as a kind.
+
+Two disciplines keep the generated files honest:
+
+- **No invented evidence.** A starter never carries `fits`: measurements are evidence (§5.5),
+  and generation has none. Its bricks and ops lists are empty — a generic starter pins only
+  what the configuration itself states.
+- **A standing file is the game's own.** Generation writes only files that do not already
+  stand, so re-running setup fills in the starters of types picked since and never overwrites
+  one the owner edited — the `dd init` rule for every starter file. (The generated agent
+  skills, #1802, regenerate when setup changes because they are instructions to an agent;
+  scenarios are game content, so the init rule governs them instead.) Each candidate is
+  validated before it is written, so setup never writes a scenario its own `dd check` would
+  name; one that would not validate is skipped and named in setup's report.

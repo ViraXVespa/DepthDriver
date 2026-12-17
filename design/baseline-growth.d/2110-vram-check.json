@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":null,"issue":"#2110","path":"tools/vram_check.py","reason":"vram_check gains the --write sync and the VRAM.md Fits judgement (issue #2110): the restated figures are generated from the catalog instead of restated by hand","to":17152}]

@@ -4,6 +4,7 @@
     python tools/fingerprint_records.py check [--base REF]
     python tools/fingerprint_records.py land [--base REF]
     python tools/fingerprint_records.py verify [--allow-in-flight]
+    python tools/fingerprint_records.py draft SLUG [--base REF]
 
 The records in tests/unit/smoke_fingerprints/ are an append-only
 chain whose standing numbers (NNN-<slug>.json, the record's `seq`)
@@ -83,14 +84,48 @@ needs the verdict over a tree as it stands: a
 numbering's author before opening the pull request (with
 --allow-in-flight, the tree must already fold whole), and any
 read of main that asks whether a numbering is still owed.
+
+draft is the PR-time derivation aid (issue #2100). A record is a
+recorded decision (issue #859's lock): its `issues` and `note`
+are authored by the worker whose change moved the closure, and
+no machinery may fabricate them — so nothing here carries,
+commits or numbers a record. What a worker used to transcribe
+by hand out of the pin test's failure listing — up to ninety-five
+fingerprint values across the three views, where one slip buys a
+stale-pin red round at landing — draft derives instead. Run on
+the change's tree, it folds the records standing there, derives
+the live fingerprints (depthdriver.smoke.cases.derive_cases, the
+derivation the suite pins against), and writes the move's
+in-flight records with seq null and the pin, supersedes and
+values filled: the tracked action view's supersedes are the
+standings the fold holds where the drafted record will fold,
+its values the live derivation; the territory and workflow
+views — values_unrecorded by the chain's standing form, their
+current fingerprints derived live and never pinned — take their
+supersedes from the derivation on the change's base tree (the
+merge-base with origin/main, or --base), derived in a scratch
+worktree so the base is read as it stands, never reconstructed.
+`issues` and `note` are left empty: the record is a draft until
+the worker authors them, adds the attribute line draft prints
+for each pin, and writes the move's stale-read test against it.
+A case that derives live but stood at no base (a case the change
+itself declares) has no superseded value to record and is named
+in draft's output, never drafted; a case that stood at the base
+and no longer derives is named the same way. The records this
+surface covers are the TerritoryCaseTests populations — the
+tracked action cases, the untracked action cases (the territory
+view), and the workflow cases; op and command cases stand
+outside it, as every standing record attests.
 """
 from __future__ import annotations
 
 import argparse
 import json
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
@@ -366,6 +401,210 @@ def verify_records(files: dict[str, str | None],
     return problems
 
 
+def _parsed_records(files: dict[str, str | None]) -> list[dict]:
+    """The record set as record dicts, in the fold's order (the
+    standing records by seq, then the in-flight by pin — the order
+    the suite's load reads them in). The caller has already run
+    verify_records over the set, so every file parses and carries
+    the fields the fold reads."""
+    records = []
+    for name in sorted(files):
+        data = json.loads(files[name])
+        records.append({"file": name, "seq": data.get("seq"),
+                        "pin": data.get("pin"),
+                        "supersedes": data.get("supersedes") or {},
+                        "values": data.get("values") or {},
+                        "values_unrecorded":
+                            bool(data.get("values_unrecorded"))})
+    records.sort(key=lambda r: (r["seq"] is None, r["seq"] or 0,
+                                r["pin"] or ""))
+    return records
+
+
+def _fold_upto(records: list[dict], pin: str) -> dict[str, str]:
+    """The fold of the records that fold before an in-flight record
+    carrying `pin`: every standing record, then the in-flight
+    records whose pins sort before it — where the drafted record
+    will stand in the fold, and so the base its superseded values
+    are read against."""
+    fold: dict[str, str] = {}
+    for rec in records:
+        if rec["seq"] is None and (rec["pin"] or "") >= pin:
+            break
+        fold.update(rec["values"])
+    return fold
+
+
+def draft_pin(slug: str, view: str) -> str:
+    """The PRE_* view name a move's record feeds, in the standing
+    form: PRE_<SLUG>_ACTION_FINGERPRINTS for the tracked action
+    view, PRE_<SLUG>_TERRITORY_ACTION_FINGERPRINTS for the
+    untracked action (territory) view, PRE_<SLUG>_WORKFLOW_
+    FINGERPRINTS for the workflow view."""
+    stem = slug.upper().replace("-", "_")
+    if view == "territory":
+        return f"PRE_{stem}_TERRITORY_ACTION_FINGERPRINTS"
+    return f"PRE_{stem}_{view.upper()}_FINGERPRINTS"
+
+
+def draft_name(slug: str, view: str) -> str:
+    """The in-flight file name for one view of a move."""
+    if view == "action":
+        return f"next-{slug}.json"
+    return f"next-{slug}-{view}.json"
+
+
+def _view_of(case_id: str, kind: str | None,
+             tracked: set[str]) -> str | None:
+    """The view a case belongs to in these records: the workflow
+    cases form the workflow view; an action case the fold tracks
+    is the tracked action view, and every other action case the
+    territory view. Op and command cases stand outside this
+    surface and belong to no view here."""
+    if kind == "workflow" or case_id.startswith("workflow:"):
+        return "workflow"
+    if kind == "action" or case_id.startswith("action:"):
+        return "action" if case_id in tracked else "territory"
+    return None
+
+
+def draft_records(slug: str, files: dict[str, str | None],
+                  live: dict[str, tuple[str, str]],
+                  base: dict[str, str]
+                  ) -> tuple[dict[str, dict], list[str]]:
+    """(drafts by file name, notes): the move's in-flight records
+    with their mechanical half filled, over the record set standing
+    in `files` — `live` is the change tree's derivation (case id ->
+    (fingerprint, kind)) and `base` the base tree's (case id ->
+    fingerprint). The tracked view's superseded values are the
+    fold's standings where the drafted record will fold, its new
+    values the live derivation; the unrecorded views' superseded
+    values are the base derivation, their values empty under
+    values_unrecorded, as the standing companions carry. Cases
+    that stand at neither fold nor base, or at the base but no
+    longer live, are named in the notes and never drafted — a
+    record for them is authored by hand, as move 4's was."""
+    records = _parsed_records(files)
+    full_fold: dict[str, str] = {}
+    for rec in records:
+        full_fold.update(rec["values"])
+    tracked: set[str] = set(full_fold)
+    standing_pins = {rec["pin"]: rec["file"] for rec in records}
+    notes: list[str] = []
+    drafts: dict[str, dict] = {}
+
+    fold = _fold_upto(records, draft_pin(slug, "action"))
+    if draft_pin(slug, "action") in standing_pins:
+        notes.append(
+            f"{standing_pins[draft_pin(slug, 'action')]}: a record "
+            "feeding this move's action pin already stands — draft "
+            "wrote nothing for the tracked view")
+    else:
+        moved = {case: (fold[case], live[case][0]) for case in fold
+                 if case in live and live[case][0] != fold[case]}
+        for case in sorted(set(fold) - set(live)):
+            notes.append(
+                f"{case}: a tracked case that no longer derives — "
+                "its standing value stays in the fold; the record "
+                "for its removal is authored by hand, not drafted")
+        for case in sorted(
+                c for c in live
+                if _view_of(c, live[c][1], tracked) == "action"
+                and c in tracked and c not in fold
+                and live[c][0] != full_fold[c]):
+            notes.append(
+                f"{case}: a tracked case pinned by an in-flight "
+                "record that folds after this move's pin, and this "
+                "change moves it too — the pair is re-recorded on "
+                "the merged tree, not drafted against a fold that "
+                "has not landed")
+        if moved:
+            drafts[draft_name(slug, "action")] = {
+                "issues": [], "note": "",
+                "pin": draft_pin(slug, "action"), "seq": None,
+                "supersedes": {c: old for c, (old, _n) in moved.items()},
+                "values": {c: new for c, (_o, new) in moved.items()}}
+            later = [rec for rec in records if rec["seq"] is None
+                     and (rec["pin"] or "") > draft_pin(slug, "action")
+                     and set(rec["values"]) & set(moved)]
+            for rec in later:
+                notes.append(
+                    f"{rec['file']}: an in-flight record standing "
+                    "after this move's pin also moves cases this "
+                    "draft records — the chain check arbitrates the "
+                    "pair on the merged tree, and the second record "
+                    "is re-recorded there")
+
+    live_ids = set(live) | set(base)
+    for view in ("territory", "workflow"):
+        if draft_pin(slug, view) in standing_pins:
+            notes.append(
+                f"{standing_pins[draft_pin(slug, view)]}: a record "
+                f"feeding this move's {view} pin already stands — "
+                "draft wrote nothing for that view")
+            continue
+        view_cases = {c for c in live_ids
+                      if _view_of(c, live.get(c, (None, None))[1],
+                                  tracked) == view}
+        moved = {c: base[c] for c in view_cases
+                 if c in base and c in live and live[c][0] != base[c]}
+        for case in sorted(c for c in view_cases
+                           if c in live and c not in base):
+            notes.append(
+                f"{case}: a {view} case the change declares — it "
+                "stood at no base, so no superseded value exists to "
+                "record; a record for it is authored by hand, not "
+                "drafted")
+        for case in sorted(c for c in view_cases
+                           if c in base and c not in live):
+            notes.append(
+                f"{case}: a {view} case that no longer derives — "
+                "its last values stand in the earlier records; no "
+                "record is drafted for its removal")
+        if moved:
+            drafts[draft_name(slug, view)] = {
+                "issues": [], "note": "",
+                "pin": draft_pin(slug, view), "seq": None,
+                "supersedes": moved, "values": {},
+                "values_unrecorded": True}
+    return drafts, notes
+
+
+_DERIVE_SNIPPET = (
+    "import json, sys; sys.path.insert(0, '.'); "
+    "from depthdriver.smoke.cases import derive_cases; "
+    "print(json.dumps({c.id: c.fingerprint for c in derive_cases()}))")
+
+
+def _derive_here() -> dict[str, tuple[str, str]]:
+    """The live derivation on this tree: case id -> (fingerprint,
+    kind), from the package this tool stands in."""
+    sys.path.insert(0, str(REPO))
+    from depthdriver.smoke.cases import derive_cases
+    return {c.id: (c.fingerprint, c.kind) for c in derive_cases()}
+
+
+def _derive_at(ref: str) -> tuple[dict[str, str], str]:
+    """(derivation, problem): the fingerprints the cases derive at
+    `ref`, read by running that tree's own package in a scratch
+    worktree — the base read as it stands, never reconstructed
+    from this tree's code."""
+    tmp = Path(tempfile.mkdtemp(prefix="fingerprint-draft-"))
+    worktree = tmp / "tree"
+    try:
+        added = _git("worktree", "add", "--detach", str(worktree), ref)
+        if added.returncode != 0:
+            return {}, (added.stderr or added.stdout).strip()
+        run = subprocess.run([sys.executable, "-c", _DERIVE_SNIPPET],
+                             cwd=worktree, capture_output=True, text=True)
+        if run.returncode != 0:
+            return {}, (run.stderr or run.stdout).strip()[-600:]
+        return json.loads(run.stdout), ""
+    finally:
+        _git("worktree", "remove", "--force", str(worktree))
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
 def move_key(stem: str, stems: set[str]) -> str:
     """The move an in-flight record's stem belongs to: a companion's
     stem (-territory / -workflow) folds to the move's own stem when
@@ -447,7 +686,88 @@ def main(argv: list[str] | None = None) -> int:
         "--allow-in-flight", action="store_true",
         help="permit records standing in flight form (the read over "
              "a tree whose numbering has not run yet)")
+    draft = sub.add_parser("draft")
+    draft.add_argument(
+        "slug",
+        help="the move's slug: the issue number, or a short word "
+             "for a multi-issue move (next-<slug>.json)")
+    draft.add_argument(
+        "--base", default=None,
+        help="the ref the unrecorded views' superseded values are "
+             "derived at (the merge-base with origin/main)")
     args = ap.parse_args(argv)
+
+    if args.verb == "draft":
+        files = _head_files()
+        problems = verify_records(files, allow_in_flight=True)
+        if problems:
+            for problem in problems:
+                print(f"fingerprint_records: {problem}")
+            print("fingerprint_records: the record set standing in "
+                  "this tree does not fold whole — draft reads its "
+                  "superseded values from that fold, so it writes "
+                  "nothing over a broken chain", file=sys.stderr)
+            return 1
+        names = [draft_name(args.slug, view)
+                 for view in ("action", "territory", "workflow")]
+        standing = [name for name in names if name in files]
+        if standing:
+            print("fingerprint_records: " + ", ".join(standing) +
+                  " already stand(s) in the tree — a record for this "
+                  "move is already drafted or authored; draft does "
+                  "not overwrite a record", file=sys.stderr)
+            return 2
+        base_ref = args.base or _merge_base()
+        if base_ref is None:
+            print("fingerprint_records: no merge-base with origin/main "
+                  "(fetch it, or pass --base REF)", file=sys.stderr)
+            return 2
+        try:
+            live = _derive_here()
+        except ImportError:
+            print("fingerprint_records: the smoke case derivation "
+                  "is not importable from this interpreter — run "
+                  "draft with the repo venv's python, the interpreter "
+                  "the suite itself runs under", file=sys.stderr)
+            return 2
+        base, problem = _derive_at(base_ref)
+        if problem:
+            print("fingerprint_records: the derivation at the base "
+                  f"({base_ref}) did not run: {problem}",
+                  file=sys.stderr)
+            return 2
+        drafts, notes = draft_records(args.slug, files, live, base)
+        records_dir = REPO / RECORDS_DIR
+        for name in names:
+            if name not in drafts:
+                continue
+            (records_dir / name).write_text(
+                json.dumps(drafts[name], indent=2, sort_keys=True) + "\n",
+                encoding="utf-8")
+            view = ("action" if name == names[0]
+                    else name[len(f"next-{args.slug}-"):-len(".json")])
+            count = len(drafts[name]["supersedes"])
+            print(f"fingerprint_records: drafted {name} "
+                  f"({count} case{'s' if count != 1 else ''}) — "
+                  f"pin {drafts[name]['pin']}")
+            print("    in test_smoke.py, beside the standing "
+                  "attributes:")
+            print(f"    {drafts[name]['pin']} = "
+                  f"_PRE_PINS[\"{drafts[name]['pin']}\"]")
+        if not drafts:
+            print("fingerprint_records: no case's fingerprint "
+                  "differs from the fold or the base derivation — "
+                  "this change moves no fingerprint, and no record "
+                  "is owed")
+        else:
+            print("fingerprint_records: the drafts carry their "
+                  "mechanical half only — author each record's "
+                  "issues and note, and write the move's stale-read "
+                  "test against its pin, before the change is "
+                  "opened")
+        for note in notes:
+            print(f"fingerprint_records: note: {note}")
+        return 0
 
     if args.verb == "verify":
         problems = verify_records(_head_files(), args.allow_in_flight)

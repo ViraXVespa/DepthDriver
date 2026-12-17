@@ -23,8 +23,10 @@ class CoverageMixin:
         def view(s: dict) -> dict:
             # The state the Coverage page renders (§7.9): Sent once one
             # made here has gone to the game; In progress while a subject
-            # stands in the slot; Empty until then.
-            state = "sent" if s["exported"] else "in_progress" if s["id"] in subjects else "empty"
+            # stands in the slot; Empty until then. A slot whose send no
+            # longer matches its record reads Out of date (the `stale`
+            # state's word) until it is sent again (#1955).
+            state = "stale" if s.get("stale") else "sent" if s["exported"] else "in_progress" if s["id"] in subjects else "empty"
             return {**s, "subject": s["id"] in subjects, "state": state}
 
         return {"slots": doc["slots"], "open": doc["open"], "simulated": self.simulated,
