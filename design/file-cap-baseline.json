@@ -38,6 +38,18 @@
   ]
  },
  {
+  "path": "depthdriver/catalog/bricks.py",
+  "bytes": 16631,
+  "raises": [
+   {
+    "from": null,
+    "to": 16631,
+    "reason": "issue #1914: a brick's requires, inputs and gates are read \u2014 the declarations reader lands in catalog/bricks.py and its shares land in load, check, the Build list and the doctor",
+    "issue": "#1914"
+   }
+  ]
+ },
+ {
   "path": "depthdriver/catalog/scenarios.py",
   "bytes": 33768,
   "raises": [
@@ -51,7 +63,7 @@
  },
  {
   "path": "depthdriver/cli/main.py",
-  "bytes": 61325,
+  "bytes": 62143,
   "raises": [
    {
     "from": 51536,
@@ -100,6 +112,12 @@
     "to": 61325,
     "reason": "issue #1745: plan_files judges presence at the recorded folder \u2014 the dest-anchored presence read in setup's download plan",
     "issue": "#1745"
+   },
+   {
+    "from": 61325,
+    "to": 62143,
+    "reason": "issue #1914: a brick's requires, inputs and gates are read \u2014 the declarations reader lands in catalog/bricks.py and its shares land in load, check, the Build list and the doctor",
+    "issue": "#1914"
    }
   ]
  },
@@ -175,7 +193,7 @@
  },
  {
   "path": "depthdriver/config/load.py",
-  "bytes": 39490,
+  "bytes": 41079,
   "raises": [
    {
     "from": 35228,
@@ -194,6 +212,12 @@
     "to": 39490,
     "reason": "the fixed project id: Game.project_id, the init minting, the record stamp and the resolve caller (issue #1959)",
     "issue": "#1959"
+   },
+   {
+    "from": 39490,
+    "to": 41079,
+    "reason": "issue #1914: a brick's requires, inputs and gates are read \u2014 the declarations reader lands in catalog/bricks.py and its shares land in load, check, the Build list and the doctor",
+    "issue": "#1914"
    }
   ]
  },
@@ -247,7 +271,15 @@
  },
  {
   "path": "depthdriver/core/buildlist.py",
-  "bytes": 17208
+  "bytes": 18301,
+  "raises": [
+   {
+    "from": 17208,
+    "to": 18301,
+    "reason": "issue #1914: a brick's requires, inputs and gates are read \u2014 the declarations reader lands in catalog/bricks.py and its shares land in load, check, the Build list and the doctor",
+    "issue": "#1914"
+   }
+  ]
  },
  {
   "path": "depthdriver/core/chain.py",
@@ -263,7 +295,7 @@
  },
  {
   "path": "depthdriver/core/check.py",
-  "bytes": 15102,
+  "bytes": 15521,
   "raises": [
    {
     "from": 11150,
@@ -324,6 +356,12 @@
     "to": 15102,
     "reason": "issue #1952: the data layer carries the dialog and marker one-home machinery on the merged tree",
     "issue": "#1952"
+   },
+   {
+    "from": 15102,
+    "to": 15521,
+    "reason": "issue #1914: a brick's requires, inputs and gates are read \u2014 the declarations reader lands in catalog/bricks.py and its shares land in load, check, the Build list and the doctor",
+    "issue": "#1914"
    }
   ]
  },

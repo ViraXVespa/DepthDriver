@@ -32,6 +32,7 @@ from depthdriver.data import (condition_key_notes, dialog_problems, export_probl
                               stored_qualifier_fit,
                               subject_reference_problems)
 from depthdriver.data.progression import load_progression, progression_problems
+from depthdriver.catalog import bricks as bricks_mod
 from depthdriver.catalog import scenarios as scenarios_mod
 from depthdriver.style import packs as packs_mod
 
@@ -158,6 +159,11 @@ def run_check(game, how: str = "") -> dict:
         problem(p)
     for b in packs_mod.list_packs(game.root)["broken"]:
         problem(f"{b['path']}: {b['problem']}")
+    for b in bricks_mod.list_bricks(game.root)["broken"]:
+        # A game brick that will not load is named here once: an include of
+        # it already carries the same words in game.problems above.
+        if b["path"].startswith("depthdriver/bricks/") and not any(b["problem"] in e["text"] for e in entries):
+            problem(f"{b['path']}: {b['problem']}")
     for p in scenarios_mod.check_problems(game):
         problem(p)
     for p in catalog_problems():
