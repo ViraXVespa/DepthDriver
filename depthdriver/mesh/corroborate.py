@@ -658,27 +658,108 @@ def _glb_verdict(ctx: dict, gates: dict) -> dict:
     return verdict
 
 
+def _proportion_gates_leg(claim: dict, ctx: dict, gates: dict,
+                          measure_id: str, direction: str) -> dict | None:
+    """Settle a proportion claim on the declared measure, view by view
+    (issue #2176). A settlement — corroboration or refutation alike —
+    rests only on a view whose measure was successfully taken: the
+    per-view verdict a silhouette actually produced (its chest
+    reading stands), never on a view that was not requested, could
+    not be measured, or read as a panel, whose failure list carries
+    tokens no measurement earned. A claim that cites a view settles
+    on that view alone: the gates leg's answer for it is terminal,
+    because settling a side-view claim on the front view's measure
+    is a dismissal on evidence the claim never named — the #2176
+    diagnosis caught exactly that shape, a leg claim refuted on a
+    combined failure list whose side view had taken no measure at
+    all. Returns None when the leg does not settle (no row reads
+    the claim's direction, or a view-less claim whose measure no
+    declaring view successfully took), leaving the reference leg
+    and the standing abstention to speak."""
+    rows = [r for r in gates.get("measures") or [] if r.get("id") == measure_id]
+    token_key = "high" if direction == "high" else "low"
+    rows = [r for r in rows if r.get(token_key)]
+    if not rows:
+        return None
+    verdict = _glb_verdict(ctx, gates)
+
+    def row_for(view: str) -> dict | None:
+        for row in rows:
+            if row.get("view") == view:
+                return row
+        for row in rows:
+            if row.get("view") == "any":
+                return row
+        return None
+
+    def taken(view: str) -> bool:
+        sub = verdict.get(view) or {}
+        return int(sub.get("chest_px") or 0) > 0
+
+    cited = claim.get("view")
+    if cited:
+        base = {"measure": measure_id, "view": cited}
+        row = row_for(cited) if cited in ("front", "side") else None
+        if row is None:
+            return _result(INDETERMINATE,
+                           f"the gates declare no {measure_id} measure reading "
+                           f"{direction} on the {cited} view the claim cites, and a "
+                           f"settlement may not rest on a view the claim did not name",
+                           **base, view_consulted=False)
+        if not taken(cited):
+            return _result(INDETERMINATE,
+                           f"the {cited} view's {measure_id} measure was not "
+                           f"successfully taken, so it cannot settle a claim "
+                           f"that cites that view",
+                           **base, view_consulted=False,
+                           failed=(verdict.get(cited) or {}).get("failed"))
+        token = row[token_key]
+        failed = (verdict.get(cited) or {}).get("failed") or []
+        if token in failed:
+            return _result(CORROBORATED,
+                           f"the declared {measure_id} measure fails as {token} "
+                           f"on the {cited} view the claim cites",
+                           **base, view_consulted=True, failed=failed)
+        return _result(REFUTED,
+                       f"the declared {measure_id} measure reads inside its "
+                       f"band on the {cited} view the claim cites",
+                       **base, view_consulted=True, failed=failed)
+    settled_views: list[str] = []
+    for view in ("front", "side"):
+        row = row_for(view)
+        if row is None or not taken(view):
+            continue
+        token = row[token_key]
+        if token in ((verdict.get(view) or {}).get("failed") or []):
+            return _result(CORROBORATED,
+                           f"the declared {measure_id} measure fails as {token} "
+                           f"on the {view} view",
+                           measure=measure_id, failed=verdict.get("failed"))
+        settled_views.append(view)
+    if settled_views:
+        return _result(REFUTED,
+                       f"the declared {measure_id} measure reads inside its "
+                       f"band on the {' and '.join(settled_views)} view"
+                       f"{'s' if len(settled_views) > 1 else ''}",
+                       measure=measure_id, failed=verdict.get("failed"),
+                       views_consulted=settled_views)
+    return None
+
+
 def check_proportion(claim: dict, ctx: dict, *, gates: dict | None = None) -> dict:
     part, direction = claim.get("part"), claim.get("direction")
     if not part or not direction:
         return _result(INDETERMINATE, "the claim names no part or no direction")
     measure_id = PARTS[part]["measures"]
+    declared_direction = bool(
+        gates and measure_id and any(
+            r.get("id") == measure_id
+            and r.get("high" if direction == "high" else "low")
+            for r in gates.get("measures") or []))
     if gates and measure_id:
-        rows = [r for r in gates.get("measures") or [] if r.get("id") == measure_id]
-        if rows:
-            verdict = _glb_verdict(ctx, gates)
-            token = None
-            for row in rows:
-                token = row.get("high") if direction == "high" else row.get("low")
-                if token and any(token in f for f in verdict.get("failed") or []):
-                    return _result(CORROBORATED,
-                                   f"the declared {measure_id} measure fails as {token}",
-                                   measure=measure_id, failed=verdict.get("failed"))
-            measured = any(r.get("id") == measure_id for r in gates.get("measures") or [])
-            if measured:
-                return _result(REFUTED,
-                               f"the declared {measure_id} measure reads inside its band",
-                               measure=measure_id, failed=verdict.get("failed"))
+        settled = _proportion_gates_leg(claim, ctx, gates, measure_id, direction)
+        if settled is not None:
+            return settled
     ref = (ctx.get("reference") or {}).get("profile")
     if part == "head" and ref and ref.get("bands"):
         ref_step, mesh_step = _head_step(ref), _head_step(ctx["front"])
@@ -696,6 +777,11 @@ def check_proportion(claim: dict, ctx: dict, *, gates: dict | None = None) -> di
                 if ratio >= 1 / _PROP_REF_HELD:
                     return _result(REFUTED, "the head reads in line with the reference", **m)
             return _result(INDETERMINATE, "the head's proportion sits between the lines", **m)
+    if declared_direction:
+        return _result(INDETERMINATE,
+                       f"the declared {measure_id} measure was not successfully "
+                       f"taken on any view that declares it, and no reference "
+                       f"ratio settles this proportion claim")
     return _result(INDETERMINATE,
                    "no declared measure and no reference ratio settle this proportion claim")
 
@@ -933,13 +1019,17 @@ def check_claim(claim: dict, ctx: dict, *, declared_parts=None, gates: dict | No
     else:
         out = fn(claim, ctx)
     if claim.get("view"):
-        # No check reads the claim's view: the checks settle mesh truth
-        # from the geometry and the reference's front profile, which is
-        # mostly view-independent — but the settled record denominates
-        # that the named view was not a settlement input, so a reader
-        # is not left taking the qualifier as consulted (issue #2144).
-        out = {**out, "measurements": {**out["measurements"],
-                                       "view": claim["view"], "view_consulted": False}}
+        # The settled record denominates whether the named view was a
+        # settlement input, so a reader is not left taking the
+        # qualifier as consulted (issue #2144). The default is that
+        # no check reads the claim's view — the checks settle mesh
+        # truth from the geometry and the reference's front profile,
+        # which is mostly view-independent. A check that does settle
+        # on the cited view's own evidence (the proportion gates leg,
+        # issue #2176) denominates that itself, and its denomination
+        # stands over the default.
+        out = {**out, "measurements": {"view": claim["view"], "view_consulted": False,
+                                       **out["measurements"]}}
     return {**claim, **out}
 
 
