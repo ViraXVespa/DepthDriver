@@ -26,7 +26,7 @@ url = "https://github.com/ViraXVespa/GameRight.git"
 # (coupling.gameright.path) via tools/coupling.py setup.
 dir = "GameRight"
 branch = "main"
-# What this repo consumes from the partner: the six generic
+# What this repo consumes from the partner: the seven generic
 # toolsets (DepthDriver is a non-Godot project — docs/GAMERIGHT.md),
 # installed editable into the prescribed venv by
 # tools/coupling.py setup, so the venv is a view on this tree and
@@ -39,6 +39,7 @@ packages = [
   "packages/gameright-doc",
   "packages/gameright-media",
   "packages/gameright-img",
+  "packages/gameright-signal",
 ]
 venv = "~/.venvs/gameright"
 
