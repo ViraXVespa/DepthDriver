@@ -299,18 +299,27 @@ class MeshReview(TempDirCase):
         self.assertIn("the same overall form and proportions", charge)
         self.assertNotIn("is answered by a part inventory", charge)
 
-    def test_the_proportion_leg_is_charged_where_bands_stand(self):
+    def test_the_proportion_leg_is_charged_wherever_declared_parts_stand(self):
         # Issue #2176: the charge asked only for a count, so a
         # proportion defect no reviewer was asked to name could
         # never be raised — the #2042 aggregate measured both
         # proportion entries uncaught while the settle side stood
-        # armed. The charge now carries a proportion leg exactly
-        # where settlement stands behind it: declared parts with
-        # declared bands, in both presentation variants, its
-        # No-trigger in the count's own sentence family.
+        # armed. The first fix charged the leg only where declared
+        # bands stood behind the parts; the diagnosis then measured
+        # a subject whose enrolment declared the parts without the
+        # bands reaching the charge, and its charge never asked —
+        # zero proportion claims, the break named as missing parts
+        # instead. The leg now stands wherever declared parts
+        # stand, in both presentation variants, its No-trigger in
+        # the count's own sentence family; the bands decide only
+        # what the settlement sentence may promise, and each
+        # shape's sentence names its settlement exactly.
         declared = ["head", "leg", "calf"]
         for charge in (review_mod._inventory_charge(declared),
-                       review_mod._inventory_charge(declared, reference=False)):
+                       review_mod._inventory_charge(declared, reference=False),
+                       review_mod._inventory_charge(declared, bands=False),
+                       review_mod._inventory_charge(declared, bands=False,
+                                                    reference=False)):
             self.assertIn("compare the size of each declared part", charge)
             self.assertIn("heads, legs and calves", charge)
             self.assertIn("reads clearly off-size", charge)
@@ -323,15 +332,39 @@ class MeshReview(TempDirCase):
                       review_mod._inventory_charge(declared))
         self.assertIn("against the figure's own frame",
                       review_mod._inventory_charge(declared, reference=False))
-        # Without bands there is no band settlement behind the
-        # parts, and without declared parts there is nothing for
-        # the leg to name: it stands in neither shape.
-        for charge in (review_mod._inventory_charge(declared, bands=False),
-                       review_mod._inventory_charge([]),
-                       review_mod._inventory_charge(declared, bands=False,
-                                                    reference=False),
+        # The settlement sentence stays honest per shape: bands
+        # promise the declared bands; no bands with a reference
+        # promise only the reference reading; no bands and no
+        # reference promise nothing — the claims stand as recorded
+        # suspicions, under their own class.
+        self.assertIn("their proportions against the declared bands",
+                      review_mod._inventory_charge(declared))
+        self.assertIn("settles only where a check reads the mesh against the reference",
+                      review_mod._inventory_charge(declared, bands=False))
+        self.assertIn("stand as recorded suspicions",
+                      review_mod._inventory_charge(declared, bands=False,
+                                                   reference=False))
+        # Without declared parts there is nothing for the leg to
+        # name: it stands in neither variant.
+        for charge in (review_mod._inventory_charge([]),
                        review_mod._inventory_charge([], reference=False)):
             self.assertNotIn("compare the size of each declared part", charge)
+
+    def test_the_proportion_leg_names_a_diminished_part_as_off_size(self):
+        # Issue #2176: the diagnosis's smooth subject had its
+        # proportion break raised as missing parts — a part at a
+        # fraction of its size reads as absent. The leg now tells
+        # the reviewer to name a drastically diminished part in the
+        # size words, and a defect named in that form classifies
+        # to the proportion claim, not to missing_part.
+        leg = review_mod._proportion_leg("heads, legs and calves",
+                                         reference=True)
+        self.assertIn("drastically diminished", leg)
+        self.assertIn("rather than missing", leg)
+        claims = cor.classify("The calf is far too small for the figure.")
+        self.assertEqual(
+            [(c["class"], c["part"], c["direction"]) for c in claims],
+            [("proportion", "calf", "low")])
 
     def test_the_proportion_leg_speaks_the_courts_vocabulary(self):
         # Issue #2176: the leg instructs the size words classify()
@@ -366,6 +399,7 @@ class MeshReview(TempDirCase):
         block = self._entry(case_id)["review"]["corroboration"]
         self.assertEqual(block["state"], "clean")
         self.assertEqual(block["suspicions"], [])
+        self.assertEqual(block["claim_count"], 0)
         self.assertEqual(self._notes(case_id), [])
 
     # -- a corroborated VL claim flags, exactly once
@@ -385,6 +419,8 @@ class MeshReview(TempDirCase):
         self.assertIn("pieces", notes[0]["text"])
         review = self._entry(case_id)["review"]
         self.assertEqual(review["corroboration"]["state"], "flagged")
+        # The block states the claim count the reading raised (#2321).
+        self.assertEqual(review["corroboration"]["claim_count"], 1)
         # The same review flagged again adds no second note.
         self.assertIsNone(review_mod.flag_corroborated(
             self.cases[case_id], entry, review, notes_file=self.notes_file))

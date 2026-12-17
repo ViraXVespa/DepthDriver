@@ -37,6 +37,19 @@ check_declared, where that invocation lives; the direct steps
 never judge an install. (Before the #2013 swap the step runner
 carried its own incapacity conversion for the checks it ran
 directly; that second judgment is retired.)
+
+A gate run also holds one of this host's gate slots for the
+whole run (issue #2349). The landing path runs finishing passes
+in parallel, every pass running this gate, and uncapped gates
+on a small box stretch until they read as hangs — the cap (at
+most two heavy runs at once) stood as a convention nothing
+enforced. The slot makes it mechanism: an flock-held file per
+slot, so the cap is host-wide across worktrees and a killed
+gate frees its slot with the process. A gate that waits prints
+that it is waiting, and keeps printing it on a heartbeat —
+silence is what made contention read as a hang. The slot
+changes only WHEN the checks may run concurrently on this
+host, never what they check.
 """
 from __future__ import annotations
 
@@ -82,6 +95,113 @@ EXCLUDED = (
     (APP_BUNDLE_STEP, "an npm ci + vite build (~1m44s), no fast form; CI runs "
      "it when the app changes"),
 )
+GATE_SLOTS = 2  # the house cap: at most two heavy suite runs on this host at once
+GATE_SLOT_POLL = 5.0  # seconds between attempts on a held slot set
+GATE_SLOT_HEARTBEAT = 30.0  # seconds between "still waiting" lines
+
+
+def _slot_dir() -> Path:
+    return Path.home() / ".cache" / "dd-pre-pr-gate"
+
+
+def _try_lock(handle) -> bool | None:
+    """One non-blocking lock attempt on an open slot file: True
+    when the lock is held, False when another gate holds it,
+    None when this platform has no lock primitive at all (the
+    cap cannot hold there, and the caller says so)."""
+    try:
+        import fcntl
+    except ImportError:
+        try:
+            import msvcrt
+        except ImportError:
+            return None
+        try:
+            handle.seek(0)
+            msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+        except OSError:
+            return False
+        return True
+    try:
+        fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        return False
+    return True
+
+
+class GateSlot:
+    """One of this host's gate slots, held for a whole gate run
+    (issue #2349; the module docstring carries the why). The slot
+    file names its holder (pid + start time) so a waiting gate —
+    or a human reading the directory — can see whose runs hold
+    the host. Release is closing the file: flock frees the slot
+    on every exit path, including a kill, so no stale slot can
+    outlive its gate."""
+
+    def __init__(self, handle, waited: float):
+        self._handle = handle
+        self.waited = waited
+
+    @classmethod
+    def acquire(cls, slots: int = GATE_SLOTS, slot_dir: Path | None = None,
+                poll: float = GATE_SLOT_POLL,
+                heartbeat: float = GATE_SLOT_HEARTBEAT) -> "GateSlot":
+        directory = slot_dir if slot_dir is not None else _slot_dir()
+        try:
+            directory.mkdir(parents=True, exist_ok=True)
+        except OSError:
+            print("pre_pr_gate: the gate-slot directory cannot be made — "
+                  "running without the host cap (issue #2349).", flush=True)
+            return cls(None, 0.0)
+        started = time.monotonic()
+        announced = False
+        last_beat = started
+        while True:
+            for i in range(slots):
+                handle = open(directory / f"slot-{i}", "a+b")
+                locked = _try_lock(handle)
+                if locked is None:
+                    print("pre_pr_gate: no file-lock primitive on this "
+                          "platform — running without the host cap "
+                          "(issue #2349).", flush=True)
+                    handle.close()
+                    return cls(None, 0.0)
+                if locked:
+                    handle.seek(0)
+                    handle.truncate()
+                    handle.write(f"{os.getpid()} {time.time():.0f}\n".encode())
+                    handle.flush()
+                    waited = time.monotonic() - started
+                    if announced:
+                        print(f"pre_pr_gate: gate slot acquired after "
+                              f"{waited:.0f}s of waiting — running now.",
+                              flush=True)
+                    return cls(handle, waited)
+                handle.close()
+            now = time.monotonic()
+            if not announced:
+                print(f"pre_pr_gate: all {slots} gate slot(s) on this host "
+                      "are held — waiting for one to free. This wait is "
+                      "the host cap working (issue #2349), not a hang.",
+                      flush=True)
+                announced = True
+            elif now - last_beat >= heartbeat:
+                print(f"pre_pr_gate: still waiting for a gate slot "
+                      f"({now - started:.0f}s).", flush=True)
+                last_beat = now
+            time.sleep(poll)
+
+    def release(self) -> None:
+        if self._handle is not None:
+            self._handle.close()
+            self._handle = None
+
+    def __enter__(self) -> "GateSlot":
+        return self
+
+    def __exit__(self, *exc) -> bool:
+        self.release()
+        return False
 
 
 @dataclass
@@ -333,6 +453,12 @@ def main(argv: list[str] | None = None) -> int:
     except RuntimeError as exc:
         print(f"pre_pr_gate: {exc}", file=sys.stderr)
         return 2
+    with GateSlot.acquire():
+        return _run_gate(base_ref, files, branch, args)
+
+
+def _run_gate(base_ref: str, files: list[str], branch: str,
+              args: argparse.Namespace) -> int:
     gr = roadmap_check.find_gameright()
     version = roadmap_check.tooling_version(gr) if gr else None
     issue = args.issue or issue_from_branch(branch)
