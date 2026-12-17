@@ -419,5 +419,29 @@
 {"baseline": "design/file-cap-baseline.json", "from": 15834, "issue": "#2256", "path": "tools/baseline_growth.py", "reason": "the docstring names the render's route to main as the landing desk's pull request (issue #2256), the carry retired", "to": 16216},
 {"baseline": "design/file-cap-baseline.json", "from": 18505, "issue": "#2256", "path": "tools/baseline_pawl.py", "reason": "the landing render's check (issue #2256): the pure render diff judged exactly on the ledger texts, the canonical render restated, the landed read's verdict on a render's base, and the render step's wording", "to": 24143},
 {"baseline": "design/docs-baseline.json", "from": 28639, "issue": "#2294", "path": "design/contributor-protocol.md", "reason": "the pin ruling's last standing prescriptions come off the contributor protocol (issue #2294): the entry path and the GameRight's-record appendix now name the coupled route instead of 'the version this repo pins'", "to": 28812},
-{"baseline": "design/file-cap-baseline.json", "from": 27036, "issue": "#2312", "path": "tools/affected_tests.py", "reason": "the affected-tests selector learns that a deleted test file selects nothing: the existence check in select_tests, its comment, and the mapped-deletion flag on the tail rule (issue #2312)", "to": 27631}
+{"baseline": "design/file-cap-baseline.json", "from": 27036, "issue": "#2312", "path": "tools/affected_tests.py", "reason": "the affected-tests selector learns that a deleted test file selects nothing: the existence check in select_tests, its comment, and the mapped-deletion flag on the tail rule (issue #2312)", "to": 27631},
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "docs/TOOLS.md",
+    "from": 29609,
+    "to": 30322,
+    "reason": "the title-animation landing: edit.py, cli.py and docs/TOOLS.md grow by the dd clip title tool, denominated per file in design/baseline-growth.d/2078-clip-edit.json, 2078-clip-cli.json and 2078-docs-tools.json",
+    "issue": "#2078"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/clip/cli.py",
+    "from": 18340,
+    "to": 20400,
+    "reason": "the title-animation landing: edit.py, cli.py and docs/TOOLS.md grow by the dd clip title tool, denominated per file in design/baseline-growth.d/2078-clip-edit.json, 2078-clip-cli.json and 2078-docs-tools.json",
+    "issue": "#2078"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/clip/edit.py",
+    "from": 104447,
+    "to": 110303,
+    "reason": "the title-animation landing: edit.py, cli.py and docs/TOOLS.md grow by the dd clip title tool, denominated per file in design/baseline-growth.d/2078-clip-edit.json, 2078-clip-cli.json and 2078-docs-tools.json",
+    "issue": "#2078"
+  }
 ]
