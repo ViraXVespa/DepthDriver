@@ -683,7 +683,7 @@ class PictureChecksMixin:
 
                 def review(path: Path, _role: str = role, _ask=ask,
                            _facing=views.direction_for(row["slot"])) -> dict:
-                    # The view row denominates the direction its picture
+                    # The view row states the direction its picture
                     # was made to face; the facing check charges against
                     # it, or stands aside where the view names none
                     # (the three-quarter) — issue #2150.

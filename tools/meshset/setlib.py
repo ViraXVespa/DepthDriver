@@ -30,9 +30,9 @@ recorded — the flag itself already stands on the machine verdict, and
 the review path writes no second one (slice 2's rule).
 
 Recreation (issue #945): a case entry may carry a `recreation` record —
-everything a clean machine needs to denominate the entry's recreation.
+everything a clean machine needs to specify the entry's recreation.
 `ask` is the enrolled run's full request record, verbatim from the
-ledger (the manifest's `source.prompt` alone could not denominate a
+ledger (the manifest's `source.prompt` alone could not specify a
 re-run); `inputs` names each enrolled reference picture's
 artifacts-store path and sha256, so a recreated home's pictures are
 checked by content, not by presence; `mesh_source` is the store path

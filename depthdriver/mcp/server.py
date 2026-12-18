@@ -543,7 +543,7 @@ def _data_tools() -> list[_Tool]:
         _Tool("sheet_verify", "Audit a subject's reference sheets against their provenance: the sheet file's own hash and every source picture's. Read-only. Returns ok and the problems found — a locked sheet with any drift is the silent change the lock exists to catch.",
               _args("type", "id", type=_str("the subject type"), id=_str("the subject id")),
               _h_sheet_verify),
-        _Tool("prompt", "The prompt packet DepthDriver itself composes for one subject's step and a kind of run: the composed prompt, the negative, the reference pictures the run would be fed (the uploads, and which pool slots they came from), and the workflow it picks — the same packet `dd run --dry-run` prints, from the same composition, so an agent can generate the art with an external generator and file it back. The packet names the subject's identity — its name and the identity words at lore.description — or stamps plainly that it carries no identity and where identity lives; it denominates its portable parts (prompt, negative, identity) against the local route's cargo (the workflow, the uploads, the ComfyUI api payload), and it states on its face any premise the prompt asserts that the subject does not meet. Read-only: it plans the run and contacts nothing. Not for the tags a prompt can reference, use tag_pool; not for generating the art here, use refs_fill; not for everything the subject still needs, use art_needs.",
+        _Tool("prompt", "The prompt packet DepthDriver itself composes for one subject's step and a kind of run: the composed prompt, the negative, the reference pictures the run would be fed (the uploads, and which pool slots they came from), and the workflow it picks — the same packet `dd run --dry-run` prints, from the same composition, so an agent can generate the art with an external generator and file it back. The packet names the subject's identity — its name and the identity words at lore.description — or stamps plainly that it carries no identity and where identity lives; it declares its portable parts (prompt, negative, identity) against the local route's cargo (the workflow, the uploads, the ComfyUI api payload), and it states on its face any premise the prompt asserts that the subject does not meet. Read-only: it plans the run and contacts nothing. Not for the tags a prompt can reference, use tag_pool; not for generating the art here, use refs_fill; not for everything the subject still needs, use art_needs.",
               _args("type", "id", "step", "kind", type=_str("the subject type"), id=_str("the subject id"),
                     step=_str("the step whose recipe gives the prompt"),
                     kind=_str("the kind of run: still, edit, mesh, ... (a workflow kind)"),
@@ -1374,7 +1374,7 @@ def _prompt_packet(server: "Server", type_id: str, subject_id: str, step: str, k
     The plan's warnings ride along: on the CLI they go to standard error,
     which a caller of this surface never sees.
 
-    The packet also denominates its own parts (issue #2063): `prompt`,
+    The packet also declares its own parts (issue #2063): `prompt`,
     `negative` and `identity` are portable — they travel to any
     generator, on either route — while `workflow`, `uploads` and `api`
     are the local route's cargo (a ComfyUI workflow id, this machine's

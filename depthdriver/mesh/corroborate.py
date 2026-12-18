@@ -833,12 +833,12 @@ def check_proportion(claim: dict, ctx: dict, *, gates: dict | None = None) -> di
 def _check_thinness_part(claim: dict, ctx: dict, part: str) -> dict:
     """Thinness for a claim that names a part (issue #2143): settled on
     the part's own region, never on the body's widths. Where the
-    region table denominates the part's bands as its own (centre / all
+    region table names the part's bands as its own (centre / all
     zones), the settlement is the region's fullness — occupied share
     of the region in the mesh's front profile against the reference's.
     A sides-zone part's region is shared with the torso in the
     silhouette, so its own width does not separate there: the check
-    abstains, denominated, rather than quote the body's numbers
+    abstains, on the record, rather than quote the body's numbers
     against a part claim."""
     zone = PARTS[part]["region"][2]
     side = claim.get("side")
@@ -942,7 +942,7 @@ def _check_pose_part(claim: dict, ctx: dict, ref: dict, part: str) -> dict:
     occupancy instrument, read over the named part's own region —
     per-side region occupancy in the mesh's front profile against the
     reference's. The arm's readings keep their own code path below;
-    this one denominates its measurements under the part it settles."""
+    this one records its measurements under the part it settles."""
     ref_occ = {name: _region_occupancy(ref, part, name) for name in ("left", "right")}
     mesh_occ = {name: _region_occupancy(ctx["front"], part, name) for name in ("left", "right")}
     if any(v is None for v in (*ref_occ.values(), *mesh_occ.values())):
@@ -1092,14 +1092,14 @@ def check_claim(claim: dict, ctx: dict, *, declared_parts=None, gates: dict | No
     else:
         out = fn(claim, ctx)
     if claim.get("view"):
-        # The settled record denominates whether the named view was a
+        # The settled record states whether the named view was a
         # settlement input, so a reader is not left taking the
         # qualifier as consulted (issue #2144). The default is that
         # no check reads the claim's view — the checks settle mesh
         # truth from the geometry and the reference's front profile,
         # which is mostly view-independent. A check that does settle
         # on the cited view's own evidence (the proportion gates leg,
-        # issue #2176) denominates that itself, and its denomination
+        # issue #2176) states that itself, and its statement
         # stands over the default.
         out = {**out, "measurements": {"view": claim["view"], "view_consulted": False,
                                        **out["measurements"]}}

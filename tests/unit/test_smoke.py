@@ -5799,7 +5799,7 @@ class TerritoryCaseTests(unittest.TestCase):
         #2145) read stale. corroborate.py stands in the review
         closure every reviewed case hashes, and the settler now
         counts a duplicated part against an expectation per side,
-        settles pose and thinness on the claim's own part, denominates
+        settles pose and thinness on the claim's own part, states
         a claim's view in its record, and matches the demanded-detail
         feature as words. The old values are owed a re-run under the
         settler as it now stands."""
@@ -5818,7 +5818,7 @@ class TerritoryCaseTests(unittest.TestCase):
         #2152) read stale. review.py and the shipped checks template
         stand in both cases' closure: the reply contract dropped the
         verdict field no settler reads and speaks one text in both
-        forms, the facing check charges against a denominated
+        forms, the facing check charges against a stated
         direction or stands aside, and the isolated scale check names
         the frame. Their old values stand outside the tracked
         baseline, kept only by record 069. The old values are owed a
@@ -11288,7 +11288,7 @@ class RunnerFakeTests(TempDirCase):
         the case's purpose as its charge in the prompt's place (issue
         #2146 — the Author's flag on this case: "This doesn't ask it
         to do anything."). preview-run takes no prompt by its
-        declared shape, so the slot denominates that shape and
+        declared shape, so the slot states that shape and
         carries the purpose — the charge the film is judged
         against — where a prompted case carries its prompt."""
         case = self.cases["action:preview-run"]
@@ -12494,8 +12494,8 @@ class WatchTests(TempDirCase):
     def _name_specimen(self, case) -> None:
         """Name a case's standing entry on DD #2340's specimen list
         (issue #2348): the review phase runs only for specimens, so a
-        test exercising it denominates its case the way the tuning
-        programme denominates the real ones."""
+        test exercising it names its case the way the tuning
+        programme names the real ones."""
         specimens_mod.add_specimen(case.id, case.fingerprint, "fail",
                                    by="test",
                                    path=specimens_mod.list_path(self.ledger_file))
@@ -18090,7 +18090,7 @@ class ReviewerReliabilityTests(unittest.TestCase):
     iteration 4): a direction-contradiction settlement counts in its
     own bucket — raised but in no bucket would leave the row's
     settled counts short of its raised count, the miscount the new
-    outcome exists to denominate."""
+    outcome exists to name."""
 
     def test_direction_contradiction_counts_in_its_own_bucket(self):
         doc = {"cases": {"action:x": {"review": {

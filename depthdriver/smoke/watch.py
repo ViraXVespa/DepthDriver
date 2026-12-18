@@ -76,7 +76,7 @@ The rules it lives by:
   its full timeout in turn and could sit in `reviewing` for an
   hour with nothing outstanding anywhere, presenting as ordinary
   activity while the card idled. A review now carries a deadline
-  of its own (DEFAULT_REVIEW_TIMEOUT_SECONDS, denominated from
+  of its own (DEFAULT_REVIEW_TIMEOUT_SECONDS, set from
   the phase's own arithmetic at the constant), enforced through
   the same `cancelled` poll every wait in the path already makes:
   at the deadline the poll turns true, the wait cancels the
@@ -145,7 +145,7 @@ The rules it lives by:
 - **The review phase is metered to the specimen list (issue #2348).**
   The corpus-feed ruling (2026-12-17): the watch's VL reviews are
   corpus specimens, not verdicts, and the tuning programme's need
-  for them is finite and denominated — so the review phase runs
+  for them is finite and stated — so the review phase runs
   only for the standing entries DD #2340's specimen list names
   (smoke/specimens.py, a store beside the ledger), and every other
   review-owed case's review phase does not run. The held cases are
@@ -254,7 +254,7 @@ DEFAULT_RECHECK_SECONDS = 60.0
 # per merge would spend the drain re-proving quiet. Sixty seconds of
 # an unchanged head is a burst over, at the price of a minute's lag
 # on a lone merge: the debounce the Dec 12 substrate record named,
-# denominated here as the watch's own.
+# recorded here as the watch's own.
 DEFAULT_SETTLE_SECONDS = 60.0
 
 # How long one review may run before the watch calls it timed out
@@ -1084,7 +1084,7 @@ def checkout_advance(root: Path | None = None) -> dict | None:
 
     The advance is guarded the way every house advance is: the
     checkout must stand on main (the branch the currency probes
-    denominate — origin/main is what "current" means here), its
+    name — origin/main is what "current" means here), its
     working tree must be clean, and its relation to origin/main must
     be a pure fast-forward (behind, never ahead). Anything else is a
     skip with its reason in plain words: a dirty tree is a person's
@@ -1960,7 +1960,7 @@ class Watcher:
         """The VL meter (issue #2348), consulted at review selection:
         the review-owed cases the specimen list names, with the rest
         held into the metered set. The list (smoke/specimens.py,
-        beside the ledger) is DD #2340's denominated specimen list:
+        beside the ledger) is DD #2340's stated specimen list:
         a case is a specimen exactly when the list names its (id,
         fingerprint) pair — the standing entry the review would
         judge. Held cases are named in the log as they are held, and

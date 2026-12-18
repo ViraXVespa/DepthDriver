@@ -2879,7 +2879,7 @@ def _dialog_home_is_step(game: Game, type_id: str) -> bool:
     """Whether a type's dialog home is its Dialog step: it declares a
     `dialog` step and no `dialog` facet (issue #1952 — the starter
     types' shape since the owner ruling of 2026-12-13). An unknown
-    type declares neither, so its records' homes are not denominated
+    type declares neither, so its records' homes are not stated
     here."""
     try:
         return "dialog" in game.steps(type_id) and "dialog" not in game.facets(type_id)
