@@ -195,7 +195,7 @@
   },
  {
     "path": "depthdriver/clip/edit.py",
-    "bytes": 128670,
+    "bytes": 128712,
     "raises": [
       {
         "from": 95995,
@@ -225,6 +225,12 @@
         "from": 123127,
         "to": 128670,
         "reason": "issue #2074: clip moves take a named easing curve \u2014 edit.py gains the curve machinery (the generalised _ease and _curve_expr, _blend_boundary, join's curve validation and manifest field, verify_join's containment reading for curved boundaries) and cli.py gains the --curve flags and the curve in both tools' results",
+        "issue": "#2074"
+      },
+      {
+        "from": 128670,
+        "to": 128712,
+        "reason": "the diff-stale cure (issue #2074): join's new docstring stopped repeating the join verify's function name, so the growth record quoting that name (issue #1723's, in the ledger) stands as written; edit.py moved in the reword",
         "issue": "#2074"
       }
     ]
