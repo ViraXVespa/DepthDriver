@@ -1,0 +1,5 @@
+bump: patch
+ship: yes
+kind: fixed
+
+The four views the multi-view mesh cases feed now agree as one figure in one pose (issue #2393). The side fixtures were drawn as a second, invented pose — legs in a stride, a smaller head, an axis of their own — against the front's standing figure, and the mesh workflows multiplied the contradicting silhouettes into the corrupted bodies issue #874 convicted (plus-cross footprint, disc head, fin legs; the control on consistent views, job 7bxp, exonerated both models). The profile is redrawn as the front's own pose from the side: the head at the front's size with the nose on the facing side, the torso at its depth, the legs together in one column; the right view mirrors the left, as the back already mirrors the front. A new fixture test reads the four views the way the diagnosis read them — same spans, the head at one width, the profiles' legs together and centred — and stands as the disagreement's guard. The cases' re-earns on the fixed views stage behind this fix and the mesh tuning bar, as their issues record.

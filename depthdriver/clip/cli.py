@@ -9,9 +9,11 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 from pathlib import Path
 
 from depthdriver.cli.runner import run_tool
+from depthdriver.imaging.grow import EASINGS
 from depthdriver.imaging.imgio import parse_color
 
 from . import ClipError, NeedsFFmpeg, edit
@@ -111,6 +113,13 @@ def t_continuity(a):
     return res
 
 
+def t_colourmatch(a):
+    out, facts = edit.colourmatch(a.clip, _out(a, "colourmatch"), a.ref or None, a.strength)
+    res = _done(out, audio=edit.audio_report(a.clip, out))
+    res.update(facts)
+    return res
+
+
 def t_sigscan(a):
     box = None
     if a.box:
@@ -132,6 +141,15 @@ def t_caption(a):
     if not cues and not a.text:
         raise ValueError("give --text or at least one --cue")
     return _done(edit.caption(a.clip, _out(a, "caption"), a.text or "", a.start, a.end, a.pos, a.font, cues or None))
+
+
+def t_title(a):
+    slug = re.sub(r"[^a-z0-9]+", "-", a.text.lower()).strip("-")[:40] or "title"
+    out = Path(a.out) if a.out else Path(OUT_DIR) / f"{slug}-title.mp4"
+    path, facts = edit.title(a.text, out, a.move, a.dur, a.hold, a.ease,
+                             edit.size_of(a.size), a.fps, parse_color(a.bg), parse_color(a.fg),
+                             a.font, a.tracking)
+    return _done(path, **facts)
 
 
 def t_sbs(a):
@@ -262,6 +280,13 @@ def _s_continuity(p):
     _clip(p)
 
 
+def _s_colourmatch(p):
+    _clip(p)
+    p.add_argument("--ref", help="the footing to match onto: a reference clip (its whole-clip palette) or a still frame (its palette); default: the clip's own first scene")
+    p.add_argument("--strength", type=float, default=1.0, help="how much of the match to apply, 0..1 (default 1)")
+    _out_flag(p)
+
+
 def _s_sigscan(p):
     _clip(p)
     p.add_argument("--near", required=True, metavar="COLOR", help="count pixels within --tol of this colour (#rrggbb or r,g,b)")
@@ -277,6 +302,21 @@ def _s_caption(p):
     p.add_argument("--end", type=float, default=0.0, help="seconds to show it until (default: the end)")
     p.add_argument("--cue", action="append", help="a timed caption START,END,TEXT (repeatable)")
     p.add_argument("--pos", default="bottom", choices=["top", "bottom", "top-left", "top-right"], help="where it sits (default bottom)")
+    _font_flag(p)
+    _out_flag(p)
+
+
+def _s_title(p):
+    p.add_argument("text", help="the title's words, one line; the content is the caller's (brand lockups and type are the brand side's, issue #2084)")
+    p.add_argument("--move", default="reveal", choices=edit.TITLE_MOVES, help="how the type animates: reveal (letters fade in left to right), tracking (the letter gaps open), slide (the line rises into place, fading in) (default reveal)")
+    p.add_argument("--dur", type=float, default=1.2, help="seconds the move takes (default 1.2)")
+    p.add_argument("--hold", type=float, default=0.8, help="seconds the finished card holds after the move (default 0.8)")
+    p.add_argument("--ease", default="smooth", choices=EASINGS, help="the move's easing curve, the stills side's names (default smooth)")
+    p.add_argument("--tracking", type=int, default=0, help="px each letter gap opens to in a tracking move (default: 0.12 of the font size)")
+    p.add_argument("--size", default="x", help="card size: x, x-square, x-portrait or WxH (default x)")
+    p.add_argument("--fps", type=int, default=30, help="frames per second (default 30)")
+    p.add_argument("--bg", default="#000000", help="the card's colour (default black)")
+    p.add_argument("--fg", default="#ffffff", help="the type's colour (default white)")
     _font_flag(p)
     _out_flag(p)
 
@@ -365,8 +405,10 @@ TOOLS = [
     ("mix", "lay a music bed under a clip's voice: the bed ducks by --duck dB where the voice speaks (its attack and release timed), takes a hit at each --hit cut point, and loops or trims to the clip's length; the picture is carried untouched and the result carries the mix's measured account", t_mix, _s_mix),
     ("master", "master a clip's soundtrack to a named loudness for posting: its integrated loudness is measured (BS.1770), one linear gain takes it to --target LUFS with the true peak held under --ceiling dBTP, and the delivered file is re-measured — the result carries the loudness, true peak and loudness range before and after, the gain applied, and the miss against the target; the picture is carried untouched", t_master, _s_master),
     ("continuity", "read a clip's internal continuity: the scene cuts, blends and palette shifts inside it, each with its time, and the palette of each scene", t_continuity, _s_continuity),
+    ("colourmatch", "bring a clip's scenes onto one colour footing: each scene is matched to a reference clip or frame — or to the clip's own first scene — by a per-channel gain and offset computed from the scenes' measured palettes, and the result carries each scene's palette and its distance to the footing, before and after, read off the delivered file", t_colourmatch, _s_colourmatch),
     ("sigscan", "count a colour signature in every frame of a clip: the per-frame counts, the frames it is present in, the highest count in any frame, and whether the clip is clean of it", t_sigscan, _s_sigscan),
     ("caption", "write a caption, or timed captions, over a clip", t_caption, _s_caption),
+    ("title", "an animated title card from one line of text: the type reveals letter by letter, opens its tracking, or slides into place, its progress run through a named easing curve, then holds; the content (words, colours, font) is the caller's", t_title, _s_title),
     ("sbs", "two clips side by side (or stacked), with labels", t_sbs, _s_sbs),
     ("wipe", "before/after slider: a line sweeps across and reveals the second clip", t_wipe, _s_wipe),
     ("pip", "a small clip in a corner of a big one", t_pip, _s_pip),

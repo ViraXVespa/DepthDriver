@@ -33,6 +33,7 @@ from depthdriver.smoke import notes as notes_mod
 from depthdriver.smoke import review as review_mod
 from depthdriver.smoke import runner as runner_mod
 from depthdriver.smoke import schedule as schedule_mod
+from depthdriver.smoke import specimens as specimens_mod
 from depthdriver.smoke import verdicts
 from depthdriver.smoke import watch as watch_mod
 from depthdriver.smoke import cli as cli_mod
@@ -3104,6 +3105,75 @@ class VerdictTests(TempDirCase):
         self.assertGreater(len(faces), 18)
         self.assertNotEqual(made["grass"].read_bytes(), made["stone"].read_bytes())
 
+    def test_the_four_view_fixtures_agree_as_one_figure(self):
+        """The four views the multi-view mesh cases feed are one figure in
+        one pose, read the way the #874 diagnosis read them: every view
+        spans the same heights; the head is the same width from the front
+        and from the side; each profile's legs stand together in one
+        column a leg wide, centred where the front's legs centre; the
+        back is the front mirrored and the right the left mirrored. A
+        view set that disagrees — a stride in the sides against legs
+        together in the front — is the corruption #874 convicted, and
+        this test is its standing guard."""
+        import numpy as np
+
+        made = fixtures.build(self.dir / "fx")
+
+        def mask(name):
+            with Image.open(made[name]) as im:
+                arr = np.array(im)
+            return (arr != np.array(fixtures.MAGENTA)).any(axis=2)
+
+        def runs(m, y):
+            row = np.where(m[y])[0]
+            out = []
+            if len(row):
+                start = prev = row[0]
+                for x in row[1:]:
+                    if x > prev + 1:
+                        out.append((start, prev))
+                        start = x
+                    prev = x
+                out.append((start, prev))
+            return out
+
+        def band(m, y0, y1):
+            cols = np.where(m[y0:y1].any(axis=0))[0]
+            return cols.min(), cols.max()
+
+        views = {n: mask(n) for n in
+                 ("view_front", "view_left", "view_back", "view_right")}
+        spans = set()
+        for m in views.values():
+            rows = np.where(m.any(axis=1))[0]
+            spans.add((rows.min(), rows.max()))
+        self.assertEqual(len(spans), 1)  # one height, four views
+        head_front = band(views["view_front"], 30, 40)
+        head_left = band(views["view_left"], 30, 40)
+        self.assertEqual(head_front[1] - head_front[0],
+                         head_left[1] - head_left[0])  # the head at one size
+        front_legs = runs(views["view_front"], 200)
+        self.assertEqual(len(front_legs), 2)  # the front's legs stand apart
+        centre = (front_legs[0][0] + front_legs[-1][1]) / 2
+        for side in ("view_left", "view_right"):
+            legs = runs(views[side], 200)
+            self.assertEqual(len(legs), 1)  # together from the side
+            self.assertAlmostEqual((legs[0][0] + legs[0][1]) / 2, centre,
+                                   delta=1.5)
+            self.assertAlmostEqual(legs[0][1] - legs[0][0],
+                                   front_legs[0][1] - front_legs[0][0],
+                                   delta=1)
+        with Image.open(made["view_front"]) as front_im, \
+                Image.open(made["view_back"]) as back_im:
+            self.assertEqual(
+                front_im.transpose(Image.FLIP_LEFT_RIGHT).tobytes(),
+                back_im.tobytes())  # the back is the front mirrored
+        with Image.open(made["view_left"]) as left_im, \
+                Image.open(made["view_right"]) as right_im:
+            self.assertEqual(
+                left_im.transpose(Image.FLIP_LEFT_RIGHT).tobytes(),
+                right_im.tobytes())  # the right is the left mirrored
+
     def test_imgop_fixture_shapes(self):
         """The picture-operation fixtures carry what their cases rely on:
         the noised card measures near its noise level in the flat areas
@@ -5013,6 +5083,9 @@ class TerritoryCaseTests(unittest.TestCase):
     PRE_SEAM_1808_ACTION_FINGERPRINTS = _PRE_PINS["PRE_SEAM_1808_ACTION_FINGERPRINTS"]
     PRE_SEAM_1808_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_SEAM_1808_TERRITORY_ACTION_FINGERPRINTS"]
     PRE_SEAM_1808_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_SEAM_1808_WORKFLOW_FINGERPRINTS"]
+    PRE_1855_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1855_ACTION_FINGERPRINTS"]
+    PRE_1855_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1855_TERRITORY_ACTION_FINGERPRINTS"]
+    PRE_1855_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_1855_WORKFLOW_FINGERPRINTS"]
     PRE_1957_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1957_ACTION_FINGERPRINTS"]
     PRE_1947_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1947_ACTION_FINGERPRINTS"]
     PRE_2176_SETTLE_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2176_SETTLE_ACTION_FINGERPRINTS"]
@@ -5034,6 +5107,8 @@ class TerritoryCaseTests(unittest.TestCase):
     PRE_1902_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1902_ACTION_FINGERPRINTS"]
     PRE_1902_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1902_TERRITORY_ACTION_FINGERPRINTS"]
     PRE_1902_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_1902_WORKFLOW_FINGERPRINTS"]
+    PRE_2393_VIEW_PREPARATION_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2393_VIEW_PREPARATION_TERRITORY_ACTION_FINGERPRINTS"]
+    PRE_2393_VIEW_PREPARATION_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_2393_VIEW_PREPARATION_WORKFLOW_FINGERPRINTS"]
 
     # The fingerprint action:variant carried until the card judge
     # learned to read each region's colour as a number beside the
@@ -6147,6 +6222,94 @@ class TerritoryCaseTests(unittest.TestCase):
         A skipped case reads skipped, ahead of any entry's
         freshness."""
         old = self.PRE_SEAM_1808_TERRITORY_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
+
+    def test_entries_recorded_before_the_1855_bom_tolerance_read_stale(self):
+        """The action entries from before the BOM-tolerance fix
+        (issue #1855) read stale: yamlio.load learned to decode a
+        file's bytes through a leading byte-order mark, and that
+        function stands in the driver closure of every driver kind
+        — the run path reads the game's YAML through it — so the
+        driver part of every case's fingerprint moved, and the code
+        the entries were proved under is not the code that stands
+        now. The old values are owed one re-run under the run path
+        as it now stands."""
+        old = self.PRE_1855_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
+
+    def test_workflow_entries_recorded_before_the_2393_view_fix_read_stale(self):
+        """The workflow entries from before the view-preparation
+        fix (issue #2393) read stale: the side fixtures the
+        multi-view mesh cases feed were redrawn as the front's
+        own pose from the side — the profiles' invented stride,
+        shrunken head and off-axis framing were the #874
+        corruption — and a case's fingerprint carries the hashes
+        of the fixtures it feeds, so the entries proved under
+        the contradicting views were proved under views that no
+        longer stand, and the old values are owed a re-run under
+        the views as they now stand. The flux3-klein-edit case
+        moves with them: it feeds the left view as a reference."""
+        old = self.PRE_2393_VIEW_PREPARATION_WORKFLOW_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
+
+    def test_workflow_entries_recorded_before_the_1855_bom_tolerance_read_stale(self):
+        """The workflow entries from before the BOM-tolerance fix
+        read stale, the same read as the tracked set: the driver
+        part's shape changed for every workflow case when yamlio
+        learned its marks. Their old values stand outside the
+        tracked baseline, kept only by the #1855 move's workflow
+        record."""
+        old = self.PRE_1855_WORKFLOW_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
+
+    def test_territory_entries_recorded_before_the_1855_bom_tolerance_read_stale(self):
+        """The untracked action and territory entries from before
+        the BOM-tolerance fix read stale, the same read as the
+        baseline set. Their old values stand outside the tracked
+        baseline, kept only by the #1855 move's territory record.
+        A skipped case reads skipped, ahead of any entry's
+        freshness."""
+        old = self.PRE_1855_TERRITORY_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
+
+    def test_territory_entries_recorded_before_the_2393_view_fix_read_stale(self):
+        """The untracked body entry from before the view fix
+        reads stale, the same read as the workflow set: the
+        character body case's derivation feeds the view
+        fixtures, so the profiles' redraw moved its fingerprint
+        too. Its old value stands outside the tracked baseline,
+        kept only by the #2393 move's territory record."""
+        old = self.PRE_2393_VIEW_PREPARATION_TERRITORY_ACTION_FINGERPRINTS
         doc = {"schema": ledger_mod.SCHEMA, "cases": {
             case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
         self.assertEqual(ledger_mod.validate_doc(doc), [])
@@ -12057,6 +12220,7 @@ class WatchTests(TempDirCase):
             review_ask=lambda p, t: (_ for _ in ()).throw(RuntimeError("no review workflow")))
         case = next(c for c in cases_mod.derive_cases() if c.id == "workflow:qwen-int8")
         self._record_reviewable(case)
+        self._name_specimen(case)
         watcher.owed_cases = lambda: []  # generation is caught up; the review is the work
 
         def progress(line):
@@ -12090,6 +12254,15 @@ class WatchTests(TempDirCase):
                            "path": f"smoke-artifacts/{artifacts_mod.case_key(case.id)}/latest/out.png"}],
             "fail_artifacts": [], "fail_at": None, "fail_request": None,
         }, self.ledger_file)
+
+    def _name_specimen(self, case) -> None:
+        """Name a case's standing entry on DD #2340's specimen list
+        (issue #2348): the review phase runs only for specimens, so a
+        test exercising it denominates its case the way the tuning
+        programme denominates the real ones."""
+        specimens_mod.add_specimen(case.id, case.fingerprint, "fail",
+                                   by="test",
+                                   path=specimens_mod.list_path(self.ledger_file))
 
     def test_the_watch_notes_its_set_asides_through_the_seam(self):
         """Issue #1727: the watch tells its set-aside record (the lock,
@@ -12622,6 +12795,7 @@ class WatchTests(TempDirCase):
             review_ask=lambda p, t: (_ for _ in ()).throw(RuntimeError("no review workflow")))
         case = next(c for c in cases_mod.derive_cases() if c.id == "workflow:qwen-int8")
         self._record_reviewable(case)
+        self._name_specimen(case)
         # the review cannot run: set aside, and out of the review queue
         self.assertFalse(watcher._run_one_review(case))
         self.assertIn(case.id, watcher.session_review_failed)
@@ -12675,6 +12849,7 @@ class WatchTests(TempDirCase):
         watcher = self._make_watcher(review_timeout_seconds=60)
         case = next(c for c in cases_mod.derive_cases() if c.id == "workflow:qwen-int8")
         self._record_reviewable(case)
+        self._name_specimen(case)
 
         def hung(_picture, _text):
             self.clock.sleep(3600)  # the wait consumed far past the bound
@@ -12737,6 +12912,7 @@ class WatchTests(TempDirCase):
         watcher = self._make_watcher(review_timeout_seconds=60)
         case = next(c for c in cases_mod.derive_cases() if c.id == "workflow:qwen-int8")
         self._record_reviewable(case)
+        self._name_specimen(case)
 
         def yielded(_picture, _text):
             self.clock.sleep(3600)  # past the bound, and past the guard's history throttle
@@ -12764,6 +12940,7 @@ class WatchTests(TempDirCase):
         for case_id in ("workflow:qwen-int8", "workflow:klein-base-4b"):
             case = next(c for c in cases_mod.derive_cases() if c.id == case_id)
             self._record_reviewable(case)
+            self._name_specimen(case)
         owed = watcher.review_owed_cases()
         self.assertEqual(len(owed), 2, [c.id for c in owed])
         hung_case, next_case = owed
@@ -12805,6 +12982,7 @@ class WatchTests(TempDirCase):
         carries the current contract."""
         case = next(c for c in cases_mod.derive_cases() if c.id == "workflow:qwen-int8")
         self._record_reviewable(case)
+        self._name_specimen(case)
         doc = ledger_mod.load(self.ledger_file)
         entry = doc["cases"][case.id]
         entry["review"] = {"at": "2026-12-07T10:05:00+00:00",
@@ -13685,6 +13863,197 @@ class DocumentedSkipTests(TempDirCase):
         self.assertIn(self.CASE, self._owed_ids(watcher))
 
 
+class SpecimenMeterTests(TempDirCase):
+    """Issue #2348: the VL meter. The watcher's review phase runs only
+    for the standing entries DD #2340's specimen list names; every
+    other review-owed case's review phase does not run, and the hold
+    is recorded as metered — in the watch's log, in its metered set,
+    and through the lock seam the studio reads — never as owed. The
+    machine checks are not the meter's business."""
+
+    def setUp(self):
+        super().setUp()
+        self.base = Path(self.td.name)
+        made = fixtures.build(self.base / "fx")
+        self.fake = WatchFakeComfy(made["mesh"])
+        self.clock = FakeClock()
+        self.fake.clock = self.clock
+        self.ledger_file = self.base / "smoke.json"
+        self.list_file = specimens_mod.list_path(self.ledger_file)
+        self.lines: list[str] = []
+
+    def _progress(self, line: str) -> None:
+        self.lines.append(line)
+
+    def _make_watcher(self, **kw) -> watch_mod.Watcher:
+        kw.setdefault("idle_seconds", 10)
+        kw.setdefault("poll_seconds", 5)
+        kw.setdefault("recheck_seconds", 10)
+        kw.setdefault("remote_stamp", None)
+        return watch_mod.Watcher(self.fake, clock=self.clock, sleep=self.clock.sleep,
+                                 progress=self._progress, ledger_file=self.ledger_file,
+                                 scratch_base=self.base / "run", **kw)
+
+    def _case(self, case_id: str):
+        return next(c for c in cases_mod.derive_cases() if c.id == case_id)
+
+    def _record_reviewable(self, case) -> None:
+        """WatchTests' shape: a kept, judged run on the ledger — the
+        entry a case carries when the watch owes it a review."""
+        kept = self.base / "smoke-artifacts" / artifacts_mod.case_key(case.id) / "latest"
+        kept.mkdir(parents=True, exist_ok=True)
+        _checker(kept / "out.png", size=(128, 128))
+        ledger_mod.record(case.id, {
+            "at": "2026-12-07T10:00:00+00:00", "machine": "testbox", "by": None,
+            "verdict": "pass", "fingerprint": case.fingerprint,
+            "problems": [], "measurements": {}, "notProven": [],
+            "profile": "profile-16gb", "vram_mib": None, "seconds": 1.0,
+            "request": {"prompt": cases_mod.STILL_PROMPT, "negative": None,
+                        "seed": cases_mod.SEED, "size": [512, 512],
+                        "workflow": "fake", "settings": {}, "models": []},
+            "artifacts": [{"name": "out.png", "kind": "image", "slot": "latest",
+                           "path": f"smoke-artifacts/{artifacts_mod.case_key(case.id)}/latest/out.png"}],
+            "fail_artifacts": [], "fail_at": None, "fail_request": None,
+        }, self.ledger_file)
+
+    def _name(self, case, expected: str = "fail") -> None:
+        specimens_mod.add_specimen(case.id, case.fingerprint, expected,
+                                   by="test", path=self.list_file)
+
+    def _review_ids(self, watcher) -> list[str]:
+        return [c.id for c in watcher.review_owed_cases()]
+
+    # -- the list itself
+
+    def test_the_list_round_trips_and_matches_exactly(self):
+        case = self._case("workflow:qwen-int8")
+        record = specimens_mod.add_specimen(case.id, case.fingerprint, "fail",
+                                            by="test", path=self.list_file)
+        self.assertEqual(record["expected"], "fail")
+        doc = specimens_mod.load(self.list_file)
+        self.assertEqual(specimens_mod.named(doc), {(case.id, case.fingerprint)})
+        # The match is exact on both halves: the same case under a
+        # different fingerprint is a different run, not the specimen.
+        self.assertNotIn((case.id, "0" * 64), specimens_mod.named(doc))
+        self.assertNotIn(("workflow:other", case.fingerprint),
+                         specimens_mod.named(doc))
+        # Re-naming the same standing entry replaces its record.
+        specimens_mod.add_specimen(case.id, case.fingerprint, "pass",
+                                   by="test", path=self.list_file)
+        doc = specimens_mod.load(self.list_file)
+        self.assertEqual(len(doc["specimens"]), 1)
+        self.assertEqual(doc["specimens"][0]["expected"], "pass")
+        # A known answer is the corpus's word: pass or fail, nothing else.
+        with self.assertRaises(ValueError):
+            specimens_mod.add_specimen(case.id, case.fingerprint, "maybe",
+                                       path=self.list_file)
+
+    def test_a_missing_list_is_empty_and_a_damaged_one_raises(self):
+        self.assertEqual(specimens_mod.load(self.list_file),
+                         {"schema": specimens_mod.SCHEMA, "specimens": []})
+        self.list_file.write_text("{damaged", encoding="utf-8")
+        with self.assertRaises(ValueError):
+            specimens_mod.load(self.list_file)
+        self.list_file.write_text(json.dumps(["not", "a", "list"]),
+                                  encoding="utf-8")
+        with self.assertRaises(ValueError):
+            specimens_mod.load(self.list_file)
+
+    def test_the_pure_form_reads_the_same_meter(self):
+        """The studio count's read: specimens.metered over the
+        review-owed list holds exactly the unnamed pairs."""
+        named_case = self._case("workflow:qwen-int8")
+        held_case = self._case("workflow:klein-base-4b")
+        self._record_reviewable(named_case)
+        self._record_reviewable(held_case)
+        self._name(named_case)
+        doc = ledger_mod.load(self.ledger_file)
+        owed = review_mod.owed_cases(doc, cases_mod.derive_cases())
+        self.assertEqual(specimens_mod.metered(owed, specimens_mod.load(self.list_file)),
+                         {held_case.id: held_case.fingerprint})
+
+    # -- the watcher's selection
+
+    def test_an_unnamed_case_is_metered_and_named_in_the_log(self):
+        notes: list = []
+        watcher = self._make_watcher(metered_note=notes.append)
+        case = self._case("workflow:qwen-int8")
+        self._record_reviewable(case)
+        # No list file at all: the missing list is an empty list, and
+        # the meter fails toward not reviewing.
+        self.assertEqual(self._review_ids(watcher), [])
+        self.assertEqual(watcher._metered, {case.id: case.fingerprint})
+        self.assertTrue(any("review is metered" in line and case.id in line
+                            for line in self.lines), self.lines)
+        # The hold rides the seam as it stands, so the studio counts it.
+        self.assertEqual(notes[-1], [{"case": case.id,
+                                      "fingerprint": case.fingerprint}])
+        # A second selection holds it again without naming it twice.
+        named = [line for line in self.lines if "review is metered" in line]
+        self.assertEqual(self._review_ids(watcher), [])
+        self.assertEqual([line for line in self.lines if "review is metered" in line],
+                         named)
+
+    def test_a_named_specimen_reviews(self):
+        watcher = self._make_watcher()
+        case = self._case("workflow:qwen-int8")
+        self._record_reviewable(case)
+        self._name(case, expected="pass")
+        self.assertEqual(self._review_ids(watcher), [case.id])
+        self.assertEqual(watcher._metered, {})
+        self.assertFalse(any("review is metered" in line for line in self.lines),
+                         self.lines)
+
+    def test_naming_a_held_case_releases_it_at_the_next_selection(self):
+        notes: list = []
+        watcher = self._make_watcher(metered_note=notes.append)
+        case = self._case("workflow:qwen-int8")
+        self._record_reviewable(case)
+        self.assertEqual(self._review_ids(watcher), [])
+        self._name(case)
+        self.assertEqual(self._review_ids(watcher), [case.id])
+        self.assertEqual(watcher._metered, {})
+        self.assertTrue(any("released from the VL meter" in line and case.id in line
+                            for line in self.lines), self.lines)
+        self.assertEqual(notes[-1], [])
+
+    def test_a_damaged_list_holds_the_standing_meter(self):
+        """The documented-issue map's rule: a broken list neither
+        spends reviews the record no longer names nor strands the
+        specimens it did name — the standing state holds, and the
+        damage is named once."""
+        watcher = self._make_watcher()
+        named_case = self._case("workflow:qwen-int8")
+        held_case = self._case("workflow:klein-base-4b")
+        self._record_reviewable(named_case)
+        self._record_reviewable(held_case)
+        self._name(named_case)
+        self.assertEqual(self._review_ids(watcher), [named_case.id])
+        self.assertEqual(watcher._metered, {held_case.id: held_case.fingerprint})
+        self.list_file.write_text("{damaged", encoding="utf-8")
+        self.assertEqual(self._review_ids(watcher), [named_case.id])
+        self.assertEqual(watcher._metered, {held_case.id: held_case.fingerprint})
+        self.assertEqual(self._review_ids(watcher), [named_case.id])
+        damage = [line for line in self.lines if "specimen list is damaged" in line]
+        self.assertEqual(len(damage), 1, self.lines)
+
+    def test_the_meter_never_touches_the_generation_drain(self):
+        """Machine checks run unmetered: the generation selection
+        never consults the list — a case owed a run drains with no
+        list file at all, and with a list that names other cases."""
+        watcher = self._make_watcher()
+        case = self._case("workflow:qwen-int8")
+        ledger_mod.record(case.id, {
+            "at": ledger_mod.now_iso(), "verdict": "pass",
+            "fingerprint": "0" * 64, "seconds": 0.5, "vram_mib": None,
+            "measurements": {}, "problems": ["stub failure"], "notProven": [],
+            "request": {"prompt": "stub", "negative": None}}, self.ledger_file)
+        self.assertIn(case.id, [c.id for c in watcher.owed_cases()])
+        other = self._case("workflow:klein-base-4b")
+        self._name(other)
+        self.assertIn(case.id, [c.id for c in watcher.owed_cases()])
+
+
 class CheckoutHeadTests(TempDirCase):
     """The code-currency probe and the re-exec, against real git."""
 
@@ -14175,6 +14544,20 @@ class LockTests(TempDirCase):
         doc = json.loads(self.path.read_text(encoding="utf-8"))
         self.assertEqual(doc["proc_start"],
                          watch_mod._process_start(os.getpid()))
+        lock.release()
+
+    def test_the_lock_records_the_metered_set(self):
+        """Issue #2348: the lock carries the holder's VL-meter set —
+        one {"case", "fingerprint"} record per held review — so the
+        studio can count the held reviews as their own class from the
+        same record it reads the set-asides from."""
+        lock = watch_mod.WatchLock(self.path)
+        self.assertIsNone(lock.acquire())
+        lock.note_metered([{"case": "workflow:qwen-int8", "fingerprint": "a" * 64}])
+        doc = json.loads(self.path.read_text(encoding="utf-8"))
+        self.assertEqual(doc["metered"],
+                         [{"case": "workflow:qwen-int8", "fingerprint": "a" * 64}])
+        self.assertEqual(doc["pid"], os.getpid())
         lock.release()
 
     def test_a_recycled_pid_does_not_make_a_stale_lock_live(self):
@@ -14920,7 +15303,7 @@ class ReviewTests(TempDirCase):
     # reasons.
     PACKET_NO = ("Final Answer: Yes, No, Yes — your three answers, in the "
                  "order the questions were asked.\n"
-                 "Panel 1: the circle is still blue; the edit was asked to make it yellow.")
+                 "Panel 1: the picture is blank; nothing was drawn at all.")
 
     def test_drop_contract_tail_only_touches_the_head(self):
         drop = review_mod._drop_contract_tail
@@ -14933,17 +15316,20 @@ class ReviewTests(TempDirCase):
 
     def test_recorded_explanation_leads_with_the_models_observations(self):
         """The flag's Why is the model's own first observation, not the
-        reply contract's tail the reply echoed ahead of it."""
+        reply contract's tail the reply echoed ahead of it. The entry
+        is measured since issue #2356, so the blank claim the
+        observation names stands corroborated and the flag stands."""
         case = self.cases["workflow:qwen-int8"]
-        self._record(case.id)
+        self._record_measured(case.id, {"brightness_std": 1.0, "elsewhere_share": 0.42,
+                                        "saturation": 0.31})
         outcome = self._reviews(case.id, ask=lambda p, t: self.PACKET_NO)
         self.assertEqual(outcome["results"][0]["outcome"], "fail")
         entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
         self.assertEqual(entry["review"]["explanation"],
-                         "Panel 1: the circle is still blue; the edit was asked to make it yellow.")
+                         "Panel 1: the picture is blank; nothing was drawn at all.")
         notes = notes_mod.for_case(notes_mod.load(self.notes_file), case.id)
         self.assertEqual(len(notes), 1)
-        self.assertIn("Why: Panel 1: the circle is still blue", notes[0]["text"])
+        self.assertIn("Why: Panel 1: the picture is blank", notes[0]["text"])
         self.assertNotIn("your three answers", notes[0]["text"])
 
     def test_review_record_keeps_the_packet_it_judged(self):
@@ -15330,20 +15716,46 @@ Explanation:
     def test_a_new_shape_no_flags_with_the_defect_not_the_recitation(self):
         # The flag a new-shape No raises (#559): its Why line is the
         # short defect explanation — the scenario and the verbatim
-        # prompt the model was shown never reach the note.
-        case = self.cases["workflow:qwen-int8-edit"]
-        self._record(case.id)
-        outcome = self._reviews(case.id, ask=lambda p, t: self.NEW_SHAPE_NO)
+        # prompt the model was shown never reach the note. The
+        # fixture rides a measured guide case since issue #2356: a
+        # flag stands only on a corroborated claim, and the edit
+        # case it rode before is card-judged, whose claims no
+        # deterministic check settles (the next test holds that
+        # shape's new standing).
+        case = self.cases["workflow:guide-redraw"]
+        self._record_measured(case.id, {"guide_iou": 0.42, "guide_box_iou": 0.51,
+                                        "guide_centroid_shift": 0.2})
+        reply = ("Final Answer: No, No, Yes\n"
+                 "Panel 1: the proportions are distorted; the figure does not keep its guide.")
+        outcome = self._reviews(case.id, ask=lambda p, t: reply)
         self.assertEqual(outcome["results"][0]["outcome"], "fail")
         self.assertTrue(outcome["results"][0]["flagged"])
         entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
         self.assertEqual(entry["review"]["explanation"],
-                         "Panel 1: the circle is still blue; the edit was asked to make it yellow.")
+                         "Panel 1: the proportions are distorted; the figure does not "
+                         "keep its guide.")
         notes = notes_mod.for_case(notes_mod.load(self.notes_file), case.id)
         self.assertEqual(len(notes), 1)
-        self.assertIn("Why: Panel 1: the circle is still blue", notes[0]["text"])
+        self.assertIn("Why: Panel 1: the proportions are distorted", notes[0]["text"])
         self.assertNotIn(case.scenario, notes[0]["text"])
         self.assertNotIn(cases_mod.STILL_PROMPT, notes[0]["text"])
+
+    def test_a_new_shape_no_on_a_card_case_records_unsettled_since_2356(self):
+        # The #559 fixture's original shape, under the #2356 gate:
+        # a card-judged No names a content claim (the requested
+        # change was not made) that no deterministic check settles,
+        # so the fail records with its explanation whole, its claims
+        # stand unsettled on the review record, and no flag moves.
+        case = self.cases["workflow:qwen-int8-edit"]
+        self._record(case.id)
+        outcome = self._reviews(case.id, ask=lambda p, t: self.NEW_SHAPE_NO)
+        self.assertEqual(outcome["results"][0]["outcome"], "fail")
+        self.assertFalse(outcome["results"][0]["flagged"])
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertEqual(entry["review"]["explanation"],
+                         "Panel 1: the circle is still blue; the edit was asked to make it yellow.")
+        self.assertEqual(entry["review"]["arbitration"]["state"], "unarbitrated")
+        self.assertEqual(notes_mod.for_case(notes_mod.load(self.notes_file), case.id), [])
 
     def test_audio_review_asks_over_the_drawn_sound(self):
         case = self.cases["workflow:stable-audio-3"]
@@ -15459,13 +15871,21 @@ Explanation:
         self.assertEqual(seen["picture"].name, "out.png")
 
     def test_a_no_flags_the_entry_under_the_reviews_name(self):
-        case = self.cases["workflow:qwen-int8-edit"]
-        self._record(case.id)
+        # The fixture rides a picture case since issue #2356: a flag
+        # stands only on a corroborated claim, and the edit case it
+        # rode before is card-judged — its claims (the requested
+        # change was not made) are content claims no deterministic
+        # check settles, so its Nos now record unsettled. The sheet
+        # and card assertions this test also carried stand in the
+        # template and sheet tests.
+        case = self.cases["workflow:qwen-int8"]
+        self._record_measured(case.id, {"brightness_std": 1.0, "elsewhere_share": 0.42,
+                                        "saturation": 0.31})
         seen = {}
 
         def ask(picture, prompt):
             seen["picture"], seen["prompt"] = picture, prompt
-            return self.ONE_NO
+            return "1. Yes\n2. No\n3. Yes\nThe picture is blank."
 
         outcome = self._reviews(case.id, ask=ask)
         row = outcome["results"][0]
@@ -15473,16 +15893,13 @@ Explanation:
         self.assertTrue(row["flagged"])
         entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
         self.assertEqual(entry["review"]["answers"]["looks_correct"], False)
-        # the result and the card went up as one numbered sheet
-        self.assertTrue(seen["picture"].name.endswith("-sheet.png"))
-        self.assertIn("Attachment 2: the test card.", seen["prompt"])
         notes = notes_mod.for_case(notes_mod.load(self.notes_file), case.id)
         self.assertEqual(len(notes), 1)
         note = notes[0]
         self.assertTrue(note["flagged"])
         self.assertEqual(note["by"], "VL review")
         self.assertEqual(note["run"]["fingerprint"], entry["fingerprint"])
-        self.assertIn("circle is still blue", note["text"])
+        self.assertIn("picture is blank", note["text"])
         # and the coverage counts split the flag out as the review's
         cov = coverage_mod.coverage(ledger_mod.load(self.ledger_file),
                                     notes_mod.load(self.notes_file))
@@ -15533,7 +15950,9 @@ Explanation:
             console.flush()
         row = outcome["results"][0]
         self.assertEqual(row["outcome"], "fail")
-        self.assertTrue(row["flagged"])
+        # No flag: the reply is a card case's content claim, which
+        # no deterministic check settles (issue #2356).
+        self.assertFalse(row["flagged"])
         entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
         self.assertEqual(entry["review"]["outcome"], "fail")
         self.assertIn(rb"\u2192", raw.getvalue())
@@ -15547,7 +15966,7 @@ Explanation:
         caller (a resident watch started before the guard existed, or
         any non-CLI caller) may never have run the entry point. The
         explanation carries a battery of characters cp1252 cannot
-        encode; the review completes, records, and flags."""
+        encode; the review completes and records."""
         import io
         import sys
         from unittest import mock
@@ -15566,17 +15985,24 @@ Explanation:
             console.flush()
         row = outcome["results"][0]
         self.assertEqual(row["outcome"], "fail")
-        self.assertTrue(row["flagged"])
+        # No flag: the reply is a card case's content claim, which
+        # no deterministic check settles (issue #2356).
+        self.assertFalse(row["flagged"])
         entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
         self.assertEqual(entry["review"]["outcome"], "fail")
         self.assertIn("→", entry["review"]["explanation"])
         self.assertIn(rb"\u2192", raw.getvalue())
 
-    def test_a_bare_overall_no_is_a_failed_review_and_flags(self):
+    def test_a_bare_overall_no_is_a_failed_review(self):
         """The shape the live model actually answers in when a result is
         bad: a bare overall "No." and then prose. No per-question split
         can be read, so the answers stay unread — but an overall No is
-        a No, and the review fails and flags on its face."""
+        a No, and the review fails on its face. Since issue #2356 the
+        fail records unsettled and no flag stands: this is a card
+        case, and its prose names no claim a deterministic check can
+        settle. (The flag text's overall-No shape — "answered No
+        overall" — stands in the _flag_text tests, where a standing
+        flag's text is built.)"""
         case = self.cases["workflow:qwen-int8-edit"]
         self._record(case.id)
         reply = ("No.\n\nThe test did not successfully perform the requested work. "
@@ -15585,13 +16011,12 @@ Explanation:
         outcome = self._reviews(case.id, ask=lambda p, t: reply)
         row = outcome["results"][0]
         self.assertEqual(row["outcome"], "fail")
-        self.assertTrue(row["flagged"])
+        self.assertFalse(row["flagged"])
         entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
         self.assertIsNone(entry["review"]["answers"])
-        notes = notes_mod.for_case(notes_mod.load(self.notes_file), case.id)
-        self.assertEqual(len(notes), 1)
-        self.assertIn("answered No overall", notes[0]["text"])
-        self.assertIn("other shapes are gone", notes[0]["text"])
+        self.assertEqual(entry["review"]["arbitration"]["state"], "unarbitrated")
+        self.assertIn("other shapes are gone", entry["review"]["explanation"])
+        self.assertEqual(notes_mod.for_case(notes_mod.load(self.notes_file), case.id), [])
 
     def test_a_bare_overall_yes_is_not_a_pass(self):
         """Passing is earned in the asked form — three answers. A bare
@@ -15851,19 +16276,23 @@ Explanation:
         self.assertNotIn("hollow", entry["review"])
 
     def test_a_fail_is_not_validated(self):
-        """The validation guards passes only: a No stands on its
-        answer and flags, whatever its explanation does — un-flagging
-        a bad result over a badly explained No would invert the
-        failure this fix exists for."""
+        """The validation guards passes only: a No is never marked
+        hollow, whatever its explanation does — un-judging a bad
+        result over a badly explained No would invert the failure
+        this fix exists for. The flag consequence is a separate
+        court: since issue #2356 a No whose explanation names no
+        settleable claim — this one's is the contract's tail alone —
+        records as a fail, unsettled, and no flag stands."""
         case = self.cases["workflow:qwen-int8-edit"]
         self._record(case.id)
         reply = ("Final Answer: Yes, No, Yes\n"
                  "your three answers, in the order the questions were asked.")
         outcome = self._reviews(case.id, ask=lambda p, t: reply)
         self.assertEqual(outcome["results"][0]["outcome"], "fail")
-        self.assertTrue(outcome["results"][0]["flagged"])
+        self.assertFalse(outcome["results"][0]["flagged"])
         entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
         self.assertNotIn("hollow", entry["review"])
+        self.assertEqual(entry["review"]["arbitration"]["state"], "unarbitrated")
 
     def test_hollow_pass_reason_edges(self):
         """The validator's own edges, directly: silence is the
@@ -16023,18 +16452,59 @@ Explanation:
     def test_one_flag_per_failed_review(self):
         case = self.cases["workflow:qwen-int8"]
         entry = self._record(case.id)
+        # Since issue #2356 a flag stands only through a corroborated
+        # claim, so the review carries the arbitration block
+        # run_reviews would have written for it — a blank claim the
+        # entry's brightness reading backs.
         review = {"at": "2026-12-07T10:05:00+00:00", "fingerprint": entry["fingerprint"],
                   "workflow": "qwen3-vl-int8", "model": "m.gguf", "outcome": "fail",
                   "answers": {"performed": False, "looks_correct": True, "clear": True},
-                  "explanation": "Nothing was drawn."}
+                  "explanation": "Nothing was drawn.",
+                  "arbitration": {"state": "corroborated", "flag_written": False,
+                                  "claims": [{"source": "vl", "class": "blank picture",
+                                              "text": "Nothing was drawn.",
+                                              "outcome": arbitrate_mod.CORROBORATED,
+                                              "reason": "the picture judge measured "
+                                                        "brightness spread 1.0",
+                                              "measurements": {"brightness_std": 1.0}}]}}
         self.assertIsNotNone(review_mod.flag_review(case, entry, review, notes_file=self.notes_file))
         self.assertIsNone(review_mod.flag_review(case, entry, review, notes_file=self.notes_file))
         self.assertEqual(len(notes_mod.for_case(notes_mod.load(self.notes_file), case.id)), 1)
 
+    def test_flag_review_writes_nothing_without_a_corroborated_claim(self):
+        # Issue #2356: the gate sits in flag_review itself — a
+        # contradicted review, an unarbitrated one, and a review
+        # carrying no arbitration block at all each gain no flag,
+        # whoever calls.
+        case = self.cases["workflow:qwen-int8"]
+        entry = self._record(case.id)
+        base = {"at": "2026-12-07T10:05:00+00:00", "fingerprint": entry["fingerprint"],
+                "workflow": "qwen3-vl-int8", "model": "m.gguf", "outcome": "fail",
+                "answers": {"performed": False, "looks_correct": True, "clear": True},
+                "explanation": "Nothing was drawn."}
+        self.assertIsNone(review_mod.flag_review(case, entry, base, notes_file=self.notes_file))
+        for state, outcome in (("contradicted", arbitrate_mod.REFUTED),
+                               ("unarbitrated", arbitrate_mod.INDETERMINATE)):
+            review = {**base, "arbitration": {"state": state, "flag_written": False,
+                                              "claims": [{"source": "vl",
+                                                          "class": "blank picture",
+                                                          "text": "Nothing was drawn.",
+                                                          "outcome": outcome,
+                                                          "reason": "settled",
+                                                          "measurements": {}}]}}
+            self.assertIsNone(review_mod.flag_review(case, entry, review,
+                                                     notes_file=self.notes_file), state)
+        self.assertEqual(notes_mod.for_case(notes_mod.load(self.notes_file), case.id), [])
+
     def test_a_rerun_makes_the_review_owed_again_and_may_flag_again(self):
         case = self.cases["workflow:qwen-int8"]
-        self._record(case.id)
-        self._reviews(case.id, ask=lambda p, t: self.ONE_NO)
+        # Since issue #2356 a flag stands only on a corroborated
+        # claim, so both runs are measured entries and the No names
+        # the blank claim their brightness readings back.
+        reply = "1. Yes\n2. No\n3. Yes\nThe picture is blank."
+        measured = {"brightness_std": 1.0, "elsewhere_share": 0.42, "saturation": 0.31}
+        self._record_measured(case.id, measured)
+        self._reviews(case.id, ask=lambda p, t: reply)
         self.assertEqual(len(notes_mod.for_case(notes_mod.load(self.notes_file), case.id)), 1)
         # the case runs again (the fake runner): the new entry carries no
         # review — the old one left with the run it judged
@@ -16045,13 +16515,20 @@ Explanation:
         entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
         self.assertNotIn("review", entry)
         self.assertTrue(review_mod.review_owed(case, ledger_mod.load(self.ledger_file)))
-        self._reviews(case.id, ask=lambda p, t: self.ONE_NO)
+        # the new run's entry, measured in its turn (the settlement
+        # reads the entry the review judges)
+        entry["measurements"] = measured
+        ledger_mod.record(case.id, entry, self.ledger_file)
+        self._reviews(case.id, ask=lambda p, t: reply)
         self.assertEqual(len(notes_mod.for_case(notes_mod.load(self.notes_file), case.id)), 2)
 
     # -- the watch's review seat
     def test_watch_reviews_and_sets_aside_a_broken_review(self):
         case = self.cases["workflow:qwen-int8"]
         self._record(case.id)
+        specimens_mod.add_specimen(case.id, case.fingerprint, "fail",
+                                   by="test",
+                                   path=specimens_mod.list_path(self.ledger_file))
         watcher = watch_mod.Watcher(self.fake, ledger_file=self.ledger_file,
                                     scratch_base=self.base / "watchrun",
                                     progress=lambda s: None,
@@ -16256,7 +16733,14 @@ Explanation:
         self.assertEqual(outcome["results"][0]["outcome"], "pass")
         self.assertIn(case.scenario, seen["prompt"])
 
-    def test_a_no_on_an_animation_case_flags_with_the_defect_first(self):
+    def test_a_no_on_an_animation_case_records_the_defect_first(self):
+        # The animation case's No names a completeness claim (a
+        # missing head) that no deterministic check settles, so
+        # since issue #2356 it records unsettled and no flag stands
+        # — the defect still leads the recorded explanation, whole.
+        # (The standing flag's text shape — evidence first, answers
+        # compact, questions nowhere recited, issue #877 — stands in
+        # the _flag_text tests below.)
         case = self.cases["action:animate"]
         self._record_strips(
             case.id, names=["down-sheet.png", "left-sheet.png"],
@@ -16268,16 +16752,13 @@ Explanation:
                  "should show the whole figure.")
         outcome = self._reviews(case.id, ask=lambda p, t: reply)
         self.assertEqual(outcome["results"][0]["outcome"], "fail")
-        self.assertTrue(outcome["results"][0]["flagged"])
-        notes = notes_mod.for_case(notes_mod.load(self.notes_file), case.id)
-        self.assertEqual(len(notes), 1)
-        text = notes[0]["text"]
-        # the evidence leads; the answers follow, compactly; the
-        # questions are nowhere recited
-        self.assertLess(text.index("Why: Panel 2, frame 3"), text.index("Answers:"))
-        self.assertIn("Answers: Performed Yes · Looks correct No · Clear of errors Yes", text)
-        self.assertNotIn("Did the test successfully perform", text)
-        self.assertNotIn("Does the result look correct — does it show", text)
+        self.assertFalse(outcome["results"][0]["flagged"])
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertEqual(entry["review"]["explanation"],
+                         "Panel 2, frame 3: the figure's head is missing; every frame "
+                         "should show the whole figure.")
+        self.assertEqual(entry["review"]["arbitration"]["state"], "unarbitrated")
+        self.assertEqual(notes_mod.for_case(notes_mod.load(self.notes_file), case.id), [])
 
     # -- the flag text's shape (issue #877)
     def test_flag_text_leads_with_the_evidence(self):
@@ -16497,12 +16978,19 @@ Explanation:
         self.assertEqual(block, {"state": "unarbitrated", "claims": [], "flag_written": False})
 
     def test_a_fully_refuted_review_writes_no_flag_and_the_measures_carry_it(self):
-        # Issue #2357 replaces issue #1236's annotation-only
-        # standing (the test this one supersedes asserted the flag
-        # stood, marked contradicted): a failed review whose claims
-        # the measures all dispose of writes no flag — the measure
-        # is the recorded verdict for the property, and it stands
-        # on the review record as a measured verdict.
+        # The composition (issues #2356 and #2357, composed by the
+        # Author's ruling of 2026-12-17): the guide-redraw pair's
+        # own readings (the VL-miss ledger entries 33/34 fixtures
+        # above) refute every claim the review makes. Under #2357
+        # the claims are disposed of and the measure is the
+        # recorded verdict for the property, standing on the review
+        # record as a measured verdict; under #2356's gate no flag
+        # stands without a corroborated undisposed claim. Both
+        # rules land on the same record: no flag is written, and
+        # the settlement rides on the record with the measurements
+        # that refuted it. (Before both, this same fixture flagged,
+        # marked contradicted: arbitration annotated a flag it
+        # could not settle.)
         case = self.cases["workflow:guide-redraw"]
         self._record_measured(case.id, {"guide_iou": 0.9346, "guide_box_iou": 0.9883,
                                         "guide_centroid_shift": 0.012})
@@ -16517,6 +17005,7 @@ Explanation:
         block = entry["review"]["arbitration"]
         self.assertEqual(block["state"], "contradicted")
         self.assertFalse(block["flag_written"])
+        self.assertEqual(block["claims"][0]["measurements"]["guide_iou"], 0.9346)
         notes = notes_mod.for_case(notes_mod.load(self.notes_file), case.id)
         self.assertEqual(notes, [])
         verdicts = entry["review"]["measurement_verdicts"]
@@ -16666,9 +17155,17 @@ Explanation:
         self.assertEqual([(v["property"], v["verdict"]) for v in verdicts],
                          [("guide fidelity", "fail")])
 
-    def test_a_review_mixing_disposed_claims_and_residue_still_flags(self):
+    def test_a_review_mixing_disposed_claims_and_residue_writes_no_flag(self):
         # One sentence the measures dispose of, one naming a content
-        # defect no measure settles: the flag stands on the residue.
+        # defect no measure settles. As issue #2357 first landed,
+        # the flag stood on the residue (this test's first form
+        # asserted exactly that); the Author's ruling of 2026-12-17
+        # ("measures where they settle, no flag on unsettleable
+        # residue"), composing #2356 and #2357, reversed that
+        # sentence: the residue records on the review record as
+        # unsettled and stands no verdict, so no flag is written —
+        # the residue sentence itself stays on the record, as the
+        # audit trail of what the reviewer said.
         case = self.cases["workflow:guide-redraw"]
         self._record_measured(case.id, {"guide_iou": 0.9346, "guide_box_iou": 0.9883,
                                         "guide_centroid_shift": 0.012})
@@ -16677,13 +17174,16 @@ Explanation:
                  "The bottle in the scene is the wrong shape entirely.")
         outcome = self._reviews(case.id, ask=lambda p, t: reply)
         row = outcome["results"][0]
-        self.assertTrue(row["flagged"])
+        self.assertFalse(row["flagged"])
         entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
         block = entry["review"]["arbitration"]
-        self.assertTrue(block["flag_written"])
+        self.assertFalse(block["flag_written"])
         self.assertEqual(block["residue"], ["The bottle in the scene is the wrong shape entirely"])
         notes = notes_mod.for_case(notes_mod.load(self.notes_file), case.id)
-        self.assertEqual(len(notes), 1)
+        self.assertEqual(notes, [])
+        verdicts = entry["review"]["measurement_verdicts"]
+        self.assertEqual([(v["property"], v["verdict"]) for v in verdicts],
+                         [("guide fidelity", "pass")])
 
     def test_a_passed_review_records_its_measurement_verdicts(self):
         case = self.cases["workflow:guide-redraw"]
@@ -16698,19 +17198,68 @@ Explanation:
                           for v in entry["review"]["measurement_verdicts"]],
                          [("guide fidelity", "pass")])
 
-    def test_an_unmeasured_claim_flags_as_before_with_the_block_on_record(self):
+    def test_an_unmeasured_claim_records_unsettled_and_writes_no_flag(self):
+        # Issue #2356, named proof 2: the review names no claim the
+        # deterministic layer can settle (a content complaint on a
+        # picture case), so no verdict records from it — the claims
+        # stand on the review record as unsettled and no flag moves.
         case = self.cases["workflow:qwen-int8"]
         self._record_measured(case.id, {"brightness_std": 61.0, "elsewhere_share": 0.42,
                                         "saturation": 0.31})
         outcome = self._reviews(case.id, ask=lambda p, t: self.ONE_NO)
         row = outcome["results"][0]
-        self.assertTrue(row["flagged"])
+        self.assertFalse(row["flagged"])
         self.assertEqual(row["arbitration"], "unarbitrated")
         entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
-        self.assertEqual(entry["review"]["arbitration"]["state"], "unarbitrated")
+        block = entry["review"]["arbitration"]
+        self.assertEqual(block["state"], "unarbitrated")
+        self.assertFalse(block["flag_written"])
+        self.assertIsNone(block["claims"][0]["class"])
+        notes = notes_mod.for_case(notes_mod.load(self.notes_file), case.id)
+        self.assertEqual(notes, [])
+
+    def test_a_corroborated_claim_flags_and_the_note_carries_its_measurement(self):
+        # The standing path under #2356: the measurements back the
+        # claim, so the flag stands — and the note carries the
+        # measurement beside the claim, as it did before the gate.
+        case = self.cases["workflow:guide-redraw"]
+        self._record_measured(case.id, {"guide_iou": 0.42, "guide_box_iou": 0.51,
+                                        "guide_centroid_shift": 0.2})
+        reply = ("Final Answer: No, No, Yes\n"
+                 "The proportions are distorted — the figure does not keep its guide.")
+        outcome = self._reviews(case.id, ask=lambda p, t: reply)
+        row = outcome["results"][0]
+        self.assertEqual(row["outcome"], "fail")
+        self.assertTrue(row["flagged"])
+        self.assertEqual(row["arbitration"], "corroborated")
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertTrue(entry["review"]["arbitration"]["flag_written"])
         notes = notes_mod.for_case(notes_mod.load(self.notes_file), case.id)
         self.assertEqual(len(notes), 1)
-        self.assertNotIn("contradicted by the case's own measurements", notes[0]["text"])
+        self.assertIn("Why: The proportions are distorted", notes[0]["text"])
+        self.assertIn("The case's own measurements back this flag", notes[0]["text"])
+        self.assertIn("guide_iou 0.42", notes[0]["text"])
+
+    def test_a_split_settlement_flags_on_the_claims_the_measurements_back(self):
+        # Mixed under #2356: the flag stands on the corroborated
+        # claim; the refuted one stays on the record beside it.
+        case = self.cases["workflow:qwen-int8"]
+        self._record_measured(case.id, {"brightness_std": 61.0, "elsewhere_share": 0.42,
+                                        "saturation": 0.01})
+        reply = ("Final Answer: No, No, Yes\n"
+                 "The picture is blank and grayscale.")
+        outcome = self._reviews(case.id, ask=lambda p, t: reply)
+        row = outcome["results"][0]
+        self.assertTrue(row["flagged"])
+        self.assertEqual(row["arbitration"], "mixed")
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        outcomes = {c["class"]: c["outcome"]
+                    for c in entry["review"]["arbitration"]["claims"]}
+        self.assertEqual(outcomes["blank picture"], arbitrate_mod.REFUTED)
+        self.assertEqual(outcomes["colour"], arbitrate_mod.CORROBORATED)
+        notes = notes_mod.for_case(notes_mod.load(self.notes_file), case.id)
+        self.assertEqual(len(notes), 1)
+        self.assertIn("split on this flag", notes[0]["text"])
 
     def test_flag_text_carries_the_arbitration_beside_the_claim(self):
         review = {"answers": {"performed": False, "looks_correct": False, "clear": True},

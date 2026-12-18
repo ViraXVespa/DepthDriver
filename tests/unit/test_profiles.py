@@ -46,6 +46,23 @@ class Shipped(unittest.TestCase):
         self.assertIn("'nope' is not in", text)
         self.assertIn("status", text)
 
+    def test_a_bom_profile_is_the_same_profile(self):
+        # Issue #1855: a byte-order mark an editor left in a profile is
+        # tolerated, as it is in the game config.
+        src = sorted(profiles.PROFILES_DIR.glob("*.toml"))[0]
+        with tempfile.TemporaryDirectory() as tmp:
+            marked = Path(tmp) / src.name
+            marked.write_bytes(b"\xef\xbb\xbf" + src.read_bytes())
+            self.assertEqual(profiles.problems(marked), [])
+
+    def test_a_utf16_profile_is_a_problem_in_plain_words(self):
+        src = sorted(profiles.PROFILES_DIR.glob("*.toml"))[0]
+        with tempfile.TemporaryDirectory() as tmp:
+            marked = Path(tmp) / src.name
+            marked.write_bytes(b"\xff\xfe" + src.read_bytes().decode("utf-8").encode("utf-16-le"))
+            text = "\n".join(profiles.problems(marked))
+        self.assertIn("is not UTF-8 text (saved as UTF-16?)", text)
+
 
 class Fit(unittest.TestCase):
     def setUp(self):

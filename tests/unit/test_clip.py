@@ -843,6 +843,126 @@ class ClipsMix(unittest.TestCase):
             edit.mix(self.voice, self.bed, self.dir / "x.mp4", duck=-1.0)
 
 
+@needs_ffmpeg
+class ClipsTitle(unittest.TestCase):
+    """Issue #2078: the title card — one line of the caller's type, animated by a named move
+    and eased by a named curve. Every measure is read off the delivered file's decoded
+    frames, never off the render's own say-so."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls._tmp = tempfile.TemporaryDirectory()
+        cls.dir = Path(cls._tmp.name)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls._tmp.cleanup()
+
+    def _card(self, name, **kw):
+        kw.setdefault("size", (320, 180))
+        kw.setdefault("fps", 12)
+        kw.setdefault("dur", 1.0)
+        kw.setdefault("hold", 0.5)
+        return edit.title("The Deep", self.dir / name, **kw)
+
+    def _ink(self, path, idx):
+        """One decoded frame's ink (the pixels standing off the black card): how much of it
+        there is, how wide it stands, where its mass sits, and how bright it burns."""
+        d = self.dir / f"ink-{Path(path).stem}-{idx}"
+        edit.seqextract(path, d, [idx])
+        a = np.asarray(Image.open(d / f"frame-{idx:04d}.png").convert("RGB")).astype(int)
+        top = np.abs(a).max(axis=2)
+        ink = top > 40
+        ys, xs = ink.nonzero()
+        if not len(xs):
+            return {"count": 0, "w": 0, "cy": -1.0, "mean": 0.0, "left": 0, "right": 0}
+        return {"count": int(ink.sum()), "w": int(xs.max() - xs.min() + 1),
+                "cy": float(ys.mean()), "mean": float(top[ink].mean()),
+                "left": int(ink[:, :a.shape[1] // 3].sum()),
+                "right": int(ink[:, 2 * a.shape[1] // 3:].sum())}
+
+    def test_reveal_brings_the_letters_in_left_to_right(self):
+        out, facts = self._card("reveal.mp4", move="reveal")
+        self.assertEqual(facts["letters"], 7)
+        self.assertEqual(self._ink(out, 0)["count"], 0)      # nothing revealed yet
+        mid = self._ink(out, 5)                              # the left letters stand first
+        self.assertGreater(mid["left"], 0)
+        self.assertEqual(mid["right"], 0)                    # the right side has not started
+        last = self._ink(out, 17)
+        self.assertGreater(last["count"], mid["count"])      # the whole line has arrived
+        self.assertGreater(last["right"], 0)
+
+    def test_tracking_opens_the_gaps_and_the_ink_itself_does_not_grow(self):
+        out, facts = self._card("tracking.mp4", move="tracking", tracking=12)
+        self.assertEqual(facts["tracking_px"], 12)
+        early, mid, last = self._ink(out, 1), self._ink(out, 7), self._ink(out, 17)
+        self.assertLess(early["w"], mid["w"])
+        self.assertLess(mid["w"], last["w"])
+        self.assertGreater(last["w"] - early["w"], 60)       # seven gaps opening to 12 px
+        for s in (early, mid, last):                         # the same letters throughout
+            self.assertAlmostEqual(s["count"], last["count"], delta=last["count"] * 0.15)
+
+    def test_slide_raises_the_line_into_place_and_the_tail_holds(self):
+        out, _ = self._card("slide.mp4", move="slide")
+        self.assertEqual(self._ink(out, 0)["count"], 0)      # faded out, below its place
+        mid, rest = self._ink(out, 6), self._ink(out, 17)
+        self.assertGreater(mid["cy"], rest["cy"] + 5)        # it started below where it rests
+        self.assertLess(mid["mean"], rest["mean"] - 40)      # and faded in, not cut in
+        held = self._ink(out, 13)                            # the finished card, held
+        self.assertEqual(held["count"], rest["count"])
+        self.assertAlmostEqual(held["cy"], rest["cy"], delta=1.0)
+
+    def test_the_easing_curve_is_the_named_one(self):
+        lin, _ = self._card("lin.mp4", move="tracking", tracking=12, ease_name="linear")
+        smo, facts = self._card("smo.mp4", move="tracking", tracking=12, ease_name="smooth")
+        self.assertEqual(facts["ease"], "smooth")
+        # a quarter into the move the smooth curve (0.156 of the way) trails the linear one
+        # (0.25), and the decoded frames say so: the linear card's line stands wider there
+        self.assertGreater(self._ink(lin, 3)["w"], self._ink(smo, 3)["w"] + 4)
+
+    def test_the_account_and_the_file_agree(self):
+        out, facts = self._card("acct.mp4", move="reveal")
+        got = edit.info(out)
+        self.assertEqual((got["w"], got["h"]), (320, 180))
+        self.assertEqual(got["fps"], 12.0)
+        self.assertEqual(facts["frames"], 18)
+        self.assertAlmostEqual(got["sec"], facts["sec"], delta=0.1)
+
+    def test_refusals_by_name(self):
+        with self.assertRaises(ValueError) as cm:
+            edit.title("  ", self.dir / "x.mp4")
+        self.assertIn("a title needs text", str(cm.exception))
+        with self.assertRaises(ValueError) as cm:
+            edit.title("Two\nlines", self.dir / "x.mp4")
+        self.assertIn("one line", str(cm.exception))
+        with self.assertRaises(ValueError) as cm:
+            edit.title("The Deep", self.dir / "x.mp4", move="spin")
+        self.assertIn("move is one of", str(cm.exception))
+        with self.assertRaises(ValueError) as cm:
+            edit.title("The Deep", self.dir / "x.mp4", ease_name="bounce")
+        self.assertIn("easing must be one of", str(cm.exception))
+        with self.assertRaises(ValueError):
+            edit.title("The Deep", self.dir / "x.mp4", dur=0)
+
+    def test_the_cli_surfaces_the_account_and_validates(self):
+        o, _ = cli("title", "The Deep", "--move", "tracking", "--tracking", "12",
+                   "--size", "320x180", "--fps", "12", "--dur", "1", "--hold", "0.5",
+                   "--out", str(self.dir / "cc.mp4"), "--json")
+        res = json.loads(o)
+        self.assertTrue(res["ok"])
+        self.assertEqual(res["move"], "tracking")
+        self.assertEqual(res["tracking_px"], 12)
+        self.assertEqual(res["result"]["w"], 320)
+        cli("title", "The Deep", "--bg", "banana", "--out", str(self.dir / "cb.mp4"), expect=2)
+        cwd = os.getcwd()
+        os.chdir(self.dir)
+        try:
+            cli("title", "The Deep", "--size", "320x180", "--fps", "12", "--dur", "0.4", "--hold", "0.2")
+            self.assertTrue((self.dir / "dd-clip-out" / "the-deep-title.mp4").is_file())
+        finally:
+            os.chdir(cwd)
+
+
 def loudness_of(path):
     """A file's (integrated LUFS, true peak dBTP) read off the file itself with the house
     measure — the delivered file's own numbers, never a tool's account of them."""
@@ -1197,6 +1317,122 @@ class SigScan(TempDirCase):
         clean = make_signature_clip(self.dir / "cli-clean.mp4", self.dir / "flc", 12)
         text, _ = cli("sigscan", str(clean), "--near", "#ffd23f", "--json")
         self.assertTrue(json.loads(text)["clean"])
+
+
+def span_colour(path: Path, start: float, end: float) -> tuple[float, float, float]:
+    """The mean colour of a delivered file over [start, end), measured off its decode (thumbnails
+    at 8 a second, the continuity sampling) — the colourmatch tests read the file, never the
+    tool's own account of it."""
+    p = subprocess.run([clip.ffmpeg_path(), "-hide_banner", "-loglevel", "error", "-i", str(path),
+                        "-vf", "fps=8,scale=64:36,format=rgb24", "-f", "rawvideo", "-"],
+                       capture_output=True, check=True)
+    raw = np.frombuffer(p.stdout, dtype=np.uint8)
+    n = raw.size // (64 * 36 * 3)
+    frames = raw[:n * 64 * 36 * 3].reshape(n, 64 * 36, 3).astype(np.float64)
+    sel = [frames[k] for k in range(n) if start <= k / 8 < end]
+    return tuple(float(c) for c in np.mean(sel, axis=(0, 1)))
+
+
+@needs_ffmpeg
+class ClipsColourmatch(unittest.TestCase):
+    """Issue #2076: the colour match — continuity reads palette drift and corrects none of it.
+    The palettes are read off the delivered files (span_colour), never off the match's say-so."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls._tmp = tempfile.TemporaryDirectory()
+        cls.dir = Path(cls._tmp.name)
+        self = cls
+        a = make_scene(self.dir / "ca.mp4", colour="0x7A5A40")
+        b = make_scene(self.dir / "cb.mp4", colour="0x4A5A78", move="x=70:y='5+t*30'")
+        self.two = edit.join([a, b], self.dir / "two-drifted.mp4")
+        self.master = make_scene(self.dir / "master.mp4", colour="0x3F7A3F", sec=3)
+        img = Image.new("RGB", (64, 64), (200, 180, 60))
+        for x in range(32, 64):
+            for y in range(64):
+                img.putpixel((x, y), (40, 60, 120))
+        self.frame_ref = self.dir / "ref.png"
+        img.save(self.frame_ref)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls._tmp.cleanup()
+
+    def test_scenes_are_matched_onto_the_first_scene(self):
+        out, facts = edit.colourmatch(self.two, self.dir / "matched.mp4")
+        self.assertEqual(facts["target"]["from"], "the clip's first scene")
+        self.assertEqual(len(facts["scenes"]), 2, facts)
+        first, second = facts["scenes"]
+        self.assertLess(first["dist"], 1.0)          # the anchor stands on its own footing
+        self.assertGreater(second["dist"], 20.0)     # the drift was real, in the read's own numbers
+        # Measured off the delivered file: the second scene now stands where the first one does.
+        want = span_colour(out, 0.0, 2.0)
+        got = span_colour(out, 2.0, 4.0)
+        for c in range(3):
+            self.assertAlmostEqual(got[c], want[c], delta=9.0)
+        self.assertLess(second["after_dist"], 6.0)
+        self.assertLess(second["after_dist"], second["dist"])
+
+    def test_a_reference_clip_sets_the_footing(self):
+        out, facts = edit.colourmatch(self.two, self.dir / "to-master.mp4", ref=self.master)
+        self.assertEqual(facts["target"]["from"], f"the clip {self.master.name}")
+        want = span_colour(self.master, 0.0, 3.0)
+        for start in (0.0, 2.0):
+            got = span_colour(out, start, start + 2.0)
+            for c in range(3):
+                self.assertAlmostEqual(got[c], want[c], delta=9.0)
+        for scene in facts["scenes"]:
+            self.assertLess(scene["after_dist"], scene["dist"])
+
+    def test_a_reference_frame_sets_the_footing(self):
+        one = make_scene(self.dir / "one-scene.mp4", colour="0x7A5A40", sec=2)
+        out, facts = edit.colourmatch(one, self.dir / "to-frame.mp4", ref=self.frame_ref)
+        self.assertEqual(facts["target"]["colour"], [120, 120, 90])
+        got = span_colour(out, 0.0, 2.0)
+        for c, want in enumerate((120, 120, 90)):
+            self.assertAlmostEqual(got[c], want, delta=9.0)
+
+    def test_a_flat_scene_takes_the_offset_only(self):
+        # A solid scene has no spread to match: its gains stand at 1 and its mean still lands
+        # on the footing — an unclamped gain would manufacture spread out of codec noise.
+        flat = self.dir / "flat.mp4"
+        clip.run(["-f", "lavfi", "-i", "color=c=0xB03A2E:size=160x90:rate=12:duration=2",
+                  "-c:v", "libx264", "-qp", "0", "-pix_fmt", "yuv420p", str(flat)])
+        _out, facts = edit.colourmatch(flat, self.dir / "flat-matched.mp4", ref=self.master)
+        scene = facts["scenes"][0]
+        self.assertEqual(scene["gain"], [1.0, 1.0, 1.0], scene)
+        self.assertLess(scene["after_dist"], 6.0)
+
+    def test_strength_zero_is_identity_and_strength_is_bounded(self):
+        out, _facts = edit.colourmatch(self.two, self.dir / "untouched.mp4", strength=0.0)
+        before = span_colour(self.two, 2.0, 4.0)
+        after = span_colour(out, 2.0, 4.0)
+        for c in range(3):
+            self.assertAlmostEqual(after[c], before[c], delta=6.0)
+        for bad in (-0.1, 1.1):
+            with self.assertRaises(ValueError):
+                edit.colourmatch(self.two, self.dir / "x.mp4", strength=bad)
+
+    def test_a_blended_join_matches_its_settled_scenes(self):
+        a = make_scene(self.dir / "ba.mp4", colour="0x7A5A40")
+        b = make_scene(self.dir / "bb.mp4", colour="0x4A5A78", move="x=70:y='5+t*30'")
+        blended = edit.join([a, b], self.dir / "blended-drift.mp4", fade=0.5, transition="fade")
+        _out, facts = edit.colourmatch(blended, self.dir / "blended-matched.mp4")
+        self.assertEqual(len(facts["scenes"]), 2, facts)
+        for scene in facts["scenes"]:
+            self.assertLess(scene["after_dist"], 6.0, scene)
+
+    def test_the_soundtrack_is_carried(self):
+        tone = make_tone_clip(self.dir / "tone.mp4", sec=2)
+        out, _facts = edit.colourmatch(tone, self.dir / "tone-matched.mp4", ref=self.frame_ref)
+        self.assertTrue(edit.audio_info(out)["present"])
+
+    def test_the_cli_surfaces_it(self):
+        o, _ = cli("colourmatch", str(self.two), "--out", str(self.dir / "cli.mp4"), "--json")
+        got = json.loads(o)
+        self.assertEqual(len(got["scenes"]), 2, got)
+        self.assertTrue(Path(got["outputs"][0]).is_file())
+        cli("colourmatch", str(self.two), "--strength", "2", "--json", expect=2)
 
 
 def make_solid_segment(path: Path, frames_dir: Path, colour, count=24, size="160x90", rate=12) -> Path:

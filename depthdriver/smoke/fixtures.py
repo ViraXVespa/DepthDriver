@@ -36,9 +36,9 @@ sweep, generic, and chosen so the verdicts have something to measure.
 - `silhouette` — one solid figure on a flat magenta ground, the shape the
   recipes ask a generator for. Mesh runs build from it.
 - `view_front` / `view_left` / `view_back` / `view_right` — the same figure
-  from four sides, drawn differently per side (a back view's raised arm
-  swaps sides; a profile is narrow, with its legs in stride). Multi-view
-  mesh runs get one per slot, the way a real subject's views differ.
+  from four sides, as the one pose's projections (the back mirrors the
+  front; a profile is the figure from the side: head full-size, torso
+  at its depth, legs together): one per multi-view mesh slot.
 - `guide` — the same figure as a flat silhouette with an alpha channel at
   512x512: the guide a guide-redraw run must keep, in the shape production
   guides come in (a render with transparency, not an opaque card).
@@ -302,32 +302,34 @@ def view_back(path: Path) -> Path:
     return path
 
 
-def _profile(d: ImageDraw.ImageDraw, fill, *, facing_left: bool) -> None:
-    """The figure in profile: a narrow body, head over the torso, one arm
-    hanging, the legs in stride — a side view's genuinely different shape."""
-    cx = 128
-    d.ellipse([cx - 16, 28, cx + 16, 68], fill=fill)                       # head
-    d.rectangle([cx - 13, 68, cx + 13, 160], fill=fill)                    # torso
-    d.rectangle([cx - 6, 74, cx + 4, 140], fill=fill)                      # hanging arm
-    if facing_left:
-        d.polygon([(cx - 10, 160), (cx + 6, 160), (cx - 34, 238), (cx - 18, 238)], fill=fill)   # front leg, forward
-        d.polygon([(cx - 6, 160), (cx + 10, 160), (cx + 30, 238), (cx + 46, 238)], fill=fill)    # back leg, trailing
-    else:
-        d.polygon([(cx - 10, 160), (cx + 6, 160), (cx + 18, 238), (cx + 34, 238)], fill=fill)
-        d.polygon([(cx - 6, 160), (cx + 10, 160), (cx - 46, 238), (cx - 30, 238)], fill=fill)
+def _profile(d: ImageDraw.ImageDraw, fill) -> None:
+    """The figure from the side, facing left: the front's pose as its
+    side projection — the head at the front's size and spans, the nose
+    on the facing side, the torso at its depth (the mesh figure's depth
+    against the front's width), the legs together in one column a leg
+    wide, on the front's axis. The arms project inside the torso's
+    depth, so none shows. A second pose here contradicts the front,
+    and meshes built from contradicting views multiply them into fins
+    and crosses (#874)."""
+    d.ellipse(list(FIGURE_HEAD), fill=fill)                 # head
+    d.polygon([(108, 45), (99, 52), (108, 59)], fill=fill)  # nose
+    d.rectangle([115, 68, 141, 160], fill=fill)              # torso, at its depth
+    d.rectangle([120, 160, 136, 238], fill=fill)             # the legs, together
 
 
 def view_left(path: Path) -> Path:
     im = Image.new("RGB", (SIZE, SIZE), MAGENTA)
-    _profile(ImageDraw.Draw(im), FIGURE, facing_left=True)
+    _profile(ImageDraw.Draw(im), FIGURE)
     path.parent.mkdir(parents=True, exist_ok=True)
     im.save(path)
     return path
 
 
 def view_right(path: Path) -> Path:
+    """The left view mirrored, as the back view mirrors the front."""
     im = Image.new("RGB", (SIZE, SIZE), MAGENTA)
-    _profile(ImageDraw.Draw(im), FIGURE, facing_left=False)
+    _profile(ImageDraw.Draw(im), FIGURE)
+    im = im.transpose(Image.FLIP_LEFT_RIGHT)
     path.parent.mkdir(parents=True, exist_ok=True)
     im.save(path)
     return path

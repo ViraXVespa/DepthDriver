@@ -8061,6 +8061,23 @@ class SmokeWatcherState(unittest.TestCase):
         self.assertIn("setup_blocked", data["counts"])
         self.assertEqual(data["counts"]["setup_blocked"], 0)
 
+    def test_payload_counts_the_watchs_metered_reviews(self):
+        """Issue #2348: a held review records nothing in the ledger,
+        so the headline counts carry the live watch's VL-meter set —
+        read from its lock — as their own class beside the reviews
+        counts; with no live watch there is no meter in force and
+        the count says so."""
+        status, data = self.api.handle("GET", "/api/studio/smoke", {})
+        self.assertEqual(status, 200)
+        self.assertIn("metered", data["counts"])
+        self.assertEqual(data["counts"]["metered"], 0)
+        self._lock({"pid": os.getpid(), "started": "2026-12-17T09:00:00-06:00",
+                    "metered": [{"case": "workflow:qwen-int8", "fingerprint": "a" * 64},
+                                {"case": "action:wang", "fingerprint": "b" * 64}]})
+        status, data = self.api.handle("GET", "/api/studio/smoke", {})
+        self.assertEqual(status, 200)
+        self.assertEqual(data["counts"]["metered"], 2)
+
     def test_payload_carries_the_waiting_reason(self):
         """Issue #1039: a waiting record's blocker — the watch's own
         plain words for why no quiet moment has come — rides from

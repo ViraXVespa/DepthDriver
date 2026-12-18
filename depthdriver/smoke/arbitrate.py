@@ -49,13 +49,21 @@ the settlements fall. Refuted means the measure passes the property
 the reviewer failed; corroborated means the measure fails it, and
 the machine judge already failed the case at the same lines, so
 the fail stands on the machine verdict the way a mesh case's does.
-What remains VL-judged is the residue, enumerated on issue #2357's
-face: the content axes (the named object, its colour and material
-as content, the count of named contents, the setting), quality,
-detail beyond the measured reads, and a failed review that names
-no claim at all. A claim whose settlement is indeterminate — the
-entry carries no reading for its property — is not disposed: the
-measure did not speak, so the claim keeps the weight it had.
+What no settler stands for is the residue, enumerated on issue
+#2357's face: the content axes (the named object, its colour and
+material as content, the count of named contents, the setting),
+quality, detail beyond the measured reads, and a failed review
+that names no claim at all. A claim whose settlement is
+indeterminate — the entry carries no reading for its property —
+is not disposed: the measure did not speak. As first landed,
+issue #2357 left the residue and the indeterminate claims their
+flag-standing — a flag could stand on either. The Author's
+ruling of 2026-12-17 ("measures where they settle, no flag on
+unsettleable residue"), composing issues #2356 and #2357,
+reversed that sentence: the residue and the indeterminate claims
+record on the review record as unsettled and stand no verdict —
+a flag stands only on a claim that settles corroborated and
+undisposed (smoke/review.py's flag_review carries the gate).
 """
 from __future__ import annotations
 
@@ -555,12 +563,14 @@ def arbitrate(judge: str, explanation: str, measurements: dict, *, color: bool =
     measures, or the entry carries no measurements to settle
     against. A review that named no arbitrable claim at all is
     recorded as one claim-free entry, indeterminate by construction,
-    so the record says why the flag stands unarbitrated. The return
+    so the record says the review named nothing settleable. The return
     also carries "residue": the explanation's sentences that raised
     no claim — prose naming nothing the deterministic layer
-    measures, which is the VL-judged residue in the review's own
-    words (issue #2357); a flag stands on it the way it stands on
-    an undisposed claim. `color` is the case's colour expectation,
+    measures, in the review's own words (issue #2357). As #2357
+    first landed, a flag could stand on the residue; the Author's
+    ruling of 2026-12-17, composing #2356 and #2357, reversed
+    that: the residue records as unsettled and stands no verdict.
+    `color` is the case's colour expectation,
     carried to the colour settlement: a waived floor leaves a
     colour claim nothing to settle against."""
     claims: list[dict] = []

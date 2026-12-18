@@ -57,14 +57,15 @@ could not be read (issue
 sentences and recorded as "couldn't judge"); the record of a review
 that needed the second ask carries `asks: 2`.
 
-Any No also adds a flagged note to the case in the smoke-notes store,
-authored "VL review" so it is distinct from a person's flags and from
-agents', carrying the answers and the explanation. It lands in the
-same triage flow as a person's flag and leaves the same way. One flag
-per failed review: re-reviewing the same run adds no second note.
+A No that stands as a verdict (the gate below) also adds a flagged
+note to the case in the smoke-notes store, authored "VL review" so
+it is distinct from a person's flags and from agents', carrying the
+answers and the explanation. It lands in the same triage flow as a
+person's flag and leaves the same way. One flag per standing failed
+review: re-reviewing the same run adds no second note.
 
-Mesh cases are the one exception, and the exception is the point of
-issue #791: a mesh review's No is a *suspicion*, not a flag. The
+Mesh cases carry the discipline in its first form, and that form is
+the point of issue #791: a mesh review's No is a *suspicion*, not a flag. The
 recorded mesh readings (#709/#718) show the reviewer manufacturing
 defect claims about sound meshes — a detached arm on a one-piece
 body, a missing head on a headed one — so between the review record
@@ -96,16 +97,30 @@ properties the measure is the recorded verdict: every review record
 carries the entry's measured verdicts per property, and a claim the
 measure disposes of — refuted by it, or corroborated where the
 machine judge already failed the case at the same lines — carries
-no verdict weight. A failed review whose claims are all disposed
-writes no flag; a flag stands only on what no measure settles (the
-residue enumerated on issue #2357's face) or on a claim the entry
-carries no reading for. Every settled claim rides on the review
-record with its outcome and its measurements, and a flag that does
-stand carries the settled claims' measurements beside them. The
-flag text stands — replacement changes a flag's standing, never
-its words — because the reviewer's prose is also the audit trail of
-what the reviewer said, and a person settling the flag reads both
-the claim and the number against it.
+no verdict weight.
+
+What no measure settles is gated, under the mesh discipline (issue
+#2356): the flag derives from the settlement, and it stands only
+when at least one arbitrable claim settles corroborated and stands
+undisposed — the measure backing the claim on an entry the machine
+judge passed, where no machine verdict already carries the fail.
+What no measure settles — the residue (the content axes, quality,
+detail beyond the measured reads) — and a claim the entry carries
+no reading for record on the review record as unsettled, labelled
+with their outcomes and reasons, and move no state: no flag, no
+verdict. The two rules are one, by the Author's ruling of
+2026-12-17 ("measures where they settle, no flag on unsettleable
+residue"), which composes issues #2356 and #2357 and reverses
+issue #2357's first-landed sentence that a flag could stand on
+the residue. Every claim, settled or not, rides on the review
+record with its measurements — the unsettled ones are the audit
+trail, as a mesh review's uncorroborated suspicions are — and a
+flag that does stand carries the settled claims' measurements
+beside them. The flag text stands — replacement and the gate
+change a flag's standing, never its words — because the reviewer's
+prose is also the audit trail of what the reviewer said, and a
+person settling the flag reads both the claim and the number
+against it.
 
 The envelope is certified before any of that: the review prompt
 must carry the run's recorded prompt whole (issue #1236, the
@@ -1717,8 +1732,28 @@ def flag_review(case, entry: dict, review: dict, *, notes_file: Path | None = No
     """Flag a failed review in the notes store, authored by the review
     step. One flag per failed review: a run whose failed review already
     flagged it gains no second note. Returns the note, or None when
-    the review did not fail or the flag already stands."""
+    the review did not fail or the flag already stands.
+
+    The flag stands only through the review's arbitration, under
+    the composition the Author ruled on 2026-12-17 (issues #2356
+    and #2357): the arbitration block must carry at least one claim
+    the case's own measurements corroborated and no measure
+    disposes of. A corroborated claim on a machine-failed entry is
+    disposed — the machine verdict already carries that fail — and
+    a refuted claim is disposed the other way; neither stands a
+    flag. A contradicted review — every settled claim refuted —
+    and an unarbitrated one — no claim the deterministic layer
+    could settle in the review's favour, only residue and claims
+    the entry carries no reading for — write no flag: their claims
+    record on the review as unsettled, where a person reads them,
+    and they move no state. A review carrying no arbitration block
+    has not been arbitrated and gains no flag."""
     if review.get("outcome") != "fail":
+        return None
+    block = review.get("arbitration") or {}
+    if not any(c.get("outcome") == arbitrate_mod.CORROBORATED
+               and not arbitrate_mod.claim_disposed(c, entry.get("verdict"))
+               for c in block.get("claims") or []):
         return None
     path = notes_file or (artifacts_mod.home(None) / "smoke-notes.json")
     doc = notes_mod.load(path)
@@ -1908,9 +1943,10 @@ def flag_corroborated(case, entry: dict, review: dict, *,
 def arbitrate_review(case, entry: dict, review: dict) -> dict:
     """Settle a failed review's measurable claims against the case's
     own deterministic measurements (smoke/arbitrate.py) — the
-    counterpart of mesh corroboration for the other judges, with
-    the opposite hand: a mesh flag is gated on corroboration, but
-    an arbitrated flag's text stands and its standing changes.
+    counterpart of mesh corroboration for the other judges, and
+    since issue #2356 under the same discipline: the settlement is
+    the gate the flag derives from (flag_review), not an annotation
+    on a flag already written.
 
     Returns the arbitration block the review record gains:
     {"state", "claims", "residue", "flag_written"} — the state is
@@ -2046,14 +2082,16 @@ def run_reviews(selected: list, *, client=None, ledger_file: Path | None = None,
                 block["flag_written"] = note is not None
                 record_review(case.id, review, ledger_file)
             else:
-                # Replacement stands between the record and the flag
-                # (issue #2357): the record carries the entry's
-                # measured verdicts for the properties the
-                # deterministic layer measures, and the flag is
-                # written only on what no measure disposes of — a
-                # failed review whose claims are all disposed of by
-                # the measures writes no flag, whichever way the
-                # settlements fall.
+                # Replacement and the gate stand between the record
+                # and the flag (issues #2357 and #2356, composed by
+                # the Author's ruling of 2026-12-17): the record
+                # carries the entry's measured verdicts for the
+                # properties the deterministic layer measures, the
+                # claims the measures dispose of carry no verdict
+                # weight, and flag_review writes a note only when a
+                # claim settles corroborated and stands undisposed —
+                # what no measure settles records as unsettled and
+                # moves no state.
                 if review["outcome"] == "fail":
                     review["arbitration"] = arbitrate_review(case, entry, review)
                 review["measurement_verdicts"] = measurement_verdicts(case, entry)
@@ -2062,8 +2100,7 @@ def run_reviews(selected: list, *, client=None, ledger_file: Path | None = None,
                                 and all(arbitrate_mod.claim_disposed(
                                             claim, entry.get("verdict"))
                                         for claim in review["arbitration"]["claims"]))
-                note = None if measured_off else flag_review(
-                    case, entry, review, notes_file=notes_path)
+                note = flag_review(case, entry, review, notes_file=notes_path)
                 if "arbitration" in review:
                     review["arbitration"]["flag_written"] = note is not None
                 record_review(case.id, review, ledger_file)
@@ -2095,11 +2132,29 @@ def run_reviews(selected: list, *, client=None, ledger_file: Path | None = None,
                     and (review.get("arbitration") or {}).get("state") == "contradicted"):
                 first = next(c for c in review["arbitration"]["claims"]
                              if c["outcome"] == arbitrate_mod.REFUTED)
-                detail = (f" — the case's own measurements contradict this flag: "
-                          f"{first.get('reason') or ''}")[:160]
+                detail = (f" — the case's own measurements contradict every settled "
+                          f"claim: {first.get('reason') or ''}; recorded, no flag "
+                          f"stands")[:170]
             elif (review["outcome"] == "fail"
                     and (review.get("arbitration") or {}).get("state") == "mixed"):
-                detail = " — the case's own measurements split on this flag (see the review record)"
+                if note is not None:
+                    detail = (" — the case's own measurements split on this flag — it "
+                              "stands on the claims they back (see the review record)")
+                else:
+                    detail = (" — the case's own measurements split on this review — "
+                              "the claims they back are disposed of by the measures "
+                              "and the rest records as unsettled; no flag stands")
+            elif (review["outcome"] == "fail" and note is None
+                    and (review.get("arbitration") or {}).get("state") == "corroborated"):
+                detail = (" — the measures back every settled claim, and the machine "
+                          "verdict already carries the fail; recorded, no flag stands")
+            elif (review["outcome"] == "fail"
+                    and (review.get("arbitration") or {}).get("state") == "unarbitrated"):
+                detail = (" — no claim the case's measurements could settle in the "
+                          "review's favour; recorded as unsettled, no flag")
+                if review.get("explanation"):
+                    detail = (f"{detail} — "
+                              f"{review['explanation'].splitlines()[0][:120]}")[:240]
             elif review["outcome"] == "fail" and review.get("explanation"):
                 detail = f" — {review['explanation'].splitlines()[0][:120]}"
             elif review["outcome"] == "unparseable" and review.get("hollow"):
