@@ -1,5 +1,6 @@
 import io
 import json
+import tomllib
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
@@ -10,7 +11,7 @@ from depthdriver.cli.main import main
 from depthdriver.config.load import load_game
 from depthdriver.core.store import Layout, Store
 from depthdriver.data import add_ref, set_field
-from depthdriver.data.dataset import MATTE, write_dataset
+from depthdriver.data.dataset import KOHYA_CONFIG, MATTE, kohya_repeats, write_dataset
 from tests.helpers import GameCase, cleanup
 
 
@@ -197,6 +198,14 @@ class DatasetExport(GameCase):
         with self.assertRaisesRegex(ValueError, "not an object"):
             write_dataset(self.store)
 
+    def test_kohya_config_on_the_pictures_source(self):
+        folder, doc = write_dataset(self.store, kohya=True)
+        self.assertEqual(doc["kohya"], {"file": KOHYA_CONFIG, "repeats": 100,
+                                        "instances": 300, "resolution": 1024,
+                                        "trigger": "minigame_style"})
+        cfg = tomllib.loads((folder / KOHYA_CONFIG).read_text(encoding="utf-8"))
+        self.assertEqual(cfg["datasets"][0]["subsets"][0]["class_tokens"], "minigame_style")
+
     def test_no_trigger_and_resolution_cap(self):
         folder, doc = write_dataset(self.store, resolution=512, no_trigger=True)
         self.assertIsNone(doc["trigger"])
@@ -368,6 +377,157 @@ class RefsDatasetExport(GameCase):
                         "--game", str(self.root))
         self.assertEqual(code, 1, out)
         self.assertIn("say which subject, as type/id", out)
+
+
+class KohyaDatasetConfig(GameCase):
+    """The kohya emission (issue #1013, piece A): a dataset built with
+    kohya=True also carries the sd-scripts dataset config for its
+    folder — the config parses, names the folder it stands in, and its
+    trigger, repeats and resolution match the manifest's own record;
+    the repeats default lands the set in the denominated instance
+    band. The seeding mirrors the refs class: hero's pool holds three
+    current pictures, coin's one, and gem has no pool at all."""
+
+    def setUp(self):
+        super().setUp()
+        self.game = load_game(self.root)
+        self.store = Store(self.game, Layout.real(self.game))
+        self.store.create("hero", "Hero", "hero")
+        self.store.create("coin", "Gold", "gold")
+        self.store.create("coin", "Gem", "gem")
+        self.outside = self.root.parent / "outside-refs"
+        self.outside.mkdir(exist_ok=True)
+        self._seed_pools()
+
+    def _png(self, name: str, size: tuple[int, int] = (200, 150)) -> Path:
+        path = self.outside / name
+        im = Image.new("RGBA", size, (0, 0, 0, 0))
+        im.paste((220, 60, 60, 255), (size[0] // 4, size[1] // 4,
+                                      size[0] * 3 // 4, size[1] * 3 // 4))
+        im.save(path)
+        return path
+
+    def _seed_pools(self):
+        add_ref(self.store, "hero", "hero", self._png("front.png"),
+                family="identity", slot="front", source_kind="provided")
+        add_ref(self.store, "hero", "hero", self._png("side.png"),
+                family="identity", slot="side", source_kind="generated")
+        add_ref(self.store, "hero", "hero", self._png("loose.png"), source_kind="kept")
+        add_ref(self.store, "coin", "gold", self._png("coin-loose.png"),
+                source_kind="provided")
+
+    def _config(self, folder: Path) -> dict:
+        return tomllib.loads((folder / KOHYA_CONFIG).read_text(encoding="utf-8"))
+
+    # ---- the config itself ------------------------------------------------------
+
+    def test_config_describes_the_set(self):
+        folder, doc = write_dataset(self.store, source="refs",
+                                    subject=("hero", "hero"), kohya=True)
+        self.assertEqual(doc["kohya"], {"file": KOHYA_CONFIG, "repeats": 100,
+                                        "instances": 300, "resolution": 1024,
+                                        "trigger": "hero"})
+        cfg = self._config(folder)
+        self.assertEqual(cfg["general"], {"caption_extension": ".txt",
+                                          "shuffle_caption": True, "keep_tokens": 1})
+        (ds,) = cfg["datasets"]
+        self.assertEqual(ds["resolution"], 1024)
+        self.assertEqual(ds["batch_size"], 1)
+        self.assertEqual(ds["enable_bucket"], True)
+        self.assertEqual(ds["min_bucket_reso"], 256)
+        self.assertEqual(ds["max_bucket_reso"], 1024)
+        self.assertEqual(ds["bucket_reso_steps"], 64)
+        self.assertEqual(ds["bucket_no_upscale"], True)
+        (subset,) = ds["subsets"]
+        self.assertEqual(subset["image_dir"], str(folder))
+        self.assertEqual(subset["class_tokens"], "hero")
+        self.assertEqual(subset["num_repeats"], 100)
+        # Every picture the manifest names stands inside the subset's folder.
+        for e in doc["entries"]:
+            self.assertTrue((Path(subset["image_dir"]) / e["file"]).is_file(), e)
+            self.assertTrue((Path(subset["image_dir"]) / e["caption_file"]).is_file(), e)
+        text = (folder / "manifest.md").read_text(encoding="utf-8")
+        self.assertIn("Trainer config: `dataset_config.toml`", text)
+        self.assertIn("100 repeat(s) over these pictures, 300 training instances", text)
+
+    def test_config_for_a_whole_game_build(self):
+        folder, doc = write_dataset(self.store, source="refs", kohya=True)
+        self.assertEqual(len(doc["entries"]), 4)
+        cfg = self._config(folder)
+        (subset,) = cfg["datasets"][0]["subsets"]
+        self.assertEqual(subset["class_tokens"], "minigame_style")
+        self.assertEqual(subset["num_repeats"], kohya_repeats(4))
+
+    def test_repeats_band_arithmetic(self):
+        # The denominated example: 47 pictures take 6 repeats, 282 instances.
+        self.assertEqual(kohya_repeats(47), 6)
+        self.assertEqual(kohya_repeats(47) * 47, 282)
+        self.assertEqual(kohya_repeats(1), 300)
+        self.assertEqual(kohya_repeats(1000), 1)
+        self.assertEqual(kohya_repeats(47, 2), 2)
+        for n in (2, 3, 7, 40, 90, 150, 260):
+            self.assertTrue(200 <= kohya_repeats(n) * n <= 400, n)
+        with self.assertRaisesRegex(ValueError, "one or more"):
+            kohya_repeats(47, 0)
+        with self.assertRaisesRegex(ValueError, "at least one picture"):
+            kohya_repeats(0)
+
+    def test_repeats_override_is_recorded(self):
+        folder, doc = write_dataset(self.store, source="refs",
+                                    subject=("hero", "hero"), kohya=True, repeats=2)
+        self.assertEqual(doc["kohya"]["repeats"], 2)
+        self.assertEqual(doc["kohya"]["instances"], 6)
+        self.assertEqual(self._config(folder)["datasets"][0]["subsets"][0]["num_repeats"], 2)
+
+    def test_no_trigger_omits_the_trigger_fields(self):
+        folder, doc = write_dataset(self.store, source="refs", kohya=True, no_trigger=True)
+        self.assertIsNone(doc["kohya"]["trigger"])
+        cfg = self._config(folder)
+        self.assertNotIn("keep_tokens", cfg["general"])
+        self.assertNotIn("class_tokens", cfg["datasets"][0]["subsets"][0])
+
+    def test_resolution_flows_to_the_config(self):
+        folder, doc = write_dataset(self.store, source="refs", kohya=True, resolution=512)
+        self.assertEqual(doc["kohya"]["resolution"], 512)
+        ds = self._config(folder)["datasets"][0]
+        self.assertEqual((ds["resolution"], ds["max_bucket_reso"]), (512, 512))
+        self.assertEqual(ds["min_bucket_reso"], 256)
+
+    # ---- refusals -----------------------------------------------------------------
+
+    def test_empty_dataset_refuses_a_kohya_config(self):
+        with self.assertRaisesRegex(ValueError, "nothing for a trainer to read"):
+            write_dataset(self.store, source="refs", subject=("coin", "gem"), kohya=True)
+
+    def test_repeats_without_kohya_refuses(self):
+        with self.assertRaisesRegex(ValueError, "ask for the kohya config too"):
+            write_dataset(self.store, source="refs", repeats=2)
+
+    # ---- re-runs --------------------------------------------------------------------
+
+    def test_rerun_without_kohya_removes_the_stale_config(self):
+        folder, _ = write_dataset(self.store, source="refs", kohya=True)
+        self.assertTrue((folder / KOHYA_CONFIG).is_file())
+        _folder, doc = write_dataset(self.store, source="refs")
+        self.assertNotIn("kohya", doc)
+        self.assertFalse((folder / KOHYA_CONFIG).exists())
+
+    def test_rerun_with_kohya_replaces_the_config(self):
+        folder, _ = write_dataset(self.store, source="refs", kohya=True, repeats=2)
+        write_dataset(self.store, source="refs", kohya=True, repeats=3)
+        self.assertEqual(self._config(folder)["datasets"][0]["subsets"][0]["num_repeats"], 3)
+
+    # ---- the command ------------------------------------------------------------------
+
+    def test_cli_kohya(self):
+        code, out = run("data", "export-dataset", "--source", "refs",
+                        "--subject", "hero/hero", "--kohya", "--game", str(self.root))
+        self.assertEqual(code, 0, out)
+        self.assertIn("kohya dataset config: 100 repeat(s), 300 training instance(s)", out)
+        folder = self.root / "depthdriver" / "datasets" / "hero"
+        self.assertTrue((folder / KOHYA_CONFIG).is_file())
+        doc = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
+        self.assertEqual(doc["kohya"]["repeats"], 100)
 
 
 if __name__ == "__main__":
