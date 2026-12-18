@@ -185,6 +185,20 @@ path = ""        # Godot 4, for preview runs (a copy of the game, filmed); empty
 make_it_animatable = ""   # optional: a Make-It-Animatable checkout; `drivers.rig.probe_host` reports if it can run
 skintokens = ""           # optional: a SkinTokens checkout
 
+[train]
+sd_scripts = ""          # optional: a kohya sd-scripts checkout, for `dd data train-lora` (the SDXL and FLUX.1 routes); a run can name its own instead
+sd_scripts_commit = ""   # optional: the commit the sd-scripts checkout must stand at for a training run; a named pin is verified by the job, and a moved checkout refuses
+musubi = ""              # optional: a kohya musubi-tuner checkout, for `dd data train-lora` (the FLUX.2 route); a run can name its own instead
+musubi_commit = ""       # optional: the commit the musubi-tuner checkout must stand at for a training run; a named pin is verified by the job, and a moved checkout refuses
+sdxl_base = ""           # optional: the SDXL base model a training run trains from, when the run does not name one
+flux1_base = ""          # optional: the FLUX.1 base model (the DiT) a training run trains from, when the run does not name one
+flux1_clip_l = ""        # optional: the FLUX.1 CLIP-L text encoder, when the run does not name one
+flux1_t5xxl = ""         # optional: the FLUX.1 T5-XXL text encoder, when the run does not name one
+flux1_ae = ""            # optional: the FLUX.1 autoencoder (ae), when the run does not name one
+flux2_dit = ""           # optional: the FLUX.2 DiT model a training run trains from, when the run does not name one
+flux2_vae = ""           # optional: the FLUX.2 autoencoder (ae.safetensors), when the run does not name one
+flux2_text_encoder = ""  # optional: the FLUX.2 text encoder's first split file (Qwen3 for Klein, Mistral 3 for dev), when the run does not name one
+
 [ollama]
 url = "http://127.0.0.1:11434"
 
