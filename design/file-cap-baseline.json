@@ -246,23 +246,29 @@
   ]
  },
  {
-  "path": "depthdriver/config/host.py",
-  "bytes": 12536,
-  "raises": [
-   {
-    "from": 12180,
-    "to": 12431,
-    "reason": "dd init trims the starter relations/streams to a --types subset so the scaffolded game passes dd check, and dd doctor detects the machine's GPU and judges fit against the card actually present (issues #1776, #1849)",
-    "issue": "#1849"
-   },
-   {
-    "from": 12431,
-    "to": 12536,
-    "reason": "the [ops] allow comment now states the pkg:op shape keyed by the package's distribution name, as issue #1926 rules it",
-    "issue": "#1926"
-   }
-  ]
- },
+    "path": "depthdriver/config/host.py",
+    "bytes": 14435,
+    "raises": [
+      {
+        "from": 12180,
+        "to": 12431,
+        "reason": "dd init trims the starter relations/streams to a --types subset so the scaffolded game passes dd check, and dd doctor detects the machine's GPU and judges fit against the card actually present (issues #1776, #1849)",
+        "issue": "#1849"
+      },
+      {
+        "from": 12431,
+        "to": 12536,
+        "reason": "the [ops] allow comment now states the pkg:op shape keyed by the package's distribution name, as issue #1926 rules it",
+        "issue": "#1926"
+      },
+      {
+        "from": 12536,
+        "to": 14435,
+        "reason": "piece B (issue #1013): the train_lora tool joins design/mcp-server.md's generated inventory and its group-section row; depthdriver/data/cli.py and depthdriver/mcp/server.py grow by the train-lora command and tool, depthdriver/config/host.py by the [train] section, and depthdriver/data/train.py lands as the runner module \u2014 the per-file growth records stand in design/baseline-growth.d/1013-piece-b-train-lora.json",
+        "issue": "#1013"
+      }
+    ]
+  },
  {
     "path": "depthdriver/config/load.py",
     "bytes": 44002,
@@ -685,7 +691,7 @@
  },
  {
     "path": "depthdriver/data/cli.py",
-    "bytes": 107006,
+    "bytes": 111810,
     "raises": [
       {
         "from": 103812,
@@ -722,6 +728,12 @@
         "to": 107006,
         "reason": "issue #1013 piece A: the dataset-to-kohya adapter (dataset.py's kohya section and write_dataset wiring; cli.py's --kohya/--repeats; server.py's export_dataset kohya arguments)",
         "issue": "#1013"
+      },
+      {
+        "from": 107006,
+        "to": 111810,
+        "reason": "piece B (issue #1013): the train_lora tool joins design/mcp-server.md's generated inventory and its group-section row; depthdriver/data/cli.py and depthdriver/mcp/server.py grow by the train-lora command and tool, depthdriver/config/host.py by the [train] section, and depthdriver/data/train.py lands as the runner module \u2014 the per-file growth records stand in design/baseline-growth.d/1013-piece-b-train-lora.json",
+        "issue": "#1013"
       }
     ]
   },
@@ -757,6 +769,18 @@
   "path": "depthdriver/data/sheet.py",
   "bytes": 14160
  },
+ {
+    "path": "depthdriver/data/train.py",
+    "bytes": 22201,
+    "raises": [
+      {
+        "from": null,
+        "to": 22201,
+        "reason": "piece B (issue #1013): the train_lora tool joins design/mcp-server.md's generated inventory and its group-section row; depthdriver/data/cli.py and depthdriver/mcp/server.py grow by the train-lora command and tool, depthdriver/config/host.py by the [train] section, and depthdriver/data/train.py lands as the runner module \u2014 the per-file growth records stand in design/baseline-growth.d/1013-piece-b-train-lora.json",
+        "issue": "#1013"
+      }
+    ]
+  },
  {
   "path": "depthdriver/data/travel.py",
   "bytes": 10249,
@@ -1085,7 +1109,7 @@
  },
  {
     "path": "depthdriver/mcp/server.py",
-    "bytes": 203388,
+    "bytes": 207162,
     "raises": [
       {
         "from": 177543,
@@ -1175,6 +1199,12 @@
         "from": 202996,
         "to": 203388,
         "reason": "issue #1013 piece A: the dataset-to-kohya adapter (dataset.py's kohya section and write_dataset wiring; cli.py's --kohya/--repeats; server.py's export_dataset kohya arguments)",
+        "issue": "#1013"
+      },
+      {
+        "from": 203388,
+        "to": 207162,
+        "reason": "piece B (issue #1013): the train_lora tool joins design/mcp-server.md's generated inventory and its group-section row; depthdriver/data/cli.py and depthdriver/mcp/server.py grow by the train-lora command and tool, depthdriver/config/host.py by the [train] section, and depthdriver/data/train.py lands as the runner module \u2014 the per-file growth records stand in design/baseline-growth.d/1013-piece-b-train-lora.json",
         "issue": "#1013"
       }
     ]
