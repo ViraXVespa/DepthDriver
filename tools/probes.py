@@ -418,6 +418,22 @@ def probe_root(led: Ledger) -> Path:
     dst = design / "status.yaml"
     if not dst.exists():
         dst.write_text(src.read_text())
+    if "probe2354:" not in dst.read_text():
+        # the report composes only for a requester whose profile names
+        # a checkpoint; the probe's profile names its own, in its root
+        checkpoint = root / "checkpoint.md"
+        checkpoint.write_text(
+            "# Probe checkpoint — the DD #2354 reporting-chain probe suite\n\n"
+            "## Active Work (machine-lifted by the probe harness)\n"
+            "- DepthDriver - the #2354 probe suite's pass in flight "
+            "(requester probe2354, its own watermarks)\n")
+        profile = ("  probe2354:\n    mode: rolling\n    read: github\n"
+                   "    repos:\n      - ViraXVespa/DepthDriver\n"
+                   "      - ViraXVespa/WhatDwellsBelow\n"
+                   "      - ViraXVespa/GameRight\n"
+                   f"    checkpoint: {checkpoint}\n")
+        dst.write_text(dst.read_text().replace("requesters:\n",
+                                               "requesters:\n" + profile, 1))
     return root
 
 
