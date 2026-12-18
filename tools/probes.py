@@ -467,6 +467,17 @@ def _p01_face(led: Ledger) -> tuple[dict, list[str]]:
     return bot_state(data["comments"], claims_mod), data["labels"]
 
 
+def resolve_budget(text: str) -> str:
+    """A gameright tool budgets long output: the print names the omitted
+    count and the output-store file holding the whole of it. The surface
+    as its ordinary reader reads it is the whole record — the print
+    directs the reader to the store, and the probe follows."""
+    m = re.search(r"omitted \(stdout budget\)[^\n]*detail=(\S+)", text)
+    if m and Path(m.group(1)).exists():
+        return Path(m.group(1)).read_text()
+    return text
+
+
 def claims_check_text() -> str:
     """claims-check's lines. Its exit code is a board-level verdict (it
     fails while ANY collision stands anywhere on the boards); the probe
@@ -477,7 +488,16 @@ def claims_check_text() -> str:
                           capture_output=True, text=True, timeout=300)
     if not proc.stdout.strip():
         raise ProbeInvalid(f"claims-check produced no output (exit {proc.returncode})")
-    return proc.stdout
+    return resolve_budget(proc.stdout)
+
+
+def standing_divergences(led: Ledger) -> list[dict]:
+    """The ledger's divergences minus any a later note struck as a
+    machinery artifact (a note carrying invalidates=<seq>): a struck
+    divergence files nothing and stands in no summary."""
+    struck = {r.get("invalidates") for r in led.records()
+              if r["kind"] == "note" and r.get("invalidates") is not None}
+    return [d for d in led.divergences() if d["seq"] not in struck]
 
 
 def step_p01_read_a(led: Ledger, args) -> None:
@@ -819,7 +839,7 @@ def step_close_probe_issue(led: Ledger, args) -> None:
 def step_file_divergences(led: Ledger, args) -> None:
     token = led.state()["pass_token"]
     filed = led.state().get("filed", {})
-    for div in led.divergences():
+    for div in standing_divergences(led):
         seq = str(div["seq"])
         if seq in filed:
             continue

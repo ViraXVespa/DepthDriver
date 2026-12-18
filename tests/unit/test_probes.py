@@ -131,6 +131,25 @@ class FilingShapeTests(unittest.TestCase):
             pr.verdict(led, "P-01", "a surface", False, "the truth", "the actual")
             self.assertEqual(len(led.divergences()), 1)
 
+    def test_budgeted_output_resolves_to_its_store(self):
+        with tempfile.TemporaryDirectory() as td:
+            store = Path(td) / "q99.txt"
+            store.write_text("line one\nDepthDriver #2450: held by probe — live\n")
+            printed = (f"line one\n... 12 line(s) omitted (stdout budget) "
+                       f"output=q99 detail={store}\n")
+            self.assertIn("#2450", pr.resolve_budget(printed))
+            self.assertEqual(pr.resolve_budget("short output"), "short output")
+
+    def test_a_struck_divergence_files_nothing(self):
+        with tempfile.TemporaryDirectory() as td:
+            led = pr.Ledger(Path(td))
+            pr.verdict(led, "P-01", "a surface", False, "the truth", "the actual")
+            div = led.divergences()[0]
+            self.assertEqual(len(pr.standing_divergences(led)), 1)
+            led.record("note", "P-01", invalidates=div["seq"],
+                       note="struck: a machinery artifact")
+            self.assertEqual(pr.standing_divergences(led), [])
+
     def test_filing_body_carries_the_five_parts(self):
         probe = pr.BY_ID["P-01"]
         div = pr.divergence_record(probe, "claims-check", "no live claim",
