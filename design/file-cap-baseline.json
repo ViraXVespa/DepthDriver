@@ -1446,7 +1446,7 @@
  },
  {
     "path": "depthdriver/smoke/review.py",
-    "bytes": 121604,
+    "bytes": 123106,
     "raises": [
       {
         "from": 87525,
@@ -1524,6 +1524,12 @@
         "from": 120821,
         "to": 121604,
         "reason": "the review record keeps the raw reply (issue #2340): review_entry records the final raw reply whole beside the parsed explanation \u2014 a reply that fails to parse leaves only a fragment in the explanation, and the fragment cannot carry a diagnosis of the reply's own form",
+        "issue": "#2340"
+      },
+      {
+        "from": 121604,
+        "to": 123106,
+        "reason": "the mask charge's form revised (issue #2340): the charge carries the same definition with no verdict-shaped sentence in it, the contract-12 entry in the version history states the pilot evidence the revision answers, and the charge's head comment states why its form is deliberate",
         "issue": "#2340"
       }
     ]

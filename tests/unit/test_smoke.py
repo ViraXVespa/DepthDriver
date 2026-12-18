@@ -5129,6 +5129,9 @@ class TerritoryCaseTests(unittest.TestCase):
     PRE_2340_MASK_CHARGE_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2340_MASK_CHARGE_ACTION_FINGERPRINTS"]
     PRE_2340_MASK_CHARGE_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_2340_MASK_CHARGE_WORKFLOW_FINGERPRINTS"]
     PRE_2340_MASK_CHARGE_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2340_MASK_CHARGE_TERRITORY_ACTION_FINGERPRINTS"]
+    PRE_2340_CHARGE_FORM_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2340_CHARGE_FORM_ACTION_FINGERPRINTS"]
+    PRE_2340_CHARGE_FORM_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_2340_CHARGE_FORM_WORKFLOW_FINGERPRINTS"]
+    PRE_2340_CHARGE_FORM_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2340_CHARGE_FORM_TERRITORY_ACTION_FINGERPRINTS"]
     PRE_1963_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1963_ACTION_FINGERPRINTS"]
     PRE_1963_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_1963_WORKFLOW_FINGERPRINTS"]
     PRE_1963_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1963_TERRITORY_ACTION_FINGERPRINTS"]
@@ -5984,6 +5987,25 @@ class TerritoryCaseTests(unittest.TestCase):
             expected = "skipped" if self.by_id[case_id].skip else "stale"
             self.assertEqual(cov["cases"][case_id], expected, case_id)
 
+    def test_entries_recorded_before_the_2340_charge_form_read_stale(self):
+        """The twelve tracked reviewed entries from before the
+        charge-form revision (issue #2340) read stale: the mask
+        charge's form changed — the same definition carried with
+        no verdict-shaped sentence in it — and the review contract
+        went to version 12. Every reviewed case's fingerprint
+        carries the review's identity, whose closure holds the
+        assembled prompt, so the code those entries were judged
+        under is not the code that runs now, and the old values
+        are owed a re-run under it."""
+        old = self.PRE_2340_CHARGE_FORM_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
+
     def test_entries_recorded_before_the_1963_batch_export_read_stale(self):
         """The twenty-four tracked entries from before the batch
         export (issue #1963) read stale. depthdriver/core/store.py
@@ -6067,6 +6089,22 @@ class TerritoryCaseTests(unittest.TestCase):
             expected = "skipped" if self.by_id[case_id].skip else "stale"
             self.assertEqual(cov["cases"][case_id], expected, case_id)
 
+    def test_workflow_entries_recorded_before_the_2340_charge_form_read_stale(self):
+        """The workflow entries from before the charge-form
+        revision (issue #2340) read stale, the same read as the
+        tracked set: the review's identity moved for every
+        reviewed case, though no workflow's own bytes did. Their
+        old values stand outside the tracked baseline, kept only
+        by the standing record chain."""
+        old = self.PRE_2340_CHARGE_FORM_WORKFLOW_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
+
     def test_workflow_entries_recorded_before_the_1963_batch_export_read_stale(self):
         """The workflow entries from before the batch export read
         stale, the same read as the tracked set. Their old values
@@ -6103,6 +6141,22 @@ class TerritoryCaseTests(unittest.TestCase):
         A skipped case reads skipped, ahead of any entry's
         freshness."""
         old = self.PRE_2340_MASK_CHARGE_TERRITORY_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
+
+    def test_territory_entries_recorded_before_the_2340_charge_form_read_stale(self):
+        """The untracked action and territory entries from before
+        the charge-form revision (issue #2340) read stale, the
+        same read as the baseline set. Their old values stand
+        outside the tracked baseline, kept only by the standing
+        record chain. A skipped case reads skipped, ahead of any
+        entry's freshness."""
+        old = self.PRE_2340_CHARGE_FORM_TERRITORY_ACTION_FINGERPRINTS
         doc = {"schema": ledger_mod.SCHEMA, "cases": {
             case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
         self.assertEqual(ledger_mod.validate_doc(doc), [])
@@ -15310,6 +15364,22 @@ class ReviewTests(TempDirCase):
         still = self.cases["workflow:qwen-int8"]
         other = review_mod.assemble_prompt(still, self._record(still.id), [], result_count=1)
         self.assertNotIn(review_mod._MASK_CHARGE, other)
+
+    def test_template_charges_a_mask_review_without_a_verdict_sentence(self):
+        # Issue #2340, contract 12: the mask charge defines and
+        # instructs, and delivers no verdict — the version-11
+        # wording's verdict-shaped sentence ("A mask that covers
+        # that region exactly is a correct result…") is the form
+        # the mask-charge pilot's reply echoed instead of answering
+        # in form, on exactly the charged case. The definition the
+        # sentence carried stands in the charge's definition; the
+        # pronouncement does not.
+        case = self.cases["workflow:sam3-segment"]
+        entry = self._record(case.id)
+        text = review_mod.assemble_prompt(case, entry, [], result_count=1)
+        self.assertNotIn("is a correct result", text)
+        self.assertIn("it carries nothing of the part's appearance", text)
+        self.assertIn("a round part's mask is a plain disc", text)
 
     def test_template_asks_a_mesh_review_the_mesh_third_question(self):
         # Issues #2047–#2048: on the mesh path the third question's

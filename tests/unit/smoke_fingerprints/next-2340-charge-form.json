@@ -1,0 +1,36 @@
+{
+  "issues": [
+    "#2340"
+  ],
+  "note": "The fingerprints the twelve tracked reviewed cases carried until the mask charge's form was revised (issue #2340). The charge carries the same definition with no verdict-shaped sentence in it \u2014 the version-11 wording's sentence pronouncing a mask that covers its region exactly a correct result stood as a complete judgement the reply could quote instead of judging, and the mask-charge pilot's readings on the charged case echoed the prompt and failed to parse \u2014 and the review contract is version 12; every reviewed case's fingerprint carries the review's identity, whose closure holds the assembled prompt, so the identity of every case the review reads moved while no generation code did. The entries the laptop holds under the old values read stale and are owed a re-run under the review as it now stands; for the corpus v2 specimens that re-run is the re-standing the #2340 tuning line stages behind this landing.",
+  "pin": "PRE_2340_CHARGE_FORM_ACTION_FINGERPRINTS",
+  "seq": null,
+  "supersedes": {
+    "action:body": "d95717e0ca6d0330",
+    "action:cutout": "46f900bcd494223a",
+    "action:flatanim": "4228a012a0f4ff48",
+    "action:generate": "161d7896ce237663",
+    "action:i2v": "be60f1b0fbe9980d",
+    "action:icon": "4ef63eef0d71b56f",
+    "action:preview": "e58212d0578acb88",
+    "action:smooth": "631e4851d80e592f",
+    "action:sound": "1936b58cb1ac668d",
+    "action:tile": "b17de578cc9605cd",
+    "action:variant": "09b5cf80f12ebaed",
+    "action:wang": "9aaec2b5473fe642"
+  },
+  "values": {
+    "action:body": "2781ff2d165ac653",
+    "action:cutout": "4b0cfd3e445bd64e",
+    "action:flatanim": "4d2578a4ea3a7d18",
+    "action:generate": "3f64049711eba423",
+    "action:i2v": "75055663d026cfd2",
+    "action:icon": "a87aa63b222ad24f",
+    "action:preview": "d641c8255a6e5f1c",
+    "action:smooth": "d4c7329a564862a8",
+    "action:sound": "75c97b21d3ef449d",
+    "action:tile": "500d2547cdcffeb7",
+    "action:variant": "61b56616ace163f1",
+    "action:wang": "794a6944defef42b"
+  }
+}
