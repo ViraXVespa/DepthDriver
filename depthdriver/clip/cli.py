@@ -113,6 +113,13 @@ def t_continuity(a):
     return res
 
 
+def t_colourmatch(a):
+    out, facts = edit.colourmatch(a.clip, _out(a, "colourmatch"), a.ref or None, a.strength)
+    res = _done(out, audio=edit.audio_report(a.clip, out))
+    res.update(facts)
+    return res
+
+
 def t_sigscan(a):
     box = None
     if a.box:
@@ -273,6 +280,13 @@ def _s_continuity(p):
     _clip(p)
 
 
+def _s_colourmatch(p):
+    _clip(p)
+    p.add_argument("--ref", help="the footing to match onto: a reference clip (its whole-clip palette) or a still frame (its palette); default: the clip's own first scene")
+    p.add_argument("--strength", type=float, default=1.0, help="how much of the match to apply, 0..1 (default 1)")
+    _out_flag(p)
+
+
 def _s_sigscan(p):
     _clip(p)
     p.add_argument("--near", required=True, metavar="COLOR", help="count pixels within --tol of this colour (#rrggbb or r,g,b)")
@@ -391,6 +405,7 @@ TOOLS = [
     ("mix", "lay a music bed under a clip's voice: the bed ducks by --duck dB where the voice speaks (its attack and release timed), takes a hit at each --hit cut point, and loops or trims to the clip's length; the picture is carried untouched and the result carries the mix's measured account", t_mix, _s_mix),
     ("master", "master a clip's soundtrack to a named loudness for posting: its integrated loudness is measured (BS.1770), one linear gain takes it to --target LUFS with the true peak held under --ceiling dBTP, and the delivered file is re-measured — the result carries the loudness, true peak and loudness range before and after, the gain applied, and the miss against the target; the picture is carried untouched", t_master, _s_master),
     ("continuity", "read a clip's internal continuity: the scene cuts, blends and palette shifts inside it, each with its time, and the palette of each scene", t_continuity, _s_continuity),
+    ("colourmatch", "bring a clip's scenes onto one colour footing: each scene is matched to a reference clip or frame — or to the clip's own first scene — by a per-channel gain and offset computed from the scenes' measured palettes, and the result carries each scene's palette and its distance to the footing, before and after, read off the delivered file", t_colourmatch, _s_colourmatch),
     ("sigscan", "count a colour signature in every frame of a clip: the per-frame counts, the frames it is present in, the highest count in any frame, and whether the clip is clean of it", t_sigscan, _s_sigscan),
     ("caption", "write a caption, or timed captions, over a clip", t_caption, _s_caption),
     ("title", "an animated title card from one line of text: the type reveals letter by letter, opens its tracking, or slides into place, its progress run through a named easing curve, then holds; the content (words, colours, font) is the caller's", t_title, _s_title),
