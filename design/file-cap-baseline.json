@@ -74,89 +74,95 @@
   ]
  },
  {
-  "path": "depthdriver/cli/main.py",
-  "bytes": 70629,
-  "raises": [
-   {
-    "from": 51536,
-    "to": 53262,
-    "reason": "cmd_init learns TOML-safe name quoting with a parse-back check, and cmd_run learns to refuse unknown types and steps before building a plan (issues #1869, #1871)",
-    "issue": "#1869"
-   },
-   {
-    "from": 53262,
-    "to": 57943,
-    "reason": "dd init trims the starter relations/streams to a --types subset so the scaffolded game passes dd check, and dd doctor detects the machine's GPU and judges fit against the card actually present (issues #1776, #1849)",
-    "issue": "#1849"
-   },
-   {
-    "from": 57943,
-    "to": 58045,
-    "reason": "dd nodes lands (issue #2024): cli/main.py registers the nodes command beside setup, and core/check.py composes the registry's problems into dd check",
-    "issue": "#2024"
-   },
-   {
-    "from": 58045,
-    "to": 58143,
-    "reason": "brand assets coverage: depthdriver/brand.py lands (the declaration, the derivation, the prove check behind dd brand), and cli/main.py registers the brand command beside glyphs",
-    "issue": "#2084"
-   },
-   {
-    "from": 58143,
-    "to": 58307,
-    "reason": "design/file-cap-baseline.json,design/docs-baseline.json",
-    "issue": "#1950"
-   },
-   {
-    "from": 58307,
-    "to": 59394,
-    "reason": "the migration registry (issue #1948): the new core/migrations.py, the dd migrate --dry-run wiring in cli/main.py, and the schema-upgrade offer in core/check.py",
-    "issue": "#1948"
-   },
-   {
-    "from": 59394,
-    "to": 60701,
-    "reason": "dd init mints the project's fixed id and writes it into the config at setup (issue #1959)",
-    "issue": "#1959"
-   },
-   {
-    "from": 60701,
-    "to": 61325,
-    "reason": "issue #1745: plan_files judges presence at the recorded folder — the dest-anchored presence read in setup's download plan",
-    "issue": "#1745"
-   },
-   {
-    "from": 61325,
-    "to": 62143,
-    "reason": "issue #1914: a brick's requires, inputs and gates are read — the declarations reader lands in catalog/bricks.py and its shares land in load, check, the Build list and the doctor",
-    "issue": "#1914"
-   },
-   {
-    "from": 62143,
-    "to": 64368,
-    "reason": "the setup hook for starter-scenario generation (issue #1935): dd init generates the starters after the game loads and reports, in plain words, what was written, what already stood, and which style default was taken",
-    "issue": "#1935"
-   },
-   {
-    "from": 64368,
-    "to": 65633,
-    "reason": "CONTRIBUTING.md",
-    "issue": "#1782"
-   },
-   {
-    "from": 65633,
-    "to": 65839,
-    "reason": "depthdriver/sizes/runner.py",
-    "issue": "#1775"
-   },
-   {
-    "from": 65839,
-    "to": 70629,
-    "reason": "depthdriver/drivers/run.py",
-    "issue": "#1808"
-   }
-  ]
- },
+    "path": "depthdriver/cli/main.py",
+    "bytes": 74238,
+    "raises": [
+      {
+        "from": 51536,
+        "to": 53262,
+        "reason": "cmd_init learns TOML-safe name quoting with a parse-back check, and cmd_run learns to refuse unknown types and steps before building a plan (issues #1869, #1871)",
+        "issue": "#1869"
+      },
+      {
+        "from": 53262,
+        "to": 57943,
+        "reason": "dd init trims the starter relations/streams to a --types subset so the scaffolded game passes dd check, and dd doctor detects the machine's GPU and judges fit against the card actually present (issues #1776, #1849)",
+        "issue": "#1849"
+      },
+      {
+        "from": 57943,
+        "to": 58045,
+        "reason": "dd nodes lands (issue #2024): cli/main.py registers the nodes command beside setup, and core/check.py composes the registry's problems into dd check",
+        "issue": "#2024"
+      },
+      {
+        "from": 58045,
+        "to": 58143,
+        "reason": "brand assets coverage: depthdriver/brand.py lands (the declaration, the derivation, the prove check behind dd brand), and cli/main.py registers the brand command beside glyphs",
+        "issue": "#2084"
+      },
+      {
+        "from": 58143,
+        "to": 58307,
+        "reason": "design/file-cap-baseline.json,design/docs-baseline.json",
+        "issue": "#1950"
+      },
+      {
+        "from": 58307,
+        "to": 59394,
+        "reason": "the migration registry (issue #1948): the new core/migrations.py, the dd migrate --dry-run wiring in cli/main.py, and the schema-upgrade offer in core/check.py",
+        "issue": "#1948"
+      },
+      {
+        "from": 59394,
+        "to": 60701,
+        "reason": "dd init mints the project's fixed id and writes it into the config at setup (issue #1959)",
+        "issue": "#1959"
+      },
+      {
+        "from": 60701,
+        "to": 61325,
+        "reason": "issue #1745: plan_files judges presence at the recorded folder \u2014 the dest-anchored presence read in setup's download plan",
+        "issue": "#1745"
+      },
+      {
+        "from": 61325,
+        "to": 62143,
+        "reason": "issue #1914: a brick's requires, inputs and gates are read \u2014 the declarations reader lands in catalog/bricks.py and its shares land in load, check, the Build list and the doctor",
+        "issue": "#1914"
+      },
+      {
+        "from": 62143,
+        "to": 64368,
+        "reason": "the setup hook for starter-scenario generation (issue #1935): dd init generates the starters after the game loads and reports, in plain words, what was written, what already stood, and which style default was taken",
+        "issue": "#1935"
+      },
+      {
+        "from": 64368,
+        "to": 65633,
+        "reason": "CONTRIBUTING.md",
+        "issue": "#1782"
+      },
+      {
+        "from": 65633,
+        "to": 65839,
+        "reason": "depthdriver/sizes/runner.py",
+        "issue": "#1775"
+      },
+      {
+        "from": 65839,
+        "to": 70629,
+        "reason": "depthdriver/drivers/run.py",
+        "issue": "#1808"
+      },
+      {
+        "from": 70629,
+        "to": 74238,
+        "reason": "the served demo (issue #2456): the demo flag and its public-name declaration on the CLI and the serving shell; the front door, config and decision records of the same change",
+        "issue": "#2456"
+      }
+    ]
+  },
  {
     "path": "depthdriver/clip/cli.py",
     "bytes": 23288,
@@ -1789,29 +1795,35 @@
   "bytes": 16775
  },
  {
-  "path": "depthdriver/studio/fastapi_server.py",
-  "bytes": 43633,
-  "raises": [
-   {
-    "from": 32802,
-    "to": 37785,
-    "reason": "the #1841 transport boundary lands in the shell: the _OwnOrigin middleware, the served-hosts derivation and its docstring, and the module docstring's paragraph naming the deliberate break",
-    "issue": "#1841"
-   },
-   {
-    "from": 37785,
-    "to": 42822,
-    "reason": "the PIN login attempt limit (#1842): the per-address throttle, its plain-words waits and the login handler's pause refusal live in the studio's FastAPI shell",
-    "issue": "#1842"
-   },
-   {
-    "from": 42822,
-    "to": 43633,
-    "reason": "the chunked-body read (#1844): the streamed body read with its running-total cap lives in body_of in the studio's FastAPI shell",
-    "issue": "#1844"
-   }
-  ]
- },
+    "path": "depthdriver/studio/fastapi_server.py",
+    "bytes": 44301,
+    "raises": [
+      {
+        "from": 32802,
+        "to": 37785,
+        "reason": "the #1841 transport boundary lands in the shell: the _OwnOrigin middleware, the served-hosts derivation and its docstring, and the module docstring's paragraph naming the deliberate break",
+        "issue": "#1841"
+      },
+      {
+        "from": 37785,
+        "to": 42822,
+        "reason": "the PIN login attempt limit (#1842): the per-address throttle, its plain-words waits and the login handler's pause refusal live in the studio's FastAPI shell",
+        "issue": "#1842"
+      },
+      {
+        "from": 42822,
+        "to": 43633,
+        "reason": "the chunked-body read (#1844): the streamed body read with its running-total cap lives in body_of in the studio's FastAPI shell",
+        "issue": "#1844"
+      },
+      {
+        "from": 43633,
+        "to": 44301,
+        "reason": "the served demo (issue #2456): the demo flag and its public-name declaration on the CLI and the serving shell; the front door, config and decision records of the same change",
+        "issue": "#2456"
+      }
+    ]
+  },
  {
   "path": "depthdriver/studio/feedback.py",
   "bytes": 11783
@@ -2052,7 +2064,7 @@
  },
  {
     "path": "tools/affected_tests.py",
-    "bytes": 27666,
+    "bytes": 27642,
     "raises": [
       {
         "from": 25726,
@@ -2182,10 +2194,6 @@
       }
     ]
   },
- {
-  "path": "tools/build_pages_demo.py",
-  "bytes": 17889
- },
  {
   "path": "tools/build_showcase.py",
   "bytes": 24531
@@ -2529,41 +2537,41 @@
     ]
   },
  {
-  "path": "tools/pre_pr_gate.py",
-  "bytes": 22265,
-  "raises": [
-   {
-    "from": 14734,
-    "to": 14907,
-    "reason": "the gate collects the declared code-map check's verdict with the other declared checks, and its header names the #2055 reconciliation",
-    "issue": "#2055"
-   },
-   {
-    "from": 14907,
-    "to": 15021,
-    "reason": "tools/coupling.py is the coupling pattern's one tool: a single stdlib file carried identically by every coupled repo",
-    "issue": "#2112"
-   },
-   {
-    "from": 15021,
-    "to": 16673,
-    "reason": "tools/pre_pr_gate.py",
-    "issue": "#2162"
-   },
-   {
-    "from": 16673,
-    "to": 17236,
-    "reason": "the gate's docstring records its residual nature (the #2233 shrink): the local runner for the declaration's direct steps, with the incapacity judgment retired from the step runner to the one landing-check consumption",
-    "issue": "#2233"
-   },
-   {
-    "from": 17236,
-    "to": 22265,
-    "reason": "the gate gains the host gate-slot semaphore (issue #2349): at most two gates run their checks on this host at once, held as an flock slot for the whole run, with printed waiting lines — the cap as mechanism, not convention",
-    "issue": "#2349"
-   }
-  ]
- },
+    "path": "tools/pre_pr_gate.py",
+    "bytes": 21759,
+    "raises": [
+      {
+        "from": 14734,
+        "to": 14907,
+        "reason": "the gate collects the declared code-map check's verdict with the other declared checks, and its header names the #2055 reconciliation",
+        "issue": "#2055"
+      },
+      {
+        "from": 14907,
+        "to": 15021,
+        "reason": "tools/coupling.py is the coupling pattern's one tool: a single stdlib file carried identically by every coupled repo",
+        "issue": "#2112"
+      },
+      {
+        "from": 15021,
+        "to": 16673,
+        "reason": "tools/pre_pr_gate.py",
+        "issue": "#2162"
+      },
+      {
+        "from": 16673,
+        "to": 17236,
+        "reason": "the gate's docstring records its residual nature (the #2233 shrink): the local runner for the declaration's direct steps, with the incapacity judgment retired from the step runner to the one landing-check consumption",
+        "issue": "#2233"
+      },
+      {
+        "from": 17236,
+        "to": 22265,
+        "reason": "the gate gains the host gate-slot semaphore (issue #2349): at most two gates run their checks on this host at once, held as an flock slot for the whole run, with printed waiting lines \u2014 the cap as mechanism, not convention",
+        "issue": "#2349"
+      }
+    ]
+  },
  {
     "path": "tools/probes.py",
     "bytes": 47862,
@@ -2584,7 +2592,7 @@
   },
  {
     "path": "tools/release_check.py",
-    "bytes": 24747,
+    "bytes": 21091,
     "raises": [
       {
         "from": 23516,
@@ -2601,9 +2609,9 @@
     ]
   },
  {
-  "path": "tools/resolve_generated.py",
-  "bytes": 14237
- },
+    "path": "tools/resolve_generated.py",
+    "bytes": 13689
+  },
  {
   "path": "tools/roadmap_check.py",
   "bytes": 19224,

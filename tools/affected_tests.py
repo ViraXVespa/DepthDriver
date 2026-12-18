@@ -86,7 +86,7 @@ def all_test_modules() -> set[str]:
 # their own file imports: the roadmap source and the surfaces that read
 # it (test_config, test_mcp, test_marks), the vocabularies every surface must
 # agree on (test_vocabularies), the golden archive the practice story is
-# replayed against (test_golden), the demo population built from the whole
+# replayed against, the demo population built from the whole
 # studio (test_demo), and this selector's expectations about the test
 # tree itself (test_affected_tests). A change the diff-based selection maps
 # elsewhere — or nowhere — can flip any of them: a test file gaining an

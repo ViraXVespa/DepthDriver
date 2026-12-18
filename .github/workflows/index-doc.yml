@@ -3,8 +3,7 @@ name: What-it-does index
 # The what-it-does index (docs/INDEX.md) is generated from the CLI
 # parser, the feature tour, and the MCP registry by
 # tools/index_doc.py. This workflow carries the page onto main
-# whenever one of its sources changes, the same way
-# .github/workflows/pages.yml carries the demo.
+# whenever one of its sources changes.
 #
 # The trigger paths are the index_doc guard's inputs
 # (GUARD_INPUTS in tools/affected_tests.py) except the page itself.

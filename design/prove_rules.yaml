@@ -122,6 +122,38 @@ checks:
       - "tests/unit/smoke_fingerprints/094-1855-territory.json|next-1855.json"
       - "tests/unit/smoke_fingerprints/094-1855-workflow.json|next-1855.json"
       - "design/prove_rules.yaml|next-1855.json"
+      # The served demo (issue #2456) removed the committed
+      # demo/ tree, its Pages build (tools/build_pages_demo.py)
+      # and the mirrored API (tools/pages_demo/demo-api.js).
+      # Their names survive in the records of the removal
+      # itself — the superseding decision entry and the entry
+      # it supersedes in docs/decisions.md, the mirror sweep's
+      # worked example in protocol/cutter.md, and the
+      # append-only baseline growth records that denominated
+      # the build's arrival — where they name what was true
+      # then, not a route anything still takes. They survive
+      # also as namesakes: files of the same name that other
+      # surfaces generate or stage for their own purposes (a
+      # dataset fixture's side view, the smoke stager's sound
+      # file, the population build's own hero still), which
+      # never named the demo's copies. Those surviving
+      # namings are confessed here, file by file — this
+      # ruleset's own naming of them, in this confession,
+      # included; any other naming of the removed files is
+      # drift and fails.
+      - "docs/decisions.md|tools/pages_demo/demo-api.js"
+      - "docs/decisions.md|tools/build_pages_demo.py"
+      - "protocol/cutter.md|demo-api.js"
+      - "design/baseline-growth.d/0000-ledger.json|tools/build_pages_demo.py"
+      - "design/baseline-growth.json|tools/build_pages_demo.py"
+      - "design/file-cap-baseline.json|tools/build_pages_demo.py"
+      - "design/prove_rules.yaml|tools/build_pages_demo.py"
+      - "design/prove_rules.yaml|demo-api.js"
+      - "tests/unit/test_dataset.py|hero-side.png"
+      - "tests/unit/test_mcp.py|hero-side.png"
+      - "depthdriver/smoke/media.py|sound.wav"  # release-check: allow (the module's own filename trips the game-words list; the confession names the file it confesses)
+      - "tests/unit/test_smoke.py|sound.wav"
+      - "tools/build_demo.py|sim-hero-sim-front.png"
   docs-size:
     limit: 8000
     tiers:

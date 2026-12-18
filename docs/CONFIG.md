@@ -243,7 +243,8 @@ Environment overrides: `DD_COMFY_URL`, `DD_COMFY_ROOT`, `DD_COMFY_OUTPUT`, `DD_C
 `[diarizer]` commands), `DD_FFMPEG`, `DD_FFPROBE`, `DD_TESSERACT` (where the optional programs are, if not on PATH), `DD_GPU_PROFILE`, `DD_STUDIO_HOST`, `DD_STUDIO_PORT`, `DD_STUDIO_PIN`, `DD_ME_NAME`, `DD_GITHUB_REPO`,
 `DD_LAPTOP_QUEUE` (where the laptop-queue client stands, for the jobs `dd data train-lora` submits).
 `DD_STUDIO_VERBOSE` turns on the studio server's request log. Practice mode: `DD_SIMULATE=1` (or
-`--simulate`); `DD_SIM_DELAY` sets seconds per fake stage.
+`--simulate`); `DD_SIM_DELAY` sets seconds per fake stage. Demo mode: `DD_DEMO=1` (or `--demo`);
+`DD_DEMO_NAME` names the public name a demo serve answers to (or `--demo-name`).
 
 ## Hardware profiles (`profiles/<id>.toml`, schema `dd.profile/1`)
 

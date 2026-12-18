@@ -97,7 +97,7 @@ class Run:
 
     def check(self, pg, name: str) -> None:
         pg.wait_for_timeout(250)
-        # The classic shell reads through #view (screen_scan's pruned
+        # The classic shell reads through #view (its pruned-clone
         # clone); the Smoke page lives in the new studio's shell, whose
         # root is #root — scan what a visitor reads there instead. On
         # the SPA shell the action-id scan does not run: the smoke

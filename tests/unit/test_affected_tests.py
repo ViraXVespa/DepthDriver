@@ -81,7 +81,6 @@ class Selector(unittest.TestCase):
         # the guards' and the always-run set's business), and a
         # fingerprint record selects the suite that folds it.
         self.assertEqual(at.select_tests(["changelog/unreleased/0.9.99-x.md"]), set())
-        self.assertEqual(at.select_tests(["demo/demo-data.json"]), set())
         self.assertEqual(at.select_tests(["showcase/index.html"]), set())
         self.assertEqual(at.select_tests([".gitignore"]), set())
         self.assertEqual(at.select_tests(["tests/unit/smoke_fingerprints/050-x.json"]),
