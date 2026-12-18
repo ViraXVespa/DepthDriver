@@ -2347,17 +2347,23 @@
   ]
  },
  {
-  "path": "tools/release_check.py",
-  "bytes": 23945,
-  "raises": [
-   {
-    "from": 23516,
-    "to": 23945,
-    "reason": "CONTRIBUTING.md",
-    "issue": "#1782"
-   }
-  ]
- },
+    "path": "tools/release_check.py",
+    "bytes": 24747,
+    "raises": [
+      {
+        "from": 23516,
+        "to": 23945,
+        "reason": "CONTRIBUTING.md",
+        "issue": "#1782"
+      },
+      {
+        "from": 23945,
+        "to": 24747,
+        "reason": "the NOTICE game-word exemption (issue #2429): the game-words bullet names it, GAME_WORD_EXEMPT_FILES records the ruling, the scan loop reads it on the game-word line only",
+        "issue": "#2429"
+      }
+    ]
+  },
  {
   "path": "tools/resolve_generated.py",
   "bytes": 14237
