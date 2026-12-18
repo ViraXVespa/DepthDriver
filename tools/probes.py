@@ -171,15 +171,20 @@ def gh_json(args: list[str]) -> object:
     return json.loads(run(["gh"] + args, timeout=120))
 
 
+def ps_command(remote_path: str, tail: int | None = None) -> str:
+    """The PowerShell for a host read. The path expression stands inside
+    double quotes: unquoted, `$env:USERPROFILE\\...` fails to parse in
+    expression position (the variable ends at the backslash)."""
+    if tail:
+        return f'Get-Content "{remote_path}" -Tail {tail} | Out-String'
+    return f'Get-Content "{remote_path}" -Raw'
+
+
 def ps_read(remote_path: str, tail: int | None = None) -> str:
     """Read a file on the gpu-host through the proven ssh route.
     remote_path is a PowerShell expression, evaluated on the host."""
-    if tail:
-        ps = f"Get-Content ({remote_path}) -Tail {tail} | Out-String"
-    else:
-        ps = f"Get-Content ({remote_path}) -Raw"
     import base64
-    encoded = base64.b64encode(ps.encode("utf-16-le")).decode("ascii")
+    encoded = base64.b64encode(ps_command(remote_path, tail).encode("utf-16-le")).decode("ascii")
     return run(SSH + ["powershell", "-NoProfile", "-EncodedCommand", encoded], timeout=90)
 
 

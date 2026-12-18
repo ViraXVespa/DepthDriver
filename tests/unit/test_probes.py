@@ -112,6 +112,15 @@ class SurfaceParseTests(unittest.TestCase):
         self.assertEqual(pr.record_contains("a 47 b x9", ["47", "x9"]), [])
 
 
+class HostReadTests(unittest.TestCase):
+    def test_the_host_path_stands_quoted_in_the_powershell(self):
+        cmd = pr.ps_command(pr.FEEDER_STATE)
+        self.assertTrue(cmd.startswith('Get-Content "$env:USERPROFILE'))
+        self.assertTrue(cmd.endswith('" -Raw'))
+        tailed = pr.ps_command(pr.WATCHER_LOG, tail=400)
+        self.assertIn('" -Tail 400', tailed)
+
+
 class FilingShapeTests(unittest.TestCase):
     def test_verdict_records_a_divergence_without_collision(self):
         with tempfile.TemporaryDirectory() as td:
