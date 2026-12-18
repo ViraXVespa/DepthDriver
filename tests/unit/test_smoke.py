@@ -15510,6 +15510,32 @@ class ReviewTests(TempDirCase):
         self.assertIsNotNone(kept_sheet)
         self.assertEqual(kept_sheet.read_bytes(), seen["bytes"])
 
+    def test_review_record_keeps_the_raw_reply(self):
+        """The record carries the reply the verdict stands on, whole,
+        beside the parsed explanation (issue #2340)."""
+        case = self.cases["workflow:qwen-int8"]
+        self._record(case.id)
+        outcome = self._reviews(case.id, ask=lambda p, t: self.ONE_NO)
+        self.assertEqual(outcome["results"][0]["outcome"], "fail")
+        review = ledger_mod.load(self.ledger_file)["cases"][case.id]["review"]
+        self.assertEqual(review["reply"], self.ONE_NO)
+
+    def test_review_record_keeps_an_unparseable_reply_whole(self):
+        """The defect's own case: a reply that fails to parse leaves
+        only a fragment in the explanation, so the record keeps the
+        full text — the reply's form is the evidence a tuning line
+        iterates on, and it is unrecoverable without it (issue
+        #2340)."""
+        case = self.cases["workflow:qwen-int8"]
+        self._record(case.id)
+        prose = ("The picture shows a scene that passed through several "
+                 "transformations on its way to this state, none of "
+                 "which can be tied to the questions as they were asked.")
+        outcome = self._reviews(case.id, ask=lambda p, t: prose)
+        self.assertEqual(outcome["results"][0]["outcome"], "unparseable")
+        review = ledger_mod.load(self.ledger_file)["cases"][case.id]["review"]
+        self.assertEqual(review["reply"], prose)
+
     # -- the contact sheet
     def test_sheet_composes_numbered_panels(self):
         panels = []

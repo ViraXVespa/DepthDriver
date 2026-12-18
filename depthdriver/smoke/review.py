@@ -21,10 +21,15 @@ questions it answers No to.
 
 The review is a layer over the machine verdict, never a replacement:
 the ledger entry keeps the checkers' verdict and gains a `review`
-record — the three answers, the explanation, the reviewing workflow
-and model, the time, and the fingerprint of the run it judged, so a
-re-run makes the old review stale like everything else (a fresh entry
-simply carries no review until the step runs again). A reply that
+record — the three answers, the explanation, the raw reply the
+answers were read from, the reviewing workflow and model, the time,
+and the fingerprint of the run it judged, so a re-run makes the old
+review stale like everything else (a fresh entry simply carries no
+review until the step runs again). The raw reply stands whole
+beside the parsed explanation on purpose: a reply that fails to
+parse leaves only a fragment in the explanation, and the fragment
+cannot carry a diagnosis of the reply's own form — the tuning line
+that iterates on reply form reads the full text (issue #2340). A reply that
 states a final answer is read by it — the labelled statement is the
 verdict, not the Yes/No words its deliberation used on the way, and
 the stored explanation is only what follows the statement, where the
@@ -1648,6 +1653,14 @@ def review_entry(case, entry: dict, *, ask, sheet_dir: Path,
               "workflow": workflow, "model": model, "outcome": outcome,
               "contract": CONTRACT_VERSION,
               "answers": answers, "explanation": explanation}
+    # The raw reply the verdict stands on, kept whole beside the
+    # parsed explanation (issue #2340): the explanation of a reply
+    # that failed to parse is only a fragment of it, and the reply's
+    # form — the thing a parse failure is evidence about — reads
+    # only in the full text. `reply` here is the final reply, the
+    # one the answers were read from, as packet_prompt below is the
+    # final prompt.
+    record["reply"] = reply
     if asks > 1:
         record["asks"] = asks
     if hollow is not None:
