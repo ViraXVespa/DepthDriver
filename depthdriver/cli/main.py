@@ -478,9 +478,9 @@ def _models_dir(host: dict) -> Path | None:
 
 def _doctor_route(game):
     """The game's generation route, resolved by the run path's own
-    resolver (issue #2392): the read every run takes
-    (`drivers.backends.for_game`), so the doctor's route verdict and
-    the run's route can never disagree. Returns (backend, None), or
+    resolver (issue #2392): the same read every run takes in
+    `drivers.backends`, so the doctor's route verdict and the run's
+    route can never disagree. Returns (backend, None), or
     (None, words) when the resolver refuses the declaration — the
     refusal is the doctor's to report, not to die on."""
     from depthdriver.drivers import backends
