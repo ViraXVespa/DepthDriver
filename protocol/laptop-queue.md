@@ -284,17 +284,21 @@ beside it.
   run-list's top level) may carry `class`, `touches`, and `cpus` —
   in the payload, or via `laptop-queue.py`'s `--class` /
   `--touches` / `--cpus` flags on `submit`, `submit-batch`, and
-  `stage`. A CPU-class job MUST declare `class: "cpu"` and
-  `touches: []` — the touch list present and empty, from the closed
-  vocabulary `gpu` / `checkout` / `studio` / `scratch`: the tenant
-  affirmatively declares "this job touches nothing shared." A job
-  whose work writes only its own job home declares `touches: []`;
-  its own scratch is not shared scratch. `cpus: N` (a positive
-  integer) is optional and admission-binding.
+  `stage`. A CPU-class job MUST declare `class: "cpu"` and no
+  shared-state touch, declared or derived. Its `touches` list —
+  from the closed vocabulary `gpu` / `checkout` / `studio` /
+  `scratch` — may stand present and empty (the tenant
+  affirmatively declaring "this job touches nothing shared") or
+  absent altogether: absence reads as no touches declared, and
+  the declaration is the act (cured 2026-12-18 — the absent-list
+  promotion that overrode a `cpu` declaration is removed; see
+  the history). A job whose work writes only its own job home
+  touches nothing shared; its own scratch is not shared scratch.
+  `cpus: N` (a positive integer) is optional and
+  admission-binding.
 - **GPU in effect.** Anything else is GPU-class in effect, whatever
   it declares: no `class` at all (every existing job is unchanged);
-  `class: "cpu"` with `touches` absent (an absent list is not an
-  empty list — the scratch-lock guard); a non-empty touch list; or
+  a non-empty touch list; or
   a **derived** touch, which the client unions in from the job's
   own shape so a tenant cannot under-declare by omission — kind
   `deploy-studio` derives `studio`; `checkout.mode` `main` or
@@ -545,3 +549,13 @@ hidden consoles and were verified windowless by the same sampling.
   to the next promotable job on a different route. The design
   denomination, with the Author's amendment of the same day,
   stands on issue #431.
+- 2026-12-18 (#2353 cure): the classifier's absent-list promotion
+  is removed. A job declaring `class: "cpu"` with `touches`
+  absent — and no declared or derived touch — is CPU-class in
+  effect; its stamp's reason says no touches declared and none
+  derived. The 2026-12-17 rule read absence as a failed
+  declaration and promoted the job to the GPU lane (specimen:
+  the GR #1091 seat's cpu-declared verification job, stamped
+  gpu, holding the lane by classification). A declared or
+  derived touch still rides GPU in effect, and an undeclared
+  job's derivation is unchanged.
