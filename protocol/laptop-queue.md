@@ -281,42 +281,45 @@ line (everything that has ever run here, unchanged) and a CPU lane
 beside it.
 
 - **The declaration.** A job (or a staged entry, or a batch
-  run-list's top level) may carry `class`, `touches`, and `cpus` —
-  in the payload, or via `laptop-queue.py`'s `--class` /
-  `--touches` / `--cpus` flags on `submit`, `submit-batch`, and
-  `stage`. A CPU-class job MUST declare `class: "cpu"` and no
-  shared-state touch, declared or derived. Its `touches` list —
-  from the closed vocabulary `gpu` / `checkout` / `studio` /
-  `scratch` — may stand present and empty (the tenant
-  affirmatively declaring "this job touches nothing shared") or
-  absent altogether: absence reads as no touches declared, and
-  the declaration is the act (cured 2026-12-18 — the absent-list
-  promotion that overrode a `cpu` declaration is removed; see
-  the history). A job whose work writes only its own job home
-  touches nothing shared; its own scratch is not shared scratch.
-  `cpus: N` (a positive integer) is optional and
+  run-list's top level) MUST declare its class: it carries
+  `class`, and may carry `touches` and `cpus` — in the payload,
+  or via `laptop-queue.py`'s `--class` / `--touches` / `--cpus`
+  flags on `submit`, `submit-batch`, and `stage`. A job declaring
+  no class is refused at submit/stage preflight, naming the cure
+  (GR #1170: no lane by default). A `touches` list — from the
+  closed vocabulary `gpu` / `checkout` / `studio` / `scratch` —
+  may stand present and empty (the tenant affirmatively
+  declaring "this job touches nothing shared") or absent
+  altogether: absence reads as no touches declared, and the
+  distinction stands in the stamp's reasons (the absent-list
+  promotion that once overrode a `cpu` declaration was removed
+  2026-12-18; see the history). A job whose work writes only its
+  own job home touches nothing shared; its own scratch is not
+  shared scratch. `cpus: N` (a positive integer) is optional and
   admission-binding.
-- **GPU in effect.** Anything else is GPU-class in effect, whatever
-  it declares: no `class` at all (every existing job is unchanged);
-  a non-empty touch list; or
-  a **derived** touch, which the client unions in from the job's
-  own shape so a tenant cannot under-declare by omission — kind
-  `deploy-studio` derives `studio`; `checkout.mode` `main` or
-  `branch` derives `checkout`; kind `dd` derives `checkout` (it
-  runs the shared checkout's own code); a `workdir` inside the
-  shared checkout derives `checkout`, inside the studio checkout,
-  `studio`. An unknown `class` value or `touches` entry is refused
-  at submit/stage preflight, naming the bad value — a typo never
-  silently becomes a declaration. The feeder's `entry_problem` is
-  the second line: the same values make a staged entry malformed,
-  skipped and named.
+- **GPU in effect.** GPU-class in effect follows one path only:
+  `class: "gpu"` declared (GR #1170). A `cpu` declaration is
+  CPU-class in effect full stop — whatever touches stand declared,
+  and whatever touches the client **derives** from the job's own
+  shape: kind `deploy-studio` derives `studio`; `checkout.mode`
+  `main` or `branch` derives `checkout`; kind `dd` derives
+  `checkout` (it runs the shared checkout's own code); a `workdir`
+  inside the shared checkout derives `checkout`, inside the studio
+  checkout, `studio`. Derived and declared touches are recorded on
+  the payload and named in the stamp's reason as standing; they
+  never change the lane a declaration chose — a job that needs
+  the serial line declares `gpu`. An unknown `class` value or
+  `touches` entry is refused at submit/stage preflight, naming
+  the bad value — a typo never silently becomes a declaration.
+  The feeder's `entry_problem` is the second line: the same
+  values make a staged entry malformed, skipped and named.
 - **One derivation, stamped once.** The client computes the outcome
   at submit/stage time and stamps `class_effective` (`gpu`/`cpu`)
-  and `class_reason` (plain words: which declaration or derived
-  touch decided it) on the payload. The runners, the feeder, and
-  the status read all read the stamp; nobody re-derives. The feeder
-  carries the declared fields and the stamp from entry to job file
-  unchanged.
+  and `class_reason` (plain words: which declaration decided it,
+  naming any touches standing as recorded) on the payload. The
+  runners, the feeder, and the status read all read the stamp;
+  nobody re-derives. The feeder carries the declared fields and
+  the stamp from entry to job file unchanged.
 - **The CPU lane.** `run-laptop-queue-cpu.ps1` (task
   `Muse\LaptopQueueCpu`, windowless like every Muse task) admits
   stamped-CPU jobs from `pending-cpu\`: at most `cpu_lane_cap`
@@ -338,8 +341,10 @@ beside it.
   re-queue into `pending-cpu\` at startup; the GPU lane's folders
   are never touched but for the shared `done\`), and a job file
   found in `pending-cpu\` without the CPU stamp is moved to
-  `pending\` for the GPU lane, never run there — undeclared means
-  GPU-class in the lane's code too.
+  `pending\` for the GPU lane, never run there — the runner's
+  standing guard for a hand-placed file; no client-submitted job
+  can stand unstamped, since the client refuses an undeclared
+  job before any file is written (GR #1170).
 - **First tenants, and the measurement that matters.** GR #946's
   Windows witness batches are the lane's first tenants. The
   acceptance measurement is denominated on #2353: a tuning
@@ -559,3 +564,15 @@ hidden consoles and were verified windowless by the same sampling.
   gpu, holding the lane by classification). A declared or
   derived touch still rides GPU in effect, and an undeclared
   job's derivation is unchanged.
+- 2026-12-18 (GR #1170): the default flips — no lane by default.
+  The classifier's remaining promotions are removed: a job
+  declaring no class is refused at submit/stage, naming the
+  cure (the 2026-12-17 rule stamped it GPU by default; specimen:
+  GR #1091's Postgres proof, a job that never touches the GPU,
+  holding the serial lane by classification while DD #2340
+  stood unstaged), and a `cpu` declaration lands in the CPU lane
+  whatever touches stand declared or derived — touches are
+  recorded and named in the stamp's reason, never decisive.
+  GPU-class in effect now follows a `gpu` declaration only. The
+  derivation matrix and live specimens stand on GR #1170's
+  record.
