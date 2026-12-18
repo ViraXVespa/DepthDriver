@@ -208,7 +208,8 @@ class Game:
         return self.recipes.get(f"{type_id}/{step}")
 
     # ---- style lock ----------------------------------------------------------------
-    def style_for(self, type_id: str, pack: dict | None = _USE_GAME_PACK) -> dict:
+    def style_for(self, type_id: str, pack: dict | None = _USE_GAME_PACK, *,
+                  include_type: bool = True) -> dict:
         """Game-wide style plus the per-type override (extend by default, or replace).
 
         The pack's defaults sit underneath both: its prompt and avoid-list come first, then
@@ -219,11 +220,15 @@ class Game:
         (the game's entry wins a repeated name, matching the game-over-type rule). Palette:
         type, then game, then pack — first non-empty wins. `pack` defaults to the game's own
         pack; pass None for no pack (practice mode does this when its pick clears the pack).
-        The result names the pack it used, or None when there is none."""
+        The result names the pack it used, or None when there is none.
+
+        `include_type=False` reads the style without the type's own layer — the pack and
+        the game only. Composition reads it that way when a subject's framing declaration
+        stands the type layer down (style/compose.py, issue #2390)."""
         if pack is _USE_GAME_PACK:
             pack = self.pack
         style = self.config.get("style") or {}
-        over = (style.get("types") or {}).get(type_id) or {}
+        over = ((style.get("types") or {}).get(type_id) or {}) if include_type else {}
         replace = over.get("mode") == "replace"
         sizes = self.export
 

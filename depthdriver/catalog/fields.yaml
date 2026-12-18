@@ -1,6 +1,19 @@
 # Shared field presets. A type file uses one with `- use: NAME`. A game can redefine any of them in types/_fields.yaml.
 schema: dd.fields/1
 summary: {key: summary, label: What it is, kind: long, help: One or two sentences., required: true}
+framing:
+  key: framing
+  label: Framing
+  kind: choice
+  help: 'How this subject''s picture is framed. Plate: one subject on a plain ground — the type''s staging words and the recipe''s prompt stand as written. Full: the ask fills the whole frame (a tile, a material, a backdrop) — the type''s staging words and the recipe''s prompt stand down, and the subject''s own words carry the ask behind the game''s style.'
+  options: [plate, full]
+  default: plate
+  labels: {plate: On a plate, full: Fills the frame}
+negative_drop:
+  key: negative_drop
+  label: Negative words to drop
+  kind: list
+  help: 'Named entries of the step''s negative that this subject''s ask contradicts — a wordmark drops "text" and "letters". Each entry names one whole entry of the composed negative; the drop is recorded on the run, never silent.'
 notes: {key: notes, label: Notes, kind: long}
 sounds:
   key: sounds
