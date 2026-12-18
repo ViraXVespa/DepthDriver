@@ -1,0 +1,185 @@
+{
+  "$id": "https://github.com/ViraXVespa/DepthDriver/schemas/train-run.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "properties": {
+    "architecture": {
+      "enum": [
+        "sdxl",
+        "flux1",
+        "flux2-klein"
+      ]
+    },
+    "dataset": {
+      "properties": {
+        "folder": {
+          "type": "string"
+        },
+        "instances": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "pictures": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "repeats": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "trigger": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "folder",
+        "pictures"
+      ],
+      "type": "object"
+    },
+    "entry": {
+      "type": "string"
+    },
+    "generated": {
+      "type": "string"
+    },
+    "job": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "models": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "minProperties": 1,
+      "type": "object"
+    },
+    "output_name": {
+      "type": "string"
+    },
+    "run_folder": {
+      "type": "string"
+    },
+    "schema": {
+      "const": "dd.train-run/1"
+    },
+    "status": {
+      "enum": [
+        "prepared",
+        "submitted"
+      ]
+    },
+    "subject": {
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "id"
+      ],
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "trainer": {
+      "properties": {
+        "checkout": {
+          "type": "string"
+        },
+        "commit": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "repo": {
+          "enum": [
+            "sd-scripts",
+            "musubi-tuner"
+          ]
+        }
+      },
+      "required": [
+        "repo",
+        "checkout"
+      ],
+      "type": "object"
+    },
+    "training": {
+      "properties": {
+        "epochs": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "flags": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "learning_rate": {
+          "minimum": 0,
+          "type": "number"
+        },
+        "model_version": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "network_alpha": {
+          "minimum": 0,
+          "type": "number"
+        },
+        "network_dim": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "seed": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "network_dim",
+        "network_alpha",
+        "learning_rate",
+        "epochs",
+        "seed"
+      ],
+      "type": "object"
+    }
+  },
+  "required": [
+    "schema",
+    "status",
+    "architecture",
+    "trainer",
+    "entry",
+    "models",
+    "training",
+    "dataset",
+    "output_name"
+  ],
+  "title": "A LoRA training run record (dd data train-lora, issue #1013 piece B)",
+  "type": "object"
+}

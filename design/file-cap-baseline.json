@@ -158,65 +158,83 @@
   ]
  },
  {
-  "path": "depthdriver/clip/cli.py",
-  "bytes": 22827,
-  "raises": [
-   {
-    "from": 16211,
-    "to": 18340,
-    "reason": "docs/TOOLS.md",
-    "issue": "#2077"
-   },
-   {
-    "from": 18340,
-    "to": 19816,
-    "reason": "the loudness master (issue #2073): edit.py gains edit.master and its measured account, cli.py gains the master tool's argument shape and registry entry, TOOLS.md gains the master row and example",
-    "issue": "#2073"
-   },
-   {
-    "from": 19816,
-    "to": 21876,
-    "reason": "the title-animation landing, refreshed over the #2073 master landing: edit.py, cli.py and docs/TOOLS.md grow by the dd clip title tool on the merged tree, denominated per file in design/baseline-growth.d/2078-clip-edit.json, 2078-clip-cli.json and 2078-docs-tools.json (re-drafted on the merged tree)",
-    "issue": "#2078"
-   },
-   {
-    "from": 21876,
-    "to": 22827,
-    "reason": "cli.py gains the colourmatch tool: its runner, its --ref and --strength flags, and its TOOLS registry entry Re-denominated at the third landing refresh onto 4d3125e26: #2078's and #2393's landed raises had moved the bases (cli 21876, edit 114882, TOOLS 31336); this change's growth composes additively on the merged tree (the TOOLS list line now also carries #2078's `title`).",
-    "issue": "#2076"
-   }
-  ]
- },
+    "path": "depthdriver/clip/cli.py",
+    "bytes": 23288,
+    "raises": [
+      {
+        "from": 16211,
+        "to": 18340,
+        "reason": "docs/TOOLS.md",
+        "issue": "#2077"
+      },
+      {
+        "from": 18340,
+        "to": 19816,
+        "reason": "the loudness master (issue #2073): edit.py gains edit.master and its measured account, cli.py gains the master tool's argument shape and registry entry, TOOLS.md gains the master row and example",
+        "issue": "#2073"
+      },
+      {
+        "from": 19816,
+        "to": 21876,
+        "reason": "the title-animation landing, refreshed over the #2073 master landing: edit.py, cli.py and docs/TOOLS.md grow by the dd clip title tool on the merged tree, denominated per file in design/baseline-growth.d/2078-clip-edit.json, 2078-clip-cli.json and 2078-docs-tools.json (re-drafted on the merged tree)",
+        "issue": "#2078"
+      },
+      {
+        "from": 21876,
+        "to": 22827,
+        "reason": "cli.py gains the colourmatch tool: its runner, its --ref and --strength flags, and its TOOLS registry entry Re-denominated at the third landing refresh onto 4d3125e26: #2078's and #2393's landed raises had moved the bases (cli 21876, edit 114882, TOOLS 31336); this change's growth composes additively on the merged tree (the TOOLS list line now also carries #2078's `title`).",
+        "issue": "#2076"
+      },
+      {
+        "from": 22827,
+        "to": 23288,
+        "reason": "issue #2074: clip moves take a named easing curve \u2014 edit.py gains the curve machinery (the generalised _ease and _curve_expr, _blend_boundary, join's curve validation and manifest field, verify_join's containment reading for curved boundaries) and cli.py gains the --curve flags and the curve in both tools' results",
+        "issue": "#2074"
+      }
+    ]
+  },
  {
-  "path": "depthdriver/clip/edit.py",
-  "bytes": 123127,
-  "raises": [
-   {
-    "from": 95995,
-    "to": 104447,
-    "reason": "docs/TOOLS.md",
-    "issue": "#2077"
-   },
-   {
-    "from": 104447,
-    "to": 109027,
-    "reason": "the loudness master (issue #2073): edit.py gains edit.master and its measured account, cli.py gains the master tool's argument shape and registry entry, TOOLS.md gains the master row and example",
-    "issue": "#2073"
-   },
-   {
-    "from": 109027,
-    "to": 114882,
-    "reason": "the title-animation landing, refreshed over the #2073 master landing: edit.py, cli.py and docs/TOOLS.md grow by the dd clip title tool on the merged tree, denominated per file in design/baseline-growth.d/2078-clip-edit.json, 2078-clip-cli.json and 2078-docs-tools.json (re-drafted on the merged tree)",
-    "issue": "#2078"
-   },
-   {
-    "from": 114882,
-    "to": 123127,
-    "reason": "edit.py gains the colour match: the per-scene palette statistics over continuity's sampled frames, the gain and offset derivation with its clamps, the per-scene lookup application, and the measured before/after account read off the delivered file Re-denominated at the third landing refresh onto 4d3125e26: #2078's and #2393's landed raises had moved the bases (cli 21876, edit 114882, TOOLS 31336); this change's growth composes additively on the merged tree (the TOOLS list line now also carries #2078's `title`).",
-    "issue": "#2076"
-   }
-  ]
- },
+    "path": "depthdriver/clip/edit.py",
+    "bytes": 128712,
+    "raises": [
+      {
+        "from": 95995,
+        "to": 104447,
+        "reason": "docs/TOOLS.md",
+        "issue": "#2077"
+      },
+      {
+        "from": 104447,
+        "to": 109027,
+        "reason": "the loudness master (issue #2073): edit.py gains edit.master and its measured account, cli.py gains the master tool's argument shape and registry entry, TOOLS.md gains the master row and example",
+        "issue": "#2073"
+      },
+      {
+        "from": 109027,
+        "to": 114882,
+        "reason": "the title-animation landing, refreshed over the #2073 master landing: edit.py, cli.py and docs/TOOLS.md grow by the dd clip title tool on the merged tree, denominated per file in design/baseline-growth.d/2078-clip-edit.json, 2078-clip-cli.json and 2078-docs-tools.json (re-drafted on the merged tree)",
+        "issue": "#2078"
+      },
+      {
+        "from": 114882,
+        "to": 123127,
+        "reason": "edit.py gains the colour match: the per-scene palette statistics over continuity's sampled frames, the gain and offset derivation with its clamps, the per-scene lookup application, and the measured before/after account read off the delivered file Re-denominated at the third landing refresh onto 4d3125e26: #2078's and #2393's landed raises had moved the bases (cli 21876, edit 114882, TOOLS 31336); this change's growth composes additively on the merged tree (the TOOLS list line now also carries #2078's `title`).",
+        "issue": "#2076"
+      },
+      {
+        "from": 123127,
+        "to": 128670,
+        "reason": "issue #2074: clip moves take a named easing curve \u2014 edit.py gains the curve machinery (the generalised _ease and _curve_expr, _blend_boundary, join's curve validation and manifest field, verify_join's containment reading for curved boundaries) and cli.py gains the --curve flags and the curve in both tools' results",
+        "issue": "#2074"
+      },
+      {
+        "from": 128670,
+        "to": 128712,
+        "reason": "the diff-stale cure (issue #2074): join's new docstring stopped repeating the join verify's function name, so the growth record quoting that name (issue #1723's, in the ledger) stands as written; edit.py moved in the reword",
+        "issue": "#2074"
+      }
+    ]
+  },
  {
   "path": "depthdriver/comfy/client.py",
   "bytes": 28750
@@ -246,23 +264,29 @@
   ]
  },
  {
-  "path": "depthdriver/config/host.py",
-  "bytes": 12536,
-  "raises": [
-   {
-    "from": 12180,
-    "to": 12431,
-    "reason": "dd init trims the starter relations/streams to a --types subset so the scaffolded game passes dd check, and dd doctor detects the machine's GPU and judges fit against the card actually present (issues #1776, #1849)",
-    "issue": "#1849"
-   },
-   {
-    "from": 12431,
-    "to": 12536,
-    "reason": "the [ops] allow comment now states the pkg:op shape keyed by the package's distribution name, as issue #1926 rules it",
-    "issue": "#1926"
-   }
-  ]
- },
+    "path": "depthdriver/config/host.py",
+    "bytes": 14435,
+    "raises": [
+      {
+        "from": 12180,
+        "to": 12431,
+        "reason": "dd init trims the starter relations/streams to a --types subset so the scaffolded game passes dd check, and dd doctor detects the machine's GPU and judges fit against the card actually present (issues #1776, #1849)",
+        "issue": "#1849"
+      },
+      {
+        "from": 12431,
+        "to": 12536,
+        "reason": "the [ops] allow comment now states the pkg:op shape keyed by the package's distribution name, as issue #1926 rules it",
+        "issue": "#1926"
+      },
+      {
+        "from": 12536,
+        "to": 14435,
+        "reason": "piece B (issue #1013): the train_lora tool joins design/mcp-server.md's generated inventory and its group-section row; depthdriver/data/cli.py and depthdriver/mcp/server.py grow by the train-lora command and tool, depthdriver/config/host.py by the [train] section, and depthdriver/data/train.py lands as the runner module \u2014 the per-file growth records stand in design/baseline-growth.d/1013-piece-b-train-lora.json",
+        "issue": "#1013"
+      }
+    ]
+  },
  {
     "path": "depthdriver/config/load.py",
     "bytes": 44253,
@@ -709,7 +733,7 @@
   },
  {
     "path": "depthdriver/data/cli.py",
-    "bytes": 107006,
+    "bytes": 111810,
     "raises": [
       {
         "from": 103812,
@@ -746,6 +770,12 @@
         "to": 107006,
         "reason": "issue #1013 piece A: the dataset-to-kohya adapter (dataset.py's kohya section and write_dataset wiring; cli.py's --kohya/--repeats; server.py's export_dataset kohya arguments)",
         "issue": "#1013"
+      },
+      {
+        "from": 107006,
+        "to": 111810,
+        "reason": "piece B (issue #1013): the train_lora tool joins design/mcp-server.md's generated inventory and its group-section row; depthdriver/data/cli.py and depthdriver/mcp/server.py grow by the train-lora command and tool, depthdriver/config/host.py by the [train] section, and depthdriver/data/train.py lands as the runner module \u2014 the per-file growth records stand in design/baseline-growth.d/1013-piece-b-train-lora.json",
+        "issue": "#1013"
       }
     ]
   },
@@ -781,6 +811,18 @@
   "path": "depthdriver/data/sheet.py",
   "bytes": 14160
  },
+ {
+    "path": "depthdriver/data/train.py",
+    "bytes": 22291,
+    "raises": [
+      {
+        "from": null,
+        "to": 22291,
+        "reason": "piece B (issue #1013): depthdriver/data/train.py lands whole as the kohya training runner module; its growth record stands in design/baseline-growth.d/1013-piece-b-train-lora.json",
+        "issue": "#1013"
+      }
+    ]
+  },
  {
   "path": "depthdriver/data/travel.py",
   "bytes": 10249,
@@ -1109,7 +1151,7 @@
  },
  {
     "path": "depthdriver/mcp/server.py",
-    "bytes": 203382,
+    "bytes": 207156,
     "raises": [
       {
         "from": 177543,
@@ -1199,6 +1241,12 @@
         "from": 202996,
         "to": 203388,
         "reason": "issue #1013 piece A: the dataset-to-kohya adapter (dataset.py's kohya section and write_dataset wiring; cli.py's --kohya/--repeats; server.py's export_dataset kohya arguments)",
+        "issue": "#1013"
+      },
+      {
+        "from": 203388,
+        "to": 207162,
+        "reason": "piece B (issue #1013): the train_lora tool joins design/mcp-server.md's generated inventory and its group-section row; depthdriver/data/cli.py and depthdriver/mcp/server.py grow by the train-lora command and tool, depthdriver/config/host.py by the [train] section, and depthdriver/data/train.py lands as the runner module \u2014 the per-file growth records stand in design/baseline-growth.d/1013-piece-b-train-lora.json",
         "issue": "#1013"
       }
     ]
@@ -1343,7 +1391,7 @@
  },
  {
     "path": "depthdriver/smoke/arbitrate.py",
-    "bytes": 38013,
+    "bytes": 41341,
     "raises": [
       {
         "from": 15980,
@@ -1368,6 +1416,12 @@
         "to": 38013,
         "reason": "the overlay seat read (issue #2357, slice 3): the overlay action records its placements in picchecks.py, verdicts.py gains the seat read, the runner folds it into the overlay entry, and arbitrate settles the placement claim class",
         "issue": "#2357"
+      },
+      {
+        "from": 38013,
+        "to": 41341,
+        "reason": "the contents read (issue #2340): judge_contents and its recorded verdicts are new measured surface the issue denominates",
+        "issue": "#2340"
       }
     ]
   },
@@ -1566,7 +1620,7 @@
   },
  {
     "path": "depthdriver/smoke/runner.py",
-    "bytes": 88364,
+    "bytes": 89575,
     "raises": [
       {
         "from": 85088,
@@ -1597,12 +1651,18 @@
         "to": 88364,
         "reason": "the overlay seat read (issue #2357, slice 3): the overlay action records its placements in picchecks.py, verdicts.py gains the seat read, the runner folds it into the overlay entry, and arbitrate settles the placement claim class",
         "issue": "#2357"
+      },
+      {
+        "from": 88364,
+        "to": 89575,
+        "reason": "the contents read (issue #2340): judge_contents and its recorded verdicts are new measured surface the issue denominates",
+        "issue": "#2340"
       }
     ]
   },
  {
     "path": "depthdriver/smoke/verdicts.py",
-    "bytes": 130378,
+    "bytes": 137052,
     "raises": [
       {
         "from": 126749,
@@ -1615,6 +1675,12 @@
         "to": 130378,
         "reason": "the overlay seat read (issue #2357, slice 3): the overlay action records its placements in picchecks.py, verdicts.py gains the seat read, the runner folds it into the overlay entry, and arbitrate settles the placement claim class",
         "issue": "#2357"
+      },
+      {
+        "from": 130378,
+        "to": 137052,
+        "reason": "the contents read (issue #2340): judge_contents and its recorded verdicts are new measured surface the issue denominates",
+        "issue": "#2340"
       }
     ]
   },
@@ -2475,6 +2541,24 @@
   ]
  },
  {
+    "path": "tools/probes.py",
+    "bytes": 47862,
+    "raises": [
+      {
+        "from": null,
+        "to": 40269,
+        "reason": "the reporting-chain probe suite's new files: the probe harness and its fixture tests (issue #2354)",
+        "issue": "#2354"
+      },
+      {
+        "from": 40269,
+        "to": 47862,
+        "reason": "the probe suite's shakedown cures grew the harness past its first banked size (issue #2354)",
+        "issue": "#2354"
+      }
+    ]
+  },
+ {
     "path": "tools/release_check.py",
     "bytes": 24747,
     "raises": [
@@ -2515,29 +2599,29 @@
   ]
  },
  {
-  "path": "tools/route.py",
-  "bytes": 19097,
-  "raises": [
-   {
-    "from": null,
-    "to": 15605,
-    "reason": "the board's routing command: selection on the organization's axes, derivation from each issue's record, and the routing act in the claims grammar's form",
-    "issue": "#2116"
-   },
-   {
-    "from": 15605,
-    "to": 18045,
-    "reason": "route derivation reads the board-finish denomination comment between the body birth field and the cache label, and the GitHub client reads an issue's comments as part of its record",
-    "issue": "#2118"
-   },
-   {
-    "from": 18045,
-    "to": 19097,
-    "reason": "the state-label consolidation: route.py gains derive_state and the sorter stops writing state labels",
-    "issue": "#2242"
-   }
-  ]
- },
+    "path": "tools/route.py",
+    "bytes": 19052,
+    "raises": [
+      {
+        "from": null,
+        "to": 15605,
+        "reason": "the board's routing command: selection on the organization's axes, derivation from each issue's record, and the routing act in the claims grammar's form",
+        "issue": "#2116"
+      },
+      {
+        "from": 15605,
+        "to": 18045,
+        "reason": "route derivation reads the board-finish denomination comment between the body birth field and the cache label, and the GitHub client reads an issue's comments as part of its record",
+        "issue": "#2118"
+      },
+      {
+        "from": 18045,
+        "to": 19097,
+        "reason": "the state-label consolidation: route.py gains derive_state and the sorter stops writing state labels",
+        "issue": "#2242"
+      }
+    ]
+  },
  {
   "path": "tools/run_batching.py",
   "bytes": 13049,
@@ -2551,17 +2635,23 @@
   ]
  },
  {
-  "path": "tools/verb_registration.py",
-  "bytes": 30472,
-  "raises": [
-   {
-    "from": 30432,
-    "to": 30472,
-    "reason": "remove_subject joins FUNCTION_VERBS for the studio /data route",
-    "issue": "#1954"
-   }
-  ]
- },
+    "path": "tools/verb_registration.py",
+    "bytes": 30941,
+    "raises": [
+      {
+        "from": 30432,
+        "to": 30472,
+        "reason": "remove_subject joins FUNCTION_VERBS for the studio /data route",
+        "issue": "#1954"
+      },
+      {
+        "from": 30472,
+        "to": 30941,
+        "reason": "piece B (issue #1013): train.py's cap moves to its final size after the release-check allow comment joined the queue-client line; design/mcp-server.md's growth is the train_lora inventory and group row \u2014 the per-file records stand in design/baseline-growth.d/1013-piece-b-train-lora.json",
+        "issue": "#1013"
+      }
+    ]
+  },
  {
   "path": "tools/vram_check.py",
   "bytes": 17152,

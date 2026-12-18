@@ -53,6 +53,48 @@
         }
       }
     },
+    "train": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "sd_scripts": {
+          "type": "string"
+        },
+        "sd_scripts_commit": {
+          "type": "string"
+        },
+        "musubi": {
+          "type": "string"
+        },
+        "musubi_commit": {
+          "type": "string"
+        },
+        "sdxl_base": {
+          "type": "string"
+        },
+        "flux1_base": {
+          "type": "string"
+        },
+        "flux1_clip_l": {
+          "type": "string"
+        },
+        "flux1_t5xxl": {
+          "type": "string"
+        },
+        "flux1_ae": {
+          "type": "string"
+        },
+        "flux2_dit": {
+          "type": "string"
+        },
+        "flux2_vae": {
+          "type": "string"
+        },
+        "flux2_text_encoder": {
+          "type": "string"
+        }
+      }
+    },
     "ollama": {
       "type": "object",
       "additionalProperties": false,
