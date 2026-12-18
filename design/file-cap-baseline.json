@@ -1306,41 +1306,47 @@
   "bytes": 12783
  },
  {
-  "path": "depthdriver/smoke/cli.py",
-  "bytes": 21379,
-  "raises": [
-   {
-    "from": 18860,
-    "to": 19534,
-    "reason": "the watch fetches for itself at its cycle boundaries: the boundary probe, the settle debounce, and the guarded checkout advance in watch.py, with the settle wiring in cli.py (issue #2022)",
-    "issue": "#2022"
-   },
-   {
-    "from": 19534,
-    "to": 20599,
-    "reason": "the smoke CLI gains the kept-run read: the kept-run branch in cmd_smoke and the --kept-run argument (#2037)",
-    "issue": "#2037"
-   },
-   {
-    "from": 20599,
-    "to": 20617,
-    "reason": "the kept-run branch reads its flag through getattr so hand-built argument namespaces in the standing CLI tests keep working (#2037)",
-    "issue": "#2037"
-   },
-   {
-    "from": 20617,
-    "to": 20902,
-    "reason": "the watch start wires the lock's wait from the startup-gate flag, and the --idle-seconds help and the _cmd_watch docstring name the lock wait (issue #2251)",
-    "issue": "#2251"
-   },
-   {
-    "from": 20902,
-    "to": 21379,
-    "reason": "the review phase gains its bound (issue #2018): watch.py carries the review deadline, its set-aside record and the phase doc; cli.py carries the --review-timeout-seconds flag; SMOKE.md names the bound in the watch section",
-    "issue": "#2018"
-   }
-  ]
- },
+    "path": "depthdriver/smoke/cli.py",
+    "bytes": 21443,
+    "raises": [
+      {
+        "from": 18860,
+        "to": 19534,
+        "reason": "the watch fetches for itself at its cycle boundaries: the boundary probe, the settle debounce, and the guarded checkout advance in watch.py, with the settle wiring in cli.py (issue #2022)",
+        "issue": "#2022"
+      },
+      {
+        "from": 19534,
+        "to": 20599,
+        "reason": "the smoke CLI gains the kept-run read: the kept-run branch in cmd_smoke and the --kept-run argument (#2037)",
+        "issue": "#2037"
+      },
+      {
+        "from": 20599,
+        "to": 20617,
+        "reason": "the kept-run branch reads its flag through getattr so hand-built argument namespaces in the standing CLI tests keep working (#2037)",
+        "issue": "#2037"
+      },
+      {
+        "from": 20617,
+        "to": 20902,
+        "reason": "the watch start wires the lock's wait from the startup-gate flag, and the --idle-seconds help and the _cmd_watch docstring name the lock wait (issue #2251)",
+        "issue": "#2251"
+      },
+      {
+        "from": 20902,
+        "to": 21379,
+        "reason": "the review phase gains its bound (issue #2018): watch.py carries the review deadline, its set-aside record and the phase doc; cli.py carries the --review-timeout-seconds flag; SMOKE.md names the bound in the watch section",
+        "issue": "#2018"
+      },
+      {
+        "from": 21379,
+        "to": 21443,
+        "reason": "the watcher VL meter (issue #2348), on the merged tree: watch.py gains the meter and its lock record, studio/smoke.py the metered count, smoke/cli.py the seam wiring \u2014 deliberate growth on baselined files, re-saved at size",
+        "issue": "#2348"
+      }
+    ]
+  },
  {
   "path": "depthdriver/smoke/coverage.py",
   "bytes": 42686,
@@ -1483,47 +1489,53 @@
   "bytes": 126749
  },
  {
-  "path": "depthdriver/smoke/watch.py",
-  "bytes": 128805,
-  "raises": [
-   {
-    "from": 93191,
-    "to": 106130,
-    "reason": "the watch fetches for itself at its cycle boundaries: the boundary probe, the settle debounce, and the guarded checkout advance in watch.py, with the settle wiring in cli.py (issue #2022)",
-    "issue": "#2022"
-   },
-   {
-    "from": 106130,
-    "to": 113767,
-    "reason": "the documented-issue skip's deferral state, issue-state cache and owed-set exclusion land in the watcher (issue #2043)",
-    "issue": "#2043"
-   },
-   {
-    "from": 113767,
-    "to": 116486,
-    "reason": "the watcher code record lands (issue #2218): the lock folds its told stamp into every record it writes and the watch retries the record at every cycle boundary; the studio smoke payload names the code absence instead of serving no stamp",
-    "issue": "#2218"
-   },
-   {
-    "from": 116486,
-    "to": 121762,
-    "reason": "the lock speaks (issue #2251): WatchLock's wait seams, the acquire wait over the startup window with its log lines, the takeover's break line naming the gone watch, and the class and method docstrings carrying the new contract",
-    "issue": "#2251"
-   },
-   {
-    "from": 121762,
-    "to": 127101,
-    "reason": "the review phase gains its bound (issue #2018): watch.py carries the review deadline, its set-aside record and the phase doc; cli.py carries the --review-timeout-seconds flag; SMOKE.md names the bound in the watch section",
-    "issue": "#2018"
-   },
-   {
-    "from": 127101,
-    "to": 128805,
-    "reason": "issue #2322: the smoke payload's staleness is judged by the watch's code — watch.py's lock records the checkout beside the code stamp; studio/smoke.py carries the clock's second hand (the watch-code derivation routes, the behind-the-watch naming) with its docstrings",
-    "issue": "#2322"
-   }
-  ]
- },
+    "path": "depthdriver/smoke/watch.py",
+    "bytes": 136672,
+    "raises": [
+      {
+        "from": 93191,
+        "to": 106130,
+        "reason": "the watch fetches for itself at its cycle boundaries: the boundary probe, the settle debounce, and the guarded checkout advance in watch.py, with the settle wiring in cli.py (issue #2022)",
+        "issue": "#2022"
+      },
+      {
+        "from": 106130,
+        "to": 113767,
+        "reason": "the documented-issue skip's deferral state, issue-state cache and owed-set exclusion land in the watcher (issue #2043)",
+        "issue": "#2043"
+      },
+      {
+        "from": 113767,
+        "to": 116486,
+        "reason": "the watcher code record lands (issue #2218): the lock folds its told stamp into every record it writes and the watch retries the record at every cycle boundary; the studio smoke payload names the code absence instead of serving no stamp",
+        "issue": "#2218"
+      },
+      {
+        "from": 116486,
+        "to": 121762,
+        "reason": "the lock speaks (issue #2251): WatchLock's wait seams, the acquire wait over the startup window with its log lines, the takeover's break line naming the gone watch, and the class and method docstrings carrying the new contract",
+        "issue": "#2251"
+      },
+      {
+        "from": 121762,
+        "to": 127101,
+        "reason": "the review phase gains its bound (issue #2018): watch.py carries the review deadline, its set-aside record and the phase doc; cli.py carries the --review-timeout-seconds flag; SMOKE.md names the bound in the watch section",
+        "issue": "#2018"
+      },
+      {
+        "from": 127101,
+        "to": 128805,
+        "reason": "issue #2322: the smoke payload's staleness is judged by the watch's code \u2014 watch.py's lock records the checkout beside the code stamp; studio/smoke.py carries the clock's second hand (the watch-code derivation routes, the behind-the-watch naming) with its docstrings",
+        "issue": "#2322"
+      },
+      {
+        "from": 128805,
+        "to": 136672,
+        "reason": "the watcher VL meter (issue #2348), on the merged tree: watch.py gains the meter and its lock record, studio/smoke.py the metered count, smoke/cli.py the seam wiring \u2014 deliberate growth on baselined files, re-saved at size",
+        "issue": "#2348"
+      }
+    ]
+  },
  {
   "path": "depthdriver/smoke/why.py",
   "bytes": 14460
@@ -1647,41 +1659,47 @@
   ]
  },
  {
-  "path": "depthdriver/studio/smoke.py",
-  "bytes": 56622,
-  "raises": [
-   {
-    "from": 42632,
-    "to": 45044,
-    "reason": "the documented-issue skip's deferral state, issue-state cache and owed-set exclusion land in the watcher (issue #2043)",
-    "issue": "#2043"
-   },
-   {
-    "from": 45044,
-    "to": 46221,
-    "reason": "the watcher code record lands (issue #2218): the lock folds its told stamp into every record it writes and the watch retries the record at every cycle boundary; the studio smoke payload names the code absence instead of serving no stamp",
-    "issue": "#2218"
-   },
-   {
-    "from": 46221,
-    "to": 47699,
-    "reason": "the note-write accounting: _smoke_note_accounting computes the coverage layer's person verdict and flag for one case from the store a note write landed in, and the four note endpoints carry it in their answers",
-    "issue": "#2005"
-   },
-   {
-    "from": 47699,
-    "to": 55974,
-    "reason": "issue #2322: the smoke payload's staleness is judged by the watch's code — watch.py's lock records the checkout beside the code stamp; studio/smoke.py carries the clock's second hand (the watch-code derivation routes, the behind-the-watch naming) with its docstrings",
-    "issue": "#2322"
-   },
-   {
-    "from": 55974,
-    "to": 56622,
-    "reason": "the smoke payload serves the machine-author names (issue #1861)",
-    "issue": "#1861"
-   }
-  ]
- },
+    "path": "depthdriver/studio/smoke.py",
+    "bytes": 58346,
+    "raises": [
+      {
+        "from": 42632,
+        "to": 45044,
+        "reason": "the documented-issue skip's deferral state, issue-state cache and owed-set exclusion land in the watcher (issue #2043)",
+        "issue": "#2043"
+      },
+      {
+        "from": 45044,
+        "to": 46221,
+        "reason": "the watcher code record lands (issue #2218): the lock folds its told stamp into every record it writes and the watch retries the record at every cycle boundary; the studio smoke payload names the code absence instead of serving no stamp",
+        "issue": "#2218"
+      },
+      {
+        "from": 46221,
+        "to": 47699,
+        "reason": "the note-write accounting: _smoke_note_accounting computes the coverage layer's person verdict and flag for one case from the store a note write landed in, and the four note endpoints carry it in their answers",
+        "issue": "#2005"
+      },
+      {
+        "from": 47699,
+        "to": 55974,
+        "reason": "issue #2322: the smoke payload's staleness is judged by the watch's code \u2014 watch.py's lock records the checkout beside the code stamp; studio/smoke.py carries the clock's second hand (the watch-code derivation routes, the behind-the-watch naming) with its docstrings",
+        "issue": "#2322"
+      },
+      {
+        "from": 55974,
+        "to": 56622,
+        "reason": "the smoke payload serves the machine-author names (issue #1861)",
+        "issue": "#1861"
+      },
+      {
+        "from": 56622,
+        "to": 58346,
+        "reason": "the watcher VL meter (issue #2348), on the merged tree: watch.py gains the meter and its lock record, studio/smoke.py the metered count, smoke/cli.py the seam wiring \u2014 deliberate growth on baselined files, re-saved at size",
+        "issue": "#2348"
+      }
+    ]
+  },
  {
   "path": "depthdriver/studio/steps.py",
   "bytes": 22826,

@@ -33,6 +33,7 @@ from depthdriver.smoke import notes as notes_mod
 from depthdriver.smoke import review as review_mod
 from depthdriver.smoke import runner as runner_mod
 from depthdriver.smoke import schedule as schedule_mod
+from depthdriver.smoke import specimens as specimens_mod
 from depthdriver.smoke import verdicts
 from depthdriver.smoke import watch as watch_mod
 from depthdriver.smoke import cli as cli_mod
@@ -12165,6 +12166,7 @@ class WatchTests(TempDirCase):
             review_ask=lambda p, t: (_ for _ in ()).throw(RuntimeError("no review workflow")))
         case = next(c for c in cases_mod.derive_cases() if c.id == "workflow:qwen-int8")
         self._record_reviewable(case)
+        self._name_specimen(case)
         watcher.owed_cases = lambda: []  # generation is caught up; the review is the work
 
         def progress(line):
@@ -12198,6 +12200,15 @@ class WatchTests(TempDirCase):
                            "path": f"smoke-artifacts/{artifacts_mod.case_key(case.id)}/latest/out.png"}],
             "fail_artifacts": [], "fail_at": None, "fail_request": None,
         }, self.ledger_file)
+
+    def _name_specimen(self, case) -> None:
+        """Name a case's standing entry on DD #2340's specimen list
+        (issue #2348): the review phase runs only for specimens, so a
+        test exercising it denominates its case the way the tuning
+        programme denominates the real ones."""
+        specimens_mod.add_specimen(case.id, case.fingerprint, "fail",
+                                   by="test",
+                                   path=specimens_mod.list_path(self.ledger_file))
 
     def test_the_watch_notes_its_set_asides_through_the_seam(self):
         """Issue #1727: the watch tells its set-aside record (the lock,
@@ -12730,6 +12741,7 @@ class WatchTests(TempDirCase):
             review_ask=lambda p, t: (_ for _ in ()).throw(RuntimeError("no review workflow")))
         case = next(c for c in cases_mod.derive_cases() if c.id == "workflow:qwen-int8")
         self._record_reviewable(case)
+        self._name_specimen(case)
         # the review cannot run: set aside, and out of the review queue
         self.assertFalse(watcher._run_one_review(case))
         self.assertIn(case.id, watcher.session_review_failed)
@@ -12783,6 +12795,7 @@ class WatchTests(TempDirCase):
         watcher = self._make_watcher(review_timeout_seconds=60)
         case = next(c for c in cases_mod.derive_cases() if c.id == "workflow:qwen-int8")
         self._record_reviewable(case)
+        self._name_specimen(case)
 
         def hung(_picture, _text):
             self.clock.sleep(3600)  # the wait consumed far past the bound
@@ -12845,6 +12858,7 @@ class WatchTests(TempDirCase):
         watcher = self._make_watcher(review_timeout_seconds=60)
         case = next(c for c in cases_mod.derive_cases() if c.id == "workflow:qwen-int8")
         self._record_reviewable(case)
+        self._name_specimen(case)
 
         def yielded(_picture, _text):
             self.clock.sleep(3600)  # past the bound, and past the guard's history throttle
@@ -12872,6 +12886,7 @@ class WatchTests(TempDirCase):
         for case_id in ("workflow:qwen-int8", "workflow:klein-base-4b"):
             case = next(c for c in cases_mod.derive_cases() if c.id == case_id)
             self._record_reviewable(case)
+            self._name_specimen(case)
         owed = watcher.review_owed_cases()
         self.assertEqual(len(owed), 2, [c.id for c in owed])
         hung_case, next_case = owed
@@ -12913,6 +12928,7 @@ class WatchTests(TempDirCase):
         carries the current contract."""
         case = next(c for c in cases_mod.derive_cases() if c.id == "workflow:qwen-int8")
         self._record_reviewable(case)
+        self._name_specimen(case)
         doc = ledger_mod.load(self.ledger_file)
         entry = doc["cases"][case.id]
         entry["review"] = {"at": "2026-12-07T10:05:00+00:00",
@@ -13793,6 +13809,197 @@ class DocumentedSkipTests(TempDirCase):
         self.assertIn(self.CASE, self._owed_ids(watcher))
 
 
+class SpecimenMeterTests(TempDirCase):
+    """Issue #2348: the VL meter. The watcher's review phase runs only
+    for the standing entries DD #2340's specimen list names; every
+    other review-owed case's review phase does not run, and the hold
+    is recorded as metered — in the watch's log, in its metered set,
+    and through the lock seam the studio reads — never as owed. The
+    machine checks are not the meter's business."""
+
+    def setUp(self):
+        super().setUp()
+        self.base = Path(self.td.name)
+        made = fixtures.build(self.base / "fx")
+        self.fake = WatchFakeComfy(made["mesh"])
+        self.clock = FakeClock()
+        self.fake.clock = self.clock
+        self.ledger_file = self.base / "smoke.json"
+        self.list_file = specimens_mod.list_path(self.ledger_file)
+        self.lines: list[str] = []
+
+    def _progress(self, line: str) -> None:
+        self.lines.append(line)
+
+    def _make_watcher(self, **kw) -> watch_mod.Watcher:
+        kw.setdefault("idle_seconds", 10)
+        kw.setdefault("poll_seconds", 5)
+        kw.setdefault("recheck_seconds", 10)
+        kw.setdefault("remote_stamp", None)
+        return watch_mod.Watcher(self.fake, clock=self.clock, sleep=self.clock.sleep,
+                                 progress=self._progress, ledger_file=self.ledger_file,
+                                 scratch_base=self.base / "run", **kw)
+
+    def _case(self, case_id: str):
+        return next(c for c in cases_mod.derive_cases() if c.id == case_id)
+
+    def _record_reviewable(self, case) -> None:
+        """WatchTests' shape: a kept, judged run on the ledger — the
+        entry a case carries when the watch owes it a review."""
+        kept = self.base / "smoke-artifacts" / artifacts_mod.case_key(case.id) / "latest"
+        kept.mkdir(parents=True, exist_ok=True)
+        _checker(kept / "out.png", size=(128, 128))
+        ledger_mod.record(case.id, {
+            "at": "2026-12-07T10:00:00+00:00", "machine": "testbox", "by": None,
+            "verdict": "pass", "fingerprint": case.fingerprint,
+            "problems": [], "measurements": {}, "notProven": [],
+            "profile": "profile-16gb", "vram_mib": None, "seconds": 1.0,
+            "request": {"prompt": cases_mod.STILL_PROMPT, "negative": None,
+                        "seed": cases_mod.SEED, "size": [512, 512],
+                        "workflow": "fake", "settings": {}, "models": []},
+            "artifacts": [{"name": "out.png", "kind": "image", "slot": "latest",
+                           "path": f"smoke-artifacts/{artifacts_mod.case_key(case.id)}/latest/out.png"}],
+            "fail_artifacts": [], "fail_at": None, "fail_request": None,
+        }, self.ledger_file)
+
+    def _name(self, case, expected: str = "fail") -> None:
+        specimens_mod.add_specimen(case.id, case.fingerprint, expected,
+                                   by="test", path=self.list_file)
+
+    def _review_ids(self, watcher) -> list[str]:
+        return [c.id for c in watcher.review_owed_cases()]
+
+    # -- the list itself
+
+    def test_the_list_round_trips_and_matches_exactly(self):
+        case = self._case("workflow:qwen-int8")
+        record = specimens_mod.add_specimen(case.id, case.fingerprint, "fail",
+                                            by="test", path=self.list_file)
+        self.assertEqual(record["expected"], "fail")
+        doc = specimens_mod.load(self.list_file)
+        self.assertEqual(specimens_mod.named(doc), {(case.id, case.fingerprint)})
+        # The match is exact on both halves: the same case under a
+        # different fingerprint is a different run, not the specimen.
+        self.assertNotIn((case.id, "0" * 64), specimens_mod.named(doc))
+        self.assertNotIn(("workflow:other", case.fingerprint),
+                         specimens_mod.named(doc))
+        # Re-naming the same standing entry replaces its record.
+        specimens_mod.add_specimen(case.id, case.fingerprint, "pass",
+                                   by="test", path=self.list_file)
+        doc = specimens_mod.load(self.list_file)
+        self.assertEqual(len(doc["specimens"]), 1)
+        self.assertEqual(doc["specimens"][0]["expected"], "pass")
+        # A known answer is the corpus's word: pass or fail, nothing else.
+        with self.assertRaises(ValueError):
+            specimens_mod.add_specimen(case.id, case.fingerprint, "maybe",
+                                       path=self.list_file)
+
+    def test_a_missing_list_is_empty_and_a_damaged_one_raises(self):
+        self.assertEqual(specimens_mod.load(self.list_file),
+                         {"schema": specimens_mod.SCHEMA, "specimens": []})
+        self.list_file.write_text("{damaged", encoding="utf-8")
+        with self.assertRaises(ValueError):
+            specimens_mod.load(self.list_file)
+        self.list_file.write_text(json.dumps(["not", "a", "list"]),
+                                  encoding="utf-8")
+        with self.assertRaises(ValueError):
+            specimens_mod.load(self.list_file)
+
+    def test_the_pure_form_reads_the_same_meter(self):
+        """The studio count's read: specimens.metered over the
+        review-owed list holds exactly the unnamed pairs."""
+        named_case = self._case("workflow:qwen-int8")
+        held_case = self._case("workflow:klein-base-4b")
+        self._record_reviewable(named_case)
+        self._record_reviewable(held_case)
+        self._name(named_case)
+        doc = ledger_mod.load(self.ledger_file)
+        owed = review_mod.owed_cases(doc, cases_mod.derive_cases())
+        self.assertEqual(specimens_mod.metered(owed, specimens_mod.load(self.list_file)),
+                         {held_case.id: held_case.fingerprint})
+
+    # -- the watcher's selection
+
+    def test_an_unnamed_case_is_metered_and_named_in_the_log(self):
+        notes: list = []
+        watcher = self._make_watcher(metered_note=notes.append)
+        case = self._case("workflow:qwen-int8")
+        self._record_reviewable(case)
+        # No list file at all: the missing list is an empty list, and
+        # the meter fails toward not reviewing.
+        self.assertEqual(self._review_ids(watcher), [])
+        self.assertEqual(watcher._metered, {case.id: case.fingerprint})
+        self.assertTrue(any("review is metered" in line and case.id in line
+                            for line in self.lines), self.lines)
+        # The hold rides the seam as it stands, so the studio counts it.
+        self.assertEqual(notes[-1], [{"case": case.id,
+                                      "fingerprint": case.fingerprint}])
+        # A second selection holds it again without naming it twice.
+        named = [line for line in self.lines if "review is metered" in line]
+        self.assertEqual(self._review_ids(watcher), [])
+        self.assertEqual([line for line in self.lines if "review is metered" in line],
+                         named)
+
+    def test_a_named_specimen_reviews(self):
+        watcher = self._make_watcher()
+        case = self._case("workflow:qwen-int8")
+        self._record_reviewable(case)
+        self._name(case, expected="pass")
+        self.assertEqual(self._review_ids(watcher), [case.id])
+        self.assertEqual(watcher._metered, {})
+        self.assertFalse(any("review is metered" in line for line in self.lines),
+                         self.lines)
+
+    def test_naming_a_held_case_releases_it_at_the_next_selection(self):
+        notes: list = []
+        watcher = self._make_watcher(metered_note=notes.append)
+        case = self._case("workflow:qwen-int8")
+        self._record_reviewable(case)
+        self.assertEqual(self._review_ids(watcher), [])
+        self._name(case)
+        self.assertEqual(self._review_ids(watcher), [case.id])
+        self.assertEqual(watcher._metered, {})
+        self.assertTrue(any("released from the VL meter" in line and case.id in line
+                            for line in self.lines), self.lines)
+        self.assertEqual(notes[-1], [])
+
+    def test_a_damaged_list_holds_the_standing_meter(self):
+        """The documented-issue map's rule: a broken list neither
+        spends reviews the record no longer names nor strands the
+        specimens it did name — the standing state holds, and the
+        damage is named once."""
+        watcher = self._make_watcher()
+        named_case = self._case("workflow:qwen-int8")
+        held_case = self._case("workflow:klein-base-4b")
+        self._record_reviewable(named_case)
+        self._record_reviewable(held_case)
+        self._name(named_case)
+        self.assertEqual(self._review_ids(watcher), [named_case.id])
+        self.assertEqual(watcher._metered, {held_case.id: held_case.fingerprint})
+        self.list_file.write_text("{damaged", encoding="utf-8")
+        self.assertEqual(self._review_ids(watcher), [named_case.id])
+        self.assertEqual(watcher._metered, {held_case.id: held_case.fingerprint})
+        self.assertEqual(self._review_ids(watcher), [named_case.id])
+        damage = [line for line in self.lines if "specimen list is damaged" in line]
+        self.assertEqual(len(damage), 1, self.lines)
+
+    def test_the_meter_never_touches_the_generation_drain(self):
+        """Machine checks run unmetered: the generation selection
+        never consults the list — a case owed a run drains with no
+        list file at all, and with a list that names other cases."""
+        watcher = self._make_watcher()
+        case = self._case("workflow:qwen-int8")
+        ledger_mod.record(case.id, {
+            "at": ledger_mod.now_iso(), "verdict": "pass",
+            "fingerprint": "0" * 64, "seconds": 0.5, "vram_mib": None,
+            "measurements": {}, "problems": ["stub failure"], "notProven": [],
+            "request": {"prompt": "stub", "negative": None}}, self.ledger_file)
+        self.assertIn(case.id, [c.id for c in watcher.owed_cases()])
+        other = self._case("workflow:klein-base-4b")
+        self._name(other)
+        self.assertIn(case.id, [c.id for c in watcher.owed_cases()])
+
+
 class CheckoutHeadTests(TempDirCase):
     """The code-currency probe and the re-exec, against real git."""
 
@@ -14283,6 +14490,20 @@ class LockTests(TempDirCase):
         doc = json.loads(self.path.read_text(encoding="utf-8"))
         self.assertEqual(doc["proc_start"],
                          watch_mod._process_start(os.getpid()))
+        lock.release()
+
+    def test_the_lock_records_the_metered_set(self):
+        """Issue #2348: the lock carries the holder's VL-meter set —
+        one {"case", "fingerprint"} record per held review — so the
+        studio can count the held reviews as their own class from the
+        same record it reads the set-asides from."""
+        lock = watch_mod.WatchLock(self.path)
+        self.assertIsNone(lock.acquire())
+        lock.note_metered([{"case": "workflow:qwen-int8", "fingerprint": "a" * 64}])
+        doc = json.loads(self.path.read_text(encoding="utf-8"))
+        self.assertEqual(doc["metered"],
+                         [{"case": "workflow:qwen-int8", "fingerprint": "a" * 64}])
+        self.assertEqual(doc["pid"], os.getpid())
         lock.release()
 
     def test_a_recycled_pid_does_not_make_a_stale_lock_live(self):
@@ -16251,6 +16472,9 @@ Explanation:
     def test_watch_reviews_and_sets_aside_a_broken_review(self):
         case = self.cases["workflow:qwen-int8"]
         self._record(case.id)
+        specimens_mod.add_specimen(case.id, case.fingerprint, "fail",
+                                   by="test",
+                                   path=specimens_mod.list_path(self.ledger_file))
         watcher = watch_mod.Watcher(self.fake, ledger_file=self.ledger_file,
                                     scratch_base=self.base / "watchrun",
                                     progress=lambda s: None,
