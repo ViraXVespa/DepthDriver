@@ -82,8 +82,8 @@ def load_defaults() -> dict:
 
 
 def queue_client_path(env: dict | None = None) -> Path:
-    """The laptop-queue client: DD_LAPTOP_QUEUE names it when the
-    variable stands; else the laptop-queue.py standing in the home
+    """The laptop-queue client: DD_LAPTOP_QUEUE names it directly when
+    the variable stands; else the laptop-queue.py standing in the home
     workspace folder."""
     env = os.environ if env is None else env
     pointed = env.get("DD_LAPTOP_QUEUE")

@@ -771,7 +771,7 @@
  },
  {
     "path": "depthdriver/data/train.py",
-    "bytes": 22282,
+    "bytes": 22291,
     "raises": [
       {
         "from": null,
@@ -789,6 +789,12 @@
         "from": 22257,
         "to": 22291,
         "reason": "piece B (issue #1013): train.py's cap moves to its final size after the release-check fixes (the allow comment and the docstring rewording) joined the queue-client lines; design/mcp-server.md's growth is the train_lora inventory and group row \u2014 the per-file records stand in design/baseline-growth.d/1013-piece-b-train-lora.json",
+        "issue": "#1013"
+      },
+      {
+        "from": 22282,
+        "to": 22291,
+        "reason": "piece B (issue #1013): train.py's standing size returns to 22291 bytes, the size its entry's raise chain already covers, after the diff-claim docstring cure's rewording; the entry's recorded size is brought to the standing file",
         "issue": "#1013"
       }
     ]
