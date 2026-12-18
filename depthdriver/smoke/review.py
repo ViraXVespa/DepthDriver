@@ -332,7 +332,19 @@ OUTCOMES = ("pass", "fail", "unparseable")
 # may promise, and that sentence names each shape's settlement
 # exactly. A mesh review that failed to judge under version 9
 # is owed a fresh ask under the new words.
-CONTRACT_VERSION = 10
+# Version 11 (issue #2340): a mask-judged case's assembled prompt
+# carries the mask charge — what a segmentation result is (the
+# named part's region, filled white on a black ground, in the
+# input picture's own frame) and what correct means for one (the
+# white region covering that region exactly, however plain it
+# looks). Until this version the prompt carried the scenario's
+# coverage sentence and nothing about the form a mask takes, so
+# a reviewer could judge a correct mask as a wrong picture: the
+# corpus v2 pilot's sam3-segment readings faulted a white disc
+# for not being the head it covered, on a case whose own
+# placement measurements read exact. A review that failed to
+# judge under version 10 is owed a fresh ask under the new words.
+CONTRACT_VERSION = 11
 
 # The review prompt. The scenario and the verbatim prompt are filled
 # per case; the reference section appears only when the run was given
@@ -372,6 +384,37 @@ TEMPLATE = "\n".join([
 # denoise workflow takes none): the honest fact, in the prompt's place.
 NO_PROMPT = ("No text prompt was sent for this run — the workflow takes no prompt. "
              "It was fed the attached reference media and its saved settings.")
+
+# ---- the mask charge (issue #2340) ------------------------------------------------
+#
+# The scenario for a mask-judged case names the standard in coverage
+# words — a mask covering exactly the named part, and nothing else —
+# but nothing in the assembled prompt says what a mask rendering IS:
+# a white region on a black ground, in the input picture's own frame,
+# the named part's region filled. A reviewer left to guess the form
+# judges the mask as a picture of the part, and a correct mask fails
+# for not resembling what it covers: the corpus v2 pilot's
+# sam3-segment readings (issue #2340) faulted a white disc for not
+# being the head of the figure — "a completely different shape",
+# "does not align with the head's position or form" — on a case
+# whose own placement measurements read exact (head_iou 1.0,
+# containment 1.0, head coverage 1.0). So a mask-judged case's
+# assembled prompt carries this charge after the scenario
+# (assemble_prompt), the same place the mesh judge's inventory
+# charge rides: the form stated, and the standard the questions
+# judge the mask against. The charge names no case and no part —
+# it is the mask judge's standing words, as the inventory charge is
+# the mesh judge's.
+
+_MASK_CHARGE = ("This case's result is a segmentation mask: a white region on a "
+                "black ground, drawn in the same frame as the picture it was cut "
+                "from. The white region is the named part's region, filled — a "
+                "mask does not depict the part, it covers the part's place in "
+                "the picture. Judge the white region against the named part's "
+                "region in the reference picture: its place, its size and its "
+                "shape. A mask that covers that region exactly is a correct "
+                "result, however plain it looks — a round part's mask is a "
+                "plain disc, with nothing of the part's appearance in it.")
 
 # ---- the mesh part inventory (issue #2008; rebuilt by #2045–#2046) ------------------
 #
@@ -929,6 +972,11 @@ def assemble_prompt(case, entry: dict, references: list[tuple[Path, str]],
     (issues #2045–#2046); and its third question is the mesh set
     (QUESTIONS_MESH), whose catalogue omits the two items the mesh
     path cannot charge (issues #2047–#2048).
+    A mask-judged case's scenario slot carries the mask charge after
+    the scenario (issue #2340): what a segmentation result is — the
+    named part's region, filled white on a black ground, in the
+    input picture's own frame — and what correct means for one, the
+    standard the questions judge the mask against.
     The three charge overrides exist for a presenter whose settlement
     runs on a declaration other than the case's own — the mesh set
     (tools/meshset) settles each entry on the enrolment's declared
@@ -945,6 +993,8 @@ def assemble_prompt(case, entry: dict, references: list[tuple[Path, str]],
         reference = True if reference_present is None else reference_present
         scenario = scenario + "\n\n" + _inventory_charge(
             declared, bands=bands, reference=reference)
+    if case.judge == "mask":
+        scenario = scenario + "\n\n" + _MASK_CHARGE
     prompt = ((entry.get("request") or {}).get("prompt")
               or _promptless_words(case, entry, panel_words or [])
               or NO_PROMPT)
