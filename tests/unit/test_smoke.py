@@ -5214,6 +5214,9 @@ class TerritoryCaseTests(unittest.TestCase):
     PRE_2313_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2313_ACTION_FINGERPRINTS"]
     PRE_2313_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_2313_WORKFLOW_FINGERPRINTS"]
     PRE_2313_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2313_TERRITORY_ACTION_FINGERPRINTS"]
+    PRE_2390_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2390_ACTION_FINGERPRINTS"]
+    PRE_2390_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_2390_WORKFLOW_FINGERPRINTS"]
+    PRE_2390_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2390_TERRITORY_ACTION_FINGERPRINTS"]
     PRE_1013_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1013_ACTION_FINGERPRINTS"]
     PRE_1013_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_1013_WORKFLOW_FINGERPRINTS"]
     PRE_1013_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1013_TERRITORY_ACTION_FINGERPRINTS"]
@@ -6153,6 +6156,58 @@ class TerritoryCaseTests(unittest.TestCase):
         old values stand outside the tracked baseline, kept only
         by the standing record chain."""
         old = self.PRE_2313_TERRITORY_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
+
+    def test_entries_recorded_before_the_2390_subject_scoping_read_stale(self):
+        """The twenty-four tracked entries from before a subject
+        could scope its step's staging (issue #2390) read stale:
+        composition learned the framing and negative_drop
+        declarations, Game gained the type-less style read, and the
+        request packet gained the scoped record — seven units of
+        depthdriver.style.compose, depthdriver.config.load and
+        depthdriver.drivers.backends that stand in every tracked
+        case's driver closure, so the identity of the code those
+        entries were judged under is not the code that runs now,
+        though a subject that declares nothing composes
+        byte-for-byte as before. The old values are owed a re-run
+        under the code as it now stands."""
+        old = self.PRE_2390_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
+
+    def test_workflow_entries_recorded_before_the_2390_subject_scoping_read_stale(self):
+        """The workflow entries from before the subject scoping
+        read stale, the same read as the tracked set: their driver
+        closures reach the same compose, Game and backends units.
+        Their old values stand outside the tracked baseline, kept
+        only by the standing record chain."""
+        old = self.PRE_2390_WORKFLOW_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
+
+    def test_territory_entries_recorded_before_the_2390_subject_scoping_read_stale(self):
+        """The territory entries from before the subject scoping
+        read stale, the same read as the tracked set: their driver
+        closures reach the same compose, Game and backends units.
+        Their old values stand outside the tracked baseline, kept
+        only by the standing record chain."""
+        old = self.PRE_2390_TERRITORY_ACTION_FINGERPRINTS
         doc = {"schema": ledger_mod.SCHEMA, "cases": {
             case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
         self.assertEqual(ledger_mod.validate_doc(doc), [])
