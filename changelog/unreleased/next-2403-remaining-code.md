@@ -18,4 +18,10 @@ those keys back from standing records, which stand as
 history and are re-earned on the next run. The arithmetic
 word for a fraction's bottom half is ordinary English and
 is untouched, as are the sorter's surfaces (area 2) and
-the prose surfaces (area 4). No behaviour changes.
+the prose surfaces (area 4). No behaviour changes. The
+renamed package files stand in the smoke cases' fingerprint
+derivations, so the fingerprints moved with the words: the
+move is recorded in tests/unit/smoke_fingerprints/ in
+flight form, and entries recorded under the old values
+read stale and are owed a re-run under the code as it now
+stands.

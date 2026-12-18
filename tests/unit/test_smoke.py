@@ -5135,6 +5135,9 @@ class TerritoryCaseTests(unittest.TestCase):
     PRE_2340_REPLY_CONTRACT_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2340_REPLY_CONTRACT_ACTION_FINGERPRINTS"]
     PRE_2340_REPLY_CONTRACT_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_2340_REPLY_CONTRACT_WORKFLOW_FINGERPRINTS"]
     PRE_2340_REPLY_CONTRACT_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2340_REPLY_CONTRACT_TERRITORY_ACTION_FINGERPRINTS"]
+    PRE_2403_REMAINING_CODE_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2403_REMAINING_CODE_ACTION_FINGERPRINTS"]
+    PRE_2403_REMAINING_CODE_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_2403_REMAINING_CODE_WORKFLOW_FINGERPRINTS"]
+    PRE_2403_REMAINING_CODE_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2403_REMAINING_CODE_TERRITORY_ACTION_FINGERPRINTS"]
     PRE_1963_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1963_ACTION_FINGERPRINTS"]
     PRE_1963_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_1963_WORKFLOW_FINGERPRINTS"]
     PRE_1963_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1963_TERRITORY_ACTION_FINGERPRINTS"]
@@ -6029,6 +6032,27 @@ class TerritoryCaseTests(unittest.TestCase):
             expected = "skipped" if self.by_id[case_id].skip else "stale"
             self.assertEqual(cov["cases"][case_id], expected, case_id)
 
+    def test_entries_recorded_before_the_2403_remaining_code_rename_read_stale(self):
+        """The twenty-four tracked entries from before the
+        banned-word scrub's third area (issue #2403) read stale:
+        the rename is prose — the house's accounting word renamed
+        out of the remaining code, the picture review's record
+        wording in drivers/review.py and its fellows across the
+        depthdriver package — and no behaviour changed, but a
+        case's fingerprint is the exact composition of what the
+        case tests, and those files stand in the derivations, so
+        the code those entries were judged under is not the code
+        that runs now, and the old values are owed a re-run
+        under it."""
+        old = self.PRE_2403_REMAINING_CODE_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
+
     def test_entries_recorded_before_the_1963_batch_export_read_stale(self):
         """The twenty-four tracked entries from before the batch
         export (issue #1963) read stale. depthdriver/core/store.py
@@ -6144,6 +6168,23 @@ class TerritoryCaseTests(unittest.TestCase):
             expected = "skipped" if self.by_id[case_id].skip else "stale"
             self.assertEqual(cov["cases"][case_id], expected, case_id)
 
+    def test_workflow_entries_recorded_before_the_2403_remaining_code_rename_read_stale(self):
+        """The workflow entries from before the banned-word
+        scrub's third area (issue #2403) read stale, the same
+        read as the tracked set: the renamed prose across the
+        depthdriver package stands in the shared code the
+        workflow derivations hold, though no workflow's own
+        bytes did. Their old values stand outside the tracked
+        baseline, kept only by the standing record chain."""
+        old = self.PRE_2403_REMAINING_CODE_WORKFLOW_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
+
     def test_workflow_entries_recorded_before_the_1963_batch_export_read_stale(self):
         """The workflow entries from before the batch export read
         stale, the same read as the tracked set. Their old values
@@ -6212,6 +6253,22 @@ class TerritoryCaseTests(unittest.TestCase):
         record chain. A skipped case reads skipped, ahead of any
         entry's freshness."""
         old = self.PRE_2340_REPLY_CONTRACT_TERRITORY_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
+
+    def test_territory_entries_recorded_before_the_2403_remaining_code_rename_read_stale(self):
+        """The untracked action and territory entries from before
+        the banned-word scrub's third area (issue #2403) read
+        stale, the same read as the baseline set. Their old
+        values stand outside the tracked baseline, kept only by
+        the standing record chain. A skipped case reads skipped,
+        ahead of any entry's freshness."""
+        old = self.PRE_2403_REMAINING_CODE_TERRITORY_ACTION_FINGERPRINTS
         doc = {"schema": ledger_mod.SCHEMA, "cases": {
             case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
         self.assertEqual(ledger_mod.validate_doc(doc), [])
