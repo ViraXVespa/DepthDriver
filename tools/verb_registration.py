@@ -108,6 +108,13 @@ EXEMPTIONS: dict[tuple[str, str], str] = {
     ("import_subject", "studio"): "subject travel moves a subject between "
                                 "projects; the studio serves one game's "
                                 "pages, not portability between them",
+    # Studio-absent: a training run (issue #1013, piece B) is a
+    # laptop-queue job prepared on the host; the studio serves one
+    # game's pages, and no studio page prepares or submits training.
+    ("train_lora", "studio"): "a training run is a laptop-queue job "
+                            "prepared on the host; the studio serves "
+                            "one game's pages, and no studio page "
+                            "prepares or submits training",
     # Studio-absent: a drift check (issue #1017) is a batch image
     # analysis over the pool's files; the studio's /data routes serve
     # record reads and writes, and no studio page runs one.

@@ -4,9 +4,9 @@ DepthDriver's style locks let a game *use* LoRAs. This is how a game gets
 one of its own: `dd data export-dataset` builds a training-ready dataset
 from the art DepthDriver generated for the game — and only the art a person
 **approved**. A picture that was rejected in review never enters the
-dataset, and neither does one still waiting for a verdict. Training itself
-is external: an outside trainer (kohya, OneTrainer, ai-toolkit, …) reads
-the folder this writes.
+dataset, and neither does one still waiting for a verdict. The dataset is
+also what training runs from: `dd data train-lora` (below) prepares a run
+over it and submits the training itself as one job.
 
 ```
 dd data export-dataset [--out FOLDER] [--name NAME]
@@ -65,6 +65,59 @@ reason: *rejected in review*, *not approved yet*, *hidden in the studio*,
 single picture*, *a 3D model / a sound, not a picture*, or *the picture
 could not be read*. Subjects with no pictures at all are listed too, so
 the manifest accounts for the whole game.
+
+## Training: `dd data train-lora`
+
+```
+dd data train-lora SUBJECT --arch sdxl|flux1|flux2-klein [paths and overrides]
+dd data train-lora --dataset FOLDER --arch … [--no-submit]
+```
+
+The same call is the MCP server's `train_lora` tool (it needs `--write`).
+
+A run starts from a **subject** (named as type/id) — its ref-pool
+dataset is refreshed through `export-dataset`'s kohya path, so the run
+trains the set as it stands — or from a **dataset folder** standing as it
+is, whose manifest must carry the kohya config `export-dataset --kohya`
+wrote. The architecture names the route, and the route is the Kohya
+family's own tooling, in its own argument forms — nothing is wrapped in a
+parallel vocabulary:
+
+| arch | trainer | entry point |
+|---|---|---|
+| `sdxl` | kohya sd-scripts | `sdxl_train_network.py` |
+| `flux1` | kohya sd-scripts | `flux_train_network.py` |
+| `flux2-klein` | kohya musubi-tuner | `flux_2_train_network.py`, after its two pre-caching steps |
+
+The trainer checkout and the base model (with its companions — FLUX.1's
+CLIP-L, T5-XXL and ae; FLUX.2's DiT, ae and text encoder) are machine
+paths: named on the command line for the run, or standing in the host
+file's `[train]` section. A trainer checkout can be pinned to a commit
+(`--trainer-commit`, or the host file's pin); the job verifies the pin
+before training and refuses a checkout that has moved.
+
+Everything a run does is written down before anything trains, in a **run
+folder** beside the dataset:
+
+```
+<dataset>.runs/<stamp>/
+  dataset_config.toml   the run's own copy of the dataset config
+  args.json             the trainer's full argument set, step by step
+  train.ps1             the generated job script
+  run.json              the run record (schema dd.train-run/1)
+```
+
+The run record names the trainer and its commit, the entry point, the
+architecture, the base model, the training parameters (network dim and
+alpha, learning rate, epochs, seed — defaults ship in
+`depthdriver/data/train.toml`, per architecture, and every one is
+overridable per run), the trigger, and the dataset manifest the run
+trained from. Submission is one laptop-queue job; the job lands
+`<subject>-lora.safetensors` and the trainer's full output as `train.log`
+in the run folder. `--no-submit` prepares the whole folder and submits
+nothing. A refusal — a missing model path, a dataset with no kohya
+record, a moved checkout — is stated in plain words before anything is
+written or queued.
 
 The preparation approach (approved-only collection, matte squares at
 native buckets, caption files beside the images) is adapted from

@@ -1692,6 +1692,46 @@ def cmd_export_send(args) -> int:
     return 1 if any(r["failed"] for r in reports) else 0
 
 
+def cmd_train_lora(args) -> int:
+    from pathlib import Path as _Path
+
+    from depthdriver.data.train import prepare_run
+    models: dict = {}
+    for key, value in (("base", args.base_model), ("dit", args.dit), ("vae", args.vae),
+                       ("text_encoder", args.text_encoder), ("clip_l", args.clip_l),
+                       ("t5xxl", args.t5xxl), ("ae", args.ae)):
+        if value:
+            models[key] = value
+    try:
+        folder, record = prepare_run(
+            _store(args) if args.subject else None,
+            subject=_split(args.subject) if args.subject else None,
+            dataset=_Path(args.dataset) if args.dataset else None,
+            arch=args.arch, models=models,
+            trainer=args.trainer, trainer_commit=args.trainer_commit,
+            network_dim=args.network_dim, network_alpha=args.network_alpha,
+            learning_rate=args.learning_rate, epochs=args.epochs, seed=args.seed,
+            model_version=args.model_version, repeats=args.repeats,
+            submit=not args.no_submit)
+    except ValueError as exc:
+        print(f"{NAME}: {exc}")
+        return 1
+    if args.json:
+        print(json.dumps(record, indent=1))
+    else:
+        print(f"prepared {folder} (run record: run.json; the full argument "
+              f"set: args.json; output: {record['output_name']}.safetensors)")
+        if record["job"]:
+            print(f"submitted as laptop-queue job {record['job']} — its output "
+                  f"and train.log land in the run folder")
+        else:
+            print("not submitted (--no-submit): submit the run folder's "
+                  "train.ps1 through the laptop queue to train")
+    return 0
+
+
+
+
 def cmd_export_subject(args) -> int:
     from pathlib import Path as _Path
 
@@ -2127,6 +2167,30 @@ def add_parser(sub) -> None:
     xe.add_argument("--game", default=argparse.SUPPRESS)
     xe.add_argument("--json", action="store_true", help="print the send report")
     xe.set_defaults(fn=cmd_export_send)
+    tl = d.add_parser("train-lora", help="prepare a LoRA training run from a subject's ref-pool dataset (refreshed through export-dataset --kohya) or a dataset folder, and submit it as one laptop-queue job: the run folder beside the dataset holds the dataset config, the full argument set, the job script and the run record")
+    tl.add_argument("subject", nargs="?", help="the subject, as type/id (its ref-pool dataset is refreshed and trained); omit with --dataset")
+    tl.add_argument("--dataset", help="a dataset folder to train as it stands (its manifest must carry the kohya config); omit with a subject")
+    tl.add_argument("--arch", required=True, choices=("sdxl", "flux1", "flux2-klein"), help="the base model's architecture: sdxl and flux1 route to kohya sd-scripts, flux2-klein to musubi-tuner")
+    tl.add_argument("--model-version", help="the FLUX.2 model version (default: klein-base-4b, from the runner's config)")
+    tl.add_argument("--base-model", help="the base model path (sdxl/flux1 routes; default: the host file's [train] section)")
+    tl.add_argument("--dit", help="the FLUX.2 DiT path (flux2-klein route; default: the host file's [train] section)")
+    tl.add_argument("--vae", help="the FLUX.2 autoencoder path (flux2-klein route; default: the host file's [train] section)")
+    tl.add_argument("--text-encoder", help="the FLUX.2 text encoder path (flux2-klein route; default: the host file's [train] section)")
+    tl.add_argument("--clip-l", help="the FLUX.1 CLIP-L path (flux1 route; default: the host file's [train] section)")
+    tl.add_argument("--t5xxl", help="the FLUX.1 T5-XXL path (flux1 route; default: the host file's [train] section)")
+    tl.add_argument("--ae", help="the FLUX.1 autoencoder path (flux1 route; default: the host file's [train] section)")
+    tl.add_argument("--trainer", help="the trainer checkout path (sd-scripts or musubi-tuner, by architecture; default: the host file's [train] section)")
+    tl.add_argument("--trainer-commit", help="the commit the trainer checkout must stand at; the job refuses a moved checkout (default: the host file's pin, if one stands)")
+    tl.add_argument("--network-dim", type=int, help="the LoRA network dim (default: the runner's config for the architecture)")
+    tl.add_argument("--network-alpha", type=float, help="the LoRA network alpha (default: the runner's config)")
+    tl.add_argument("--learning-rate", type=float, help="the learning rate (default: the runner's config)")
+    tl.add_argument("--epochs", type=int, help="the training epochs (default: the runner's config)")
+    tl.add_argument("--seed", type=int, help="the training seed (default: the runner's config)")
+    tl.add_argument("--repeats", type=int, help="the kohya subset's repeats for a subject's dataset refresh (default: enough for about 300 training instances)")
+    tl.add_argument("--no-submit", action="store_true", help="prepare the run folder and submit nothing")
+    tl.add_argument("--game", default=argparse.SUPPRESS)
+    tl.add_argument("--json", action="store_true", help="print the run record")
+    tl.set_defaults(fn=cmd_train_lora)
     xs = d.add_parser("export-subject", help="export one subject as a portable bundle folder, for import into another project (its whole record and the files in its folder)")
     xs.add_argument("subject", help="the subject, as type/id")
     xs.add_argument("--out", help="the bundle folder (default: <subject>.subject in the export folder)")

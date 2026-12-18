@@ -841,6 +841,24 @@ def _data_tools() -> list[_Tool]:
                     areas=_opt(_strs("send only these areas (default: every area each subject has)")),
                     bypass=_opt(_bool("send even when a subject carries a hard redo flag"))),
               _h_export_send),
+        _Tool("train_lora", "Prepare a LoRA training run and submit it as one laptop-queue job: from a subject (type and id — its ref-pool dataset is refreshed through export_dataset's kohya path) or from a dataset folder standing as it is. The run folder beside the dataset holds the dataset config, the full training argument set, the generated job script and the run record (trainer and its pinned commit, architecture, base model, dim/alpha, learning rate, epochs, seed, trigger); the job runs the Kohya-family trainer for the architecture (sd-scripts for sdxl/flux1, musubi-tuner for flux2-klein) on the gpu-host and lands the .safetensors and train.log in the run folder. Model and trainer paths come from the arguments or the host file's [train] section. submit=false prepares everything and submits nothing. The training itself is GPU work; this prepares and queues it. Needs --write.",
+              _args("arch", type=_opt(_str("the subject type (with id, for a subject run)")),
+                    id=_opt(_str("the subject id (with type, for a subject run)")),
+                    dataset=_opt(_str("a dataset folder to train as it stands; omit for a subject run")),
+                    arch=_str("the base model's architecture: sdxl, flux1 or flux2-klein"),
+                    model_version=_opt(_str("the FLUX.2 model version (default klein-base-4b)")),
+                    base_model=_opt(_str("the base model path (sdxl/flux1)")),
+                    dit=_opt(_str("the FLUX.2 DiT path")), vae=_opt(_str("the FLUX.2 autoencoder path")),
+                    text_encoder=_opt(_str("the FLUX.2 text encoder path")),
+                    clip_l=_opt(_str("the FLUX.1 CLIP-L path")), t5xxl=_opt(_str("the FLUX.1 T5-XXL path")),
+                    ae=_opt(_str("the FLUX.1 autoencoder path")),
+                    trainer=_opt(_str("the trainer checkout path (sd-scripts or musubi-tuner, by architecture)")),
+                    trainer_commit=_opt(_str("the commit the trainer checkout must stand at")),
+                    network_dim=_opt(_int("the LoRA network dim")), network_alpha=_opt(_num("the LoRA network alpha")),
+                    learning_rate=_opt(_num("the learning rate")), epochs=_opt(_int("the training epochs")),
+                    seed=_opt(_int("the training seed")), repeats=_opt(_int("the kohya subset's repeats for a subject's refresh")),
+                    submit=_opt(_bool("submit the prepared job to the laptop queue (default true); false prepares only"))),
+              _h_train_lora),
         _Tool("export_subject", "Export ONE subject as a portable bundle folder, for import into another project with import_subject: its record and every file it holds travel together, and the provenance (source project, game, subject, export stamp) rides in the bundle's envelope. The report names any pool file named but not on disk. Needs --write. Not for the whole game's data export, use export_data.",
               _args("type", "id", type=_str("the subject type"), id=_str("the subject id"),
                     out=_opt(_str("the bundle folder (default: <subject>.subject in the export folder)"))),
@@ -1355,6 +1373,31 @@ def _h_export_send(server: "Server", args: dict) -> dict:
                                         bypass_hard=bool(args.get("bypass")))
     return {"sent": [{key: report[key] for key in ("id", "type", "name", "path", "sent", "failed")}
                      for report in reports]}
+def _h_train_lora(server: "Server", args: dict) -> dict:
+    server._need_write()
+    from pathlib import Path
+
+    from depthdriver.data.train import prepare_run
+    models = {}
+    for key, arg in (("base", "base_model"), ("dit", "dit"), ("vae", "vae"),
+                     ("text_encoder", "text_encoder"), ("clip_l", "clip_l"),
+                     ("t5xxl", "t5xxl"), ("ae", "ae")):
+        if args.get(arg):
+            models[key] = args[arg]
+    subject = ((args["type"], args["id"]) if args.get("type") and args.get("id")
+               else None)
+    folder, record = prepare_run(
+        server.backend.store if subject else None,
+        subject=subject,
+        dataset=Path(args["dataset"]) if args.get("dataset") else None,
+        arch=args["arch"], models=models,
+        trainer=args.get("trainer"), trainer_commit=args.get("trainer_commit"),
+        network_dim=args.get("network_dim"), network_alpha=args.get("network_alpha"),
+        learning_rate=args.get("learning_rate"), epochs=args.get("epochs"),
+        seed=args.get("seed"), model_version=args.get("model_version"),
+        repeats=args.get("repeats"),
+        submit=args.get("submit") is not False)
+    return {"run_folder": str(folder), "record": record}
 
 
 def _h_export_subject(server: "Server", args: dict) -> dict:
