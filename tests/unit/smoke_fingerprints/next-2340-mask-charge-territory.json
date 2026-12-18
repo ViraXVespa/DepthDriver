@@ -1,0 +1,39 @@
+{
+  "issues": [
+    "#2340"
+  ],
+  "note": "The territory fingerprints the twenty-seven untracked action and territory cases carried until the mask charge (issue #2340) joined the review's assembled prompt and the review contract moved to version 11, the same move the tracked record states: the review's identity stands in every reviewed case's fingerprint, so these values moved with it. The old values are owed a re-run under the review as it now stands.",
+  "pin": "PRE_2340_MASK_CHARGE_TERRITORY_ACTION_FINGERPRINTS",
+  "seq": null,
+  "supersedes": {
+    "action:animate": "8bd890b87df5aaf0",
+    "action:body@boss/model": "02ebadb3a0123d80",
+    "action:body@character/model": "1ccdad190bc064aa",
+    "action:body@enemy/model": "afd302b370dac9cf",
+    "action:body@npc/body": "c18a9323ab956580",
+    "action:body@sub-boss/model": "371a65200941ae8e",
+    "action:edit": "1ebc79dfbc479556",
+    "action:edit@character/model": "898b4c53d5572edf",
+    "action:generate@biome/art": "58dbca9f1185eb23",
+    "action:generate@building/views": "02fc8392033f9835",
+    "action:generate@customization/piece": "a4277b0100719e54",
+    "action:generate@decoration/art": "8256f5d1586b4c88",
+    "action:generate@projectile/art": "a222901436b63720",
+    "action:generate@resource/art": "73a57e2dd6c7b756",
+    "action:generate@story-scene/panels": "9466d798da552c5b",
+    "action:generate@ui/art": "849f1cc0ad4281b8",
+    "action:guide-redraw": "481a9b9769588d9c",
+    "action:ingest": "ce8f21341c172d42",
+    "action:keyframes": "7751345e4826816e",
+    "action:overlay": "96a57acc6fceed56",
+    "action:preview-run": "ddd8159e14161e97",
+    "action:sheet": "8095a9a38fa6a912",
+    "action:smooth@boss/model": "6bfe409c8583c290",
+    "action:smooth@enemy/model": "05b466564a5e07f4",
+    "action:smooth@npc/body": "3cd7d1240a9ac4ee",
+    "action:smooth@sub-boss/model": "a6fbaf515e73f898",
+    "action:turnaround": "d6ae6de53fc88cd7"
+  },
+  "values": {},
+  "values_unrecorded": true
+}
