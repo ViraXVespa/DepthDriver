@@ -5083,6 +5083,9 @@ class TerritoryCaseTests(unittest.TestCase):
     PRE_SEAM_1808_ACTION_FINGERPRINTS = _PRE_PINS["PRE_SEAM_1808_ACTION_FINGERPRINTS"]
     PRE_SEAM_1808_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_SEAM_1808_TERRITORY_ACTION_FINGERPRINTS"]
     PRE_SEAM_1808_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_SEAM_1808_WORKFLOW_FINGERPRINTS"]
+    PRE_1855_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1855_ACTION_FINGERPRINTS"]
+    PRE_1855_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1855_TERRITORY_ACTION_FINGERPRINTS"]
+    PRE_1855_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_1855_WORKFLOW_FINGERPRINTS"]
     PRE_1957_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1957_ACTION_FINGERPRINTS"]
     PRE_1947_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1947_ACTION_FINGERPRINTS"]
     PRE_2176_SETTLE_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2176_SETTLE_ACTION_FINGERPRINTS"]
@@ -6227,6 +6230,25 @@ class TerritoryCaseTests(unittest.TestCase):
             expected = "skipped" if self.by_id[case_id].skip else "stale"
             self.assertEqual(cov["cases"][case_id], expected, case_id)
 
+    def test_entries_recorded_before_the_1855_bom_tolerance_read_stale(self):
+        """The action entries from before the BOM-tolerance fix
+        (issue #1855) read stale: yamlio.load learned to decode a
+        file's bytes through a leading byte-order mark, and that
+        function stands in the driver closure of every driver kind
+        — the run path reads the game's YAML through it — so the
+        driver part of every case's fingerprint moved, and the code
+        the entries were proved under is not the code that stands
+        now. The old values are owed one re-run under the run path
+        as it now stands."""
+        old = self.PRE_1855_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
+
     def test_workflow_entries_recorded_before_the_2393_view_fix_read_stale(self):
         """The workflow entries from before the view-preparation
         fix (issue #2393) read stale: the side fixtures the
@@ -6240,6 +6262,38 @@ class TerritoryCaseTests(unittest.TestCase):
         the views as they now stand. The flux3-klein-edit case
         moves with them: it feeds the left view as a reference."""
         old = self.PRE_2393_VIEW_PREPARATION_WORKFLOW_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
+
+    def test_workflow_entries_recorded_before_the_1855_bom_tolerance_read_stale(self):
+        """The workflow entries from before the BOM-tolerance fix
+        read stale, the same read as the tracked set: the driver
+        part's shape changed for every workflow case when yamlio
+        learned its marks. Their old values stand outside the
+        tracked baseline, kept only by the #1855 move's workflow
+        record."""
+        old = self.PRE_1855_WORKFLOW_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
+
+    def test_territory_entries_recorded_before_the_1855_bom_tolerance_read_stale(self):
+        """The untracked action and territory entries from before
+        the BOM-tolerance fix read stale, the same read as the
+        baseline set. Their old values stand outside the tracked
+        baseline, kept only by the #1855 move's territory record.
+        A skipped case reads skipped, ahead of any entry's
+        freshness."""
+        old = self.PRE_1855_TERRITORY_ACTION_FINGERPRINTS
         doc = {"schema": ledger_mod.SCHEMA, "cases": {
             case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
         self.assertEqual(ledger_mod.validate_doc(doc), [])

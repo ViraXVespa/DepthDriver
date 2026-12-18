@@ -406,7 +406,10 @@ def _edit_toml_key(root: Path, section: str, key: str, line: str | None) -> bool
     file changed.
     """
     path = Path(root) / CONFIG_NAME
-    text = path.read_text(encoding="utf-8")
+    # utf-8-sig, as read_config reads it: an editor's byte-order mark is
+    # tolerated on the way in, and the write below leaves plain UTF-8, so
+    # an edit also retires the mark (issue #1855).
+    text = path.read_text(encoding="utf-8-sig")
     tomllib.loads(text)  # the file must still parse before it is touched
     lines = text.splitlines(keepends=True)
     header = re.compile(r"^\s*\[" + re.escape(section) + r"\]\s*(#.*)?$")
@@ -512,8 +515,19 @@ def _loras_line(loras: list[dict]) -> str:
 
 
 def read_config(root: Path) -> dict:
-    with open(root / CONFIG_NAME, "rb") as fh:
-        return tomllib.load(fh)
+    # utf-8-sig, the host file's own read (config/host.py): the config is
+    # the user's own file, and ordinary Windows editors write a byte-order
+    # mark into it, which tomllib rejects ("Invalid statement (at line 1,
+    # column 1)") — tolerate the mark (issue #1855). A file saved in another
+    # encoding entirely (PowerShell's `>` writes UTF-16) cannot be decoded
+    # as UTF-8 at all; that surfaces as a parse problem in plain words,
+    # never as the decode traceback it once escaped load_game as.
+    try:
+        text = (root / CONFIG_NAME).read_bytes().decode("utf-8-sig")
+    except UnicodeDecodeError as exc:
+        raise tomllib.TOMLDecodeError(
+            "is not UTF-8 text (saved as UTF-16?) — save it as UTF-8 and try again") from exc
+    return tomllib.loads(text)
 
 
 def set_model_pick(root: Path, kind: str, wid: str | None) -> bool:
@@ -727,6 +741,12 @@ def _read_content(path: Path, where: str, problems: list[str]):
     import yaml
     try:
         return yamlio.load(path)
+    except UnicodeDecodeError:
+        # A file no BOM reading fits (UTF-16 with its mark stripped, an
+        # ANSI save): a problem in plain words, never the traceback this
+        # once escaped as (issue #1855).
+        problems.append(f"{where}: is not UTF-8 text (saved as UTF-16?) — save it as UTF-8 and try again")
+        return _UNREADABLE
     except (OSError, yaml.YAMLError) as exc:
         problems.append(f"{where}: could not be read ({exc})")
         return _UNREADABLE

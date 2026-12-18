@@ -264,47 +264,53 @@
   ]
  },
  {
-  "path": "depthdriver/config/load.py",
-  "bytes": 42729,
-  "raises": [
-   {
-    "from": 35228,
-    "to": 35645,
-    "reason": "issue #1933 adds the palette-snap skip and its plain-words warning to the pack, check, load and pack-choice surfaces",
-    "issue": "#1933"
-   },
-   {
-    "from": 35645,
-    "to": 38760,
-    "reason": "the brick override pass reads help, names keys it cannot set, and refuses reused field keys; type validation gains the duplicate-field-key check (issue #1915)",
-    "issue": "#1915"
-   },
-   {
-    "from": 38760,
-    "to": 39490,
-    "reason": "the fixed project id: Game.project_id, the init minting, the record stamp and the resolve caller (issue #1959)",
-    "issue": "#1959"
-   },
-   {
-    "from": 39490,
-    "to": 41079,
-    "reason": "issue #1914: a brick's requires, inputs and gates are read — the declarations reader lands in catalog/bricks.py and its shares land in load, check, the Build list and the doctor",
-    "issue": "#1914"
-   },
-   {
-    "from": 41079,
-    "to": 42201,
-    "reason": "the hidden-name gate learns the host's case rules (issue #1859): host_folds_name_case and the folding comparison in Game.hidden",
-    "issue": "#1859"
-   },
-   {
-    "from": 42201,
-    "to": 42729,
-    "reason": "depthdriver/drivers/run.py",
-    "issue": "#1808"
-   }
-  ]
- },
+    "path": "depthdriver/config/load.py",
+    "bytes": 44002,
+    "raises": [
+      {
+        "from": 35228,
+        "to": 35645,
+        "reason": "issue #1933 adds the palette-snap skip and its plain-words warning to the pack, check, load and pack-choice surfaces",
+        "issue": "#1933"
+      },
+      {
+        "from": 35645,
+        "to": 38760,
+        "reason": "the brick override pass reads help, names keys it cannot set, and refuses reused field keys; type validation gains the duplicate-field-key check (issue #1915)",
+        "issue": "#1915"
+      },
+      {
+        "from": 38760,
+        "to": 39490,
+        "reason": "the fixed project id: Game.project_id, the init minting, the record stamp and the resolve caller (issue #1959)",
+        "issue": "#1959"
+      },
+      {
+        "from": 39490,
+        "to": 41079,
+        "reason": "issue #1914: a brick's requires, inputs and gates are read \u2014 the declarations reader lands in catalog/bricks.py and its shares land in load, check, the Build list and the doctor",
+        "issue": "#1914"
+      },
+      {
+        "from": 41079,
+        "to": 42201,
+        "reason": "the hidden-name gate learns the host's case rules (issue #1859): host_folds_name_case and the folding comparison in Game.hidden",
+        "issue": "#1859"
+      },
+      {
+        "from": 42201,
+        "to": 42729,
+        "reason": "depthdriver/drivers/run.py",
+        "issue": "#1808"
+      },
+      {
+        "from": 42729,
+        "to": 44002,
+        "reason": "depthdriver/core/profiles.py",
+        "issue": "#1855"
+      }
+    ]
+  },
  {
   "path": "depthdriver/core/backends.py",
   "bytes": 63509,
@@ -474,23 +480,29 @@
   ]
  },
  {
-  "path": "depthdriver/core/migrations.py",
-  "bytes": 19077,
-  "raises": [
-   {
-    "from": null,
-    "to": 18559,
-    "reason": "the migration registry (issue #1948): the new core/migrations.py, the dd migrate --dry-run wiring in cli/main.py, and the schema-upgrade offer in core/check.py",
-    "issue": "#1948"
-   },
-   {
-    "from": 18559,
-    "to": 19077,
-    "reason": "the registry reads the marks document through the backend read, never Store.load_marks (which moves legacy marks in as a side effect of reading) — the enumeration comment and the regression test (issue #1948)",
-    "issue": "#1948"
-   }
-  ]
- },
+    "path": "depthdriver/core/migrations.py",
+    "bytes": 19328,
+    "raises": [
+      {
+        "from": null,
+        "to": 18559,
+        "reason": "the migration registry (issue #1948): the new core/migrations.py, the dd migrate --dry-run wiring in cli/main.py, and the schema-upgrade offer in core/check.py",
+        "issue": "#1948"
+      },
+      {
+        "from": 18559,
+        "to": 19077,
+        "reason": "the registry reads the marks document through the backend read, never Store.load_marks (which moves legacy marks in as a side effect of reading) \u2014 the enumeration comment and the regression test (issue #1948)",
+        "issue": "#1948"
+      },
+      {
+        "from": 19077,
+        "to": 19328,
+        "reason": "depthdriver/core/profiles.py",
+        "issue": "#1855"
+      }
+    ]
+  },
  {
   "path": "depthdriver/core/notproven.py",
   "bytes": 23233,
@@ -504,23 +516,29 @@
   ]
  },
  {
-  "path": "depthdriver/core/profiles.py",
-  "bytes": 13372,
-  "raises": [
-   {
-    "from": 11702,
-    "to": 11853,
-    "reason": "design/file-cap-baseline.json,design/docs-baseline.json",
-    "issue": "#1950"
-   },
-   {
-    "from": 11853,
-    "to": 13372,
-    "reason": "depthdriver/sizes/runner.py",
-    "issue": "#1775"
-   }
-  ]
- },
+    "path": "depthdriver/core/profiles.py",
+    "bytes": 13796,
+    "raises": [
+      {
+        "from": 11702,
+        "to": 11853,
+        "reason": "design/file-cap-baseline.json,design/docs-baseline.json",
+        "issue": "#1950"
+      },
+      {
+        "from": 11853,
+        "to": 13372,
+        "reason": "depthdriver/sizes/runner.py",
+        "issue": "#1775"
+      },
+      {
+        "from": 13372,
+        "to": 13796,
+        "reason": "depthdriver/core/profiles.py",
+        "issue": "#1855"
+      }
+    ]
+  },
  {
   "path": "depthdriver/core/store.py",
   "bytes": 73717,

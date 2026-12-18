@@ -301,6 +301,28 @@ class TestCheckOffers(RegistryCase):
         self.assertEqual(path.read_bytes(), before)
 
 
+class TestEncodings(RegistryCase):
+    """Issue #1855: the migration scan reads the game config itself, so
+    the encoding tolerance stands there too — a byte-order mark is the
+    same file, and another encoding is a warning, not a traceback."""
+
+    def test_a_bom_config_is_scanned(self):
+        root = self.old_type_game()
+        cfg = root / "depthdriver.toml"
+        cfg.write_bytes(b"\xef\xbb\xbf" + cfg.read_bytes())
+        docs, warnings = migrations.documents(self.game(root))
+        self.assertEqual(warnings, [])
+        self.assertIn("config", [d.kind for d in docs])
+
+    def test_a_utf16_config_warns_instead_of_raising(self):
+        root = self.old_type_game()
+        cfg = root / "depthdriver.toml"
+        cfg.write_bytes(b"\xff\xfe" + cfg.read_bytes().decode("utf-8").encode("utf-16-le"))
+        docs, warnings = migrations.documents(self.game(root))
+        self.assertNotIn("config", [d.kind for d in docs])
+        self.assertTrue(any("depthdriver.toml" in w for w in warnings), warnings)
+
+
 class TestCli(RegistryCase):
     def _run(self, argv: list[str]) -> tuple[int, str]:
         args = build_parser().parse_args(argv)
