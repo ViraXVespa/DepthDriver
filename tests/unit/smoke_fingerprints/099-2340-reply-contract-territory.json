@@ -4,7 +4,7 @@
   ],
   "note": "The territory fingerprints the twenty-seven untracked action and territory cases carried until the reply contract's closing form was revised (issue #2340) and the review contract moved to version 13, the same move the tracked record states: the review's identity stands in every reviewed case's fingerprint, so these values moved with it. The old values are owed a re-run under the review as it now stands.",
   "pin": "PRE_2340_REPLY_CONTRACT_TERRITORY_ACTION_FINGERPRINTS",
-  "seq": null,
+  "seq": 99,
   "supersedes": {
     "action:animate": "7da3b958ba33ebc0",
     "action:body@boss/model": "0dd07beb476b20e7",
