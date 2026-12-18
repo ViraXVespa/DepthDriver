@@ -2,9 +2,9 @@
   "issues": [
     "#2340"
   ],
-  "note": "The fingerprints the twelve tracked reviewed cases carried until the mask charge (issue #2340) joined the review's assembled prompt. A mask-judged case's prompt now carries the mask charge after its scenario — what a segmentation result is (the named part's region, filled white on a black ground, in the input picture's own frame) and what correct means for one — and the review contract is version 11; every reviewed case's fingerprint carries the review's identity, whose closure holds the assembled prompt, so the identity of every case the review reads moved while no generation code did. The entries the laptop holds under the old values read stale and are owed a re-run under the review as it now stands; for the corpus v2 specimens that re-run is the re-standing the #2340 tuning line stages behind this landing.",
+  "note": "The fingerprints the twelve tracked reviewed cases carried until the mask charge (issue #2340) joined the review's assembled prompt. A mask-judged case's prompt now carries the mask charge after its scenario \u2014 what a segmentation result is (the named part's region, filled white on a black ground, in the input picture's own frame) and what correct means for one \u2014 and the review contract is version 11; every reviewed case's fingerprint carries the review's identity, whose closure holds the assembled prompt, so the identity of every case the review reads moved while no generation code did. The entries the laptop holds under the old values read stale and are owed a re-run under the review as it now stands; for the corpus v2 specimens that re-run is the re-standing the #2340 tuning line stages behind this landing.",
   "pin": "PRE_2340_MASK_CHARGE_ACTION_FINGERPRINTS",
-  "seq": null,
+  "seq": 97,
   "supersedes": {
     "action:body": "774872fdc46f8ee8",
     "action:cutout": "670fd29731f7ccd2",
