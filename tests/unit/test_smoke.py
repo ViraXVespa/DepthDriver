@@ -2259,6 +2259,37 @@ class VerdictTests(TempDirCase):
         self.assertEqual(got["verdict"], "pass", got)
         self.assertNotIn("seam_verdict", got["measurements"])
 
+    def test_overlay_seat_read(self):
+        """Issue #2357, slice 3: the seat read measures the placed
+        picture's silhouette against the seat the overlay action
+        recorded applying, at the guide checker's box and centroid
+        lines. The verified seat — the subject where the placement
+        put it — reads full agreement; the #1694 shape (the subject
+        standing on its unkeyed plate wherever the generation left
+        it, read against the bottom seat the action declares) reads
+        off the seat on both lines."""
+        seated = Image.new("RGBA", (128, 128), (0, 0, 0, 0))
+        ImageDraw.Draw(seated).rectangle((32, 48, 95, 127), fill=(200, 40, 40, 255))
+        path = self.dir / "seated.png"
+        seated.save(path)
+        placement = {"box": [32, 48, 96, 128], "centroid": [63.5, 87.5]}
+        got = verdicts.seat_read(path, placement)
+        self.assertEqual(got["placement_box"], [32, 48, 96, 128])
+        self.assertEqual(got["placement_box_iou"], 1.0)
+        self.assertEqual(got["placement_centroid_shift"], 0.0)
+
+        plate = Image.new("RGBA", (128, 128), (90, 120, 90, 255))
+        ImageDraw.Draw(plate).rectangle((48, 16, 79, 63), fill=(200, 40, 40, 255))
+        path = self.dir / "plate.png"
+        plate.save(path)
+        got = verdicts.seat_read(path, placement)
+        self.assertLess(got["placement_box_iou"], 0.70, got)
+        self.assertGreater(got["placement_centroid_shift"], 0.05, got)
+
+        # A record carrying no seat folds no agreement.
+        got = verdicts.seat_read(path, {"box": None, "centroid": None})
+        self.assertNotIn("placement_box_iou", got)
+
     def test_guide_verdicts(self):
         made = fixtures.build(self.dir / "fx")
         same = self.dir / "same.png"
@@ -11549,6 +11580,11 @@ class RunnerFakeTests(TempDirCase):
         outcome = self._run("action:overlay")
         row = outcome["results"][0]
         self.assertEqual(row["verdict"], "pass", row)
+        # Issue #2357, slice 3: the entry carries the seat read — the
+        # placement the action recorded, read back off its own output.
+        self.assertIn("placement_box_iou", row["measurements"], row)
+        self.assertGreaterEqual(row["measurements"]["placement_box_iou"], 0.99, row)
+        self.assertLessEqual(row["measurements"]["placement_centroid_shift"], 0.05, row)
 
     def test_mesh_case_passes(self):
         """The mesh checker on the strip fixture — the mesh built to
@@ -16895,6 +16931,24 @@ Explanation:
         self.assertEqual(block["state"], "contradicted")
         self.assertEqual(block["claims"][0]["class"], "seam")
 
+    def test_arbitration_overlay_placement_claim_against_the_seat_read(self):
+        case = self.cases["action:overlay"]
+        entry = {"measurements": {"placement_box_iou": 0.97,
+                                  "placement_centroid_shift": 0.008}}
+        block = review_mod.arbitrate_review(case, entry, self._failed_review(
+            "The subject is not seated — it floats in the wrong place."))
+        self.assertEqual(block["claims"][0]["class"], "placement")
+        self.assertEqual(block["claims"][0]["outcome"], arbitrate_mod.REFUTED)
+        entry = {"measurements": {"placement_box_iou": 0.2,
+                                  "placement_centroid_shift": 0.21}}
+        block = review_mod.arbitrate_review(case, entry, self._failed_review(
+            "The subject is not seated — it floats in the wrong place."))
+        self.assertEqual(block["claims"][0]["outcome"], arbitrate_mod.CORROBORATED)
+        # No seat read in the entry: the measure did not speak.
+        block = review_mod.arbitrate_review(case, {"measurements": {}}, self._failed_review(
+            "The subject is not seated — it floats in the wrong place."))
+        self.assertEqual(block["claims"][0]["outcome"], arbitrate_mod.INDETERMINATE)
+
     def test_arbitration_mask_coverage_claim(self):
         case = self.cases["workflow:sam3-segment"]
         entry = {"measurements": {"coverage": 0.21, "width": 512, "height": 512}}
@@ -17094,6 +17148,22 @@ Explanation:
                          {"seam": "pass"})
         self.assertEqual(props("wang", {"seam_verdict": "seam", "seam_worst": 3.4}),
                          {"seam": "fail"})
+        # The overlay seat read (slice 3): G7's verified seat passes,
+        # a seat read off its placement fails, and a picture entry
+        # carrying no seat read records no placement verdict.
+        self.assertEqual(props("picture", {"brightness_std": 61.0,
+                                           "elsewhere_share": 0.42, "saturation": 0.31,
+                                           "placement_box_iou": 0.97,
+                                           "placement_centroid_shift": 0.008})["placement"],
+                         "pass")
+        self.assertEqual(props("picture", {"brightness_std": 61.0,
+                                           "elsewhere_share": 0.42, "saturation": 0.31,
+                                           "placement_box_iou": 0.2,
+                                           "placement_centroid_shift": 0.21})["placement"],
+                         "fail")
+        self.assertNotIn("placement", props("picture", {"brightness_std": 61.0,
+                                                        "elsewhere_share": 0.42,
+                                                        "saturation": 0.31}))
         self.assertEqual(props("mask", {"coverage": 0.21}), {"mask coverage": "pass"})
         self.assertEqual(props("mask", {"coverage": 0.0}), {"mask coverage": "fail"})
         self.assertEqual(props("mask", {"coverage": 0.99}), {"mask coverage": "fail"})
