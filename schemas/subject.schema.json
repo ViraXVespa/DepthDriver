@@ -774,6 +774,26 @@
         "null"
       ]
     },
+    "sent": {
+      "type": "array",
+      "description": "The record's sent-to record (issue #2313): one entry per delivery target a send wrote for this subject, appended by Store.send, all of one send sharing that send's stamp. It stands on the store subject, never in the game export document.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "target": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "target",
+          "at"
+        ]
+      }
+    },
     "updated": {
       "type": "string"
     }

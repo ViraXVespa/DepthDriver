@@ -36,9 +36,12 @@ folder sits is the game's own setting (`[paths] export` in
   newline are the writer's business. Parse the JSON; never match bytes —
   with one exception, `data.json` below.
 
-Producers: a subject document and the index are written by the studio's
-"Send to the game" step (`Store.export`); `data.json` is written by
-`dd data export` (the MCP `export_data` tool is the same call).
+Producers: a subject document and the index are written by a send
+(`Store.send`) — driven by the studio's "Send to the game" step, by
+`dd data export-send`, or by the MCP `export_send` tool; the send
+writes every delivery target the project's `[export] targets` list
+names. `data.json` is written by `dd data export` (the MCP
+`export_data` tool is the same call).
 
 ## The index (`index.json`, schema `dd.export.index/1`)
 

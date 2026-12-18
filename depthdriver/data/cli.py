@@ -1662,6 +1662,36 @@ def cmd_export_dataset(args) -> int:
     return 0
 
 
+def cmd_export_send(args) -> int:
+    try:
+        store = _store(args)
+        ids = []
+        for address in args.subjects:
+            type_id, subject_id = _split(address)
+            doc = store.load(subject_id)
+            if doc["type"] != type_id:
+                raise ValueError(f"{subject_id} is a {doc['type']}, not a {type_id}")
+            ids.append(subject_id)
+        areas = ([a.strip() for a in args.areas.split(",") if a.strip()]
+                 if args.areas else None)
+        reports = store.send(ids, areas, bypass_hard=args.bypass)
+    except ValueError as exc:
+        print(f"{NAME}: {exc}")
+        return 1
+    if args.json:
+        print(json.dumps(reports, indent=1))
+    else:
+        for report in reports:
+            if report["sent"]:
+                print(f"sent {report['type']}/{report['id']} to "
+                      + ", ".join(report["sent"]))
+            if report["path"]:
+                print(f"  document: {report['path']}")
+            for failure in report["failed"]:
+                print(f"  {failure['target']} did not write: {failure['reason']}")
+    return 1 if any(r["failed"] for r in reports) else 0
+
+
 def cmd_export_subject(args) -> int:
     from pathlib import Path as _Path
 
@@ -2090,6 +2120,13 @@ def add_parser(sub) -> None:
     ds.add_argument("--game", default=argparse.SUPPRESS)
     ds.add_argument("--json", action="store_true", help="print the dataset manifest")
     ds.set_defaults(fn=cmd_export_dataset)
+    xe = d.add_parser("export-send", help="send subjects to the game's delivery targets (the [export] targets list): the Godot subject export and index, the plain-files folders — the send the studio's step performs, driven from the command line")
+    xe.add_argument("subjects", nargs="+", help="the subjects to send, each as type/id")
+    xe.add_argument("--areas", help="send only these areas, comma-separated (default: every area each subject has)")
+    xe.add_argument("--bypass", action="store_true", help="send even when a subject carries a hard redo flag")
+    xe.add_argument("--game", default=argparse.SUPPRESS)
+    xe.add_argument("--json", action="store_true", help="print the send report")
+    xe.set_defaults(fn=cmd_export_send)
     xs = d.add_parser("export-subject", help="export one subject as a portable bundle folder, for import into another project (its whole record and the files in its folder)")
     xs.add_argument("subject", help="the subject, as type/id")
     xs.add_argument("--out", help="the bundle folder (default: <subject>.subject in the export folder)")

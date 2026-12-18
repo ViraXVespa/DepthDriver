@@ -836,6 +836,11 @@ def _data_tools() -> list[_Tool]:
                     kohya=_opt(_bool("also write the kohya sd-scripts dataset config (dataset_config.toml) into the dataset folder")),
                     repeats=_opt(_int("the kohya subset's repeats (default: enough for about 300 training instances); only with kohya"))),
               _h_export_dataset),
+        _Tool("export_send", "Send subjects to the game's delivery targets (the [export] targets list): the Godot subject export and the export index, the plain-files delivery folders — the send the studio's step performs, driven from outside. The report names, per subject, the document path when the Godot target wrote, the targets that wrote, and any target that failed, in plain words. Needs --write. Not for the whole game's data export, use export_data.",
+              _args("subjects", subjects=_strs("the subject ids to send"),
+                    areas=_opt(_strs("send only these areas (default: every area each subject has)")),
+                    bypass=_opt(_bool("send even when a subject carries a hard redo flag"))),
+              _h_export_send),
         _Tool("export_subject", "Export ONE subject as a portable bundle folder, for import into another project with import_subject: its record and every file it holds travel together, and the provenance (source project, game, subject, export stamp) rides in the bundle's envelope. The report names any pool file named but not on disk. Needs --write. Not for the whole game's data export, use export_data.",
               _args("type", "id", type=_str("the subject type"), id=_str("the subject id"),
                     out=_opt(_str("the bundle folder (default: <subject>.subject in the export folder)"))),
@@ -1342,6 +1347,14 @@ def _h_export_dataset(server: "Server", args: dict) -> dict:
                                 kohya=bool(args.get("kohya")), repeats=args.get("repeats"))
     return {"path": str(folder), "pictures": len(doc["entries"]), "left_out": len(doc["excluded"]),
             "trigger": doc["trigger"], "kohya": doc.get("kohya")}
+
+
+def _h_export_send(server: "Server", args: dict) -> dict:
+    server._need_write()
+    reports = server.backend.store.send(list(args["subjects"]), args.get("areas") or None,
+                                        bypass_hard=bool(args.get("bypass")))
+    return {"sent": [{key: report[key] for key in ("id", "type", "name", "path", "sent", "failed")}
+                     for report in reports]}
 
 
 def _h_export_subject(server: "Server", args: dict) -> dict:

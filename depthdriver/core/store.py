@@ -474,7 +474,7 @@ class Store:
                        for f in spec.get("facets") or []},
             "refs": empty_refs(),
             "voice": empty_voice(),
-            "review": {}, "exported_at": None, "updated": now(),
+            "review": {}, "exported_at": None, "sent": [], "updated": now(),
         }
 
     @staticmethod
@@ -1007,7 +1007,7 @@ class Store:
             # template's own history, not the copy's (issue #1947).
             doc.pop("rev", None)
             doc.update({"id": subject_id, "name": name.strip(), "template_of": template, "exported_at": None,
-                        "dirty": {"hard": [], "soft": []}, "review": {}, "pictures": {}})
+                        "sent": [], "dirty": {"hard": [], "soft": []}, "review": {}, "pictures": {}})
         else:
             doc = self.blank(type_name, subject_id, name.strip())
         return self.save(doc, propagate=False)
@@ -1062,70 +1062,195 @@ class Store:
         return {r["id"] for r in (_read(path).get("subjects") or [])} if path.is_file() else set()
 
     def export(self, subject_id: str, areas: list[str] | None = None, *, bypass_hard: bool = False) -> dict:
-        return self.export_many([subject_id], areas, bypass_hard=bypass_hard)[0]
+        """One subject's Godot export document, through the send.
+
+        The standing callers (the studio's send step, the trial
+        refresh) read the document the Godot target wrote, so a send
+        whose delivery list does not name the Godot target — or whose
+        Godot target failed — refuses here in plain words rather than
+        returning a document that was never written.
+        """
+        report = self.send([subject_id], areas, bypass_hard=bypass_hard)[0]
+        if report["document"] is not None:
+            return report["document"]
+        for failure in report["failed"]:
+            if failure["target"] == "godot":
+                raise ValueError(failure["reason"])
+        wrote = ", ".join(report["sent"]) or "nothing"
+        raise ValueError("the delivery list does not name the godot target, so this send wrote "
+                         f"no subject document (it wrote: {wrote})")
 
     def export_many(self, subject_ids: list[str], areas: list[str] | None = None, *, bypass_hard: bool = False) -> list[dict]:
-        """Export many subjects with the export index written once.
+        """The Godot export documents of a send, in the order asked.
 
-        `export` in a loop re-reads, re-sorts and rewrites the whole
-        `export/index.json` for every subject — quadratic in the store's
-        size (issue #1963: 42.8 MB written for 800 single exports).
-        Here every export is built and validated first, the index rows
-        are merged in one read-modify-write and the index written once,
-        and the records are stamped in one batched save, so the bytes
-        written are linear in the subjects exported. One run, one
-        stamp: every export in the batch carries the same
-        `exported_at`.
-
-        Every export is validated before anything is written, so a
-        subject that refuses (a redo flag, an unknown area, a document
-        that breaks the contract) refuses the whole batch with nothing
-        written, where the loop form would have left the earlier
-        subjects exported. A caller that needs per-subject isolation
-        (the trial refresh, which notes a refusal and keeps the last
-        export) partitions first. Duplicate ids export once.
+        The batch form the send has always kept (issue #1963): every
+        document built and validated before anything is written, the
+        export index merged in one read-modify-write and written
+        once, the records stamped in one batched save — so the bytes
+        written are linear in the subjects exported, and one run
+        carries one stamp. A subject the Godot target did not write
+        (the delivery list does not name it) has no document here.
         """
+        return [r["document"] for r in self.send(subject_ids, areas, bypass_hard=bypass_hard)
+                if r["document"] is not None]
+
+    def send(self, subject_ids: list[str], areas: list[str] | None = None, *, bypass_hard: bool = False) -> list[dict]:
+        """One send: every delivery target the project names, called
+        once per subject (issue #2313; the design is
+        design/output-targets.md, the targets are data in
+        depthdriver/export/targets.py).
+
+        The preconditions stand as they always have, before any
+        target writes: a hard redo flag refuses unless bypassed, an
+        unknown area refuses, and every batch target's product is
+        built and validated before the first write — so a refusal
+        refuses the whole send with nothing written, where a loop
+        would have left the earlier subjects sent. A per-subject
+        target whose writer or check fails is named in the report in
+        plain words, left out of that subject's sent record, and
+        removes nothing another target wrote. Duplicate ids send
+        once. One send, one stamp: every target it writes shares it.
+
+        The report names, per subject, the document the Godot target
+        wrote (or None), the targets that wrote (`sent`), and the
+        targets that failed (`failed`, each with its reason). The
+        store subject records the send the same way: a `sent` entry
+        per target that wrote, all sharing the send's stamp, and
+        `exported_at` when the Godot target wrote.
+        """
+        from depthdriver.export import targets as delivery
+
         ids = list(dict.fromkeys(subject_ids))
         if not ids:
             return []
+        configured = delivery.resolve(self.game.delivery)
         stamp = now()
-        built = [(doc, self._build_export(doc, areas, bypass_hard=bypass_hard, stamp=stamp))
-                 for doc in (self.load(sid) for sid in ids)]
-        # The index is checked before any file is written. A bad index used
-        # to leave a subject's export on disk with nothing pointing at it
-        # (issue #1265).
+        docs = [self.load(sid) for sid in ids]
+        chosen: dict[str, list[str]] = {}
+        for doc in docs:
+            hard = list(doc["dirty"]["hard"])
+            if hard and not bypass_hard:
+                raise ValueError("needs a redo before export: " + ", ".join(hard))
+            chosen[doc["id"]] = self._chosen_areas(doc, areas)
+        prepared: dict[tuple[str, str], object] = {}
+        batches: dict[str, object] = {}
+        for target in configured:
+            items = []
+            for doc in docs:
+                careas = target.areas_for(doc, chosen[doc["id"]])
+                if careas is None:
+                    continue
+                product = (target.prepare(self, doc, careas, bypass_hard=bypass_hard, stamp=stamp)
+                           if target.prepare else None)
+                prepared[(target.name, doc["id"])] = product
+                items.append((doc, careas, product))
+            if target.prepare_batch:
+                batches[target.name] = target.prepare_batch(self, items, stamp)
+        sent: dict[str, list[str]] = {doc["id"]: [] for doc in docs}
+        failed: dict[str, list[dict]] = {doc["id"]: [] for doc in docs}
+        documents: dict[str, dict] = {}
+        for target in configured:
+            if target.write_batch:
+                items = [(doc, chosen[doc["id"]], prepared.get((target.name, doc["id"])))
+                         for doc in docs
+                         if target.areas_for(doc, chosen[doc["id"]]) is not None]
+                try:
+                    outcomes = target.write_batch(self, batches.get(target.name), items, stamp)
+                except (ValueError, OSError) as exc:
+                    outcomes = {doc["id"]: {"failed": str(exc)} for doc, _a, _p in items}
+                for doc, _careas, product in items:
+                    outcome = outcomes.get(doc["id"])
+                    if outcome is None:
+                        outcome = {"failed": "the target wrote nothing"}
+                    if "failed" in outcome:
+                        failed[doc["id"]].append({"target": target.name, "reason": outcome["failed"]})
+                    else:
+                        sent[doc["id"]].append(target.name)
+                        if product is not None:
+                            documents[doc["id"]] = product
+                continue
+            for doc in docs:
+                careas = target.areas_for(doc, chosen[doc["id"]])
+                if careas is None:
+                    continue
+                try:
+                    outcome = target.write(self, doc, careas,
+                                           prepared.get((target.name, doc["id"])), stamp)
+                    if target.check:
+                        target.check(self, doc, careas, outcome)
+                    if target.commit:
+                        target.commit(self, doc, outcome)
+                except (ValueError, OSError) as exc:
+                    failed[doc["id"]].append({"target": target.name, "reason": str(exc)})
+                    continue
+                sent[doc["id"]].append(target.name)
+        reports, changed = [], []
+        for doc in docs:
+            if sent[doc["id"]]:
+                record = doc.get("sent")
+                if not isinstance(record, list):
+                    record = doc["sent"] = []
+                record += [{"target": name, "at": stamp} for name in sent[doc["id"]]]
+                if "godot" in sent[doc["id"]]:
+                    doc["exported_at"] = stamp
+                changed.append(doc)
+            reports.append({"id": doc["id"], "type": doc["type"], "name": doc["name"],
+                            "document": documents.get(doc["id"]),
+                            "path": (str(self.export_path(doc))
+                                     if "godot" in sent[doc["id"]] else None),
+                            "sent": sent[doc["id"]], "failed": failed[doc["id"]]})
+        if changed:
+            self.save_many(changed, propagate=False)
+        return reports
+
+    def _prepare_export_index(self, built: list, stamp: str) -> dict:
+        """The export index a batch send writes, merged and validated
+        before any file is written. A bad index used to leave a
+        subject's export on disk with nothing pointing at it (issue
+        #1265), so the check stands here, ahead of the writes."""
         index_path = self._export_index_path()
         index = _read(index_path) if index_path.is_file() else {"schema": EXPORT_INDEX_SCHEMA, "subjects": []}
         if index.get("schema") != EXPORT_INDEX_SCHEMA:
             raise ValueError(f"invalid export index: {index_path}")
         rows = {r["id"]: r for r in index["subjects"]}
-        for doc, _exported in built:
+        for doc, _areas, _exported in built:
             rows[doc["id"]] = {"id": doc["id"], "type": doc["type"], "name": doc["name"],
                                "exported_at": stamp}
         index["subjects"] = [rows[k] for k in sorted(rows)]
         problems = validate_schema(index, "export-index", "export index")
         if problems:
             raise ValueError("the export index does not fit the export contract: " + "; ".join(problems[:3]))
-        for doc, exported in built:
-            _write(self.lay.export / doc["type"] / f"{doc['id']}.json", exported)
-        _write(index_path, index)
-        for doc, _exported in built:
-            doc["exported_at"] = stamp
-        self.save_many([doc for doc, _ in built], propagate=False)
-        return [exported for _doc, exported in built]
+        return {"index": index, "index_path": index_path}
 
-    def _build_export(self, doc: dict, areas: list[str] | None, *, bypass_hard: bool, stamp: str) -> dict:
-        """One subject's export document, built and validated against
-        the contract; nothing is written. `export_many` builds them all
-        before it writes any."""
-        hard = list(doc["dirty"]["hard"])
-        if hard and not bypass_hard:
-            raise ValueError("needs a redo before export: " + ", ".join(hard))
+    def _write_export_batch(self, batch: dict, built: list, stamp: str) -> dict:
+        """Write a batch send's subject documents, then its index,
+        once. A write failure propagates, as it always has: the
+        documents that landed stand, the index unwritten names none
+        of them, and no sent record is taken."""
+        for doc, _areas, exported in built:
+            _write(self.lay.export / doc["type"] / f"{doc['id']}.json", exported)
+        _write(batch["index_path"], batch["index"])
+        return {doc["id"]: {} for doc, _areas, _exported in built}
+
+    def _chosen_areas(self, doc: dict, areas: list[str] | None) -> list[str]:
+        """The areas a send reads for one subject: the ones named, or
+        every section the subject has; an area it does not have is
+        refused in plain words."""
         known = list(doc["sections"])
         chosen = list(areas) if areas else sorted(known)
         unknown = [n for n in chosen if n not in known]
         if unknown:
             raise ValueError("unknown area(s): " + ", ".join(unknown))
+        return chosen
+
+    def _build_export(self, doc: dict, areas: list[str] | None, *, bypass_hard: bool, stamp: str) -> dict:
+        """One subject's export document, built and validated against
+        the contract; nothing is written. The send builds them all
+        before it writes any."""
+        hard = list(doc["dirty"]["hard"])
+        if hard and not bypass_hard:
+            raise ValueError("needs a redo before export: " + ", ".join(hard))
+        chosen = self._chosen_areas(doc, areas)
         exported = {
             "schema": EXPORT_SCHEMA, "id": doc["id"], "type": doc["type"], "name": doc["name"],
             "canvas": int(self.game.export["canvas_px"]), "draw_scale": doc.get("draw_scale", 1),

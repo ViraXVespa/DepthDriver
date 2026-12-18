@@ -283,7 +283,7 @@
  },
  {
     "path": "depthdriver/config/load.py",
-    "bytes": 44253,
+    "bytes": 44843,
     "raises": [
       {
         "from": 35228,
@@ -332,6 +332,12 @@
         "to": 44253,
         "reason": "issue #1905: a pack's second step of a kind stands in the chain \u2014 numbered pack instances, the satisfaction skip removed, the overlap flag where the pack is chosen and in dd check",
         "issue": "#1905"
+      },
+      {
+        "from": 44253,
+        "to": 44843,
+        "reason": "issue #2313: the delivery-target seam \u2014 the send and its per-subject report in the store, the export-send command in the data CLI, the export_send tool in the MCP server, and the delivery list read in config load",
+        "issue": "#2313"
       }
     ]
   },
@@ -576,77 +582,83 @@
     ]
   },
  {
-  "path": "depthdriver/core/store.py",
-  "bytes": 73717,
-  "raises": [
-   {
-    "from": 46812,
-    "to": 47478,
-    "reason": "subject names fold to an id through NFKD so accented letters keep a readable slug",
-    "issue": "#1837"
-   },
-   {
-    "from": 47478,
-    "to": 50919,
-    "reason": "the refresh partitions redo-flagged subjects before the batch export (issue #1963)",
-    "issue": "#1963"
-   },
-   {
-    "from": 50919,
-    "to": 55194,
-    "reason": "issue #1960's single-pass check: store.py gains the snapshot machinery (the bulk read_all routing, the once-validated load cache, the degradable fill) and check.py gains the snapshot with-block around its fourteen sweeps",
-    "issue": "#1960"
-   },
-   {
-    "from": 55194,
-    "to": 55843,
-    "reason": "issue #1960's single-pass check: store.py's snapshot hand-out copies records with a JSON-shaped copier instead of copy.deepcopy, whose general machinery cost more than the reads it saved on the SQLite backend",
-    "issue": "#1960"
-   },
-   {
-    "from": 55843,
-    "to": 56144,
-    "reason": "the lookups answer from the index: the derived tag table and tag index on the SQLite backend, tags on the files index rows, and the index-row name comparison in find and resolve_subject (issue #1962)",
-    "issue": "#1962"
-   },
-   {
-    "from": 56144,
-    "to": 56341,
-    "reason": "the fixed project id: Game.project_id, the init minting, the record stamp and the resolve caller (issue #1959)",
-    "issue": "#1959"
-   },
-   {
-    "from": 56001,
-    "to": 56198,
-    "reason": "Store.blank stamps the game's fixed project id; validate's project wording follows (issue #1959)",
-    "issue": "#1959"
-   },
-   {
-    "from": 56198,
-    "to": 68758,
-    "reason": "the cross-process concurrency contract (issue #1947): records carry a revision, saves reconcile against the stored record, and the backends compare the revision inside the write's lock or transaction",
-    "issue": "#1947"
-   },
-   {
-    "from": 68758,
-    "to": 69280,
-    "reason": "the files store's index sweep and type-change move (issue #1957), composed on current main at the finishing pass",
-    "issue": "#1957"
-   },
-   {
-    "from": 69280,
-    "to": 69914,
-    "reason": "Store.remove: the record removal the data layer's remove_subject builds on",
-    "issue": "#1954"
-   },
-   {
-    "from": 69914,
-    "to": 73717,
-    "reason": "issue #1955's export-staleness judgment: the store judges a sent subject's export against its record (core/store.py) and dd check composes the store's stale-export problems beside the data export's own (core/check.py)",
-    "issue": "#1955"
-   }
-  ]
- },
+    "path": "depthdriver/core/store.py",
+    "bytes": 80316,
+    "raises": [
+      {
+        "from": 46812,
+        "to": 47478,
+        "reason": "subject names fold to an id through NFKD so accented letters keep a readable slug",
+        "issue": "#1837"
+      },
+      {
+        "from": 47478,
+        "to": 50919,
+        "reason": "the refresh partitions redo-flagged subjects before the batch export (issue #1963)",
+        "issue": "#1963"
+      },
+      {
+        "from": 50919,
+        "to": 55194,
+        "reason": "issue #1960's single-pass check: store.py gains the snapshot machinery (the bulk read_all routing, the once-validated load cache, the degradable fill) and check.py gains the snapshot with-block around its fourteen sweeps",
+        "issue": "#1960"
+      },
+      {
+        "from": 55194,
+        "to": 55843,
+        "reason": "issue #1960's single-pass check: store.py's snapshot hand-out copies records with a JSON-shaped copier instead of copy.deepcopy, whose general machinery cost more than the reads it saved on the SQLite backend",
+        "issue": "#1960"
+      },
+      {
+        "from": 55843,
+        "to": 56144,
+        "reason": "the lookups answer from the index: the derived tag table and tag index on the SQLite backend, tags on the files index rows, and the index-row name comparison in find and resolve_subject (issue #1962)",
+        "issue": "#1962"
+      },
+      {
+        "from": 56144,
+        "to": 56341,
+        "reason": "the fixed project id: Game.project_id, the init minting, the record stamp and the resolve caller (issue #1959)",
+        "issue": "#1959"
+      },
+      {
+        "from": 56001,
+        "to": 56198,
+        "reason": "Store.blank stamps the game's fixed project id; validate's project wording follows (issue #1959)",
+        "issue": "#1959"
+      },
+      {
+        "from": 56198,
+        "to": 68758,
+        "reason": "the cross-process concurrency contract (issue #1947): records carry a revision, saves reconcile against the stored record, and the backends compare the revision inside the write's lock or transaction",
+        "issue": "#1947"
+      },
+      {
+        "from": 68758,
+        "to": 69280,
+        "reason": "the files store's index sweep and type-change move (issue #1957), composed on current main at the finishing pass",
+        "issue": "#1957"
+      },
+      {
+        "from": 69280,
+        "to": 69914,
+        "reason": "Store.remove: the record removal the data layer's remove_subject builds on",
+        "issue": "#1954"
+      },
+      {
+        "from": 69914,
+        "to": 73717,
+        "reason": "issue #1955's export-staleness judgment: the store judges a sent subject's export against its record (core/store.py) and dd check composes the store's stale-export problems beside the data export's own (core/check.py)",
+        "issue": "#1955"
+      },
+      {
+        "from": 73717,
+        "to": 80316,
+        "reason": "issue #2313: the delivery-target seam \u2014 the send and its per-subject report in the store, the export-send command in the data CLI, the export_send tool in the MCP server, and the delivery list read in config load",
+        "issue": "#2313"
+      }
+    ]
+  },
  {
   "path": "depthdriver/data/__init__.py",
   "bytes": 200700,
@@ -721,7 +733,7 @@
  },
  {
     "path": "depthdriver/data/cli.py",
-    "bytes": 107006,
+    "bytes": 108913,
     "raises": [
       {
         "from": 103812,
@@ -758,6 +770,12 @@
         "to": 107006,
         "reason": "issue #1013 piece A: the dataset-to-kohya adapter (dataset.py's kohya section and write_dataset wiring; cli.py's --kohya/--repeats; server.py's export_dataset kohya arguments)",
         "issue": "#1013"
+      },
+      {
+        "from": 107006,
+        "to": 108913,
+        "reason": "issue #2313: the delivery-target seam \u2014 the send and its per-subject report in the store, the export-send command in the data CLI, the export_send tool in the MCP server, and the delivery list read in config load",
+        "issue": "#2313"
       }
     ]
   },
@@ -1121,7 +1139,7 @@
  },
  {
     "path": "depthdriver/mcp/server.py",
-    "bytes": 203388,
+    "bytes": 204554,
     "raises": [
       {
         "from": 177543,
@@ -1212,6 +1230,12 @@
         "to": 203388,
         "reason": "issue #1013 piece A: the dataset-to-kohya adapter (dataset.py's kohya section and write_dataset wiring; cli.py's --kohya/--repeats; server.py's export_dataset kohya arguments)",
         "issue": "#1013"
+      },
+      {
+        "from": 203388,
+        "to": 204554,
+        "reason": "issue #2313: the delivery-target seam \u2014 the send and its per-subject report in the store, the export-send command in the data CLI, the export_send tool in the MCP server, and the delivery list read in config load",
+        "issue": "#2313"
       }
     ]
   },
