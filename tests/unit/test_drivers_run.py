@@ -379,6 +379,57 @@ class Plan(Base):
         self.assertIn("One coin, centered. Worn by:", p.composed["prompt"])
         self.assertNotIn("{tags", p.composed["prompt"])
 
+    def test_a_voiceless_picture_step_speaks_the_subjects_lore_description(self):
+        # Issue #2391: the area overview step declares no field for the
+        # place itself, and the place's description stands in the lore
+        # facet no caller hands compose — so its packet composed with no
+        # subject words at all, and three backdrops differed only by
+        # seed. The floor: a picture run whose own words stand empty
+        # speaks the subject's lore description as its own words.
+        from depthdriver.core.store import Layout, Store
+        from depthdriver.data import set_field
+
+        store = Store(self.game, Layout.real(self.game))
+        store.create("coin", "Gold", "gold")
+        set_field(store, "coin", "gold", "lore.description",
+                  "A gold coin struck with the creek valley's crest.")
+        p = R.plan(self.game, "still", type_id="coin", step="art", subject="gold",
+                   fields={}, seed=7, store=store)
+        self.assertIn("A gold coin struck with the creek valley's crest.",
+                      p.composed["prompt"])
+
+    def test_a_step_with_its_own_words_composes_as_before(self):
+        # The floor is a floor, not a rewrite: a step carrying its own
+        # words gains nothing — the lore description does not ride
+        # along beside them (issue #2391's denomination).
+        from depthdriver.core.store import Layout, Store
+        from depthdriver.data import set_field
+
+        store = Store(self.game, Layout.real(self.game))
+        store.create("coin", "Gold", "gold")
+        set_field(store, "coin", "gold", "lore.description",
+                  "A gold coin struck with the creek valley's crest.")
+        p = R.plan(self.game, "still", type_id="coin", step="art", subject="gold",
+                   fields={"look": "One coin, centered on a plain field."},
+                   seed=7, store=store)
+        self.assertIn("One coin, centered on a plain field.", p.composed["prompt"])
+        self.assertNotIn("creek valley's crest", p.composed["prompt"])
+
+    def test_no_store_and_no_description_keep_the_silence(self):
+        # No store, no subject record to read; a subject with no
+        # description written has nothing to speak. Both compose
+        # exactly as before the floor (issue #2391).
+        from depthdriver.core.store import Layout, Store
+
+        p = R.plan(self.game, "still", type_id="coin", step="art", subject="gold",
+                   fields={}, seed=7)
+        self.assertNotIn("lore.description", p.composed["prompt"])
+        store = Store(self.game, Layout.real(self.game))
+        store.create("coin", "Gold", "gold")
+        p = R.plan(self.game, "still", type_id="coin", step="art", subject="gold",
+                   fields={}, seed=7, store=store)
+        self.assertIn("One coin, centered.", p.composed["prompt"])
+
     def test_missing_workflow_is_not_set_up_yet(self):
         # Every shipped workflow is saved now, so the not-saved refusal is exercised
         # with the shared workflows folder pointed at an empty one: a workflow whose
