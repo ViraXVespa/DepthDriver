@@ -163,7 +163,7 @@
       },
       {
         "from": 70721,
-        "to": 75042,
+        "to": 75039,
         "reason": "issue #2392 (the doctor route verdict): depthdriver/cli/main.py grows by the route read \u2014 cmd_doctor resolves the game's declared generation route through the run path's own resolver and scopes the local route's ComfyUI verdicts by it, and the game half prints the declared route's own verdict",
         "issue": "#2392"
       }
