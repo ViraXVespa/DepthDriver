@@ -1,0 +1,128 @@
+"""tools/probes.py — the prover's own mechanics, fixture-tested before
+any real injection (DD #2354's settled form: the sandbox falsifies the
+suite, never the chain). Each test here is the sole proof of a piece of
+the harness whose failure would file a false divergence or lose a true
+one: the ledger's append-only order, the window refusal, the surface
+parsers, and the divergence filing shape."""
+import importlib.util
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from tests.helpers import REPO
+
+spec = importlib.util.spec_from_file_location("probes", REPO / "tools" / "probes.py")
+pr = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(pr)
+
+
+class LedgerTests(unittest.TestCase):
+    def test_records_append_in_order_and_survive_reopen(self):
+        with tempfile.TemporaryDirectory() as td:
+            led = pr.Ledger(Path(td))
+            led.record("injection", "P-01", known_answer="a claim stands")
+            led.record("readback", "P-01", verdict="pass")
+            again = pr.Ledger(Path(td))
+            kinds = [r["kind"] for r in again.records()]
+            self.assertEqual(kinds, ["injection", "readback"])
+            self.assertEqual([r["seq"] for r in again.records()], [1, 2])
+            self.assertEqual(again.injection("P-01")["known_answer"], "a claim stands")
+
+    def test_window_refusal_before_the_window_elapses(self):
+        with tempfile.TemporaryDirectory() as td:
+            led = pr.Ledger(Path(td))
+            led.record("injection", "P-05", merge_sha="abc123")
+            with self.assertRaises(pr.ProbeInvalid):
+                pr.require_window(led, "P-05")
+
+
+class ClaimsParseTests(unittest.TestCase):
+    def test_bot_state_reads_the_latest_marker(self):
+        claims = pr.load_claims_module()
+        comments = [
+            {"body": claims.marker("claim", holder="ViraXVespa") + "\nheld"},
+            {"body": claims.marker("release", holder="ViraXVespa") + "\nfreed"},
+        ]
+        state = pr.bot_state(comments, claims)
+        self.assertEqual(state["marker"], "release")
+        self.assertEqual(state["holder"], "ViraXVespa")
+
+    def test_claims_check_live_and_released_lines(self):
+        text = ("DepthDriver #999: held by probe (DD #2354 P-01 claims probe) "
+                "(row probe) since 2026-12-18 — live, last activity 2026-12-18T13:00:00Z.\n"
+                "DepthDriver #999: probe (DD #2354 P-01 claims probe)'s claim "
+                "(row probe), claimed 2026-12-18 — released 2026-12-18T13:20:00Z, "
+                "the issue back in the pool.\n")
+        agent = "probe (DD #2354 P-01 claims probe)"
+        self.assertTrue(pr.claims_check_live(text, 999, agent))
+        self.assertTrue(pr.claims_check_released(text, 999, agent))
+        self.assertFalse(pr.claims_check_live(text, 998, agent))
+
+
+class PacketParseTests(unittest.TestCase):
+    PACKET = {
+        "claims": {"repos": [{"repo": "ViraXVespa/DepthDriver", "issues": [
+            {"issue": 999, "verdict": "read",
+             "claims": [{"agent": "probe", "released": "2026-12-18T13:20:00Z"}]},
+            {"issue": 998, "verdict": "read", "claims": [{"agent": "someone"}]},
+        ]}]},
+        "repos": [{"repo": "ViraXVespa/DepthDriver",
+                   "issues": {"new": [{"number": 999, "title": "probe"}],
+                              "remaining_open": 190},
+                   "prs": {"open": [{"number": 77}], "open_count": 7}}],
+    }
+
+    def test_packet_claims_entry_and_liveness(self):
+        entry = pr.packet_claims_entry(self.PACKET, "ViraXVespa/DepthDriver", 999)
+        self.assertFalse(any(pr.claim_is_live(c) for c in entry["claims"]))
+        entry = pr.packet_claims_entry(self.PACKET, "ViraXVespa/DepthDriver", 998)
+        self.assertTrue(any(pr.claim_is_live(c) for c in entry["claims"]))
+        self.assertIsNone(pr.packet_claims_entry(self.PACKET, "ViraXVespa/DepthDriver", 997))
+
+    def test_packet_items_and_counts(self):
+        self.assertTrue(pr.packet_has_new_issue(self.PACKET, "ViraXVespa/DepthDriver", 999))
+        self.assertFalse(pr.packet_has_new_issue(self.PACKET, "ViraXVespa/DepthDriver", 996))
+        self.assertTrue(pr.packet_has_open_pr(self.PACKET, "ViraXVespa/DepthDriver", 77))
+        self.assertEqual(pr.packet_counts(self.PACKET, "ViraXVespa/DepthDriver"), (190, 7))
+
+
+class SurfaceParseTests(unittest.TestCase):
+    def test_watcher_stamp_takes_the_last_announcement(self):
+        log = ("smoke watch: my code is from checkout aaaa11111111 - if that checkout moves\n"
+               "smoke watch: my code is from checkout bbbb22222222 - if that checkout moves\n")
+        self.assertEqual(pr.watcher_stamp(log), "bbbb22222222")
+        self.assertIsNone(pr.watcher_stamp("nothing announced"))
+
+    def test_find_entry_searches_nested_lists(self):
+        state = {"staged": [{"id": "e1", "status": "staged"}],
+                 "condition_holds": [{"entry": {"id": "e2"}}]}
+        self.assertEqual(pr.find_entry(state, "e1")["status"], "staged")
+        self.assertIsNone(pr.find_entry(state, "e3"))
+
+    def test_verify_checks_reads_the_result_line(self):
+        out = "PR verify: ...\nRESULT FAIL runs=2 checks=red mergeability=unread\n"
+        self.assertEqual(pr.verify_checks(out), "red")
+        out = "RESULT PASS runs=2 checks=green state=landed\n"
+        self.assertEqual(pr.verify_checks(out), "green")
+        self.assertIsNone(pr.verify_checks("no result line"))
+
+    def test_record_contains_reports_only_the_missing(self):
+        self.assertEqual(pr.record_contains("a 47 b", ["47", "x9"]), ["x9"])
+        self.assertEqual(pr.record_contains("a 47 b x9", ["47", "x9"]), [])
+
+
+class FilingShapeTests(unittest.TestCase):
+    def test_filing_body_carries_the_five_parts(self):
+        probe = pr.BY_ID["P-01"]
+        div = pr.divergence_record(probe, "claims-check", "no live claim",
+                                   "a live claim stands", probe["tolerance"])
+        title, body = pr.filing_body(div, "pass1", 7)
+        self.assertIn("H1", title)
+        self.assertIn("no live claim", body)
+        self.assertIn("a live claim stands", body)
+        self.assertIn("seq 7", body)
+
+
+if __name__ == "__main__":
+    unittest.main()
