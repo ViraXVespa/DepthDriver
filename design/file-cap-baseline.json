@@ -784,12 +784,6 @@
         "issue": "#1013"
       },
       {
-        "from": 107006,
-        "to": 108913,
-        "reason": "issue #2313: the delivery-target seam \u2014 the send and its per-subject report in the store, the export-send command in the data CLI, the export_send tool in the MCP server, and the delivery list read in config load",
-        "issue": "#2313"
-      },
-      {
         "from": 111810,
         "to": 113719,
         "reason": "issue #2313: the delivery-target seam \u2014 the send, its surfaces, and the docs and maps that name them, banked at landing over the merged tree",
@@ -1266,12 +1260,6 @@
         "to": 207162,
         "reason": "piece B (issue #1013): the train_lora tool joins design/mcp-server.md's generated inventory and its group-section row; depthdriver/data/cli.py and depthdriver/mcp/server.py grow by the train-lora command and tool, depthdriver/config/host.py by the [train] section, and depthdriver/data/train.py lands as the runner module \u2014 the per-file growth records stand in design/baseline-growth.d/1013-piece-b-train-lora.json",
         "issue": "#1013"
-      },
-      {
-        "from": 203388,
-        "to": 204554,
-        "reason": "issue #2313: the delivery-target seam \u2014 the send and its per-subject report in the store, the export-send command in the data CLI, the export_send tool in the MCP server, and the delivery list read in config load",
-        "issue": "#2313"
       },
       {
         "from": 207162,
@@ -2673,12 +2661,6 @@
         "to": 30941,
         "reason": "piece B (issue #1013): train.py's cap moves to its final size after the release-check allow comment joined the queue-client line; design/mcp-server.md's growth is the train_lora inventory and group row \u2014 the per-file records stand in design/baseline-growth.d/1013-piece-b-train-lora.json",
         "issue": "#1013"
-      },
-      {
-        "from": 30472,
-        "to": 30747,
-        "reason": "issue #2313: the delivery-target seam \u2014 the code-map row for the target module and the verb-registration exemption for export_send",
-        "issue": "#2313"
       },
       {
         "from": 30941,
