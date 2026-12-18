@@ -627,17 +627,29 @@ def step_p08_report(led: Ledger, args) -> None:
 def step_p03_stage(led: Ledger, args) -> None:
     token = led.state()["pass_token"]
     title = f"[probe] DD #2354 feeder probe entry {token}"
+    # The hold is a release condition (issue #2394): the entry is held
+    # until the named job stands done-and-succeeded. The probe names a
+    # job that already stands in a terminal non-success state (from the
+    # feeder state's own broken-routes record), so the condition can
+    # never fire and the entry stands staged and held for its window.
+    feeder = json.loads(ps_read(FEEDER_STATE))
+    broken = feeder.get("broken_routes") or []
+    if not broken:
+        raise ProbeInvalid("no terminal non-success job stands in the feeder "
+                           "state's broken-routes record to hold the probe entry")
+    hold_job = broken[0]["job"]
     led.record("injection", "P-03",
-               act="one feeder entry staged through the queue client",
+               act="one feeder entry staged through the queue client, held on "
+                   "a release condition naming a terminal non-success job",
                known_answer=f"the staged registry holds the entry titled '{title}' "
-                            f"on route probe-2354, undispatched",
-               title=title, route="probe-2354")
+                            f"on route probe-2354, held and undispatched",
+               title=title, route="probe-2354", hold_after_job=hold_job)
     script = led.dir / "probe-noop.ps1"
     script.write_text("Write-Output 'probe-2354 noop: a denominated no-op payload'\n")
     out = run([QUEUE, "stage", "--title", title, "--by", "hq-2354-probe-suite",
                "--issue", "DepthDriver#2354", "--script", str(script),
                "--route", "probe-2354", "--priority", "3",
-               "--class", "cpu", "--hold"], timeout=120)
+               "--class", "cpu", "--after-job", hold_job], timeout=120)
     m = re.search(r"\b(\d{8}-\d{6}-[a-z0-9-]+)\b", out)
     if not m:
         raise ProbeInvalid(f"stage returned no entry id: {out[:200]}")
