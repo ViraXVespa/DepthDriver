@@ -122,6 +122,13 @@ EXEMPTIONS: dict[tuple[str, str], str] = {
                             "over the pool's files; the studio's /data "
                             "routes serve record reads and writes, not "
                             "batch analyses",
+    # Studio-absent: a sheet pattern check (issue #2400) is the same
+    # batch-image-analysis shape as the drift check — a read over the
+    # pool's picture files; no studio page runs one.
+    ("sheet_patterns", "studio"): "a sheet pattern check is a batch image "
+                            "analysis over the pool's picture files; the "
+                            "studio's /data routes serve record reads "
+                            "and writes, not batch analyses",
     # Studio-absent: reference sheets (#1015) are composed and audited
     # over the subject's picture files — the same batch-file shape as
     # the drift check; the sheet's registry row is read and written
