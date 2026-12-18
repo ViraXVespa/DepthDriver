@@ -926,7 +926,16 @@ def _action_verdict(case, studio: _Studio, result: dict,
             judged["problems"].append("the action's own seam check reports a visible seam")
         return judged, kept
     if case.judge == "wang":
-        judged = verdicts.judge_picture(first)
+        # The join read (issue #2357, slice 2) folds in when the run
+        # recorded the set it made — its kind and tile size; a result
+        # carrying neither keeps the picture verdict alone.
+        kind = str(result.get("kind") or "")
+        size = result.get("size")
+        if kind and isinstance(size, int) and size > 0:
+            judged = verdicts.judge_wang(first, kind=kind, size=size,
+                                         columns=result.get("columns"))
+        else:
+            judged = verdicts.judge_picture(first)
         judged["measurements"].update({"tiles": result.get("tiles"), "columns": result.get("columns")})
         layout = str(case.run["args"].get("layout") or "sheet")
         if layout in ("terrain", "both"):

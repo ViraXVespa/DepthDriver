@@ -14,7 +14,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 from depthdriver.cli.main import main
-from depthdriver.imaging import HAVE_CV2, NeedsOpenCV, clean, compare, crop, cv, imgio, key, look, palette, pixelgrid, resize, stack, tile
+from depthdriver.imaging import HAVE_CV2, NeedsOpenCV, clean, compare, crop, cv, imgio, key, look, palette, pixelgrid, resize, stack, tile, wang
 from tests.helpers import REPO
 
 needs_cv = unittest.skipUnless(HAVE_CV2, "OpenCV extra not installed")
@@ -623,6 +623,47 @@ class Tile(unittest.TestCase):
         self.assertEqual(before["verdict"], "seam")
         self.assertLess(after["worst"], before["worst"] / 2)
         self.assertEqual(tile.tiled(im, 2, 3).size, (128, 192))
+
+
+class JoinScore(unittest.TestCase):
+    """The wang join read (issue #2357, slice 2), validated by construction:
+    a set composed from the two materials through the tiles' own masks joins
+    exactly, and a tile painted with its materials exchanged breaks every
+    join it stands in."""
+
+    FIRST = (200, 40, 40)
+    SECOND = (40, 60, 180)
+
+    def _set(self, kind="wang-corner-16", size=48):
+        return {m: wang.tile(size, kind, m, self.FIRST, self.SECOND)
+                for m in wang.masks(kind)}
+
+    def test_a_sound_set_reads_ok_on_both_axes(self):
+        for kind in ("wang-corner-16", "wang-edge-16", "blob-47"):
+            got = tile.join_score(kind, self._set(kind))
+            self.assertEqual(got["verdict"], "ok", (kind, got))
+            self.assertEqual(got["worst"], 0.0, (kind, got))
+            self.assertGreater(got["pairs"], 0, kind)
+
+    def test_a_tile_with_its_materials_exchanged_breaks_the_join(self):
+        tiles = self._set()
+        tiles[2] = wang.tile(48, "wang-corner-16", 2, self.SECOND, self.FIRST)
+        got = tile.join_score("wang-corner-16", tiles)
+        self.assertEqual(got["verdict"], "seam", got)
+        self.assertGreater(got["worst"], 2.5, got)
+
+    def test_a_seamless_set_is_its_own_wrap(self):
+        split = Image.new("RGB", (64, 64), (220, 30, 30))
+        for x in range(32, 64):
+            for y in range(64):
+                split.putpixel((x, y), (30, 60, 160))
+        got = tile.join_score("seamless", {0: split})
+        self.assertEqual(got["verdict"], tile.seam_score(split)["verdict"])
+        self.assertEqual(got["verdict"], "seam")
+        smooth = tile.make_seamless(split, 10)
+        got = tile.join_score("seamless", {0: smooth})
+        self.assertEqual(got["verdict"], tile.seam_score(smooth)["verdict"])
+        self.assertEqual(got["verdict"], "ok")
 
 
 class PixelGrid(unittest.TestCase):

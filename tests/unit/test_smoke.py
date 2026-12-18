@@ -2222,6 +2222,43 @@ class VerdictTests(TempDirCase):
         self.assertEqual(got["verdict"], "fail")
         self.assertTrue(any("seam" in p for p in got["problems"]), got["problems"])
 
+    def test_wang_join_verdicts(self):
+        """Issue #2357, slice 2: the wang entry carries the join read,
+        folded from the packed sheet the wang action writes — a sound
+        set passes with the score recorded, a set with one tile's
+        materials exchanged fails on the seam, and a sheet that is not
+        the packed atlas (a caption band over the tiles, the practice
+        sheet's shape) carries no seam score at all."""
+        from depthdriver.export.godot import tileset
+        from depthdriver.imaging import wang as wang_imaging
+
+        first, second = (200, 40, 40), (40, 60, 180)
+        tiles = {m: wang_imaging.tile(48, "wang-corner-16", m, first, second)
+                 for m in wang_imaging.masks("wang-corner-16")}
+        sound = self.dir / "sound.png"
+        tileset.pack("wang-corner-16", tiles).save(sound)
+        got = verdicts.judge_wang(sound, kind="wang-corner-16", size=48)
+        self.assertEqual(got["verdict"], "pass", got)
+        self.assertEqual(got["measurements"]["seam_verdict"], "ok")
+        self.assertEqual(got["measurements"]["seam_worst"], 0.0)
+        self.assertGreater(got["measurements"]["seam_pairs"], 0)
+
+        tiles[2] = wang_imaging.tile(48, "wang-corner-16", 2, second, first)
+        broken = self.dir / "broken.png"
+        tileset.pack("wang-corner-16", tiles).save(broken)
+        got = verdicts.judge_wang(broken, kind="wang-corner-16", size=48)
+        self.assertEqual(got["verdict"], "fail", got)
+        self.assertEqual(got["measurements"]["seam_verdict"], "seam")
+        self.assertTrue(any("seam" in p for p in got["problems"]), got["problems"])
+
+        banded = Image.new("RGBA", (4 * 48, 4 * 48 + 24), (10, 10, 10, 255))
+        banded.paste(Image.open(sound), (0, 24))
+        banded_path = self.dir / "banded.png"
+        banded.save(banded_path)
+        got = verdicts.judge_wang(banded_path, kind="wang-corner-16", size=48)
+        self.assertEqual(got["verdict"], "pass", got)
+        self.assertNotIn("seam_verdict", got["measurements"])
+
     def test_guide_verdicts(self):
         made = fixtures.build(self.dir / "fx")
         same = self.dir / "same.png"
@@ -17050,6 +17087,12 @@ Explanation:
         self.assertEqual(props("tile", {"seam_verdict": "ok", "seam_worst": 1.2}),
                          {"seam": "pass"})
         self.assertEqual(props("tile", {"seam_verdict": "seam", "seam_worst": 3.1}),
+                         {"seam": "fail"})
+        # The wang join read (slice 2) folds the same keys into the
+        # wang entry, so its recorded verdict stands the same way.
+        self.assertEqual(props("wang", {"seam_verdict": "ok", "seam_worst": 1.1}),
+                         {"seam": "pass"})
+        self.assertEqual(props("wang", {"seam_verdict": "seam", "seam_worst": 3.4}),
                          {"seam": "fail"})
         self.assertEqual(props("mask", {"coverage": 0.21}), {"mask coverage": "pass"})
         self.assertEqual(props("mask", {"coverage": 0.0}), {"mask coverage": "fail"})

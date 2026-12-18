@@ -1479,33 +1479,47 @@
     ]
   },
  {
-  "path": "depthdriver/smoke/runner.py",
-  "bytes": 87204,
-  "raises": [
-   {
-    "from": 85088,
-    "to": 86004,
-    "reason": "the smooth review-reference fix: the smooth handler names the run's front picture, the runner records it as the review's reference, and the sim backend names it the same way",
-    "issue": "#2049"
-   },
-   {
-    "from": 86004,
-    "to": 86924,
-    "reason": "the review-words batch: the promptless action stand-in names the action and its inputs (review contract 7), and the runner derives setup roles from what the setup made",
-    "issue": "#2051"
-   },
-   {
-    "from": 86924,
-    "to": 87204,
-    "reason": "depthdriver/sizes/runner.py",
-    "issue": "#1775"
-   }
-  ]
- },
+    "path": "depthdriver/smoke/runner.py",
+    "bytes": 87700,
+    "raises": [
+      {
+        "from": 85088,
+        "to": 86004,
+        "reason": "the smooth review-reference fix: the smooth handler names the run's front picture, the runner records it as the review's reference, and the sim backend names it the same way",
+        "issue": "#2049"
+      },
+      {
+        "from": 86004,
+        "to": 86924,
+        "reason": "the review-words batch: the promptless action stand-in names the action and its inputs (review contract 7), and the runner derives setup roles from what the setup made",
+        "issue": "#2051"
+      },
+      {
+        "from": 86924,
+        "to": 87204,
+        "reason": "depthdriver/sizes/runner.py",
+        "issue": "#1775"
+      },
+      {
+        "from": 87204,
+        "to": 87700,
+        "reason": "the wang join read (issue #2357, slice 2): judge_wang folds the join score into the wang entry in verdicts.py, and the runner's wang branch calls it with the run's recorded kind and tile size",
+        "issue": "#2357"
+      }
+    ]
+  },
  {
-  "path": "depthdriver/smoke/verdicts.py",
-  "bytes": 126749
- },
+    "path": "depthdriver/smoke/verdicts.py",
+    "bytes": 128565,
+    "raises": [
+      {
+        "from": 126749,
+        "to": 128565,
+        "reason": "the wang join read (issue #2357, slice 2): judge_wang folds the join score into the wang entry in verdicts.py, and the runner's wang branch calls it with the run's recorded kind and tile size",
+        "issue": "#2357"
+      }
+    ]
+  },
  {
     "path": "depthdriver/smoke/watch.py",
     "bytes": 136672,
