@@ -1426,7 +1426,7 @@
  },
  {
     "path": "depthdriver/smoke/review.py",
-    "bytes": 117706,
+    "bytes": 120821,
     "raises": [
       {
         "from": 87525,
@@ -1493,6 +1493,12 @@
         "to": 117706,
         "reason": "the composition landing (issue #2356 under the Author's ruling of 2026-12-17): issue #2357's measurement replacement, landed first, composed with issue #2356's gate \u2014 review.py carries the composed verdict path and arbitrate.py's docstring carries the residue sentence as the ruling reversed it",
         "issue": "#2356"
+      },
+      {
+        "from": 117706,
+        "to": 120821,
+        "reason": "the mask charge (issue #2340): a mask-judged case's assembled review prompt carries the mask charge \u2014 what a segmentation result is and what correct means for one \u2014 and the review contract moves to version 11",
+        "issue": "#2340"
       }
     ]
   },
