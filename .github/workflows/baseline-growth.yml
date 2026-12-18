@@ -1,18 +1,18 @@
 name: Baseline growth landed reads
 
 # The landed reads of the baseline growth ledger comparison
-# (design/baseline-growth.json against the denominations in
+# (design/baseline-growth.json against the growth records in
 # design/baseline-growth.d/), run on pushes to main that
 # move either side of it. This job reads; it carries
 # nothing.
 #
 # Until issue #2256 this workflow also carried the render:
-# it rendered the ledger from the landed denominations and
+# it rendered the ledger from the landed growth records and
 # pushed the result to main under its own token. Branch
 # protection declines a direct push that brings no status
 # checks (GH006), and the carry failed every run after
 # protection, so the render now lands as its own pull
-# request — the landing desk's render step, denominated in
+# request — the landing desk's render step, stated in
 # protocol/worker-discipline.md; the baseline pawl
 # (tools/baseline_pawl.py) accepts exactly that diff and
 # refuses every other ledger change. What stands here is
@@ -24,11 +24,11 @@ name: Baseline growth landed reads
 #   away silently by a later render (issue #2187). The
 #   whole read (no unrendered permitted) is the render
 #   step's own post-landing act, run by the desk; on an
-#   ordinary landing the denominations a render has not
+#   ordinary landing the growth records a render has not
 #   yet carried are this comparison's normal lag, so the
 #   whole read does not gate pushes here.
 #
-# - This workflow is the denomination's self-judged case
+# - This workflow is the growth record's self-judged case
 #   (issue #2133, the table in tools/carry_guard.py): the
 #   surface a render moves is judged at the render's own
 #   landing, and the landed reads that stand here name any
