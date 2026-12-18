@@ -12,7 +12,7 @@ from depthdriver.drivers import proportion
 from depthdriver.mesh import corroborate as cor
 from depthdriver.mesh import glb
 from tests.unit.test_mesh_corroborate import figure
-from tools.meshset import construct, run, setlib
+from tools.meshset import construct, harvest, recreate, run, setlib
 
 
 def _front_reference(points, faces, path: Path) -> Path:
@@ -1090,6 +1090,150 @@ class PresentationAgreement(unittest.TestCase):
                       "against the figure's own frame", smooth)
         self.assertIn("settled against the mesh itself, "
                       "against the declared bands", smooth)
+
+
+class Recreation(unittest.TestCase):
+    """The recreation record and the recreation path (issue #945):
+    enrolment records the enrolled run's full ask and its inputs'
+    provenance; the record backfills from the enrolled run's ledger
+    entry or not at all; plan names what the record cannot recreate;
+    build reproduces a set's constructions byte-for-byte in a clean
+    home."""
+
+    def _store(self, tmp):
+        return Harvest._store(self, tmp)
+
+    def _enrol(self, tmp):
+        ledger_file = self._store(tmp)
+        home = Path(tmp) / "set-home"
+        manifest = Path(tmp) / "manifest.yaml"
+        entry = harvest.enrol_case(
+            ledger_file, home, manifest, case_id="action:body@character/model",
+            entry_id="good-body-test", kind="good", declare=[], claims=[],
+            note="test enrolment")
+        return ledger_file, home, manifest, entry
+
+    def test_enrolment_records_the_recreation_block(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            _ledger, home, manifest, entry = self._enrol(tmp)
+            rec = entry["recreation"]
+            self.assertEqual(rec["ask"]["prompt"], "the enrolled prompt")
+            self.assertEqual(rec["ask"]["seed"], 1)
+            self.assertEqual(rec["ask"]["workflow"], "test")
+            self.assertEqual(
+                rec["mesh_source"],
+                "smoke-artifacts/action--body-character-model/latest/body.glb")
+            self.assertEqual([row["path"] for row in rec["inputs"]],
+                             [ref["path"] for ref in entry["references"]])
+            self.assertEqual(
+                rec["inputs"][0]["store"],
+                "smoke-artifacts/action--body-character-model/inputs/view_front.png")
+            for row in rec["inputs"]:
+                self.assertEqual(row["sha256"],
+                                 setlib.sha256_of(home / row["path"]))
+            doc = setlib.load_manifest(manifest)
+            self.assertEqual(setlib.validate_manifest(doc), [])
+
+    def test_record_recreation_backfills_an_enrolled_entry(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger_file, home, manifest, entry = self._enrol(tmp)
+            doc = setlib.load_manifest(manifest)
+            standing = doc["entries"][0].pop("recreation")
+            harvest._save_doc(manifest, doc)
+            backfilled = harvest.record_recreation(
+                ledger_file, home, manifest, entry_id="good-body-test")
+            self.assertEqual(backfilled["recreation"], standing)
+            doc = setlib.load_manifest(manifest)
+            self.assertEqual([e["id"] for e in doc["entries"]],
+                             ["good-body-test"])
+            self.assertEqual(setlib.validate_manifest(doc), [])
+
+    def test_record_recreation_names_a_moved_ledger(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger_file, home, manifest, _entry = self._enrol(tmp)
+            from depthdriver.smoke import ledger as ledger_mod
+            doc = ledger_mod.load(ledger_file)
+            moved = dict(doc["cases"]["action:body@character/model"])
+            moved["at"] = "2026-12-10T00:00:00-06:00"
+            ledger_mod.record("action:body@character/model", moved, ledger_file)
+            with self.assertRaises(SystemExit):
+                harvest.record_recreation(
+                    ledger_file, home, manifest, entry_id="good-body-test")
+
+    def test_a_malformed_recreation_block_is_named(self):
+        short_ask = _entry(recreation={
+            "ask": {"prompt": "x"}, "mesh_source": None,
+            "inputs": [{"path": "refs/good-figure.png",
+                        "store": "smoke-artifacts/x/inputs/view.png",
+                        "sha256": "0" * 64}]})
+        problems = setlib.validate_manifest(_doc(short_ask))
+        self.assertTrue(any("recreation.ask lacks seed" in p
+                            for p in problems), problems)
+        wrong_inputs = _entry(recreation={
+            "ask": {"prompt": "x", "negative": None, "seed": 1,
+                    "size": [512, 512], "workflow": "w", "settings": {},
+                    "models": []},
+            "mesh_source": None,
+            "inputs": [{"path": "refs/other.png",
+                        "store": "smoke-artifacts/x/inputs/view.png",
+                        "sha256": "0" * 64}]})
+        problems = setlib.validate_manifest(_doc(wrong_inputs))
+        self.assertTrue(any("do not name the entry's reference pictures" in p
+                            for p in problems), problems)
+        built = _entry("defect-x", kind="defect", machine_verdict="fail",
+                       expected={"verdict": "flagged", "claims": ["panel"]},
+                       recreation={"ask": None, "inputs": [],
+                                   "mesh_source": None})
+        built["source"] = {"case": "workflow:figure", "recipe": "panel",
+                           "base": "good-figure"}
+        problems = setlib.validate_manifest(_doc(_entry(), built))
+        self.assertTrue(any("a construction carries a recreation block" in p
+                            for p in problems), problems)
+
+    def test_plan_names_the_committed_sets_unrecorded_entries(self):
+        from depthdriver.smoke import cases as cases_mod
+        doc = setlib.load_manifest(
+            Path(setlib.__file__).resolve().parent / "manifest.yaml")
+        rows = recreate.plan_rows(
+            doc, {c.id for c in cases_mod.derive_cases()})
+        rerun = [r for r in rows if r["mode"] == "rerun"]
+        built = [r for r in rows if r["mode"] == "construct"]
+        self.assertEqual(len(rerun), 8)
+        self.assertEqual(len(built), 8)
+        for row in rerun:
+            self.assertFalse(row["ready"], row)
+            self.assertTrue(any("no recreation record" in p
+                                for p in row["problems"]), row)
+        for row in built:
+            self.assertTrue(row["ready"], row)
+
+    def test_plan_reads_a_complete_set_ready(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            _ledger, _home, manifest, _entry = self._enrol(tmp)
+            harvest.enrol_construction(
+                _home, manifest, base_id="good-body-test",
+                recipe="headless", entry_id="defect-headless-test",
+                side="right", note="test construction")
+            doc = setlib.load_manifest(manifest)
+            rows = recreate.plan_rows(doc, {"action:body@character/model"})
+            self.assertTrue(all(r["ready"] for r in rows), rows)
+
+    def test_build_reproduces_a_construction_in_a_clean_home(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            _ledger, home, manifest, _entry = self._enrol(tmp)
+            built = harvest.enrol_construction(
+                home, manifest, base_id="good-body-test",
+                recipe="headless", entry_id="defect-headless-test",
+                side="right", note="test construction")
+            doc = setlib.load_manifest(manifest)
+            clean = Path(tmp) / "clean-home"
+            problems, owed = recreate.build(doc, home, clean)
+            self.assertEqual(problems, [])
+            self.assertEqual(owed, ["good-body-test"])
+            self.assertFalse((clean / "meshes/good-body-test.glb").exists())
+            self.assertEqual(setlib.verify_entry(built, clean), [])
+            self.assertEqual(
+                setlib.sha256_of(clean / built["mesh"]), built["sha256"])
 
 
 if __name__ == "__main__":
