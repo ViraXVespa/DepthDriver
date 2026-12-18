@@ -45,6 +45,7 @@ steps:
     label: Look
     kind: long
     required: true
+  - use: framing
   - key: stretch
     label: Stretch edges (px)
     kind: group

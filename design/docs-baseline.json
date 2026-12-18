@@ -491,7 +491,7 @@
  },
  {
     "path": "docs/CONFIG.md",
-    "bytes": 19970,
+    "bytes": 20862,
     "raises": [
       {
         "from": 16885,
@@ -540,6 +540,12 @@
         "to": 19970,
         "reason": "issue #2313: the delivery-target seam \u2014 the send, its surfaces, and the docs and maps that name them, banked at landing over the merged tree",
         "issue": "#2313"
+      },
+      {
+        "from": 19970,
+        "to": 20862,
+        "reason": "issue #2390: the subject-scoping change's growth, stated against the refreshed base \u2014 the CONFIG.md passage and the scoped-record lines in the run surfaces (the per-file record stands in design/baseline-growth.d/2390-subject-scoping.json)",
+        "issue": "#2390"
       }
     ]
   },

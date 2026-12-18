@@ -76,6 +76,15 @@ lock is neutral; you describe your own look. Each step's prompt comes from the g
   `[style]` and the per-type overrides (pack, then game, then type). The shipped pixel-art pack is one pack,
   not a default. Pick one on the Build page's Style pack card; practice picks stay in practice mode.
   See the [style packs design](design/style-packs.md) and the [roadmap](ROADMAP.md).
+- **Subject scoping** — the per-type style and the recipe carry staging written for the type's usual
+  subject (one prop, centered, on a plate). A subject whose ask is not that shape declares its own, in
+  its step's record, and composition scopes the staging to it: the shared `framing` field
+  (`- use: framing` on a step; the starter `decoration` and `ui` art steps carry it) set to `full`
+  stands the per-type style and the recipe's prompt down — the pack and game style words stay, and
+  the subject's own words carry the ask — and a `negative_drop` list in the same record removes named
+  entries from the composed negative (a wordmark drops `text` and `letters`). Both are data, never
+  spoken into a prompt; a subject that declares neither composes exactly as before, and when a
+  declaration fires the run's record carries a `scoped` note of what stood down and what dropped.
 
 ## Type file (`dd.type/1`)
 
