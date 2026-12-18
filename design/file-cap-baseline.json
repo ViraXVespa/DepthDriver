@@ -948,23 +948,29 @@
   ]
  },
  {
-  "path": "depthdriver/drivers/run.py",
-  "bytes": 36618,
-  "raises": [
-   {
-    "from": 34375,
-    "to": 35492,
-    "reason": "depthdriver/sizes/runner.py",
-    "issue": "#1775"
-   },
-   {
-    "from": 35492,
-    "to": 36618,
-    "reason": "depthdriver/drivers/run.py",
-    "issue": "#1808"
-   }
-  ]
- },
+    "path": "depthdriver/drivers/run.py",
+    "bytes": 38763,
+    "raises": [
+      {
+        "from": 34375,
+        "to": 35492,
+        "reason": "depthdriver/sizes/runner.py",
+        "issue": "#1775"
+      },
+      {
+        "from": 35492,
+        "to": 36618,
+        "reason": "depthdriver/drivers/run.py",
+        "issue": "#1808"
+      },
+      {
+        "from": 36618,
+        "to": 38763,
+        "reason": "issue #2391 (the voiceless-picture floor): the run planner gains the lore-description read \u2014 when a picture run's spoken words stand empty, the subject's lore description rides as its own words; the growth stands as recorded debt",
+        "issue": "#2391"
+      }
+    ]
+  },
  {
   "path": "depthdriver/drivers/tune.py",
   "bytes": 12758,
