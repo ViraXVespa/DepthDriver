@@ -1299,7 +1299,7 @@
  },
  {
     "path": "depthdriver/smoke/arbitrate.py",
-    "bytes": 35059,
+    "bytes": 38013,
     "raises": [
       {
         "from": 15980,
@@ -1318,6 +1318,12 @@
         "to": 35059,
         "reason": "the composition landing (issue #2356 under the Author's ruling of 2026-12-17): issue #2357's measurement replacement, landed first, composed with issue #2356's gate \u2014 review.py carries the composed verdict path and arbitrate.py's docstring carries the residue sentence as the ruling reversed it",
         "issue": "#2356"
+      },
+      {
+        "from": 35059,
+        "to": 38013,
+        "reason": "the overlay seat read (issue #2357, slice 3): the overlay action records its placements in picchecks.py, verdicts.py gains the seat read, the runner folds it into the overlay entry, and arbitrate settles the placement claim class",
+        "issue": "#2357"
       }
     ]
   },
@@ -1492,7 +1498,7 @@
   },
  {
     "path": "depthdriver/smoke/runner.py",
-    "bytes": 87700,
+    "bytes": 88364,
     "raises": [
       {
         "from": 85088,
@@ -1517,17 +1523,29 @@
         "to": 87700,
         "reason": "the wang join read (issue #2357, slice 2): judge_wang folds the join score into the wang entry in verdicts.py, and the runner's wang branch calls it with the run's recorded kind and tile size",
         "issue": "#2357"
+      },
+      {
+        "from": 87700,
+        "to": 88364,
+        "reason": "the overlay seat read (issue #2357, slice 3): the overlay action records its placements in picchecks.py, verdicts.py gains the seat read, the runner folds it into the overlay entry, and arbitrate settles the placement claim class",
+        "issue": "#2357"
       }
     ]
   },
  {
     "path": "depthdriver/smoke/verdicts.py",
-    "bytes": 128565,
+    "bytes": 130378,
     "raises": [
       {
         "from": 126749,
         "to": 128565,
         "reason": "the wang join read (issue #2357, slice 2): judge_wang folds the join score into the wang entry in verdicts.py, and the runner's wang branch calls it with the run's recorded kind and tile size",
+        "issue": "#2357"
+      },
+      {
+        "from": 128565,
+        "to": 130378,
+        "reason": "the overlay seat read (issue #2357, slice 3): the overlay action records its placements in picchecks.py, verdicts.py gains the seat read, the runner folds it into the overlay entry, and arbitrate settles the placement claim class",
         "issue": "#2357"
       }
     ]
@@ -1661,35 +1679,41 @@
   "bytes": 29155
  },
  {
-  "path": "depthdriver/studio/picchecks.py",
-  "bytes": 90665,
-  "raises": [
-   {
-    "from": 88940,
-    "to": 89262,
-    "reason": "the smooth review-reference fix: the smooth handler names the run's front picture, the runner records it as the review's reference, and the sim backend names it the same way",
-    "issue": "#2049"
-   },
-   {
-    "from": 89262,
-    "to": 89741,
-    "reason": "the edit handler returns the drawn picture's used entry, so an edit run records the prompt it sent",
-    "issue": "#2050"
-   },
-   {
-    "from": 89741,
-    "to": 90146,
-    "reason": "issues #2149, #2150, #2151, #2152: the checklist review's charge/settle agreement — one reply contract with no verdict field, the facing denomination and abstention, the frame-named scale charge",
-    "issue": "#2149"
-   },
-   {
-    "from": 90146,
-    "to": 90665,
-    "reason": "the overlay plate-keying fix: the _overlay docstring names the keying and its reason, and the fallback path keys the approved picture before fitting it (issue #1694)",
-    "issue": "#1694"
-   }
-  ]
- },
+    "path": "depthdriver/studio/picchecks.py",
+    "bytes": 92183,
+    "raises": [
+      {
+        "from": 88940,
+        "to": 89262,
+        "reason": "the smooth review-reference fix: the smooth handler names the run's front picture, the runner records it as the review's reference, and the sim backend names it the same way",
+        "issue": "#2049"
+      },
+      {
+        "from": 89262,
+        "to": 89741,
+        "reason": "the edit handler returns the drawn picture's used entry, so an edit run records the prompt it sent",
+        "issue": "#2050"
+      },
+      {
+        "from": 89741,
+        "to": 90146,
+        "reason": "issues #2149, #2150, #2151, #2152: the checklist review's charge/settle agreement \u2014 one reply contract with no verdict field, the facing denomination and abstention, the frame-named scale charge",
+        "issue": "#2149"
+      },
+      {
+        "from": 90146,
+        "to": 90665,
+        "reason": "the overlay plate-keying fix: the _overlay docstring names the keying and its reason, and the fallback path keys the approved picture before fitting it (issue #1694)",
+        "issue": "#1694"
+      },
+      {
+        "from": 90665,
+        "to": 92183,
+        "reason": "the overlay seat read (issue #2357, slice 3): the overlay action records its placements in picchecks.py, verdicts.py gains the seat read, the runner folds it into the overlay entry, and arbitrate settles the placement claim class",
+        "issue": "#2357"
+      }
+    ]
+  },
  {
   "path": "depthdriver/studio/sim.py",
   "bytes": 46417,
