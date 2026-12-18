@@ -54,8 +54,10 @@ COORD_ROOT = os.environ.get("PROBES_COORD_ROOT", str(Path.home() / "workspace/co
 QUEUE = os.environ.get("PROBES_QUEUE", str(Path.home() / "workspace/laptop-queue.py"))
 STUDIO_READ = os.environ.get("PROBES_STUDIO_READ", str(Path.home() / "workspace/tools/studio-smoke-read"))
 SSH = ["ssh", "-F", str(Path.home() / ".ssh/config"), "vira-laptop"]
-FEEDER_STATE = r"C:\Users\Vira\Muse\queue\feeder\gpu-feeder-state.json"
-WATCHER_LOG = r"C:\Users\Vira\Muse\smoke-watch.log"
+# Host paths are PowerShell expressions resolved on the host at read
+# time (its profile's Muse home), never absolute literals here.
+FEEDER_STATE = r"$env:USERPROFILE\Muse\queue\feeder\gpu-feeder-state.json"
+WATCHER_LOG = r"$env:USERPROFILE\Muse\smoke-watch.log"
 PROBE_AGENT = "probe (DD #2354 P-01 claims probe)"
 PROBE_ROW = "probe"
 
@@ -170,11 +172,12 @@ def gh_json(args: list[str]) -> object:
 
 
 def ps_read(remote_path: str, tail: int | None = None) -> str:
-    """Read a file on the gpu-host through the proven ssh route."""
+    """Read a file on the gpu-host through the proven ssh route.
+    remote_path is a PowerShell expression, evaluated on the host."""
     if tail:
-        ps = f"Get-Content '{remote_path}' -Tail {tail} | Out-String"
+        ps = f"Get-Content ({remote_path}) -Tail {tail} | Out-String"
     else:
-        ps = f"Get-Content '{remote_path}' -Raw"
+        ps = f"Get-Content ({remote_path}) -Raw"
     import base64
     encoded = base64.b64encode(ps.encode("utf-16-le")).decode("ascii")
     return run(SSH + ["powershell", "-NoProfile", "-EncodedCommand", encoded], timeout=90)
@@ -366,24 +369,43 @@ def verdict(led: Ledger, probe_id: str, surface: str, ok: bool,
 
 # ---------- steps ----------
 
+def probe_root(led: Ledger) -> Path:
+    """The probe's own packet root: a watching tree holding a copy of
+    the standing status config, so the probe requester's watermarks
+    and packet output live apart from the hub's — a probe run never
+    overwrites the standing packet file or another requester's state."""
+    root = led.dir / "root"
+    design = root / "design"
+    design.mkdir(parents=True, exist_ok=True)
+    src = Path(COORD_ROOT) / "design" / "status.yaml"
+    dst = design / "status.yaml"
+    if not dst.exists():
+        dst.write_text(src.read_text())
+    return root
+
+
 def step_init(led: Ledger, args) -> None:
     led.record("denomination", None, pass_token=args.pass_token,
                note="pass denominated on DD #2354's face before this ledger opened")
     led.set_state(pass_token=args.pass_token)
+    probe_root(led)
     print(f"ledger opened for pass {args.pass_token}")
 
 
-def packet_path() -> Path:
-    return Path(COORD_ROOT) / f"status-packet-{REQUESTER}.json"
+def packet_path(led: Ledger) -> Path:
+    return probe_root(led) / "status-packet.json"
 
 
 def run_packet(led: Ledger, kind: str) -> dict:
-    out = run([GAMERIGHT, "status", "packet", "--requester", REQUESTER],
-              timeout=300)
-    path = packet_path()
+    out = run([GAMERIGHT, "status", "packet", "--requester", REQUESTER,
+               "--root", str(probe_root(led))], timeout=300)
+    path = packet_path(led)
     if not path.exists():
         raise ProbeInvalid(f"packet run wrote no {path}")
     packet = json.loads(path.read_text())
+    if packet.get("requester") != REQUESTER:
+        raise ProbeInvalid(f"packet at {path} is requester "
+                           f"{packet.get('requester')}, not {REQUESTER}")
     led.record("note", None, note=f"packet {kind} run for requester {REQUESTER}",
                generated_at=packet.get("generated_at"))
     return packet
@@ -450,7 +472,8 @@ def step_p01_read_a(led: Ledger, args) -> None:
     print(verdict(led, "P-01", "the probe issue's face (bot markers + claimed label)",
                   ok_face, f"bot marker 'claim' stands and the claimed label is on #{issue}",
                   f"marker={state['marker']} labels={labels}"))
-    text = run([GAMERIGHT, "status", "claims-check", "--repo", REPO], timeout=300)
+    text = run([GAMERIGHT, "status", "claims-check", "--repo", REPO,
+                "--root", COORD_ROOT], timeout=300)
     ok_parse = claims_check_live(text, issue, PROBE_AGENT)
     print(verdict(led, "P-01", "gameright status claims-check (the ledger parse)",
                   ok_parse, f"claims-check reads #{issue} held live by '{PROBE_AGENT}'",
@@ -488,7 +511,8 @@ def step_p01_read_b(led: Ledger, args) -> None:
     print(verdict(led, "P-01", "the probe issue's face (bot markers + claimed label)",
                   ok_face, f"bot marker 'release' stands and the claimed label is off #{issue}",
                   f"marker={state['marker']} labels={labels}"))
-    text = run([GAMERIGHT, "status", "claims-check", "--repo", REPO], timeout=300)
+    text = run([GAMERIGHT, "status", "claims-check", "--repo", REPO,
+                "--root", COORD_ROOT], timeout=300)
     live = claims_check_live(text, issue, PROBE_AGENT)
     released = claims_check_released(text, issue, PROBE_AGENT)
     print(verdict(led, "P-01", "gameright status claims-check (the ledger parse)",
@@ -545,12 +569,12 @@ def step_packet_run2(led: Ledger, args) -> None:
 
 def step_p08_report(led: Ledger, args) -> None:
     st = led.state()
-    path = packet_path()
+    path = packet_path(led)
     if not path.exists():
         raise ProbeInvalid("P-08: no probe packet stands to compose from")
     packet = json.loads(path.read_text())
-    report = run([GAMERIGHT, "status", "report", "--requester", REQUESTER],
-                 timeout=300)
+    report = run([GAMERIGHT, "status", "report", "--requester", REQUESTER,
+                  "--root", str(probe_root(led))], timeout=300)
     p_counts = packet_counts(packet, REPO)
     # the composed report's DepthDriver lines carry the counts as
     # rendered figures; judge the figures it prints for this repo.
