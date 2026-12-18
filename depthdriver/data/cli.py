@@ -1642,7 +1642,8 @@ def cmd_export_dataset(args) -> int:
         folder, doc = write_dataset(_store(args), _Path(args.out) if args.out else None,
                                     name=args.name, resolution=args.resolution,
                                     trigger=args.trigger, no_trigger=args.no_trigger,
-                                    source=args.source, subject=subject)
+                                    source=args.source, subject=subject,
+                                    kohya=args.kohya, repeats=args.repeats)
     except ValueError as exc:
         print(f"{NAME}: {exc}")
         return 1
@@ -1652,6 +1653,10 @@ def cmd_export_dataset(args) -> int:
         noun = "ref picture" if doc["source"] == "refs" else "approved picture"
         print(f"wrote {folder} ({len(doc['entries'])} {noun}(s), "
               f"{len(doc['excluded'])} left out — see manifest.md for what and why)")
+        if doc.get("kohya"):
+            k = doc["kohya"]
+            print(f"wrote {folder / k['file']} (kohya dataset config: "
+                  f"{k['repeats']} repeat(s), {k['instances']} training instance(s))")
         if not doc["entries"]:
             print(f"no subject has a {noun} yet, so the dataset holds no pictures")
     return 0
@@ -2080,6 +2085,8 @@ def add_parser(sub) -> None:
     ds.add_argument("--source", choices=("pictures", "refs"), default="pictures",
                     help="where the pictures come from: the game's approved generated pictures (default), or the subjects' ref pools")
     ds.add_argument("--subject", help="scope the dataset to one subject, as type/id (for example npc/ikael)")
+    ds.add_argument("--kohya", action="store_true", help="also write the kohya sd-scripts dataset config (dataset_config.toml) into the dataset folder, so a trainer can read the set as it stands")
+    ds.add_argument("--repeats", type=int, default=None, help="the kohya subset's repeats (default: enough for about 300 training instances); only with --kohya")
     ds.add_argument("--game", default=argparse.SUPPRESS)
     ds.add_argument("--json", action="store_true", help="print the dataset manifest")
     ds.set_defaults(fn=cmd_export_dataset)
