@@ -1526,17 +1526,19 @@ class PictureChecksMixin:
         canvas = int(self.game.export.get("canvas_px") or 128)
         job.emit("stage", f"Placing the picture on the {body} body", 30)
         fitted = crop.fit(picture, (canvas, canvas), anchor="bottom")
+        placements: list[dict] = []
         for facing in facings:
             match = next((r for r in rows if str(r.get("body") or "") == body
                           and str(r.get("facing") or "") == facing), None)
             layer, ox, oy = fitted, 0, 0
+            scale = 1.0
             if match is not None:
                 try:
-                    s = float(match.get("scale") or 1)
+                    scale = float(match.get("scale") or 1)
                 except (TypeError, ValueError):
-                    s = 1.0
-                if s and s != 1.0:
-                    layer = fitted.resize((max(1, round(canvas * s)), max(1, round(canvas * s))))
+                    scale = 1.0
+                if scale and scale != 1.0:
+                    layer = fitted.resize((max(1, round(canvas * scale)), max(1, round(canvas * scale))))
                 try:
                     ox = int(match.get("x") or 0) + (canvas - layer.width) // 2
                     oy = int(match.get("y") or 0) + (canvas - layer.height)
@@ -1545,9 +1547,33 @@ class PictureChecksMixin:
             dest = folder / f"{subject_id}-{step}-overlay-{body}-{facing}.png"
             stack.restack([layer], offsets=[(ox, oy)], size=(canvas, canvas)).save(dest)
             made.append(dest)
+            # The placement this facing was given, and the seat it puts
+            # the subject in (issue #2357, slice 3): the layer's own
+            # silhouette — alpha over the guide checker's line, the
+            # basis its seat read stands on — set at the offset the
+            # placement applied, clipped to the canvas. Recorded in
+            # the facings' own order, parallel to the kept pictures,
+            # so the smoke runner can fold the seat read into the
+            # entry and a placement claim can settle against it. The
+            # restacked-sheets path above applies no placement and
+            # records none.
+            import numpy as np
+
+            alpha = np.asarray(layer)[:, :, 3] > 127
+            ys, xs = np.nonzero(alpha)
+            if len(xs):
+                seat_box = [max(0, int(xs.min()) + ox), max(0, int(ys.min()) + oy),
+                            min(canvas, int(xs.max()) + 1 + ox), min(canvas, int(ys.max()) + 1 + oy)]
+                seat_centre = [round(float(xs.mean()) + ox, 2), round(float(ys.mean()) + oy, 2)]
+            else:
+                seat_box, seat_centre = None, None
+            placements.append({"facing": facing, "scale": scale, "x": ox, "y": oy,
+                               "layer": [layer.width, layer.height], "canvas": canvas,
+                               "box": seat_box, "centroid": seat_centre})
         job.emit("log", f"overlay: {len(made)} worn picture(s) for body {body} at {canvas}px")
         job.check_cancel()
-        return {"ok": True, "body": body, "added": self.register(subject_id, made, job, {"body": body})}
+        return {"ok": True, "body": body, "placements": placements,
+                "added": self.register(subject_id, made, job, {"body": body})}
 
     def _export(self, job: Job, subject_id: str, args: dict) -> dict:
         from depthdriver.studio.backend import ApiError

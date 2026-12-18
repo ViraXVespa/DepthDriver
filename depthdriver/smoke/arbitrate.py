@@ -21,8 +21,9 @@ property the case's deterministic layer actually measures — guide
 fidelity (the guide checker's overlap readings), residual noise
 (the denoise judge's flat-area readings), seam visibility (the seam
 score the wang and tile verdicts fold in), mask coverage (the mask
-judge's share of the picture), and the picture judge's own
-blank/flat/colour gates. Each claim is settled against the
+judge's share of the picture), the picture judge's own
+blank/flat/colour gates, and subject placement on the canvas (the
+seat read the overlay action's recorded placement folds in). Each claim is settled against the
 measurements standing in the case's entry, at the judge's own
 lines — the lines the verdict itself was drawn at; no second set is
 invented here — and ends corroborated, refuted or indeterminate
@@ -171,6 +172,16 @@ _BLANK_PHRASES = ("blank", "black screen", "completely black", "all black",
 _COLOUR_WORDS = ("grayscale", "greyscale", "monochrome", "colourless", "colorless")
 _COLOUR_PHRASES = ("black and white", "no colour", "no color")
 
+# A placement claim names the subject's seat on the canvas. The
+# settlement reaches only as far as the seat read the overlay
+# action's recorded placement folds into its entries (issue #2357,
+# slice 3): a picture entry carrying no seat read settles the claim
+# indeterminate, the measure not having spoken.
+_PLACEMENT_WORDS = ("placement", "seated", "unseated", "misplaced", "misplacement")
+_PLACEMENT_PHRASES = ("not seated", "off centre", "off center", "not centred",
+                      "not centered", "sits too high", "does not sit on",
+                      "doesn't sit on", "in the wrong place")
+
 # The judges whose verdicts compose the picture checks: their
 # entries all carry the brightness, flatness and saturation
 # readings, so a blank or colour claim settles against any of them
@@ -229,6 +240,9 @@ def classify(sentence: str, judge: str) -> list[dict]:
             add("blank picture")
         if _any_word(tokens, _COLOUR_WORDS) or _has(tokens, _COLOUR_PHRASES):
             add("colour")
+    if judge == "picture":
+        if _any_word(tokens, _PLACEMENT_WORDS) or _has(tokens, _PLACEMENT_PHRASES):
+            add("placement")
     return claims
 
 
@@ -462,6 +476,37 @@ def _settle_figure(measurements: dict) -> dict:
                    carried)
 
 
+def _settle_placement(measurements: dict) -> dict:
+    iou = measurements.get("placement_box_iou")
+    shift = measurements.get("placement_centroid_shift")
+    carried = {k: measurements[k] for k in ("placement_box_iou", "placement_centroid_shift")
+               if measurements.get(k) is not None}
+    if iou is None or shift is None:
+        return _result(INDETERMINATE,
+                       "the entry carries no seat read to settle the claim "
+                       "against — the overlay action's recorded placement "
+                       "stands only on its own entries",
+                       carried)
+    # The guide checker's own lines, the lines its box and centroid
+    # reads are judged at wherever they stand: box agreement at its
+    # floor, the centre's shift at its ceiling.
+    if iou >= MIN_BOX_IOU and shift <= MAX_CENTROID_SHIFT:
+        return _result(REFUTED,
+                       f"the seat read measured the subject where the overlay "
+                       f"action placed it — box agreement {iou:.0%}, centre "
+                       f"within {shift:.1%} of the recorded seat, inside the "
+                       f"guide checker's lines ({MIN_BOX_IOU:.0%} box agreement, "
+                       f"centre within {MAX_CENTROID_SHIFT:.0%})",
+                       carried)
+    return _result(CORROBORATED,
+                   f"the seat read measured the subject off the seat the "
+                   f"overlay action recorded — box agreement {iou:.0%}, centre "
+                   f"{shift:.1%} away from it, one or both outside the guide "
+                   f"checker's lines ({MIN_BOX_IOU:.0%} box agreement, centre "
+                   f"within {MAX_CENTROID_SHIFT:.0%})",
+                   carried)
+
+
 def _settle_blank(measurements: dict) -> dict:
     std, elsewhere = measurements.get("brightness_std"), measurements.get("elsewhere_share")
     carried = {k: measurements[k] for k in ("brightness_std", "elsewhere_share")
@@ -544,6 +589,8 @@ def settle(claim: dict, measurements: dict, *, color: bool = True) -> dict:
         settled = _settle_mask(claim, measurements)
     elif claim["class"] == "mask placement":
         settled = _settle_mask_placement(measurements)
+    elif claim["class"] == "placement":
+        settled = _settle_placement(measurements)
     elif claim["class"] == "figure keeping":
         settled = _settle_figure(measurements)
     elif claim["class"] == "colour":
@@ -672,6 +719,11 @@ def measured_verdicts(judge: str, measurements: dict, *, color: bool = True) -> 
         add("blank picture", _settle_blank(measurements))
         if color:
             add("colour", _settle_colour(measurements, color))
+    if judge == "picture":
+        # The seat read stands only on the overlay entries that carry
+        # it; on any other picture entry the settler reads nothing and
+        # the property records nothing.
+        add("placement", _settle_placement(measurements))
     return out
 
 

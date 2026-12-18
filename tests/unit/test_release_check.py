@@ -286,6 +286,58 @@ class ReleaseCheck(unittest.TestCase):
                 for p in patches:
                     p.stop()
 
+    def test_notice_game_word_exemption_end_to_end(self):
+        # Issue #2429: the root NOTICE stands exempt from the game-word
+        # scan by the Author's ruling of 2026-12-17 (her template against
+        # her guard, uniformity chosen) — and from that scan only. A game
+        # word standing in NOTICE passes the run; the same word in any
+        # other file fails it; a secret standing in NOTICE still fails it.
+        import io
+        import subprocess
+        from contextlib import redirect_stdout
+        from unittest import mock
+
+        gram = "zor" + "blax"  # a made-up word, hashed locally like the planted cases above
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "tools").mkdir()
+            (root / "tools" / "denylist.sha256").write_text(rc._h(gram) + "\n", encoding="utf-8")
+            notice = root / "NOTICE"
+            notice.write_text(f"the {gram} donations paragraph\n", encoding="utf-8")
+            subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+            patches = [mock.patch.object(rc, "REPO", root),
+                       mock.patch.object(rc, "HASHES", root / "tools" / "denylist.sha256"),
+                       mock.patch.object(rc, "NAMES", root / "tools" / "project-names.sha256"),
+                       mock.patch.object(rc, "NAMES_ALLOW", root / "tools" / "project-names-allowlist.txt"),
+                       mock.patch.object(rc, "PLAIN", root / ".depthdriver-denylist"),
+                       mock.patch.object(rc, "stale_generated", lambda: []),
+                       mock.patch.object(rc, "stale_demo", lambda: []),
+                       mock.patch.object(rc, "stale_packages", lambda: []),
+                       mock.patch.object(rc, "dependency_lists", lambda: [])]
+            for p in patches:
+                p.start()
+            try:
+                out = io.StringIO()
+                with redirect_stdout(out):
+                    self.assertEqual(rc.main(), 0)
+                # The exemption names NOTICE alone: the word anywhere else fails.
+                other = root / "OTHER.md"
+                other.write_text(f"the {gram} files\n", encoding="utf-8")
+                out = io.StringIO()
+                with redirect_stdout(out):
+                    self.assertEqual(rc.main(), 1)
+                self.assertIn("game word", out.getvalue())
+                other.unlink()
+                # And it is the game-word scan only: a secret in NOTICE still fails.
+                notice.write_text("token = " + "ghp_" + "a" * 36 + "\n", encoding="utf-8")
+                out = io.StringIO()
+                with redirect_stdout(out):
+                    self.assertEqual(rc.main(), 1)
+                self.assertIn("GitHub token", out.getvalue())
+            finally:
+                for p in patches:
+                    p.stop()
+
     def test_repo_is_clean(self):
         self.assertEqual(rc.main(), 0)
 

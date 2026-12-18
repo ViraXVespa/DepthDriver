@@ -1050,6 +1050,18 @@ def _action_verdict(case, studio: _Studio, result: dict,
         # judged on the best of them (issue #487) — every variant is
         # judged, and the first one's luck decides nothing.
         return _judge_picture_spread(case, kept, outs), kept
+    if action == "overlay":
+        # The seat read (issue #2357, slice 3): the placement the
+        # overlay action recorded applying — its records stand in the
+        # kept pictures' own order — folded against the judged
+        # picture's silhouette. A run that recorded no placement (the
+        # restacked sheets, the practice backend) folds nothing, and
+        # the entry carries no seat read.
+        judged = verdicts.judge_picture(first, color=case.color)
+        placements = result.get("placements") or []
+        if placements:
+            judged["measurements"].update(verdicts.seat_read(first, placements[0]))
+        return judged, kept
     return verdicts.judge_picture(first, color=case.color), kept
 
 

@@ -1,6 +1,6 @@
 """Harvest the known-verdict mesh set from the smoke ledger (#801).
 
-Three verbs:
+Four verbs:
 
   propose   read a ledger and name the enrolment candidates: kept
             passes (good candidates), machine-failed meshes with a
@@ -19,8 +19,21 @@ Three verbs:
             declares measures (the production path's own reading);
             --declare adds enrolment-declared parts for subjects whose
             cases carry none, and the manifest says which is which.
+            Enrolment also writes the entry's recreation record
+            (issue #945): the run's full ask, and each reference
+            picture's store path and sha256, so the set can be
+            recreated from the repo's records.
   construct build one construction entry from an enrolled base,
             verified by its claim's check before it is written
+  record-recreation
+            write the recreation record for an entry enrolled before
+            the record existed, taken from the ledger entry enrolment
+            used — matched on the enrolled run's timestamp, and
+            refusing a ledger whose standing run has moved past it.
+            The reference pictures pair to the run's recorded inputs
+            in enrolment's own order, each pair hash-checked: a
+            picture whose bytes are not the recorded input's ends
+            the act named
   verify    validate the manifest and recompute every entry against
             its home; stale entries are named, not silently passed
 
@@ -183,7 +196,14 @@ def enrol_case(ledger_file: Path, home: Path, manifest_path: Path, *, case_id: s
     entry = (doc_ledger.get("cases") or {}).get(case_id)
     if entry is None:
         raise SystemExit(f"no ledger entry for {case_id}")
-    art = _mesh_artifact(entry) or _fail_mesh_artifact(entry)
+    kept = _mesh_artifact(entry)
+    failed = _fail_mesh_artifact(entry)
+    art = kept or failed
+    # The ask of the run whose mesh enrols (issue #945): the failing
+    # run's request when the enrolled mesh is its artifact, else the
+    # latest run's — the same choice the artifact selection makes.
+    ask = (entry.get("fail_request") if kept is None and failed is not None
+           else entry.get("request"))
     if art is None:
         # The store's kept slot may still hold the mesh (a job that
         # ended failed before its entry named the artifact).
@@ -192,14 +212,17 @@ def enrol_case(ledger_file: Path, home: Path, manifest_path: Path, *, case_id: s
         if not glbs:
             raise SystemExit(f"{case_id}: no preserved mesh artifact to enrol")
         src_mesh = glbs[0]
+        mesh_source = src_mesh.relative_to(artifacts_mod.home(ledger_file)).as_posix()
         pictures: list[dict] = []
     else:
         src_mesh = artifacts_mod.home(ledger_file) / art["path"]
+        mesh_source = art["path"]
         pictures = _reference_pictures(entry)
     (home / "meshes").mkdir(parents=True, exist_ok=True)
     mesh_rel = f"meshes/{entry_id}.glb"
     shutil.copy2(src_mesh, home / mesh_rel)
     references_rel: list[dict] = []
+    recreation_inputs: list[dict] = []
     used_names: set[str] = set()
     for picture in pictures:
         src = artifacts_mod.home(ledger_file) / picture["input"]["path"]
@@ -220,6 +243,9 @@ def enrol_case(ledger_file: Path, home: Path, manifest_path: Path, *, case_id: s
         rel = f"refs/{name}"
         shutil.copy2(src, home / rel)
         references_rel.append({"path": rel, "role": picture["role"]})
+        recreation_inputs.append({"path": rel, "role": picture["role"],
+                                  "store": picture["input"]["path"],
+                                  "sha256": setlib.sha256_of(home / rel)})
     reference_rel = references_rel[0]["path"] if references_rel else None
     gates, case_declared = _case_expectations(case_id)
     declared = list(case_declared)
@@ -243,6 +269,11 @@ def enrol_case(ledger_file: Path, home: Path, manifest_path: Path, *, case_id: s
         "reference": reference_rel,
         **({"references": references_rel} if references_rel else {}),
         "sha256": setlib.sha256_of(home / mesh_rel),
+        # The recreation record (issue #945): the enrolled run's full
+        # ask and its inputs' provenance, so a clean machine can
+        # denominate this entry's recreation from the repo alone.
+        "recreation": {"ask": ask, "inputs": recreation_inputs,
+                       "mesh_source": mesh_source},
         "machine_verdict": entry.get("verdict"),
         "expected": {"verdict": "clean" if kind == "good" else "flagged",
                      "claims": claims if kind == "defect" else []},
@@ -355,6 +386,84 @@ def enrol_construction(home: Path, manifest_path: Path, *, base_id: str, recipe:
     return new_entry
 
 
+def record_recreation(ledger_file: Path, home: Path, manifest_path: Path, *,
+                      entry_id: str) -> dict:
+    """Write the recreation record (issue #945) for an entry enrolled
+    before the record existed, taken from the ledger entry enrolment
+    used. The ledger's standing entry for the case must still be the
+    enrolled run — matched on source.run_at — because the record is
+    the enrolled run's own evidence: a ledger that has moved past it
+    is named, never silently substituted (the ledger's own rule:
+    recorded from what was sent, never reconstructed later). The
+    reference pictures pair to the run's recorded inputs in
+    enrolment's own order, each pair hash-checked — the home copy's
+    sha256 against the store file's — so the record names the store
+    path of the very bytes the home holds; a pair that does not
+    hash-match ends the act named, with nothing written."""
+    manifest = _load_doc(manifest_path)
+    entry = next((e for e in manifest["entries"] if e["id"] == entry_id), None)
+    if entry is None:
+        raise SystemExit(f"entry {entry_id} is not in the manifest")
+    source = entry.get("source") or {}
+    if source.get("recipe"):
+        raise SystemExit(f"{entry_id}: a construction carries no recreation "
+                         f"record — its recreation derives from its source")
+    case_id = source.get("case")
+    doc_ledger = ledger_mod.load(ledger_file)
+    ledger_entry = (doc_ledger.get("cases") or {}).get(case_id)
+    if ledger_entry is None:
+        raise SystemExit(f"no ledger entry for {case_id}")
+    if ledger_entry.get("at") != source.get("run_at"):
+        raise SystemExit(
+            f"{entry_id}: the ledger's standing run for {case_id} is "
+            f"{ledger_entry.get('at')}, not the enrolled run "
+            f"{source.get('run_at')} — the record is taken from the "
+            f"enrolled run or not at all")
+    kept = _mesh_artifact(ledger_entry)
+    failed = _fail_mesh_artifact(ledger_entry)
+    if source.get("slot") == "failing":
+        art, ask = failed, ledger_entry.get("fail_request")
+    else:
+        art, ask = kept, ledger_entry.get("request")
+    if art is not None:
+        mesh_source = art["path"]
+    else:
+        mesh_source = (f"smoke-artifacts/{artifacts_mod.case_key(case_id)}"
+                       f"/latest/{Path(entry['mesh']).name}")
+    store_home = artifacts_mod.home(ledger_file)
+    pictures = [picture for picture in _reference_pictures(ledger_entry)
+                if (store_home / picture["input"]["path"]).is_file()]
+    references = entry.get("references")
+    if references is None:
+        references = ([{"path": entry["reference"],
+                        "role": "The picture it built from"}]
+                      if entry.get("reference") else [])
+    if len(pictures) != len(references):
+        raise SystemExit(
+            f"{entry_id}: the enrolled run's recorded inputs standing in "
+            f"the store number {len(pictures)}, the manifest names "
+            f"{len(references)} reference pictures — the record cannot "
+            f"be paired")
+    inputs: list[dict] = []
+    for ref, picture in zip(references, pictures):
+        digest = setlib.sha256_of(home / ref["path"])
+        store_path = picture["input"]["path"]
+        if setlib.sha256_of(store_home / store_path) != digest:
+            raise SystemExit(
+                f"{entry_id}: reference {ref['path']} is not the bytes of "
+                f"the input enrolment copied ({store_path}) — the "
+                f"recreation record cannot be completed from this ledger")
+        inputs.append({"path": ref["path"],
+                       "role": ref.get("role") or "The picture it built from",
+                       "store": store_path, "sha256": digest})
+    entry["recreation"] = {"ask": ask, "inputs": inputs,
+                           "mesh_source": mesh_source}
+    manifest["entries"] = [entry if e["id"] == entry_id else e
+                           for e in manifest["entries"]]
+    _save_doc(manifest_path, manifest)
+    return entry
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="meshset-harvest", description=__doc__)
     sub = parser.add_subparsers(dest="verb", required=True)
@@ -382,6 +491,12 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--side", default="right")
     p.add_argument("--note", default="")
 
+    p = sub.add_parser("record-recreation")
+    p.add_argument("--ledger", type=Path, default=None)
+    p.add_argument("--home", type=Path, required=True)
+    p.add_argument("--manifest", type=Path, required=True)
+    p.add_argument("--id", required=True)
+
     p = sub.add_parser("verify")
     p.add_argument("--home", type=Path, required=True)
     p.add_argument("--manifest", type=Path, required=True)
@@ -407,6 +522,13 @@ def main(argv: list[str] | None = None) -> int:
                                    recipe=args.recipe, entry_id=args.id,
                                    side=args.side, note=args.note)
         print(yaml.safe_dump(entry, sort_keys=False, allow_unicode=True))
+        return 0
+    if args.verb == "record-recreation":
+        ledger_file = args.ledger or ledger_mod.ledger_path()
+        entry = record_recreation(
+            ledger_file, args.home, args.manifest, entry_id=args.id)
+        print(yaml.safe_dump(entry.get("recreation"), sort_keys=False,
+                             allow_unicode=True))
         return 0
     if args.verb == "verify":
         doc = setlib.load_manifest(args.manifest)

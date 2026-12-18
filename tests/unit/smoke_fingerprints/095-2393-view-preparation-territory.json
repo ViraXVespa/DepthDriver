@@ -4,7 +4,7 @@
   ],
   "note": "The fingerprint the character body case (action:body@character/model) carried until the same view-preparation fix (issue #2393): its derivation feeds the view fixtures, so the side fixtures' redraw moved its fingerprint with the workflow set. Its old value stands outside the tracked baseline, kept only by this record, and reads stale; it is owed one re-run under the views as they now stand.",
   "pin": "PRE_2393_VIEW_PREPARATION_TERRITORY_ACTION_FINGERPRINTS",
-  "seq": null,
+  "seq": 95,
   "supersedes": {
     "action:body@character/model": "0934da145d4bf1a9"
   },
