@@ -74,89 +74,95 @@
   ]
  },
  {
-  "path": "depthdriver/cli/main.py",
-  "bytes": 70629,
-  "raises": [
-   {
-    "from": 51536,
-    "to": 53262,
-    "reason": "cmd_init learns TOML-safe name quoting with a parse-back check, and cmd_run learns to refuse unknown types and steps before building a plan (issues #1869, #1871)",
-    "issue": "#1869"
-   },
-   {
-    "from": 53262,
-    "to": 57943,
-    "reason": "dd init trims the starter relations/streams to a --types subset so the scaffolded game passes dd check, and dd doctor detects the machine's GPU and judges fit against the card actually present (issues #1776, #1849)",
-    "issue": "#1849"
-   },
-   {
-    "from": 57943,
-    "to": 58045,
-    "reason": "dd nodes lands (issue #2024): cli/main.py registers the nodes command beside setup, and core/check.py composes the registry's problems into dd check",
-    "issue": "#2024"
-   },
-   {
-    "from": 58045,
-    "to": 58143,
-    "reason": "brand assets coverage: depthdriver/brand.py lands (the declaration, the derivation, the prove check behind dd brand), and cli/main.py registers the brand command beside glyphs",
-    "issue": "#2084"
-   },
-   {
-    "from": 58143,
-    "to": 58307,
-    "reason": "design/file-cap-baseline.json,design/docs-baseline.json",
-    "issue": "#1950"
-   },
-   {
-    "from": 58307,
-    "to": 59394,
-    "reason": "the migration registry (issue #1948): the new core/migrations.py, the dd migrate --dry-run wiring in cli/main.py, and the schema-upgrade offer in core/check.py",
-    "issue": "#1948"
-   },
-   {
-    "from": 59394,
-    "to": 60701,
-    "reason": "dd init mints the project's fixed id and writes it into the config at setup (issue #1959)",
-    "issue": "#1959"
-   },
-   {
-    "from": 60701,
-    "to": 61325,
-    "reason": "issue #1745: plan_files judges presence at the recorded folder — the dest-anchored presence read in setup's download plan",
-    "issue": "#1745"
-   },
-   {
-    "from": 61325,
-    "to": 62143,
-    "reason": "issue #1914: a brick's requires, inputs and gates are read — the declarations reader lands in catalog/bricks.py and its shares land in load, check, the Build list and the doctor",
-    "issue": "#1914"
-   },
-   {
-    "from": 62143,
-    "to": 64368,
-    "reason": "the setup hook for starter-scenario generation (issue #1935): dd init generates the starters after the game loads and reports, in plain words, what was written, what already stood, and which style default was taken",
-    "issue": "#1935"
-   },
-   {
-    "from": 64368,
-    "to": 65633,
-    "reason": "CONTRIBUTING.md",
-    "issue": "#1782"
-   },
-   {
-    "from": 65633,
-    "to": 65839,
-    "reason": "depthdriver/sizes/runner.py",
-    "issue": "#1775"
-   },
-   {
-    "from": 65839,
-    "to": 70629,
-    "reason": "depthdriver/drivers/run.py",
-    "issue": "#1808"
-   }
-  ]
- },
+    "path": "depthdriver/cli/main.py",
+    "bytes": 70721,
+    "raises": [
+      {
+        "from": 51536,
+        "to": 53262,
+        "reason": "cmd_init learns TOML-safe name quoting with a parse-back check, and cmd_run learns to refuse unknown types and steps before building a plan (issues #1869, #1871)",
+        "issue": "#1869"
+      },
+      {
+        "from": 53262,
+        "to": 57943,
+        "reason": "dd init trims the starter relations/streams to a --types subset so the scaffolded game passes dd check, and dd doctor detects the machine's GPU and judges fit against the card actually present (issues #1776, #1849)",
+        "issue": "#1849"
+      },
+      {
+        "from": 57943,
+        "to": 58045,
+        "reason": "dd nodes lands (issue #2024): cli/main.py registers the nodes command beside setup, and core/check.py composes the registry's problems into dd check",
+        "issue": "#2024"
+      },
+      {
+        "from": 58045,
+        "to": 58143,
+        "reason": "brand assets coverage: depthdriver/brand.py lands (the declaration, the derivation, the prove check behind dd brand), and cli/main.py registers the brand command beside glyphs",
+        "issue": "#2084"
+      },
+      {
+        "from": 58143,
+        "to": 58307,
+        "reason": "design/file-cap-baseline.json,design/docs-baseline.json",
+        "issue": "#1950"
+      },
+      {
+        "from": 58307,
+        "to": 59394,
+        "reason": "the migration registry (issue #1948): the new core/migrations.py, the dd migrate --dry-run wiring in cli/main.py, and the schema-upgrade offer in core/check.py",
+        "issue": "#1948"
+      },
+      {
+        "from": 59394,
+        "to": 60701,
+        "reason": "dd init mints the project's fixed id and writes it into the config at setup (issue #1959)",
+        "issue": "#1959"
+      },
+      {
+        "from": 60701,
+        "to": 61325,
+        "reason": "issue #1745: plan_files judges presence at the recorded folder \u2014 the dest-anchored presence read in setup's download plan",
+        "issue": "#1745"
+      },
+      {
+        "from": 61325,
+        "to": 62143,
+        "reason": "issue #1914: a brick's requires, inputs and gates are read \u2014 the declarations reader lands in catalog/bricks.py and its shares land in load, check, the Build list and the doctor",
+        "issue": "#1914"
+      },
+      {
+        "from": 62143,
+        "to": 64368,
+        "reason": "the setup hook for starter-scenario generation (issue #1935): dd init generates the starters after the game loads and reports, in plain words, what was written, what already stood, and which style default was taken",
+        "issue": "#1935"
+      },
+      {
+        "from": 64368,
+        "to": 65633,
+        "reason": "CONTRIBUTING.md",
+        "issue": "#1782"
+      },
+      {
+        "from": 65633,
+        "to": 65839,
+        "reason": "depthdriver/sizes/runner.py",
+        "issue": "#1775"
+      },
+      {
+        "from": 65839,
+        "to": 70629,
+        "reason": "depthdriver/drivers/run.py",
+        "issue": "#1808"
+      },
+      {
+        "from": 70629,
+        "to": 70721,
+        "reason": "issue #2390: CONFIG.md's style-lock section gains the subject-scoping passage \u2014 the framing field's stand-down of the type layer and the recipe prompt, the negative_drop list, the reserved never-spoken keys, and the scoped record a run carries when a declaration fires",
+        "issue": "#2390"
+      }
+    ]
+  },
  {
     "path": "depthdriver/clip/cli.py",
     "bytes": 23288,
@@ -283,7 +289,7 @@
  },
  {
     "path": "depthdriver/config/load.py",
-    "bytes": 44253,
+    "bytes": 44577,
     "raises": [
       {
         "from": 35228,
@@ -332,6 +338,12 @@
         "to": 44253,
         "reason": "issue #1905: a pack's second step of a kind stands in the chain \u2014 numbered pack instances, the satisfaction skip removed, the overlap flag where the pack is chosen and in dd check",
         "issue": "#1905"
+      },
+      {
+        "from": 44253,
+        "to": 44577,
+        "reason": "issue #2390: CONFIG.md's style-lock section gains the subject-scoping passage \u2014 the framing field's stand-down of the type layer and the recipe prompt, the negative_drop list, the reserved never-spoken keys, and the scoped record a run carries when a declaration fires",
+        "issue": "#2390"
       }
     ]
   },
@@ -818,17 +830,23 @@
   "bytes": 18439
  },
  {
-  "path": "depthdriver/drivers/backends.py",
-  "bytes": 22065,
-  "raises": [
-   {
-    "from": null,
-    "to": 22065,
-    "reason": "depthdriver/drivers/run.py",
-    "issue": "#1808"
-   }
-  ]
- },
+    "path": "depthdriver/drivers/backends.py",
+    "bytes": 22153,
+    "raises": [
+      {
+        "from": null,
+        "to": 22065,
+        "reason": "depthdriver/drivers/run.py",
+        "issue": "#1808"
+      },
+      {
+        "from": 22065,
+        "to": 22153,
+        "reason": "issue #2390: CONFIG.md's style-lock section gains the subject-scoping passage \u2014 the framing field's stand-down of the type layer and the recipe prompt, the negative_drop list, the reserved never-spoken keys, and the scoped record a run carries when a declaration fires",
+        "issue": "#2390"
+      }
+    ]
+  },
  {
   "path": "depthdriver/drivers/cutout.py",
   "bytes": 16820,
@@ -1121,7 +1139,7 @@
  },
  {
     "path": "depthdriver/mcp/server.py",
-    "bytes": 203388,
+    "bytes": 203472,
     "raises": [
       {
         "from": 177543,
@@ -1212,6 +1230,12 @@
         "to": 203388,
         "reason": "issue #1013 piece A: the dataset-to-kohya adapter (dataset.py's kohya section and write_dataset wiring; cli.py's --kohya/--repeats; server.py's export_dataset kohya arguments)",
         "issue": "#1013"
+      },
+      {
+        "from": 203388,
+        "to": 203472,
+        "reason": "issue #2390: CONFIG.md's style-lock section gains the subject-scoping passage \u2014 the framing field's stand-down of the type layer and the recipe prompt, the negative_drop list, the reserved never-spoken keys, and the scoped record a run carries when a declaration fires",
+        "issue": "#2390"
       }
     ]
   },
@@ -1956,6 +1980,18 @@
    }
   ]
  },
+ {
+    "path": "depthdriver/style/compose.py",
+    "bytes": 14279,
+    "raises": [
+      {
+        "from": null,
+        "to": 14279,
+        "reason": "issue #2390: CONFIG.md's style-lock section gains the subject-scoping passage \u2014 the framing field's stand-down of the type layer and the recipe prompt, the negative_drop list, the reserved never-spoken keys, and the scoped record a run carries when a declaration fires",
+        "issue": "#2390"
+      }
+    ]
+  },
  {
     "path": "depthdriver/style/packs.py",
     "bytes": 14789,

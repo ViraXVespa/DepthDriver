@@ -466,35 +466,41 @@
   "bytes": 8510
  },
  {
-  "path": "docs/CONFIG.md",
-  "bytes": 18164,
-  "raises": [
-   {
-    "from": 16885,
-    "to": 16969,
-    "reason": "the [ops] allow wording in CONTRIBUTING.md, docs/TOOLS.md and docs/CONFIG.md now states the pkg:op shape keyed by distribution name, as issue #1926 rules it",
-    "issue": "#1926"
-   },
-   {
-    "from": 16969,
-    "to": 17237,
-    "reason": "the config key table documents the fixed project id (issue #1959)",
-    "issue": "#1959"
-   },
-   {
-    "from": 17237,
-    "to": 17425,
-    "reason": "docs name the DD_* environment overrides the code already read (issue #1929)",
-    "issue": "#1929"
-   },
-   {
-    "from": 17425,
-    "to": 18164,
-    "reason": "the substitution seam (issue #1808): the registered generation backends, the execute layer's CLI/MCP surfaces, the [generation] declaration, and the docs they carry",
-    "issue": "#1808"
-   }
-  ]
- },
+    "path": "docs/CONFIG.md",
+    "bytes": 19056,
+    "raises": [
+      {
+        "from": 16885,
+        "to": 16969,
+        "reason": "the [ops] allow wording in CONTRIBUTING.md, docs/TOOLS.md and docs/CONFIG.md now states the pkg:op shape keyed by distribution name, as issue #1926 rules it",
+        "issue": "#1926"
+      },
+      {
+        "from": 16969,
+        "to": 17237,
+        "reason": "the config key table documents the fixed project id (issue #1959)",
+        "issue": "#1959"
+      },
+      {
+        "from": 17237,
+        "to": 17425,
+        "reason": "docs name the DD_* environment overrides the code already read (issue #1929)",
+        "issue": "#1929"
+      },
+      {
+        "from": 17425,
+        "to": 18164,
+        "reason": "the substitution seam (issue #1808): the registered generation backends, the execute layer's CLI/MCP surfaces, the [generation] declaration, and the docs they carry",
+        "issue": "#1808"
+      },
+      {
+        "from": 18164,
+        "to": 19056,
+        "reason": "issue #2390: CONFIG.md's style-lock section gains the subject-scoping passage \u2014 the framing field's stand-down of the type layer and the recipe prompt, the negative_drop list, the reserved never-spoken keys, and the scoped record a run carries when a declaration fires",
+        "issue": "#2390"
+      }
+    ]
+  },
  {
   "path": "docs/EXPORT.md",
   "bytes": 21177,
