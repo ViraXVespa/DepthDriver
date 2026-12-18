@@ -119,6 +119,61 @@ class Compose(Base):
         self.assertEqual([lora["name"] for lora in c["loras"]],
                          ["tiny-test-style.safetensors"])
 
+    def test_subject_framing_full_stands_down_the_type_layer_and_recipe_prompt(self):
+        # A subject whose ask fills the whole frame declares `framing: full`
+        # in its step's record (issue #2390): the type layer's staging and
+        # the recipe's prompt stand down, the game's style words stay, and
+        # the subject's own words carry the ask. The declaration is data —
+        # the word "full" itself never rides into the prompt as a caller's
+        # word, though the step declares no framing field.
+        self.game.config["style"]["types"]["coin"] = {
+            "mode": "extend", "prompt": "One prop, centered, plain background."}
+        plain = compose(self.game, "coin", "art", fields={"look": "Gold, worn edge."})
+        self.assertIn("One prop, centered, plain background.", plain["prompt"])
+        self.assertIn("One coin, centered.", plain["prompt"])
+        self.assertNotIn("scoped", plain)
+        c = compose(self.game, "coin", "art",
+                    fields={"look": "Gold, worn edge.", "framing": "full"})
+        self.assertEqual(c["prompt"], "Tiny test sprite. Gold, worn edge.")
+        self.assertEqual(c["negative"], plain["negative"])
+        self.assertEqual(c["scoped"], {"framing": "full",
+                                       "stood_down": ["type style", "recipe prompt"]})
+
+    def test_subject_framing_plate_composes_exactly_as_no_declaration(self):
+        # `plate` is the standing composition stated explicitly: the whole
+        # result, key for key, is the undeclared subject's.
+        fields = {"look": "Gold, worn edge."}
+        plain = compose(self.game, "coin", "art", fields=fields)
+        plated = compose(self.game, "coin", "art", fields={**fields, "framing": "plate"})
+        self.assertEqual(plated, plain)
+
+    def test_subject_negative_drop_removes_named_entries_and_records_the_absent(self):
+        # The views rows' declared-drop form at subject grain (issue #2390):
+        # a wordmark subject drops the negative entries its ask contradicts
+        # and keeps the rest of the avoid-list; a name that matches nothing
+        # is recorded as absent, never swallowed.
+        self.game.config["style"]["negative"] = ""
+        self.game.recipes["coin/art"] = dict(
+            self.game.recipes["coin/art"],
+            negative="extra subject, text, letters, blurry")
+        c = compose(self.game, "coin", "art",
+                    fields={"look": "The word HOARD in carved letters.",
+                            "negative_drop": ["text", "letters", "smoke"]})
+        self.assertEqual(c["negative"], "extra subject, blurry")
+        self.assertEqual(c["scoped"], {"negative_dropped": ["text", "letters"],
+                                       "negative_drop_absent": ["smoke"]})
+
+    def test_framing_full_under_recipe_lock_false_stands_the_recipe_prompt_down(self):
+        # The two declarations compose (issue #2390): `lock: false` already
+        # stands the whole style layer down, so the subject's framing adds
+        # only the recipe prompt's stand-down, and the record says exactly
+        # that — no type style is claimed stood down twice.
+        self.game.recipes["coin/art"] = dict(self.game.recipes["coin/art"], lock=False)
+        c = compose(self.game, "coin", "art",
+                    fields={"look": "Gold, worn edge.", "framing": "full"})
+        self.assertEqual(c["prompt"], "Gold, worn edge.")
+        self.assertEqual(c["scoped"], {"framing": "full", "stood_down": ["recipe prompt"]})
+
     POOL = [{"tag": "shiny", "from": "coin/gold", "name": "Gold", "rel": None},
             {"tag": "brave", "from": "hero/hero", "name": "Hero", "rel": "carried_by"},
             {"tag": "green", "from": "slime/green-slime", "name": "Green Slime", "rel": "carried_by"}]
@@ -323,6 +378,57 @@ class Plan(Base):
         p = R.plan(game, "still", type_id="coin", step="art", seed=7)
         self.assertIn("One coin, centered. Worn by:", p.composed["prompt"])
         self.assertNotIn("{tags", p.composed["prompt"])
+
+    def test_a_voiceless_picture_step_speaks_the_subjects_lore_description(self):
+        # Issue #2391: the area overview step declares no field for the
+        # place itself, and the place's description stands in the lore
+        # facet no caller hands compose — so its packet composed with no
+        # subject words at all, and three backdrops differed only by
+        # seed. The floor: a picture run whose own words stand empty
+        # speaks the subject's lore description as its own words.
+        from depthdriver.core.store import Layout, Store
+        from depthdriver.data import set_field
+
+        store = Store(self.game, Layout.real(self.game))
+        store.create("coin", "Gold", "gold")
+        set_field(store, "coin", "gold", "lore.description",
+                  "A gold coin struck with the creek valley's crest.")
+        p = R.plan(self.game, "still", type_id="coin", step="art", subject="gold",
+                   fields={}, seed=7, store=store)
+        self.assertIn("A gold coin struck with the creek valley's crest.",
+                      p.composed["prompt"])
+
+    def test_a_step_with_its_own_words_composes_as_before(self):
+        # The floor is a floor, not a rewrite: a step carrying its own
+        # words gains nothing — the lore description does not ride
+        # along beside them (issue #2391's denomination).
+        from depthdriver.core.store import Layout, Store
+        from depthdriver.data import set_field
+
+        store = Store(self.game, Layout.real(self.game))
+        store.create("coin", "Gold", "gold")
+        set_field(store, "coin", "gold", "lore.description",
+                  "A gold coin struck with the creek valley's crest.")
+        p = R.plan(self.game, "still", type_id="coin", step="art", subject="gold",
+                   fields={"look": "One coin, centered on a plain field."},
+                   seed=7, store=store)
+        self.assertIn("One coin, centered on a plain field.", p.composed["prompt"])
+        self.assertNotIn("creek valley's crest", p.composed["prompt"])
+
+    def test_no_store_and_no_description_keep_the_silence(self):
+        # No store, no subject record to read; a subject with no
+        # description written has nothing to speak. Both compose
+        # exactly as before the floor (issue #2391).
+        from depthdriver.core.store import Layout, Store
+
+        p = R.plan(self.game, "still", type_id="coin", step="art", subject="gold",
+                   fields={}, seed=7)
+        self.assertNotIn("lore.description", p.composed["prompt"])
+        store = Store(self.game, Layout.real(self.game))
+        store.create("coin", "Gold", "gold")
+        p = R.plan(self.game, "still", type_id="coin", step="art", subject="gold",
+                   fields={}, seed=7, store=store)
+        self.assertIn("One coin, centered.", p.composed["prompt"])
 
     def test_missing_workflow_is_not_set_up_yet(self):
         # Every shipped workflow is saved now, so the not-saved refusal is exercised

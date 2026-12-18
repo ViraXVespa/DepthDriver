@@ -1129,6 +1129,8 @@ def cmd_run(args) -> int:
                "uploads": [str(p) for p in plan.uploads], "api": strip_meta(plan.api)}
         if plan.streams_excluded:
             out["streams_excluded"] = plan.streams_excluded
+        if plan.composed.get("scoped"):
+            out["scoped"] = plan.composed["scoped"]
         if plan.refs_used:
             out["refs"] = plan.refs_used
         if plan.refs_dropped:

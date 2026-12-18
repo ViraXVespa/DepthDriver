@@ -25,7 +25,7 @@
  },
  {
     "path": "README.md",
-    "bytes": 28407,
+    "bytes": 28807,
     "raises": [
       {
         "from": 28376,
@@ -41,8 +41,14 @@
       },
       {
         "from": 28397,
-        "to": 28407,
-        "reason": "the served demo (issue #2456): the demo flag and its public-name declaration on the CLI and the serving shell; the front door, config and decision records of the same change",
+        "to": 28797,
+        "reason": "README grew 400 bytes carrying the two routes in the lead \u2014 the #1977 rework's item 2 correction (#2480): the agent route stated as proved, the arriving hedge scoped to the local route",
+        "issue": "#2480"
+      },
+      {
+        "from": 28797,
+        "to": 28807,
+        "reason": "the served demo (issue #2456), re-saved on the merged tree: the demo flag and its public-name declaration on the CLI and the serving shell; the front door, config and decision records of the same change",
         "issue": "#2456"
       }
     ]
@@ -497,7 +503,7 @@
  },
  {
     "path": "docs/CONFIG.md",
-    "bytes": 20089,
+    "bytes": 20981,
     "raises": [
       {
         "from": 16885,
@@ -549,8 +555,14 @@
       },
       {
         "from": 19970,
-        "to": 20089,
-        "reason": "the served demo (issue #2456): the demo flag and its public-name declaration on the CLI and the serving shell; the front door, config and decision records of the same change",
+        "to": 20862,
+        "reason": "issue #2390: the subject-scoping change's growth, stated against the refreshed base \u2014 the CONFIG.md passage and the scoped-record lines in the run surfaces (the per-file record stands in design/baseline-growth.d/2390-subject-scoping.json)",
+        "issue": "#2390"
+      },
+      {
+        "from": 20862,
+        "to": 20981,
+        "reason": "the served demo (issue #2456), re-saved on the merged tree: the demo flag and its public-name declaration on the CLI and the serving shell; the front door, config and decision records of the same change",
         "issue": "#2456"
       }
     ]
@@ -840,7 +852,7 @@
       {
         "from": 14092,
         "to": 15222,
-        "reason": "the served demo (issue #2456): the demo flag and its public-name declaration on the CLI and the serving shell; the front door, config and decision records of the same change",
+        "reason": "the served demo (issue #2456), re-saved on the merged tree: the demo flag and its public-name declaration on the CLI and the serving shell; the front door, config and decision records of the same change",
         "issue": "#2456"
       }
     ]

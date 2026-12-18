@@ -67,6 +67,8 @@ def step_record(game, plan, *, route: str, job_id: str) -> dict:
         record["cost"] = plan.provenance["cost"]
     if plan.streams_excluded:
         record["streams_excluded"] = list(plan.streams_excluded)
+    if plan.composed.get("scoped"):
+        record["scoped"] = plan.composed["scoped"]
     return record
 
 

@@ -10,8 +10,10 @@ validation that checks the work, and a plain-words studio where a human reviews 
 
 <p align="center"><b><!-- claim: readme-two-media --> Proved in production, in two media.</b> Games are the flagship vertical — a full
 <!-- claim: readme-godot-pipeline --> subject-to-export pipeline, proved end to end for Godot — and video is the second: the same subject
-records and imaging operations <!-- claim: readme-video-today --> are carrying real video production today. Generation on your own GPU,
-through saved local workflows, is built in; <!-- claim: readme-generation-arriving --> it is the arriving proof, not the premise.</p>
+records and imaging operations <!-- claim: readme-video-today --> are carrying real video production today. The pipeline
+takes its work by two routes. <!-- claim: readme-generation-agent-route --> Your agent can drive it with its own
+tools — that route is proved, in daily production. Or DepthDriver's local AI can generate on your own GPU, through
+saved workflows: built in, and <!-- claim: readme-generation-arriving --> its results are the arriving proof, not the premise.</p>
 
 <p align="center"><b><!-- claim: readme-tells-you --> And it tells you what's broken.</b> Every model and workflow is marked Working, Broken or
 Untested, and after each run the studio asks "Did that work?" — when something fails, DepthDriver says so,
@@ -63,11 +65,13 @@ draws placeholder figures; no model made these pictures. Retake them with `pytho
 > proved part, and none of it is a claim on faith: a **122-case smoke suite** — 81 of its cases run
 > <!-- claim: readme-smoke-suite --> against a real ComfyUI and 41 run on the CPU alone — exercises the workflows,
 > the studio actions and every layout brick end to end on the reference machine, and keeps re-running
-> whatever goes stale (see [Proved, not promised](#proved-not-promised)). The generation pipeline is
-> built on top of that layer: pictures, edits, 3D models, tiles, animation and sound are wired to run on
-> your own GPU through saved ComfyUI workflows, and finished work exports to the game. Putting the
-> pipeline through a full production generation phase is the current work (the generation milestone in
-> the [roadmap](#roadmap) below) — <!-- claim: readme-generation-not-demonstrated --> until it lands, generation results are not claimed as demonstrated.
+> whatever goes stale (see [Proved, not promised](#proved-not-promised)). Generation is
+> built on top of that layer, and it runs by the same two routes: an agent driving its own tools through
+> the pipeline — the route the production above already runs on — and the local pipeline, where pictures,
+> edits, 3D models, tiles, animation and sound are wired to run on your own GPU through saved ComfyUI
+> workflows, and finished work exports to the game. Putting the local pipeline through a full production
+> generation phase is the current work (the generation milestone in
+> the [roadmap](#roadmap) below) — <!-- claim: readme-generation-not-demonstrated --> until it lands, the local route's generation results are not claimed as demonstrated.
 > The next version's roadmap — the current line, chunk by chunk — is [below](#roadmap).
 
 ## What it is

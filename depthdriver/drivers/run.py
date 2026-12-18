@@ -65,7 +65,7 @@ from pathlib import Path
 from depthdriver import shared
 from depthdriver.comfy import workflows as W
 from depthdriver.core import catalog, profiles
-from depthdriver.style.compose import PICTURE_KINDS, compose
+from depthdriver.style.compose import PICTURE_KINDS, compose, spoken_keys, subject_words
 
 PROMPT_KINDS = ("still", "edit", "multi-ref-still", "inpaint", "tile", "wang-tile", "frames", "video", "audio", "review", "segment")
 SETTING_KEYS = catalog.setting_keys()
@@ -303,7 +303,10 @@ def plan(game, kind: str, *, type_id: str, step: str, subject: str | None = None
     `field_keys` names which of `fields` compose speaks as the subject's own words (default: the
     step's declared prose fields — kind long or text; a step's data fields, a directions choice
     among them, are never spoken); a caller whose `prompt` already carries those words passes []
-    so they are not appended a second time.
+    so they are not appended a second time. One floor stands under that: a picture run for a
+    subject the store holds, whose spoken words would be empty, speaks the subject's lore
+    description instead (issue #2391) — a step that declares no field for the subject itself
+    (the area overview step is one) never leaves its subject voiceless in its own picture.
 
     `settings` is the adjust panel's numeric settings (seed, steps, strength, denoise, width, height). Each one
     becomes the matching DD:<key> value, so it only reaches a workflow that takes that input; a
@@ -370,6 +373,34 @@ def plan(game, kind: str, *, type_id: str, step: str, subject: str | None = None
             if exclude:
                 raise RunError(str(exc)) from None
             pool, known_rels = None, None
+    # The voiceless-picture floor (issue #2391): a picture step whose own
+    # words stand empty leaves the subject out of its own picture. The
+    # area overview step declares no field for the place itself — its
+    # light and music are garnish — and the place's description stands
+    # in the subject's lore facet, which no caller hands compose: every
+    # caller builds the run's fields from the step's own section alone.
+    # So when the words compose would speak as the subject's own are
+    # empty and the subject's record carries a lore description, the
+    # description rides as the subject's own words for this run, under a
+    # key no step declares (compose speaks a caller's undeclared words
+    # after the step's declared prose, before the adjust text). The read
+    # goes through the same projected `get` the tag pool uses, so an
+    # exclusion in force governs it identically. A step with words of
+    # its own composes exactly as before; a subject the store does not
+    # hold, or one with no description written, keeps today's silence.
+    if store is not None and subject and w["kind"] in PICTURE_KINDS:
+        keys = field_keys if field_keys is not None else spoken_keys(game, type_id, step, fields)
+        if not subject_words(fields, keys):
+            from depthdriver.data import get as get_record
+
+            try:
+                doc = get_record(store, type_id, subject, exclude=exclude or None)
+            except ValueError:
+                doc = None
+            lore = (doc or {}).get("facets", {}).get("lore")
+            description = lore.get("description") if isinstance(lore, dict) else None
+            if isinstance(description, str) and description.strip():
+                fields = {**(fields or {}), "lore.description": description}
     try:
         composed = compose(game, type_id, step, kind=w["kind"], fields=fields, field_keys=field_keys,
                            adjust=adjust, prompt=prompt, negative=negative, tags_pool=pool,

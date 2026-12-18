@@ -87,6 +87,15 @@ class Loading(unittest.TestCase):
         self.assertEqual(g.style_for("coin")["prompt"], "One shiny coin.")
         self.assertIn("Tiny test sprite.", g.style_for("hero")["prompt"])
 
+    def test_style_for_without_the_type_layer(self):
+        # Composition's subject scoping reads the style with the type's own
+        # layer stood down (issue #2390): the pack and game words only —
+        # coin's replace-mode layer ("One shiny coin.") is gone entire, and
+        # the game's own prompt stands alone.
+        g = load_game(MINIGAME)
+        self.assertEqual(g.style_for("coin", include_type=False)["prompt"],
+                         "Tiny test sprite.")
+
     def test_template_game_clean(self):
         game = fresh_game(TEMPLATE)
         try:

@@ -17,6 +17,25 @@ One exception, declared by the recipe itself: a recipe carrying ``lock: false`` 
 style layer — its ask stands with only the subject's own words and the adjust text behind it, and its
 own negative alone. That is for a step whose ask fills the whole frame (a seamless material), which
 the lock's subject demand contradicts word for word.
+
+The subject's own scoping (issue #2390): the staging a type layer and a recipe carry is written for
+the type's usual subject — one prop, centered, on a plate — and a subject whose ask is not that shape
+had no declaration it could make, so composition joined the staging and the contradicting ask
+together and a reader (or nobody, on the sampler route) resolved it downstream. The subject's step
+record can now declare its shape, in two reserved data keys that composition reads and never speaks:
+
+- ``framing: full`` — the ask fills the whole frame. The type style layer stands down and the
+  recipe's prompt stands down; the pack and game style words stay (they are the game's art style,
+  not staging), and the subject's own words carry the ask. The shared `framing` field preset
+  (catalog/fields.yaml) is how a type offers the declaration; composition reads the value from the
+  step's fields whether the type declared the field or the subject's author wrote it directly.
+- ``negative_drop: [...]`` — the views rows' declared-drop form at subject grain: named entries of
+  the composed negative are removed (a wordmark subject drops `text` and `letters`), the rest of
+  the avoid-list standing.
+
+A subject that declares neither composes exactly as before. When a declaration fires, the result
+carries a ``scoped`` record — what stood down, what was dropped, what was named but absent — and
+the run plan carries it beside the prompt, so a scoped composition is never a silent one.
 """
 from __future__ import annotations
 
@@ -78,6 +97,47 @@ def subject_words(fields: dict | None, keys: list[str] | None = None) -> str:
 # is data: settings and picks the machinery consumes as values, never as text.
 PROSE_KINDS = ("long", "text")
 
+# The subject-scoping keys (issue #2390, see the module note): reserved names in a
+# step's fields that composition reads as declarations and never speaks, however
+# they are stored — a `framing` written as a bare string would otherwise ride into
+# the prompt as a caller's own words under the fallback below.
+SCOPING_KEYS = ("framing", "negative_drop")
+
+
+def scoping(fields: dict | None) -> tuple[bool, list[str]]:
+    """The subject's scoping declarations in one step's fields: (fills the frame, negative drops).
+
+    `framing` fires only on the value `full` — `plate`, the default, is the standing
+    composition stated explicitly. `negative_drop` names whole entries of the composed
+    negative, as a list or one comma-joined string. Anything else in either key is
+    the game's own data and is left to it."""
+    fields = fields or {}
+    framing = fields.get("framing")
+    full = isinstance(framing, str) and framing.strip().lower() == "full"
+    raw = fields.get("negative_drop")
+    if isinstance(raw, str):
+        raw = raw.split(",")
+    drops = [str(d).strip() for d in raw if str(d).strip()] if isinstance(raw, (list, tuple)) else []
+    return full, drops
+
+
+def drop_negative_entries(negative: str, drops: list[str]) -> tuple[str, list[str], list[str]]:
+    """One composed negative with the named entries removed: (kept, dropped, named-but-absent).
+
+    Entries are the negative's comma-separated parts, matched whole and case-insensitively —
+    the views rows' `negative_drop` form (drivers/views.py). A named entry that is not in
+    the negative is reported, not swallowed: a drop that matches nothing is a fact the
+    record should carry."""
+    wanted = {d.lower() for d in drops}
+    kept: list[str] = []
+    dropped: list[str] = []
+    for entry in (part.strip() for part in str(negative or "").split(",")):
+        if not entry:
+            continue
+        (dropped if entry.lower() in wanted else kept).append(entry)
+    absent = [d for d in drops if d.lower() not in {e.lower() for e in dropped}]
+    return ", ".join(kept), dropped, absent
+
 
 def spoken_keys(game, type_id: str, step: str, fields: dict | None) -> list[str] | None:
     """The field keys compose speaks as the subject's own words for one step.
@@ -100,7 +160,7 @@ def spoken_keys(game, type_id: str, step: str, fields: dict | None) -> list[str]
                 if isinstance(f, dict) and f.get("key")}
     keys = [key for key, kind in declared.items() if kind in PROSE_KINDS]
     keys += [key for key, value in (fields or {}).items()
-             if key not in declared and isinstance(value, str)]
+             if key not in declared and key not in SCOPING_KEYS and isinstance(value, str)]
     return keys
 
 
@@ -124,6 +184,12 @@ def compose(game, type_id: str, step: str, *, kind: str = "still", fields: dict 
     come from the style — they are the game's look machinery, not subject words, the same split the
     run driver's solo makes (drivers/run.py).
 
+    The subject's own scoping declarations in `fields` (see the module note, issue #2390) scope the
+    staging to the subject: `framing: full` stands the type style layer and the recipe's prompt
+    down — a `prompt` a caller wrote for this run is the caller's own ask, not the recipe's
+    staging, and stands — and `negative_drop` removes named entries from the composed negative.
+    When either fires, the result carries a `scoped` record of what stood down and what dropped.
+
     Tag-pool names (`{tags}`, `{tags: <relation>}`) in the recipe text — or in a `prompt` /
     `negative` written in its place — are filled in from `tags_pool` (the subject's pool, as
     `data.tag_pool` returns it); the style lock's prompt and the subject's own words are not
@@ -132,8 +198,7 @@ def compose(game, type_id: str, step: str, *, kind: str = "still", fields: dict 
     recipe = game.recipe(type_id, step) or {}
     if field_keys is None:
         field_keys = spoken_keys(game, type_id, step, fields)
-    body = expand_tags(prompt if prompt is not None else recipe.get("prompt"), tags_pool, known_rels)
-    avoid = expand_tags(negative if negative is not None else recipe.get("negative"), tags_pool, known_rels)
+    full, drops = scoping(fields)
     # The recipe's own declaration that its ask stands without the style lock
     # (issue #628, the smoke prompt audit — the #572 family): the tile, Wang
     # and biome-material asks demand a material filling the whole frame, no
@@ -145,14 +210,37 @@ def compose(game, type_id: str, step: str, *, kind: str = "still", fields: dict 
     # and pictures stand down; the ask keeps its own negative, and the
     # palette and LoRAs still apply.
     locked = recipe.get("lock") is not False
+    # The subject's framing declaration (issue #2390): the same stand-down one
+    # layer down, declared by the subject the staging contradicts. The type
+    # layer is staging for the type's usual subject; the pack and game words
+    # are the game's art style and stay. Refs, palette and LoRAs still read
+    # the full style — they are look machinery, not staging words.
+    words = game.style_for(type_id, include_type=False) if full else style
+    body = "" if full and prompt is None else expand_tags(
+        prompt if prompt is not None else recipe.get("prompt"), tags_pool, known_rels)
+    avoid = expand_tags(negative if negative is not None else recipe.get("negative"), tags_pool, known_rels)
+    negative = _join(words.get("negative") if locked else "", avoid)
+    dropped: list[str] = []
+    absent: list[str] = []
+    if drops:
+        negative, dropped, absent = drop_negative_entries(negative, drops)
     refs_on = ((kind in (style.get("apply_refs_to") or [])) if use_refs is None else use_refs) if locked else False
     refs = [str((game.content / r).resolve()) if not Path(r).is_absolute() else r for r in style.get("refs") or []] if refs_on else []
-    return {
-        "prompt": _join(style.get("prompt") if locked else "", body, subject_words(fields, field_keys), adjust),
-        "negative": _join(style.get("negative") if locked else "", avoid),
+    out = {
+        "prompt": _join(words.get("prompt") if locked else "", body, subject_words(fields, field_keys), adjust),
+        "negative": negative,
         "refs": refs,
         "palette": style.get("palette") or "",
         "model": recipe.get("model"),
         "role": recipe.get("role"),
         "loras": style.get("loras") or [],
     }
+    if full or drops:
+        scoped: dict[str, object] = {}
+        if full:
+            stood_down = (["type style"] if locked else []) + (["recipe prompt"] if prompt is None else [])
+            scoped.update({"framing": "full", "stood_down": stood_down})
+        if drops:
+            scoped.update({"negative_dropped": dropped, "negative_drop_absent": absent})
+        out["scoped"] = scoped
+    return out

@@ -54,6 +54,7 @@ steps:
     label: Look
     kind: long
     required: true
+  - use: framing
   - use: sounds
   actions:
   - generate

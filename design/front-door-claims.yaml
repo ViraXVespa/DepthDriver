@@ -100,12 +100,17 @@ claims:
     status: proved
     canon: "DD situation 7 — video, the second proved vertical"
     proof: "the contest production records under the #825 canon, read 2026-12-09"
+  - id: readme-generation-agent-route
+    surface: README.md
+    status: proved
+    canon: "DD situation 5 as corrected by #1807 — generation through the agent's own tools is a present, proved route; the local AI is one route among two (the Author's frame, 2026-12-15)"
+    proof: "agent-driven production through the operations layer in daily use (the house's DepthDriver work on the agent route), read 2026-12-18"
   - id: readme-generation-arriving
     surface: README.md
     status: arriving
     hedge: "arriving"
-    canon: "DD situation 5 — the full local generation phase is the arriving proof"
-    proof: "the #825 narrowing itself: generation results are not claimed as demonstrated until the phase lands"
+    canon: "DD situation 5, as corrected by #1807 — the local pipeline's generation results are the arriving proof; the agent route stands proved beside it (readme-generation-agent-route)"
+    proof: "the #825 narrowing itself: the local route's generation results are not claimed as demonstrated until the phase lands"
   - id: readme-tells-you
     surface: README.md
     status: proved
@@ -150,7 +155,7 @@ claims:
     surface: README.md
     status: arriving
     hedge: "not claimed as demonstrated"
-    canon: "DD situation 5 — copy must not present generation results as demonstrated until the phase lands"
+    canon: "DD situation 5 — copy must not present the local pipeline's generation results as demonstrated until the phase lands"
     proof: "the #825 narrowing itself; the generation milestone on the roadmap"
 
   # ---- README.md: the questions it answers ----

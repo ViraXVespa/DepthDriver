@@ -75,7 +75,7 @@
  },
  {
     "path": "depthdriver/cli/main.py",
-    "bytes": 74238,
+    "bytes": 74330,
     "raises": [
       {
         "from": 51536,
@@ -157,8 +157,14 @@
       },
       {
         "from": 70629,
-        "to": 74238,
-        "reason": "the served demo (issue #2456): the demo flag and its public-name declaration on the CLI and the serving shell; the front door, config and decision records of the same change",
+        "to": 70721,
+        "reason": "issue #2390: the subject-scoping change's growth, stated against the refreshed base \u2014 the CONFIG.md passage and the scoped-record lines in the run surfaces (the per-file record stands in design/baseline-growth.d/2390-subject-scoping.json)",
+        "issue": "#2390"
+      },
+      {
+        "from": 70721,
+        "to": 74330,
+        "reason": "the served demo (issue #2456), re-saved on the merged tree: the demo flag and its public-name declaration on the CLI and the serving shell; the front door, config and decision records of the same change",
         "issue": "#2456"
       }
     ]
@@ -295,7 +301,7 @@
   },
  {
     "path": "depthdriver/config/load.py",
-    "bytes": 44843,
+    "bytes": 45167,
     "raises": [
       {
         "from": 35228,
@@ -350,6 +356,12 @@
         "to": 44843,
         "reason": "issue #2313: the delivery-target seam \u2014 the send and its per-subject report in the store, the export-send command in the data CLI, the export_send tool in the MCP server, and the delivery list read in config load",
         "issue": "#2313"
+      },
+      {
+        "from": 44843,
+        "to": 45167,
+        "reason": "issue #2390: the subject-scoping change's growth, stated against the refreshed base \u2014 the CONFIG.md passage and the scoped-record lines in the run surfaces (the per-file record stands in design/baseline-growth.d/2390-subject-scoping.json)",
+        "issue": "#2390"
       }
     ]
   },
@@ -873,13 +885,19 @@
  },
  {
     "path": "depthdriver/drivers/backends.py",
-    "bytes": 22059,
+    "bytes": 22147,
     "raises": [
       {
         "from": null,
         "to": 22065,
         "reason": "depthdriver/drivers/run.py",
         "issue": "#1808"
+      },
+      {
+        "from": 22059,
+        "to": 22147,
+        "reason": "issue #2390: the subject-scoping change's growth, stated against the refreshed base \u2014 the CONFIG.md passage and the scoped-record lines in the run surfaces (the per-file record stands in design/baseline-growth.d/2390-subject-scoping.json)",
+        "issue": "#2390"
       }
     ]
   },
@@ -960,23 +978,29 @@
     ]
   },
  {
-  "path": "depthdriver/drivers/run.py",
-  "bytes": 36618,
-  "raises": [
-   {
-    "from": 34375,
-    "to": 35492,
-    "reason": "depthdriver/sizes/runner.py",
-    "issue": "#1775"
-   },
-   {
-    "from": 35492,
-    "to": 36618,
-    "reason": "depthdriver/drivers/run.py",
-    "issue": "#1808"
-   }
-  ]
- },
+    "path": "depthdriver/drivers/run.py",
+    "bytes": 38763,
+    "raises": [
+      {
+        "from": 34375,
+        "to": 35492,
+        "reason": "depthdriver/sizes/runner.py",
+        "issue": "#1775"
+      },
+      {
+        "from": 35492,
+        "to": 36618,
+        "reason": "depthdriver/drivers/run.py",
+        "issue": "#1808"
+      },
+      {
+        "from": 36618,
+        "to": 38763,
+        "reason": "issue #2391 (the voiceless-picture floor): the run planner gains the lore-description read \u2014 when a picture run's spoken words stand empty, the subject's lore description rides as its own words; the growth stands as recorded debt",
+        "issue": "#2391"
+      }
+    ]
+  },
  {
   "path": "depthdriver/drivers/tune.py",
   "bytes": 12758,
@@ -1175,7 +1199,7 @@
  },
  {
     "path": "depthdriver/mcp/server.py",
-    "bytes": 208320,
+    "bytes": 208404,
     "raises": [
       {
         "from": 177543,
@@ -1278,6 +1302,12 @@
         "to": 208326,
         "reason": "issue #2313: the delivery-target seam \u2014 the send, its surfaces, and the docs and maps that name them, banked at landing over the merged tree",
         "issue": "#2313"
+      },
+      {
+        "from": 208320,
+        "to": 208404,
+        "reason": "issue #2390: the subject-scoping change's growth, stated against the refreshed base \u2014 the CONFIG.md passage and the scoped-record lines in the run surfaces (the per-file record stands in design/baseline-growth.d/2390-subject-scoping.json)",
+        "issue": "#2390"
       }
     ]
   },
@@ -1819,7 +1849,7 @@
       {
         "from": 43633,
         "to": 44301,
-        "reason": "the served demo (issue #2456): the demo flag and its public-name declaration on the CLI and the serving shell; the front door, config and decision records of the same change",
+        "reason": "the served demo (issue #2456), re-saved on the merged tree: the demo flag and its public-name declaration on the CLI and the serving shell; the front door, config and decision records of the same change",
         "issue": "#2456"
       }
     ]
@@ -2025,6 +2055,18 @@
         "to": 49065,
         "reason": "recipe chains and review prepare pass the subject's type to Context.for_game (issue #1924)",
         "issue": "#1924"
+      }
+    ]
+  },
+ {
+    "path": "depthdriver/style/compose.py",
+    "bytes": 14279,
+    "raises": [
+      {
+        "from": null,
+        "to": 14279,
+        "reason": "issue #2390: the subject-scoping change's growth, stated against the refreshed base \u2014 the CONFIG.md passage and the scoped-record lines in the run surfaces (the per-file record stands in design/baseline-growth.d/2390-subject-scoping.json)",
+        "issue": "#2390"
       }
     ]
   },
@@ -2265,23 +2307,29 @@
   ]
  },
  {
-  "path": "tools/claims.py",
-  "bytes": 31618,
-  "raises": [
-   {
-    "from": 26914,
-    "to": 27280,
-    "reason": "the claimed-issue read asks for every state so the sweep's closed-issue backstop can see its issues, with the comment saying why (issue #2147)",
-    "issue": "#2147"
-   },
-   {
-    "from": 27280,
-    "to": 31618,
-    "reason": "claims move the desk: label with the claim: the desk: argument and login mapping, the label swap in claim(), and the marker-recorded return in _free() (issue #1900)",
-    "issue": "#1900"
-   }
-  ]
- },
+    "path": "tools/claims.py",
+    "bytes": 32540,
+    "raises": [
+      {
+        "from": 26914,
+        "to": 27280,
+        "reason": "the claimed-issue read asks for every state so the sweep's closed-issue backstop can see its issues, with the comment saying why (issue #2147)",
+        "issue": "#2147"
+      },
+      {
+        "from": 27280,
+        "to": 31618,
+        "reason": "claims move the desk: label with the claim: the desk: argument and login mapping, the label swap in claim(), and the marker-recorded return in _free() (issue #1900)",
+        "issue": "#1900"
+      },
+      {
+        "from": 31618,
+        "to": 32540,
+        "reason": "the hand-hold conversion in claim(): the already-yours reply now stands only when the bot's own claim stands, and a hold held by the hand-assignment fallback alone falls through to the standing sequence so the claim's label and marker stand in the same act (issue #2455)",
+        "issue": "#2455"
+      }
+    ]
+  },
  {
   "path": "tools/coupling.py",
   "bytes": 14772,

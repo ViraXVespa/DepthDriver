@@ -169,6 +169,8 @@ def request_from_plan(plan, *, type_id: str, step: str, subject: str | None,
                "makes": makes_for(plan.workflow["kind"]),
                "settings": {k: v for k, v in used.items() if k != "seed"},
                "warnings": list(plan.warnings)}
+    if plan.composed.get("scoped"):
+        request["scoped"] = plan.composed["scoped"]
     if mesh is not None:
         request["mesh"] = str(mesh)
     if mask is not None:
