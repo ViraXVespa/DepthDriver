@@ -1,0 +1,16 @@
+{
+  "issues": [
+    "#2393"
+  ],
+  "note": "The fingerprints the four workflow cases carried until the view-preparation fix (issue #2393) redrew the side fixtures the multi-view mesh cases feed. The profiles were a second, invented pose \u2014 legs in a stride, a smaller head, an axis of their own \u2014 against the front's standing figure, and the mesh workflows multiplied the contradicting silhouettes into the corrupted bodies issue #874 convicted; a case's fingerprint carries the hashes of the fixtures it feeds, so the three multi-view cases (hunyuan-2.0-mv, hunyuan-2.0-mv-turbo, pixal3d-mv) moved when the profiles became the front's pose projected from the side, and flux3-klein-edit moved with them, feeding the left view as its fourth reference. The entries the laptop holds under the old values read stale and are owed one re-run under the views as they now stand; for the two flagged multi-view cases that re-run is the re-earn #874 and #875 already stage behind this fix and the mesh tuning bar.",
+  "pin": "PRE_2393_VIEW_PREPARATION_WORKFLOW_FINGERPRINTS",
+  "seq": 96,
+  "supersedes": {
+    "workflow:flux3-klein-edit": "7d3cd7c13d8dfa78",
+    "workflow:hunyuan-2.0-mv": "eb8b69e61575cf4c",
+    "workflow:hunyuan-2.0-mv-turbo": "27e26b955e60e1d7",
+    "workflow:pixal3d-mv": "74a3709e7ca2b1f4"
+  },
+  "values": {},
+  "values_unrecorded": true
+}

@@ -110,6 +110,7 @@ def _cmd_watch(a) -> int:
     watcher = watch_mod.Watcher(client, idle_seconds=a.idle_seconds,
                                 confirm_seconds=a.confirm_seconds,
                                 settle_seconds=a.settle_seconds,
+                                review_timeout_seconds=a.review_timeout_seconds,
                                 activity=lock.note_activity,
                                 advance=watch_mod.checkout_advance,
                                 remote_stamp=watch_mod.checkout_remote_head,
@@ -117,7 +118,8 @@ def _cmd_watch(a) -> int:
                                 set_asides_note=lock.note_set_asides,
                                 blocked_set_asides_note=lock.note_blocked_set_asides,
                                 unrunnable_set_asides_note=lock.note_unrunnable_set_asides,
-                                timeout_set_asides_note=lock.note_timeout_set_asides)
+                                timeout_set_asides_note=lock.note_timeout_set_asides,
+                                metered_note=lock.note_metered)
     if client.queue_depth() is None:
         print("smoke watch: ComfyUI is not answering yet — the watch waits for it "
               "(the URL comes from the host file, or DD_COMFY_URL)")
@@ -400,6 +402,7 @@ def add_parser(sub) -> None:
     s.add_argument("--idle-seconds", type=float, default=150, help="with --watch: seconds of continuous quiet ComfyUI needs before the watch's first case starts — the startup gate; also how long a start waits for a watch already holding the lock before refusing (default 150)")
     s.add_argument("--confirm-seconds", type=float, default=15, help="with --watch: seconds of continuous quiet that confirm the other work has cleared before a yielded case resumes — the post-yield re-entry (default 15)")
     s.add_argument("--settle-seconds", type=float, default=60, help="with --watch: seconds a fetched move of current main must stand unchanged before the watch moves its own checkout to it and restarts — the merge-burst debounce for the watch's self-fetch (default 60)")
+    s.add_argument("--review-timeout-seconds", type=float, default=1920, help="with --watch: seconds one VL review may run before the watch calls it timed out, cancels the wait it is in, records the timeout on the case and sets the case aside for the session (issue #2018; the default is the review phase's own arithmetic — two asks, two attempts each, the asker's 480 s wait: 2 × 2 × 480)")
     s.add_argument("--review", action="store_true", help="run only the VL review follow-up: send unreviewed picture results to the review model, record its answers on the entries and flag the failures (named cases, or every result owed a review; with --force, re-review results that already carry one)")
     s.add_argument("--no-review", action="store_true", help="skip the VL review follow-up that normally reviews what a run just generated; the reviews stay owed")
     s.set_defaults(fn=cmd_smoke)

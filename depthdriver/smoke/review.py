@@ -21,10 +21,15 @@ questions it answers No to.
 
 The review is a layer over the machine verdict, never a replacement:
 the ledger entry keeps the checkers' verdict and gains a `review`
-record — the three answers, the explanation, the reviewing workflow
-and model, the time, and the fingerprint of the run it judged, so a
-re-run makes the old review stale like everything else (a fresh entry
-simply carries no review until the step runs again). A reply that
+record — the three answers, the explanation, the raw reply the
+answers were read from, the reviewing workflow and model, the time,
+and the fingerprint of the run it judged, so a re-run makes the old
+review stale like everything else (a fresh entry simply carries no
+review until the step runs again). The raw reply stands whole
+beside the parsed explanation on purpose: a reply that fails to
+parse leaves only a fragment in the explanation, and the fragment
+cannot carry a diagnosis of the reply's own form — the tuning line
+that iterates on reply form reads the full text (issue #2340). A reply that
 states a final answer is read by it — the labelled statement is the
 verdict, not the Yes/No words its deliberation used on the way, and
 the stored explanation is only what follows the statement, where the
@@ -57,14 +62,15 @@ could not be read (issue
 sentences and recorded as "couldn't judge"); the record of a review
 that needed the second ask carries `asks: 2`.
 
-Any No also adds a flagged note to the case in the smoke-notes store,
-authored "VL review" so it is distinct from a person's flags and from
-agents', carrying the answers and the explanation. It lands in the
-same triage flow as a person's flag and leaves the same way. One flag
-per failed review: re-reviewing the same run adds no second note.
+A No that stands as a verdict (the gate below) also adds a flagged
+note to the case in the smoke-notes store, authored "VL review" so
+it is distinct from a person's flags and from agents', carrying the
+answers and the explanation. It lands in the same triage flow as a
+person's flag and leaves the same way. One flag per standing failed
+review: re-reviewing the same run adds no second note.
 
-Mesh cases are the one exception, and the exception is the point of
-issue #791: a mesh review's No is a *suspicion*, not a flag. The
+Mesh cases carry the discipline in its first form, and that form is
+the point of issue #791: a mesh review's No is a *suspicion*, not a flag. The
 recorded mesh readings (#709/#718) show the reviewer manufacturing
 defect claims about sound meshes — a detached arm on a one-piece
 body, a missing head on a headed one — so between the review record
@@ -84,20 +90,42 @@ the audit trail and the reviewer-reliability evidence (presented in
 the queue by #800), and a machine-failed case gains no flag from
 corroboration — its fail already stands on the machine verdict.
 
-The other judges' flags are arbitrated, not gated (issue #1236).
-Between the review record and the flag, smoke/arbitrate.py settles
-a failed review's measurable claims against the measurements
+The other judges' measured properties are replaced, not arbitrated
+(issue #1236 built the court; issue #2357 gives its settlements
+standing). Between the review record and the flag, smoke/arbitrate.py
+settles a failed review's measurable claims against the measurements
 standing in the case's own entry — the guide overlap a redraw was
 judged on, the noise a denoise was judged on, the seam score, the
-mask's coverage, the picture judge's blank/flat/colour gates — each
-at the judge's own lines. Every settled claim rides on the review
-record with its outcome and its measurements; a claim the
-measurements refute marks the flag as contradicted on the record,
-and the flag note carries the measurement beside the claim. The
-flag text stands — arbitration changes a flag's standing, never
-its words — because the reviewer's prose is also the audit trail of
-what the reviewer said, and a person settling the flag reads both
-the claim and the number against it.
+mask's coverage and placement, the figure read, the picture judge's
+blank/flat/colour gates — each at the judge's own lines. For those
+properties the measure is the recorded verdict: every review record
+carries the entry's measured verdicts per property, and a claim the
+measure disposes of — refuted by it, or corroborated where the
+machine judge already failed the case at the same lines — carries
+no verdict weight.
+
+What no measure settles is gated, under the mesh discipline (issue
+#2356): the flag derives from the settlement, and it stands only
+when at least one arbitrable claim settles corroborated and stands
+undisposed — the measure backing the claim on an entry the machine
+judge passed, where no machine verdict already carries the fail.
+What no measure settles — the residue (the content axes, quality,
+detail beyond the measured reads) — and a claim the entry carries
+no reading for record on the review record as unsettled, labelled
+with their outcomes and reasons, and move no state: no flag, no
+verdict. The two rules are one, by the Author's ruling of
+2026-12-17 ("measures where they settle, no flag on unsettleable
+residue"), which composes issues #2356 and #2357 and reverses
+issue #2357's first-landed sentence that a flag could stand on
+the residue. Every claim, settled or not, rides on the review
+record with its measurements — the unsettled ones are the audit
+trail, as a mesh review's uncorroborated suspicions are — and a
+flag that does stand carries the settled claims' measurements
+beside them. The flag text stands — replacement and the gate
+change a flag's standing, never its words — because the reviewer's
+prose is also the audit trail of what the reviewer said, and a
+person settling the flag reads both the claim and the number
+against it.
 
 The envelope is certified before any of that: the review prompt
 must carry the run's recorded prompt whole (issue #1236, the
@@ -294,7 +322,75 @@ OUTCOMES = ("pass", "fail", "unparseable")
 # keeps the standing words for a run that recorded none. A
 # review that failed to judge under version 8 is owed a fresh ask
 # under the new words.
-CONTRACT_VERSION = 9
+# Version 10 (issue #2176): the inventory charge's proportion leg
+# is no longer keyed on the declared bands — it is charged
+# wherever declared parts stand, in both presentation variants,
+# and it names a drastically diminished part as off-size rather
+# than absent. The version 8 wording asked the size question
+# only where bands stood behind the parts; the #2176 diagnosis
+# then measured a subject whose charge never asked (its
+# enrolment declared the parts without the bands reaching the
+# charge) raising no proportion claim at all — the break
+# surfaced misclassified as missing parts — while the bands
+# shapes' settlement sentence had promised the asking all
+# along. The bands now decide only what the settlement sentence
+# may promise, and that sentence names each shape's settlement
+# exactly. A mesh review that failed to judge under version 9
+# is owed a fresh ask under the new words.
+# Version 11 (issue #2340): a mask-judged case's assembled prompt
+# carries the mask charge — what a segmentation result is (the
+# named part's region, filled white on a black ground, in the
+# input picture's own frame) and what correct means for one (the
+# white region covering that region exactly, however plain it
+# looks). Until this version the prompt carried the scenario's
+# coverage sentence and nothing about the form a mask takes, so
+# a reviewer could judge a correct mask as a wrong picture: the
+# corpus v2 pilot's sam3-segment readings faulted a white disc
+# for not being the head it covered, on a case whose own
+# placement measurements read exact. A review that failed to
+# judge under version 10 is owed a fresh ask under the new words.
+# Version 12 (issue #2340): the mask charge's form, its content
+# unchanged. The version-11 charge cured the manufacture it was
+# written against — the mask-charge pilot's G1 readings found no
+# defects to report — but the reply's form collapsed on exactly
+# the charged case: all three readings unparseable, their
+# surviving fragment the prompt's own words echoed ahead of the
+# no-defects sentence. The charge as written carried a
+# verdict-shaped sentence — a complete judgement in declarative
+# form, quotable whole — and the reply quoted the prompt instead
+# of judging. The charge now carries the same definition with no
+# verdict-shaped sentence in it: no sentence of the charge itself
+# pronounces a result correct. The exactness standard stands
+# where it always stood, in the case's own scenario. A review
+# that failed to judge under version 11 is owed a fresh ask
+# under the new words.
+# Version 13 (issue #2340): the reply contract's closing form.
+# The quoted Final Answer line carried the ordering instruction
+# as a tail inside the form — "— your three answers, in the
+# order the questions were asked" — and a reply in the form
+# copied the line whole, so the contract's own words landed at
+# the head of the parsed explanation, where the hollow check
+# reads a run of the prompt's fixed words as the ask talking and
+# voids the pass. The all-Yes reply's shape stood governed only
+# by a prohibition ("do not explain a Yes"), and the reviewer
+# closed with a no-defects sentence instead — speech the hollow
+# check holds to account on its second leg, naming nothing the
+# picture was asked to show. Either utterance voided a sound
+# pass: the charge-form pilot failed on parse (6/9) on exactly
+# this shape, and the standing store carries fourteen
+# hollow-unparseable reviews with the same closing block, on
+# cases with no charge at all. The closing block now prescribes
+# the all-Yes reply's whole shape, as it already prescribed the
+# answer line's: the ordering instruction stands outside the
+# quoted form, the quoted line carries no tail, and when all
+# three answers are Yes the Final Answer line is the whole
+# reply — the silence the contract always asked for, stated as
+# the reply's shape instead of as a prohibition. The parse side
+# is unchanged: the tail-drop and the hollow check stand as they
+# were, their teeth kept for replies the prompt no longer
+# manufactures. A review that failed to judge under version 12
+# is owed a fresh ask under the new words.
+CONTRACT_VERSION = 13
 
 # The review prompt. The scenario and the verbatim prompt are filled
 # per case; the reference section appears only when the run was given
@@ -323,10 +419,11 @@ TEMPLATE = "\n".join([
     "",
     "If you answered No to any of those questions, include an explanation of why you answered No — name each distinct defect once, even when it is the reason for more than one No.",
     "",
-    "Reply in exactly this form:",
-    "Final Answer: <Yes or No>, <Yes or No>, <Yes or No> — your three answers, in the order the questions were asked.",
+    "Reply in exactly this form — your three answers, in the order the questions were asked:",
+    "Final Answer: <Yes or No>, <Yes or No>, <Yes or No>.",
+    "If all three answers are Yes, that line is the whole reply: nothing follows it.",
     "Then, for each question you answered No, one or two sentences naming the specific defect, where it appears (the panel number, or the region of the sheet), and what was expected instead. Name each distinct defect once, even when it answers No to more than one question.",
-    "Do not restate the scenario, the prompt, or the questions, and do not explain a Yes.",
+    "Do not restate the scenario, the prompt, or the questions.",
     "/no_think",
 ])
 
@@ -334,6 +431,48 @@ TEMPLATE = "\n".join([
 # denoise workflow takes none): the honest fact, in the prompt's place.
 NO_PROMPT = ("No text prompt was sent for this run — the workflow takes no prompt. "
              "It was fed the attached reference media and its saved settings.")
+
+# ---- the mask charge (issue #2340) ------------------------------------------------
+#
+# The scenario for a mask-judged case names the standard in coverage
+# words — a mask covering exactly the named part, and nothing else —
+# but nothing in the assembled prompt says what a mask rendering IS:
+# a white region on a black ground, in the input picture's own frame,
+# the named part's region filled. A reviewer left to guess the form
+# judges the mask as a picture of the part, and a correct mask fails
+# for not resembling what it covers: the corpus v2 pilot's
+# sam3-segment readings (issue #2340) faulted a white disc for not
+# being the head of the figure — "a completely different shape",
+# "does not align with the head's position or form" — on a case
+# whose own placement measurements read exact (head_iou 1.0,
+# containment 1.0, head coverage 1.0). So a mask-judged case's
+# assembled prompt carries this charge after the scenario
+# (assemble_prompt), the same place the mesh judge's inventory
+# charge rides: the form stated, and the standard the questions
+# judge the mask against. The charge names no case and no part —
+# it is the mask judge's standing words, as the inventory charge is
+# the mesh judge's.
+#
+# The charge's own form is deliberate (issue #2340, contract 12):
+# it defines and it instructs, and it delivers no verdict — no
+# sentence of it pronounces a result correct. The version-11
+# wording carried such a sentence ("A mask that covers that
+# region exactly is a correct result…"), and the pilot that cured
+# the manufacture failed on parse on exactly the charged case:
+# the reply echoed the prompt's words instead of answering in
+# form. What the verdict-shaped sentence carried that was
+# definition — a mask carries nothing of the part's appearance,
+# and a round part's mask is a plain disc — stands in the
+# definition, where it describes the form instead of judging it.
+
+_MASK_CHARGE = ("This case's result is a segmentation mask: a white region on a "
+                "black ground, drawn in the same frame as the picture it was cut "
+                "from. The white region is the named part's region, filled — a "
+                "mask does not depict the part; it covers the part's place in "
+                "the picture, and it carries nothing of the part's appearance: "
+                "a round part's mask is a plain disc. Judge the white region "
+                "against the named part's region in the reference picture: its "
+                "place, its size and its shape.")
 
 # ---- the mesh part inventory (issue #2008; rebuilt by #2045–#2046) ------------------
 #
@@ -392,20 +531,31 @@ def _listing(parts: list[str]) -> str:
 
 def _proportion_leg(named: str, *, reference: bool) -> str:
     """The proportion leg of the inventory charge (issue #2176): the
-    instruction that asks the size question the charge's settlement
-    sentence has always promised to settle. It is charged exactly
-    where that settlement stands behind it — declared parts with
-    declared bands — and in the court's own size vocabulary
-    (corroborate's _SIZE_HIGH / _SIZE_LOW), so a defect named in
-    the instructed form classifies to the proportion claim that
-    settles it. "thin" is deliberately not instructed: it names
-    the thinness class, a different claim with its own check, and
-    the charge keeps the two vocabularies separate. With a
-    reference the comparison's term is the reference figure;
-    without one it is the figure's own frame — the gates leg
-    settles a proportion claim against the mesh's own declared
-    bands, so the question stands without a reference to compare
-    against."""
+    instruction that asks the size question. It is charged wherever
+    declared parts stand — with or without declared bands — in the
+    court's own size vocabulary (corroborate's _SIZE_HIGH /
+    _SIZE_LOW), so a defect named in the instructed form classifies
+    to the proportion claim that settles it. The first wording
+    charged it only where bands stood, keying the asking on the
+    settlement's strongest instrument; the #2176 diagnosis then
+    measured a subject whose charge never asked — its enrolment
+    declared the parts without the bands reaching the charge —
+    and the break surfaced misclassified as missing parts, the
+    proportion claim never raised at all. The asking is therefore
+    not keyed on the bands: what the bands change is only what the
+    settlement sentence may promise, and that sentence names each
+    shape's settlement exactly. "thin" is deliberately not
+    instructed: it names the thinness class, a different claim
+    with its own check, and the charge keeps the two vocabularies
+    separate. With a reference the comparison's term is the
+    reference figure; without one it is the figure's own frame —
+    the gates leg settles a proportion claim against the mesh's
+    own declared bands, so the question stands without a
+    reference to compare against. A part that is present but
+    drastically diminished is named in the size words too: the
+    diagnosis's subject had its break read as missing parts
+    because a part at a fraction of its size reads as absent
+    until the charge says otherwise."""
     if reference:
         terms = "the reference figure"
         frame = ""
@@ -419,7 +569,11 @@ def _proportion_leg(named: str, *, reference: bool) -> str:
             f"large, oversized, broad or long, or too narrow, small "
             f"or short — and name the direction it is off in. A "
             f"declared part that reads clearly off-size against "
-            f"{terms} makes the answer to the second question No.")
+            f"{terms} makes the answer to the second question No. "
+            f"A part that is there but reads drastically diminished "
+            f"against {terms} — a fraction of the size it should "
+            f"be — is off-size, not absent: name it too narrow, "
+            f"small or short rather than missing.")
 
 
 def _inventory_charge(declared_parts: list[str], *, bands: bool = True,
@@ -432,14 +586,17 @@ def _inventory_charge(declared_parts: list[str], *, bands: bool = True,
     reads the mesh against the reference — the head's width step),
     and `reference` says whether a reference figure is presented at
     all (without one there is nothing to count against, and no check
-    reads an absence, so a missing claim can never settle). Where
-    declared parts stand with their bands, the charge also carries
-    the proportion leg (_proportion_leg): the size question asked
-    in the court's vocabulary, so the settlement the bands sentence
-    promises is one the charge actually solicits (issue #2176).
-    The production call passes neither: its cases declare their
-    measures with their bands and present a reference, and its
-    text is the standing one."""
+    reads an absence, so a missing claim can never settle). Wherever
+    declared parts stand, the charge also carries the proportion
+    leg: the size question asked in the court's vocabulary, so a
+    proportion defect is solicited under its own
+    class in every enrolment shape — the bands decide only what
+    the settlement sentence may promise (the declared bands, a
+    reference reading, or a recorded suspicion standing unsettled),
+    and that sentence names the shape's settlement exactly (issue
+    #2176). The production call passes neither: its cases declare
+    their measures with their bands and present a reference, and
+    its text is the standing one."""
     listing = _listing([_part_plural(part) for part in _INVENTORY_PARTS])
     extra = " or ".join(_part_plural(part) for part in _INVENTORY_WHERE_SHOWN)
     if not reference:
@@ -470,13 +627,16 @@ def _inventory_charge(declared_parts: list[str], *, bands: bool = True,
                      f"claim of any kind: they stand as recorded suspicions too.")
         elif declared_parts:
             named = _listing([_part_plural(part) for part in declared_parts])
+            text += _proportion_leg(named, reference=False)
             text += (f" This entry enrols declared structure for {named}: a "
                      f"duplicated claim about those parts is settled against the "
                      f"count each part is declared to carry. A missing or proportion "
-                     f"claim about them is not settled — no check reads an absence or "
-                     f"a proportion without the reference figure or declared bands — "
-                     f"so they stand as recorded suspicions. For the other parts in "
-                     f"the list, no check settles a claim of any kind.")
+                     f"claim about them is not settled — no check reads an absence "
+                     f"without the reference figure, and no measure or reference "
+                     f"reading settles a proportion without declared bands — so "
+                     f"they stand as recorded suspicions, named in the words above "
+                     f"so the record carries them under their own class. For the "
+                     f"other parts in the list, no check settles a claim of any kind.")
         else:
             text += (f" This entry declares no part structure, so no check settles "
                      f"a claim about any part in the list: every claim stands as a "
@@ -509,6 +669,7 @@ def _inventory_charge(declared_parts: list[str], *, bands: bool = True,
                  f"get.")
     elif declared_parts:
         named = _listing([_part_plural(part) for part in declared_parts])
+        text += _proportion_leg(named, reference=True)
         text += (f" This entry enrols declared structure for {named}: a missing or "
                  f"duplicated claim about those parts is settled against the mesh "
                  f"itself. It enrols no proportion bands for them, so a proportion "
@@ -869,6 +1030,11 @@ def assemble_prompt(case, entry: dict, references: list[tuple[Path, str]],
     (issues #2045–#2046); and its third question is the mesh set
     (QUESTIONS_MESH), whose catalogue omits the two items the mesh
     path cannot charge (issues #2047–#2048).
+    A mask-judged case's scenario slot carries the mask charge after
+    the scenario (issue #2340): what a segmentation result is — the
+    named part's region, filled white on a black ground, in the
+    input picture's own frame — and what correct means for one, the
+    standard the questions judge the mask against.
     The three charge overrides exist for a presenter whose settlement
     runs on a declaration other than the case's own — the mesh set
     (tools/meshset) settles each entry on the enrolment's declared
@@ -885,6 +1051,8 @@ def assemble_prompt(case, entry: dict, references: list[tuple[Path, str]],
         reference = True if reference_present is None else reference_present
         scenario = scenario + "\n\n" + _inventory_charge(
             declared, bands=bands, reference=reference)
+    if case.judge == "mask":
+        scenario = scenario + "\n\n" + _MASK_CHARGE
     prompt = ((entry.get("request") or {}).get("prompt")
               or _promptless_words(case, entry, panel_words or [])
               or NO_PROMPT)
@@ -1538,6 +1706,14 @@ def review_entry(case, entry: dict, *, ask, sheet_dir: Path,
               "workflow": workflow, "model": model, "outcome": outcome,
               "contract": CONTRACT_VERSION,
               "answers": answers, "explanation": explanation}
+    # The raw reply the verdict stands on, kept whole beside the
+    # parsed explanation (issue #2340): the explanation of a reply
+    # that failed to parse is only a fragment of it, and the reply's
+    # form — the thing a parse failure is evidence about — reads
+    # only in the full text. `reply` here is the final reply, the
+    # one the answers were read from, as packet_prompt below is the
+    # final prompt.
+    record["reply"] = reply
     if asks > 1:
         record["asks"] = asks
     if hollow is not None:
@@ -1672,8 +1848,28 @@ def flag_review(case, entry: dict, review: dict, *, notes_file: Path | None = No
     """Flag a failed review in the notes store, authored by the review
     step. One flag per failed review: a run whose failed review already
     flagged it gains no second note. Returns the note, or None when
-    the review did not fail or the flag already stands."""
+    the review did not fail or the flag already stands.
+
+    The flag stands only through the review's arbitration, under
+    the composition the Author ruled on 2026-12-17 (issues #2356
+    and #2357): the arbitration block must carry at least one claim
+    the case's own measurements corroborated and no measure
+    disposes of. A corroborated claim on a machine-failed entry is
+    disposed — the machine verdict already carries that fail — and
+    a refuted claim is disposed the other way; neither stands a
+    flag. A contradicted review — every settled claim refuted —
+    and an unarbitrated one — no claim the deterministic layer
+    could settle in the review's favour, only residue and claims
+    the entry carries no reading for — write no flag: their claims
+    record on the review as unsettled, where a person reads them,
+    and they move no state. A review carrying no arbitration block
+    has not been arbitrated and gains no flag."""
     if review.get("outcome") != "fail":
+        return None
+    block = review.get("arbitration") or {}
+    if not any(c.get("outcome") == arbitrate_mod.CORROBORATED
+               and not arbitrate_mod.claim_disposed(c, entry.get("verdict"))
+               for c in block.get("claims") or []):
         return None
     path = notes_file or (artifacts_mod.home(None) / "smoke-notes.json")
     doc = notes_mod.load(path)
@@ -1737,7 +1933,10 @@ def corroborate_review(case, entry: dict, review: dict, *, ledger_file: Path | N
     not let it through.
 
     Returns the corroboration block the review record gains:
-    {"state", "suspicions", "flag_written"} — the state is "flagged"
+    {"state", "suspicions", "flag_written", "claim_count"} — the
+    claim count states how many claims the reading raised (issue
+    #2321: a count in the hundreds is a signal about the explanation
+    itself, and it was invisible in the record). The state is "flagged"
     when at least one suspicion is corroborated (the note itself is
     flag_corroborated's call, and a machine-failed case gains none),
     "unverified" when suspicions stand with none corroborated,
@@ -1748,12 +1947,13 @@ def corroborate_review(case, entry: dict, review: dict, *, ledger_file: Path | N
     requires a measurement, not a fallback."""
     glb_path = _kept_result(case, entry, ledger_file)
     if glb_path is None:
-        return {"state": "not_run", "suspicions": [], "flag_written": False,
+        return {"state": "not_run", "suspicions": [], "flag_written": False, "claim_count": 0,
                 "problems": ["the run's kept mesh is not on record, so no claim could be checked"]}
     references = reference_images(case, entry, ledger_file=ledger_file,
                                   fixture_paths=fixture_paths)
     reference_path = references[0][0] if references else None
     gates, declared = _mesh_expectations(case)
+    claim_count = 0
     try:
         ctx = corroborate_mod.load_context(glb_path, reference_path)
         suspicions: list[dict] = []
@@ -1761,6 +1961,7 @@ def corroborate_review(case, entry: dict, review: dict, *, ledger_file: Path | N
             settled = corroborate_mod.corroborate(
                 review.get("explanation") or "", ctx, declared_parts=declared,
                 gates=gates)
+            claim_count = len(settled)
             suspicions.extend({**claim, "source": "vl"} for claim in settled)
             if not settled:
                 suspicions.append({
@@ -1774,6 +1975,7 @@ def corroborate_review(case, entry: dict, review: dict, *, ledger_file: Path | N
                                **suspicion})
     except Exception as exc:  # a broken measurement must not sink the phase
         return {"state": "not_run", "suspicions": [], "flag_written": False,
+                "claim_count": claim_count,
                 "problems": [f"corroboration could not run ({type(exc).__name__}: {exc})"]}
     if any(s["outcome"] == corroborate_mod.CORROBORATED for s in suspicions):
         state = "flagged"
@@ -1783,7 +1985,8 @@ def corroborate_review(case, entry: dict, review: dict, *, ledger_file: Path | N
         state = "clean"
     else:
         state = "no_suspicions"
-    return {"state": state, "suspicions": suspicions, "flag_written": False}
+    return {"state": state, "suspicions": suspicions, "flag_written": False,
+            "claim_count": claim_count}
 
 
 def _measurement_words(measurements: dict) -> str:
@@ -1856,12 +2059,13 @@ def flag_corroborated(case, entry: dict, review: dict, *,
 def arbitrate_review(case, entry: dict, review: dict) -> dict:
     """Settle a failed review's measurable claims against the case's
     own deterministic measurements (smoke/arbitrate.py) — the
-    counterpart of mesh corroboration for the other judges, with
-    the opposite hand: a mesh flag is gated on corroboration, but
-    an arbitrated flag's text stands and its standing changes.
+    counterpart of mesh corroboration for the other judges, and
+    since issue #2356 under the same discipline: the settlement is
+    the gate the flag derives from (flag_review), not an annotation
+    on a flag already written.
 
     Returns the arbitration block the review record gains:
-    {"state", "claims", "flag_written"} — the state is
+    {"state", "claims", "residue", "flag_written"} — the state is
     "contradicted" when every settled claim was refuted by the
     measurements, "corroborated" when the measurements back the
     settled claims, "mixed" when they split, and "unarbitrated"
@@ -1879,7 +2083,19 @@ def arbitrate_review(case, entry: dict, review: dict) -> dict:
                                       color=case.color)
     return {"state": settled["state"],
             "claims": [{**claim, "source": "vl"} for claim in settled["claims"]],
+            "residue": settled["residue"],
             "flag_written": False}
+
+
+def measurement_verdicts(case, entry: dict) -> list[dict]:
+    """The recorded verdicts for the properties the case's judge
+    measures (smoke/arbitrate.py, issue #2357): the measure's own
+    pass or fail per property at the judge's lines, read off the
+    entry's measurements — the verdicts the VL review no longer
+    gives for those properties. A property the entry carries no
+    complete reading for is absent, never guessed at."""
+    return arbitrate_mod.measured_verdicts(case.judge, entry.get("measurements") or {},
+                                           color=case.color)
 
 
 # ---- the phase --------------------------------------------------------------------------------
@@ -1970,6 +2186,7 @@ def run_reviews(selected: list, *, client=None, ledger_file: Path | None = None,
                 results.append({"case": case.id, "outcome": "not-reviewable"})
                 progress(f"skip {case.id} — its kept results hold nothing the review can show")
                 continue
+            measured_off = False
             if case.judge == "mesh":
                 # Corroboration stands between the record and the flag:
                 # the block rides on the review record, and the only
@@ -1981,12 +2198,24 @@ def run_reviews(selected: list, *, client=None, ledger_file: Path | None = None,
                 block["flag_written"] = note is not None
                 record_review(case.id, review, ledger_file)
             else:
-                # Arbitration stands between the record and the flag:
-                # the block rides on the review record, and the flag
-                # note carries the settled claims' measurements
-                # beside them (issue #1236).
+                # Replacement and the gate stand between the record
+                # and the flag (issues #2357 and #2356, composed by
+                # the Author's ruling of 2026-12-17): the record
+                # carries the entry's measured verdicts for the
+                # properties the deterministic layer measures, the
+                # claims the measures dispose of carry no verdict
+                # weight, and flag_review writes a note only when a
+                # claim settles corroborated and stands undisposed —
+                # what no measure settles records as unsettled and
+                # moves no state.
                 if review["outcome"] == "fail":
                     review["arbitration"] = arbitrate_review(case, entry, review)
+                review["measurement_verdicts"] = measurement_verdicts(case, entry)
+                measured_off = ("arbitration" in review
+                                and not review["arbitration"]["residue"]
+                                and all(arbitrate_mod.claim_disposed(
+                                            claim, entry.get("verdict"))
+                                        for claim in review["arbitration"]["claims"]))
                 note = flag_review(case, entry, review, notes_file=notes_path)
                 if "arbitration" in review:
                     review["arbitration"]["flag_written"] = note is not None
@@ -1999,6 +2228,8 @@ def run_reviews(selected: list, *, client=None, ledger_file: Path | None = None,
                 row["arbitration"] = review["arbitration"]["state"]
             results.append(row)
             words = {"pass": "VL PASS", "fail": "VL FLAG", "unparseable": "VL NO VERDICT"}
+            if measured_off:
+                words = {**words, "fail": "VL NO"}
             detail = ""
             if case.judge == "mesh" and note is not None:
                 backed = next(s for s in review["corroboration"]["suspicions"]
@@ -2010,15 +2241,36 @@ def run_reviews(selected: list, *, client=None, ledger_file: Path | None = None,
                     detail = " — no claim corroborated; recorded as unverified suspicions, no flag"
                 elif review.get("explanation"):
                     detail = f" — {review['explanation'].splitlines()[0][:120]}"
+            elif review["outcome"] == "fail" and measured_off:
+                detail = (" — every claim settled by the case's own measurements; "
+                          "the measures carry the verdict, no flag")
             elif (review["outcome"] == "fail"
                     and (review.get("arbitration") or {}).get("state") == "contradicted"):
                 first = next(c for c in review["arbitration"]["claims"]
                              if c["outcome"] == arbitrate_mod.REFUTED)
-                detail = (f" — the case's own measurements contradict this flag: "
-                          f"{first.get('reason') or ''}")[:160]
+                detail = (f" — the case's own measurements contradict every settled "
+                          f"claim: {first.get('reason') or ''}; recorded, no flag "
+                          f"stands")[:170]
             elif (review["outcome"] == "fail"
                     and (review.get("arbitration") or {}).get("state") == "mixed"):
-                detail = " — the case's own measurements split on this flag (see the review record)"
+                if note is not None:
+                    detail = (" — the case's own measurements split on this flag — it "
+                              "stands on the claims they back (see the review record)")
+                else:
+                    detail = (" — the case's own measurements split on this review — "
+                              "the claims they back are disposed of by the measures "
+                              "and the rest records as unsettled; no flag stands")
+            elif (review["outcome"] == "fail" and note is None
+                    and (review.get("arbitration") or {}).get("state") == "corroborated"):
+                detail = (" — the measures back every settled claim, and the machine "
+                          "verdict already carries the fail; recorded, no flag stands")
+            elif (review["outcome"] == "fail"
+                    and (review.get("arbitration") or {}).get("state") == "unarbitrated"):
+                detail = (" — no claim the case's measurements could settle in the "
+                          "review's favour; recorded as unsettled, no flag")
+                if review.get("explanation"):
+                    detail = (f"{detail} — "
+                              f"{review['explanation'].splitlines()[0][:120]}")[:240]
             elif review["outcome"] == "fail" and review.get("explanation"):
                 detail = f" — {review['explanation'].splitlines()[0][:120]}"
             elif review["outcome"] == "unparseable" and review.get("hollow"):

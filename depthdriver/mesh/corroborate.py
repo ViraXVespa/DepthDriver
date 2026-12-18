@@ -6,11 +6,21 @@ views". The #709/#718 record shows those claims are a small, recurring
 vocabulary, and that most of it is measurable. This module is the
 measurement layer that settles them: each claim class has one check, run
 on the judged GLB itself (never on the renders the reviewer saw), and
-every check ends in exactly one of three outcomes:
+every check ends in exactly one of these outcomes:
 
   corroborated   the check measures the claimed defect present
   refuted        the check affirmatively measures the claimed defect absent
   indeterminate  no check can settle this claim on this subject
+  direction_contradiction
+                 the proportion gates leg only: the claim's cited
+                 measure fails as the opposite direction token to the
+                 claim's — the claim is wrong in direction; the claimed
+                 part carries the defect the measure names, in the
+                 other direction (issue #2340, iteration 4). It is not
+                 a corroboration of the claim as stated, not a
+                 manufactured flag, and not a clean refutation: a clean
+                 refutation is reserved for the cited measure reading
+                 inside its band.
 
 Pure measurement: nothing here reads or writes the review path, the
 ledger or the notes store. Slice 2 (#799) wires it between the review
@@ -40,6 +50,7 @@ from depthdriver.mesh import glb
 CORROBORATED = "corroborated"
 REFUTED = "refuted"
 INDETERMINATE = "indeterminate"
+DIRECTION_CONTRADICTION = "direction_contradiction"
 
 # The one-body line in force for corroboration, shared with glb.analyse's
 # min_share default. (verdicts.judge_mesh draws a stricter line of its
@@ -658,27 +669,141 @@ def _glb_verdict(ctx: dict, gates: dict) -> dict:
     return verdict
 
 
+def _proportion_gates_leg(claim: dict, ctx: dict, gates: dict,
+                          measure_id: str, direction: str) -> dict | None:
+    """Settle a proportion claim on the declared measure, view by view
+    (issue #2176). A settlement — corroboration or refutation alike —
+    rests only on a view whose measure was successfully taken: the
+    per-view verdict a silhouette actually produced (its chest
+    reading stands), never on a view that was not requested, could
+    not be measured, or read as a panel, whose failure list carries
+    tokens no measurement earned. A claim that cites a view settles
+    on that view alone: the gates leg's answer for it is terminal,
+    because settling a side-view claim on the front view's measure
+    is a dismissal on evidence the claim never named — the #2176
+    diagnosis caught exactly that shape, a leg claim refuted on a
+    combined failure list whose side view had taken no measure at
+    all. Direction settles as its own outcome (issue #2340,
+    iteration 4): a taken view whose measure fails as the opposite
+    direction token to the claim's settles direction_contradiction,
+    never a clean refutation — the #2340 record caught a head claim
+    refuted with "reads inside its band" on measurements carrying
+    the opposite token's failure. The inside-band prose below is
+    therefore emitted only from the branch where the cited measure
+    carries no failure token of its own: the prose is a function of
+    the measurements it cites. Returns None when the leg does not
+    settle (no row reads the claim's direction, or a view-less
+    claim whose measure no declaring view successfully took),
+    leaving the reference leg and the standing abstention to
+    speak."""
+    rows = [r for r in gates.get("measures") or [] if r.get("id") == measure_id]
+    token_key = "high" if direction == "high" else "low"
+    rows = [r for r in rows if r.get(token_key)]
+    if not rows:
+        return None
+    verdict = _glb_verdict(ctx, gates)
+
+    def row_for(view: str) -> dict | None:
+        for row in rows:
+            if row.get("view") == view:
+                return row
+        for row in rows:
+            if row.get("view") == "any":
+                return row
+        return None
+
+    def taken(view: str) -> bool:
+        sub = verdict.get(view) or {}
+        return int(sub.get("chest_px") or 0) > 0
+
+    cited = claim.get("view")
+    if cited:
+        base = {"measure": measure_id, "view": cited}
+        row = row_for(cited) if cited in ("front", "side") else None
+        if row is None:
+            return _result(INDETERMINATE,
+                           f"the gates declare no {measure_id} measure reading "
+                           f"{direction} on the {cited} view the claim cites, and a "
+                           f"settlement may not rest on a view the claim did not name",
+                           **base, view_consulted=False)
+        if not taken(cited):
+            return _result(INDETERMINATE,
+                           f"the {cited} view's {measure_id} measure was not "
+                           f"successfully taken, so it cannot settle a claim "
+                           f"that cites that view",
+                           **base, view_consulted=False,
+                           failed=(verdict.get(cited) or {}).get("failed"))
+        token = row[token_key]
+        failed = (verdict.get(cited) or {}).get("failed") or []
+        if token in failed:
+            return _result(CORROBORATED,
+                           f"the declared {measure_id} measure fails as {token} "
+                           f"on the {cited} view the claim cites",
+                           **base, view_consulted=True, failed=failed)
+        opposite = row.get("low" if direction == "high" else "high")
+        if opposite and opposite in failed:
+            return _result(DIRECTION_CONTRADICTION,
+                           f"the declared {measure_id} measure fails as "
+                           f"{opposite} on the {cited} view the claim cites — "
+                           f"the opposite direction to the claim's "
+                           f"{direction}: the claimed part carries the defect "
+                           f"the measure names, in the other direction",
+                           **base, view_consulted=True, failed=failed)
+        return _result(REFUTED,
+                       f"the declared {measure_id} measure reads inside its "
+                       f"band on the {cited} view the claim cites",
+                       **base, view_consulted=True, failed=failed)
+    settled_views: list[str] = []
+    contradicted: list[tuple[str, str]] = []
+    for view in ("front", "side"):
+        row = row_for(view)
+        if row is None or not taken(view):
+            continue
+        failed = (verdict.get(view) or {}).get("failed") or []
+        token = row[token_key]
+        if token in failed:
+            return _result(CORROBORATED,
+                           f"the declared {measure_id} measure fails as {token} "
+                           f"on the {view} view",
+                           measure=measure_id, failed=verdict.get("failed"))
+        opposite = row.get("low" if direction == "high" else "high")
+        if opposite and opposite in failed:
+            contradicted.append((view, opposite))
+            continue
+        settled_views.append(view)
+    if contradicted:
+        view, opposite = contradicted[0]
+        return _result(DIRECTION_CONTRADICTION,
+                       f"the declared {measure_id} measure fails as {opposite} "
+                       f"on the {view} view — the opposite direction to the "
+                       f"claim's {direction}: the claimed part carries the "
+                       f"defect the measure names, in the other direction",
+                       measure=measure_id, failed=verdict.get("failed"),
+                       views_consulted=settled_views + [v for v, _ in contradicted])
+    if settled_views:
+        return _result(REFUTED,
+                       f"the declared {measure_id} measure reads inside its "
+                       f"band on the {' and '.join(settled_views)} view"
+                       f"{'s' if len(settled_views) > 1 else ''}",
+                       measure=measure_id, failed=verdict.get("failed"),
+                       views_consulted=settled_views)
+    return None
+
+
 def check_proportion(claim: dict, ctx: dict, *, gates: dict | None = None) -> dict:
     part, direction = claim.get("part"), claim.get("direction")
     if not part or not direction:
         return _result(INDETERMINATE, "the claim names no part or no direction")
     measure_id = PARTS[part]["measures"]
+    declared_direction = bool(
+        gates and measure_id and any(
+            r.get("id") == measure_id
+            and r.get("high" if direction == "high" else "low")
+            for r in gates.get("measures") or []))
     if gates and measure_id:
-        rows = [r for r in gates.get("measures") or [] if r.get("id") == measure_id]
-        if rows:
-            verdict = _glb_verdict(ctx, gates)
-            token = None
-            for row in rows:
-                token = row.get("high") if direction == "high" else row.get("low")
-                if token and any(token in f for f in verdict.get("failed") or []):
-                    return _result(CORROBORATED,
-                                   f"the declared {measure_id} measure fails as {token}",
-                                   measure=measure_id, failed=verdict.get("failed"))
-            measured = any(r.get("id") == measure_id for r in gates.get("measures") or [])
-            if measured:
-                return _result(REFUTED,
-                               f"the declared {measure_id} measure reads inside its band",
-                               measure=measure_id, failed=verdict.get("failed"))
+        settled = _proportion_gates_leg(claim, ctx, gates, measure_id, direction)
+        if settled is not None:
+            return settled
     ref = (ctx.get("reference") or {}).get("profile")
     if part == "head" and ref and ref.get("bands"):
         ref_step, mesh_step = _head_step(ref), _head_step(ctx["front"])
@@ -696,6 +821,11 @@ def check_proportion(claim: dict, ctx: dict, *, gates: dict | None = None) -> di
                 if ratio >= 1 / _PROP_REF_HELD:
                     return _result(REFUTED, "the head reads in line with the reference", **m)
             return _result(INDETERMINATE, "the head's proportion sits between the lines", **m)
+    if declared_direction:
+        return _result(INDETERMINATE,
+                       f"the declared {measure_id} measure was not successfully "
+                       f"taken on any view that declares it, and no reference "
+                       f"ratio settles this proportion claim")
     return _result(INDETERMINATE,
                    "no declared measure and no reference ratio settle this proportion claim")
 
@@ -898,8 +1028,37 @@ def check_pose(claim: dict, ctx: dict) -> dict:
     return _result(INDETERMINATE, "the arm pattern sits between the lines", **m)
 
 
+_PANEL_VERDICT_UNSET = object()
+
+
+def _panel_verdict(ctx: dict) -> dict | None:
+    """The context mesh's panel verdict, computed once per context and
+    ridden on it (issue #2321): the verdict is a pure function of the
+    mesh, and a long fail explanation can raise panel claims by the
+    hundred — settling each one by reloading, welding and rastering
+    the whole mesh burned two hours on a single reading of a 73 MB
+    mesh. Where the context carries its front raster (load_context
+    rasters the front projection at the panel reading's own size),
+    the verdict reads off that raster — the same reading
+    panel_verdict returns on the same mesh, since the raster is the
+    mesh's front projection either way; a context without the raster
+    falls back to the path verdict, memoised the same way. None is a
+    real verdict here (the mesh carries no panel), so the memo rides
+    behind a sentinel, not a None check."""
+    verdict = ctx.get("_panel_verdict", _PANEL_VERDICT_UNSET)
+    if verdict is _PANEL_VERDICT_UNSET:
+        front = ctx.get("front_mask")
+        if front is not None:
+            mask, size = front
+            verdict = proportion.panel_verdict_from_raster(mask, size)
+        else:
+            verdict = proportion.panel_verdict(ctx["path"])
+        ctx["_panel_verdict"] = verdict
+    return verdict
+
+
 def check_panel(claim: dict, ctx: dict) -> dict:
-    verdict = proportion.panel_verdict(ctx["path"])
+    verdict = _panel_verdict(ctx)
     if verdict is not None:
         return _result(CORROBORATED, verdict["reason"], fill=verdict["fill"], cover=verdict["cover"])
     return _result(REFUTED, "the front projection is a figure, not a panel: its outline does not fill")
@@ -933,19 +1092,43 @@ def check_claim(claim: dict, ctx: dict, *, declared_parts=None, gates: dict | No
     else:
         out = fn(claim, ctx)
     if claim.get("view"):
-        # No check reads the claim's view: the checks settle mesh truth
-        # from the geometry and the reference's front profile, which is
-        # mostly view-independent — but the settled record denominates
-        # that the named view was not a settlement input, so a reader
-        # is not left taking the qualifier as consulted (issue #2144).
-        out = {**out, "measurements": {**out["measurements"],
-                                       "view": claim["view"], "view_consulted": False}}
+        # The settled record denominates whether the named view was a
+        # settlement input, so a reader is not left taking the
+        # qualifier as consulted (issue #2144). The default is that
+        # no check reads the claim's view — the checks settle mesh
+        # truth from the geometry and the reference's front profile,
+        # which is mostly view-independent. A check that does settle
+        # on the cited view's own evidence (the proportion gates leg,
+        # issue #2176) denominates that itself, and its denomination
+        # stands over the default.
+        out = {**out, "measurements": {"view": claim["view"], "view_consulted": False,
+                                       **out["measurements"]}}
     return {**claim, **out}
 
 
-def corroborate(text: str, ctx: dict, **kw) -> list[dict]:
-    """Classify a review explanation and settle every claim it raises."""
-    return [check_claim(claim, ctx, **kw) for claim in classify_text(text)]
+# A judging's progress record fires at most this often, in settled
+# claims, so the record is bounded however many claims a reading
+# raises (issue #2321).
+PROGRESS_EVERY = 25
+
+
+def corroborate(text: str, ctx: dict, *, progress=None, **kw) -> list[dict]:
+    """Classify a review explanation and settle every claim it raises.
+
+    progress, when given, is called as progress(settled, total) as
+    the settling goes — every PROGRESS_EVERY claims and once at the
+    end, and only for a judging long enough to cross the interval:
+    a judging that runs long names where it stands in the run's own
+    log instead of burning silently for hours (issue #2321)."""
+    claims = classify_text(text)
+    settled: list[dict] = []
+    for claim in claims:
+        settled.append(check_claim(claim, ctx, **kw))
+        done = len(settled)
+        if progress is not None and len(claims) > PROGRESS_EVERY and (
+                done % PROGRESS_EVERY == 0 or done == len(claims)):
+            progress(done, len(claims))
+    return settled
 
 
 # ---------------------------------------------------------------------------

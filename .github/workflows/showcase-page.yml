@@ -33,6 +33,12 @@ name: Showcase page
 # carries the page when main itself moves. The last step runs the
 # bare check, so a page that was carried while its sources still
 # disagree fails this job in the open.
+#
+# The page moves no derived surface a later change would pay for:
+# it is an HTML page, outside the docs-size doc set, and carries
+# no baseline entry. The full denomination of which derived
+# surfaces each carry can move stands in tools/carry_guard.py
+# (issue #2133).
 
 on:
   push:

@@ -7,5 +7,15 @@ label: claimed
 warn_minutes: 90        # idle minutes before the holder gets a "still on it?" warning
 release_minutes: 150    # idle minutes before the claim is released (must be more than warn_minutes; the gap
                         # spans a full hourly sweep interval, so a warning always lands before a release)
-max_active_claims: 20   # open claims one person may hold at once
+max_active_claims: 40   # open claims one person may hold at once. The number is sized to the house and has been
+                        # raised as it grew (3 -> 10 -> 20, issue #1478; 20 -> 40, issue #2305): every desk claims
+                        # under the one account, and a claim is held from dispatch until its issue closes — not when
+                        # its PR merges — so the standing load is the active builders plus the finishing-pass queue
+                        # plus builds held on walls. Measured 2026-12-16: 29 claims held at the morning's refusal,
+                        # with the CPU draw below its ordered stretch (5+ builders under the two-pool rule). 40 seats
+                        # that peak with a third of headroom. When refusals return at an ordinary load, raise it
+                        # again the same way rather than hand-completing claims around it.
 maintainer_associations: [OWNER, MEMBER, COLLABORATOR]   # may /release anyone's claim
+desks: []   # login=desk fallbacks for a /claim that names no desk: argument, e.g. [ana=cutter]. Every house
+            # desk posts as the one account, so the `/claim desk:<desk>` argument is the working route and
+            # this stands empty; a login that is one desk's own names its desk here.

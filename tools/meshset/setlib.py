@@ -28,6 +28,20 @@ A machine-failed entry is enrolled `flagged` with the machine's named
 charge as its expected class: corroboration's job there is agreement,
 recorded — the flag itself already stands on the machine verdict, and
 the review path writes no second one (slice 2's rule).
+
+Recreation (issue #945): a case entry may carry a `recreation` record —
+everything a clean machine needs to denominate the entry's recreation.
+`ask` is the enrolled run's full request record, verbatim from the
+ledger (the manifest's `source.prompt` alone could not denominate a
+re-run); `inputs` names each enrolled reference picture's
+artifacts-store path and sha256, so a recreated home's pictures are
+checked by content, not by presence; `mesh_source` is the store path
+the enrolled mesh was copied from. A construction entry carries no
+such record: its recreation derives from its `source` (recipe over a
+named base, rebuilt by construct.py's deterministic edits), and a
+block standing on one is a contract break. The record's absence is
+not a contract break either — the standing set's entries predate it —
+it is a readiness fact, and recreate.py's plan is what names it.
 """
 from __future__ import annotations
 
@@ -45,6 +59,11 @@ MANIFEST_NAME = "manifest.yaml"
 
 KINDS = ("good", "defect")
 VERDICTS = ("clean", "flagged")
+
+# The keys of a ledger request record (depthdriver/smoke/ledger.py):
+# what was actually asked of the model, recorded by the runner from
+# what was sent. A recreation record's ask is that record, verbatim.
+ASK_KEYS = ("prompt", "negative", "seed", "size", "workflow", "settings", "models")
 
 
 def load_manifest(path: Path) -> dict:
@@ -118,6 +137,7 @@ def validate_manifest(doc: dict) -> list[str]:
         for part in entry.get("declared_parts") or []:
             if part not in cor.PARTS:
                 problems.append(f"{where}: declared part {part!r} is not a corroborate part")
+        problems.extend(recreation_problems(entry, where))
         enrolment = entry.get("enrolment") or {}
         for key in ("verts", "faces", "pieces", "largest_share"):
             if key not in enrolment:
@@ -133,6 +153,61 @@ def validate_manifest(doc: dict) -> list[str]:
             base = (entry.get("source") or {}).get("base")
             if base and base not in ids:
                 problems.append(f"entry {entry.get('id')}: base {base!r} is not in the set")
+    return problems
+
+
+def recreation_problems(entry: dict, where: str | None = None) -> list[str]:
+    """Problems with an entry's recreation record (issue #945), in
+    plain words. An absent record is no problem — the standing set's
+    entries predate the record, and readiness is recreate.py's plan
+    judgement, not the contract's. A present record must be complete:
+    the ask verbatim (or None, where the enrolled run recorded none),
+    one input row per reference picture in presented order, each
+    naming its store path and sha256."""
+    where = where or f"entry {entry.get('id')}"
+    rec = entry.get("recreation")
+    if rec is None:
+        return []
+    if (entry.get("source") or {}).get("recipe"):
+        return [f"{where}: a construction carries a recreation block — "
+                f"its recreation derives from its source"]
+    if not isinstance(rec, dict):
+        return [f"{where}: recreation is not a mapping"]
+    problems: list[str] = []
+    for key in ("ask", "inputs", "mesh_source"):
+        if key not in rec:
+            problems.append(f"{where}: recreation carries no {key}")
+    if "ask" in rec and rec["ask"] is not None:
+        if not isinstance(rec["ask"], dict):
+            problems.append(f"{where}: recreation.ask is not a mapping")
+        else:
+            for key in ASK_KEYS:
+                if key not in rec["ask"]:
+                    problems.append(f"{where}: recreation.ask lacks {key}")
+    references = entry.get("references")
+    if references is None:
+        references = ([{"path": entry["reference"]}]
+                      if entry.get("reference") else [])
+    if "inputs" in rec:
+        inputs = rec["inputs"]
+        if not isinstance(inputs, list):
+            problems.append(f"{where}: recreation.inputs is not a list")
+        else:
+            named = [row.get("path") if isinstance(row, dict) else None
+                     for row in inputs]
+            if named != [ref.get("path") for ref in references]:
+                problems.append(f"{where}: recreation.inputs do not name the "
+                                f"entry's reference pictures in presented order")
+            for j, row in enumerate(inputs):
+                if not isinstance(row, dict) or not row.get("store"):
+                    problems.append(f"{where}: recreation.inputs[{j}] names "
+                                    f"no store path")
+                elif not row.get("sha256"):
+                    problems.append(f"{where}: recreation.inputs[{j}] names "
+                                    f"no sha256")
+    if ("mesh_source" in rec and rec["mesh_source"] is not None
+            and not isinstance(rec["mesh_source"], str)):
+        problems.append(f"{where}: recreation.mesh_source is not a path")
     return problems
 
 

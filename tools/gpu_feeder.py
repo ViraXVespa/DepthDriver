@@ -9,14 +9,61 @@ shape of 2026-12-13->14 — #797 and #802 unfed for 36h17m while the
 resident watcher saturated the card with background verification.
 The feeder runs on the laptop as the Muse\\GpuFeeder cadence task
 (substrate family; protocol/laptop-queue.md has the story).
-Every cycle, when the queue stands genuinely idle — nothing
-running, nothing pending — it dispatches the plan-ordered next
+Every cycle, when the GPU lane stands idle — nothing running,
+nothing pending — it dispatches the plan-ordered next GPU-class
 staged entry into pending\\ as a job file in the runner's own
 shape; the runner picks it up on its poll and the watcher yields
 to it by design. It executes the staging order, never decides it;
-at most one dispatch per cycle, only into an idle queue — never
-jumping the FIFO, never touching the watcher. Malformed entries
-are skipped and named in gpu-feeder.log, never dropped.
+at most one dispatch per lane per cycle, never jumping a lane's
+FIFO, never touching the watcher. Malformed entries are skipped
+and named in gpu-feeder.log, never dropped.
+
+Job classes (issue #2353): an entry carries the client's stamp
+(class_effective / class_reason, computed once at stage time; the
+declared class / touches / cpus ride beside it). CPU-class entries
+dispatch into pending-cpu\\ for the CPU-lane runner when that lane
+has admission room — its job count under cpu_lane_cap and its core
+budget (queue\\settings.json's cpu_lane_cores, an undeclared job
+counting the whole budget) not exceeded — independently of the GPU
+lane's state: alongside is the point. An entry with no stamp is
+GPU-class (the commissioned default for everything unstamped).
+The feeder reads the stamp; it never re-derives it.
+
+Release conditions (issue #2394): an entry may carry ONE release
+condition — after_entry (a registry entry) or after_job (a queue
+job) — met when the named predecessor's job stands in done\\ with
+result "succeeded", read from the queue's own records. A cycle
+evaluates conditions before lane candidacy: an entry whose
+condition is unmet is HELD — not a candidate, and not blocking
+(the order governs among releasable entries; in-programme order
+is carried by the conditions themselves). A hold is named in the
+cycle's state with the condition's current state, every cycle,
+so a held entry is a visible wait, never a silent one. A
+predecessor that ended failed / refused / skipped / withdrawn
+never meets its condition on its own: the hold names the
+terminal state, and release is an agent act (unstage, re-stage).
+The design denomination stands on issue #431.
+
+Route standing (issue #2394, as amended by the Author 2026-12-17:
+"Shouldn't it flag that route as broken and move on to the next
+queued job that uses different routes?"): failure is route-scoped,
+not channel-blocking. Each entry denominates its route — the
+driver / workflow identity it runs, declared by the staging desk
+and read here exactly as declared, never guessed — and the
+denomination is a requirement for a promotable entry, like a
+complete payload: the client refuses a stage without one, and the
+feeder holds a route-less entry, named. When a feeder job lands
+failed / refused, its route stands broken: the feeder writes the
+outcome onto the registry entry itself, names the broken route in
+its standing state and its log, and holds every entry on that
+route — while promoting the next promotable entry whose route
+differs. A route stands broken until it is deliberately
+re-entered: a job on it lands succeeded (the latest event
+decides), or a new entry on it is staged after the failure (the
+re-stage is the desk's recorded statement that the route was
+addressed; the stage checks are where its evidence stands). The
+broken route's diagnosis proceeds off the channel; moving on
+never re-runs the broken route.
 """
 from __future__ import annotations
 
@@ -27,11 +74,25 @@ import random
 import re
 import string
 import sys
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 
 DEFAULT_QUEUE_ROOT = r"C:\Users\Vira\Muse\queue"  # release-check: allow (the laptop queue's fixed home)
 CHECKOUT_MODES = ("as-is", "main", "branch")
+
+# The job-class surface (issue #2353): the same closed vocabularies
+# the client validates at stage time. The feeder is the second
+# line — an entry carrying an unknown value is malformed here and
+# named, never dispatched on a guess.
+CLASS_VALUES = ("cpu", "gpu")
+TOUCH_VOCABULARY = ("gpu", "checkout", "studio", "scratch")
+
+# The CPU lane's denominated defaults, when queue\settings.json
+# does not stand or does not carry sane values: half the host's
+# logical processors (i9-11980HK, 8 physical / 16 logical) and a
+# two-job spawn guard. The settings file is the denomination of
+# record; these are its fallback, not a second source.
+LANE_DEFAULTS = {"cpu_lane_cores": 8, "cpu_lane_cap": 2}
 
 
 def now_iso() -> str:
@@ -51,6 +112,27 @@ def new_job_id(title: str) -> str:
 PAYLOAD = {"command": ("command", str), "dd": ("args", list),
            "script": ("script", str)}
 
+_SUBCOMMANDS_UNSET = object()
+
+
+def dd_subcommands():
+    """The dd CLI's subcommand names, derived live from its parser —
+    never a copied list, so a renamed or added subcommand is judged
+    by the CLI that would run it. None when the set could not be
+    read: an unreadable set refuses dd entries, never passes them
+    silently."""
+    try:
+        from depthdriver.cli.main import build_parser
+
+        parser = build_parser()
+    except Exception:
+        return None
+    for action in parser._actions:
+        choices = getattr(action, "choices", None)
+        if choices:
+            return set(choices)
+    return None
+
 
 def entry_problem(entry) -> str | None:
     """Why this staged entry can never dispatch, or None if it can."""
@@ -67,44 +149,278 @@ def entry_problem(entry) -> str | None:
     field, kind_type = PAYLOAD[kind]
     if not isinstance(entry.get(field), kind_type):
         return f"{kind} entry carries no {field}"
+    if kind == "command" and not entry["command"].strip():
+        return "command entry carries blank command text"
+    if kind == "dd":
+        if not entry["args"]:
+            return "dd entry carries no args"
+        if not all(isinstance(arg, str) for arg in entry["args"]):
+            return "dd entry args are not all strings"
     co = entry.get("checkout")
     if co is not None and (not isinstance(co, dict)
                            or co.get("mode") not in CHECKOUT_MODES):
         return "bad checkout"
+    declared = entry.get("class")
+    if declared is not None and declared not in CLASS_VALUES:
+        return f"unknown class {declared!r}"
+    touches = entry.get("touches")
+    if touches is not None:
+        if not isinstance(touches, list):
+            return "touches is not a list"
+        for touch in touches:
+            if touch not in TOUCH_VOCABULARY:
+                return f"unknown touch {touch!r}"
+    cpus = entry.get("cpus")
+    if cpus is not None and (not isinstance(cpus, int)
+                             or isinstance(cpus, bool) or cpus < 1):
+        return f"cpus is not a positive int: {cpus!r}"
+    stamp = entry.get("class_effective")
+    if stamp is not None and stamp not in CLASS_VALUES:
+        return f"unknown class_effective {stamp!r}"
+    prep = entry.get("prep_check")
+    if prep is not None and (not isinstance(prep, str) or not prep.strip()):
+        return "prep_check is not a command string"
+    route = entry.get("route")
+    if route is not None and (not isinstance(route, str)
+                              or not route.strip()):
+        return "route is not a non-blank string"
+    after_entry = entry.get("after_entry")
+    after_job = entry.get("after_job")
+    if after_entry is not None and after_job is not None:
+        return ("carries both after_entry and after_job — one "
+                "release condition only")
+    for field, value in (("after_entry", after_entry),
+                         ("after_job", after_job)):
+        if value is not None and (not isinstance(value, str)
+                                  or not value.strip()):
+            return f"{field} is not a non-blank id string"
+    if after_entry is not None and after_entry == entry.get("id"):
+        return "after_entry names the entry itself"
     return None
+
+
+def _instant(text):
+    """An ISO timestamp as an aware datetime, or None when it does
+    not parse. A naive value is read as UTC. Timestamps in this
+    system are stamped by different machines in different offsets
+    — a staged_at by the staging desk's clock, a result's
+    finished_at by the laptop's runner — so route standing
+    compares instants, never strings: two strings in different
+    offsets do not order the way their instants do."""
+    if not isinstance(text, str) or not text:
+        return None
+    try:
+        when = datetime.fromisoformat(text)
+    except ValueError:
+        return None
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=timezone.utc)
+    return when
+
+
+def _at_or_after(a, b):
+    """True when instant a is at or after instant b — parsed
+    instants when both parse, the raw strings otherwise (a
+    fallback for shapes fromisoformat cannot read, never a
+    crash in a cycle)."""
+    ia, ib = _instant(a), _instant(b)
+    if ia is not None and ib is not None:
+        return ia >= ib
+    return str(a or "") >= str(b or "")
+
+
+def _strictly_after(a, b):
+    ia, ib = _instant(a), _instant(b)
+    if ia is not None and ib is not None:
+        return ia > ib
+    return str(a or "") > str(b or "")
+
+
+def condition_of(entry):
+    """The entry's release condition as (kind, ref) — ("entry",
+    an entry id) or ("job", a job id) — or None when it carries
+    none. The shape check above has judged the shape; this
+    only reads it."""
+    if entry.get("after_entry") is not None:
+        return "entry", entry["after_entry"]
+    if entry.get("after_job") is not None:
+        return "job", entry["after_job"]
+    return None
+
+
+def condition_state(entry, entries_by_id, job_result, job_standing):
+    """A release condition's state as (met, text, dead), read from
+    the queue's own records. job_result(job_id) is the job's done
+    result dict or None; job_standing(job_id) is the folder the
+    job's file stands in, or None. dead is True when the condition
+    can never meet without an agent act — the predecessor ended
+    failed / refused / skipped / withdrawn, or is nowhere in the
+    records — and the text says so; a live wait (predecessor not
+    yet dispatched, its job still standing) is dead=False."""
+    cond = condition_of(entry)
+    if cond is None:
+        return True, "no release condition", False
+    kind, ref = cond
+    if kind == "entry":
+        pred = entries_by_id.get(ref)
+        if pred is None:
+            return False, (f"predecessor entry {ref} not in the "
+                           f"registry — held; release is an agent act"), True
+        status = pred.get("status", "staged")
+        if status == "withdrawn":
+            return False, (f"predecessor entry {ref} withdrawn — held; "
+                           f"release is an agent act"), True
+        if status == "skipped":
+            return False, (f"predecessor entry {ref} skipped "
+                           f"({pred.get('skip_reason', 'no reason recorded')})"
+                           f" — held; release is an agent act"), True
+        if status != "dispatched":
+            return False, f"predecessor entry {ref} not yet dispatched", False
+        job_id = pred.get("dispatched_job_id")
+        if not job_id:
+            return False, (f"predecessor entry {ref} dispatched without "
+                           f"a job id — held; release is an agent act"), True
+    else:
+        job_id = ref
+    result = job_result(job_id)
+    if result is not None:
+        status = result.get("status")
+        if status == "succeeded":
+            return True, f"job {job_id} succeeded", False
+        return False, (f"job {job_id} {status} — held; release is "
+                       f"an agent act"), True
+    standing = job_standing(job_id)
+    if standing:
+        return False, f"job {job_id} standing in the queue ({standing})", False
+    return False, (f"job {job_id} not found in the queue's records "
+                   f"— held; release is an agent act"), True
 
 
 def order_key(entry):
     return (-entry["priority"], entry["staged_at"], entry["id"])
 
 
-def plan_cycle(entries, pending, running, script_exists):
-    """One cycle's decision, pure: {skips, dispatch, why}. Malformed
-    entries are named for skipping whether or not the queue is idle;
-    dispatch itself requires a genuinely idle queue."""
+def effective_class(entry) -> str:
+    """The entry's lane, from the client's stamp. An entry with no
+    stamp — staged before the stamp existed, or hand-written — is
+    GPU-class: the commissioned default, read here, never derived."""
+    return entry.get("class_effective") or "gpu"
+
+
+def effective_cpus(job, lane_cores: int) -> int:
+    """The core accounting for one job/entry: its declared cpus, or
+    the whole lane budget when it declares none (the decided absent
+    rule — an undeclared job runs lane-exclusive on cores)."""
+    cpus = job.get("cpus")
+    if isinstance(cpus, int) and not isinstance(cpus, bool) and cpus >= 1:
+        return cpus
+    return lane_cores
+
+
+def plan_cycle(entries, gpu_pending, gpu_running, cpu_jobs, lane,
+               script_exists, subcommands=_SUBCOMMANDS_UNSET,
+               conditions=None, broken_routes=None):
+    """One cycle's decision, pure: {skips, dispatches, why,
+    condition_holds, route_holds}. dispatches is a list of
+    (entry, lane_name) — at most one per lane. cpu_jobs is the
+    CPU lane's standing job files (pending-cpu + running-cpu) as
+    dicts; lane is {cores, cap} for that lane. Malformed entries
+    are named for skipping whether or not either lane can take
+    work; a lane dispatches its plan-ordered head only when that
+    lane has room — the GPU lane on idleness, as always, the CPU
+    lane on admission room (count under cap, core budget not
+    exceeded by the standing jobs plus the candidate). A dd entry
+    is judged against the CLI's subcommand set: `subcommands`
+    injects that set (a set of names, or None when it could not
+    be read); left unset, the set is derived lazily from the
+    CLI's own parser the first time a dd entry needs it.
+    `conditions` injects the release conditions' evaluated
+    states, {entry_id: (met, text, dead)} as condition_state
+    returns them; an entry carrying a condition whose state is
+    unmet is held — named in condition_holds, not a candidate,
+    and never blocking the entries behind it. `broken_routes`
+    injects the routes standing broken, {route: {job, status,
+    ...}} as run_cycle computes them; an entry on a broken route,
+    or carrying no route denomination at all, is held the same
+    way — named in route_holds, never a candidate, never
+    blocking. The holds compose in order: shape, condition,
+    route — an entry is named by its first unmet requirement."""
     standing = [e for e in entries if isinstance(e, dict)
                 and e.get("status", "staged") == "staged"]
-    skips, candidate = [], None
+    skips, candidates, condition_holds, route_holds = [], {}, [], []
     for entry in sorted(standing, key=order_key):
         problem = entry_problem(entry)
         if problem is None and entry["kind"] == "script" \
                 and not script_exists(entry["script"]):
             problem = f"script file not on the laptop: {entry['script']}"
+        if problem is None and entry["kind"] == "dd":
+            if subcommands is _SUBCOMMANDS_UNSET:
+                subcommands = dd_subcommands()
+            if subcommands is None:
+                problem = "dd subcommand set could not be read"
+            elif entry["args"][0] not in subcommands:
+                problem = (f"dd entry names no real dd subcommand: "
+                           f"{entry['args'][0]!r}")
         if problem is not None:
             skips.append((entry, problem))
-        elif candidate is None:
-            candidate = entry
-    if candidate is None:
-        why = "no staged work standing" if not standing \
-            else "every staged entry is malformed (named above)"
-        return {"skips": skips, "dispatch": None, "why": why}
-    if running:
-        return {"skips": skips, "dispatch": None,
-                "why": f"channel holds running job {running[0]}"}
-    if pending:
-        return {"skips": skips, "dispatch": None,
-                "why": f"queue holds pending job {pending[0]}"}
-    return {"skips": skips, "dispatch": candidate, "why": "queue idle"}
+            continue
+        if condition_of(entry) is not None:
+            met, text, dead = (conditions or {}).get(
+                entry["id"], (False, "release condition not evaluated",
+                              False))
+            if not met:
+                condition_holds.append((entry, text, dead))
+                continue
+        route = entry.get("route")
+        if not (isinstance(route, str) and route.strip()):
+            route_holds.append((entry, None,
+                                "route not denominated — held; "
+                                "re-stage naming the route"))
+            continue
+        broken = (broken_routes or {}).get(route)
+        if broken is not None:
+            route_holds.append((entry, route,
+                                f"route {route} broken (job "
+                                f"{broken['job']} {broken['status']}) "
+                                f"— held until the route is re-entered"))
+            continue
+        candidates.setdefault(effective_class(entry), entry)
+    dispatches, holds = [], []
+    gpu = candidates.get("gpu")
+    if gpu is not None:
+        if gpu_running:
+            holds.append(f"channel holds running job {gpu_running[0]}")
+        elif gpu_pending:
+            holds.append(f"queue holds pending job {gpu_pending[0]}")
+        else:
+            dispatches.append((gpu, "gpu"))
+    cpu = candidates.get("cpu")
+    if cpu is not None:
+        used = sum(effective_cpus(j, lane["cores"]) for j in cpu_jobs)
+        if len(cpu_jobs) >= lane["cap"]:
+            holds.append(f"cpu lane at cap {lane['cap']} "
+                         f"({len(cpu_jobs)} job(s) standing)")
+        elif used + effective_cpus(cpu, lane["cores"]) > lane["cores"]:
+            holds.append(f"cpu lane core budget (used {used} + this "
+                         f"entry's {effective_cpus(cpu, lane['cores'])} "
+                         f"> {lane['cores']})")
+        else:
+            dispatches.append((cpu, "cpu"))
+    hold_texts = [f"held: {e['id']} waits on {text}"
+                  for e, text, _dead in condition_holds]
+    hold_texts += [f"route-held: {e['id']} — {text}"
+                   for e, _route, text in route_holds]
+    if dispatches:
+        why = "dispatched"
+    elif not standing:
+        why = "no staged work standing"
+    elif not candidates and not condition_holds and not route_holds:
+        why = "every staged entry is malformed (named above)"
+    else:
+        why = "; ".join(holds + hold_texts)
+    return {"skips": skips, "dispatches": dispatches, "why": why,
+            "holds": holds, "condition_holds": condition_holds,
+            "route_holds": route_holds, "hold_texts": hold_texts}
 
 
 def build_job(entry, job_id, when):
@@ -121,6 +437,33 @@ def build_job(entry, job_id, when):
     }
     if entry.get("issue"):
         job["issue"] = entry["issue"]
+    # The class denomination rides from entry to job file unchanged
+    # (issue #2353): the declared fields and the client's stamp, so
+    # the job the runner admits is the job the staging desk declared.
+    for field in ("class", "touches", "cpus", "class_effective",
+                  "class_reason"):
+        if entry.get(field) is not None:
+            job[field] = entry[field]
+    if entry.get("prep_check"):
+        # The entry's declared prep check (issue #2334): the stage
+        # route already ran it, before the entry registered; the
+        # job file carries the denomination so the run's record
+        # names the check its staging stood on. The feeder does
+        # not re-run it — stage time is where it runs.
+        job["prep_check"] = entry["prep_check"]
+    for field in ("after_entry", "after_job"):
+        if entry.get(field) is not None:
+            # The release condition (issue #2394) rides onto the
+            # job file for the same reason: the run's record names
+            # the condition its dispatch stood on. The feeder has
+            # already judged it met — this is provenance, not a
+            # second evaluation.
+            job[field] = entry[field]
+    if entry.get("route"):
+        # The route denomination (issue #2394, as amended) rides
+        # too: the job's outcome is judged against the route it
+        # ran, and the flag a failure raises names this string.
+        job["route"] = entry["route"]
     if entry["kind"] == "command":
         job["command"] = entry["command"]
     elif entry["kind"] == "dd":
@@ -152,7 +495,42 @@ def job_ids(folder):
     return sorted(p.name[:-5] for p in folder.glob("*.json"))
 
 
-def run_cycle(queue_root, dry_run=False, script_exists=None):
+def job_files(folder):
+    """The job files standing in a folder, parsed. An unparseable
+    file stands as an empty dict: it still occupies its lane (the
+    CPU lane accounts it at the whole core budget), and no cycle
+    invents contents for it."""
+    out = []
+    if not folder.is_dir():
+        return out
+    for p in sorted(folder.glob("*.json")):
+        data, err = read_json(p)
+        out.append(data if err is None and isinstance(data, dict) else {})
+    return out
+
+
+def lane_settings(queue_root):
+    """The CPU lane's caps for this cycle: (lane, source) — lane is
+    {cores, cap}; source names where the values came from,
+    queue\\settings.json or the denominated defaults. A settings
+    file that cannot be read, or carries an insane value for a
+    field, leaves that field at its default — the feeder reports
+    the source it used in its state, never a silent mix."""
+    lane = {"cores": LANE_DEFAULTS["cpu_lane_cores"],
+            "cap": LANE_DEFAULTS["cpu_lane_cap"]}
+    data, err = read_json(queue_root / "settings.json")
+    if err is not None or not isinstance(data, dict):
+        return lane, "denominated defaults (no readable settings.json)"
+    for field, key in (("cpu_lane_cores", "cores"), ("cpu_lane_cap", "cap")):
+        value = data.get(field)
+        if isinstance(value, int) and not isinstance(value, bool) \
+                and value >= 1:
+            lane[key] = value
+    return lane, "settings.json"
+
+
+def run_cycle(queue_root, dry_run=False, script_exists=None,
+              subcommands=_SUBCOMMANDS_UNSET):
     """One feeder cycle over a queue root; returns the state dict
     it wrote (or would write, under dry_run)."""
     if script_exists is None:
@@ -180,29 +558,143 @@ def run_cycle(queue_root, dry_run=False, script_exists=None):
 
     pending = job_ids(queue_root / "pending")
     running = job_ids(queue_root / "running")
-    plan = plan_cycle(entries, pending, running, script_exists)
+    cpu_pending = job_ids(queue_root / "pending-cpu")
+    cpu_running = job_ids(queue_root / "running-cpu")
+    cpu_jobs = job_files(queue_root / "pending-cpu") \
+        + job_files(queue_root / "running-cpu")
+    lane, lane_source = lane_settings(queue_root)
+
+    # Release conditions (issue #2394), evaluated from the queue's
+    # own records before the plan: a predecessor's verdict is its
+    # done result; a job with no result yet stands in one of the
+    # lane folders. One evaluation, made here; the plan only reads
+    # the states, like the class stamp.
+    entries_by_id = {e["id"]: e for e in entries
+                     if isinstance(e, dict) and isinstance(e.get("id"), str)}
+
+    def job_result(job_id):
+        data, err = read_json(queue_root / "done" / f"{job_id}.result.json")
+        return data if err is None and isinstance(data, dict) else None
+
+    def job_standing(job_id):
+        for folder in ("running", "pending", "running-cpu", "pending-cpu"):
+            if (queue_root / folder / f"{job_id}.json").is_file():
+                return folder
+        return None
+
+    conditions = {}
+    for e in entries:
+        if not isinstance(e, dict) \
+                or e.get("status", "staged") != "staged" \
+                or not isinstance(e.get("id"), str):
+            continue
+        cond = condition_of(e)
+        # A malformed condition shape is the plan's skip to name,
+        # not this read's to judge: evaluate only well-formed
+        # references (exactly one, a non-blank string).
+        present = [e.get(f) for f in ("after_entry", "after_job")
+                   if e.get(f) is not None]
+        if cond is None or len(present) != 1 \
+                or not isinstance(cond[1], str) or not cond[1].strip():
+            continue
+        conditions[e["id"]] = condition_state(
+            e, entries_by_id, job_result, job_standing)
+
+    # Route standing (issue #2394, as amended), read from the
+    # queue's own records: a done result joined to its job file,
+    # which carries the route its entry denominated. The latest
+    # terminal event per route decides whether the route stands
+    # broken; an entry staged on the route after a failure
+    # re-enters it — the re-stage is the desk's recorded
+    # statement that the route was addressed. (Timestamps compare
+    # as instants, not strings — _instant: a staged_at is stamped
+    # by the staging machine, a finished_at by this host's runner,
+    # and their offsets differ.) Outcomes are
+    # written onto the registry entries themselves below, the
+    # first cycle that observes them, so the queue's own record
+    # carries the flag.
+    route_events = {}
+    outcome_records = {}
+    done_dir = queue_root / "done"
+    if done_dir.is_dir():
+        for result_path in sorted(done_dir.glob("*.result.json")):
+            result, err = read_json(result_path)
+            if err is not None or not isinstance(result, dict):
+                continue
+            job_id, status = result.get("id"), result.get("status")
+            if not isinstance(job_id, str) or status not in (
+                    "succeeded", "failed", "refused"):
+                continue
+            job, jerr = read_json(done_dir / f"{job_id}.job.json")
+            if jerr is not None or not isinstance(job, dict):
+                continue
+            feeder_entry = job.get("feeder_entry")
+            if not isinstance(feeder_entry, str):
+                continue
+            outcome_records.setdefault(feeder_entry, {
+                "job": job_id, "status": status,
+                "route_broken": status in ("failed", "refused")
+                                and bool(job.get("route")),
+                "flagged_at": now_iso()})
+            route = job.get("route")
+            if not isinstance(route, str) or not route:
+                continue
+            finished = str(result.get("finished_at") or "")
+            current = route_events.get(route)
+            if current is None or _at_or_after(finished, current["at"]):
+                route_events[route] = {"at": finished, "status": status,
+                                       "job": job_id,
+                                       "entry": feeder_entry}
+    staged_at_by_route = {}
+    for e in entries:
+        if isinstance(e, dict) and isinstance(e.get("route"), str) \
+                and e["route"]:
+            sa = str(e.get("staged_at") or "")
+            if _at_or_after(sa, staged_at_by_route.get(e["route"], "")):
+                staged_at_by_route[e["route"]] = sa
+    broken_routes = {}
+    for route, event in route_events.items():
+        if event["status"] in ("failed", "refused") \
+                and not _strictly_after(
+                    staged_at_by_route.get(route, ""), event["at"]):
+            broken_routes[route] = event
+
+    plan = plan_cycle(entries, pending, running, cpu_jobs, lane,
+                      script_exists, subcommands=subcommands,
+                      conditions=conditions, broken_routes=broken_routes)
     mutations, log_lines = {}, []
+    for entry_id, record in outcome_records.items():
+        target = entries_by_id.get(entry_id)
+        if target is not None and "outcome" not in target:
+            mutations[entry_id] = {"outcome": record}
+            if record["route_broken"]:
+                log_lines.append(
+                    f"{now_iso()} route broken: {target.get('route')} "
+                    f"(entry {entry_id}, job {record['job']} "
+                    f"{record['status']})")
     for entry, reason in plan["skips"]:
         mutations[entry["id"]] = {"status": "skipped", "skip_reason": reason,
                                   "skipped_at": now_iso()}
         log_lines.append(f"{now_iso()} skip {entry['id']} "
                          f"({entry.get('title', '?')}): {reason}")
 
-    dispatched = None
-    if plan["dispatch"] is not None:
-        entry = plan["dispatch"]
+    dispatched = []
+    for entry, lane_name in plan["dispatches"]:
         job = build_job(entry, new_job_id(entry["title"]), now_iso())
-        dispatched = {"entry": entry["id"], "job": job["id"],
-                      "at": job["created_at"]}
+        dispatched.append({"entry": entry["id"], "job": job["id"],
+                           "at": job["created_at"], "lane": lane_name})
         mutations[entry["id"]] = {"status": "dispatched",
                                   "dispatched_job_id": job["id"],
                                   "dispatched_at": job["created_at"]}
         log_lines.append(f"{now_iso()} dispatch {entry['id']} "
-                         f"({entry['title']}) as job {job['id']}")
+                         f"({entry['title']}) as job {job['id']} "
+                         f"({lane_name} lane)")
         if not dry_run:
+            folder = "pending-cpu" if lane_name == "cpu" else "pending"
+            (queue_root / folder).mkdir(parents=True, exist_ok=True)
             stage = queue_root / f"{job['id']}.tmp"
             stage.write_text(json.dumps(job, indent=2) + "\n", encoding="utf-8")
-            os.replace(stage, queue_root / "pending" / f"{job['id']}.json")
+            os.replace(stage, queue_root / folder / f"{job['id']}.json")
 
     if mutations:
         # Merged onto a fresh read: entries staged mid-cycle survive.
@@ -226,13 +718,47 @@ def run_cycle(queue_root, dry_run=False, script_exists=None):
 
     standing = [e["id"] for e in entries if isinstance(e, dict)
                 and e.get("status", "staged") == "staged"]
-    action = f"hold: {plan['why']}"
     if dispatched:
-        action = f"dispatched {dispatched['entry']} as job {dispatched['job']}"
+        parts = []
+        for d in dispatched:
+            part = f"dispatched {d['entry']} as job {d['job']}"
+            if d["lane"] == "cpu":
+                part += " (cpu lane)"
+            parts.append(part)
+        action = "; ".join(parts)
+        if plan["holds"]:
+            # The other lane's head is held, and the state says why:
+            # a dispatch in one lane never silences the other's hold.
+            action += "; hold: " + "; ".join(plan["holds"])
+        if plan["hold_texts"]:
+            # A condition-held entry is a named wait in the same
+            # read, dispatch or no dispatch (issue #2394).
+            action += "; " + "; ".join(plan["hold_texts"])
+    else:
+        action = f"hold: {plan['why']}"
     state.update({
         "staged": standing, "staged_count": len(standing),
         "channel": {"running": running, "pending": pending},
-        "last_dispatch": dispatched, "last_action": action,
+        "cpu_lane": {"running": cpu_running, "pending": cpu_pending,
+                     "cores": lane["cores"], "cap": lane["cap"],
+                     "settings_source": lane_source},
+        "condition_holds": [
+            {"entry": e["id"],
+             "after": (f"entry {e['after_entry']}"
+                       if e.get("after_entry") is not None
+                       else f"job {e['after_job']}"),
+             "state": text, "dead": dead}
+            for e, text, dead in plan["condition_holds"]],
+        "route_holds": [
+            {"entry": e["id"], "route": route, "state": text}
+            for e, route, text in plan["route_holds"]],
+        "broken_routes": [
+            {"route": route, "job": event["job"],
+             "entry": event["entry"], "status": event["status"],
+             "at": event["at"]}
+            for route, event in sorted(broken_routes.items())],
+        "last_dispatch": dispatched[0] if dispatched else None,
+        "last_dispatches": dispatched, "last_action": action,
     })
     return finish()
 

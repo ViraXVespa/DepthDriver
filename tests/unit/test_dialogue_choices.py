@@ -21,7 +21,8 @@ import unittest
 from depthdriver.config.load import load_game
 from depthdriver.core.check import run_check
 from depthdriver.core.store import Layout, Store
-from depthdriver.data import check_value, dialog_problems, export_data
+from depthdriver.data import (check_value, dialog_problems, export_data,
+                              export_problems, write_data_export)
 from tests.helpers import GameCase, RootCase, cleanup, template_game
 
 
@@ -329,6 +330,53 @@ class ExportPins(unittest.TestCase):
                 for r in exported["sections"]["dialog"]["data"]["options"]}
         self.assertEqual(rows[("join-the-guild", "yes")]["text"], "Count me in.")
         self.assertNotIn("text", rows[("join-the-guild", "not-yet")])
+
+
+class DecisionNameIndex(RootCase):
+    """Issue #1911: data.json carries a decision-name index — each
+    authoring subject under its type/id, with its decision ids and
+    their option ids in authored order — so a game's condition checker
+    can confirm a picked target exists in the one document it loads.
+    The tables themselves stay in the subject document, and dd check's
+    staleness read covers the index."""
+
+    def setUp(self):
+        self.root = template_game("Decisions")
+        self.store = filled_store(self.root)
+
+    def test_the_export_carries_the_index(self):
+        doc = export_data(self.store)
+        self.assertEqual(doc["decisions"],
+                         {"npc/mara": {"join-the-guild": ["yes", "not-yet", "never"]}})
+        _path, written = write_data_export(self.store)
+        self.assertEqual(written["decisions"], doc["decisions"])
+        self.assertEqual(export_problems(self.store), [])
+
+    def test_a_subject_with_no_decisions_is_absent(self):
+        doc = export_data(self.store)
+        self.assertNotIn("ui/guild-mark", doc["decisions"])
+
+    def test_renaming_an_option_makes_the_export_stale(self):
+        write_data_export(self.store)
+        self.assertEqual(export_problems(self.store), [])
+        doc = self.store.load("mara")
+        doc["sections"]["dialog"]["data"]["options"][0]["id"] = "gladly"
+        self.store.save(doc)
+        self.assertEqual(export_problems(self.store),
+                         ["the data export is out of date: run dd data export"])
+        write_data_export(self.store)
+        self.assertEqual(export_problems(self.store), [])
+        self.assertEqual(export_data(self.store)["decisions"],
+                         {"npc/mara": {"join-the-guild": ["gladly", "not-yet", "never"]}})
+
+    def test_editing_option_text_leaves_the_export_current(self):
+        # The tables' wording rides the subject document, not data.json:
+        # rewording an option changes nothing the data export carries.
+        write_data_export(self.store)
+        doc = self.store.load("mara")
+        doc["sections"]["dialog"]["data"]["options"][0]["text"] = "Gladly, and twice over."
+        self.store.save(doc)
+        self.assertEqual(export_problems(self.store), [])
 
 
 if __name__ == "__main__":

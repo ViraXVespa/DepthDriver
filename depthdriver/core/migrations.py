@@ -243,8 +243,11 @@ def documents(game: Game, store=None) -> tuple[list[Document], list[str]]:
     config_path = root / CONFIG_NAME
     if config_path.is_file():
         try:
-            text = config_path.read_text(encoding="utf-8")
-        except OSError as exc:
+            # utf-8-sig, as read_config reads it (issue #1855): an editor's
+            # byte-order mark is tolerated; a file in another encoding is a
+            # warning here, not the decode traceback it once escaped as.
+            text = config_path.read_text(encoding="utf-8-sig")
+        except (OSError, UnicodeDecodeError) as exc:
             warnings.append(f"{CONFIG_NAME}: could not be read ({exc}); not upgraded")
         else:
             version = _config_version(text)

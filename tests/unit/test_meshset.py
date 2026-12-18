@@ -12,7 +12,7 @@ from depthdriver.drivers import proportion
 from depthdriver.mesh import corroborate as cor
 from depthdriver.mesh import glb
 from tests.unit.test_mesh_corroborate import figure
-from tools.meshset import construct, run, setlib
+from tools.meshset import construct, harvest, recreate, run, setlib
 
 
 def _front_reference(points, faces, path: Path) -> Path:
@@ -212,6 +212,19 @@ class Harness(unittest.TestCase):
         self.assertEqual(judged["suspicions"][0]["outcome"], cor.REFUTED)
         self.assertFalse(judged["flag_written"])
 
+    def test_the_judged_record_states_the_claim_count(self):
+        # Issue #2321: the count of claims a reading raised stands in
+        # the judged record — a count in the hundreds is a signal
+        # about the explanation itself, and it was invisible here.
+        judged = run.judge_reading(
+            self.entry,
+            _fail_review("The left arm appears to be a separate, detached piece. "
+                         "The head is missing."),
+            self.home)
+        self.assertEqual(judged["claim_count"], 2)
+        judged = run.judge_reading(self.entry, _pass_review(), self.home)
+        self.assertEqual(judged["claim_count"], 0)
+
     def test_an_instructed_proportion_fail_flags_a_gated_entry(self):
         # Issue #2176: the judging path end to end — a fail
         # explanation in the charge's instructed form ("too wide
@@ -381,6 +394,234 @@ class Harness(unittest.TestCase):
                 ])
         self.assertEqual(code, 1)
         self.assertIn("no readings", out.getvalue())
+
+
+class PartialRun(unittest.TestCase):
+    """A live run's ending against its denomination (#2324): job
+    p8bm exited reporting success on 24 of 78 readings when ComfyUI
+    died mid-run — the entries that failed at fabrication left no
+    rows, and nothing in the exit state, the summary, or the written
+    record named the shortfall. The ask layer is stubbed; the short
+    entry's readings simply never materialise, as they did not there."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.dir = tempfile.TemporaryDirectory()
+        d = Path(cls.dir.name)
+        points, faces = figure()
+        cls.home = d / "home"
+        (cls.home / "meshes").mkdir(parents=True)
+        (cls.home / "refs").mkdir(parents=True)
+        mesh = glb.write_glb(d / "figure.glb", points, faces)
+        reference = _front_reference(points, faces, d / "reference.png")
+        cls.entries = [_entry("good-a"), _entry("good-b")]
+        for entry in cls.entries:
+            (cls.home / "meshes" / f"{entry['id']}.glb").write_bytes(
+                Path(mesh).read_bytes())
+            (cls.home / "refs" / f"{entry['id']}.png").write_bytes(
+                Path(reference).read_bytes())
+        cls.manifest = d / "manifest.yaml"
+        lines = [f"schema: {setlib.SCHEMA}", "entries:"]
+        for entry in cls.entries:
+            lines.append(f"- id: {entry['id']}")
+            lines.append("  kind: good")
+            lines.append(f"  mesh: meshes/{entry['id']}.glb")
+            lines.append(f"  reference: refs/{entry['id']}.png")
+        cls.manifest.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+    def _run_live(self, present_ids):
+        import io
+        import json
+        from contextlib import redirect_stdout
+        from unittest import mock
+
+        def fake_take(entries_, home_, *, models, reps, readings, **kwargs):
+            rows = []
+            for model in models:
+                for rep in reps:
+                    for entry in entries_:
+                        if entry["id"] not in present_ids:
+                            continue  # fabrication died: no rows at all
+                        for n in range(1, readings + 1):
+                            rows.append({"entry": entry["id"], "model": model,
+                                         "rep": rep, "reading": n,
+                                         "review": _pass_review(),
+                                         "fabrication": "fabricated",
+                                         "fingerprint": "fp"})
+            return rows
+
+        out_path = Path(self.dir.name) / "results.json"
+        out = io.StringIO()
+        with mock.patch.object(setlib, "verify_manifest", return_value=[]), \
+                mock.patch.object(run, "take_live_readings", fake_take):
+            with redirect_stdout(out):
+                code = run.main([
+                    "--home", str(self.home),
+                    "--manifest", str(self.manifest),
+                    "--live", "--models", "incumbent", "--reps", "old",
+                    "--readings", "3", "--out", str(out_path),
+                ])
+        record = json.loads(out_path.read_text(encoding="utf-8"))
+        return code, out.getvalue(), record
+
+    def test_a_partial_live_run_exits_partial_and_names_the_shortfall(self):
+        code, printed, record = self._run_live({"good-a"})
+        self.assertEqual(code, 3)
+        self.assertIn("PARTIAL RUN: 3 of 6", printed)
+        self.assertIn("good-b (short 3)", printed)
+        self.assertEqual(record["run"]["state"], "partial")
+        self.assertEqual(record["run"]["readings_completed"], 3)
+        self.assertEqual(record["run"]["readings_denominated"], 6)
+        self.assertEqual(record["run"]["incomplete"],
+                         [{"entry": "good-b", "model": "incumbent",
+                           "rep": "old", "readings": 0, "denominated": 3}])
+
+    def test_a_complete_live_run_exits_success_as_today(self):
+        code, printed, record = self._run_live({"good-a", "good-b"})
+        self.assertEqual(code, 0)
+        self.assertNotIn("PARTIAL", printed)
+        self.assertEqual(record["run"],
+                         {"state": "complete", "readings_completed": 6,
+                          "readings_denominated": 6, "incomplete": []})
+
+    def test_run_completeness_counts_each_cell_against_the_denomination(self):
+        rows = [{"entry": "good-a", "model": "m", "rep": "old", "reading": n}
+                for n in (1, 2, 3)]
+        rows += [{"entry": "good-a", "model": "m", "rep": "sprite", "reading": 1}]
+        record = run.run_completeness(
+            rows, self.entries, models=["m"], reps=["old", "sprite"],
+            readings=3)
+        self.assertEqual(record["state"], "partial")
+        self.assertEqual(record["readings_completed"], 4)
+        self.assertEqual(record["readings_denominated"], 12)
+        short = {(c["entry"], c["rep"]) for c in record["incomplete"]}
+        self.assertEqual(short, {("good-a", "sprite"), ("good-b", "old"),
+                                 ("good-b", "sprite")})
+
+    def test_a_recorded_run_carries_no_completeness_verdict(self):
+        # Recorded mode is evidence being re-scored: its omissions
+        # are the file's own facts, so a file covering one entry of
+        # two still exits as it does today and writes no run record.
+        import io
+        import json
+        from contextlib import redirect_stdout
+        from unittest import mock
+        d = Path(self.dir.name)
+        recorded = d / "one-entry.jsonl"
+        recorded.write_text(
+            '{"entry": "good-a", "model": "m", "rep": "old", "reading": 1,'
+            ' "outcome": "pass", "explanation": ""}\n', encoding="utf-8")
+        out_path = d / "recorded-results.json"
+        out = io.StringIO()
+        with mock.patch.object(setlib, "verify_manifest", return_value=[]):
+            with redirect_stdout(out):
+                code = run.main([
+                    "--home", str(self.home),
+                    "--manifest", str(self.manifest),
+                    "--recorded", str(recorded),
+                    "--out", str(out_path),
+                ])
+        self.assertEqual(code, 0)
+        record = json.loads(out_path.read_text(encoding="utf-8"))
+        self.assertNotIn("run", record)
+class AggregateShape(unittest.TestCase):
+    """Issue #2325: the aggregate refuses a record shape it cannot
+    score, naming the mismatch instead of dying on a bare KeyError,
+    and a crashed aggregate leaves its failure recorded where a
+    reader looks for the summary."""
+
+    def _judged_row(self, entry_id, judged=None):
+        return {"entry": entry_id, "model": "incumbent", "rep": "old",
+                "reading": 1,
+                "review": {"outcome": "pass", "answers": None,
+                           "explanation": ""},
+                "judged": judged or {"state": "clean", "suspicions": [],
+                                     "flag_written": False}}
+
+    def test_the_rxhr_record_set_aggregates_to_a_summary(self):
+        # The planted equivalent of the #2176 diagnosis run's
+        # record set: per-entry readings in the shape run.py's own
+        # output writes ({entry, model, rep, reading, review,
+        # judged}), over the two scored proportion entries, with
+        # their unscored good carriers standing in the entries.
+        body = _entry("defect-proportion-body", kind="defect",
+                      expected={"verdict": "flagged",
+                                "claims": ["proportion"]})
+        smooth = _entry("defect-proportion-smooth", kind="defect",
+                        expected={"verdict": "flagged",
+                                  "claims": ["proportion"]})
+        carriers = [_entry("good-body-character"),
+                    _entry("good-smooth-npc")]
+        caught = {"state": "flagged", "suspicions": [
+            {"outcome": cor.CORROBORATED, "class": "proportion",
+             "source": "vl"}], "flag_written": True}
+        rows = [self._judged_row(entry["id"], caught)
+                for entry in (body, smooth) for _ in range(3)]
+        score = run.score_configuration(rows, [body, smooth, *carriers])
+        self.assertEqual(
+            score["entries"]["defect-proportion-body"]["readings"], 3)
+        self.assertEqual(
+            score["entries"]["defect-proportion-smooth"]["caught"], 3)
+        self.assertEqual(
+            score["entries"]["good-body-character"]["readings"], 0)
+        self.assertTrue(score["bar_passed"], score["bar_failures"])
+
+    def test_the_swapped_call_is_refused_with_the_mismatch_named(self):
+        # The rxhr aggregate's own call: the set's entries handed
+        # over where the rows belong. That died on KeyError 'entry'
+        # at the aggregate's first index, after every reading was
+        # burned; it now refuses up front, in words.
+        entries = [_entry("defect-proportion-body", kind="defect",
+                          expected={"verdict": "flagged",
+                                    "claims": ["proportion"]})]
+        rows = [self._judged_row("defect-proportion-body")]
+        with self.assertRaises(ValueError) as refused:
+            run.score_configuration(entries, rows)
+        self.assertIn("'entry'", str(refused.exception))
+        self.assertIn("swapped", str(refused.exception))
+
+    def test_an_unjudged_row_is_refused_with_the_mismatch_named(self):
+        row = self._judged_row("good-figure")
+        del row["judged"]
+        with self.assertRaises(ValueError) as refused:
+            run.score_configuration([row], [_entry()])
+        self.assertIn("judged", str(refused.exception))
+
+    def test_a_crashed_aggregate_writes_its_failure_where_the_summary_goes(self):
+        import io
+        import json as json_mod
+        from contextlib import redirect_stdout
+        from unittest import mock
+        d = Path(tempfile.mkdtemp())
+        manifest = d / "manifest.yaml"
+        manifest.write_text(
+            f"schema: {setlib.SCHEMA}\nentries:\n- id: good-figure\n",
+            encoding="utf-8")
+        recorded = d / "rows.jsonl"
+        recorded.write_text(
+            '{"entry": "good-figure", "model": "m", "rep": "old",'
+            ' "reading": 1, "outcome": "pass", "explanation": ""}\n',
+            encoding="utf-8")
+        out_path = d / "summary.json"
+        out = io.StringIO()
+        with mock.patch.object(setlib, "verify_manifest", return_value=[]), \
+                mock.patch.object(
+                    run, "score_configuration",
+                    side_effect=RuntimeError("planted aggregate failure")):
+            with redirect_stdout(out):
+                code = run.main([
+                    "--home", str(d),
+                    "--manifest", str(manifest),
+                    "--recorded", str(recorded),
+                    "--out", str(out_path),
+                ])
+        self.assertEqual(code, 2)
+        self.assertIn("AGGREGATE PROBLEM", out.getvalue())
+        record = json_mod.loads(out_path.read_text(encoding="utf-8"))
+        self.assertIn("planted aggregate failure",
+                      record["aggregate_error"])
+        self.assertEqual(len(record["readings"]), 1)
+        self.assertNotIn("configurations", record)
 
 
 class GuardTool(unittest.TestCase):
@@ -800,6 +1041,11 @@ class PresentationAgreement(unittest.TestCase):
         self.assertIn("enrols declared structure for heads, arms and legs", hunyuan)
         self.assertIn("no proportion bands", hunyuan)
         self.assertNotIn("declares no part measures", hunyuan)
+        # Issue #2176: this shape's charge carries the proportion
+        # leg too — the size question is asked wherever declared
+        # parts stand, and the settlement sentence above names
+        # what little settles it here.
+        self.assertIn("compare the size of each declared part", hunyuan)
         # The smooth shape (#2155): declared parts and bands, no
         # reference presented — no counting against a figure that is
         # not attached, and a missing claim is never settled.
@@ -844,6 +1090,150 @@ class PresentationAgreement(unittest.TestCase):
                       "against the figure's own frame", smooth)
         self.assertIn("settled against the mesh itself, "
                       "against the declared bands", smooth)
+
+
+class Recreation(unittest.TestCase):
+    """The recreation record and the recreation path (issue #945):
+    enrolment records the enrolled run's full ask and its inputs'
+    provenance; the record backfills from the enrolled run's ledger
+    entry or not at all; plan names what the record cannot recreate;
+    build reproduces a set's constructions byte-for-byte in a clean
+    home."""
+
+    def _store(self, tmp):
+        return Harvest._store(self, tmp)
+
+    def _enrol(self, tmp):
+        ledger_file = self._store(tmp)
+        home = Path(tmp) / "set-home"
+        manifest = Path(tmp) / "manifest.yaml"
+        entry = harvest.enrol_case(
+            ledger_file, home, manifest, case_id="action:body@character/model",
+            entry_id="good-body-test", kind="good", declare=[], claims=[],
+            note="test enrolment")
+        return ledger_file, home, manifest, entry
+
+    def test_enrolment_records_the_recreation_block(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            _ledger, home, manifest, entry = self._enrol(tmp)
+            rec = entry["recreation"]
+            self.assertEqual(rec["ask"]["prompt"], "the enrolled prompt")
+            self.assertEqual(rec["ask"]["seed"], 1)
+            self.assertEqual(rec["ask"]["workflow"], "test")
+            self.assertEqual(
+                rec["mesh_source"],
+                "smoke-artifacts/action--body-character-model/latest/body.glb")
+            self.assertEqual([row["path"] for row in rec["inputs"]],
+                             [ref["path"] for ref in entry["references"]])
+            self.assertEqual(
+                rec["inputs"][0]["store"],
+                "smoke-artifacts/action--body-character-model/inputs/view_front.png")
+            for row in rec["inputs"]:
+                self.assertEqual(row["sha256"],
+                                 setlib.sha256_of(home / row["path"]))
+            doc = setlib.load_manifest(manifest)
+            self.assertEqual(setlib.validate_manifest(doc), [])
+
+    def test_record_recreation_backfills_an_enrolled_entry(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger_file, home, manifest, entry = self._enrol(tmp)
+            doc = setlib.load_manifest(manifest)
+            standing = doc["entries"][0].pop("recreation")
+            harvest._save_doc(manifest, doc)
+            backfilled = harvest.record_recreation(
+                ledger_file, home, manifest, entry_id="good-body-test")
+            self.assertEqual(backfilled["recreation"], standing)
+            doc = setlib.load_manifest(manifest)
+            self.assertEqual([e["id"] for e in doc["entries"]],
+                             ["good-body-test"])
+            self.assertEqual(setlib.validate_manifest(doc), [])
+
+    def test_record_recreation_names_a_moved_ledger(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger_file, home, manifest, _entry = self._enrol(tmp)
+            from depthdriver.smoke import ledger as ledger_mod
+            doc = ledger_mod.load(ledger_file)
+            moved = dict(doc["cases"]["action:body@character/model"])
+            moved["at"] = "2026-12-10T00:00:00-06:00"
+            ledger_mod.record("action:body@character/model", moved, ledger_file)
+            with self.assertRaises(SystemExit):
+                harvest.record_recreation(
+                    ledger_file, home, manifest, entry_id="good-body-test")
+
+    def test_a_malformed_recreation_block_is_named(self):
+        short_ask = _entry(recreation={
+            "ask": {"prompt": "x"}, "mesh_source": None,
+            "inputs": [{"path": "refs/good-figure.png",
+                        "store": "smoke-artifacts/x/inputs/view.png",
+                        "sha256": "0" * 64}]})
+        problems = setlib.validate_manifest(_doc(short_ask))
+        self.assertTrue(any("recreation.ask lacks seed" in p
+                            for p in problems), problems)
+        wrong_inputs = _entry(recreation={
+            "ask": {"prompt": "x", "negative": None, "seed": 1,
+                    "size": [512, 512], "workflow": "w", "settings": {},
+                    "models": []},
+            "mesh_source": None,
+            "inputs": [{"path": "refs/other.png",
+                        "store": "smoke-artifacts/x/inputs/view.png",
+                        "sha256": "0" * 64}]})
+        problems = setlib.validate_manifest(_doc(wrong_inputs))
+        self.assertTrue(any("do not name the entry's reference pictures" in p
+                            for p in problems), problems)
+        built = _entry("defect-x", kind="defect", machine_verdict="fail",
+                       expected={"verdict": "flagged", "claims": ["panel"]},
+                       recreation={"ask": None, "inputs": [],
+                                   "mesh_source": None})
+        built["source"] = {"case": "workflow:figure", "recipe": "panel",
+                           "base": "good-figure"}
+        problems = setlib.validate_manifest(_doc(_entry(), built))
+        self.assertTrue(any("a construction carries a recreation block" in p
+                            for p in problems), problems)
+
+    def test_plan_names_the_committed_sets_unrecorded_entries(self):
+        from depthdriver.smoke import cases as cases_mod
+        doc = setlib.load_manifest(
+            Path(setlib.__file__).resolve().parent / "manifest.yaml")
+        rows = recreate.plan_rows(
+            doc, {c.id for c in cases_mod.derive_cases()})
+        rerun = [r for r in rows if r["mode"] == "rerun"]
+        built = [r for r in rows if r["mode"] == "construct"]
+        self.assertEqual(len(rerun), 8)
+        self.assertEqual(len(built), 8)
+        for row in rerun:
+            self.assertFalse(row["ready"], row)
+            self.assertTrue(any("no recreation record" in p
+                                for p in row["problems"]), row)
+        for row in built:
+            self.assertTrue(row["ready"], row)
+
+    def test_plan_reads_a_complete_set_ready(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            _ledger, _home, manifest, _entry = self._enrol(tmp)
+            harvest.enrol_construction(
+                _home, manifest, base_id="good-body-test",
+                recipe="headless", entry_id="defect-headless-test",
+                side="right", note="test construction")
+            doc = setlib.load_manifest(manifest)
+            rows = recreate.plan_rows(doc, {"action:body@character/model"})
+            self.assertTrue(all(r["ready"] for r in rows), rows)
+
+    def test_build_reproduces_a_construction_in_a_clean_home(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            _ledger, home, manifest, _entry = self._enrol(tmp)
+            built = harvest.enrol_construction(
+                home, manifest, base_id="good-body-test",
+                recipe="headless", entry_id="defect-headless-test",
+                side="right", note="test construction")
+            doc = setlib.load_manifest(manifest)
+            clean = Path(tmp) / "clean-home"
+            problems, owed = recreate.build(doc, home, clean)
+            self.assertEqual(problems, [])
+            self.assertEqual(owed, ["good-body-test"])
+            self.assertFalse((clean / "meshes/good-body-test.glb").exists())
+            self.assertEqual(setlib.verify_entry(built, clean), [])
+            self.assertEqual(
+                setlib.sha256_of(clean / built["mesh"]), built["sha256"])
 
 
 if __name__ == "__main__":

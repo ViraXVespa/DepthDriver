@@ -34,7 +34,7 @@ from depthdriver.data import (add_link, add_pair_record, add_ref, add_ref_rule,
                               place_ref,
                               read_cell_catalog, ref_drift, ref_tree, reject_fill, remove_family,
                               remove_pair_record,
-                              remove_ref, remove_ref_rule, remove_signature, rule_feed,
+                              remove_ref, remove_ref_rule, remove_signature, remove_subject, rule_feed,
                               rule_words,
                               seed_ref, set_family, set_field, set_fields,
                               set_many, subject_fills, subject_ref_rules, tag_pool,
@@ -280,6 +280,11 @@ def _img_writes(name: str, ns: argparse.Namespace) -> bool:
         return not ns.list
     if name == "style-profile":
         return bool(ns.out)
+    if name == "patch":
+        # The region-hash read and the verify audit write nothing; an
+        # apply writes its output file. (design/region-patches.md)
+        return bool(ns.out and not ns.verify
+                    and (ns.patch or ns.patch_file or ns.patch_stdin))
     return True
 
 
@@ -475,6 +480,10 @@ def _data_tools() -> list[_Tool]:
                      about_rel=_opt(_str("only the record about this relation")),
                      by=_opt(_str("who wrote it"))),
               _h_pair_remove),
+        _Tool("remove_subject", "Remove a subject from the game: the links pointing at it and the checked pairs naming it come off the subjects that hold them, links about it lose their about, and every subject it was connected to is flagged 'Might need a look'. The removal is never refused because other subjects link to it. The report names what was taken and what was flagged, and the subject's folder (left standing, with its file count). Needs --write. Not for removing one link; not for removing a checked pair, use pair_remove.",
+              _args("type", "id", type=_str("the subject type"), id=_str("the subject id"),
+                    by=_opt(_str("who removed it"))),
+              _h_remove_subject),
         _Tool("pairs", "Pair records across the whole game matching every filter given: the claim word, the relation a record is about, the holder or the other subject (as type/id), or pair — the two subjects as type/id,type/id — for everything checked about one pair, either direction. Each result names the holder, the other subject, the claim and the record's fields. Pair records are checked pairs, never links. Read-only. Not for links, use links; not for one subject's neighbours, use graph.",
               _args(claim=_opt(_str("only this claim: absent, unattested, distinct or co-present")),
                     about_rel=_opt(_str("only records about this relation")),
@@ -816,14 +825,16 @@ def _data_tools() -> list[_Tool]:
                     step=_opt(_str("the step to take the read on (default body)")),
                     by=_opt(_str("who wrote it"))),
               _h_body_read),
-        _Tool("export_data", "Regenerate the game's data export (subjects, facets, links and pair records) in the export folder. Needs --write.",
+        _Tool("export_data", "Regenerate the game's data export (subjects, facets, links, pair records and the decision-name index) in the export folder. Needs --write.",
               _args(), _h_export_data),
         _Tool("export_dataset", "Build a LoRA training dataset from the game's approved pictures only: matte squares at native buckets, a caption per picture from its subject's record, and a manifest of what went in and what was left out and why. Needs --write.",
               _args(name=_opt(_str("the dataset's name (default: its trigger word)")),
                     out=_opt(_str("the dataset folder (default: depthdriver/datasets/<name> in the game)")),
                     resolution=_opt(_int("the largest square size: 512, 768 or 1024 (default 1024)")),
                     trigger=_opt(_str("the trigger word that begins every caption (default: <game>_style)")),
-                    no_trigger=_opt(_bool("no trigger word in the captions"))),
+                    no_trigger=_opt(_bool("no trigger word in the captions")),
+                    kohya=_opt(_bool("also write the kohya sd-scripts dataset config (dataset_config.toml) into the dataset folder")),
+                    repeats=_opt(_int("the kohya subset's repeats (default: enough for about 300 training instances); only with kohya"))),
               _h_export_dataset),
         _Tool("export_subject", "Export ONE subject as a portable bundle folder, for import into another project with import_subject: its record and every file it holds travel together, and the provenance (source project, game, subject, export stamp) rides in the bundle's envelope. The report names any pool file named but not on disk. Needs --write. Not for the whole game's data export, use export_data.",
               _args("type", "id", type=_str("the subject type"), id=_str("the subject id"),
@@ -916,6 +927,12 @@ def _h_pair_remove(server: "Server", args: dict) -> dict:
     return remove_pair_record(server.backend.store, args["type"], args["id"], args["target"],
                               claim=args.get("claim"), about_rel=args.get("about_rel"),
                               by=args.get("by") or server.by)
+
+
+def _h_remove_subject(server: "Server", args: dict) -> dict:
+    server._need_write()
+    return remove_subject(server.backend.store, args["type"], args["id"],
+                          by=args.get("by") or server.by)
 
 
 def _h_pairs(server: "Server", args: dict) -> dict:
@@ -1321,9 +1338,10 @@ def _h_export_dataset(server: "Server", args: dict) -> dict:
     folder, doc = write_dataset(server.backend.store,
                                 Path(args["out"]) if args.get("out") else None,
                                 name=args.get("name"), resolution=args.get("resolution") or 1024,
-                                trigger=args.get("trigger"), no_trigger=bool(args.get("no_trigger")))
+                                trigger=args.get("trigger"), no_trigger=bool(args.get("no_trigger")),
+                                kohya=bool(args.get("kohya")), repeats=args.get("repeats"))
     return {"path": str(folder), "pictures": len(doc["entries"]), "left_out": len(doc["excluded"]),
-            "trigger": doc["trigger"]}
+            "trigger": doc["trigger"], "kohya": doc.get("kohya")}
 
 
 def _h_export_subject(server: "Server", args: dict) -> dict:
@@ -2250,6 +2268,132 @@ def _h_tune_status(server: "Server", args: dict) -> dict:
     return {"session": args["session"], "dest": str(dest), **agent_tune.status(dest)}
 
 
+def _generate_tools() -> list[_Tool]:
+    return [
+        _Tool("generate_start", "Start one subject step's generation run on a registered "
+              "execution backend (issue #1808): the run is planned by the one composer and "
+              "executed by the backend the game declares in its [generation] section, or "
+              "the one backend names — comfyui (the local ComfyUI route) or agent (your "
+              "own image/video tools: the run waits as a job while you generate from its "
+              "step request and answer with generate_answer). The run is a job of record "
+              "in the same registry the jobs family reads, and when it lands its artifacts "
+              "are registered on the subject's record with the step record (route, tool, "
+              "sha256, references used, prompt, cost). A step the declared backend cannot "
+              "satisfy — a capability it does not hold — fails the job at planning time "
+              "with the refusal in plain words. Needs --write. Not for the composed packet "
+              "alone, use prompt; not for a studio action, use job_start; not for the "
+              "tune loop, use tune_start.",
+              _args("type", "id", "step", "kind",
+                    type=_str("the subject type"), id=_str("the subject id"),
+                    step=_str("the subject's step to generate for"),
+                    kind=_str("the workflow kind: still, edit, video, audio, ..."),
+                    backend=_opt(_str("the backend to run on: comfyui or agent; "
+                                      "default the game's [generation] declaration")),
+                    workflow=_opt(_str("a catalog workflow id to run instead of the pick")),
+                    prompt=_opt(_str("replace the recipe prompt (the style lock still applies)")),
+                    negative=_opt(_str("replace the recipe avoid-list")),
+                    adjust=_opt(_str("extra words after the recipe")),
+                    seed=_opt(_int("the run's seed")),
+                    size=_opt(_str("the output size as 512 or 512x768")),
+                    image=_opt(_strs("input pictures, in order, for edit and video runs")),
+                    pick=_opt(_strs("references from the subject's pool to feed this run")),
+                    drop=_opt(_strs("references to leave out of this run")),
+                    exclude=_opt(_strs("stream names to leave out of the subject this run reads"))),
+              _h_generate_start),
+        _Tool("generate_answer", "Answer a standing agent-route generation run: the "
+              "artifact files you made with your own tools from the run's step request, "
+              "the tool you used, and the cost when your route carries one. The waiting "
+              "job files the artifacts and writes the step record itself (its sha256 is "
+              "computed at filing, never reported). An answer naming a file that is not "
+              "of the family the step makes is refused in plain words and the run keeps "
+              "waiting. Needs --write. Not for reading the run, use generate_status; not "
+              "for answering a tune session, use tune_answer.",
+              _args("job",
+                    job=_str("the job id generate_start returned"),
+                    files=_strs("the artifact files you made, one per output"),
+                    tool=_opt(_str("the tool that made them; the game's declaration is the fallback")),
+                    cost=_opt(_str("what the run cost, in your route's own terms"))),
+              _h_generate_answer),
+        _Tool("generate_status", "One generation run as it stands: its job, and — while "
+              "an agent-route run waits — the step request it waits on (the composed "
+              "prompt, the references with their roles, the output spec) and the session "
+              "folder it waits in. Read-only. Not for answering the request, use "
+              "generate_answer; not for every run, use jobs.",
+              _args("job", job=_str("the job id generate_start returned")),
+              _h_generate_status),
+    ]
+
+
+def _generate_view(server: "Server", job) -> dict:
+    """A generate job as its surfaces show it: the job's own view, plus
+    the standing step request while an agent-route run waits on one."""
+    from depthdriver.drivers import execute
+
+    view = {"job": job.view()}
+    request = None
+    for event in job.events:
+        if event.get("kind") == "request":
+            request = event.get("request")
+    if request is not None and job.status in ("queued", "running"):
+        view["request"] = request
+        view["session"] = str(execute.session_dir(server.backend.store.game, job.id))
+    return view
+
+
+def _h_generate_start(server: "Server", args: dict) -> dict:
+    server._need_write()
+    from pathlib import Path
+
+    from depthdriver.config.host import load_host
+    from depthdriver.drivers import execute
+
+    store = server.backend.store
+    doc = store.load(args["id"])
+    if doc.get("type") != args["type"]:
+        raise ValueError(f"{args['id']} is a {doc.get('type')}, not a {args['type']}")
+    data = ((doc.get("sections") or {}).get(args["step"]) or {}).get("data")
+    fields = data if isinstance(data, dict) else {}
+    size = None
+    if args.get("size"):
+        w, _, h = str(args["size"]).lower().partition("x")
+        try:
+            size = (int(w), int(h or w))
+        except ValueError:
+            raise ValueError(f"size {args['size']!r} is not a size: write it as 1280x720") from None
+    job = execute.start_run(
+        store.game, store, args["kind"], backend_name=args.get("backend"),
+        registry=server.jobs,
+        type_id=args["type"], step=args["step"], subject=args["id"], fields=fields,
+        images=[Path(p) for p in args.get("image") or []], seed=args.get("seed"),
+        workflow=args.get("workflow"), adjust=args.get("adjust") or "",
+        prompt=args.get("prompt"), negative=args.get("negative"), size=size,
+        host=load_host(), pick=args.get("pick") or None, drop=args.get("drop") or None,
+        exclude_streams=args.get("exclude") or None)
+    return _generate_view(server, job)
+
+
+def _h_generate_answer(server: "Server", args: dict) -> dict:
+    server._need_write()
+    from pathlib import Path
+
+    from depthdriver.drivers import backends, execute
+
+    job = server.jobs.get(args["job"])
+    if job is None or job.cmd != "generate":
+        raise ValueError(f"no generation run {args['job']!r}")
+    session = execute.session_dir(server.backend.store.game, job.id)
+    backends.write_answer(session, [Path(f) for f in args["files"]],
+                          tool=args.get("tool"), cost=args.get("cost"))
+    return _generate_view(server, job)
+
+
+def _h_generate_status(server: "Server", args: dict) -> dict:
+    job = server.jobs.get(args["job"])
+    if job is None or job.cmd != "generate":
+        raise ValueError(f"no generation run {args['job']!r}")
+    return _generate_view(server, job)
+
+
 def _status_tools() -> list[_Tool]:
     return [
         _Tool("status", "The game's existing Working / Broken marks and notes, with counts by state. Not for leaving a mark, use mark; not for pending checks, use verify.",
@@ -2463,6 +2607,10 @@ _FAMILIES = (
     ("tune", _tune_tools,
      "Tuning: the review/edit loop over a subject step's picture, run "
      "with the agent as its execution layer."),
+    ("generate", _generate_tools,
+     "Generation: one subject step's run on a registered execution "
+     "backend — the local ComfyUI route, or the agent's own tools "
+     "standing in for it (issue #1808)."),
     ("status", _status_tools,
      "Marks and verification state: the game's status, its marks and "
      "the verify reads."),

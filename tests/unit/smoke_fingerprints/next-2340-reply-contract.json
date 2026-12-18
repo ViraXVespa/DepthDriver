@@ -1,0 +1,36 @@
+{
+  "issues": [
+    "#2340"
+  ],
+  "note": "The fingerprints the twelve tracked reviewed cases carried until the reply contract's closing form was revised (issue #2340). The quoted Final Answer line carried the ordering instruction as a tail inside the form, and a reply in the form copied the line whole \u2014 the contract's own words at the head of the parsed explanation, where the hollow check reads them as the prompt talking and voids the pass \u2014 while the all-Yes reply's shape stood governed only by a prohibition, and the reviewer closed with a no-defects sentence the same check voids on its second leg; the closing block now prescribes the all-Yes reply's whole shape (the ordering instruction outside the quoted form, the quoted line carrying no tail, the Final Answer line as the whole reply when all three answers are Yes), and the review contract is version 13; every reviewed case's fingerprint carries the review's identity, whose closure holds the assembled prompt, so the identity of every case the review reads moved while no generation code did. The entries the laptop holds under the old values read stale and are owed a re-run under the review as it now stands; for the corpus v2 specimens that re-run is the re-standing the #2340 tuning line stages behind this landing.",
+  "pin": "PRE_2340_REPLY_CONTRACT_ACTION_FINGERPRINTS",
+  "seq": null,
+  "supersedes": {
+    "action:body": "2781ff2d165ac653",
+    "action:cutout": "4b0cfd3e445bd64e",
+    "action:flatanim": "4d2578a4ea3a7d18",
+    "action:generate": "3f64049711eba423",
+    "action:i2v": "75055663d026cfd2",
+    "action:icon": "a87aa63b222ad24f",
+    "action:preview": "d641c8255a6e5f1c",
+    "action:smooth": "d4c7329a564862a8",
+    "action:sound": "75c97b21d3ef449d",
+    "action:tile": "500d2547cdcffeb7",
+    "action:variant": "61b56616ace163f1",
+    "action:wang": "794a6944defef42b"
+  },
+  "values": {
+    "action:body": "67698e53050b5437",
+    "action:cutout": "ad74462bf26426f9",
+    "action:flatanim": "92d1f00eddba7cba",
+    "action:generate": "f15b3ea75b217a05",
+    "action:i2v": "adeb24721ddca7fa",
+    "action:icon": "7483a6734805b5af",
+    "action:preview": "cc38d92a9924f184",
+    "action:smooth": "e71a93b92d9fbf4d",
+    "action:sound": "edc397a8a4f1ecd4",
+    "action:tile": "1c8ed07cbd2a13ff",
+    "action:variant": "b23b8691a38873a2",
+    "action:wang": "8a03f0f6deb8722b"
+  }
+}

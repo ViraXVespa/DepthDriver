@@ -68,6 +68,28 @@ The rules it lives by:
   case's recorded fail is a verdict, not a blockage, and earns no
   such return — it lifts on a fingerprint change or a restart, as
   before.
+- **Reviews are bounded too (issue #2018).** Every wait inside a
+  review is bounded on its own — the asker's wait gives up after
+  its timeout, twice an ask, twice a review — but the phase as a
+  whole owned no bound: a review whose collection never lands (its
+  prompt gone from the server's history, say) burned every wait to
+  its full timeout in turn and could sit in `reviewing` for an
+  hour with nothing outstanding anywhere, presenting as ordinary
+  activity while the card idled. A review now carries a deadline
+  of its own (DEFAULT_REVIEW_TIMEOUT_SECONDS, denominated from
+  the phase's own arithmetic at the constant), enforced through
+  the same `cancelled` poll every wait in the path already makes:
+  at the deadline the poll turns true, the wait cancels the
+  review's own prompt, and the interrupt that comes back is read
+  as what it is — a stop and a yield keep their standing meanings,
+  and only an interrupt neither explains, arriving past the
+  bound, is the timeout. A timed-out review records the timeout
+  on its case's entry (the review-error record, so the case's
+  review state reads could-not-run and it stays owed) and is set
+  aside for the session under the review set-aside above, keyed
+  to the code it timed out under: the watch moves on, and the
+  case re-earns when the review code changes or the watch
+  restarts, exactly like a review that could not run.
 - **Blocked cases are set aside too.** A `blocked` verdict records
   nothing, so before issue #1979 a case whose block was permanent —
   its setup missing on this machine, Tesseract not installed for
@@ -120,6 +142,26 @@ The rules it lives by:
   form and lift, and the held cases are counted on the studio
   surface as their own class (`documented`) — never silently
   dropped, never counted as earned.
+- **The review phase is metered to the specimen list (issue #2348).**
+  The corpus-feed ruling (2026-12-17): the watch's VL reviews are
+  corpus specimens, not verdicts, and the tuning programme's need
+  for them is finite and denominated — so the review phase runs
+  only for the standing entries DD #2340's specimen list names
+  (smoke/specimens.py, a store beside the ledger), and every other
+  review-owed case's review phase does not run. The held cases are
+  the metered set: keyed to the fingerprint they were metered
+  under (a re-earned run is a different run, not the specimen),
+  named in the log as they are held and as they are released — a
+  case the list names later joins the review queue at the next
+  selection — and recorded in the lock so the studio counts them
+  as their own class (`metered`), never silently dropped, never
+  counted as awaiting judgement the watch intends to give. The
+  machine checks are not metered: generation drains over the whole
+  backlog exactly as before. A missing list is an empty list and
+  meters everything — the meter fails toward not reviewing, never
+  toward silently restoring the unmetered drain — and a damaged
+  list holds the standing meter until it reads again, the
+  documented-issue map's rule.
 - **Current code, or a loud restart.** A Python process cannot pick up
   changed code, so a long-lived watch is one checkout pull away from
   deriving its cases with yesterday's schemas and registries — and
@@ -187,6 +229,7 @@ from . import ledger as ledger_mod
 from . import review as review_mod
 from . import runner as runner_mod
 from . import schedule as schedule_mod
+from . import specimens as specimens_mod
 from .cli import _encode_safe_streams, select
 
 DEFAULT_IDLE_SECONDS = 150.0
@@ -213,6 +256,20 @@ DEFAULT_RECHECK_SECONDS = 60.0
 # on a lone merge: the debounce the Dec 12 substrate record named,
 # denominated here as the watch's own.
 DEFAULT_SETTLE_SECONDS = 60.0
+
+# How long one review may run before the watch calls it timed out
+# (issue #2018). The number is the review phase's own arithmetic,
+# not a fresh guess: the review step asks at most twice (the ask,
+# and one re-ask when the first reply cannot be read —
+# review.review_entry), an ask waits at most twice (the asker's
+# two attempts — drivers.review comfy_asker), and one wait is
+# bounded at the asker's 480 s. A review working as designed can
+# therefore spend at most 2 × 2 × 480 = 1920 s inside its waits;
+# a review still in a wait past that is not slow, it is hung —
+# every wait it could legitimately be in has already given up.
+# The observation that filed the issue sat in `reviewing` for an
+# hour with nothing outstanding on the server: twice this bound.
+DEFAULT_REVIEW_TIMEOUT_SECONDS = 1920.0
 
 # How many times in a row a case may be blocked by a queue that
 # stays busy before the watch sets it aside for the session (issue
@@ -474,6 +531,13 @@ class WatchLock:
         # lands even when the code record's own write was the one
         # denied (issue #2218).
         self._code_stamp: str | None = None
+        # The checkout that code lives in, remembered the same way
+        # (issue #2322): the stamp names the watch's code, and the
+        # checkout names where that code stands, so a reader on
+        # another checkout — the studio, serving an older tree —
+        # can derive the cases with the code that recorded the
+        # ledger instead of its own.
+        self._code_checkout: str | None = None
 
     def _holder(self) -> dict:
         try:
@@ -659,9 +723,13 @@ class WatchLock:
         folded into the document first: the stamp rides every record
         the holder writes, so it lands with the next write that
         succeeds even when the code record's own write was denied
-        (issue #2218)."""
+        (issue #2218). The checkout the code lives in folds the
+        same way, beside it (issue #2322)."""
         if self._code_stamp is not None and doc.get("code") != self._code_stamp:
             doc["code"] = self._code_stamp
+        if self._code_checkout is not None \
+                and doc.get("checkout") != self._code_checkout:
+            doc["checkout"] = self._code_checkout
         tmp = self.path.with_suffix(".tmp")
         tmp.write_text(json.dumps(doc, indent=1) + "\n", encoding="utf-8")
         os.replace(tmp, self.path)
@@ -697,8 +765,22 @@ class WatchLock:
         if not self.acquired:
             return
         self._code_stamp = stamp
+        # The checkout this code lives in rides beside the stamp
+        # (issue #2322): this module's own tree, resolved by the
+        # same probe that reads the stamp — the lock's holder is
+        # the watch, so the tree this code stands in is the watch's
+        # checkout. A reader serving another checkout (the studio
+        # on its standing tree) derives the ledger's cases from
+        # this tree, so its staleness judgements are the recording
+        # code's, not the serving code's. Installed code resolves
+        # no checkout and records none — the absence is the truth.
+        root = _own_checkout(None)
+        if root is not None:
+            self._code_checkout = str(root)
         doc = self._holder()
         doc.update({"pid": os.getpid(), "code": stamp})
+        if self._code_checkout is not None:
+            doc["checkout"] = self._code_checkout
         self._store(doc)
 
     def note_set_asides(self, case_ids) -> None:
@@ -772,13 +854,29 @@ class WatchLock:
                     "timeout_set_asides": sorted(case_ids)})
         self._store(doc)
 
+    def note_metered(self, records) -> None:
+        """Record the holder's VL-meter set — the review-owed cases
+        whose review phase the specimen list's meter holds (see
+        Watcher) — in the lock itself, under the same holder-only,
+        atomic-write rules as the set-aside notes. Each record is
+        {"case": the id, "fingerprint": the standing entry's
+        fingerprint the case was metered under}: the studio's Smoke
+        page counts the held reviews as their own class (issue
+        #2348), so a backlog whose reviews are all metered reads as
+        metered, not as a watch that has stopped reviewing."""
+        if not self.acquired:
+            return
+        doc = self._holder()
+        doc.update({"pid": os.getpid(), "metered": list(records)})
+        self._store(doc)
+
 
 def status(ledger_file: Path | None = None) -> dict | None:
     """The live watch's own record, for surfaces that report on it (the
     studio's Smoke page): the lock document of a watch that is still
     running — {pid, proc_start?, started, activity?, code?,
     set_asides?, blocked_set_asides?, unrunnable_set_asides?,
-    timeout_set_asides?} — or None when no watch is
+    timeout_set_asides?, metered?} — or None when no watch is
     running: no lock, an unreadable lock, or a stale lock whose holder
     is gone — including a lock whose pid an unrelated process has
     recycled, which the recorded process start token exposes (issue
@@ -789,7 +887,14 @@ def status(ledger_file: Path | None = None) -> dict | None:
     "code" is the checkout stamp of the code the holder is running
     (see WatchLock.note_code); a watch from before code recording
     holds a lock without one, and that absence is the truth the same
-    way. "set_asides" is the holder's generation set-asides (see
+    way. "checkout" is the tree that code lives in, recorded beside
+    the stamp (issue #2322); a watch from before checkout recording
+    — or running installed code, which resolves no checkout —
+    holds a lock without one, under the same rule. "metered" is
+    the holder's VL-meter set — the review-owed cases whose review
+    phase the specimen list's meter holds (see
+    WatchLock.note_metered) — under the same rule. "set_asides" is
+    the holder's generation set-asides (see
     WatchLock.note_set_asides); a watch from before set-aside
     recording holds a lock without one, and that absence is the truth
     the same way. "blocked_set_asides" is the holder's blocked
@@ -1102,6 +1207,7 @@ class Watcher:
                  poll_seconds: float = DEFAULT_POLL_SECONDS,
                  recheck_seconds: float = DEFAULT_RECHECK_SECONDS,
                  settle_seconds: float = DEFAULT_SETTLE_SECONDS,
+                 review_timeout_seconds: float = DEFAULT_REVIEW_TIMEOUT_SECONDS,
                  clock=time.monotonic, sleep=time.sleep, progress=print,
                  ledger_file: Path | None = None, scratch_base: Path | None = None,
                  review_ask=None, stamp=None, activity=None, advance=None,
@@ -1109,6 +1215,7 @@ class Watcher:
                  blocked_set_asides_note=None,
                  unrunnable_set_asides_note=None,
                  timeout_set_asides_note=None,
+                 metered_note=None,
                  issue_state=None) -> None:
         self.tracked = TrackedClient(client)
         self.idle_seconds = float(idle_seconds)
@@ -1116,6 +1223,7 @@ class Watcher:
         self.poll_seconds = float(poll_seconds)
         self.recheck_seconds = float(recheck_seconds)
         self.settle_seconds = float(settle_seconds)
+        self.review_timeout_seconds = float(review_timeout_seconds)
         self.clock = clock
         self.sleep = sleep
         self.progress = progress
@@ -1291,6 +1399,25 @@ class Watcher:
         # (the lock's note_timeout_set_asides in production); None
         # silences it.
         self._timeout_set_asides_note = timeout_set_asides_note
+        # The VL meter's standing set (issue #2348): case id -> the
+        # fingerprint the case was metered under, for the review-owed
+        # cases DD #2340's specimen list does not name. Unlike the
+        # session set-asides above this is not a session judgement —
+        # it is recomputed from the list at every review selection,
+        # and the map is kept only so transitions can be named in
+        # the log as they form and lift, and so a damaged list
+        # releases nothing: a case is held while the list does not
+        # name its standing entry, and joins the review queue at the
+        # selection where the list names it. _specimen_list_damage
+        # holds the standing damage line, so a broken list is named
+        # once, not once per selection.
+        self._metered: dict[str, str] = {}
+        self._specimen_list_damage: str | None = None
+        # The metered record seam: a callable told the metered set
+        # once at startup and whenever it changes (the lock's
+        # note_metered in production, so the studio can count the
+        # held reviews as their own class); None silences it.
+        self._metered_note = metered_note
 
     def stop(self) -> None:
         self.stop_event.set()
@@ -1460,6 +1587,25 @@ class Watcher:
         except Exception as exc:
             self.progress(f"smoke watch: I could not record my timeout "
                           f"set-asides ({type(exc).__name__}: {exc}); the "
+                          "studio cannot see them until the record writes "
+                          "again")
+
+    def _note_metered(self) -> None:
+        """Tell the metered record (the lock, in production) the VL
+        meter's held set as it now stands, through the seam: one
+        {"case", "fingerprint"} record per held case, sorted by
+        case, so the studio can count the held reviews as their own
+        class. A failed write is said in the log and never stops the
+        watch, as with the set-aside notes."""
+        if self._metered_note is None:
+            return
+        records = [{"case": case_id, "fingerprint": self._metered[case_id]}
+                   for case_id in sorted(self._metered)]
+        try:
+            self._metered_note(records)
+        except Exception as exc:
+            self.progress(f"smoke watch: I could not record my metered "
+                          f"reviews ({type(exc).__name__}: {exc}); the "
                           "studio cannot see them until the record writes "
                           "again")
 
@@ -1810,30 +1956,132 @@ class Watcher:
         states = {c.id: coverage_mod.case_state(c, doc) for c in runnable}
         return schedule_mod.schedule(runnable, states=states)
 
+    def _review_meter(self, owed: list) -> list:
+        """The VL meter (issue #2348), consulted at review selection:
+        the review-owed cases the specimen list names, with the rest
+        held into the metered set. The list (smoke/specimens.py,
+        beside the ledger) is DD #2340's denominated specimen list:
+        a case is a specimen exactly when the list names its (id,
+        fingerprint) pair — the standing entry the review would
+        judge. Held cases are named in the log as they are held, and
+        released as they lift: a case the list names later joins the
+        queue at this selection, and a case whose fingerprint moved
+        is a different run, not the specimen, and stays held. A case
+        that stops being review-owed at all leaves the metered set
+        silently — it is no longer the review phase's business. A
+        damaged list holds the standing meter — the cases already
+        held stay held, nothing is held or released on a guess —
+        and names its damage once, the documented-issue map's rule.
+        A missing list is an empty list: every review-owed case is
+        held, each named as it is held, because the meter fails
+        toward not reviewing, never toward the unmetered drain."""
+        try:
+            list_doc = specimens_mod.load(
+                specimens_mod.list_path(self.ledger_file))
+        except ValueError as exc:
+            if self._specimen_list_damage != str(exc):
+                self._specimen_list_damage = str(exc)
+                self.progress(f"smoke watch: the specimen list is damaged "
+                              f"({exc}); the standing meter holds until "
+                              "it reads again")
+            return [c for c in owed
+                    if self._metered.get(c.id) != c.fingerprint]
+        self._specimen_list_damage = None
+        held = specimens_mod.metered(owed, list_doc)
+        for case_id, fingerprint in held.items():
+            if self._metered.get(case_id) != fingerprint:
+                self.progress(f"smoke watch: {case_id}'s review is metered — "
+                              "its standing entry is not on DD #2340's "
+                              "specimen list, so its review phase does not "
+                              "run; it reviews when the list names it")
+        owed_ids = {c.id for c in owed}
+        for case_id in self._metered:
+            if case_id in owed_ids and case_id not in held:
+                self.progress(f"smoke watch: {case_id} is released from the "
+                              "VL meter — the specimen list names its "
+                              "standing entry, and its review is owed again")
+        if held != self._metered:
+            self._metered = held
+            self._note_metered()
+        return [c for c in owed if c.id not in held]
+
     def review_owed_cases(self) -> list:
-        """Cases owed a VL review, minus this session's set-asides. The
-        review step is the watch's lowest-priority work — it spends the
-        card judging results generation may still replace — so the loop
-        only consults this when no generation is owed at all."""
+        """Cases owed a VL review, minus this session's set-asides and
+        minus the VL meter's held set (issue #2348): the review phase
+        runs only for the standing entries the specimen list names.
+        The review step is the watch's lowest-priority work — it spends
+        the card judging results generation may still replace — so the
+        loop only consults this when no generation is owed at all."""
         all_cases = cases_mod.derive_cases()
         doc = ledger_mod.load(self.ledger_file)
-        return [c for c in review_mod.owed_cases(doc, all_cases)
-                if c.id not in self.session_review_failed]
+        named = self._review_meter(review_mod.owed_cases(doc, all_cases))
+        return [c for c in named if c.id not in self.session_review_failed]
 
     # -- one VL review, under the same yield discipline as a case
+    def _review_cancelled(self, started: float):
+        """The cancelled callable one review's waits poll (issue
+        #2018): the guard's own yield/stop decision, and — once the
+        review has run past its deadline — the deadline itself.
+        Every wait in the review path already polls a callable of
+        this shape (the asker's wait does), so the bound needs no
+        new machinery inside the waits: at the deadline the poll
+        turns true, the wait cancels the review's own prompt (the
+        client's cancel names its prompt alone, never another's)
+        and raises its cancelled error, which the review phase
+        reports as an interruption. _run_one_review then tells the
+        deadline's interrupt from a yield by what else fired: the
+        guard is polled first, so a yield the guard decided is the
+        interrupt's cause whenever both stand."""
+        guard_cancelled = self.guard.cancelled
+
+        def cancelled() -> bool:
+            if guard_cancelled():
+                return True
+            return self.clock() - started >= self.review_timeout_seconds
+
+        return cancelled
+
+    def _record_timed_out_review(self, case) -> None:
+        """Record a review that ran past its deadline (issue
+        #2018): the timeout goes on the case's entry as its
+        review-error record — in the same words the log names it —
+        so the case's review state reads could-not-run and it stays
+        owed, re-earning through the standing path; and the case is
+        set aside for the session under the review set-aside, keyed
+        to the code it timed out under, so the watch moves on to
+        its next work instead of re-entering the same hung wait.
+        The set-aside returns the case when the review code changes
+        or the watch restarts, exactly like a review that could not
+        run."""
+        bound = int(self.review_timeout_seconds)
+        words = (f"the review timed out: it did not finish in {bound} s, "
+                 "so the wait it was in was cancelled and the review "
+                 "set aside — the case stays owed")
+        review_mod.record_review_error(case.id, case.fingerprint, [words],
+                                       self.ledger_file)
+        self.progress(f"smoke watch: the review of {case.id} timed out — "
+                      f"it did not finish in {bound} s, so the wait it "
+                      "was in was cancelled; the timeout is recorded on "
+                      "the case, the case is set aside for this session, "
+                      "and it stays owed")
+        self._set_aside_review(case.id)
+
     def _run_one_review(self, case) -> bool:
         """Review one case's freshest run. True when a review was
         recorded; a review that could not run is set aside for the
-        session (see __init__), and one the yield interrupted stays
-        owed — both are False, and neither is the case's fault."""
+        session (see the constructor), one the yield interrupted stays
+        owed, and one that runs past the review deadline is set
+        aside as timed out, its timeout recorded on the case (issue
+        #2018) — all False, and none is the case's fault."""
         self.progress(f"smoke watch: reviewing {case.id} — {case.label}")
         self._set_activity("reviewing", case)
         self.guard.begin_case()
+        started = self.clock()
         try:
             outcome = review_mod.run_reviews(
                 [case], client=self.tracked, ledger_file=self.ledger_file,
                 progress=self.progress, scratch_base=self.scratch_base,
-                cancelled=self.guard.cancelled, ask=self.review_ask)
+                cancelled=self._review_cancelled(started), ask=self.review_ask)
         except Exception as exc:
             self.progress(f"smoke watch: the review of {case.id} could not run "
                           f"({type(exc).__name__}: {exc}); set aside for this session")
@@ -1845,6 +2093,9 @@ class Watcher:
             self._free_card()
             if self.stop_event.is_set():
                 self.progress(f"smoke watch: stopped during the review of {case.id}; it stays owed")
+            elif not self.guard.yielded \
+                    and self.clock() - started >= self.review_timeout_seconds:
+                self._record_timed_out_review(case)
             else:
                 self.progress(f"smoke watch: yielded during the review of {case.id} — "
                               f"{self.guard.reason or 'other work arrived'}; "
@@ -2027,6 +2278,7 @@ class Watcher:
         self._note_blocked_set_asides()
         self._note_unrunnable_set_asides()
         self._note_timeout_set_asides()
+        self._note_metered()
         stale = self._stale_start()
         if stale is not None:
             return stale
@@ -2074,7 +2326,8 @@ class Watcher:
                 self._set_activity("waiting")
                 if self.session_failed or self.session_review_failed \
                         or self.session_blocked or self.session_unrunnable \
-                        or self.session_timed_out or self._documented:
+                        or self.session_timed_out or self._documented \
+                        or self._metered:
                     # Nothing is awaiting a run or a review — but the
                     # set-asides are named for what they are (issue
                     # #811): a failed verdict is not "still owed", and
@@ -2104,6 +2357,11 @@ class Watcher:
                         slow = len(self.session_timed_out)
                         parts.append(f"{slow} timed-out case{'s' if slow != 1 else ''} "
                                      "set aside this session")
+                    if self._metered:
+                        held = len(self._metered)
+                        parts.append(f"{held} review{'s' if held != 1 else ''} "
+                                     "held by the VL meter — not on the "
+                                     "specimen list")
                     if self.session_review_failed:
                         blocked = len(self.session_review_failed)
                         parts.append(f"{blocked} review{'s' if blocked != 1 else ''} "

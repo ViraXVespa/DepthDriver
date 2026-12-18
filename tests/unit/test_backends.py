@@ -1,0 +1,425 @@
+"""The substitution seam (issue #1808): registered execution backends
+behind the run path — the capability derivation and its planning-time
+refusals, the agent route's session round trip, execution as a job of
+record with register-back carrying the step record, and the
+[generation] declaration at project setup. No ComfyUI anywhere: the
+local route's own behaviour is covered by the run driver's existing
+tests, and the scripted backend here stands in the registry the way
+a future route would."""
+import io
+import json
+import threading
+import time
+import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
+
+from PIL import Image
+
+from tests.helpers import GameCase, LoadedGameCase
+
+from depthdriver.cli.main import main
+from depthdriver.core.store import Layout, Store
+from depthdriver.drivers import backends as B
+from depthdriver.drivers import execute
+from depthdriver.drivers import run as R
+
+
+def _png(path: Path, size=(16, 16), colour=(200, 40, 30)) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    Image.new("RGB", size, colour).save(path)
+    return path
+
+
+class Capabilities(LoadedGameCase):
+    def test_a_still_asks_text_to_image(self):
+        p = R.plan(self.game, "still", type_id="coin", step="art", seed=1)
+        self.assertEqual(B.required_capabilities(p), ["text-to-image"])
+
+    def test_an_edit_with_two_pictures_asks_edit_and_multi_reference(self):
+        a, b = _png(self.root / "a.png"), _png(self.root / "b.png")
+        p = R.plan(self.game, "edit", type_id="coin", step="art", images=[a, b], seed=1)
+        self.assertEqual(B.required_capabilities(p), ["image-edit", "multi-reference"])
+
+    def test_a_video_with_one_picture_asks_image_to_video(self):
+        p = R.plan(self.game, "video", type_id="hero", step="animation",
+                   images=[_png(self.root / "a.png")], seed=1)
+        self.assertEqual(B.required_capabilities(p), ["image-to-video"])
+
+    def test_a_video_with_two_pictures_asks_first_last_frame(self):
+        # No saved workflow takes two pictures yet (the first/last-frame
+        # workflows are Build-list items), so no real plan can carry the
+        # case: the derivation is a pure function of the plan's shape,
+        # and it must already be right for the day one lands — the
+        # planning-time refusal is what names the gap until then.
+        class StubPlan:
+            workflow = {"kind": "video"}
+            uploads = [Path("first.png"), Path("last.png")]
+            refs_used = []
+
+        self.assertEqual(B.required_capabilities(StubPlan()),
+                         ["image-to-video", "first-last-frame"])
+
+    def test_the_local_route_holds_every_capability(self):
+        p = R.plan(self.game, "video", type_id="hero", step="animation",
+                   images=[_png(self.root / "a.png")], seed=1)
+        self.assertEqual(B.ComfyBackend().missing(p), [])
+
+    def test_an_unknown_backend_names_the_registered_routes(self):
+        with self.assertRaises(B.BackendError) as caught:
+            B.get("carrier-pigeon")
+        self.assertIn("comfyui", str(caught.exception))
+        self.assertIn("agent", str(caught.exception))
+
+
+class Declaration(LoadedGameCase):
+    def test_no_declaration_takes_the_local_route(self):
+        self.assertIsInstance(B.for_game(self.game), B.ComfyBackend)
+        self.assertIsInstance(B.for_game(self.game, "agent"), B.AgentBackend)
+
+    def test_the_games_declaration_builds_its_agent_backend(self):
+        self.game.config["generation"] = {
+            "backend": "agent",
+            "agent": {"tool": "test-tools", "capabilities": ["text-to-image"]}}
+        backend = B.for_game(self.game)
+        self.assertIsInstance(backend, B.AgentBackend)
+        self.assertEqual(backend.tool, "test-tools")
+        self.assertEqual(backend.capabilities, frozenset({"text-to-image"}))
+
+    def test_a_capability_outside_the_vocabulary_is_refused(self):
+        self.game.config["generation"] = {
+            "agent": {"capabilities": ["text-to-image", "teleportation"]}}
+        with self.assertRaises(B.BackendError) as caught:
+            B.for_game(self.game, "agent")
+        self.assertIn("teleportation", str(caught.exception))
+
+    def test_the_config_schema_accepts_a_generation_section(self):
+        text = (self.root / "depthdriver.toml").read_text(encoding="utf-8")
+        (self.root / "depthdriver.toml").write_text(
+            text + '\n[generation]\nbackend = "agent"\n\n[generation.agent]\n'
+                   'tool = "test-tools"\ncapabilities = ["text-to-image", "audio"]\n',
+            encoding="utf-8")
+        from depthdriver.config.load import load_game
+        game = load_game(self.root)
+        self.assertEqual([p for p in game.problems if "generation" in p], [])
+        self.assertEqual(game.generation["agent"]["tool"], "test-tools")
+
+    def test_the_config_schema_refuses_a_word_outside_the_vocabulary(self):
+        text = (self.root / "depthdriver.toml").read_text(encoding="utf-8")
+        (self.root / "depthdriver.toml").write_text(
+            text + '\n[generation.agent]\ncapabilities = ["teleportation"]\n',
+            encoding="utf-8")
+        from depthdriver.config.load import load_game
+        game = load_game(self.root)
+        self.assertTrue(any("teleportation" in p for p in game.problems),
+                        game.problems)
+
+
+class PlanningRefusals(LoadedGameCase):
+    def test_an_undeclared_agent_route_refuses_at_planning_time(self):
+        with self.assertRaises(R.RunError) as caught:
+            R.run(self.game, "still", backend=B.AgentBackend(), type_id="coin",
+                  step="art", seed=1)
+        words = str(caught.exception)
+        self.assertIn("declares no agent-route capabilities", words)
+        self.assertIn("text-to-image", words)
+
+    def test_a_declared_route_missing_one_capability_names_it(self):
+        backend = B.AgentBackend(capabilities=("image-edit",))
+        a, b = _png(self.root / "a.png"), _png(self.root / "b.png")
+        with self.assertRaises(R.RunError) as caught:
+            R.run(self.game, "edit", backend=backend, type_id="coin", step="art",
+                  images=[a, b], seed=1)
+        self.assertIn("multi-reference", str(caught.exception))
+
+    def test_a_backend_and_a_client_never_ride_together(self):
+        with self.assertRaises(R.RunError):
+            R.run(self.game, "still", backend=B.ComfyBackend(), client=object(),
+                  type_id="coin", step="art", seed=1)
+
+
+class AgentSession(LoadedGameCase):
+    def _run_in_thread(self, backend, **kw):
+        box = {}
+
+        def go():
+            try:
+                box["plan"] = R.run(self.game, "still", backend=backend,
+                                    timeout=30, **kw)
+            except Exception as exc:  # surfaced by the test, not the thread
+                box["error"] = exc
+
+        thread = threading.Thread(target=go, daemon=True)
+        thread.start()
+        return thread, box
+
+    def _wait_for_request(self, session_root: Path) -> Path:
+        deadline = time.time() + 15
+        while time.time() < deadline:
+            for request in session_root.rglob(B.REQUEST_FILE):
+                return request
+            time.sleep(0.05)
+        self.fail("the agent route never wrote its step request")
+
+    def test_the_round_trip(self):
+        session_root = self.root / "sessions"
+        backend = B.AgentBackend(tool="declared-tool",
+                                 capabilities=B.CAPABILITIES,
+                                 session_root=session_root)
+        expected = R.plan(self.game, "still", type_id="coin", step="art", seed=3)
+        thread, box = self._run_in_thread(backend, type_id="coin", step="art", seed=3)
+        request_path = self._wait_for_request(session_root)
+        request = json.loads(request_path.read_text(encoding="utf-8"))
+        self.assertEqual(request["schema"], "dd.step-request/1")
+        self.assertEqual(request["kind"], expected.workflow["kind"])
+        self.assertEqual(request["workflow"], expected.workflow["id"])
+        self.assertEqual(request["type"], "coin")
+        self.assertEqual(request["step"], "art")
+        self.assertEqual(request["makes"], "pictures")
+        self.assertTrue(request["prompt"])
+        self.assertEqual(request["seed"], 3)
+        made = _png(self.root / "made" / "coin.png", colour=(10, 120, 200))
+        B.write_answer(request_path.parent, [made], tool="stub-image-tool",
+                       cost="1 credit")
+        thread.join(15)
+        self.assertNotIn("error", box)
+        plan = box["plan"]
+        self.assertEqual(len(plan.saved), 1)
+        self.assertEqual(plan.saved[0].parent, self.game.wip / "gen" / "coin-art")
+        self.assertEqual(plan.dest, plan.saved[0])
+        self.assertEqual(plan.provenance, {"tool": "stub-image-tool", "cost": "1 credit"})
+        self.assertEqual(plan.saved[0].read_bytes(), made.read_bytes())
+
+    def test_an_answer_of_the_wrong_family_is_refused(self):
+        session = self.root / "session"
+        session.mkdir()
+        plan = R.plan(self.game, "still", type_id="coin", step="art", seed=1)
+        request = B.request_from_plan(plan, type_id="coin", step="art", subject=None)
+        (session / B.REQUEST_FILE).write_text(json.dumps(request), encoding="utf-8")
+        note = session / "note.txt"
+        note.write_text("not a picture", encoding="utf-8")
+        (session / B.ANSWER_FILE).write_text(
+            json.dumps({"artifacts": [{"file": str(note)}]}), encoding="utf-8")
+        backend = B.AgentBackend(capabilities=B.CAPABILITIES)
+        with self.assertRaises(B.BackendError) as caught:
+            backend.execute(self.game, plan, kind="still", dest=None, timeout=5,
+                            cancelled=None, replan=None, emit=None,
+                            session_dir=session, request=request)
+        self.assertIn("makes pictures", str(caught.exception))
+
+    def test_an_answer_naming_a_missing_file_is_refused(self):
+        session = self.root / "session"
+        session.mkdir()
+        plan = R.plan(self.game, "still", type_id="coin", step="art", seed=1)
+        request = B.request_from_plan(plan, type_id="coin", step="art", subject=None)
+        (session / B.REQUEST_FILE).write_text(json.dumps(request), encoding="utf-8")
+        (session / B.ANSWER_FILE).write_text(
+            json.dumps({"artifacts": [{"file": str(session / "ghost.png")}]}),
+            encoding="utf-8")
+        backend = B.AgentBackend(capabilities=B.CAPABILITIES)
+        with self.assertRaises(B.BackendError) as caught:
+            backend.execute(self.game, plan, kind="still", dest=None, timeout=5,
+                            cancelled=None, replan=None, emit=None,
+                            session_dir=session, request=request)
+        self.assertIn("not a file", str(caught.exception))
+
+    def test_answering_a_folder_with_no_request_is_refused(self):
+        with self.assertRaises(B.BackendError):
+            B.write_answer(self.root / "nowhere", [_png(self.root / "x.png")])
+
+
+class ScriptedBackend(B.Backend):
+    """A route that makes its artifact in-process: the registry's
+    stand-in for a future route, and this suite's execution layer."""
+
+    id = "scripted"
+    label = "the scripted route (tests)"
+    capabilities = None
+
+    def execute(self, game, plan, *, kind, dest, timeout, cancelled, replan,
+                emit, session_dir, request):
+        folder = dest or (game.wip / "gen" / "scripted")
+        made = _png(folder / "scripted.png", colour=(30, 200, 90))
+        plan.dest = made
+        return B.Outcome(plan=plan, saved=[made],
+                         provenance={"tool": "scripted-tool", "cost": "0 credits"})
+
+
+class JobOfRecord(LoadedGameCase):
+    def setUp(self):
+        super().setUp()
+        self.store = Store(self.game, Layout.real(self.game))
+        self.store.create("coin", "Gold", "gold")
+        B.register(ScriptedBackend())
+
+    def tearDown(self):
+        B._BACKENDS.pop("scripted", None)
+        super().tearDown()
+
+    def test_the_run_stands_in_the_registry_and_registers_back(self):
+        job = execute.run_to_end(self.game, self.store, "still",
+                                 backend_name="scripted", type_id="coin",
+                                 step="art", subject="gold", fields={}, seed=5)
+        self.assertEqual(job.status, "done", job.error)
+        rows = execute.registry_for(self.game).rows()
+        self.assertIn(job.id, [r["id"] for r in rows])
+        result = job.result
+        self.assertEqual(result["route"], "scripted")
+        self.assertEqual(len(result["added"]), 1)
+        doc = self.store.load("gold")
+        from depthdriver.core import pictures as picreg
+        entries = [e for e in picreg.registry(doc).values() if e.get("job") == job.id]
+        self.assertEqual(len(entries), 1)
+        entry = entries[0]
+        self.assertEqual(entry["route"], "scripted")
+        self.assertEqual(entry["tool"], "scripted-tool")
+        self.assertEqual(entry["cost"], "0 credits")
+        self.assertEqual(entry["step"], "art")
+        self.assertEqual(entry["seed"], 5)
+        self.assertTrue(entry["prompt"])
+        saved = self.game.root / entry["file"]
+        self.assertEqual(entry["sha256"], execute.sha256_file(saved))
+
+    def test_register_back_is_by_file(self):
+        kw = dict(backend_name="scripted", type_id="coin", step="art",
+                  subject="gold", fields={}, seed=5)
+        first = execute.run_to_end(self.game, self.store, "still", **kw)
+        second = execute.run_to_end(self.game, self.store, "still", **kw)
+        self.assertEqual(first.status, "done", first.error)
+        self.assertEqual(second.status, "done", second.error)
+        self.assertEqual(second.result["added"], [])
+
+
+class Cli(GameCase):
+    def _declare_agent(self, capabilities: str) -> None:
+        text = (self.root / "depthdriver.toml").read_text(encoding="utf-8")
+        (self.root / "depthdriver.toml").write_text(
+            text + '\n[generation]\nbackend = "agent"\n\n[generation.agent]\n'
+                   f'tool = "cli-tools"\ncapabilities = {capabilities}\n',
+            encoding="utf-8")
+
+    def test_a_dry_run_on_the_declared_route_prints_the_step_request(self):
+        self._declare_agent('["text-to-image", "image-edit", "multi-reference", '
+                            '"image-to-video", "first-last-frame", "audio"]')
+        out = io.StringIO()
+        with redirect_stdout(out):
+            rc = main(["run", "still", "--game", str(self.root), "--type", "coin",
+                       "--step", "art", "--seed", "4", "--dry-run"])
+        self.assertEqual(rc, 0)
+        printed = json.loads(out.getvalue())
+        self.assertEqual(printed["backend"], "agent")
+        self.assertEqual(printed["request"]["schema"], "dd.step-request/1")
+        self.assertEqual(printed["request"]["seed"], 4)
+
+    def test_a_dry_run_the_declared_route_cannot_satisfy_refuses_plainly(self):
+        self._declare_agent('["image-edit"]')
+        err = io.StringIO()
+        with redirect_stderr(err), redirect_stdout(io.StringIO()):
+            rc = main(["run", "still", "--game", str(self.root), "--type", "coin",
+                       "--step", "art", "--dry-run"])
+        self.assertEqual(rc, 1)
+
+    def test_run_answer_writes_the_answer(self):
+        game_dir = self.root
+        from depthdriver.config.load import load_game
+        game = load_game(game_dir)
+        session = execute.session_dir(game, "job123")
+        session.mkdir(parents=True)
+        (session / B.REQUEST_FILE).write_text("{}", encoding="utf-8")
+        made = _png(self.root / "made.png")
+        out = io.StringIO()
+        with redirect_stdout(out):
+            rc = main(["run-answer", "job123", "--game", str(game_dir),
+                       "--file", str(made), "--tool", "cli-image", "--cost", "2 credits"])
+        self.assertEqual(rc, 0, out.getvalue())
+        answer = json.loads((session / B.ANSWER_FILE).read_text(encoding="utf-8"))
+        self.assertEqual(answer["tool"], "cli-image")
+        self.assertEqual(answer["artifacts"][0]["file"], str(made))
+
+
+class McpGenerate(GameCase):
+    """The generate family over one Server: start on the declared
+    agent route, read the standing request, answer it, and watch the
+    job land with the step record on the subject."""
+
+    def setUp(self):
+        super().setUp()
+        text = (self.root / "depthdriver.toml").read_text(encoding="utf-8")
+        (self.root / "depthdriver.toml").write_text(
+            text + '\n[generation]\nbackend = "agent"\n\n[generation.agent]\n'
+                   'tool = "declared-mcp-tool"\n'
+                   'capabilities = ["text-to-image", "image-edit", "multi-reference", '
+                   '"image-to-video", "first-last-frame", "audio"]\n',
+            encoding="utf-8")
+        from depthdriver.config.load import load_game
+        from depthdriver.mcp.server import Server
+        from depthdriver.studio.backend import Backend as StudioBackend
+
+        self.game = load_game(self.root)
+        self.backend = StudioBackend(self.game)
+        self.store = self.backend.store
+        self.store.create("coin", "Gold", "gold")
+        self.server = Server(self.backend, write=True)
+
+    def call(self, name, args=None):
+        from tests.helpers import mcp_route
+        name, args = mcp_route(name, args)
+        req = {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+               "params": {"name": name, "arguments": args or {}}}
+        row = json.loads(self.server.handle(json.dumps(req)))
+        if "error" in row:
+            return {"error": row["error"]}
+        content = row["result"]["content"]
+        if row["result"].get("isError"):
+            return {"isError": True, "text": content[0]["text"]}
+        return json.loads(content[0]["text"])
+
+    def _wait_for(self, job_id, want, timeout=20):
+        deadline = time.time() + timeout
+        view = None
+        while time.time() < deadline:
+            view = self.call("generate_status", {"job": job_id})
+            if want(view):
+                return view
+            time.sleep(0.2)
+        self.fail(f"generate job {job_id} never reached the wanted state: {view}")
+
+    def test_start_answer_land(self):
+        started = self.call("generate_start", {"type": "coin", "id": "gold",
+                                               "step": "art", "kind": "still",
+                                               "seed": 9})
+        job_id = started["job"]["id"]
+        waiting = self._wait_for(job_id, lambda v: "request" in v)
+        request = waiting["request"]
+        self.assertEqual(request["schema"], "dd.step-request/1")
+        self.assertEqual(request["subject"], "gold")
+        self.assertTrue(request["prompt"])
+        self.assertTrue(waiting["session"])
+        made = _png(self.root / "mcp-made.png", colour=(90, 60, 220))
+        answered = self.call("generate_answer", {"job": job_id, "files": [str(made)],
+                                                 "tool": "mcp-stub", "cost": "3 credits"})
+        self.assertNotIn("isError", answered, answered)
+        done = self._wait_for(job_id, lambda v: v["job"]["status"] in
+                              ("done", "failed", "error"))
+        self.assertEqual(done["job"]["status"], "done", done["job"].get("error"))
+        result = done["job"]["result"]
+        self.assertEqual(result["route"], "agent")
+        self.assertEqual(len(result["added"]), 1)
+        doc = self.store.load("gold")
+        from depthdriver.core import pictures as picreg
+        entries = [e for e in picreg.registry(doc).values() if e.get("job") == job_id]
+        self.assertEqual(len(entries), 1)
+        entry = entries[0]
+        self.assertEqual(entry["route"], "agent")
+        self.assertEqual(entry["tool"], "mcp-stub")
+        self.assertEqual(entry["cost"], "3 credits")
+        self.assertEqual(entry["sha256"],
+                         execute.sha256_file(self.game.root / entry["file"]))
+
+    def test_status_of_an_unknown_run_is_refused(self):
+        view = self.call("generate_status", {"job": "nope"})
+        self.assertTrue(view.get("isError") or view.get("error"), view)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -113,11 +113,21 @@ class Registry(unittest.TestCase):
         self.assertTrue(any(s.get("prepare") for s in catalog.actions().values()))
 
     def test_op_cli_fields_name_real_dd_img_tools(self):
-        import inspect
-        import re
+        import argparse
 
         from depthdriver.imaging import cli as icli
-        tools = set(re.findall(r'tool\("[^"]+",\s*"([^"]+)"', inspect.getsource(icli)))
+        # The tool names are read from the built dd img parser — the
+        # parser is the surface a person meets, so a tool renamed in
+        # the registry but not in the parser (or the other way) fails
+        # here on behaviour, not on the module's source text.
+        top = argparse.ArgumentParser()
+        sub = top.add_subparsers()
+        icli.add_parser(sub)
+        img_parser = sub.choices["img"]
+        tools = set()
+        for action in img_parser._actions:
+            if isinstance(action, argparse._SubParsersAction):
+                tools = set(action.choices)
         self.assertTrue(tools)
         for oid, op in core.builtin_ops().items():
             c = (op.cli or "").strip()

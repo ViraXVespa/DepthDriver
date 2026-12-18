@@ -978,6 +978,79 @@ def judge_tile(path: Path, *, expect_size: tuple[int, int] | None = None) -> dic
     return result
 
 
+def judge_wang(path: Path, *, kind: str, size: int, columns: int | None = None) -> dict:
+    """A wang / blob tileset: the picture checks on the sheet, plus the join
+    read (imaging.tile.join_score) folded into the entry the way judge_tile
+    folds its seam score (issue #2357, slice 2). A visible join fails, at the
+    seam score's own lines. The read stands only when the sheet is the packed
+    atlas the wang action writes — the kind's tiles at the recorded size, in
+    sheet order, nothing else on the canvas: a sheet of any other shape (the
+    practice sheet carries a caption band over its tiles) keeps the picture
+    verdict alone, and the entry carries no seam score — the shape wang
+    entries stood in before this read existed, the measure not speaking
+    rather than speaking wrong."""
+    result = judge_picture(path)
+    if result["verdict"] == "fail":
+        return result
+    from depthdriver.imaging import seamproof, wang
+    from depthdriver.imaging.tile import join_score
+
+    try:
+        wang.check_kind(kind)
+    except ValueError:
+        return result
+    cols = columns or wang.LAYOUT[kind][1]
+    order = wang.masks(kind)
+    rows = (len(order) + cols - 1) // cols
+    if (result["measurements"].get("width"), result["measurements"].get("height")) != (cols * size, rows * size):
+        return result
+    with Image.open(path) as im:
+        tiles = seamproof.tiles_from_sheet(im.convert("RGBA"), kind, size, cols)
+    join = join_score(kind, tiles)
+    result["measurements"].update({f"seam_{k}": v for k, v in join.items()})
+    if join["verdict"] == "seam":
+        result["verdict"] = "fail"
+        result["problems"].append(f"the tileset shows a visible seam where its tiles join (worst join step {join['worst']}x the usual step inside the tiles)")
+    return result
+
+
+def seat_read(path: Path, placement: dict) -> dict:
+    """The overlay seat read (issue #2357, slice 3): the placed picture's
+    silhouette, taken with the guide checker's own box and centroid reads,
+    against the seat the overlay action recorded applying (the placement
+    record picchecks writes beside its kept pictures). The measurements
+    the runner folds into the entry: the expected box and centre the
+    record carries, the box the picture actually reads, their agreement
+    (box IoU), and the centre's shift as a share of the canvas diagonal —
+    the guide checker's own computation, so the settlement draws at its
+    lines. A record carrying no expected seat, or a picture reading no
+    silhouette, folds what stands and no agreement: the measure did not
+    speak, and the settlement reads it so."""
+    from depthdriver.imaging.guidecheck import _bbox, _box_iou, silhouette
+
+    out: dict = {}
+    expect_box = placement.get("box")
+    expect_centre = placement.get("centroid")
+    if expect_box is not None:
+        out["placement_box_expect"] = expect_box
+    if expect_centre is not None:
+        out["placement_centroid_expect"] = expect_centre
+    with Image.open(path) as im:
+        mask, _basis = silhouette(im.convert("RGBA"))
+    box = _bbox(mask)
+    out["placement_box"] = list(box) if box is not None else None
+    if box is None or expect_box is None or expect_centre is None:
+        return out
+    ys, xs = np.nonzero(mask)
+    height, width = mask.shape
+    diag = float(np.hypot(width, height)) or 1.0
+    out["placement_box_iou"] = round(_box_iou(tuple(expect_box), box), 4)
+    out["placement_centroid_shift"] = round(
+        float(np.hypot(float(xs.mean()) - expect_centre[0],
+                       float(ys.mean()) - expect_centre[1])) / diag, 4)
+    return out
+
+
 def judge_guide(guide_path: Path, out_path: Path, *, expect_size: tuple[int, int] | None = None,
                 color: bool = True) -> dict:
     """A guide redraw: the picture checks plus the guide checker against the

@@ -1,0 +1,36 @@
+{
+  "issues": [
+    "#2340"
+  ],
+  "note": "The fingerprints the twelve tracked reviewed cases carried until the mask charge (issue #2340) joined the review's assembled prompt. A mask-judged case's prompt now carries the mask charge after its scenario \u2014 what a segmentation result is (the named part's region, filled white on a black ground, in the input picture's own frame) and what correct means for one \u2014 and the review contract is version 11; every reviewed case's fingerprint carries the review's identity, whose closure holds the assembled prompt, so the identity of every case the review reads moved while no generation code did. The entries the laptop holds under the old values read stale and are owed a re-run under the review as it now stands; for the corpus v2 specimens that re-run is the re-standing the #2340 tuning line stages behind this landing.",
+  "pin": "PRE_2340_MASK_CHARGE_ACTION_FINGERPRINTS",
+  "seq": 97,
+  "supersedes": {
+    "action:body": "774872fdc46f8ee8",
+    "action:cutout": "670fd29731f7ccd2",
+    "action:flatanim": "f1ec435ea070da87",
+    "action:generate": "72261f70763c24b0",
+    "action:i2v": "9199c8061e131175",
+    "action:icon": "3366dd8e57fbc7d1",
+    "action:preview": "36cb47202291b8fd",
+    "action:smooth": "887214210eddf7ed",
+    "action:sound": "0f11cef66883e6b7",
+    "action:tile": "938e341b878665f3",
+    "action:variant": "b285d959918ec46d",
+    "action:wang": "cd0a5d8239c259a8"
+  },
+  "values": {
+    "action:body": "d95717e0ca6d0330",
+    "action:cutout": "46f900bcd494223a",
+    "action:flatanim": "4228a012a0f4ff48",
+    "action:generate": "161d7896ce237663",
+    "action:i2v": "be60f1b0fbe9980d",
+    "action:icon": "4ef63eef0d71b56f",
+    "action:preview": "e58212d0578acb88",
+    "action:smooth": "631e4851d80e592f",
+    "action:sound": "1936b58cb1ac668d",
+    "action:tile": "b17de578cc9605cd",
+    "action:variant": "09b5cf80f12ebaed",
+    "action:wang": "9aaec2b5473fe642"
+  }
+}

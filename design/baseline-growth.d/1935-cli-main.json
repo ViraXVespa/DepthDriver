@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":62143,"issue":"#1935","path":"depthdriver/cli/main.py","reason":"the setup hook for starter-scenario generation (issue #1935): dd init generates the starters after the game loads and reports, in plain words, what was written, what already stood, and which style default was taken","to":64368}]

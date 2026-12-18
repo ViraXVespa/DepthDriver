@@ -1,0 +1,1 @@
+[{"baseline":"design/docs-baseline.json","from":28032,"issue":"#2077","path":"docs/TOOLS.md","reason":"the TOOLS.md Clips section gains the mix row, its example line and its name in the Python list, as the docs_check clip-tools guard holds the section to the registry","to":28746}]

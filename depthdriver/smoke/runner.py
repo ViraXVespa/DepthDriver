@@ -926,7 +926,16 @@ def _action_verdict(case, studio: _Studio, result: dict,
             judged["problems"].append("the action's own seam check reports a visible seam")
         return judged, kept
     if case.judge == "wang":
-        judged = verdicts.judge_picture(first)
+        # The join read (issue #2357, slice 2) folds in when the run
+        # recorded the set it made — its kind and tile size; a result
+        # carrying neither keeps the picture verdict alone.
+        kind = str(result.get("kind") or "")
+        size = result.get("size")
+        if kind and isinstance(size, int) and size > 0:
+            judged = verdicts.judge_wang(first, kind=kind, size=size,
+                                         columns=result.get("columns"))
+        else:
+            judged = verdicts.judge_picture(first)
         judged["measurements"].update({"tiles": result.get("tiles"), "columns": result.get("columns")})
         layout = str(case.run["args"].get("layout") or "sheet")
         if layout in ("terrain", "both"):
@@ -1041,6 +1050,18 @@ def _action_verdict(case, studio: _Studio, result: dict,
         # judged on the best of them (issue #487) — every variant is
         # judged, and the first one's luck decides nothing.
         return _judge_picture_spread(case, kept, outs), kept
+    if action == "overlay":
+        # The seat read (issue #2357, slice 3): the placement the
+        # overlay action recorded applying — its records stand in the
+        # kept pictures' own order — folded against the judged
+        # picture's silhouette. A run that recorded no placement (the
+        # restacked sheets, the practice backend) folds nothing, and
+        # the entry carries no seat read.
+        judged = verdicts.judge_picture(first, color=case.color)
+        placements = result.get("placements") or []
+        if placements:
+            judged["measurements"].update(verdicts.seat_read(first, placements[0]))
+        return judged, kept
     return verdicts.judge_picture(first, color=case.color), kept
 
 
@@ -1372,7 +1393,8 @@ def _run_action_case(case, studio: _Studio, fixture_paths: dict) -> tuple[dict, 
 #
 # A case that never ran because the machine is not set up for it — a
 # model ComfyUI cannot see, a node pack that is not installed, the
-# server gone, an optional extra missing — is not a failed case: no
+# server gone, an optional extra missing, a kind the hardware profile
+# leaves out — is not a failed case: no
 # graph was judged. Those record `blocked` with a plain reason and
 # no ledger entry, the busy queue's own treatment, so the ledger and
 # the coverage page keep `fail` for the one thing it means: a graph
@@ -1519,16 +1541,20 @@ def _setup_block(exc: Exception) -> tuple[str, bool] | None:
 
     The shapes: the server stopped answering (the sweep stops); an
     optional local extra is missing (its own exception names the
-    install); and the queue's validation refusal naming a value the
-    server does not offer or a node class it does not have — the
-    cases the preflight cannot read ahead (a value the run's fill
-    chose, an action's graph built inside its job). The refusal's
-    text is ComfyUI's JSON, cut where the client cuts it (the cut
-    itself is #1748's concern, not this one's); the plain reason is
-    read from what stands."""
+    install); the active hardware profile leaves the case's kind out
+    (its own exception carries the profile's reason); and the queue's
+    validation refusal naming a value the server does not offer or a
+    node class it does not have — the cases the preflight cannot read
+    ahead (a value the run's fill chose, an action's graph built
+    inside its job). The refusal's text is ComfyUI's JSON, cut where
+    the client cuts it (the cut itself is #1748's concern, not this
+    one's); the plain reason is read from what stands."""
+    from depthdriver.drivers.run import LeftOutError
     from depthdriver.imaging import NeedsOpenCV, NeedsTesseract
 
     if isinstance(exc, (NeedsOpenCV, NeedsTesseract)):
+        return f"setup: {exc}", False
+    if isinstance(exc, LeftOutError):
         return f"setup: {exc}", False
     if _is_connection_loss(exc):
         return _WENT_AWAY, True

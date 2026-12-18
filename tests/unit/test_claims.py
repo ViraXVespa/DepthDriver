@@ -26,6 +26,7 @@ class FakeGh:
         self.issues, self.prs, self.next_id, self.clock = {}, {}, 1, T0
         self.assignable = True
         self.label = label
+        self.repo_label_set = ["claimed", "blocked", "desk:pool", "desk:hq", "desk:cutter", "desk:hub", "desk:marketing"]
 
     def add_issue(self, n, state="open", labels=(), assignees=()):
         self.issues[n] = {"number": n, "state": state, "labels": list(labels), "assignees": list(assignees),
@@ -66,6 +67,9 @@ class FakeGh:
         # Mirrors the real client: claimed issues in any state, so the
         # sweep can see (and release) claims left on closed issues (#2147).
         return [n for n, i in self.issues.items() if self.label in i["labels"]]
+
+    def repo_labels(self):
+        return list(self.repo_label_set)
 
     def linked_prs(self, n):
         return [self.prs[p] | {"number": p} for p in self.issues[n]["prs"]]
@@ -423,6 +427,112 @@ class Sweep(unittest.TestCase):
         self.assertEqual(self.sweep(gh, at(170)), [(7, "skip")])
 
 
+class ClaimDesk(unittest.TestCase):
+    """The claim convention's third act (issue #1900): a claim moves the `desk:` label to the
+    claiming desk — known by the /claim comment's `desk:` argument first, claims.yml's login
+    mapping as the fallback (the Author's ruling, 2026-12-13: both) — and a release, the
+    holder's own or the idle sweep's, returns it to the desk that stood before the claim."""
+
+    def test_desk_argument_parsing(self):
+        self.assertEqual(cl.desk_of("/claim desk:cutter"), "cutter")
+        self.assertEqual(cl.desk_of("\n  /claim desk:video-a please"), "video-a")
+        self.assertIsNone(cl.desk_of("/claim"))
+        self.assertIsNone(cl.desk_of("taking this one\ndesk:cutter"))   # off the command line: prose, not the argument
+        self.assertIsNone(cl.desk_of(""))
+
+    def test_desk_map_reads_login_equals_desk_entries(self):
+        cfg = cl.parse_config("desks: [ana=cutter, bo = hub]\n")
+        self.assertEqual(cl.desk_map(cfg), {"ana": "cutter", "bo": "hub"})
+        self.assertEqual(cl.desk_map(cl.parse_config("")), {})
+
+    def test_claim_with_a_desk_argument_moves_the_label_and_records_the_prior(self):
+        gh, c = make()
+        gh.add_issue(7, labels=["desk:pool"])
+        self.assertEqual(c.claim(7, "ana", desk="cutter"), "claimed")
+        self.assertEqual(sorted(gh.issues[7]["labels"]), ["claimed", "desk:cutter"])
+        body = gh.issues[7]["comments"][-1]["body"]
+        fields = cl.read_marker(body)[1]
+        self.assertEqual(fields["desk"], "cutter")
+        self.assertEqual(fields["desk_was"], "pool")
+        self.assertIn("moves the board's desk label from `desk:pool` to `desk:cutter`", body)
+
+    def test_the_event_route_carries_the_argument(self):
+        gh, c = make()
+        gh.add_issue(7, labels=["desk:pool"])
+        ev = {"action": "created", "issue": {"number": 7}, "comment": {"body": "/claim desk:hub", "user": user("ana")}}
+        self.assertEqual(cl.run_event(c, "issue_comment", ev), "claimed")
+        self.assertIn("desk:hub", gh.issues[7]["labels"])
+        self.assertNotIn("desk:pool", gh.issues[7]["labels"])
+
+    def test_config_mapping_is_the_fallback_and_the_argument_beats_it(self):
+        gh, c = make(desks=["ana=hub"])
+        gh.add_issue(7, labels=["desk:pool"])
+        gh.add_issue(8, labels=["desk:pool"])
+        self.assertEqual(c.claim(7, "ana"), "claimed")
+        self.assertIn("desk:hub", gh.issues[7]["labels"])
+        self.assertEqual(c.claim(8, "ana", desk="cutter"), "claimed")
+        self.assertIn("desk:cutter", gh.issues[8]["labels"])
+        self.assertNotIn("desk:hub", gh.issues[8]["labels"])
+
+    def test_no_desk_known_moves_nothing(self):
+        gh, c = make()
+        gh.add_issue(7, labels=["desk:pool"])
+        self.assertEqual(c.claim(7, "ana"), "claimed")
+        self.assertEqual(sorted(gh.issues[7]["labels"]), ["claimed", "desk:pool"])
+        self.assertNotIn("desk", cl.read_marker(gh.issues[7]["comments"][-1]["body"])[1])
+
+    def test_a_desk_the_repo_does_not_carry_refuses_the_claim(self):
+        gh, c = make()
+        gh.add_issue(7, labels=["desk:pool"])
+        self.assertEqual(c.claim(7, "ana", desk="nope"), "bad-desk")
+        self.assertEqual(gh.issues[7]["labels"], ["desk:pool"])     # nothing claimed, nothing moved
+        self.assertIn("not a desk this repository carries", gh.issues[7]["comments"][-1]["body"])
+
+    def test_claim_under_the_standing_desk_does_not_churn_it(self):
+        gh, c = make()
+        gh.add_issue(7, labels=["desk:hq"])
+        self.assertEqual(c.claim(7, "ana", desk="hq"), "claimed")
+        self.assertEqual(sorted(gh.issues[7]["labels"]), ["claimed", "desk:hq"])
+        self.assertNotIn("desk_was", cl.read_marker(gh.issues[7]["comments"][-1]["body"])[1])
+
+    def test_release_returns_the_desk_that_stood_before_the_claim(self):
+        gh, c = make()
+        gh.add_issue(7, labels=["desk:pool"])
+        c.claim(7, "ana", desk="cutter")
+        self.assertEqual(c.release_by(7, "ana", "NONE"), "released")
+        self.assertEqual(gh.issues[7]["labels"], ["desk:pool"])
+
+    def test_release_of_a_claim_taken_from_no_desk_returns_to_the_pool(self):
+        gh, c = make()
+        gh.add_issue(7)
+        c.claim(7, "ana", desk="hq")
+        c.release_by(7, "ana", "NONE")
+        self.assertEqual(gh.issues[7]["labels"], ["desk:pool"])
+
+    def test_the_idle_sweeps_release_returns_the_desk_too(self):
+        gh, c = make()
+        gh.add_issue(7, labels=["desk:pool"])
+        c.claim(7, "ana", desk="cutter")
+        later = cl.Claims(gh, c.cfg, now=at(200))
+        self.assertEqual(later.sweep(), [(7, "released")])
+        self.assertEqual(gh.issues[7]["labels"], ["desk:pool"])
+
+    def test_claim_and_release_move_the_derived_state(self):
+        # route.py's derive_state is the board's state read (the consolidation, PR #2247):
+        # the `claimed` label the claim adds is the state move, the desk move rides with it,
+        # and the release restores the buildable derivation — no second hand writes a state.
+        spec2 = importlib.util.spec_from_file_location("route", REPO / "tools" / "route.py")
+        route = importlib.util.module_from_spec(spec2)
+        spec2.loader.exec_module(route)
+        gh, c = make()
+        gh.add_issue(7, labels=["desk:pool"])
+        self.assertEqual(route.derive_state(gh.issues[7]["labels"]), "buildable")
+        c.claim(7, "ana", desk="cutter")
+        self.assertEqual(route.derive_state(gh.issues[7]["labels"]), "claimed")
+        c.release_by(7, "ana", "NONE")
+        self.assertEqual(route.derive_state(gh.issues[7]["labels"]), "buildable")
+
+
 class Closeout(unittest.TestCase):
     def test_a_merged_link_is_listed_and_nothing_is_closed(self):
         gh, c = make()
@@ -461,7 +571,7 @@ class PullRequests(unittest.TestCase):
 class Config(unittest.TestCase):
     def test_repo_config_is_valid(self):
         cfg = cl.load_config()
-        self.assertEqual((cfg["warn_minutes"], cfg["release_minutes"], cfg["max_active_claims"]), (90, 150, 20))
+        self.assertEqual((cfg["warn_minutes"], cfg["release_minutes"], cfg["max_active_claims"]), (90, 150, 40))
         self.assertEqual(cfg["label"], "claimed")
         self.assertIn("OWNER", cfg["maintainer_associations"])
 

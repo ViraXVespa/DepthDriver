@@ -1,0 +1,1 @@
+[{"baseline":"design/docs-baseline.json","from":null,"issue":"#2109","path":"docs/field-notes/README.md","reason":"the field-notes instructions name the generator: routes are rendered, not hand-added, and a new note's index row starts as a stub","to":4041}]

@@ -107,6 +107,36 @@
     "generated": {
       "type": "string"
     },
+    "kohya": {
+      "properties": {
+        "file": {
+          "type": "string"
+        },
+        "instances": {
+          "type": "integer"
+        },
+        "repeats": {
+          "type": "integer"
+        },
+        "resolution": {
+          "type": "integer"
+        },
+        "trigger": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "file",
+        "instances",
+        "repeats",
+        "resolution",
+        "trigger"
+      ],
+      "type": "object"
+    },
     "matte": {
       "type": "string"
     },
