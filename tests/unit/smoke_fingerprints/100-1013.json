@@ -4,7 +4,7 @@
   ],
   "note": "The fingerprints the twenty-four tracked action cases carried until the host file gained its [train] section (issue #1013, piece B, the kohya training runner). The runner's trainer checkouts, their commit pins and the per-architecture base-model paths stand in the host file, so depthdriver/config/host.py's DEFAULTS gained the [train] section beside [rig], and the host schema gained it with them. A case's fingerprint carries its driver identity \u2014 the source closure of the run path \u2014 and the host defaults unit stands in that closure for every case that reaches the host file, which is every tracked case: the unit's value changed, so the identity of the code each case travels moved, though no driver's behaviour changed and no case's ask, fixture or judge moved with it. Ninety-five cases moved in all \u2014 twenty-four tracked actions, thirty-four territory cases and thirty-seven workflow cases, one record per population. The entries the laptop holds under the old values read stale and are owed a re-run under the code as it now stands.",
   "pin": "PRE_1013_ACTION_FINGERPRINTS",
-  "seq": null,
+  "seq": 100,
   "supersedes": {
     "action:body": "67698e53050b5437",
     "action:correct": "b2c8b2db75b85b7c",
