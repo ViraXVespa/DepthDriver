@@ -473,7 +473,7 @@
  },
  {
     "path": "docs/CONFIG.md",
-    "bytes": 18265,
+    "bytes": 19830,
     "raises": [
       {
         "from": 16885,
@@ -503,6 +503,12 @@
         "from": 18164,
         "to": 18265,
         "reason": "piece B (issue #1013): train.py's cap moves to its final size after the release-check allow comment joined the queue-client line; design/mcp-server.md's growth is the train_lora inventory and group row \u2014 the per-file records stand in design/baseline-growth.d/1013-piece-b-train-lora.json",
+        "issue": "#1013"
+      },
+      {
+        "from": 18265,
+        "to": 19830,
+        "reason": "piece B (issue #1013): docs/CONFIG.md stands at its merged size \u2014 the DD_LAPTOP_QUEUE line and the [train] example block the host single-source tests require; the record stands in design/baseline-growth.d/1013-piece-b-train-lora.json",
         "issue": "#1013"
       }
     ]
