@@ -1046,3 +1046,5 @@ def main(argv=None) -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
+# Note (P-02): H2's claims read stands in the report.
+#----------------------------------------
