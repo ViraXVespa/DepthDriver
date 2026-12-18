@@ -113,6 +113,17 @@ class SurfaceParseTests(unittest.TestCase):
 
 
 class FilingShapeTests(unittest.TestCase):
+    def test_verdict_records_a_divergence_without_collision(self):
+        with tempfile.TemporaryDirectory() as td:
+            led = pr.Ledger(Path(td))
+            result = pr.verdict(led, "P-01", "a surface", False,
+                                "the truth", "the actual")
+            self.assertEqual(result, "divergence")
+            divs = led.divergences()
+            self.assertEqual(len(divs), 1)
+            self.assertEqual(divs[0]["hop"], "H1")
+            self.assertEqual(divs[0]["probe_id"], "P-01")
+
     def test_filing_body_carries_the_five_parts(self):
         probe = pr.BY_ID["P-01"]
         div = pr.divergence_record(probe, "claims-check", "no live claim",

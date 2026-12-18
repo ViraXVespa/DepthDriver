@@ -311,17 +311,17 @@ def record_contains(text: str, values: list[str]) -> list[str]:
 
 def divergence_record(probe: dict, surface: str, truth: str, actual: str,
                       tolerance: str) -> dict:
-    return {"hop": probe["hop"], "probe": probe["id"], "surface": surface,
+    return {"hop": probe["hop"], "probe_id": probe["id"], "surface": surface,
             "injected_truth": truth, "actual_reading": actual,
             "tolerance_exceeded": tolerance}
 
 
 def filing_body(div: dict, pass_token: str, ledger_seq: int) -> tuple[str, str]:
     title = (f"Reporting chain divergence at {div['hop']}: "
-             f"{div['surface']} read against the injected truth ({div['probe']}, {pass_token})")
+             f"{div['surface']} read against the injected truth ({div['probe_id']}, {pass_token})")
     cross = ("\nCross-reference: GR #963 carries this hop's status-tool face.\n"
              if div["hop"] in ("H2", "H7", "H8", "H11") else "")
-    body = f"""## Divergence — {div['hop']} (probe {div['probe']}, pass {pass_token})
+    body = f"""## Divergence — {div['hop']} (probe {div['probe_id']}, pass {pass_token})
 
 Filed by the DD #2354 probe suite against the hop, per the settled form (DD #2354, comment 7822084602) — never against the probe, never against the source act.
 
@@ -812,7 +812,7 @@ def step_file_divergences(led: Ledger, args) -> None:
         title, body = filing_body(div, token, div["seq"])
         # idempotent: an open issue already carrying this probe + hop + token is the filing
         existing = gh_json(["issue", "list", "--repo", REPO, "--state", "open",
-                            "--search", f"in:title divergence at {div['hop']} {div['probe']} {token}",
+                            "--search", f"in:title divergence at {div['hop']} {div['probe_id']} {token}",
                             "--json", "number"])
         if existing:
             filed[seq] = existing[0]["number"]
@@ -820,8 +820,8 @@ def step_file_divergences(led: Ledger, args) -> None:
         out = run(["gh", "issue", "create", "--repo", REPO, "--title", title,
                    "--body", body], timeout=120)
         filed[seq] = int(out.strip().rstrip("/").split("/")[-1])
-        led.record("note", div["probe"], note=f"divergence at {div['hop']} filed as "
-                                              f"#{filed[seq]}", seq_ref=div["seq"])
+        led.record("note", div["probe_id"], note=f"divergence at {div['hop']} filed as "
+                                                 f"#{filed[seq]}", seq_ref=div["seq"])
     led.set_state(filed=filed)
     print(f"divergences filed: {filed}")
 
