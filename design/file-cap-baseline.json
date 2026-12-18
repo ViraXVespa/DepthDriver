@@ -158,65 +158,77 @@
   ]
  },
  {
-  "path": "depthdriver/clip/cli.py",
-  "bytes": 22827,
-  "raises": [
-   {
-    "from": 16211,
-    "to": 18340,
-    "reason": "docs/TOOLS.md",
-    "issue": "#2077"
-   },
-   {
-    "from": 18340,
-    "to": 19816,
-    "reason": "the loudness master (issue #2073): edit.py gains edit.master and its measured account, cli.py gains the master tool's argument shape and registry entry, TOOLS.md gains the master row and example",
-    "issue": "#2073"
-   },
-   {
-    "from": 19816,
-    "to": 21876,
-    "reason": "the title-animation landing, refreshed over the #2073 master landing: edit.py, cli.py and docs/TOOLS.md grow by the dd clip title tool on the merged tree, denominated per file in design/baseline-growth.d/2078-clip-edit.json, 2078-clip-cli.json and 2078-docs-tools.json (re-drafted on the merged tree)",
-    "issue": "#2078"
-   },
-   {
-    "from": 21876,
-    "to": 22827,
-    "reason": "cli.py gains the colourmatch tool: its runner, its --ref and --strength flags, and its TOOLS registry entry Re-denominated at the third landing refresh onto 4d3125e26: #2078's and #2393's landed raises had moved the bases (cli 21876, edit 114882, TOOLS 31336); this change's growth composes additively on the merged tree (the TOOLS list line now also carries #2078's `title`).",
-    "issue": "#2076"
-   }
-  ]
- },
+    "path": "depthdriver/clip/cli.py",
+    "bytes": 23288,
+    "raises": [
+      {
+        "from": 16211,
+        "to": 18340,
+        "reason": "docs/TOOLS.md",
+        "issue": "#2077"
+      },
+      {
+        "from": 18340,
+        "to": 19816,
+        "reason": "the loudness master (issue #2073): edit.py gains edit.master and its measured account, cli.py gains the master tool's argument shape and registry entry, TOOLS.md gains the master row and example",
+        "issue": "#2073"
+      },
+      {
+        "from": 19816,
+        "to": 21876,
+        "reason": "the title-animation landing, refreshed over the #2073 master landing: edit.py, cli.py and docs/TOOLS.md grow by the dd clip title tool on the merged tree, denominated per file in design/baseline-growth.d/2078-clip-edit.json, 2078-clip-cli.json and 2078-docs-tools.json (re-drafted on the merged tree)",
+        "issue": "#2078"
+      },
+      {
+        "from": 21876,
+        "to": 22827,
+        "reason": "cli.py gains the colourmatch tool: its runner, its --ref and --strength flags, and its TOOLS registry entry Re-denominated at the third landing refresh onto 4d3125e26: #2078's and #2393's landed raises had moved the bases (cli 21876, edit 114882, TOOLS 31336); this change's growth composes additively on the merged tree (the TOOLS list line now also carries #2078's `title`).",
+        "issue": "#2076"
+      },
+      {
+        "from": 22827,
+        "to": 23288,
+        "reason": "issue #2074: clip moves take a named easing curve \u2014 edit.py gains the curve machinery (the generalised _ease and _curve_expr, _blend_boundary, join's curve validation and manifest field, verify_join's containment reading for curved boundaries) and cli.py gains the --curve flags and the curve in both tools' results",
+        "issue": "#2074"
+      }
+    ]
+  },
  {
-  "path": "depthdriver/clip/edit.py",
-  "bytes": 123127,
-  "raises": [
-   {
-    "from": 95995,
-    "to": 104447,
-    "reason": "docs/TOOLS.md",
-    "issue": "#2077"
-   },
-   {
-    "from": 104447,
-    "to": 109027,
-    "reason": "the loudness master (issue #2073): edit.py gains edit.master and its measured account, cli.py gains the master tool's argument shape and registry entry, TOOLS.md gains the master row and example",
-    "issue": "#2073"
-   },
-   {
-    "from": 109027,
-    "to": 114882,
-    "reason": "the title-animation landing, refreshed over the #2073 master landing: edit.py, cli.py and docs/TOOLS.md grow by the dd clip title tool on the merged tree, denominated per file in design/baseline-growth.d/2078-clip-edit.json, 2078-clip-cli.json and 2078-docs-tools.json (re-drafted on the merged tree)",
-    "issue": "#2078"
-   },
-   {
-    "from": 114882,
-    "to": 123127,
-    "reason": "edit.py gains the colour match: the per-scene palette statistics over continuity's sampled frames, the gain and offset derivation with its clamps, the per-scene lookup application, and the measured before/after account read off the delivered file Re-denominated at the third landing refresh onto 4d3125e26: #2078's and #2393's landed raises had moved the bases (cli 21876, edit 114882, TOOLS 31336); this change's growth composes additively on the merged tree (the TOOLS list line now also carries #2078's `title`).",
-    "issue": "#2076"
-   }
-  ]
- },
+    "path": "depthdriver/clip/edit.py",
+    "bytes": 128670,
+    "raises": [
+      {
+        "from": 95995,
+        "to": 104447,
+        "reason": "docs/TOOLS.md",
+        "issue": "#2077"
+      },
+      {
+        "from": 104447,
+        "to": 109027,
+        "reason": "the loudness master (issue #2073): edit.py gains edit.master and its measured account, cli.py gains the master tool's argument shape and registry entry, TOOLS.md gains the master row and example",
+        "issue": "#2073"
+      },
+      {
+        "from": 109027,
+        "to": 114882,
+        "reason": "the title-animation landing, refreshed over the #2073 master landing: edit.py, cli.py and docs/TOOLS.md grow by the dd clip title tool on the merged tree, denominated per file in design/baseline-growth.d/2078-clip-edit.json, 2078-clip-cli.json and 2078-docs-tools.json (re-drafted on the merged tree)",
+        "issue": "#2078"
+      },
+      {
+        "from": 114882,
+        "to": 123127,
+        "reason": "edit.py gains the colour match: the per-scene palette statistics over continuity's sampled frames, the gain and offset derivation with its clamps, the per-scene lookup application, and the measured before/after account read off the delivered file Re-denominated at the third landing refresh onto 4d3125e26: #2078's and #2393's landed raises had moved the bases (cli 21876, edit 114882, TOOLS 31336); this change's growth composes additively on the merged tree (the TOOLS list line now also carries #2078's `title`).",
+        "issue": "#2076"
+      },
+      {
+        "from": 123127,
+        "to": 128670,
+        "reason": "issue #2074: clip moves take a named easing curve \u2014 edit.py gains the curve machinery (the generalised _ease and _curve_expr, _blend_boundary, join's curve validation and manifest field, verify_join's containment reading for curved boundaries) and cli.py gains the --curve flags and the curve in both tools' results",
+        "issue": "#2074"
+      }
+    ]
+  },
  {
   "path": "depthdriver/comfy/client.py",
   "bytes": 28750
