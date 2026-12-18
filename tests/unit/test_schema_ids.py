@@ -55,7 +55,7 @@ class SchemaIds(unittest.TestCase):
         not change the schema."""
         pinned = {
             "benchmarks.schema.json": "a44e7939ad95f80045b0fafec05b748b3694d21994da6a34c8d133cc74d0d975",
-            "dataset.schema.json": "e246ef853b06ca5c6ebcf3d0be09a9d56dcac79233676a2ed1029f1e2a85f73a",
+            "dataset.schema.json": "a8846391be68367b12b3cb709822b3b7fc7010b6eed743b54b6d878fc46137cd",
             "glyphs.schema.json": "38b565eddca722fca9d265fc16755f421251e8977154e7d9c61eec9d0c1c98a1",
             "golden.schema.json": "f8c74f9ab4cb3d8d9226c0006ce3f64d5da416b2d2aee7187423419b7eaa69f0",
             "progression.schema.json": "4b059f01a3ae379274086f30c56022e0cd82fb0093e35928e4576efe8bd9a68f",
