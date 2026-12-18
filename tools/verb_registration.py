@@ -315,6 +315,10 @@ EXEMPTIONS: dict[tuple[str, str], str] = {
                                "operator/agent act with no studio page",
     ("export_dataset", "studio"): "dataset building is a training-pipeline "
                                   "act; no studio page calls it",
+    ("export_send", "studio"): "the studio performs the send itself as "
+                            "its own Send to the game step; the verb is "
+                            "the outside-agent surface, and no /data "
+                            "route duplicates the step",
     # The body-route pair (issue #1218): the studio's body step carries
     # the route as one of its own form fields and names a missing or
     # stale read on its finish line; it takes no read itself.
