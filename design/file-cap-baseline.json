@@ -1446,7 +1446,7 @@
  },
  {
     "path": "depthdriver/smoke/review.py",
-    "bytes": 120821,
+    "bytes": 121604,
     "raises": [
       {
         "from": 87525,
@@ -1518,6 +1518,12 @@
         "from": 117706,
         "to": 120821,
         "reason": "the mask charge (issue #2340): a mask-judged case's assembled review prompt carries the mask charge \u2014 what a segmentation result is and what correct means for one \u2014 and the review contract moves to version 11",
+        "issue": "#2340"
+      },
+      {
+        "from": 120821,
+        "to": 121604,
+        "reason": "the review record keeps the raw reply (issue #2340): review_entry records the final raw reply whole beside the parsed explanation \u2014 a reply that fails to parse leaves only a fragment in the explanation, and the fragment cannot carry a diagnosis of the reply's own form",
         "issue": "#2340"
       }
     ]
