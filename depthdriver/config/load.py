@@ -99,8 +99,21 @@ class Game:
 
         The pack's sizes are defaults (a pixel-art pack says 128/256); the game's [export]
         wins over them, and the hardcoded sizes stay the fallback (question 34)."""
-        return {"target": "godot", "canvas_px": 128, "source_px": 256, "pixels_per_metre": 128, "tileset": "tres",
+        return {"canvas_px": 128, "source_px": 256, "pixels_per_metre": 128, "tileset": "tres",
                 **((self.pack or {}).get("sizes") or {}), **(self.config.get("export") or {})}
+
+    @property
+    def delivery(self) -> list[str] | None:
+        """The project's delivery list: the target names [export]
+        `targets` carries, in the order the send calls them, or None
+        when the setting is absent — the send then writes the Godot
+        subject export alone, as projects have today. The list is
+        read here and nowhere else; the targets it names are data in
+        depthdriver/export/targets.py (issue #2313)."""
+        raw = (self.config.get("export") or {}).get("targets")
+        if raw is None:
+            return None
+        return [str(name) for name in raw]
 
     @property
     def protect(self) -> dict[str, list[str]]:

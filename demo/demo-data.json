@@ -10304,6 +10304,7 @@
             "data": {}
           }
         },
+        "sent": [],
         "template_of": null,
         "type": "coin",
         "updated": "2026-12-06T00:00",
@@ -12137,6 +12138,7 @@
             "data": {}
           }
         },
+        "sent": [],
         "studio": {
           "history": [
             {
@@ -13574,6 +13576,7 @@
             "data": {}
           }
         },
+        "sent": [],
         "template_of": null,
         "type": "lore",
         "updated": "2026-12-06T00:00",
@@ -15299,6 +15302,7 @@
             "data": {}
           }
         },
+        "sent": [],
         "template_of": null,
         "type": "slime",
         "updated": "2026-12-06T00:00",

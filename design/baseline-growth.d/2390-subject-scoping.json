@@ -1,19 +1,19 @@
 [
  {
   "baseline": "design/docs-baseline.json",
-  "from": 19830,
+  "from": 19970,
   "issue": "#2390",
   "path": "docs/CONFIG.md",
-  "reason": "issue #2390: the style-lock section gains the subject-scoping passage — the framing field's stand-down of the per-type style and the recipe's prompt, the negative_drop list in the views rows' form, both keys reserved data never spoken into a prompt, and the scoped note a run's record carries when a declaration fires; stated against the refreshed base, where another landing's own CONFIG.md growth stands recorded under its issue — this entry names only this change's passage (19830 to 20722)",
-  "to": 20722
+  "reason": "issue #2390: the style-lock section gains the subject-scoping passage — the framing field's stand-down of the per-type style and the recipe's prompt, the negative_drop list in the views rows' form, both keys reserved data never spoken into a prompt, and the scoped note a run's record carries when a declaration fires; stated against the refreshed base, where another landing's own CONFIG.md growth stands recorded under its issue — this entry names only this change's passage (19970 to 20862)",
+  "to": 20862
  },
  {
   "baseline": "design/file-cap-baseline.json",
-  "from": 44253,
+  "from": 44843,
   "issue": "#2390",
   "path": "depthdriver/config/load.py",
   "reason": "issue #2390: style_for gains the include_type keyword — composition's subject scoping reads the style with the type's own layer stood down (pack and game words only), the standing read's docstring naming the use",
-  "to": 44577
+  "to": 45167
  },
  {
   "baseline": "design/file-cap-baseline.json",
@@ -33,11 +33,11 @@
  },
  {
   "baseline": "design/file-cap-baseline.json",
-  "from": 207162,
+  "from": 208326,
   "issue": "#2390",
   "path": "depthdriver/mcp/server.py",
-  "reason": "issue #2390: the MCP run read carries the composition's scoped record when a subject declaration fired, beside the streams_excluded key in the same conditional form; stated against the refreshed base, where the file stands at 207162 under the landings that touched it — this entry names only this change's lines (207162 to 207246)",
-  "to": 207246
+  "reason": "issue #2390: the MCP run read carries the composition's scoped record when a subject declaration fired, beside the streams_excluded key in the same conditional form; stated against the refreshed base, where the file stands at 208326 under the landings that touched it — this entry names only this change's lines (208326 to 208410)",
+  "to": 208410
  },
  {
   "baseline": "design/file-cap-baseline.json",

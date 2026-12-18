@@ -451,6 +451,47 @@ named in `smoke-substrate.log` with both hashes. Installing a runner
 change is now one step — copy the script and the regenerated
 manifest together — and the cadence is the proof it landed.
 
+## Scraps and tenancy: the completion act and the live record (issue #2353)
+
+A job's step process runs with its stdout/stderr redirected to a
+`.tmp` pair in its lane's running folder, under a `.cmd.ps1`
+wrapper. Those three files are the job's scraps: they belong to
+the job's life, and they leave when it does.
+
+- **The completion act sweeps them.** The step process's end
+  removes the wrapper and the `.tmp` pair, with a short retry —
+  a process the job spawned can inherit the redirected-output
+  handle and hold a file past the job's own exit (the GR #1091
+  postmaster held its pair exactly that way, and the runner's
+  removal, then silent on failure, left the pair standing in
+  `running\` for a day). A scrap that still stands after the
+  retry is **named in the job's log** (`SCRAP LEFT STANDING`),
+  never silently left. Each runner then sweeps its lane's
+  running folder between jobs — the GPU runner at the top of
+  its loop, the CPU parent on the same pass that reaps finished
+  executors, keyed on its admission table — removing any
+  `.tmp`/`.cmd.ps1` whose job no longer stands there and naming
+  what it takes in `runner.log`. The startup recovery sweep
+  stands as before, behind both. A scrap can no longer stand
+  silently in a running folder.
+- **Tenancy is read from job records, never from folder
+  contents.** The gpu-smoke-fallback signal (the scripted watch
+  on the GPU lane) once parsed the queue status text — a listing
+  of the running folder's files — and read a finished job's
+  orphan scraps as a live productive tenant for six polls while
+  the lane stood empty (2026-12-18). It now reads the queue's
+  records in one ssh read: a job stands iff its job file stands
+  in `running\` (the runner moves it in at start and out to
+  `done\` at completion), and its last-activity is the newest of
+  the job file's mtime (the move-in: the start) and its output
+  streams' mtimes (a batch job's `<id>-stepN` streams included).
+  A standing job silent past the stall window — 1800 seconds,
+  denominated on #2353 from the channel's own record (the r7
+  re-standing job's 21 legitimate silent minutes against the
+  GR #1091 wedge's 69) — is no tenant: the signal names it
+  stalled and the smoke-only accounting proceeds. `.tmp` files
+  with no standing job file denominate nothing.
+
 ## Every laptop task starts windowless (issue #1564)
 
 The laptop is Vira's desktop, not a server: no process the machinery
@@ -576,3 +617,13 @@ hidden consoles and were verified windowless by the same sampling.
   GPU-class in effect now follows a `gpu` declaration only. The
   derivation matrix and live specimens stand on GR #1170's
   record.
+- 2026-12-18 (#2353, blind-hook cure): the completion act sweeps
+  a job's scraps — the step process removes its wrapper and
+  `.tmp` pair with a retry and names any survivor in the job
+  log, and each runner sweeps its lane's running folder between
+  jobs, naming what it takes. The gpu-smoke-fallback signal's
+  tenancy evidence is the queue's job records (a standing job
+  file plus its streams' mtimes, stall window 1800 s), never
+  the running folder's contents: the status-text parse that
+  read a finished job's orphan `.tmp` pair as a productive
+  tenant for six polls over an empty lane is retired.
