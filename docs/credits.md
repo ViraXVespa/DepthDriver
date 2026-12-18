@@ -53,7 +53,20 @@ first stood:
 - **GameAssetStudio** — by JaySpiffy, MIT
   ([github.com/JaySpiffy/GameAssetStudio](https://github.com/JaySpiffy/GameAssetStudio)).
   Thanked as a reference project for game-asset generation,
-  studied from outside the repo.
+  studied from outside the repo — and named as prior art
+  for the patterns DepthDriver takes up from it, each
+  recorded where its work lives: the OKLab palette lock on
+  its stills pipeline (for #1816, set-level tone drift);
+  the Character Hub's frame-level repair forms,
+  Single-Frame Reroll and Span Repair, with views checked
+  before animating (for the character and animation flow's
+  next design act); atomic world-kit exports, which
+  withhold the whole export when a required piece is
+  missing or changed (for the export-contract work in the
+  #2313 family); and its MCP surface's organization —
+  127 tools on a zero-dependency stdio server with bundled
+  agent skills — with its named per-class camera profiles,
+  studied as art for DepthDriver's own surfaces.
 - **MarkovJunior** — by mxgmn
   ([github.com/mxgmn/MarkovJunior](https://github.com/mxgmn/MarkovJunior)).
   Thanked for probabilistic programming as a generation
