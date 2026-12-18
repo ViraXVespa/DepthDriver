@@ -4,7 +4,7 @@
   ],
   "note": "The fingerprints the thirty-seven workflow cases carried until the export became a send (issue #2313, the delivery-target seam). Store.export and Store.export_many became Store.send \u2014 one send dispatching on the delivery targets a project's [export] targets list names \u2014 and Game gained the delivery read and lost the unread [export] target default. A case's fingerprint carries its driver identity \u2014 the source closure of the run path \u2014 and exactly two units moved in that closure: depthdriver.core.store.Store and depthdriver.config.load.Game, both of which stand in every case's closure, so every tracked case's driver identity moved, though no driver's behaviour changed and no case's ask, fixture or judge moved with it. The entries the laptop holds under the old values read stale and are owed a re-run under the code as it now stands.",
   "pin": "PRE_2313_WORKFLOW_FINGERPRINTS",
-  "seq": null,
+  "seq": 101,
   "supersedes": {
     "workflow:ace-step-1.5-turbo": "d12ad6f145cfb874",
     "workflow:direct3d-v3-1536": "dd449f908e400295",

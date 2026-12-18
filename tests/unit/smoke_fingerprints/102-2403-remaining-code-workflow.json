@@ -2,9 +2,9 @@
   "issues": [
     "#2403"
   ],
-  "note": "The workflow fingerprints the thirty-seven workflow cases carried until the same rename (issue #2403), the move the tracked record states — re-recorded on the merged tree like it, against the values the cases carried with the host file's [train] section (issue #1013) and the export-becoming-a-send (issue #2313) standing. The renamed prose across the depthdriver package stands in the shared code the workflow derivations hold, so the workflow values moved with the words, though no workflow's own bytes and no behaviour changed. The old values are owed a re-run under the code as it now stands.",
+  "note": "The workflow fingerprints the thirty-seven workflow cases carried until the same rename (issue #2403), the move the tracked record states \u2014 re-recorded on the merged tree like it, against the values the cases carried with the host file's [train] section (issue #1013) and the export-becoming-a-send (issue #2313) standing. The renamed prose across the depthdriver package stands in the shared code the workflow derivations hold, so the workflow values moved with the words, though no workflow's own bytes and no behaviour changed. The old values are owed a re-run under the code as it now stands.",
   "pin": "PRE_2403_REMAINING_CODE_WORKFLOW_FINGERPRINTS",
-  "seq": null,
+  "seq": 102,
   "supersedes": {
     "workflow:ace-step-1.5-turbo": "5180a5dcd64857ba",
     "workflow:direct3d-v3-1536": "6ba0ec3430bc87b5",
