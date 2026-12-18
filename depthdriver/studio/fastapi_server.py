@@ -607,10 +607,10 @@ class _OwnOrigin:
 
 
 def make_fastapi_app(game: Game, *, simulate: bool, pin: str = "",
-                     bind_host: str = "") -> FastAPI:
+                     bind_host: str = "", demo: bool = False) -> FastAPI:
     pin = str(pin or "")
     token = hashlib.sha256((pin + secrets.token_hex(16)).encode()).hexdigest() if pin else ""
-    api: Api = make_api(game, simulate)
+    api: Api = make_api(game, simulate, demo=demo)
     api.live_push = True  # this shell serves /api/studio/live (#755); info says so
 
     # No docs/openapi routes: /docs is a static path here, and the retired
@@ -922,10 +922,10 @@ class FastAPIServer:
 
 
 def make_fastapi_server(game: Game, *, host: str, port: int, simulate: bool,
-                        pin: str = "") -> FastAPIServer:
+                        pin: str = "", demo: bool = False) -> FastAPIServer:
     """The studio's server: the arguments and the handle the stdlib
     make_server presented, over the FastAPI shell."""
     return FastAPIServer(make_fastapi_app(game, simulate=simulate, pin=pin,
-                                          bind_host=host),
+                                          bind_host=host, demo=demo),
                          host=host, port=port)
 

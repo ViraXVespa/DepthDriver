@@ -16,8 +16,11 @@ and the smoke/golden runners all build on:
   can show the PIN box.
 - simulate_on: practice mode's switch (--simulate or DD_SIMULATE=1
   swaps in a separate store, with fake long jobs).
-- make_api: the Api over the real or practice backend, with its jobs
-  registry.
+- demo_on: the public demo's switch (--demo or DD_DEMO=1 — the real
+  backend over a populated demo store, with job submissions routed to
+  the simulated bodies; issue #2456).
+- make_api: the Api over the real, practice or demo backend, with its
+  jobs registry.
 """
 from __future__ import annotations
 
@@ -30,6 +33,7 @@ from depthdriver.core.jobs import Registry
 
 from .api import Api
 from .backend import Backend
+from .demo import DemoBackend
 from .sim import SimBackend
 
 WEB_DIR = Path(__file__).resolve().parent / "web"
@@ -50,7 +54,20 @@ def simulate_on(env: dict | None = None) -> bool:
     return any(str(env.get(k, "")).strip().lower() in ("1", "true", "yes", "on") for k in SIM_ENVS)
 
 
-def make_api(game: Game, simulate: bool) -> Api:
-    backend = SimBackend(game) if simulate else Backend(game)
+DEMO_ENVS = ("DD_DEMO",)
+
+
+def demo_on(env: dict | None = None) -> bool:
+    env = os.environ if env is None else env
+    return any(str(env.get(k, "")).strip().lower() in ("1", "true", "yes", "on") for k in DEMO_ENVS)
+
+
+def make_api(game: Game, simulate: bool, demo: bool = False) -> Api:
+    if demo:
+        backend: Backend = DemoBackend(game)
+    elif simulate:
+        backend = SimBackend(game)
+    else:
+        backend = Backend(game)
     registry = Registry(backend.layout.wip / "_studio" / "jobs.json")
     return Api(backend, registry)

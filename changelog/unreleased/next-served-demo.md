@@ -1,0 +1,5 @@
+bump: minor
+ship: yes
+kind: added
+
+The public demo is the real studio site, served (issue #2456, the Author's ruling): `dd studio --demo` serves the actual studio over a demo game whose store a new population build (tools/build_demo.py) filled with actual records — the sample subjects, the hero's reviewed picture, the seeded feedback reports, the workflow mark — and page events that submit jobs route to the simulated bodies, so a visitor's click makes practice output in the demo's own store and touches nothing real. The serve works on a copy of the population, remade at every start, so a restart resets the demo. With the served demo standing, the mirrored API and its guard apparatus are deleted: demo-api.js (the JS re-implementation of the whole /api/studio surface), the Pages snapshot build (tools/build_pages_demo.py) and the committed demo/ tree with its rebuild workflow, the fidelity test and its DEMO_OMITS bookkeeping, and the snapshot tests — the duplication they guarded no longer exists. The demo click-through now walks the served demo instead of the static build.
