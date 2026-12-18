@@ -498,7 +498,13 @@ def _run_workflow_case(case, game, client, fixture_paths: dict, out_root: Path,
     if case.judge == "tile":
         return done(verdicts.judge_tile(out, expect_size=spec["size"]), [out])
     if case.judge == "card":
-        return done(verdicts.judge_card(out, expect=spec.get("expect")), [out])
+        judged = verdicts.judge_card(out, expect=spec.get("expect"))
+        # The contents read (issue #2340) folds its measurements into
+        # the entry beside the card judge's own: the recorded verdicts
+        # for count, pairing and fill stand on them at review time.
+        judged["measurements"].update(
+            verdicts.judge_contents(out, expect=spec.get("expect")))
+        return done(judged, [out])
     if case.judge == "figure":
         return done(verdicts.judge_figure(out, expect_size=spec["size"]), [out])
     if case.judge == "guide":
@@ -541,7 +547,14 @@ def _run_workflow_case(case, game, client, fixture_paths: dict, out_root: Path,
         if made:
             return done(_video_verdict(made[0].stat().st_size), made)
         return done(_fail("the run saved no video file"), [])
-    return done(verdicts.judge_picture(out, expect_size=spec["size"], color=case.color), [out])
+    judged = verdicts.judge_picture(out, expect_size=spec["size"], color=case.color)
+    if spec.get("workflow") in cases_mod.SD_REFERENCE_STILLS:
+        # The SD reference stills draw the card from its text ask, so
+        # the contents read (issue #2340) folds into their entries the
+        # way it folds into a card case's — the declared contents are
+        # the card's own four shapes.
+        judged["measurements"].update(verdicts.judge_contents(out))
+    return done(judged, [out])
 
 
 def run_workflow_case(*args, **kwargs):
@@ -1061,6 +1074,15 @@ def _action_verdict(case, studio: _Studio, result: dict,
         placements = result.get("placements") or []
         if placements:
             judged["measurements"].update(verdicts.seat_read(first, placements[0]))
+        return judged, kept
+    if case.judge == "card":
+        # The variant action's card: judged as a picture, with the
+        # contents read (issue #2340) folded in the way the workflow
+        # card branch folds it — the case's expectation names the
+        # declared contents.
+        judged = verdicts.judge_picture(first, color=case.color)
+        judged["measurements"].update(
+            verdicts.judge_contents(first, expect=case.run.get("expect")))
         return judged, kept
     return verdicts.judge_picture(first, color=case.color), kept
 
