@@ -376,6 +376,145 @@ def judge_card(path: Path, *, expect: dict | None = None) -> dict:
     return result
 
 
+# The contents read's lines (issue #2340, extending #2357's measures
+# into the residue the smoke bar run's misses lived in). The read
+# works at a longest side of 256: a generation's texture averages out
+# under area-averaging while a shape's geometry is scale-free, and at
+# native resolution a textured ground's exact-modal colour can cover
+# 1% of the picture and its shapes shatter into sub-floor fragments
+# of colour words (the bar run's sdxl-turbo still: 99 yellow
+# fragments, none of them a content). A component under half a
+# percent of the picture is a speck — texture and anti-aliasing
+# debris, recorded in contents_specks, never a content. The fill
+# line: the fixture card's worst honest component reads 0.846 of its
+# declared shape's filled area (the triangle, whose edges bleed out
+# of its colour word's mask at this scale), every other honest
+# component across the bar run's evidence reads 0.96 or over, and
+# the ring the sd15 still drew for its disc reads 0.635 with its
+# centre naming the ground's yellow — the line sits between the
+# honest reads and the ring, and the centre leg stands independent
+# of it.
+CONTENTS_READ_SIDE = 256
+CONTENTS_SPECK_SHARE = 0.005
+CONTENTS_FILL_LINE = 0.72
+
+
+def _contents_shape(fill: float, aspect: float) -> str:
+    """The shape class a component's own geometry names: its filled
+    share of its bounding box, and the box's aspect for the quad
+    split. The bands are the flat-shape geometry's own — a filled
+    quad fills its box, a disc fills pi/4 of it, a triangle half —
+    each with room for a generation's soft edges."""
+    if fill >= 0.90:
+        return "square" if aspect <= 1.30 else "rectangle"
+    if 0.68 <= fill <= 0.88:
+        return "circle"
+    if 0.40 <= fill <= 0.62:
+        return "triangle"
+    return "other"
+
+
+def _contents_filled_area(shape: str, width: int, height: int) -> float:
+    """The area a filled shape of this kind takes inside a box of
+    this size — the denominator a component's fill is read against."""
+    if shape == "circle":
+        return float(np.pi) / 4.0 * width * height
+    if shape == "triangle":
+        return 0.5 * width * height
+    return float(width * height)
+
+
+def judge_contents(path: Path, *, expect: dict | None = None) -> dict:
+    """The card's contents, counted (issue #2340): the measurements
+    the runner folds into a card case's entry, and into the SD
+    reference stills' entries — how many contents the picture
+    carries, which colour-and-shape pairs they read as, and whether
+    each declared shape stands filled. The declared contents are
+    the case's expectation (its regions, the way judge_card takes
+    them) or, without one, the fixture card's own four shapes.
+
+    The read: the picture area-averaged to CONTENTS_READ_SIDE, every
+    pixel named by imaging.color's colour words; the ground is the
+    modal word; a content is an 8-connected mass of one non-ground
+    word at or over the speck floor, classed by its own geometry
+    (_contents_shape). Fill is settled per declared shape by the
+    largest mass of its declared colour: its area against the filled
+    area of the declared shape at its own box, and the word at its
+    centre. A picture that does not stand or does not decode folds
+    nothing — the measure did not speak. A thin shape drawn in a
+    colour the bands name as the ground's word is the ground to this
+    read (the zimage edit's pale outline ring names green): a stated
+    limit of word-band reads, judge_card's own property."""
+    from collections import Counter
+
+    from depthdriver.imaging._mask import components
+    from depthdriver.imaging.color import pixel_colour_names
+    from depthdriver.smoke.fixtures import CARD_REGION_COLOURS, CARD_SHAPES
+
+    if not Path(path).is_file():
+        return {}
+    try:
+        with Image.open(path) as im:
+            image = im.convert("RGB")
+    except (OSError, ValueError):
+        return {}
+    scale = CONTENTS_READ_SIDE / max(image.size)
+    if scale < 1:
+        image = image.resize((round(image.size[0] * scale),
+                              round(image.size[1] * scale)), Image.BOX)
+    rgb = np.asarray(image, dtype=np.uint8)
+    height, width = rgb.shape[:2]
+    total = height * width
+    names = pixel_colour_names(rgb)
+    ground = Counter(names.reshape(-1).tolist()).most_common(1)[0][0]
+    off_ground = names != ground
+    contents: list[dict] = []
+    specks = 0
+    for word in sorted(set(names[off_ground].tolist())):
+        count, labels, areas, _edges = components(off_ground & (names == word))
+        for label in range(1, count + 1):
+            area = areas[label]
+            if area < CONTENTS_SPECK_SHARE * total:
+                specks += 1
+                continue
+            ys, xs = np.nonzero(labels == label)
+            box_w = int(xs.max() - xs.min() + 1)
+            box_h = int(ys.max() - ys.min() + 1)
+            fill = area / (box_w * box_h)
+            contents.append({
+                "word": word,
+                "shape": _contents_shape(fill, max(box_w, box_h) / min(box_w, box_h)),
+                "area": area, "box": (box_w, box_h),
+                "centre": str(names[(int(ys.min()) + int(ys.max())) // 2,
+                                    (int(xs.min()) + int(xs.max())) // 2])})
+    regions = (expect or {}).get("regions") or CARD_REGION_COLOURS
+    declared = [(regions[shape], shape) for shape in CARD_SHAPES if shape in regions]
+    found = Counter(f"{c['word']} {c['shape']}" for c in contents)
+    wanted = Counter(f"{word} {shape}" for word, shape in declared)
+    unfilled: list[str] = []
+    ratios: list[float] = []
+    for word, shape in declared:
+        candidates = [c for c in contents if c["word"] == word]
+        if not candidates:
+            continue
+        biggest = max(candidates, key=lambda c: c["area"])
+        ratio = biggest["area"] / _contents_filled_area(shape, *biggest["box"])
+        ratios.append(ratio)
+        if ratio < CONTENTS_FILL_LINE or biggest["centre"] != word:
+            unfilled.append(f"{shape} (filled share {ratio:.2f}, "
+                            f"centre reads {biggest['centre']})")
+    out: dict = {"contents_count": len(contents),
+                 "contents_declared": len(declared),
+                 "contents_specks": specks,
+                 "contents_pairs": ", ".join(sorted(found.elements())),
+                 "contents_missing": ", ".join(sorted((wanted - found).elements())),
+                 "contents_extra": ", ".join(sorted((found - wanted).elements()))}
+    if ratios:
+        out["contents_fill"] = round(min(ratios), 3)
+        out["contents_unfilled"] = ", ".join(unfilled)
+    return out
+
+
 FIGURE_NOT_PROVEN = [
     "Whether the figure is the same person — the check reads the silhouette's proportions, placement and arm arrangement against the reference figure's, not an identity.",
     "Whether the cloak is well made — the check reads that a substantial share of the figure reads red, not the garment's shape or fall.",

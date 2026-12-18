@@ -158,65 +158,83 @@
   ]
  },
  {
-  "path": "depthdriver/clip/cli.py",
-  "bytes": 22827,
-  "raises": [
-   {
-    "from": 16211,
-    "to": 18340,
-    "reason": "docs/TOOLS.md",
-    "issue": "#2077"
-   },
-   {
-    "from": 18340,
-    "to": 19816,
-    "reason": "the loudness master (issue #2073): edit.py gains edit.master and its measured account, cli.py gains the master tool's argument shape and registry entry, TOOLS.md gains the master row and example",
-    "issue": "#2073"
-   },
-   {
-    "from": 19816,
-    "to": 21876,
-    "reason": "the title-animation landing, refreshed over the #2073 master landing: edit.py, cli.py and docs/TOOLS.md grow by the dd clip title tool on the merged tree, denominated per file in design/baseline-growth.d/2078-clip-edit.json, 2078-clip-cli.json and 2078-docs-tools.json (re-drafted on the merged tree)",
-    "issue": "#2078"
-   },
-   {
-    "from": 21876,
-    "to": 22827,
-    "reason": "cli.py gains the colourmatch tool: its runner, its --ref and --strength flags, and its TOOLS registry entry Re-denominated at the third landing refresh onto 4d3125e26: #2078's and #2393's landed raises had moved the bases (cli 21876, edit 114882, TOOLS 31336); this change's growth composes additively on the merged tree (the TOOLS list line now also carries #2078's `title`).",
-    "issue": "#2076"
-   }
-  ]
- },
+    "path": "depthdriver/clip/cli.py",
+    "bytes": 23288,
+    "raises": [
+      {
+        "from": 16211,
+        "to": 18340,
+        "reason": "docs/TOOLS.md",
+        "issue": "#2077"
+      },
+      {
+        "from": 18340,
+        "to": 19816,
+        "reason": "the loudness master (issue #2073): edit.py gains edit.master and its measured account, cli.py gains the master tool's argument shape and registry entry, TOOLS.md gains the master row and example",
+        "issue": "#2073"
+      },
+      {
+        "from": 19816,
+        "to": 21876,
+        "reason": "the title-animation landing, refreshed over the #2073 master landing: edit.py, cli.py and docs/TOOLS.md grow by the dd clip title tool on the merged tree, denominated per file in design/baseline-growth.d/2078-clip-edit.json, 2078-clip-cli.json and 2078-docs-tools.json (re-drafted on the merged tree)",
+        "issue": "#2078"
+      },
+      {
+        "from": 21876,
+        "to": 22827,
+        "reason": "cli.py gains the colourmatch tool: its runner, its --ref and --strength flags, and its TOOLS registry entry Re-denominated at the third landing refresh onto 4d3125e26: #2078's and #2393's landed raises had moved the bases (cli 21876, edit 114882, TOOLS 31336); this change's growth composes additively on the merged tree (the TOOLS list line now also carries #2078's `title`).",
+        "issue": "#2076"
+      },
+      {
+        "from": 22827,
+        "to": 23288,
+        "reason": "issue #2074: clip moves take a named easing curve \u2014 edit.py gains the curve machinery (the generalised _ease and _curve_expr, _blend_boundary, join's curve validation and manifest field, verify_join's containment reading for curved boundaries) and cli.py gains the --curve flags and the curve in both tools' results",
+        "issue": "#2074"
+      }
+    ]
+  },
  {
-  "path": "depthdriver/clip/edit.py",
-  "bytes": 123127,
-  "raises": [
-   {
-    "from": 95995,
-    "to": 104447,
-    "reason": "docs/TOOLS.md",
-    "issue": "#2077"
-   },
-   {
-    "from": 104447,
-    "to": 109027,
-    "reason": "the loudness master (issue #2073): edit.py gains edit.master and its measured account, cli.py gains the master tool's argument shape and registry entry, TOOLS.md gains the master row and example",
-    "issue": "#2073"
-   },
-   {
-    "from": 109027,
-    "to": 114882,
-    "reason": "the title-animation landing, refreshed over the #2073 master landing: edit.py, cli.py and docs/TOOLS.md grow by the dd clip title tool on the merged tree, denominated per file in design/baseline-growth.d/2078-clip-edit.json, 2078-clip-cli.json and 2078-docs-tools.json (re-drafted on the merged tree)",
-    "issue": "#2078"
-   },
-   {
-    "from": 114882,
-    "to": 123127,
-    "reason": "edit.py gains the colour match: the per-scene palette statistics over continuity's sampled frames, the gain and offset derivation with its clamps, the per-scene lookup application, and the measured before/after account read off the delivered file Re-denominated at the third landing refresh onto 4d3125e26: #2078's and #2393's landed raises had moved the bases (cli 21876, edit 114882, TOOLS 31336); this change's growth composes additively on the merged tree (the TOOLS list line now also carries #2078's `title`).",
-    "issue": "#2076"
-   }
-  ]
- },
+    "path": "depthdriver/clip/edit.py",
+    "bytes": 128712,
+    "raises": [
+      {
+        "from": 95995,
+        "to": 104447,
+        "reason": "docs/TOOLS.md",
+        "issue": "#2077"
+      },
+      {
+        "from": 104447,
+        "to": 109027,
+        "reason": "the loudness master (issue #2073): edit.py gains edit.master and its measured account, cli.py gains the master tool's argument shape and registry entry, TOOLS.md gains the master row and example",
+        "issue": "#2073"
+      },
+      {
+        "from": 109027,
+        "to": 114882,
+        "reason": "the title-animation landing, refreshed over the #2073 master landing: edit.py, cli.py and docs/TOOLS.md grow by the dd clip title tool on the merged tree, denominated per file in design/baseline-growth.d/2078-clip-edit.json, 2078-clip-cli.json and 2078-docs-tools.json (re-drafted on the merged tree)",
+        "issue": "#2078"
+      },
+      {
+        "from": 114882,
+        "to": 123127,
+        "reason": "edit.py gains the colour match: the per-scene palette statistics over continuity's sampled frames, the gain and offset derivation with its clamps, the per-scene lookup application, and the measured before/after account read off the delivered file Re-denominated at the third landing refresh onto 4d3125e26: #2078's and #2393's landed raises had moved the bases (cli 21876, edit 114882, TOOLS 31336); this change's growth composes additively on the merged tree (the TOOLS list line now also carries #2078's `title`).",
+        "issue": "#2076"
+      },
+      {
+        "from": 123127,
+        "to": 128670,
+        "reason": "issue #2074: clip moves take a named easing curve \u2014 edit.py gains the curve machinery (the generalised _ease and _curve_expr, _blend_boundary, join's curve validation and manifest field, verify_join's containment reading for curved boundaries) and cli.py gains the --curve flags and the curve in both tools' results",
+        "issue": "#2074"
+      },
+      {
+        "from": 128670,
+        "to": 128712,
+        "reason": "the diff-stale cure (issue #2074): join's new docstring stopped repeating the join verify's function name, so the growth record quoting that name (issue #1723's, in the ledger) stands as written; edit.py moved in the reword",
+        "issue": "#2074"
+      }
+    ]
+  },
  {
   "path": "depthdriver/comfy/client.py",
   "bytes": 28750
@@ -271,7 +289,7 @@
   },
  {
     "path": "depthdriver/config/load.py",
-    "bytes": 44002,
+    "bytes": 44253,
     "raises": [
       {
         "from": 35228,
@@ -314,6 +332,12 @@
         "to": 44002,
         "reason": "depthdriver/core/profiles.py",
         "issue": "#1855"
+      },
+      {
+        "from": 44002,
+        "to": 44253,
+        "reason": "issue #1905: a pack's second step of a kind stands in the chain \u2014 numbered pack instances, the satisfaction skip removed, the overlap flag where the pack is chosen and in dd check",
+        "issue": "#1905"
       }
     ]
   },
@@ -378,89 +402,101 @@
   ]
  },
  {
-  "path": "depthdriver/core/chain.py",
-  "bytes": 27949,
-  "raises": [
-   {
-    "from": 26280,
-    "to": 27949,
-    "reason": "chain edits refuse a linked step as a link target and a non-string step id, and a dangling unlink names its own step",
-    "issue": "#1890"
-   }
-  ]
- },
+    "path": "depthdriver/core/chain.py",
+    "bytes": 28489,
+    "raises": [
+      {
+        "from": 26280,
+        "to": 27949,
+        "reason": "chain edits refuse a linked step as a link target and a non-string step id, and a dangling unlink names its own step",
+        "issue": "#1890"
+      },
+      {
+        "from": 27949,
+        "to": 28489,
+        "reason": "issue #1905: a pack's second step of a kind stands in the chain \u2014 numbered pack instances, the satisfaction skip removed, the overlap flag where the pack is chosen and in dd check",
+        "issue": "#1905"
+      }
+    ]
+  },
  {
-  "path": "depthdriver/core/check.py",
-  "bytes": 15521,
-  "raises": [
-   {
-    "from": 11150,
-    "to": 11406,
-    "reason": "dd nodes lands (issue #2024): cli/main.py registers the nodes command beside setup, and core/check.py composes the registry's problems into dd check",
-    "issue": "#2024"
-   },
-   {
-    "from": 11406,
-    "to": 11863,
-    "reason": "issue #1933 adds the palette-snap skip and its plain-words warning to the pack, check, load and pack-choice surfaces",
-    "issue": "#1933"
-   },
-   {
-    "from": 11863,
-    "to": 12317,
-    "reason": "issue #1960's single-pass check: store.py gains the snapshot machinery (the bulk read_all routing, the once-validated load cache, the degradable fill) and check.py gains the snapshot with-block around its fourteen sweeps",
-    "issue": "#1960"
-   },
-   {
-    "from": 12317,
-    "to": 13068,
-    "reason": "the migration registry (issue #1948): the new core/migrations.py, the dd migrate --dry-run wiring in cli/main.py, and the schema-upgrade offer in core/check.py",
-    "issue": "#1948"
-   },
-   {
-    "from": 13068,
-    "to": 13551,
-    "reason": "the condition-key near-miss sweep (condition_key_notes in the data module), its dd check wiring and its progression design words land",
-    "issue": "#2121"
-   },
-   {
-    "from": 13551,
-    "to": 13637,
-    "reason": "issue #1745: plan_files judges presence at the recorded folder — the dest-anchored presence read in setup's download plan",
-    "issue": "#1745"
-   },
-   {
-    "from": 13637,
-    "to": 14122,
-    "reason": "the files store's index sweep and type-change move (issue #1957), composed on current main at the finishing pass",
-    "issue": "#1957"
-   },
-   {
-    "from": 14122,
-    "to": 14676,
-    "reason": "run_check composes the referential sweep beside the subject-reference sweep",
-    "issue": "#1954"
-   },
-   {
-    "from": 14676,
-    "to": 14974,
-    "reason": "issue #1955's export-staleness judgment: the store judges a sent subject's export against its record (core/store.py) and dd check composes the store's stale-export problems beside the data export's own (core/check.py)",
-    "issue": "#1955"
-   },
-   {
-    "from": 14974,
-    "to": 15102,
-    "reason": "issue #1952: the data layer carries the dialog and marker one-home machinery on the merged tree",
-    "issue": "#1952"
-   },
-   {
-    "from": 15102,
-    "to": 15521,
-    "reason": "issue #1914: a brick's requires, inputs and gates are read — the declarations reader lands in catalog/bricks.py and its shares land in load, check, the Build list and the doctor",
-    "issue": "#1914"
-   }
-  ]
- },
+    "path": "depthdriver/core/check.py",
+    "bytes": 15812,
+    "raises": [
+      {
+        "from": 11150,
+        "to": 11406,
+        "reason": "dd nodes lands (issue #2024): cli/main.py registers the nodes command beside setup, and core/check.py composes the registry's problems into dd check",
+        "issue": "#2024"
+      },
+      {
+        "from": 11406,
+        "to": 11863,
+        "reason": "issue #1933 adds the palette-snap skip and its plain-words warning to the pack, check, load and pack-choice surfaces",
+        "issue": "#1933"
+      },
+      {
+        "from": 11863,
+        "to": 12317,
+        "reason": "issue #1960's single-pass check: store.py gains the snapshot machinery (the bulk read_all routing, the once-validated load cache, the degradable fill) and check.py gains the snapshot with-block around its fourteen sweeps",
+        "issue": "#1960"
+      },
+      {
+        "from": 12317,
+        "to": 13068,
+        "reason": "the migration registry (issue #1948): the new core/migrations.py, the dd migrate --dry-run wiring in cli/main.py, and the schema-upgrade offer in core/check.py",
+        "issue": "#1948"
+      },
+      {
+        "from": 13068,
+        "to": 13551,
+        "reason": "the condition-key near-miss sweep (condition_key_notes in the data module), its dd check wiring and its progression design words land",
+        "issue": "#2121"
+      },
+      {
+        "from": 13551,
+        "to": 13637,
+        "reason": "issue #1745: plan_files judges presence at the recorded folder \u2014 the dest-anchored presence read in setup's download plan",
+        "issue": "#1745"
+      },
+      {
+        "from": 13637,
+        "to": 14122,
+        "reason": "the files store's index sweep and type-change move (issue #1957), composed on current main at the finishing pass",
+        "issue": "#1957"
+      },
+      {
+        "from": 14122,
+        "to": 14676,
+        "reason": "run_check composes the referential sweep beside the subject-reference sweep",
+        "issue": "#1954"
+      },
+      {
+        "from": 14676,
+        "to": 14974,
+        "reason": "issue #1955's export-staleness judgment: the store judges a sent subject's export against its record (core/store.py) and dd check composes the store's stale-export problems beside the data export's own (core/check.py)",
+        "issue": "#1955"
+      },
+      {
+        "from": 14974,
+        "to": 15102,
+        "reason": "issue #1952: the data layer carries the dialog and marker one-home machinery on the merged tree",
+        "issue": "#1952"
+      },
+      {
+        "from": 15102,
+        "to": 15521,
+        "reason": "issue #1914: a brick's requires, inputs and gates are read \u2014 the declarations reader lands in catalog/bricks.py and its shares land in load, check, the Build list and the doctor",
+        "issue": "#1914"
+      },
+      {
+        "from": 15521,
+        "to": 15812,
+        "reason": "issue #1905: a pack's second step of a kind stands in the chain \u2014 numbered pack instances, the satisfaction skip removed, the overlap flag where the pack is chosen and in dd check",
+        "issue": "#1905"
+      }
+    ]
+  },
  {
   "path": "depthdriver/core/flow.py",
   "bytes": 14171,
@@ -1349,7 +1385,7 @@
  },
  {
     "path": "depthdriver/smoke/arbitrate.py",
-    "bytes": 38013,
+    "bytes": 41341,
     "raises": [
       {
         "from": 15980,
@@ -1374,6 +1410,12 @@
         "to": 38013,
         "reason": "the overlay seat read (issue #2357, slice 3): the overlay action records its placements in picchecks.py, verdicts.py gains the seat read, the runner folds it into the overlay entry, and arbitrate settles the placement claim class",
         "issue": "#2357"
+      },
+      {
+        "from": 38013,
+        "to": 41341,
+        "reason": "the contents read (issue #2340): judge_contents and its recorded verdicts are new measured surface the issue denominates",
+        "issue": "#2340"
       }
     ]
   },
@@ -1572,7 +1614,7 @@
   },
  {
     "path": "depthdriver/smoke/runner.py",
-    "bytes": 88364,
+    "bytes": 89575,
     "raises": [
       {
         "from": 85088,
@@ -1603,12 +1645,18 @@
         "to": 88364,
         "reason": "the overlay seat read (issue #2357, slice 3): the overlay action records its placements in picchecks.py, verdicts.py gains the seat read, the runner folds it into the overlay entry, and arbitrate settles the placement claim class",
         "issue": "#2357"
+      },
+      {
+        "from": 88364,
+        "to": 89575,
+        "reason": "the contents read (issue #2340): judge_contents and its recorded verdicts are new measured surface the issue denominates",
+        "issue": "#2340"
       }
     ]
   },
  {
     "path": "depthdriver/smoke/verdicts.py",
-    "bytes": 130378,
+    "bytes": 137052,
     "raises": [
       {
         "from": 126749,
@@ -1621,6 +1669,12 @@
         "to": 130378,
         "reason": "the overlay seat read (issue #2357, slice 3): the overlay action records its placements in picchecks.py, verdicts.py gains the seat read, the runner folds it into the overlay entry, and arbitrate settles the placement claim class",
         "issue": "#2357"
+      },
+      {
+        "from": 130378,
+        "to": 137052,
+        "reason": "the contents read (issue #2340): judge_contents and its recorded verdicts are new measured surface the issue denominates",
+        "issue": "#2340"
       }
     ]
   },
@@ -1933,17 +1987,23 @@
   ]
  },
  {
-  "path": "depthdriver/style/packs.py",
-  "bytes": 13152,
-  "raises": [
-   {
-    "from": 11208,
-    "to": 13152,
-    "reason": "issue #1933 adds the palette-snap skip and its plain-words warning to the pack, check, load and pack-choice surfaces",
-    "issue": "#1933"
-   }
-  ]
- },
+    "path": "depthdriver/style/packs.py",
+    "bytes": 14789,
+    "raises": [
+      {
+        "from": 11208,
+        "to": 13152,
+        "reason": "issue #1933 adds the palette-snap skip and its plain-words warning to the pack, check, load and pack-choice surfaces",
+        "issue": "#1933"
+      },
+      {
+        "from": 13152,
+        "to": 14789,
+        "reason": "issue #1905: a pack's second step of a kind stands in the chain \u2014 numbered pack instances, the satisfaction skip removed, the overlap flag where the pack is chosen and in dd check",
+        "issue": "#1905"
+      }
+    ]
+  },
  {
   "path": "depthdriver/telemetry.py",
   "bytes": 18045
@@ -2021,59 +2081,71 @@
   ]
  },
  {
-  "path": "tools/baseline_growth.py",
-  "bytes": 16216,
-  "raises": [
-   {
-    "from": null,
-    "to": 15216,
-    "reason": "the baseline-growth append lands in the ledger tool (the record form, the chain check, the denomination write); the tool grows past the cap and enters the baseline as recorded debt",
-    "issue": "#2034"
-   },
-   {
-    "from": 15216,
-    "to": 15834,
-    "reason": "CI programme item 1: branches stop carrying the rendered baseline-growth ledger — the pawl names any ledger that differs from the base's and the append writes denominations only; both tools grow past the cap and the growth stands as recorded debt",
-    "issue": "#2211"
-   },
-   {
-    "from": 15834,
-    "to": 16216,
-    "reason": "the growth ledger render's route to main (issue #2256): the pawl learns the pure render diff, the renderer's docstring names the route",
-    "issue": "#2256"
-   }
-  ]
- },
+    "path": "tools/baseline_growth.py",
+    "bytes": 16325,
+    "raises": [
+      {
+        "from": null,
+        "to": 15216,
+        "reason": "the baseline-growth append lands in the ledger tool (the record form, the chain check, the denomination write); the tool grows past the cap and enters the baseline as recorded debt",
+        "issue": "#2034"
+      },
+      {
+        "from": 15216,
+        "to": 15834,
+        "reason": "CI programme item 1: branches stop carrying the rendered baseline-growth ledger \u2014 the pawl names any ledger that differs from the base's and the append writes denominations only; both tools grow past the cap and the growth stands as recorded debt",
+        "issue": "#2211"
+      },
+      {
+        "from": 15834,
+        "to": 16216,
+        "reason": "the growth ledger render's route to main (issue #2256): the pawl learns the pure render diff, the renderer's docstring names the route",
+        "issue": "#2256"
+      },
+      {
+        "from": 16216,
+        "to": 16325,
+        "reason": "issue #2401 (the banned-word scrub 1/5): the baseline machinery's accounting word is renamed to growth records throughout both tools \u2014 the longer plain noun grows the files past their caps; the growth stands as recorded debt",
+        "issue": "#2401"
+      }
+    ]
+  },
  {
-  "path": "tools/baseline_pawl.py",
-  "bytes": 24143,
-  "raises": [
-   {
-    "from": null,
-    "to": 12858,
-    "reason": "the baseline pawl grows past the cap judging growth denominations and verifying the rendered ledger; it enters the baseline as recorded debt",
-    "issue": "#2179"
-   },
-   {
-    "from": 12858,
-    "to": 17992,
-    "reason": "the pawl gains its landed read (issue #2187): the whole-ledger comparison, its two CLI flags and the landed pass lines",
-    "issue": "#2187"
-   },
-   {
-    "from": 17992,
-    "to": 18580,
-    "reason": "CI programme item 1: branches stop carrying the rendered baseline-growth ledger — the pawl names any ledger that differs from the base's and the append writes denominations only; both tools grow past the cap and the growth stands as recorded debt",
-    "issue": "#2211"
-   },
-   {
-    "from": 18505,
-    "to": 24143,
-    "reason": "the growth ledger render's route to main (issue #2256): the pawl learns the pure render diff, the renderer's docstring names the route",
-    "issue": "#2256"
-   }
-  ]
- },
+    "path": "tools/baseline_pawl.py",
+    "bytes": 24284,
+    "raises": [
+      {
+        "from": null,
+        "to": 12858,
+        "reason": "the baseline pawl grows past the cap judging growth denominations and verifying the rendered ledger; it enters the baseline as recorded debt",
+        "issue": "#2179"
+      },
+      {
+        "from": 12858,
+        "to": 17992,
+        "reason": "the pawl gains its landed read (issue #2187): the whole-ledger comparison, its two CLI flags and the landed pass lines",
+        "issue": "#2187"
+      },
+      {
+        "from": 17992,
+        "to": 18580,
+        "reason": "CI programme item 1: branches stop carrying the rendered baseline-growth ledger \u2014 the pawl names any ledger that differs from the base's and the append writes denominations only; both tools grow past the cap and the growth stands as recorded debt",
+        "issue": "#2211"
+      },
+      {
+        "from": 18505,
+        "to": 24143,
+        "reason": "the growth ledger render's route to main (issue #2256): the pawl learns the pure render diff, the renderer's docstring names the route",
+        "issue": "#2256"
+      },
+      {
+        "from": 24143,
+        "to": 24284,
+        "reason": "issue #2401 (the banned-word scrub 1/5): the baseline machinery's accounting word is renamed to growth records throughout both tools \u2014 the longer plain noun grows the files past their caps; the growth stands as recorded debt",
+        "issue": "#2401"
+      }
+    ]
+  },
  {
   "path": "tools/build_pages_demo.py",
   "bytes": 17889
@@ -2497,29 +2569,29 @@
   ]
  },
  {
-  "path": "tools/route.py",
-  "bytes": 19097,
-  "raises": [
-   {
-    "from": null,
-    "to": 15605,
-    "reason": "the board's routing command: selection on the organization's axes, derivation from each issue's record, and the routing act in the claims grammar's form",
-    "issue": "#2116"
-   },
-   {
-    "from": 15605,
-    "to": 18045,
-    "reason": "route derivation reads the board-finish denomination comment between the body birth field and the cache label, and the GitHub client reads an issue's comments as part of its record",
-    "issue": "#2118"
-   },
-   {
-    "from": 18045,
-    "to": 19097,
-    "reason": "the state-label consolidation: route.py gains derive_state and the sorter stops writing state labels",
-    "issue": "#2242"
-   }
-  ]
- },
+    "path": "tools/route.py",
+    "bytes": 19052,
+    "raises": [
+      {
+        "from": null,
+        "to": 15605,
+        "reason": "the board's routing command: selection on the organization's axes, derivation from each issue's record, and the routing act in the claims grammar's form",
+        "issue": "#2116"
+      },
+      {
+        "from": 15605,
+        "to": 18045,
+        "reason": "route derivation reads the board-finish denomination comment between the body birth field and the cache label, and the GitHub client reads an issue's comments as part of its record",
+        "issue": "#2118"
+      },
+      {
+        "from": 18045,
+        "to": 19097,
+        "reason": "the state-label consolidation: route.py gains derive_state and the sorter stops writing state labels",
+        "issue": "#2242"
+      }
+    ]
+  },
  {
   "path": "tools/run_batching.py",
   "bytes": 13049,

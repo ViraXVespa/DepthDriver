@@ -64,6 +64,22 @@ def make_scene(path: Path, colour="red", sec=2, rate=12, size="160x90", move="x=
     return path
 
 
+def make_solid(path: Path, colour="black", sec=2, rate=12, size="160x90") -> Path:
+    """One solid colour, still: the crossfade fixture — a blend of two solids reads as its own weight."""
+    clip.run(["-f", "lavfi", "-i", f"color=c={colour}:size={size}:rate={rate}:duration={sec}",
+              "-pix_fmt", "yuv420p", "-c:v", "libx264", str(path)])
+    return path
+
+
+def frame_means(path: Path) -> list:
+    """Every frame's mean level, decoded as grey thumbnails — the delivered file's own account."""
+    p = subprocess.run([clip.ffmpeg_path(), "-hide_banner", "-loglevel", "error", "-i", str(path),
+                        "-vf", "scale=64:36,format=gray", "-f", "rawvideo", "-"], capture_output=True)
+    raw = np.frombuffer(p.stdout, dtype=np.uint8)
+    n = raw.size // (64 * 36)
+    return [float(x) for x in raw[:n * 64 * 36].reshape(n, -1).mean(axis=1)]
+
+
 def make_tone_clip(path: Path, sec=2, freq=440, codec="aac", size="160x90", rate=12) -> Path:
     clip.run(["-f", "lavfi", "-i", f"testsrc2=size={size}:rate={rate}:duration={sec}",
               "-f", "lavfi", "-i", f"sine=frequency={freq}:duration={sec}",
@@ -304,6 +320,95 @@ class Clips(TempDirCase):
             f = edit.info(edit.fit(self.a, (90, 160), self.dir / f"f-{fill}.mp4", fill))
             self.assertEqual((f["w"], f["h"]), (90, 160), fill)
         self.assertEqual(edit.parse_box("0.5,0,0.5,1", 160, 90), (80.0, 0.0, 80.0, 90.0))
+
+    def test_zoom_travels_each_named_curve(self):
+        # Issue #2074: the view's position, read off the delivered frames. The fixture is a frame
+        # split black|white at x=80; the zoom travels from the top-left quarter box to the
+        # bottom-right, so the split's column in the output gives the view's x directly:
+        # view_x = 80 - boundary/2. Expected positions are grow.ease's own values.
+        from depthdriver.imaging.grow import ease
+        src = self.dir / "halves.mp4"
+        clip.run(["-f", "lavfi", "-i", "color=c=black:size=160x90:rate=12:duration=2",
+                  "-vf", "drawbox=x=80:y=0:w=80:h=90:color=white:t=fill",
+                  "-pix_fmt", "yuv420p", "-c:v", "libx264", str(src)])
+        for curve in ("linear", "smooth", "in", "out"):
+            out = edit.zoom(src, (0, 0, 80, 45), (80, 45, 80, 45), self.dir / f"z-{curve}.mp4", curve=curve)
+            names = edit.frames(out, self.dir / f"zf-{curve}", at=[0.5, 1.5])
+            for name, t in zip(names, (0.5, 1.5)):
+                cols = np.asarray(Image.open(self.dir / f"zf-{curve}" / name).convert("L"), dtype=float).mean(axis=0)
+                view_x = 80 - int(np.argmax(cols > 128)) / 2
+                self.assertAlmostEqual(view_x, 80 * ease(curve, t / 2), delta=4,
+                                       msg=f"{curve} at t={t}: view at {view_x}, the curve says {80 * ease(curve, t / 2)}")
+
+    def test_zoom_default_is_the_smooth_it_always_was(self):
+        plain = edit.zoom(self.a, (0, 0, 160, 90), (40, 20, 80, 45), self.dir / "zd.mp4")
+        named = edit.zoom(self.a, (0, 0, 160, 90), (40, 20, 80, 45), self.dir / "zs.mp4", curve="smooth")
+        self.assertEqual(plain.read_bytes(), named.read_bytes())    # the default path is byte for byte today's
+        linear = edit.zoom(self.a, (0, 0, 160, 90), (40, 20, 80, 45), self.dir / "zl.mp4", curve="linear")
+        self.assertNotEqual(plain.read_bytes(), linear.read_bytes())
+
+    def test_join_crossfade_travels_each_named_curve(self):
+        # Issue #2074: a black -> white crossfade's overlap frames are the blend's own weights,
+        # decoded off the delivered file. The blend construction's progress runs over the overlap's
+        # frames from first to last (j/(frames-1)); xfade's linear runs over the transition's
+        # frames (j/frames) — both measured on this construction. Curves must land on their own
+        # expectation and stand in the curve family's order at each sampled frame.
+        from depthdriver.imaging.grow import ease
+        black, white = make_solid(self.dir / "black.mp4"), make_solid(self.dir / "white.mp4", "white")
+        means = {}
+        for curve in ("linear", "smooth", "in", "out"):
+            out = edit.join([black, white], self.dir / f"jc-{curve}.mp4", fade=1.0, transition="fade", curve=curve)
+            self.assertAlmostEqual(edit.info(out)["sec"], 3.0, delta=0.3)
+            self.assertTrue(edit.verify_join(out)["ok"], edit.verify_join(out)["problems"])
+            means[curve] = frame_means(out)
+        for j in (3, 8):    # overlap frames 12..23; blend frame j is output frame 12+j
+            for curve in ("smooth", "in", "out"):
+                self.assertAlmostEqual(means[curve][12 + j], 255 * ease(curve, j / 11), delta=16,
+                                       msg=f"{curve} at overlap frame {j}")
+            self.assertAlmostEqual(means["linear"][12 + j], 255 * (j / 12), delta=16,
+                                   msg=f"linear at overlap frame {j}")
+        self.assertLess(means["in"][15], means["smooth"][15])
+        self.assertLess(means["smooth"][15], means["linear"][15])
+        self.assertLess(means["linear"][15], means["out"][15])
+        self.assertLess(means["in"][20], means["linear"][20])
+        self.assertLess(means["linear"][20], means["smooth"][20])
+        self.assertLess(means["smooth"][20], means["out"][20])
+
+    def test_join_curve_refusals_are_named(self):
+        with self.assertRaisesRegex(ValueError, "easing must be one of"):
+            edit.zoom(self.a, (0, 0, 160, 90), (40, 20, 80, 45), self.dir / "bad.mp4", curve="bogus")
+        with self.assertRaisesRegex(ValueError, "easing must be one of"):
+            edit.join([self.a, self.b], self.dir / "bad.mp4", fade=0.5, curve="bogus")
+        with self.assertRaisesRegex(ValueError, "shapes the fade transition's blend only"):
+            edit.join([self.a, self.b], self.dir / "bad.mp4", fade=0.5, transition="wipeleft", curve="smooth")
+        with self.assertRaisesRegex(ValueError, "no crossfade to shape"):
+            edit.join([self.a, self.b], self.dir / "bad.mp4", curve="smooth")
+        self.assertFalse((self.dir / "bad.mp4").exists())
+
+    def test_join_manifest_names_the_curve_and_the_cli_surfaces_it(self):
+        plain = edit.join([self.a, self.b], self.dir / "jm-c.mp4", fade=0.5)
+        self.assertEqual(json.loads(edit.join_manifest_path(plain).read_text())["curve"], "linear")
+        black, white = make_solid(self.dir / "bk.mp4"), make_solid(self.dir / "wh.mp4", "white")
+        out = self.dir / "jc-cli.mp4"
+        text, _ = cli("join", str(black), str(white), "--fade", "1", "--curve", "smooth",
+                      "--out", str(out), "--json")
+        res = json.loads(text)
+        self.assertEqual(res["curve"], "smooth")
+        self.assertEqual(json.loads(edit.join_manifest_path(out).read_text())["curve"], "smooth")
+        zout = self.dir / "z-cli.mp4"
+        text, _ = cli("zoom", str(self.a), "--box", "0,0,160,90", "--to", "40,20,80,45",
+                      "--curve", "in", "--out", str(zout), "--json")
+        self.assertEqual(json.loads(text)["curve"], "in")
+
+    def test_curved_join_keeps_its_audio_account(self):
+        a = make_tone_clip(self.dir / "ta.mp4", freq=440)
+        b = make_tone_clip(self.dir / "tb.mp4", freq=660)
+        out = edit.join([a, b], self.dir / "jca.mp4", fade=0.5, transition="fade", curve="in")
+        data = json.loads(edit.join_manifest_path(out).read_text())
+        self.assertEqual(data["curve"], "in")
+        self.assertEqual(data["audio"]["state"], "all-present")
+        self.assertAlmostEqual(edit.info(out)["sec"], 3.5, delta=0.3)
+        self.assertTrue(edit.verify_join(out)["ok"], edit.verify_join(out)["problems"])
 
     def test_frames(self):
         names = edit.frames(self.a, self.dir / "fr", every=0.5)

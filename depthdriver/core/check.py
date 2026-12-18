@@ -153,6 +153,11 @@ def run_check(game, how: str = "") -> dict:
     for w in packs_mod.missing_palette_warnings(getattr(game, "pack", None), game):
         if w not in warnings:
             warnings.append(w)
+    # The pack-overlap flag rides the same way (issue #1905): a pack step
+    # whose kind a type already has — both steps stand, and the user is told.
+    for w in packs_mod.overlap_warnings(getattr(game, "pack", None), game):
+        if w not in warnings:
+            warnings.append(w)
     for w in warnings:
         note(w)
     for p in chain.check_chains(game):

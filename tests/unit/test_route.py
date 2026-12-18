@@ -61,12 +61,12 @@ def board():
     gh.add_issue(6, "gpu smoke", labels=["row:smoke", "desk:pool", "needs:gpu"],
                  body="Labels only; the cache is its derivation.")
     gh.add_issue(7, "underived", labels=["desk:pool"], body="No fields here.")
-    gh.add_issue(8, "denominated programme", labels=["desk:pool"],
+    gh.add_issue(8, "programme by derivation comment", labels=["desk:pool"],
                  body="No fields here either.",
                  comments=["Board finish (DD #2116) — derivation under the adopted "
                            "organization: **Predicted row: programme.** Organized by "
                            "its citation, not by an area key."])
-    gh.add_issue(9, "denominated smoke", labels=["desk:pool"],
+    gh.add_issue(9, "smoke by derivation comment", labels=["desk:pool"],
                  body="No fields here either.",
                  comments=["Board finish (DD #2116) — derivation under the adopted "
                            "organization: **Predicted row: Smoke.**"])
@@ -90,7 +90,7 @@ class SelectionTests(unittest.TestCase):
         self.assertTrue(any(n.startswith("#4: programme exception") for n in named), named)
         self.assertTrue(any(n.startswith("#5: door:story-scenes exception") for n in named), named)
         self.assertTrue(any(n.startswith("#7:") for n in named), named)
-        # #8's only derivation is its denomination comment; it is named by it.
+        # #8's only derivation is its derivation comment; it is named by it.
         self.assertTrue(any(n.startswith("#8: programme exception") for n in named), named)
 
     def test_state_desk_and_needs_dimensions(self):
@@ -191,7 +191,7 @@ class DeriveTests(unittest.TestCase):
         self.assertEqual(rt.derive({"labels": ["row:bogus"], "body": ""}, ROWS)[0], "underived")
         self.assertEqual(rt.derive({"labels": [], "body": ""}, ROWS)[0], "underived")
 
-    def test_denomination_comment_is_read_when_the_body_has_no_field(self):
+    def test_derivation_comment_is_read_when_the_body_has_no_field(self):
         comment = ("Board finish (DD #2116) — derivation under the adopted "
                    "organization: **Predicted row: programme.** Organized by its citation.")
         # The pinned fixture (issue #2118): the comment is the only derivation.
@@ -206,27 +206,27 @@ class DeriveTests(unittest.TestCase):
                                      "comments": ["Board finish (DD #2116) — x: "
                                                   "**Predicted row: Smoke.**"]}, ROWS)[:2],
                          ("row", "smoke"))
-        # A denominated no-row is named by its denomination, not by an absence.
+        # A recorded no-row is named by its record, not by an absence.
         kind, _, note = rt.derive({"labels": [], "body": "",
                                    "comments": ["Board finish (DD #2116) — x: "
                                                 "**Predicted row: none.**"]}, ROWS)
         self.assertEqual(kind, "underived")
-        self.assertIn("denomination comment records no row", note)
+        self.assertIn("derivation comment records no row", note)
         kind, _, note = rt.derive({"labels": [], "body": "",
                                    "comments": ["Board finish (DD #2116) — x: "
                                                 "**Predicted row: underdetermined.**"]}, ROWS)
         self.assertEqual(kind, "underived")
         self.assertIn("underdetermined", note)
 
-    def test_denomination_precedence_body_then_comment_then_cache(self):
+    def test_derivation_precedence_body_then_comment_then_cache(self):
         comment = "Board finish (DD #2116) — x: **Predicted row: programme.**"
-        # The body birth field wins over the denomination comment.
+        # The body birth field wins over the derivation comment.
         self.assertEqual(rt.derive({"labels": [], "body": "**Predicted row:** Smoke",
                                      "comments": [comment]}, ROWS)[:2], ("row", "smoke"))
-        # The denomination comment wins over the cache label.
+        # The derivation comment wins over the cache label.
         self.assertEqual(rt.derive({"labels": ["row:smoke"], "body": "",
                                      "comments": [comment]}, ROWS)[:2], ("programme", None))
-        # A comment that is not a board finish denominates nothing.
+        # A comment that is not a board finish records nothing.
         self.assertEqual(rt.derive({"labels": ["row:smoke"], "body": "",
                                      "comments": ["Predicted row: programme"]}, ROWS)[:2],
                          ("row", "smoke"))

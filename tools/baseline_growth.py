@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Render the baseline growth ledger from its denominations.
+"""Render the baseline growth ledger from its growth records.
 
 Until issue #2179 the ledger (design/baseline-growth.json) was
 hand-carried by every landing that raised a size baseline: each
@@ -7,50 +7,50 @@ PR appended its records to the one shared file, and every time
 main moved under a branch a worker adjudicated the file's
 conflict by textual union — PR #2171 reconciled it three times
 in one flight; #2172/#2174/#2175 unioned it again. The records
-are mechanical (the measuring check denominates the raise it
+are mechanical (the measuring check records the raise it
 made: {baseline, path, from, to, reason, issue}), so the file
 is derived content, and derived content renders at landing —
 the shape GameRight #739 landed for its benchmark summaries
 (GameRight PR #801), carried here.
 
-The denominations are the source: design/baseline-growth.d/
+The growth records are the source: design/baseline-growth.d/
 holds one JSON file per change, each a list of that change's
 records, in an unshared file no other change touches. This
-tool renders the ledger as the union of the denominations —
+tool renders the ledger as the union of the growth records —
 files in name order, records in file order, a record standing
 on more than one file standing once — in one canonical form,
-so two renders of the same denominations agree byte for byte
+so two renders of the same growth records agree byte for byte
 and a second render changes nothing.
 
 The render lands as its own pull request (issue #2256):
-when a landing leaves denominations unrendered on main,
+when a landing leaves growth records unrendered on main,
 the landing desk runs this on a branch off current main
 and opens the render as the last step of its landing
 sequence. (Until this issue a workflow carried the render
 onto main by direct push; branch protection declines those
 pushes, GH006, so the carry was removed and the route
 became a pull request.) The baseline pawl
-(tools/baseline_pawl.py) verifies a change's denominations,
+(tools/baseline_pawl.py) verifies a change's growth records,
 and accepts a ledger difference only as that render —
-the baselines and denominations standing as they stood at
+the baselines and growth records standing as they stood at
 the base, the ledger standing as this tool's render of
 them — instead of adjudicating a hand-carried copy.
 
 By hand: `python tools/baseline_growth.py` verifies the
-committed ledger matches its denominations;
+committed ledger matches its growth records;
 `python tools/baseline_growth.py --write` re-renders it.
 
 Appending a record is this tool's other half (issue #2034):
 until it landed, a worker hand-wrote the change's
-denomination and hand-checked the chain — the record's "from"
+growth record and hand-checked the chain — the record's "from"
 is the baseline entry's value at the base, its "to" the
 entry's standing value, byte-exact — and the form was learned
-from failing reads. `--append` writes the denomination and
+from failing reads. `--append` writes the growth record and
 verifies the chain before anything is written; a malformed
 record is refused with the expected form named. It does not
-write the ledger (issue #2211): a branch carries denominations
+write the ledger (issue #2211): a branch carries growth records
 only, and the ledger renders on main at landing — the union
-the checks judge is computed from the denominations, never
+the checks judge is computed from the growth records, never
 read from a branch's copy of the ledger.
 """
 from __future__ import annotations
@@ -63,7 +63,7 @@ import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
-DENOM_DIR = "design/baseline-growth.d"
+GROWTH_RECORD_DIR = "design/baseline-growth.d"
 LEDGER = "design/baseline-growth.json"
 BASELINES = ("design/file-cap-baseline.json", "design/docs-baseline.json")
 ISSUE = re.compile(r"^#\d+$")
@@ -78,8 +78,8 @@ class Refusal(Exception):
     """The append is refused, in plain words; nothing is written."""
 
 
-def parse_denominations(text: str | None, rel: str) -> tuple[list[dict] | None, str]:
-    """([records] | None, problem): one denomination file's
+def parse_growth_records(text: str | None, rel: str) -> tuple[list[dict] | None, str]:
+    """([records] | None, problem): one growth record file's
     records. None means the file does not stand."""
     if text is None:
         return None, ""
@@ -93,7 +93,7 @@ def parse_denominations(text: str | None, rel: str) -> tuple[list[dict] | None, 
 
 
 def union_records(groups: list[list[dict]]) -> list[dict]:
-    """The union of denomination groups, in order: a record
+    """The union of growth record groups, in order: a record
     that stands on more than one group stands once, at its
     first standing."""
     seen: set[str] = set()
@@ -120,15 +120,15 @@ def render_text(records: list[dict]) -> str:
 
 
 def collect(root: Path) -> tuple[list[dict], list[str]]:
-    """(records, problems): the union of the denomination
+    """(records, problems): the union of the growth record
     files standing under root, in name order."""
-    denom_dir = root / DENOM_DIR
+    record_dir = root / GROWTH_RECORD_DIR
     groups: list[list[dict]] = []
     problems: list[str] = []
-    if denom_dir.is_dir():
-        for path in sorted(denom_dir.glob("*.json")):
-            records, problem = parse_denominations(
-                path.read_text(encoding="utf-8-sig"), f"{DENOM_DIR}/{path.name}")
+    if record_dir.is_dir():
+        for path in sorted(record_dir.glob("*.json")):
+            records, problem = parse_growth_records(
+                path.read_text(encoding="utf-8-sig"), f"{GROWTH_RECORD_DIR}/{path.name}")
             if problem:
                 problems.append(problem)
             else:
@@ -208,8 +208,8 @@ def append_record(root: Path, *, path: str, to: int, reason: str, issue: str,
                   slug: str, baseline: str | None = None,
                   frm: int | None = None, new_entry: bool = False,
                   base_ref: str = "HEAD") -> tuple[dict, str]:
-    """Write the record's denomination under root; returns
-    (record, denomination file name). The ledger is not
+    """Write the record's growth record under root; returns
+    (record, growth record file name). The ledger is not
     written: it renders on main at landing (issue #2211).
     Raises Refusal — nothing written — on any problem."""
     if frm is not None and new_entry:
@@ -245,18 +245,18 @@ def append_record(root: Path, *, path: str, to: int, reason: str, issue: str,
     if why:
         raise Refusal(f"the chain does not verify: {why}")
     name = f"{issue.lstrip('#')}-{slug}.json"
-    denom = root / DENOM_DIR / name
+    record_path = root / GROWTH_RECORD_DIR / name
     records: list[dict] = []
-    if denom.is_file():
-        records, problem = parse_denominations(
-            denom.read_text(encoding="utf-8-sig"), f"{DENOM_DIR}/{name}")
+    if record_path.is_file():
+        records, problem = parse_growth_records(
+            record_path.read_text(encoding="utf-8-sig"), f"{GROWTH_RECORD_DIR}/{name}")
         if problem:
             raise Refusal(problem)
         records = records or []
     if record in records:
-        raise Refusal(f"the record already stands in {DENOM_DIR}/{name}")
-    denom.parent.mkdir(parents=True, exist_ok=True)
-    denom.write_text(json.dumps(records + [record], sort_keys=True,
+        raise Refusal(f"the record already stands in {GROWTH_RECORD_DIR}/{name}")
+    record_path.parent.mkdir(parents=True, exist_ok=True)
+    record_path.write_text(json.dumps(records + [record], sort_keys=True,
                                 separators=(",", ":")) + "\n",
                      encoding="utf-8")
     all_records, problems = collect(root)
@@ -264,16 +264,16 @@ def append_record(root: Path, *, path: str, to: int, reason: str, issue: str,
         raise Refusal("; ".join(problems))
     if record not in all_records:
         raise Refusal("the appended record does not stand in the "
-                      "union of the tree's denominations")
+                      "union of the tree's growth records")
     return record, name
 
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--write", action="store_true",
-                    help="re-render the ledger from its denominations")
+                    help="re-render the ledger from its growth records")
     ap.add_argument("--append", action="store_true",
-                    help="append one record: write its denomination, "
+                    help="append one record: write its growth record, "
                          "the chain verified; the ledger is not written "
                          "(it renders on main at landing)")
     ap.add_argument("--path", "--file", dest="path",
@@ -283,7 +283,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--reason", help="why the entry rose")
     ap.add_argument("--issue", help="the authorising issue, #1234")
     ap.add_argument("--slug",
-                    help="the denomination's name slug (default: the "
+                    help="the growth record's name slug (default: the "
                          "path's stem)")
     ap.add_argument("--baseline", default=None,
                     help="the baseline the entry stands in (default: the "
@@ -316,9 +316,9 @@ def main(argv: list[str] | None = None) -> int:
             print(f"baseline_growth: refused — {exc}", file=sys.stderr)
             return 1
         print(f"baseline_growth: {record['path']} {record['from']} -> "
-              f"{record['to']} recorded in {DENOM_DIR}/{name}; the chain "
+              f"{record['to']} recorded in {GROWTH_RECORD_DIR}/{name}; the chain "
               "verifies, and the ledger is left as it stood — it renders "
-              "on main at landing from the landed denominations")
+              "on main at landing from the landed growth records")
         return 0
     records, problems = collect(REPO)
     if problems:
@@ -330,20 +330,20 @@ def main(argv: list[str] | None = None) -> int:
     if args.write:
         ledger.write_text(rendered, encoding="utf-8")
         print(f"baseline_growth: rendered {LEDGER} from "
-              f"{len(records)} denomination records")
+              f"{len(records)} growth records")
         return 0
     current = ledger.read_text(encoding="utf-8-sig") if ledger.is_file() else None
     if current != rendered:
         print(f"baseline_growth: {LEDGER} is not the render of the "
-              f"denominations in {DENOM_DIR}/ — it renders at landing, "
+              f"growth records in {GROWTH_RECORD_DIR}/ — it renders at landing, "
               "not by hand; run `python tools/baseline_growth.py --write` "
-              "over the landed denominations to see the rendered form. "
+              "over the landed growth records to see the rendered form. "
               "On a branch this difference is the expected state until "
               "landing (issue #2211): the ledger stands as it stood at "
-              "the base, and the pawl judges the branch's denominations")
+              "the base, and the pawl judges the branch's growth records")
         return 1
     print(f"baseline_growth: {LEDGER} is the render of its "
-          f"{len(records)} denomination records")
+          f"{len(records)} growth records")
     return 0
 
 
