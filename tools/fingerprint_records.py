@@ -29,11 +29,11 @@ the route this replaced numbered records in a follow-up pull
 request after the change landed, which left the records standing
 in flight on main as a prescribed debt, and two moves landing in
 flight in one window wrote the later record against the wrong
-base with no lawful cure). In flight the fold
-(tests/unit/test_smoke.py) reads an unnumbered record after the
-standing chain, which is where it will stand when numbered; the
-chain check still arbitrates a record written against a moved
-base, on the branch that must reconcile it.
+base with no lawful cure). In flight the smoke corpus's fold
+test reads an unnumbered record after the standing chain, which
+is where it will stand when numbered; the chain check still
+arbitrates a record written against a moved base, on the branch
+that must reconcile it.
 
 check is the gate's leg (run by tools/check_pr.py): over the
 change against the base it names —
