@@ -836,6 +836,11 @@ def _data_tools() -> list[_Tool]:
                     kohya=_opt(_bool("also write the kohya sd-scripts dataset config (dataset_config.toml) into the dataset folder")),
                     repeats=_opt(_int("the kohya subset's repeats (default: enough for about 300 training instances); only with kohya"))),
               _h_export_dataset),
+        _Tool("export_send", "Send subjects to the game's delivery targets (the [export] targets list): the Godot subject export and the export index, the plain-files delivery folders — the send the studio's step performs, driven from outside. The report names, per subject, the document path when the Godot target wrote, the targets that wrote, and any target that failed, in plain words. Needs --write. Not for the whole game's data export, use export_data.",
+              _args("subjects", subjects=_strs("the subject ids to send"),
+                    areas=_opt(_strs("send only these areas (default: every area each subject has)")),
+                    bypass=_opt(_bool("send even when a subject carries a hard redo flag"))),
+              _h_export_send),
         _Tool("train_lora", "Prepare a LoRA training run and submit it as one laptop-queue job: from a subject (type and id — its ref-pool dataset is refreshed through export_dataset's kohya path) or from a dataset folder standing as it is. The run folder beside the dataset holds the dataset config, the full training argument set, the generated job script and the run record (trainer and its pinned commit, architecture, base model, dim/alpha, learning rate, epochs, seed, trigger); the job runs the Kohya-family trainer for the architecture (sd-scripts for sdxl/flux1, musubi-tuner for flux2-klein) on the gpu-host and lands the .safetensors and train.log in the run folder. Model and trainer paths come from the arguments or the host file's [train] section. submit=false prepares everything and submits nothing. The training itself is GPU work; this prepares and queues it. Needs --write.",
               _args("arch", type=_opt(_str("the subject type (with id, for a subject run)")),
                     id=_opt(_str("the subject id (with type, for a subject run)")),
@@ -1362,6 +1367,12 @@ def _h_export_dataset(server: "Server", args: dict) -> dict:
             "trigger": doc["trigger"], "kohya": doc.get("kohya")}
 
 
+def _h_export_send(server: "Server", args: dict) -> dict:
+    server._need_write()
+    reports = server.backend.store.send(list(args["subjects"]), args.get("areas") or None,
+                                        bypass_hard=bool(args.get("bypass")))
+    return {"sent": [{key: report[key] for key in ("id", "type", "name", "path", "sent", "failed")}
+                     for report in reports]}
 def _h_train_lora(server: "Server", args: dict) -> dict:
     server._need_write()
     from pathlib import Path

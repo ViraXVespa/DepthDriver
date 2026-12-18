@@ -261,18 +261,18 @@ class TestConfigStep(RegistryCase):
         path = root / "depthdriver.toml"
         before = path.read_text(encoding="utf-8")
 
-        def rename_target(text: str) -> str:
-            return migrations.rename_config_key(text, "export", "target", "engine")
+        def rename_canvas(text: str) -> str:
+            return migrations.rename_config_key(text, "export", "canvas_px", "canvas")
 
-        migrations.register_step("config", 1, "rename the export target key to engine",
-                                 rename_target)
+        migrations.register_step("config", 1, "rename the export canvas key to canvas",
+                                 rename_canvas)
         with self.current(config=2):
             report = migrations.apply_upgrades(self.game(root))
         self.assertEqual(report.refused, [])
         after = path.read_text(encoding="utf-8")
         self.assertIn('schema = "dd.config/2"', after)
-        self.assertIn('engine = "godot"', after)
-        self.assertNotIn('target = "godot"', after)
+        self.assertIn('canvas = 64', after)
+        self.assertNotIn('canvas_px = 64', after)
         # The game's own comments and order survive: only the stamp and
         # the renamed line differ.
         self.assertIn("# A tiny fake game for DepthDriver's tests.", after)

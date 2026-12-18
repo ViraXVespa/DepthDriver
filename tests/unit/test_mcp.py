@@ -555,6 +555,20 @@ class McpCase(GameCase):
         self.assertEqual(out["subjects"], 3)
         self.assertTrue(Path(out["path"]).is_file())
 
+    def test_export_send_tool(self):
+        # The send an outside agent drives (issue #2313): read-only
+        # refuses, and a write call sends the named subjects to the
+        # game's delivery targets and reports what wrote.
+        got = self.call("export_send", {"subjects": ["hero"]})
+        self.assertTrue(got.get("isError"))
+        self.assertIn("read-only", got["text"])
+        out = self.call("export_send", {"subjects": ["hero"]}, write=True)
+        (report,) = out["sent"]
+        self.assertEqual(report["id"], "hero")
+        self.assertEqual(report["sent"], ["godot"])
+        self.assertEqual(report["failed"], [])
+        self.assertTrue(Path(report["path"]).is_file())
+
     # ---- prompt composition and the art-needs map (issue #1018) --------------
 
     def _cli_dry_run(self, *argv):

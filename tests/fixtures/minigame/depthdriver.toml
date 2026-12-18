@@ -17,7 +17,6 @@ order = ["hero", "slime", "coin", "lore"]
 backend = "files"
 
 [export]
-target = "godot"
 canvas_px = 64
 source_px = 128
 pixels_per_metre = 64
