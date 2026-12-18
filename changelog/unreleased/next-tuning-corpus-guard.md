@@ -1,0 +1,5 @@
+bump: minor
+ship: yes
+kind: added
+
+The VL tuning corpus's bar set gains an enrolment guard (issue #2340): a specimen statement now names, beside its case and expected answer, the decisive property its verdict turns on, the settling route that verdict rests on — a named measure or an arbitrable claim class for a defect specimen, the named reads for a good one — and its material class, reproduced or drawn. `depthdriver.smoke.tuningcorpus.check_bar_set` refuses a set that states less: a defect specimen with no catch route, a residue specimen standing inside the bar's denominators, or a drawn specimen whose viewed artifact is not pinned in the corpus's keeping by its sha256. The guard is what a pilot or bar staging's prep runs before the channel spends; its known-answer fixtures are the record of the broken test it answers — action:generate@decoration/art, a defect specimen no read could settle whose expected answer flipped between standings on its draw, which now stands in the corpus record as a named residue specimen outside the bar.
