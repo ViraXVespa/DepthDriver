@@ -1274,23 +1274,29 @@
   ]
  },
  {
-  "path": "depthdriver/smoke/arbitrate.py",
-  "bytes": 34470,
-  "raises": [
-   {
-    "from": 15980,
-    "to": 21027,
-    "reason": "the arbitration settler's fixes: the centroid line, the colour waiver, the token-grain vocabulary, the blank line",
-    "issue": "#2136"
-   },
-   {
-    "from": 21027,
-    "to": 34470,
-    "reason": "the measurement-first replacement (issue #2357, slice 1): arbitrate.py gains the replacement denomination, two settlers, measured_verdicts and claim_disposed; review.py gains the measured standing in run_reviews — both denominated per-change in design/baseline-growth.d/2357-measurement-first-slice1.json",
-    "issue": "#2357"
-   }
-  ]
- },
+    "path": "depthdriver/smoke/arbitrate.py",
+    "bytes": 35059,
+    "raises": [
+      {
+        "from": 15980,
+        "to": 21027,
+        "reason": "the arbitration settler's fixes: the centroid line, the colour waiver, the token-grain vocabulary, the blank line",
+        "issue": "#2136"
+      },
+      {
+        "from": 21027,
+        "to": 34470,
+        "reason": "the measurement-first replacement (issue #2357, slice 1): arbitrate.py gains the replacement denomination, two settlers, measured_verdicts and claim_disposed; review.py gains the measured standing in run_reviews \u2014 both denominated per-change in design/baseline-growth.d/2357-measurement-first-slice1.json",
+        "issue": "#2357"
+      },
+      {
+        "from": 34470,
+        "to": 35059,
+        "reason": "the composition landing (issue #2356 under the Author's ruling of 2026-12-17): issue #2357's measurement replacement, landed first, composed with issue #2356's gate \u2014 review.py carries the composed verdict path and arbitrate.py's docstring carries the residue sentence as the ruling reversed it",
+        "issue": "#2356"
+      }
+    ]
+  },
  {
   "path": "depthdriver/smoke/artifacts.py",
   "bytes": 14063
@@ -1377,71 +1383,77 @@
   "bytes": 15660
  },
  {
-  "path": "depthdriver/smoke/review.py",
-  "bytes": 114315,
-  "raises": [
-   {
-    "from": 87525,
-    "to": 90501,
-    "reason": "the mesh prompt floors (issues #2008-#2012): the part-inventory charge in review.py, the occupancy-leg decoupling in corroborate.py, the shared clay frame and right view in the smoke media module",
-    "issue": "#2008"
-   },
-   {
-    "from": 90501,
-    "to": 96318,
-    "reason": "the shared mesh-prompt defect fixes (#2045-#2048): the inventory charge rebuilt per case from corroborate.PARTS and the declared-parts derivation, the mesh question set, and the contract version 6 record",
-    "issue": "#2045"
-   },
-   {
-    "from": 96318,
-    "to": 97897,
-    "reason": "the review-words batch: the promptless action stand-in names the action and its inputs (review contract 7), and the runner derives setup roles from what the setup made",
-    "issue": "#2051"
-   },
-   {
-    "from": 97897,
-    "to": 97953,
-    "reason": "arbitrate_review carries the case's colour expectation to the colour settlement",
-    "issue": "#2136"
-   },
-   {
-    "from": 97953,
-    "to": 104122,
-    "reason": "the J7 meshset charge/presentation fix: the charge seam in review.py, plural-reference enrolment in harvest.py, presentation scoping and plural fabrication in run.py, the references/prompt contract in setlib.py",
-    "issue": "#2155"
-   },
-   {
-    "from": 104122,
-    "to": 106966,
-    "reason": "the proportion leg of the inventory charge: the size question the bands settlement promises, charged where declared parts stand with their bands",
-    "issue": "#2176"
-   },
-   {
-    "from": 106966,
-    "to": 109322,
-    "reason": "issue #2146: the promptless-declared charge presentation — the review slot denominates the declared shape and carries the case purpose as its charge (review.py), and coverage rows carry the action declared promptless shape (coverage.py)",
-    "issue": "#2146"
-   },
-   {
-    "from": 109322,
-    "to": 111688,
-    "reason": "the proportion fix (issue #2176): the view-scoped proportion settlement in corroborate.py, and in review.py the proportion leg charged wherever declared parts stand with the diminished-part naming and the version 10 contract note — the size question asked in every enrolment shape, settled only on a view whose measure was successfully taken",
-    "issue": "#2176"
-   },
-   {
-    "from": 111688,
-    "to": 112051,
-    "reason": "issue #2321: the panel verdict rides the corroboration context — _panel_verdict and the bounded progress record in corroborate.py; the progress line and the judged record's claim count in the meshset run",
-    "issue": "#2321"
-   },
-   {
-    "from": 112051,
-    "to": 114315,
-    "reason": "the measurement-first replacement (issue #2357, slice 1): arbitrate.py gains the replacement denomination, two settlers, measured_verdicts and claim_disposed; review.py gains the measured standing in run_reviews — both denominated per-change in design/baseline-growth.d/2357-measurement-first-slice1.json",
-    "issue": "#2357"
-   }
-  ]
- },
+    "path": "depthdriver/smoke/review.py",
+    "bytes": 117706,
+    "raises": [
+      {
+        "from": 87525,
+        "to": 90501,
+        "reason": "the mesh prompt floors (issues #2008-#2012): the part-inventory charge in review.py, the occupancy-leg decoupling in corroborate.py, the shared clay frame and right view in the smoke media module",
+        "issue": "#2008"
+      },
+      {
+        "from": 90501,
+        "to": 96318,
+        "reason": "the shared mesh-prompt defect fixes (#2045-#2048): the inventory charge rebuilt per case from corroborate.PARTS and the declared-parts derivation, the mesh question set, and the contract version 6 record",
+        "issue": "#2045"
+      },
+      {
+        "from": 96318,
+        "to": 97897,
+        "reason": "the review-words batch: the promptless action stand-in names the action and its inputs (review contract 7), and the runner derives setup roles from what the setup made",
+        "issue": "#2051"
+      },
+      {
+        "from": 97897,
+        "to": 97953,
+        "reason": "arbitrate_review carries the case's colour expectation to the colour settlement",
+        "issue": "#2136"
+      },
+      {
+        "from": 97953,
+        "to": 104122,
+        "reason": "the J7 meshset charge/presentation fix: the charge seam in review.py, plural-reference enrolment in harvest.py, presentation scoping and plural fabrication in run.py, the references/prompt contract in setlib.py",
+        "issue": "#2155"
+      },
+      {
+        "from": 104122,
+        "to": 106966,
+        "reason": "the proportion leg of the inventory charge: the size question the bands settlement promises, charged where declared parts stand with their bands",
+        "issue": "#2176"
+      },
+      {
+        "from": 106966,
+        "to": 109322,
+        "reason": "issue #2146: the promptless-declared charge presentation \u2014 the review slot denominates the declared shape and carries the case purpose as its charge (review.py), and coverage rows carry the action declared promptless shape (coverage.py)",
+        "issue": "#2146"
+      },
+      {
+        "from": 109322,
+        "to": 111688,
+        "reason": "the proportion fix (issue #2176): the view-scoped proportion settlement in corroborate.py, and in review.py the proportion leg charged wherever declared parts stand with the diminished-part naming and the version 10 contract note \u2014 the size question asked in every enrolment shape, settled only on a view whose measure was successfully taken",
+        "issue": "#2176"
+      },
+      {
+        "from": 111688,
+        "to": 112051,
+        "reason": "issue #2321: the panel verdict rides the corroboration context \u2014 _panel_verdict and the bounded progress record in corroborate.py; the progress line and the judged record's claim count in the meshset run",
+        "issue": "#2321"
+      },
+      {
+        "from": 112051,
+        "to": 114315,
+        "reason": "the measurement-first replacement (issue #2357, slice 1): arbitrate.py gains the replacement denomination, two settlers, measured_verdicts and claim_disposed; review.py gains the measured standing in run_reviews \u2014 both denominated per-change in design/baseline-growth.d/2357-measurement-first-slice1.json",
+        "issue": "#2357"
+      },
+      {
+        "from": 114315,
+        "to": 117706,
+        "reason": "the composition landing (issue #2356 under the Author's ruling of 2026-12-17): issue #2357's measurement replacement, landed first, composed with issue #2356's gate \u2014 review.py carries the composed verdict path and arbitrate.py's docstring carries the residue sentence as the ruling reversed it",
+        "issue": "#2356"
+      }
+    ]
+  },
  {
   "path": "depthdriver/smoke/runner.py",
   "bytes": 87204,
