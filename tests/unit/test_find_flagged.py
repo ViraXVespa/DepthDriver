@@ -119,9 +119,14 @@ class MainRuns(unittest.TestCase):
         # The helper run over everything git would publish, with the real
         # lists, must agree with the release check: no hit on a line that
         # does not carry release-check: allow (the check lists those but
-        # does not fail; server.py's kept alias is one).
+        # does not fail; server.py's kept alias is one). The files the
+        # guard itself exempts from the game-word scan by ruling (the
+        # root NOTICE, issue #2429) stand outside this agreement read,
+        # exactly as they stand outside the check.
         hashed, plain, _ = rc.load_words()
         for path in rc.files():
+            if path.resolve().relative_to(rc.REPO.resolve()).as_posix() in rc.GAME_WORD_EXEMPT_FILES:
+                continue
             try:
                 text = path.read_text(encoding="utf-8")
             except (UnicodeDecodeError, OSError):
