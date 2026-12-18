@@ -42,14 +42,15 @@ def t_trim(a):
 
 
 def t_join(a):
-    out = edit.join(a.clip, _out(a, "join"), a.fade, a.transition)
+    out = edit.join(a.clip, _out(a, "join"), a.fade, a.transition, a.curve)
     manifest = edit.join_manifest_path(out)
     res = _done(out)
     res["manifest"] = str(manifest)
     res["outputs"] = [str(out), str(manifest)]
-    acct = json.loads(manifest.read_text(encoding="utf-8")).get("audio")
-    if acct:
-        res["audio"] = acct
+    data = json.loads(manifest.read_text(encoding="utf-8"))
+    res["curve"] = data.get("curve")
+    if data.get("audio"):
+        res["audio"] = data["audio"]
     return res
 
 
@@ -174,7 +175,7 @@ def t_crop(a):
 def t_zoom(a):
     info = edit.info(a.clip)
     return _done(edit.zoom(a.clip, edit.parse_box(a.box, info["w"], info["h"]), edit.parse_box(a.to, info["w"], info["h"]), _out(a, "zoom"),
-                           edit.size_of(a.size) if a.size else (0, 0), a.start, a.dur))
+                           edit.size_of(a.size) if a.size else (0, 0), a.start, a.dur, a.curve), curve=a.curve)
 
 
 def t_fit(a):
@@ -235,6 +236,7 @@ def _s_join(p):
     p.add_argument("clip", nargs="+", help="two or more clips, in order")
     p.add_argument("--fade", type=float, default=0.0, help="seconds of crossfade at each cut (default 0: a plain cut)")
     p.add_argument("--transition", default="fade", choices=edit.TRANSITIONS, help="the crossfade look (default fade)")
+    p.add_argument("--curve", default="linear", choices=EASINGS, help="the easing curve the fade transition's picture blend travels (default linear)")
     _out_flag(p)
 
 
@@ -364,6 +366,7 @@ def _s_zoom(p):
     p.add_argument("--to", required=True, help="the view to end on, X,Y,W,H")
     p.add_argument("--start", type=float, default=0.0, help="when the move starts, in seconds")
     p.add_argument("--dur", type=float, default=0.0, help="how long it takes (default: the whole clip)")
+    p.add_argument("--curve", default="smooth", choices=EASINGS, help="the easing curve the move travels (default smooth)")
     p.add_argument("--size", help="output size: x, x-square, x-portrait or WxH")
     _out_flag(p)
 
@@ -399,7 +402,7 @@ def _s_export(p):
 TOOLS = [
     ("info", "size, frame rate, length, file size and codec of a clip", t_info, _s_info),
     ("trim", "keep part of a clip", t_trim, _s_trim),
-    ("join", "join clips in order, with a plain cut or a crossfade, soundtracks joined too; writes the join's interval manifest (with each part's audio disposition) beside the output", t_join, _s_join),
+    ("join", "join clips in order, with a plain cut or a crossfade whose picture blend can travel a named easing curve, soundtracks joined too; writes the join's interval manifest (with each part's audio disposition and the curve it used) beside the output", t_join, _s_join),
     ("verify", "check a joined clip against the interval manifest its join published", t_verify, _s_verify),
     ("audiocheck", "prove a clip's soundtrack sits where its picture says: a source template's offset in the delivered audio, the attack peak against a claimed frame, RMS continuity and the closing fade", t_audiocheck, _s_audiocheck),
     ("mix", "lay a music bed under a clip's voice: the bed ducks by --duck dB where the voice speaks (its attack and release timed), takes a hit at each --hit cut point, and loops or trims to the clip's length; the picture is carried untouched and the result carries the mix's measured account", t_mix, _s_mix),
@@ -413,7 +416,7 @@ TOOLS = [
     ("wipe", "before/after slider: a line sweeps across and reveals the second clip", t_wipe, _s_wipe),
     ("pip", "a small clip in a corner of a big one", t_pip, _s_pip),
     ("crop", "cut a clip to a box", t_crop, _s_crop),
-    ("zoom", "animated zoom and pan from one box to another", t_zoom, _s_zoom),
+    ("zoom", "animated zoom and pan from one box to another, travelling a named easing curve", t_zoom, _s_zoom),
     ("fit", "scale a clip to an exact size with bars, a crop or a blurred fill", t_fit, _s_fit),
     ("frames", "save still frames from a clip as PNG", t_frames, _s_frames),
     ("seqextract", "save the frames at given indexes as PNG, counted by decoding the stream in order — safe on joined files, where a frame-counting filter's counter restarts at a mid-stream parameter change", t_seqextract, _s_seqextract),
