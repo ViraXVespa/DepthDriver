@@ -349,7 +349,22 @@ OUTCOMES = ("pass", "fail", "unparseable")
 # for not being the head it covered, on a case whose own
 # placement measurements read exact. A review that failed to
 # judge under version 10 is owed a fresh ask under the new words.
-CONTRACT_VERSION = 11
+# Version 12 (issue #2340): the mask charge's form, its content
+# unchanged. The version-11 charge cured the manufacture it was
+# written against — the mask-charge pilot's G1 readings found no
+# defects to report — but the reply's form collapsed on exactly
+# the charged case: all three readings unparseable, their
+# surviving fragment the prompt's own words echoed ahead of the
+# no-defects sentence. The charge as written carried a
+# verdict-shaped sentence — a complete judgement in declarative
+# form, quotable whole — and the reply quoted the prompt instead
+# of judging. The charge now carries the same definition with no
+# verdict-shaped sentence in it: no sentence of the charge itself
+# pronounces a result correct. The exactness standard stands
+# where it always stood, in the case's own scenario. A review
+# that failed to judge under version 11 is owed a fresh ask
+# under the new words.
+CONTRACT_VERSION = 12
 
 # The review prompt. The scenario and the verbatim prompt are filled
 # per case; the reference section appears only when the run was given
@@ -410,16 +425,27 @@ NO_PROMPT = ("No text prompt was sent for this run — the workflow takes no pro
 # judge the mask against. The charge names no case and no part —
 # it is the mask judge's standing words, as the inventory charge is
 # the mesh judge's.
+#
+# The charge's own form is deliberate (issue #2340, contract 12):
+# it defines and it instructs, and it delivers no verdict — no
+# sentence of it pronounces a result correct. The version-11
+# wording carried such a sentence ("A mask that covers that
+# region exactly is a correct result…"), and the pilot that cured
+# the manufacture failed on parse on exactly the charged case:
+# the reply echoed the prompt's words instead of answering in
+# form. What the verdict-shaped sentence carried that was
+# definition — a mask carries nothing of the part's appearance,
+# and a round part's mask is a plain disc — stands in the
+# definition, where it describes the form instead of judging it.
 
 _MASK_CHARGE = ("This case's result is a segmentation mask: a white region on a "
                 "black ground, drawn in the same frame as the picture it was cut "
                 "from. The white region is the named part's region, filled — a "
-                "mask does not depict the part, it covers the part's place in "
-                "the picture. Judge the white region against the named part's "
-                "region in the reference picture: its place, its size and its "
-                "shape. A mask that covers that region exactly is a correct "
-                "result, however plain it looks — a round part's mask is a "
-                "plain disc, with nothing of the part's appearance in it.")
+                "mask does not depict the part; it covers the part's place in "
+                "the picture, and it carries nothing of the part's appearance: "
+                "a round part's mask is a plain disc. Judge the white region "
+                "against the named part's region in the reference picture: its "
+                "place, its size and its shape.")
 
 # ---- the mesh part inventory (issue #2008; rebuilt by #2045–#2046) ------------------
 #
