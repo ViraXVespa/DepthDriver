@@ -364,7 +364,33 @@ OUTCOMES = ("pass", "fail", "unparseable")
 # where it always stood, in the case's own scenario. A review
 # that failed to judge under version 11 is owed a fresh ask
 # under the new words.
-CONTRACT_VERSION = 12
+# Version 13 (issue #2340): the reply contract's closing form.
+# The quoted Final Answer line carried the ordering instruction
+# as a tail inside the form — "— your three answers, in the
+# order the questions were asked" — and a reply in the form
+# copied the line whole, so the contract's own words landed at
+# the head of the parsed explanation, where the hollow check
+# reads a run of the prompt's fixed words as the ask talking and
+# voids the pass. The all-Yes reply's shape stood governed only
+# by a prohibition ("do not explain a Yes"), and the reviewer
+# closed with a no-defects sentence instead — speech the hollow
+# check holds to account on its second leg, naming nothing the
+# picture was asked to show. Either utterance voided a sound
+# pass: the charge-form pilot failed on parse (6/9) on exactly
+# this shape, and the standing store carries fourteen
+# hollow-unparseable reviews with the same closing block, on
+# cases with no charge at all. The closing block now prescribes
+# the all-Yes reply's whole shape, as it already prescribed the
+# answer line's: the ordering instruction stands outside the
+# quoted form, the quoted line carries no tail, and when all
+# three answers are Yes the Final Answer line is the whole
+# reply — the silence the contract always asked for, stated as
+# the reply's shape instead of as a prohibition. The parse side
+# is unchanged: the tail-drop and the hollow check stand as they
+# were, their teeth kept for replies the prompt no longer
+# manufactures. A review that failed to judge under version 12
+# is owed a fresh ask under the new words.
+CONTRACT_VERSION = 13
 
 # The review prompt. The scenario and the verbatim prompt are filled
 # per case; the reference section appears only when the run was given
@@ -393,10 +419,11 @@ TEMPLATE = "\n".join([
     "",
     "If you answered No to any of those questions, include an explanation of why you answered No — name each distinct defect once, even when it is the reason for more than one No.",
     "",
-    "Reply in exactly this form:",
-    "Final Answer: <Yes or No>, <Yes or No>, <Yes or No> — your three answers, in the order the questions were asked.",
+    "Reply in exactly this form — your three answers, in the order the questions were asked:",
+    "Final Answer: <Yes or No>, <Yes or No>, <Yes or No>.",
+    "If all three answers are Yes, that line is the whole reply: nothing follows it.",
     "Then, for each question you answered No, one or two sentences naming the specific defect, where it appears (the panel number, or the region of the sheet), and what was expected instead. Name each distinct defect once, even when it answers No to more than one question.",
-    "Do not restate the scenario, the prompt, or the questions, and do not explain a Yes.",
+    "Do not restate the scenario, the prompt, or the questions.",
     "/no_think",
 ])
 

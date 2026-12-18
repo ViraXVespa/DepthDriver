@@ -1,0 +1,39 @@
+{
+  "issues": [
+    "#2340"
+  ],
+  "note": "The territory fingerprints the twenty-seven untracked action and territory cases carried until the reply contract's closing form was revised (issue #2340) and the review contract moved to version 13, the same move the tracked record states: the review's identity stands in every reviewed case's fingerprint, so these values moved with it. The old values are owed a re-run under the review as it now stands.",
+  "pin": "PRE_2340_REPLY_CONTRACT_TERRITORY_ACTION_FINGERPRINTS",
+  "seq": null,
+  "supersedes": {
+    "action:animate": "7da3b958ba33ebc0",
+    "action:body@boss/model": "0dd07beb476b20e7",
+    "action:body@character/model": "42aca4797c0673fe",
+    "action:body@enemy/model": "4e531b2e0590c159",
+    "action:body@npc/body": "0dfeacffe57bf635",
+    "action:body@sub-boss/model": "c7484945de3b7cc5",
+    "action:edit": "0da87140cae60124",
+    "action:edit@character/model": "0353cd64694105cf",
+    "action:generate@biome/art": "2b5088892dc46624",
+    "action:generate@building/views": "b9a29d98510605ea",
+    "action:generate@customization/piece": "9436715f8aa836a8",
+    "action:generate@decoration/art": "d67530e58254d27a",
+    "action:generate@projectile/art": "93e4070d2086c564",
+    "action:generate@resource/art": "57c733a142a08541",
+    "action:generate@story-scene/panels": "48131d85e4d7ed3d",
+    "action:generate@ui/art": "4a8cf8f800a2e371",
+    "action:guide-redraw": "75b5bb9f4555f90a",
+    "action:ingest": "14386e400b6d0857",
+    "action:keyframes": "ffdf84b84a90d7b3",
+    "action:overlay": "134d20a5fa34975b",
+    "action:preview-run": "eb2f6e8bd71e7f3b",
+    "action:sheet": "5b73b85729f12eb8",
+    "action:smooth@boss/model": "e156ce8f288dbd97",
+    "action:smooth@enemy/model": "76d81a927946c67f",
+    "action:smooth@npc/body": "c0d0a743a37b0fa8",
+    "action:smooth@sub-boss/model": "e9c019e814d16276",
+    "action:turnaround": "2dc3b6d33de1db4f"
+  },
+  "values": {},
+  "values_unrecorded": true
+}
