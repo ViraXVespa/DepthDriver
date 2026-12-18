@@ -6,7 +6,10 @@ Checks every file git would publish (tracked plus untracked-but-not-ignored):
   paths           absolute machine paths (home folders, drive letters, box paths)
   game words      words from game projects that must stay out of a generic tool. Two lists:
                   tools/denylist.sha256 (committed, hashed so the words themselves are not published)
-                  and .depthdriver-denylist (untracked, plain words, one per line; optional)
+                  and .depthdriver-denylist (untracked, plain words, one per line; optional).
+                  One file stands exempt from this scan, by ruling: the root NOTICE, whose
+                  uniform donations text names the three projects (GAME_WORD_EXEMPT_FILES
+                  below); every other check still reads it.
   project names   the names of the other projects this tool is used on (tools/project-names.sha256,
                   hashed the same way), enforced over the public-copy scope only — README.md,
                   ROADMAP.md, docs/ and design/ — the surface issue #1743 scrubbed. A name that
@@ -52,6 +55,14 @@ NAMES = REPO / "tools" / "project-names.sha256"
 NAMES_ALLOW = REPO / "tools" / "project-names-allowlist.txt"
 PLAIN = REPO / ".depthdriver-denylist"
 ALLOW = "release-check: allow"
+# The one file exempt from the game-word scan, by exact repo-relative path.
+# The root NOTICE carries the uniform donations text naming all three
+# projects, and the Author's ruling of 2026-12-17 (issue #2429) exempted
+# NOTICE in the guard rather than reword the text — her template against
+# her guard, uniformity chosen. The exemption is the game-word scan only:
+# every other guard (secrets, paths, sizes) still reads the file, and a
+# game word in any other file still fails.
+GAME_WORD_EXEMPT_FILES = {"NOTICE"}
 NAME_SCOPE_FILES = {"README.md", "ROADMAP.md"}
 NAME_SCOPE_DIRS = ("docs/", "design/")
 MAX_BYTES = 1024 * 1024
@@ -398,7 +409,7 @@ def main(name_allow: dict[tuple[str, str], str] | None = None) -> int:
             found = [name for name, rx in SECRETS if rx.search(line)]
             if PATHS.search(line) and rel != "tools/release_check.py":
                 found.append("absolute path")
-            words = word_hits(line, hashed, plain)
+            words = [] if rel in GAME_WORD_EXEMPT_FILES else word_hits(line, hashed, plain)
             if words:
                 found.append("game word: " + ", ".join(words))
             names = project_name_hits(rel, line, project_names)

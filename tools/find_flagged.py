@@ -199,6 +199,10 @@ def main(argv: list[str]) -> int:
     for path in files:
         if path.resolve() == rc.HASHES.resolve():
             continue  # the guard never scans its own list
+        if _display(path) in rc.GAME_WORD_EXEMPT_FILES:
+            print(f"{_display(path)}: exempt from the game-word guard by ruling "
+                  f"(release_check.GAME_WORD_EXEMPT_FILES); the guard does not scan it")
+            continue
         try:
             text = path.read_text(encoding="utf-8")
         except (UnicodeDecodeError, OSError):
