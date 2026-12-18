@@ -9,8 +9,8 @@ its record — the Predicted row birth field in its body, measured later against
 its pull request — and caches the derivation in the `row:` label for filtering.
 This tool routes on that derivation, never on a hand-passed label it cannot
 verify: an issue's row is read from its birth field first, then from its
-board-finish denomination comment (the comment whose head line is the
-`Board finish` marker, which denominates the exceptions the board finish
+board-finish derivation comment (the comment whose head line is the
+`Board finish` marker, which records the exceptions the board finish
 stamped — issue #2118), and only then from the `row:` label, which is
 used only when it names a system design/code-map.md defines; a label that
 disagrees with the derivation is named as a stale cache, with the derivation
@@ -126,13 +126,13 @@ def door_systems(path: Path = ROUTES_PATH) -> dict[str, list[str]]:
 PREDICTED_ROW = re.compile(r"predicted row:?\s*\*{0,2}\s*:?\s*\*{0,2}\s*([^\n]+)", re.I)
 
 
-DENOMINATION_HEAD = "board finish"
+DERIVATION_HEAD = "board finish"
 
 
-def denomination_comment(issue: dict) -> str | None:
-    """The issue's board-finish denomination comment, if one stands.
+def derivation_comment(issue: dict) -> str | None:
+    """The issue's board-finish derivation comment, if one stands.
 
-    The board finish (DD #2116) denominates the exception items in a comment
+    The board finish (DD #2116) records the exception items in a comment
     whose head line is its marker — `Board finish (DD #2116) — derivation
     under the adopted organization: **Predicted row: programme.** …` — not in
     the issue body. Comments may arrive as plain bodies or as dicts carrying
@@ -143,7 +143,7 @@ def denomination_comment(issue: dict) -> str | None:
         if not body:
             continue
         head = body.lstrip().splitlines()[0].strip().lower() if body.strip() else ""
-        if head.startswith(DENOMINATION_HEAD):
+        if head.startswith(DERIVATION_HEAD):
             return body
     return None
 
@@ -183,31 +183,31 @@ def derive(issue: dict, rows: dict[str, str]) -> tuple[str, str | None, str | No
     """(kind, value, note): an issue's derivation from its own record.
 
     kind is "row" (value = row slug), "programme", "door" (value = door name)
-    or "underived". The denomination is read wherever it stands, in order:
-    the birth field in the body first, then the board-finish denomination
+    or "underived". The derivation is read wherever it stands, in order:
+    the birth field in the body first, then the board-finish derivation
     comment, then the `row:` label — a cache of the derivation, used only
     when neither record stands. Where the cache disagrees with the
     derivation the derivation wins and the disagreement is returned as the
-    note (a stale cache, fixed on sight). A denominated exception (a
+    note (a stale cache, fixed on sight). A recorded exception (a
     programme, a door, a recorded no-row or underdetermined) is returned as
-    that denomination, so a selection names it by its denomination rather
-    than by the absence of a birth field.
+    that record, so a selection names it by its record rather than by the
+    absence of a birth field.
     """
     label_row = next((l[4:] for l in issue["labels"] if l.startswith("row:")), None)
     m = PREDICTED_ROW.search(issue.get("body") or "")
     if m:
         return _derive_from_field(m.group(1), rows, label_row, "birth field")
-    comment = denomination_comment(issue)
+    comment = derivation_comment(issue)
     if comment:
         m = PREDICTED_ROW.search(comment)
         if m:
             return _derive_from_field(m.group(1), rows, label_row,
-                                      "denomination comment")
+                                      "derivation comment")
     if label_row:
         if label_row in rows:
             return "row", label_row, None
         return "underived", None, f"cache label row:{label_row} names no code-map row"
-    return "underived", None, "no birth field, no denomination comment and no cache label"
+    return "underived", None, "no birth field, no derivation comment and no cache label"
 
 
 def marker(kind: str, **fields: str) -> str:
@@ -356,7 +356,7 @@ class Gh:
 
     def issue(self, n: int) -> dict:
         d, _ = self._req("GET", f"/repos/{self.repo}/issues/{n}")
-        # The denomination comment is read only when the body carries no
+        # The derivation comment is read only when the body carries no
         # birth field (derive's precedence), so fetch comments only then.
         comments = [] if PREDICTED_ROW.search(d.get("body") or "") else \
             self._pages(f"/repos/{self.repo}/issues/{n}/comments")
