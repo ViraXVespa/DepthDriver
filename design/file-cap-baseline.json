@@ -2467,29 +2467,29 @@
   ]
  },
  {
-  "path": "tools/route.py",
-  "bytes": 19097,
-  "raises": [
-   {
-    "from": null,
-    "to": 15605,
-    "reason": "the board's routing command: selection on the organization's axes, derivation from each issue's record, and the routing act in the claims grammar's form",
-    "issue": "#2116"
-   },
-   {
-    "from": 15605,
-    "to": 18045,
-    "reason": "route derivation reads the board-finish denomination comment between the body birth field and the cache label, and the GitHub client reads an issue's comments as part of its record",
-    "issue": "#2118"
-   },
-   {
-    "from": 18045,
-    "to": 19097,
-    "reason": "the state-label consolidation: route.py gains derive_state and the sorter stops writing state labels",
-    "issue": "#2242"
-   }
-  ]
- },
+    "path": "tools/route.py",
+    "bytes": 19052,
+    "raises": [
+      {
+        "from": null,
+        "to": 15605,
+        "reason": "the board's routing command: selection on the organization's axes, derivation from each issue's record, and the routing act in the claims grammar's form",
+        "issue": "#2116"
+      },
+      {
+        "from": 15605,
+        "to": 18045,
+        "reason": "route derivation reads the board-finish denomination comment between the body birth field and the cache label, and the GitHub client reads an issue's comments as part of its record",
+        "issue": "#2118"
+      },
+      {
+        "from": 18045,
+        "to": 19097,
+        "reason": "the state-label consolidation: route.py gains derive_state and the sorter stops writing state labels",
+        "issue": "#2242"
+      }
+    ]
+  },
  {
   "path": "tools/run_batching.py",
   "bytes": 13049,
