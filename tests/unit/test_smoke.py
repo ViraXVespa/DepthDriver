@@ -5132,6 +5132,9 @@ class TerritoryCaseTests(unittest.TestCase):
     PRE_2340_CHARGE_FORM_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2340_CHARGE_FORM_ACTION_FINGERPRINTS"]
     PRE_2340_CHARGE_FORM_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_2340_CHARGE_FORM_WORKFLOW_FINGERPRINTS"]
     PRE_2340_CHARGE_FORM_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2340_CHARGE_FORM_TERRITORY_ACTION_FINGERPRINTS"]
+    PRE_2340_REPLY_CONTRACT_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2340_REPLY_CONTRACT_ACTION_FINGERPRINTS"]
+    PRE_2340_REPLY_CONTRACT_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_2340_REPLY_CONTRACT_WORKFLOW_FINGERPRINTS"]
+    PRE_2340_REPLY_CONTRACT_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2340_REPLY_CONTRACT_TERRITORY_ACTION_FINGERPRINTS"]
     PRE_1963_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1963_ACTION_FINGERPRINTS"]
     PRE_1963_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_1963_WORKFLOW_FINGERPRINTS"]
     PRE_1963_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1963_TERRITORY_ACTION_FINGERPRINTS"]
@@ -6006,6 +6009,26 @@ class TerritoryCaseTests(unittest.TestCase):
             expected = "skipped" if self.by_id[case_id].skip else "stale"
             self.assertEqual(cov["cases"][case_id], expected, case_id)
 
+    def test_entries_recorded_before_the_2340_reply_contract_read_stale(self):
+        """The twelve tracked reviewed entries from before the
+        reply-contract revision (issue #2340) read stale: the
+        reply contract's closing form changed — the quoted Final
+        Answer line carries no tail, and the contract prescribes
+        the all-Yes reply's whole shape — and the review contract
+        went to version 13. Every reviewed case's fingerprint
+        carries the review's identity, whose closure holds the
+        assembled prompt, so the code those entries were judged
+        under is not the code that runs now, and the old values
+        are owed a re-run under it."""
+        old = self.PRE_2340_REPLY_CONTRACT_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
+
     def test_entries_recorded_before_the_1963_batch_export_read_stale(self):
         """The twenty-four tracked entries from before the batch
         export (issue #1963) read stale. depthdriver/core/store.py
@@ -6105,6 +6128,22 @@ class TerritoryCaseTests(unittest.TestCase):
             expected = "skipped" if self.by_id[case_id].skip else "stale"
             self.assertEqual(cov["cases"][case_id], expected, case_id)
 
+    def test_workflow_entries_recorded_before_the_2340_reply_contract_read_stale(self):
+        """The workflow entries from before the reply-contract
+        revision (issue #2340) read stale, the same read as the
+        tracked set: the review's identity moved for every
+        reviewed case, though no workflow's own bytes did. Their
+        old values stand outside the tracked baseline, kept only
+        by the standing record chain."""
+        old = self.PRE_2340_REPLY_CONTRACT_WORKFLOW_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
+
     def test_workflow_entries_recorded_before_the_1963_batch_export_read_stale(self):
         """The workflow entries from before the batch export read
         stale, the same read as the tracked set. Their old values
@@ -6157,6 +6196,22 @@ class TerritoryCaseTests(unittest.TestCase):
         record chain. A skipped case reads skipped, ahead of any
         entry's freshness."""
         old = self.PRE_2340_CHARGE_FORM_TERRITORY_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
+
+    def test_territory_entries_recorded_before_the_2340_reply_contract_read_stale(self):
+        """The untracked action and territory entries from before
+        the reply-contract revision (issue #2340) read stale, the
+        same read as the baseline set. Their old values stand
+        outside the tracked baseline, kept only by the standing
+        record chain. A skipped case reads skipped, ahead of any
+        entry's freshness."""
+        old = self.PRE_2340_REPLY_CONTRACT_TERRITORY_ACTION_FINGERPRINTS
         doc = {"schema": ledger_mod.SCHEMA, "cases": {
             case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
         self.assertEqual(ledger_mod.validate_doc(doc), [])
@@ -15380,6 +15435,30 @@ class ReviewTests(TempDirCase):
         self.assertNotIn("is a correct result", text)
         self.assertIn("it carries nothing of the part's appearance", text)
         self.assertIn("a round part's mask is a plain disc", text)
+
+    def test_template_closes_with_the_all_yes_shape_prescribed(self):
+        # Issue #2340, contract 13: the reply contract's closing
+        # block prescribes the all-Yes reply's whole shape. The
+        # version-12 quoted Final Answer line carried the ordering
+        # instruction as a tail inside the form, and a reply in the
+        # form copied the line whole — the contract's own words at
+        # the head of the parsed explanation, where the hollow
+        # check reads them as the prompt talking and voids the
+        # pass (the charge-form pilot failed on parse, 6/9, on
+        # exactly this shape; the standing store's hollow-
+        # unparseable reviews carry the same closing block). The
+        # quoted line now carries no tail, the ordering instruction
+        # stands in the sentence that introduces the form, and the
+        # contract states the all-Yes shape positively: the Final
+        # Answer line is the whole reply.
+        case = self.cases["workflow:qwen-int8"]
+        entry = self._record(case.id)
+        text = review_mod.assemble_prompt(case, entry, [], result_count=1)
+        self.assertIn("Reply in exactly this form — your three answers, "
+                      "in the order the questions were asked:", text)
+        self.assertIn("Final Answer: <Yes or No>, <Yes or No>, <Yes or No>.\n", text)
+        self.assertNotIn("<Yes or No> — your three answers", text)
+        self.assertIn("If all three answers are Yes, that line is the whole reply", text)
 
     def test_template_asks_a_mesh_review_the_mesh_third_question(self):
         # Issues #2047–#2048: on the mesh path the third question's
