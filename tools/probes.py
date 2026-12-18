@@ -360,6 +360,9 @@ def verdict(led: Ledger, probe_id: str, surface: str, ok: bool,
         led.record("readback", probe_id, surface=surface, verdict="pass",
                    reading=actual)
         return "pass"
+    for prior in led.divergences():
+        if prior.get("probe_id") == probe_id and prior.get("surface") == surface:
+            return "divergence"  # already on the ledger; a re-read never duplicates it
     div = divergence_record(probe, surface, truth, actual, probe["tolerance"])
     rec = led.record("divergence", probe_id, **div, read_at=now_iso())
     div["ledger_seq"] = rec["seq"]
@@ -464,6 +467,19 @@ def _p01_face(led: Ledger) -> tuple[dict, list[str]]:
     return bot_state(data["comments"], claims_mod), data["labels"]
 
 
+def claims_check_text() -> str:
+    """claims-check's lines. Its exit code is a board-level verdict (it
+    fails while ANY collision stands anywhere on the boards); the probe
+    reads the lines, as the tool's ordinary reader does. No output at
+    all is the machinery failure."""
+    proc = subprocess.run([GAMERIGHT, "status", "claims-check", "--repo", REPO,
+                           "--root", COORD_ROOT],
+                          capture_output=True, text=True, timeout=300)
+    if not proc.stdout.strip():
+        raise ProbeInvalid(f"claims-check produced no output (exit {proc.returncode})")
+    return proc.stdout
+
+
 def step_p01_read_a(led: Ledger, args) -> None:
     require_window(led, "P-01")
     issue = led.state()["probe_issue"]
@@ -472,8 +488,7 @@ def step_p01_read_a(led: Ledger, args) -> None:
     print(verdict(led, "P-01", "the probe issue's face (bot markers + claimed label)",
                   ok_face, f"bot marker 'claim' stands and the claimed label is on #{issue}",
                   f"marker={state['marker']} labels={labels}"))
-    text = run([GAMERIGHT, "status", "claims-check", "--repo", REPO,
-                "--root", COORD_ROOT], timeout=300)
+    text = claims_check_text()
     ok_parse = claims_check_live(text, issue, PROBE_AGENT)
     print(verdict(led, "P-01", "gameright status claims-check (the ledger parse)",
                   ok_parse, f"claims-check reads #{issue} held live by '{PROBE_AGENT}'",
@@ -511,8 +526,7 @@ def step_p01_read_b(led: Ledger, args) -> None:
     print(verdict(led, "P-01", "the probe issue's face (bot markers + claimed label)",
                   ok_face, f"bot marker 'release' stands and the claimed label is off #{issue}",
                   f"marker={state['marker']} labels={labels}"))
-    text = run([GAMERIGHT, "status", "claims-check", "--repo", REPO,
-                "--root", COORD_ROOT], timeout=300)
+    text = claims_check_text()
     live = claims_check_live(text, issue, PROBE_AGENT)
     released = claims_check_released(text, issue, PROBE_AGENT)
     print(verdict(led, "P-01", "gameright status claims-check (the ledger parse)",

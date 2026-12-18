@@ -124,6 +124,13 @@ class FilingShapeTests(unittest.TestCase):
             self.assertEqual(divs[0]["hop"], "H1")
             self.assertEqual(divs[0]["probe_id"], "P-01")
 
+    def test_a_reread_never_duplicates_a_divergence(self):
+        with tempfile.TemporaryDirectory() as td:
+            led = pr.Ledger(Path(td))
+            pr.verdict(led, "P-01", "a surface", False, "the truth", "the actual")
+            pr.verdict(led, "P-01", "a surface", False, "the truth", "the actual")
+            self.assertEqual(len(led.divergences()), 1)
+
     def test_filing_body_carries_the_five_parts(self):
         probe = pr.BY_ID["P-01"]
         div = pr.divergence_record(probe, "claims-check", "no live claim",
