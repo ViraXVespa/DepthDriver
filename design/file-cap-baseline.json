@@ -2299,23 +2299,29 @@
   ]
  },
  {
-  "path": "tools/claims.py",
-  "bytes": 31618,
-  "raises": [
-   {
-    "from": 26914,
-    "to": 27280,
-    "reason": "the claimed-issue read asks for every state so the sweep's closed-issue backstop can see its issues, with the comment saying why (issue #2147)",
-    "issue": "#2147"
-   },
-   {
-    "from": 27280,
-    "to": 31618,
-    "reason": "claims move the desk: label with the claim: the desk: argument and login mapping, the label swap in claim(), and the marker-recorded return in _free() (issue #1900)",
-    "issue": "#1900"
-   }
-  ]
- },
+    "path": "tools/claims.py",
+    "bytes": 32540,
+    "raises": [
+      {
+        "from": 26914,
+        "to": 27280,
+        "reason": "the claimed-issue read asks for every state so the sweep's closed-issue backstop can see its issues, with the comment saying why (issue #2147)",
+        "issue": "#2147"
+      },
+      {
+        "from": 27280,
+        "to": 31618,
+        "reason": "claims move the desk: label with the claim: the desk: argument and login mapping, the label swap in claim(), and the marker-recorded return in _free() (issue #1900)",
+        "issue": "#1900"
+      },
+      {
+        "from": 31618,
+        "to": 32540,
+        "reason": "the hand-hold conversion in claim(): the already-yours reply now stands only when the bot's own claim stands, and a hold held by the hand-assignment fallback alone falls through to the standing sequence so the claim's label and marker stand in the same act (issue #2455)",
+        "issue": "#2455"
+      }
+    ]
+  },
  {
   "path": "tools/coupling.py",
   "bytes": 14772,
