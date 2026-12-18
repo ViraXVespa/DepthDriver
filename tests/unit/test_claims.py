@@ -183,6 +183,36 @@ class Claim(unittest.TestCase):
         self.assertIn("maintainer", gh.issues[7]["comments"][-1]["body"])
         self.assertEqual(gh.issues[7]["assignees"], ["maint"])
 
+    def test_hand_assignee_claiming_stands_the_claim_up(self):
+        # Issue #2455 (probe P-01 at H1): the fixed form — a hand-set assignee
+        # plus the holder's own /claim — drew "you already hold this one" and
+        # stood nothing up: no `claimed` label, no claim marker, while the
+        # release of the same hold wrote its marker. The claim convention's
+        # moves are one act, so the holder's /claim converts the hand hold
+        # into the bot's claim in the same act, desk move included.
+        gh, c = make()
+        gh.add_issue(7, labels=["desk:pool"], assignees=["ana"])
+        self.assertEqual(c.claim(7, "ana", desk="hq"), "claimed")
+        self.assertEqual(sorted(gh.issues[7]["labels"]), ["claimed", "desk:hq"])
+        kind, fields = cl.read_marker(gh.issues[7]["comments"][-1]["body"])
+        self.assertEqual(kind, "claim")
+        self.assertEqual(fields["holder"], "ana")
+        self.assertEqual(c.holder(gh.issue(7), gh.comments(7)), ("ana", T0, True))
+        # The release half of the same two-phase shape frees it, marker and all.
+        self.assertEqual(c.release_by(7, "ana", "NONE"), "released")
+        self.assertEqual(gh.issues[7]["assignees"], [])
+        self.assertEqual(gh.issues[7]["labels"], ["desk:pool"])
+        self.assertEqual(cl.read_marker(gh.issues[7]["comments"][-1]["body"])[0], "release")
+
+    def test_hand_assignee_claiming_without_a_desk_keeps_the_standing_labels(self):
+        # The probe issue's own shape (#2450): desk:pool standing, no desk
+        # named — the claim stands its label and marker up and moves nothing else.
+        gh, c = make()
+        gh.add_issue(7, labels=["desk:pool", "probe"], assignees=["ana"])
+        self.assertEqual(c.claim(7, "ana"), "claimed")
+        self.assertEqual(sorted(gh.issues[7]["labels"]), ["claimed", "desk:pool", "probe"])
+        self.assertEqual(cl.read_marker(gh.issues[7]["comments"][-1]["body"])[0], "claim")
+
     def test_closed_issue_cannot_be_claimed(self):
         gh, c = make()
         gh.add_issue(7, state="closed")
