@@ -637,7 +637,7 @@ def step_p03_stage(led: Ledger, args) -> None:
     out = run([QUEUE, "stage", "--title", title, "--by", "hq-2354-probe-suite",
                "--issue", "DepthDriver#2354", "--script", str(script),
                "--route", "probe-2354", "--priority", "3",
-               "--class", "cpu"], timeout=120)
+               "--class", "cpu", "--hold"], timeout=120)
     m = re.search(r"\b(\d{8}-\d{6}-[a-z0-9-]+)\b", out)
     if not m:
         raise ProbeInvalid(f"stage returned no entry id: {out[:200]}")
