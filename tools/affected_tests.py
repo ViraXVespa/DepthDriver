@@ -86,8 +86,8 @@ def all_test_modules() -> set[str]:
 # their own file imports: the roadmap source and the surfaces that read
 # it (test_config, test_mcp, test_marks), the vocabularies every surface must
 # agree on (test_vocabularies), the golden archive the practice story is
-# replayed against (test_golden), the demo snapshot built from the whole
-# studio (test_pages_demo), and this selector's expectations about the test
+# replayed against (test_golden), the demo population built from the whole
+# studio (test_demo), and this selector's expectations about the test
 # tree itself (test_affected_tests). A change the diff-based selection maps
 # elsewhere — or nowhere — can flip any of them: a test file gaining an
 # import staled the selector's expectations in PR #378 and no PR ran the
@@ -99,10 +99,10 @@ def all_test_modules() -> set[str]:
 ALWAYS_RUN = frozenset({
     "tests.unit.test_affected_tests",
     "tests.unit.test_config",
+    "tests.unit.test_demo",
     "tests.unit.test_golden",
     "tests.unit.test_marks",
     "tests.unit.test_mcp",
-    "tests.unit.test_pages_demo",
     "tests.unit.test_vocabularies",
 })
 

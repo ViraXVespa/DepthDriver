@@ -255,7 +255,14 @@ table.checks td { border-top: 1px solid var(--line); padding: 8px 4px; vertical-
 body.has-sim .toast { top: calc(var(--header-h) + var(--banner-h) + 10px); }
 .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 .toast.voice-attention { border-left-color: var(--warn); }
-.toast.voice-failed { border-left-color: var(--fail); pointer-events: auto; display: flex; align-items: center; gap: 8px; }
+.toast.voice-failed { border-left-color: var(--fail); display: flex; align-items: center; gap: 8px; }
+/* The failed voice's tap target (its dismiss button) is live only while the
+   toast is shown: the voice class outlives dismissal, and an auto
+   pointer-events on the hidden toast left an invisible, click-swallowing
+   sheet over the top of every later screen (found by the served demo's
+   click-through, issue #2456 — the static demo's bench run never failed,
+   so no failed toast ever stood in its walk). */
+.toast.show.voice-failed { pointer-events: auto; }
 .toast-x { width: var(--tap); height: var(--tap); margin: -10px -12px -10px 0; border: 0; background: transparent; color: var(--ink); font-size: 18px; cursor: pointer; flex: none; }
 .error-box { background: #3a1716; border: 1px solid var(--bad); border-radius: 10px; padding: 10px 12px; margin: 8px 0; }
 .note-box { background: #2c2617; border: 1px solid var(--warn); border-radius: 10px; padding: 10px 12px; margin: 8px 0; }

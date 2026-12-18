@@ -3,6 +3,17 @@
 Short, dated, final. State lives in the game's marks, not here. When a later entry replaces an
 earlier one, the earlier entry says so in place — see "Superseded docs say so" in CONTRIBUTING.md.
 
+- 2026-12-18: The demo is served, not snapshotted (issue #2456, the Author's ruling: "why isn't
+  the demo just the actual studio site serving a DD db (populated with actual results) with a
+  simulation route for page events gated by a flag?"). `dd studio --demo` serves the real studio
+  over a demo game whose store `tools/build_demo.py` populated with actual records, with job
+  submissions routed to the simulated bodies; the serve works on a copy of the population, so a
+  restart resets the demo. The committed `demo/` tree, the Pages workflow, the mirrored API
+  (tools/pages_demo/demo-api.js) and its fidelity test are deleted with the duplication they
+  guarded. The one trade, named plainly: the demo needs a live host when someone clicks — it
+  runs on the Author's laptop, behind the same Tailscale Funnel that already serves the house's
+  public pages. This supersedes the 2026-12-12 Pages entry below; the exit condition it named
+  (Pages moving off the committed tree) is met by leaving Pages for this surface entirely.
 - 2026-12-15: Articulation and identity are named checks, decided by comparing
   the picture with the subject's reference pictures (issue #2113,
   `design/checklist-coverage.md`). They stay off the checklist until the
@@ -10,7 +21,8 @@ earlier one, the earlier entry says so in place — see "Superseded docs say so"
   prompt fails a check it cannot decide, so the sentences do not go on
   the one-image review.
 - 2026-12-12: The Pages demo tree (`demo/`) stays committed, copied frontend and all (issue #957,
-  closing the value audit's F-004). Measured today: 47 files, about 1.36 MB — 29 of them
+  closing the value audit's F-004). **Superseded 2026-12-18 by the served-demo entry at the head
+  of this file (issue #2456).** Measured today: 47 files, about 1.36 MB — 29 of them
   byte-identical to their `depthdriver/studio/web/` source, 2 carrying the build's own documented
   edits (the shim tag in index.html, the fileUrl line in js/api.js), the rest the snapshot, the
   shim and the fixture picture pool; 595 `function` tokens in demo/js against the audit's 598.

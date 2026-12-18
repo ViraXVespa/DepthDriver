@@ -147,7 +147,6 @@ class GuardHint(unittest.TestCase):
                     mock.patch.object(rc, "HASHES", _scratch_list(root, PLANTED)), \
                     mock.patch.object(rc, "PLAIN", root / "absent"), \
                     mock.patch.object(rc, "stale_generated", return_value=[]), \
-                    mock.patch.object(rc, "stale_demo", return_value=[]), \
                     mock.patch.object(rc, "stale_packages", return_value=[]), \
                     contextlib.redirect_stdout(out):
                 code = rc.main()
