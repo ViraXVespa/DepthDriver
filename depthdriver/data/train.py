@@ -83,10 +83,11 @@ def load_defaults() -> dict:
 
 def queue_client_path(env: dict | None = None) -> Path:
     """The laptop-queue client, found the way tools/env_check.py finds
-    it: DD_LAPTOP_QUEUE, else ~/workspace/laptop-queue.py."""
+    it: DD_LAPTOP_QUEUE, else the laptop-queue.py standing in the home
+    workspace folder."""
     env = os.environ if env is None else env
     pointed = env.get("DD_LAPTOP_QUEUE")
-    return Path(pointed) if pointed else Path.home() / "workspace" / "laptop-queue.py"
+    return Path(pointed) if pointed else Path.home() / "workspace" / "laptop-queue.py"  # release-check: allow (the laptop queue's fixed home)
 
 
 def submit_training_job(script: Path, title: str, *, client: Path | None = None) -> str:

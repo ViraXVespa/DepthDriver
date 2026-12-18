@@ -56,10 +56,10 @@ class PreparedRun(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.root = Path(self.tmp.name)
         self.folder = dataset_folder(self.root)
-        self.host = {"train": {"sd_scripts": "T:/sd-scripts", "sdxl_base": "M:/sdxl.safetensors",
-                               "musubi": "T:/musubi", "flux2_dit": "M:/dit.safetensors",
-                               "flux2_vae": "M:/ae.safetensors",
-                               "flux2_text_encoder": "M:/qwen3"}}
+        self.host = {"train": {"sd_scripts": "trainers/sd-scripts", "sdxl_base": "models/sdxl.safetensors",
+                               "musubi": "trainers/musubi", "flux2_dit": "models/dit.safetensors",
+                               "flux2_vae": "models/ae.safetensors",
+                               "flux2_text_encoder": "models/qwen3"}}
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -94,14 +94,14 @@ class PreparedRun(unittest.TestCase):
         self.assertEqual(step["script"], "sdxl_train_network.py")
         self.assertIn("--network_module", step["args"])
         self.assertIn("networks.lora", step["args"])
-        self.assertIn("M:/sdxl.safetensors", step["args"])
+        self.assertIn("models/sdxl.safetensors", step["args"])
         script = (run_folder / "train.ps1").read_text(encoding="utf-8")
         self.assertIn("sdxl_train_network.py", script)
         self.assertIn("train.log", script)
         self.assertIn("hero-lora", script)
         # The checkout path stands as a quoted string in the assignment —
         # bare, it is not a string to PowerShell at all.
-        self.assertIn("$trainer = 'T:/sd-scripts'", script)
+        self.assertIn("$trainer = 'trainers/sd-scripts'", script)
 
     def test_overrides_stand_in_the_record(self):
         _folder, record = self._prepare(network_dim=8, epochs=3, seed=7)
@@ -221,7 +221,7 @@ class SubjectRun(GameCase):
     def test_subject_run(self):
         run_folder, record = prepare_run(
             self.store, subject=("hero", "hero"), arch="sdxl",
-            models={"base": "M:/sdxl.safetensors"}, trainer="T:/sd-scripts",
+            models={"base": "models/sdxl.safetensors"}, trainer="trainers/sd-scripts",
             submit=False, host={"train": {}}, stamp="stamp1")
         self.assertEqual(record["subject"], {"type": "hero", "id": "hero"})
         self.assertEqual(record["output_name"], "hero-lora")
@@ -243,8 +243,8 @@ class Cli(unittest.TestCase):
 
     def test_train_lora_command(self):
         code, out = run("data", "train-lora", "--dataset", str(self.folder),
-                        "--arch", "sdxl", "--base-model", "M:/sdxl.safetensors",
-                        "--trainer", "T:/sd-scripts", "--no-submit", "--json")
+                        "--arch", "sdxl", "--base-model", "models/sdxl.safetensors",
+                        "--trainer", "trainers/sd-scripts", "--no-submit", "--json")
         self.assertEqual(code, 0, out)
         record = json.loads(out)
         self.assertEqual(record["output_name"], "hero-lora")

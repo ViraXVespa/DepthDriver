@@ -226,7 +226,8 @@ entries: it runs on Blender alone (the `[blender]` path above).
 
 Environment overrides: `DD_COMFY_URL`, `DD_COMFY_ROOT`, `DD_COMFY_OUTPUT`, `DD_COMFY_MODELS`, `DD_BLENDER`,
 `DD_GODOT`, `DD_WHISPER_CMD`, `DD_EMBEDDER_CMD`, `DD_DIARIZER_CMD` (the `[whisper]`, `[embedder]` and
-`[diarizer]` commands), `DD_FFMPEG`, `DD_FFPROBE`, `DD_TESSERACT` (where the optional programs are, if not on PATH), `DD_GPU_PROFILE`, `DD_STUDIO_HOST`, `DD_STUDIO_PORT`, `DD_STUDIO_PIN`, `DD_ME_NAME`, `DD_GITHUB_REPO`.
+`[diarizer]` commands), `DD_FFMPEG`, `DD_FFPROBE`, `DD_TESSERACT` (where the optional programs are, if not on PATH), `DD_GPU_PROFILE`, `DD_STUDIO_HOST`, `DD_STUDIO_PORT`, `DD_STUDIO_PIN`, `DD_ME_NAME`, `DD_GITHUB_REPO`,
+`DD_LAPTOP_QUEUE` (where the laptop-queue client stands, for the jobs `dd data train-lora` submits).
 `DD_STUDIO_VERBOSE` turns on the studio server's request log. Practice mode: `DD_SIMULATE=1` (or
 `--simulate`); `DD_SIM_DELAY` sets seconds per fake stage.
 

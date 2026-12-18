@@ -75,7 +75,7 @@ dd data train-lora --dataset FOLDER --arch … [--no-submit]
 
 The same call is the MCP server's `train_lora` tool (it needs `--write`).
 
-A run starts from a **subject** (`npc/ikael`, as type/id) — its ref-pool
+A run starts from a **subject** (named as type/id) — its ref-pool
 dataset is refreshed through `export-dataset`'s kohya path, so the run
 trains the set as it stands — or from a **dataset folder** standing as it
 is, whose manifest must carry the kohya config `export-dataset --kohya`

@@ -472,35 +472,41 @@
   "bytes": 8510
  },
  {
-  "path": "docs/CONFIG.md",
-  "bytes": 18164,
-  "raises": [
-   {
-    "from": 16885,
-    "to": 16969,
-    "reason": "the [ops] allow wording in CONTRIBUTING.md, docs/TOOLS.md and docs/CONFIG.md now states the pkg:op shape keyed by distribution name, as issue #1926 rules it",
-    "issue": "#1926"
-   },
-   {
-    "from": 16969,
-    "to": 17237,
-    "reason": "the config key table documents the fixed project id (issue #1959)",
-    "issue": "#1959"
-   },
-   {
-    "from": 17237,
-    "to": 17425,
-    "reason": "docs name the DD_* environment overrides the code already read (issue #1929)",
-    "issue": "#1929"
-   },
-   {
-    "from": 17425,
-    "to": 18164,
-    "reason": "the substitution seam (issue #1808): the registered generation backends, the execute layer's CLI/MCP surfaces, the [generation] declaration, and the docs they carry",
-    "issue": "#1808"
-   }
-  ]
- },
+    "path": "docs/CONFIG.md",
+    "bytes": 18265,
+    "raises": [
+      {
+        "from": 16885,
+        "to": 16969,
+        "reason": "the [ops] allow wording in CONTRIBUTING.md, docs/TOOLS.md and docs/CONFIG.md now states the pkg:op shape keyed by distribution name, as issue #1926 rules it",
+        "issue": "#1926"
+      },
+      {
+        "from": 16969,
+        "to": 17237,
+        "reason": "the config key table documents the fixed project id (issue #1959)",
+        "issue": "#1959"
+      },
+      {
+        "from": 17237,
+        "to": 17425,
+        "reason": "docs name the DD_* environment overrides the code already read (issue #1929)",
+        "issue": "#1929"
+      },
+      {
+        "from": 17425,
+        "to": 18164,
+        "reason": "the substitution seam (issue #1808): the registered generation backends, the execute layer's CLI/MCP surfaces, the [generation] declaration, and the docs they carry",
+        "issue": "#1808"
+      },
+      {
+        "from": 18164,
+        "to": 18265,
+        "reason": "piece B (issue #1013): train.py's cap moves to its final size after the release-check allow comment joined the queue-client line; design/mcp-server.md's growth is the train_lora inventory and group row \u2014 the per-file records stand in design/baseline-growth.d/1013-piece-b-train-lora.json",
+        "issue": "#1013"
+      }
+    ]
+  },
  {
   "path": "docs/EXPORT.md",
   "bytes": 21177,

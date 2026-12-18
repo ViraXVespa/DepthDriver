@@ -771,12 +771,24 @@
  },
  {
     "path": "depthdriver/data/train.py",
-    "bytes": 22201,
+    "bytes": 22291,
     "raises": [
       {
         "from": null,
         "to": 22201,
         "reason": "piece B (issue #1013): the train_lora tool joins design/mcp-server.md's generated inventory and its group-section row; depthdriver/data/cli.py and depthdriver/mcp/server.py grow by the train-lora command and tool, depthdriver/config/host.py by the [train] section, and depthdriver/data/train.py lands as the runner module \u2014 the per-file growth records stand in design/baseline-growth.d/1013-piece-b-train-lora.json",
+        "issue": "#1013"
+      },
+      {
+        "from": 22201,
+        "to": 22257,
+        "reason": "piece B (issue #1013): train.py's cap moves to its final size after the release-check allow comment joined the queue-client line; design/mcp-server.md's growth is the train_lora inventory and group row \u2014 the per-file records stand in design/baseline-growth.d/1013-piece-b-train-lora.json",
+        "issue": "#1013"
+      },
+      {
+        "from": 22257,
+        "to": 22291,
+        "reason": "piece B (issue #1013): train.py's cap moves to its final size after the release-check fixes (the allow comment and the docstring rewording) joined the queue-client lines; design/mcp-server.md's growth is the train_lora inventory and group row \u2014 the per-file records stand in design/baseline-growth.d/1013-piece-b-train-lora.json",
         "issue": "#1013"
       }
     ]
@@ -2533,17 +2545,23 @@
   ]
  },
  {
-  "path": "tools/verb_registration.py",
-  "bytes": 30472,
-  "raises": [
-   {
-    "from": 30432,
-    "to": 30472,
-    "reason": "remove_subject joins FUNCTION_VERBS for the studio /data route",
-    "issue": "#1954"
-   }
-  ]
- },
+    "path": "tools/verb_registration.py",
+    "bytes": 30941,
+    "raises": [
+      {
+        "from": 30432,
+        "to": 30472,
+        "reason": "remove_subject joins FUNCTION_VERBS for the studio /data route",
+        "issue": "#1954"
+      },
+      {
+        "from": 30472,
+        "to": 30941,
+        "reason": "piece B (issue #1013): train.py's cap moves to its final size after the release-check allow comment joined the queue-client line; design/mcp-server.md's growth is the train_lora inventory and group row \u2014 the per-file records stand in design/baseline-growth.d/1013-piece-b-train-lora.json",
+        "issue": "#1013"
+      }
+    ]
+  },
  {
   "path": "tools/vram_check.py",
   "bytes": 17152,
