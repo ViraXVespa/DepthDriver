@@ -4,7 +4,7 @@
   ],
   "note": "The fingerprints the twenty-four tracked action cases carried until the run planner gained the voiceless-picture floor (issue #2391). A picture step whose own words stand empty composed with no subject content at all \u2014 the area overview step declares no field for the place itself, and the place's description stands in the subject's lore facet, which no caller hands the composer \u2014 so the planner now reads the subject's record and, when the words it would speak as the subject's own are empty, speaks the lore description as those words. A case's fingerprint carries its driver identity \u2014 the source closure of the run path \u2014 and exactly one unit moved in that closure: depthdriver.drivers.run.plan, which stands in every case's closure, so every tracked case's driver identity moved. No case's ask, fixture or judge moved with it, and no case's run can reach the new leg \u2014 the cases' drivers plan their runs with no store and no subject, the two things the floor reads. The entries the laptop holds under the old values read stale and are owed a re-run under the code as it now stands.",
   "pin": "PRE_2391_ACTION_FINGERPRINTS",
-  "seq": null,
+  "seq": 104,
   "supersedes": {
     "action:body": "89e97b621a18da80",
     "action:correct": "9ed07fc69f94efbb",
