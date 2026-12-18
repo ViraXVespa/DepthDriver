@@ -2227,17 +2227,23 @@
   "bytes": 10045
  },
  {
-  "path": "tools/meshset/harvest.py",
-  "bytes": 19176,
-  "raises": [
-   {
-    "from": 15523,
-    "to": 19176,
-    "reason": "the J7 meshset charge/presentation fix: the charge seam in review.py, plural-reference enrolment in harvest.py, presentation scoping and plural fabrication in run.py, the references/prompt contract in setlib.py",
-    "issue": "#2155"
-   }
-  ]
- },
+    "path": "tools/meshset/harvest.py",
+    "bytes": 25676,
+    "raises": [
+      {
+        "from": 15523,
+        "to": 19176,
+        "reason": "the J7 meshset charge/presentation fix: the charge seam in review.py, plural-reference enrolment in harvest.py, presentation scoping and plural fabrication in run.py, the references/prompt contract in setlib.py",
+        "issue": "#2155"
+      },
+      {
+        "from": 19176,
+        "to": 25676,
+        "reason": "the meshset recreation path: the recreation record and record-recreation in harvest.py, the recreation contract in setlib.py, recreate.py named on the code map (issue #945)",
+        "issue": "#945"
+      }
+    ]
+  },
  {
   "path": "tools/meshset/run.py",
   "bytes": 55998,
@@ -2281,17 +2287,23 @@
   ]
  },
  {
-  "path": "tools/meshset/setlib.py",
-  "bytes": 10329,
-  "raises": [
-   {
-    "from": null,
-    "to": 10329,
-    "reason": "the J7 meshset charge/presentation fix: the charge seam in review.py, plural-reference enrolment in harvest.py, presentation scoping and plural fabrication in run.py, the references/prompt contract in setlib.py",
-    "issue": "#2155"
-   }
-  ]
- },
+    "path": "tools/meshset/setlib.py",
+    "bytes": 14328,
+    "raises": [
+      {
+        "from": null,
+        "to": 10329,
+        "reason": "the J7 meshset charge/presentation fix: the charge seam in review.py, plural-reference enrolment in harvest.py, presentation scoping and plural fabrication in run.py, the references/prompt contract in setlib.py",
+        "issue": "#2155"
+      },
+      {
+        "from": 10329,
+        "to": 14328,
+        "reason": "the meshset recreation path: the recreation record and record-recreation in harvest.py, the recreation contract in setlib.py, recreate.py named on the code map (issue #945)",
+        "issue": "#945"
+      }
+    ]
+  },
  {
   "path": "tools/pr_sweep.py",
   "bytes": 20485,
