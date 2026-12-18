@@ -79,10 +79,12 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "target": {
-          "enum": [
-            "godot"
-          ]
+        "targets": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
         },
         "godot_version": {
           "type": "string"

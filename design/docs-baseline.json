@@ -103,7 +103,7 @@
  },
  {
     "path": "design/code-map.md",
-    "bytes": 13709,
+    "bytes": 13847,
     "raises": [
       {
         "from": 12272,
@@ -242,6 +242,12 @@
         "to": 13709,
         "reason": "the meshset recreation path: the recreation record and record-recreation in harvest.py, the recreation contract in setlib.py, recreate.py named on the code map (issue #945)",
         "issue": "#945"
+      },
+      {
+        "from": 13709,
+        "to": 13847,
+        "reason": "issue #2313: the delivery-target seam \u2014 the code-map row for the target module and the verb-registration exemption for export_send",
+        "issue": "#2313"
       }
     ]
   },
@@ -337,7 +343,7 @@
  },
  {
     "path": "design/mcp-server.md",
-    "bytes": 114586,
+    "bytes": 115365,
     "raises": [
       {
         "from": 99404,
@@ -428,6 +434,18 @@
         "to": 114586,
         "reason": "piece B (issue #1013): the train_lora tool joins design/mcp-server.md's generated inventory and its group-section row; depthdriver/data/cli.py and depthdriver/mcp/server.py grow by the train-lora command and tool, depthdriver/config/host.py by the [train] section, and depthdriver/data/train.py lands as the runner module \u2014 the per-file growth records stand in design/baseline-growth.d/1013-piece-b-train-lora.json",
         "issue": "#1013"
+      },
+      {
+        "from": 112951,
+        "to": 113716,
+        "reason": "issue #2313: the delivery-target seam \u2014 the code-map row for the target module and the verb-registration exemption for export_send",
+        "issue": "#2313"
+      },
+      {
+        "from": 114586,
+        "to": 115365,
+        "reason": "issue #2313: the delivery-target seam \u2014 the send, its surfaces, and the docs and maps that name them, banked at landing over the merged tree",
+        "issue": "#2313"
       }
     ]
   },
@@ -473,7 +491,7 @@
  },
  {
     "path": "docs/CONFIG.md",
-    "bytes": 19830,
+    "bytes": 19970,
     "raises": [
       {
         "from": 16885,
@@ -510,27 +528,45 @@
         "to": 19830,
         "reason": "piece B (issue #1013): docs/CONFIG.md stands at its merged size \u2014 the DD_LAPTOP_QUEUE line and the [train] example block the host single-source tests require; the record stands in design/baseline-growth.d/1013-piece-b-train-lora.json",
         "issue": "#1013"
+      },
+      {
+        "from": 18164,
+        "to": 18304,
+        "reason": "issue #2313: the delivery-target seam \u2014 the code-map row for the target module and the verb-registration exemption for export_send",
+        "issue": "#2313"
+      },
+      {
+        "from": 19830,
+        "to": 19970,
+        "reason": "issue #2313: the delivery-target seam \u2014 the send, its surfaces, and the docs and maps that name them, banked at landing over the merged tree",
+        "issue": "#2313"
       }
     ]
   },
  {
-  "path": "docs/EXPORT.md",
-  "bytes": 21177,
-  "raises": [
-   {
-    "from": 19554,
-    "to": 20220,
-    "reason": "issue #1952: EXPORT.md documents the data document's dialog lift and the retired dialog facet copy",
-    "issue": "#1952"
-   },
-   {
-    "from": 20220,
-    "to": 21177,
-    "reason": "the decision-name index lands in the data export (#1911): export_decisions and the export's decisions key in depthdriver/data/__init__.py, the export command/tool descriptions naming it, and the docs that state what data.json carries (docs/EXPORT.md, design/dialogue-choices.md, design/story-scenes.md, design/game-data.md, with the MCP inventory and docs index regenerated)",
-    "issue": "#1911"
-   }
-  ]
- },
+    "path": "docs/EXPORT.md",
+    "bytes": 21339,
+    "raises": [
+      {
+        "from": 19554,
+        "to": 20220,
+        "reason": "issue #1952: EXPORT.md documents the data document's dialog lift and the retired dialog facet copy",
+        "issue": "#1952"
+      },
+      {
+        "from": 20220,
+        "to": 21177,
+        "reason": "the decision-name index lands in the data export (#1911): export_decisions and the export's decisions key in depthdriver/data/__init__.py, the export command/tool descriptions naming it, and the docs that state what data.json carries (docs/EXPORT.md, design/dialogue-choices.md, design/story-scenes.md, design/game-data.md, with the MCP inventory and docs index regenerated)",
+        "issue": "#1911"
+      },
+      {
+        "from": 21177,
+        "to": 21339,
+        "reason": "issue #2313: the delivery-target seam \u2014 the code-map row for the target module and the verb-registration exemption for export_send",
+        "issue": "#2313"
+      }
+    ]
+  },
  {
   "path": "docs/GAMERIGHT.md",
   "bytes": 35561,
@@ -557,7 +593,7 @@
  },
  {
     "path": "docs/INDEX.md",
-    "bytes": 48703,
+    "bytes": 48935,
     "raises": [
       {
         "from": 44717,
@@ -630,6 +666,18 @@
         "to": 48703,
         "reason": "piece B (issue #1013): train.py settles at its final size after the diff-claim docstring cure, and docs/INDEX.md regenerates with the train-lora row; records in design/baseline-growth.d/1013-piece-b-train-lora.json",
         "issue": "#1013"
+      },
+      {
+        "from": 48474,
+        "to": 48706,
+        "reason": "issue #2313: the delivery-target seam \u2014 the code-map row for the target module and the verb-registration exemption for export_send",
+        "issue": "#2313"
+      },
+      {
+        "from": 48706,
+        "to": 48935,
+        "reason": "issue #2313: the delivery-target seam \u2014 the send, its surfaces, and the docs and maps that name them, banked at landing over the merged tree",
+        "issue": "#2313"
       }
     ]
   },

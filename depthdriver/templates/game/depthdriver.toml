@@ -25,7 +25,7 @@ backend = "sqlite"
 # changelog_keep_months = 12   # months of changelog kept as monthly files before a year rolls into its archive
 
 [export]
-target = "godot"
+# targets = ["godot"]   # the delivery list: the targets one send writes (plain-files is the other target that exists); absent, the send writes the Godot subject export alone
 canvas_px = 128          # size the game draws one frame or icon at
 source_px = 256          # size pictures are made at, before the finish pass (128/256 suit pixel art; raise both for painted or HD art)
 pixels_per_metre = 128

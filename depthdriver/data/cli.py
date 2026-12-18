@@ -1662,6 +1662,36 @@ def cmd_export_dataset(args) -> int:
     return 0
 
 
+def cmd_export_send(args) -> int:
+    try:
+        store = _store(args)
+        ids = []
+        for address in args.subjects:
+            type_id, subject_id = _split(address)
+            doc = store.load(subject_id)
+            if doc["type"] != type_id:
+                raise ValueError(f"{subject_id} is a {doc['type']}, not a {type_id}")
+            ids.append(subject_id)
+        areas = ([a.strip() for a in args.areas.split(",") if a.strip()]
+                 if args.areas else None)
+        reports = store.send(ids, areas, bypass_hard=args.bypass)
+    except ValueError as exc:
+        print(f"{NAME}: {exc}")
+        return 1
+    if args.json:
+        print(json.dumps(reports, indent=1))
+    else:
+        for report in reports:
+            if report["sent"]:
+                print(f"sent {report['type']}/{report['id']} to "
+                      + ", ".join(report["sent"]))
+            if report["path"]:
+                print(f"  document: {report['path']}")
+            for failure in report["failed"]:
+                print(f"  {failure['target']} did not write: {failure['reason']}")
+    return 1 if any(r["failed"] for r in reports) else 0
+
+
 def cmd_train_lora(args) -> int:
     from pathlib import Path as _Path
 
@@ -1698,6 +1728,8 @@ def cmd_train_lora(args) -> int:
             print("not submitted (--no-submit): submit the run folder's "
                   "train.ps1 through the laptop queue to train")
     return 0
+
+
 
 
 def cmd_export_subject(args) -> int:
@@ -2128,6 +2160,13 @@ def add_parser(sub) -> None:
     ds.add_argument("--game", default=argparse.SUPPRESS)
     ds.add_argument("--json", action="store_true", help="print the dataset manifest")
     ds.set_defaults(fn=cmd_export_dataset)
+    xe = d.add_parser("export-send", help="send subjects to the game's delivery targets (the [export] targets list): the Godot subject export and index, the plain-files folders — the send the studio's step performs, driven from the command line")
+    xe.add_argument("subjects", nargs="+", help="the subjects to send, each as type/id")
+    xe.add_argument("--areas", help="send only these areas, comma-separated (default: every area each subject has)")
+    xe.add_argument("--bypass", action="store_true", help="send even when a subject carries a hard redo flag")
+    xe.add_argument("--game", default=argparse.SUPPRESS)
+    xe.add_argument("--json", action="store_true", help="print the send report")
+    xe.set_defaults(fn=cmd_export_send)
     tl = d.add_parser("train-lora", help="prepare a LoRA training run from a subject's ref-pool dataset (refreshed through export-dataset --kohya) or a dataset folder, and submit it as one laptop-queue job: the run folder beside the dataset holds the dataset config, the full argument set, the job script and the run record")
     tl.add_argument("subject", nargs="?", help="the subject, as type/id (its ref-pool dataset is refreshed and trained); omit with --dataset")
     tl.add_argument("--dataset", help="a dataset folder to train as it stands (its manifest must carry the kohya config); omit with a subject")
