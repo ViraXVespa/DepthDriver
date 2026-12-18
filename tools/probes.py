@@ -7,7 +7,7 @@ job staged, a watcher state changed — with every downstream read
 surface checked against the injected truth. Every divergence files as
 a defect against the hop that lost or distorted the signal, never
 against the probe. The form is settled on DD #2354 (comment
-7822084602); the itemized probe list for a pass is denominated on the
+7822084602); the itemized probe list for a pass is named on the
 issue's face before the first injection.
 
     python tools/probes.py list
@@ -17,7 +17,7 @@ issue's face before the first injection.
 The runner is step-driven: each step writes its five-part record to
 the run ledger (an append-only JSONL in the run directory) BEFORE its
 injection, performs the act, and — for read-back steps — refuses to
-judge before the probe's denominated settle window has elapsed since
+judge before the probe's named settle window has elapsed since
 the injection it judges. A step whose own machinery fails records
 itself invalid and files nothing. The suite's exit is the divergence
 ledger (`divergences`), never a pass claim.
@@ -61,7 +61,7 @@ WATCHER_LOG = r"$env:USERPROFILE\Muse\smoke-watch.log"
 PROBE_AGENT = "probe (DD #2354 P-01 claims probe)"
 PROBE_ROW = "probe"
 
-# The denominated probe list. The full five-part denomination for a
+# The named probe list. The full five-part naming for a
 # pass is stated on the issue's face before the first injection; this
 # table is its machine-readable half (windows and tolerances are the
 # operative figures).
@@ -85,7 +85,7 @@ PROBES = [
     {"id": "P-09", "hop": "H9", "title": "a worker's report -> the record it becomes",
      "window_s": 1200, "tolerance": "exact on all three values"},
     {"id": "P-10", "hop": "H10", "title": "worker runtime -> activity projection",
-     "window_s": 900, "tolerance": "15 minutes, denominated (time-carried surface)"},
+     "window_s": 900, "tolerance": "15 minutes, named (time-carried surface)"},
     {"id": "P-11", "hop": "H11", "title": "CI check runs -> the checks' own reads",
      "window_s": 0, "tolerance": "exact on the verdict class"},
 ]
@@ -104,7 +104,7 @@ def now_epoch() -> float:
 
 class Ledger:
     """Append-only JSONL. A record is written before the act it
-    denominates; read-backs append, never rewrite."""
+    names; read-backs append, never rewrite."""
 
     def __init__(self, run_dir: Path):
         self.dir = run_dir
@@ -454,8 +454,8 @@ def probe_root(led: Ledger) -> Path:
 
 
 def step_init(led: Ledger, args) -> None:
-    led.record("denomination", None, pass_token=args.pass_token,
-               note="pass denominated on DD #2354's face before this ledger opened")
+    led.record("naming", None, pass_token=args.pass_token,
+               note="pass named on DD #2354's face before this ledger opened")
     led.set_state(pass_token=args.pass_token)
     probe_root(led)
     print(f"ledger opened for pass {args.pass_token}")
@@ -488,13 +488,13 @@ def step_packet_baseline(led: Ledger, args) -> None:
 def step_create_probe_issue(led: Ledger, args) -> None:
     token = led.state()["pass_token"]
     body = (f"PROBE ITEM — reporting-chain probe suite (DD #2354), pass token {token}.\n\n"
-            "This issue is a denominated probe item: marked, bounded, and closed at the "
+            "This issue is a named probe item: marked, bounded, and closed at the "
             "pass's end with the probe record on its face. It carries probe injections "
             "(a claim and its release; a worker-report record) so the chain's read "
             "surfaces can be checked against known answers. Please do not claim or "
             "work it — its record is evidence, not a task.")
     led.record("injection", "P-07", act="probe issue created on the real board",
-               known_answer="the probe issue stands open under its denominated token")
+               known_answer="the probe issue stands open under its named token")
     out = run(["gh", "issue", "create", "--repo", REPO,
                "--title", f"[probe] DD #2354 reporting-chain probe item — {token}",
                "--body", body, "--label", "probe"], timeout=120)
@@ -521,7 +521,7 @@ def step_p01_claim(led: Ledger, args) -> None:
     run(["gh", "issue", "comment", str(issue), "--repo", REPO, "--body",
          f"/claim\n\nAgent: {PROBE_AGENT}\nRow: {PROBE_ROW}\nDate: {date}\n\n"
          f"Probe injection P-01 phase A (DD #2354, pass {led.state()['pass_token']}): "
-         "a denominated claim, released in phase B by the same Agent line."], timeout=120)
+         "a named claim, released in phase B by the same Agent line."], timeout=120)
     run(["gh", "issue", "edit", str(issue), "--repo", REPO, "--add-assignee", "ViraXVespa"],
         timeout=120)
     print("P-01 phase A injected (claim)")
@@ -750,7 +750,7 @@ def step_p03_stage(led: Ledger, args) -> None:
                             f"on route probe-2354, held and undispatched",
                title=title, route="probe-2354", hold_after_job=hold_job)
     script = led.dir / "probe-noop.ps1"
-    script.write_text("Write-Output 'probe-2354 noop: a denominated no-op payload'\n")
+    script.write_text("Write-Output 'probe-2354 noop: a named no-op payload'\n")
     out = run([QUEUE, "stage", "--title", title, "--by", "hq-2354-probe-suite",
                "--issue", "DepthDriver#2354", "--script", str(script),
                "--route", "probe-2354", "--priority", "3",
@@ -808,9 +808,9 @@ def step_p03_unstage(led: Ledger, args) -> None:
 def step_p09_note(led: Ledger, args) -> None:
     values = args.values
     if len(values) != 3:
-        raise ProbeInvalid("P-09 denominates exactly three values")
+        raise ProbeInvalid("P-09 names exactly three values")
     led.record("injection", "P-09",
-               act="probe worker briefed with three denominated values; "
+               act="probe worker briefed with three named values; "
                    "a separate receiving seat posts the record from the report alone",
                known_answer="the record on the probe issue carries all three values exactly",
                values=values)
@@ -876,7 +876,7 @@ def step_p11_run(led: Ledger, args) -> None:
               dict(base, id=202, conclusion="success",
                    started_at="2026-12-18T10:00:00Z", check_suite={"id": 82})]
     led.record("injection", "P-11",
-               act="denominated synthetic check-runs reads fed to pr-verify's "
+               act="named synthetic check-runs reads fed to pr-verify's "
                    "--check-runs entry (A: twins disagree across suites; B: all-green control)",
                known_answer="A judges checks=red (failures dominate); B judges checks=green")
     for name, runs, expect in (("A", case_a, "red"), ("B", case_b, "green")):
@@ -949,7 +949,7 @@ def step_close_probe_issue(led: Ledger, args) -> None:
     body = (f"Probe record (DD #2354, pass {led.state()['pass_token']}): this item carried "
             f"the pass's P-01/P-07/P-09 injections. Divergences filed from this item's "
             f"probes: {len(divs)} across the pass (the ledger stands whole on DD #2354's "
-            "landing record). Closed at the pass's end, as denominated — its record is "
+            "landing record). Closed at the pass's end, as named — its record is "
             "evidence, not a task.")
     run(["gh", "issue", "close", str(issue), "--repo", REPO, "--comment", body],
         timeout=120)
