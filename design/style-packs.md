@@ -96,9 +96,12 @@ implementing:
 - **Pack sizes are defaults:** `Game.export` merges the pack's `sizes` under the game's own `[export]`; the
   hardcoded 128/256 stay the fallback (question 34, unchanged).
 - **Pack chain:** `chain_for` appends the pack's default steps at the end of their stage's run, before the
-  export step, skipping a pack step when the chain already has a step of the same kind — the type's step IS
-  that instance (a type's `pixel` step satisfies the pack's pixelate, wherever it sits). Pack step instance
-  ids are `pack:<stage>:<kind>`; the cable check covers them. The `palette-snap` action (M10) is the new
+  export step. Every pack step stands, even when the type already has a step of the same kind or the pack
+  names a kind twice: neither step is dropped (Vira's ruling on issue #1905 — an earlier form skipped the
+  pack step, treating the type's step as that instance). The overlap is flagged where the pack is chosen
+  and in `dd check`, and each step can be switched off on its own. Pack step instance
+  ids are `pack:<stage>:<kind>`, numbered (`-2`, `-3`, …) when a pack names a kind again in the same
+  stage; the cable check covers them. The `palette-snap` action (M10) is the new
   kind the pack's second finish step needs: it repaints a picture with the style lock's palette, and refuses
   in plain words when there is no palette to snap to. The pixel action's ops already bundle the pack's two
   finish steps as one job.

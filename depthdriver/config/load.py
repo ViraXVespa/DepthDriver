@@ -838,4 +838,8 @@ def load_game(root: Path) -> Game:
     # skipped (packs.chain_steps), and the skip is warned here, where the
     # pack is chosen — `dd check` surfaces the same warning (issue #1933).
     game.warnings += packs_mod.missing_palette_warnings(game.pack, game)
+    # A pack step whose kind a type already has: both steps stand in the
+    # chain (neither is dropped), and the overlap is flagged here, where
+    # the pack is chosen (issue #1905).
+    game.warnings += packs_mod.overlap_warnings(game.pack, game)
     return game
