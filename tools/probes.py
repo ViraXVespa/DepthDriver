@@ -431,6 +431,8 @@ def probe_root(led: Ledger) -> Path:
                    "    repos:\n      - ViraXVespa/DepthDriver\n"
                    "      - ViraXVespa/WhatDwellsBelow\n"
                    "      - ViraXVespa/GameRight\n"
+                   "    deadlines:\n"
+                   "      game release: 2027-01-01 00:00 America/Chicago\n"
                    f"    checkpoint: {checkpoint}\n")
         dst.write_text(dst.read_text().replace("requesters:\n",
                                                "requesters:\n" + profile, 1))
