@@ -686,16 +686,30 @@ def trim(src, start: float, end: float, out) -> Path:
     return Path(out)
 
 
-def join(srcs: list, out, fade: float = 0.0, transition: str = "fade") -> Path:
+def join(srcs: list, out, fade: float = 0.0, transition: str = "fade", curve: str = "linear") -> Path:
     """Join clips in order. With `fade` > 0 each cut is a `transition` of that many seconds. Every clip is fitted to the
     first one's size and frame rate. The soundtrack is joined with the picture: every part's audio is normalised
     to one rate and layout, crossfaded where the picture is, and a part with no audio is padded with silence so
     the track runs the full length — in a mixed set the padding is named in the manifest (see join_plan), never
-    normalised away quietly. When no part carries audio the output is silent, and the manifest says why."""
+    normalised away quietly. When no part carries audio the output is silent, and the manifest says why.
+
+    A non-linear `curve` (grow.EASINGS' names; linear is the default and today's behaviour entire) shapes the
+    picture blend of a `fade` transition: xfade takes no custom blend curve, so each boundary is built as an
+    explicit blend of the overlap with weight curve(progress) (see _blend_boundary). The xfade offset
+    arithmetic is unchanged, so the manifest's arithmetic reads as before, and the manifest's verify
+    reads a curved boundary by containment (its weak ends run under the splice measure's floor — the
+    verify section below names the reading); the manifest names the curve it used. The soundtrack's acrossfade keeps its standing tri/tri shape whatever the curve — the
+    curve shapes the picture's motion, and ffmpeg's audio curve names are a different vocabulary."""
     if len(srcs) < 2:
         raise ValueError("join needs at least two clips")
     if transition not in TRANSITIONS:
         raise ValueError(f"transition is one of: {', '.join(TRANSITIONS)}")
+    ease(curve, 0.0)  # an unknown curve is refused here, in grow.ease's own words
+    if curve != "linear":
+        if transition != "fade":
+            raise ValueError(f"curve {curve!r} shapes the fade transition's blend only, not {transition!r}")
+        if fade <= 0:
+            raise ValueError(f"curve {curve!r} shapes a crossfade, but fade is 0 — there is no crossfade to shape")
     infos = [info(s) for s in srcs]
     auds = [audio_info(s) for s in srcs]
     any_audio = any(a["present"] for a in auds)
@@ -722,7 +736,10 @@ def join(srcs: list, out, fade: float = 0.0, transition: str = "fade") -> Path:
         last, at = "v0", 0.0
         for i in range(1, len(srcs)):
             at += infos[i - 1]["sec"] - fade
-            parts.append(f"[{last}][v{i}]xfade=transition={transition}:duration={fade:.3f}:offset={at:.3f}[x{i}]")
+            if curve == "linear":
+                parts.append(f"[{last}][v{i}]xfade=transition={transition}:duration={fade:.3f}:offset={at:.3f}[x{i}]")
+            else:
+                _blend_boundary(parts, last, f"v{i}", i, at, fade, first["fps"], curve)
             last = f"x{i}"
         alast = "a0"
         if any_audio:
@@ -743,9 +760,33 @@ def join(srcs: list, out, fade: float = 0.0, transition: str = "fade") -> Path:
     run([*inputs, "-filter_complex", ";".join(parts), *maps, *aargs, *H264, str(_out(out))])
     out_path = Path(out)
     plan = join_plan(srcs, infos, fade, auds)
-    manifest = {"tool": "join", "version": 1, "output": out_path.name, "fade": fade, "transition": transition, **plan}
+    manifest = {"tool": "join", "version": 1, "output": out_path.name, "fade": fade, "transition": transition,
+                "curve": curve, **plan}
     join_manifest_path(out_path).write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     return out_path
+
+
+def _blend_boundary(parts: list, acc: str, nxt: str, i: int, at: float, fade: float, fps: float, curve: str) -> None:
+    """One crossfade boundary built as an explicit blend, appended to `parts`: the accumulated stream's
+    head (up to the overlap at `at`), the overlap itself — the accumulated stream's last `fade` seconds
+    and the next part's first `fade` seconds blended per frame with weight curve(progress), progress
+    running over the overlap's frames from the first (all accumulated) to the last (all next) — and the
+    next part's remainder, concatenated. The three lengths are the xfade chain's own arithmetic
+    (at + fade + the rest), so a curved join's total and boundaries are the linear one's. The blend
+    filter's N stands one ahead of the overlap frame's own index (measured on this construction,
+    2026-12-18: with weight curve(N/(frames-1)) the decoded means track curve((k+1)/(frames-1)) at
+    overlap frame k, across the curve family), so the expression runs over (N-1)/(frames-1) and the
+    frames land on the progress they name."""
+    frames = max(2, round(fade * fps))
+    w = _curve_expr(curve, f"clip((N-1)/{frames - 1:.3f},0,1)")
+    parts.append(f"[{acc}]split[ach{i}][act{i}]")
+    parts.append(f"[ach{i}]trim=end={at:.3f},setpts=PTS-STARTPTS[achh{i}]")
+    parts.append(f"[act{i}]trim=start={at:.3f}:duration={fade:.3f},setpts=PTS-STARTPTS[actt{i}]")
+    parts.append(f"[{nxt}]split[nxh{i}][nxr{i}]")
+    parts.append(f"[nxh{i}]trim=duration={fade:.3f},setpts=PTS-STARTPTS[nxhh{i}]")
+    parts.append(f"[nxr{i}]trim=start={fade:.3f},setpts=PTS-STARTPTS[nxrr{i}]")
+    parts.append(f"[actt{i}][nxhh{i}]blend=all_expr='A*(1-{w})+B*{w}'[bl{i}]")
+    parts.append(f"[achh{i}][bl{i}][nxrr{i}]concat=n=3:v=1:a=0[x{i}]")
 
 
 # ---------------------------------------------------------------- the join manifest
@@ -1131,7 +1172,11 @@ def verify_join(path, manifest=None, tol: float = VERIFY_TOL, exit_frame=None, w
     manifest's own arithmetic: the frames around every claimed boundary are decoded and the splice read off
     them (see _measure_splice), so a manifest that is self-consistent but wrong about the clip — a boundary
     moved, the total kept — fails, naming the part. A boundary whose splice the frames do not show is named
-    in the part's note as unmeasured. The frames themselves are measured too, where the parts' sources are
+    in the part's note as unmeasured. At a boundary the manifest records as a curved crossfade (its `curve`
+    is not linear), the splice's edges are not held to the recorded span: a curved blend's weak ends change
+    the frames by less than the measure's floor by construction, so the frames show only its strong run —
+    the check there is containment (the run the frames show lies inside the recorded span, or the part
+    fails) and the span's edges stand unmeasured, named in the part's note. The frames themselves are measured too, where the parts' sources are
     on disk (see _join_frame_checks): the window frames at each boundary, the first frame and the last are
     diffed against the source frames they claim to be, and at a claimed plain cut the window frames are
     classified against the two sides' boundary frames — so a part swapped for different content of the same
@@ -1152,6 +1197,8 @@ def verify_join(path, manifest=None, tol: float = VERIFY_TOL, exit_frame=None, w
     if not parts:
         raise ClipError(f"the join manifest at {mpath} names no parts")
     fade, total = float(data.get("fade") or 0.0), float(data.get("total") or 0.0)
+    curve = str(data.get("curve") or "linear")
+    curved = fade > 0 and curve != "linear"
     got = info(path)
     problems: list[str] = []
     if abs(got["sec"] - total) > tol:
@@ -1190,12 +1237,24 @@ def verify_join(path, manifest=None, tol: float = VERIFY_TOL, exit_frame=None, w
         elif abs(end - total) > tol:
             errs.append(f"it ends at {end} s, not at the manifest's total of {total} s")
         # The clip's own account of this part: where its splices are in the frames, and the span they give it.
-        mstart = 0.0 if i == 0 else (splices[i - 1][0] if splices.get(i - 1) else None)
-        mend = got["sec"] if i == len(parts) - 1 else (splices[i][1] if splices.get(i) else None)
+        # A curved crossfade's splice edges are its strong run, not its ends (see the docstring), so they
+        # give no span: the span legs read None for them, and the boundary is read by containment instead.
+        mstart = 0.0 if i == 0 else (splices[i - 1][0] if splices.get(i - 1) and not curved else None)
+        mend = got["sec"] if i == len(parts) - 1 else (splices[i][1] if splices.get(i) and not curved else None)
         if i + 1 < len(parts):
             meas = splices.get(i)
             if meas is None:
                 notes.append("its splice with the next part is not readable in the clip; that boundary is unmeasured")
+            elif curved:
+                if meas[0] < float(parts[i + 1]["start"]) - tol or meas[1] > end + tol:
+                    errs.append(f"the clip's transition to the next part runs from {round(meas[0], 3)} s "
+                                f"to {round(meas[1], 3)} s, outside the {float(parts[i + 1]['start'])} s "
+                                f"to {end} s span the manifest records for its {curve} crossfade")
+                else:
+                    notes.append(f"its splice with the next part is read by containment against its {curve} "
+                                 "curve: the frames show the transition's strong run inside the recorded "
+                                 "span, and a curved blend's weak ends run under the splice measure's "
+                                 "floor, so the span's edges are unmeasured")
             elif abs(meas[0] - float(parts[i + 1]["start"])) > tol or abs(meas[1] - end) > tol:
                 if fade == 0 and meas[0] == meas[1]:
                     errs.append(f"the clip cuts to the next part at {round(meas[0], 3)} s, "
@@ -1834,9 +1893,23 @@ def sbs(before, after, out, labels: tuple[str, str] = ("Before", "After"), font:
     return Path(out)
 
 
-def _ease(start: float, dur: float) -> str:
+def _curve_expr(curve: str, p: str) -> str:
+    """The ffmpeg expression for the named easing curve over progress expression `p` (0..1), in
+    grow.EASINGS' vocabulary — the stills tween's names, one vocabulary house-wide. An unknown name
+    is refused in grow.ease's own words (ease is called to validate, and its wording is the refusal)."""
+    ease(curve, 0.0)
+    if curve == "linear":
+        return f"({p})"
+    if curve == "smooth":
+        return f"({p}*{p}*(3-2*{p}))"
+    if curve == "in":
+        return f"({p}*{p}*{p})"
+    return f"(1-(1-{p})*(1-{p})*(1-{p}))"
+
+
+def _ease(start: float, dur: float, curve: str = "smooth") -> str:
     p = f"clip((t-{start:.3f})/{max(dur, 0.001):.3f},0,1)"
-    return f"({p}*{p}*(3-2*{p}))"
+    return _curve_expr(curve, p)
 
 
 def wipe(before, after, out, labels: tuple[str, str] = ("Before", "After"), hold: float = 0.6, sweep: float = 1.6,
@@ -1916,14 +1989,17 @@ def crop(src, box, out, size: tuple[int, int] = (0, 0)) -> Path:
     return Path(out)
 
 
-def zoom(src, box_from, box_to, out, size: tuple[int, int] = (0, 0), start: float = 0.0, dur: float = 0.0) -> Path:
+def zoom(src, box_from, box_to, out, size: tuple[int, int] = (0, 0), start: float = 0.0, dur: float = 0.0,
+         curve: str = "smooth") -> Path:
     """Animated zoom and pan: the view moves from one box to another over [start, start+dur] (dur 0 = the whole clip),
-    eased at both ends. Works at twice the output size, then scales down, so the pan does not step a pixel at a time."""
+    travelling the named easing curve (grow.EASINGS' names; smooth is the default and the shape this move has
+    always travelled — linear names the straight lerp). Works at twice the output size, then scales down, so
+    the pan does not step a pixel at a time."""
     i = info(src)
     ow, oh = size if size[0] else (_even(i["w"]), _even(i["h"]))
     a = aspect_box(parse_box(box_from, i["w"], i["h"]), ow / oh, i["w"], i["h"])
     b = aspect_box(parse_box(box_to, i["w"], i["h"]), ow / oh, i["w"], i["h"])
-    e = _ease(start, dur or i["sec"])
+    e = _ease(start, dur or i["sec"], curve)
     lerp = lambda k: f"({a[k]:.2f}+({b[k] - a[k]:.2f})*{e})"  # noqa: E731
     s = f"({2 * ow}/{lerp(2)})"
     vf = (f"scale=w='trunc({i['w']}*{s}/2)*2':h='trunc({i['h']}*{s}/2)*2':eval=frame:flags=bicubic,"
