@@ -149,6 +149,12 @@ checks:
       - "design/file-cap-baseline.json|tools/build_pages_demo.py"
       - "design/prove_rules.yaml|tools/build_pages_demo.py"
       - "design/prove_rules.yaml|demo-api.js"
+      - "design/prove_rules.yaml|tools/pages_demo/demo-api.js"
+      - "design/prove_rules.yaml|hero-side.png"
+      - "design/prove_rules.yaml|sim-hero-sim-front.png"
+      - "design/prove_rules.yaml|sound.wav"
+      - "tests/unit/test_resolve_generated.py|demo/demo-data.json"
+      - "tests/unit/test_resolve_generated.py|demo/js/views_smoke.js"
       - "tests/unit/test_dataset.py|hero-side.png"
       - "tests/unit/test_mcp.py|hero-side.png"
       - "depthdriver/smoke/media.py|sound.wav"  # release-check: allow (the module's own filename trips the game-words list; the confession names the file it confesses)
