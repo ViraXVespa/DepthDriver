@@ -158,7 +158,7 @@
       {
         "from": 70629,
         "to": 70721,
-        "reason": "issue #2390: CONFIG.md's style-lock section gains the subject-scoping passage \u2014 the framing field's stand-down of the type layer and the recipe prompt, the negative_drop list, the reserved never-spoken keys, and the scoped record a run carries when a declaration fires",
+        "reason": "issue #2390: the subject-scoping change's growth, stated against the refreshed base \u2014 the CONFIG.md passage and the scoped-record lines in the run surfaces (the per-file record stands in design/baseline-growth.d/2390-subject-scoping.json)",
         "issue": "#2390"
       }
     ]
@@ -270,23 +270,29 @@
   ]
  },
  {
-  "path": "depthdriver/config/host.py",
-  "bytes": 12536,
-  "raises": [
-   {
-    "from": 12180,
-    "to": 12431,
-    "reason": "dd init trims the starter relations/streams to a --types subset so the scaffolded game passes dd check, and dd doctor detects the machine's GPU and judges fit against the card actually present (issues #1776, #1849)",
-    "issue": "#1849"
-   },
-   {
-    "from": 12431,
-    "to": 12536,
-    "reason": "the [ops] allow comment now states the pkg:op shape keyed by the package's distribution name, as issue #1926 rules it",
-    "issue": "#1926"
-   }
-  ]
- },
+    "path": "depthdriver/config/host.py",
+    "bytes": 14435,
+    "raises": [
+      {
+        "from": 12180,
+        "to": 12431,
+        "reason": "dd init trims the starter relations/streams to a --types subset so the scaffolded game passes dd check, and dd doctor detects the machine's GPU and judges fit against the card actually present (issues #1776, #1849)",
+        "issue": "#1849"
+      },
+      {
+        "from": 12431,
+        "to": 12536,
+        "reason": "the [ops] allow comment now states the pkg:op shape keyed by the package's distribution name, as issue #1926 rules it",
+        "issue": "#1926"
+      },
+      {
+        "from": 12536,
+        "to": 14435,
+        "reason": "piece B (issue #1013): the train_lora tool joins design/mcp-server.md's generated inventory and its group-section row; depthdriver/data/cli.py and depthdriver/mcp/server.py grow by the train-lora command and tool, depthdriver/config/host.py by the [train] section, and depthdriver/data/train.py lands as the runner module \u2014 the per-file growth records stand in design/baseline-growth.d/1013-piece-b-train-lora.json",
+        "issue": "#1013"
+      }
+    ]
+  },
  {
     "path": "depthdriver/config/load.py",
     "bytes": 44577,
@@ -342,7 +348,7 @@
       {
         "from": 44253,
         "to": 44577,
-        "reason": "issue #2390: CONFIG.md's style-lock section gains the subject-scoping passage \u2014 the framing field's stand-down of the type layer and the recipe prompt, the negative_drop list, the reserved never-spoken keys, and the scoped record a run carries when a declaration fires",
+        "reason": "issue #2390: the subject-scoping change's growth, stated against the refreshed base \u2014 the CONFIG.md passage and the scoped-record lines in the run surfaces (the per-file record stands in design/baseline-growth.d/2390-subject-scoping.json)",
         "issue": "#2390"
       }
     ]
@@ -733,7 +739,7 @@
  },
  {
     "path": "depthdriver/data/cli.py",
-    "bytes": 107006,
+    "bytes": 111810,
     "raises": [
       {
         "from": 103812,
@@ -769,6 +775,12 @@
         "from": 106354,
         "to": 107006,
         "reason": "issue #1013 piece A: the dataset-to-kohya adapter (dataset.py's kohya section and write_dataset wiring; cli.py's --kohya/--repeats; server.py's export_dataset kohya arguments)",
+        "issue": "#1013"
+      },
+      {
+        "from": 107006,
+        "to": 111810,
+        "reason": "piece B (issue #1013): the train_lora tool joins design/mcp-server.md's generated inventory and its group-section row; depthdriver/data/cli.py and depthdriver/mcp/server.py grow by the train-lora command and tool, depthdriver/config/host.py by the [train] section, and depthdriver/data/train.py lands as the runner module \u2014 the per-file growth records stand in design/baseline-growth.d/1013-piece-b-train-lora.json",
         "issue": "#1013"
       }
     ]
@@ -806,6 +818,18 @@
   "bytes": 14160
  },
  {
+    "path": "depthdriver/data/train.py",
+    "bytes": 22291,
+    "raises": [
+      {
+        "from": null,
+        "to": 22291,
+        "reason": "piece B (issue #1013): depthdriver/data/train.py lands whole as the kohya training runner module; its growth record stands in design/baseline-growth.d/1013-piece-b-train-lora.json",
+        "issue": "#1013"
+      }
+    ]
+  },
+ {
   "path": "depthdriver/data/travel.py",
   "bytes": 10249,
   "raises": [
@@ -842,7 +866,7 @@
       {
         "from": 22065,
         "to": 22153,
-        "reason": "issue #2390: CONFIG.md's style-lock section gains the subject-scoping passage \u2014 the framing field's stand-down of the type layer and the recipe prompt, the negative_drop list, the reserved never-spoken keys, and the scoped record a run carries when a declaration fires",
+        "reason": "issue #2390: the subject-scoping change's growth, stated against the refreshed base \u2014 the CONFIG.md passage and the scoped-record lines in the run surfaces (the per-file record stands in design/baseline-growth.d/2390-subject-scoping.json)",
         "issue": "#2390"
       }
     ]
@@ -1139,7 +1163,7 @@
  },
  {
     "path": "depthdriver/mcp/server.py",
-    "bytes": 203472,
+    "bytes": 207246,
     "raises": [
       {
         "from": 177543,
@@ -1233,8 +1257,14 @@
       },
       {
         "from": 203388,
-        "to": 203472,
-        "reason": "issue #2390: CONFIG.md's style-lock section gains the subject-scoping passage \u2014 the framing field's stand-down of the type layer and the recipe prompt, the negative_drop list, the reserved never-spoken keys, and the scoped record a run carries when a declaration fires",
+        "to": 207162,
+        "reason": "piece B (issue #1013): the train_lora tool joins design/mcp-server.md's generated inventory and its group-section row; depthdriver/data/cli.py and depthdriver/mcp/server.py grow by the train-lora command and tool, depthdriver/config/host.py by the [train] section, and depthdriver/data/train.py lands as the runner module \u2014 the per-file growth records stand in design/baseline-growth.d/1013-piece-b-train-lora.json",
+        "issue": "#1013"
+      },
+      {
+        "from": 207162,
+        "to": 207246,
+        "reason": "issue #2390: the subject-scoping change's growth, stated against the refreshed base \u2014 the CONFIG.md passage and the scoped-record lines in the run surfaces (the per-file record stands in design/baseline-growth.d/2390-subject-scoping.json)",
         "issue": "#2390"
       }
     ]
@@ -1987,7 +2017,7 @@
       {
         "from": null,
         "to": 14279,
-        "reason": "issue #2390: CONFIG.md's style-lock section gains the subject-scoping passage \u2014 the framing field's stand-down of the type layer and the recipe prompt, the negative_drop list, the reserved never-spoken keys, and the scoped record a run carries when a declaration fires",
+        "reason": "issue #2390: the subject-scoping change's growth, stated against the refreshed base \u2014 the CONFIG.md passage and the scoped-record lines in the run surfaces (the per-file record stands in design/baseline-growth.d/2390-subject-scoping.json)",
         "issue": "#2390"
       }
     ]
@@ -2535,6 +2565,24 @@
   ]
  },
  {
+    "path": "tools/probes.py",
+    "bytes": 47862,
+    "raises": [
+      {
+        "from": null,
+        "to": 40269,
+        "reason": "the reporting-chain probe suite's new files: the probe harness and its fixture tests (issue #2354)",
+        "issue": "#2354"
+      },
+      {
+        "from": 40269,
+        "to": 47862,
+        "reason": "the probe suite's shakedown cures grew the harness past its first banked size (issue #2354)",
+        "issue": "#2354"
+      }
+    ]
+  },
+ {
     "path": "tools/release_check.py",
     "bytes": 24747,
     "raises": [
@@ -2611,17 +2659,23 @@
   ]
  },
  {
-  "path": "tools/verb_registration.py",
-  "bytes": 30472,
-  "raises": [
-   {
-    "from": 30432,
-    "to": 30472,
-    "reason": "remove_subject joins FUNCTION_VERBS for the studio /data route",
-    "issue": "#1954"
-   }
-  ]
- },
+    "path": "tools/verb_registration.py",
+    "bytes": 30941,
+    "raises": [
+      {
+        "from": 30432,
+        "to": 30472,
+        "reason": "remove_subject joins FUNCTION_VERBS for the studio /data route",
+        "issue": "#1954"
+      },
+      {
+        "from": 30472,
+        "to": 30941,
+        "reason": "piece B (issue #1013): train.py's cap moves to its final size after the release-check allow comment joined the queue-client line; design/mcp-server.md's growth is the train_lora inventory and group row \u2014 the per-file records stand in design/baseline-growth.d/1013-piece-b-train-lora.json",
+        "issue": "#1013"
+      }
+    ]
+  },
  {
   "path": "tools/vram_check.py",
   "bytes": 17152,
