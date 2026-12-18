@@ -2015,59 +2015,71 @@
   ]
  },
  {
-  "path": "tools/baseline_growth.py",
-  "bytes": 16216,
-  "raises": [
-   {
-    "from": null,
-    "to": 15216,
-    "reason": "the baseline-growth append lands in the ledger tool (the record form, the chain check, the denomination write); the tool grows past the cap and enters the baseline as recorded debt",
-    "issue": "#2034"
-   },
-   {
-    "from": 15216,
-    "to": 15834,
-    "reason": "CI programme item 1: branches stop carrying the rendered baseline-growth ledger — the pawl names any ledger that differs from the base's and the append writes denominations only; both tools grow past the cap and the growth stands as recorded debt",
-    "issue": "#2211"
-   },
-   {
-    "from": 15834,
-    "to": 16216,
-    "reason": "the growth ledger render's route to main (issue #2256): the pawl learns the pure render diff, the renderer's docstring names the route",
-    "issue": "#2256"
-   }
-  ]
- },
+    "path": "tools/baseline_growth.py",
+    "bytes": 16325,
+    "raises": [
+      {
+        "from": null,
+        "to": 15216,
+        "reason": "the baseline-growth append lands in the ledger tool (the record form, the chain check, the denomination write); the tool grows past the cap and enters the baseline as recorded debt",
+        "issue": "#2034"
+      },
+      {
+        "from": 15216,
+        "to": 15834,
+        "reason": "CI programme item 1: branches stop carrying the rendered baseline-growth ledger \u2014 the pawl names any ledger that differs from the base's and the append writes denominations only; both tools grow past the cap and the growth stands as recorded debt",
+        "issue": "#2211"
+      },
+      {
+        "from": 15834,
+        "to": 16216,
+        "reason": "the growth ledger render's route to main (issue #2256): the pawl learns the pure render diff, the renderer's docstring names the route",
+        "issue": "#2256"
+      },
+      {
+        "from": 16216,
+        "to": 16325,
+        "reason": "issue #2401 (the banned-word scrub 1/5): the baseline machinery's accounting word is renamed to growth records throughout both tools \u2014 the longer plain noun grows the files past their caps; the growth stands as recorded debt",
+        "issue": "#2401"
+      }
+    ]
+  },
  {
-  "path": "tools/baseline_pawl.py",
-  "bytes": 24143,
-  "raises": [
-   {
-    "from": null,
-    "to": 12858,
-    "reason": "the baseline pawl grows past the cap judging growth denominations and verifying the rendered ledger; it enters the baseline as recorded debt",
-    "issue": "#2179"
-   },
-   {
-    "from": 12858,
-    "to": 17992,
-    "reason": "the pawl gains its landed read (issue #2187): the whole-ledger comparison, its two CLI flags and the landed pass lines",
-    "issue": "#2187"
-   },
-   {
-    "from": 17992,
-    "to": 18580,
-    "reason": "CI programme item 1: branches stop carrying the rendered baseline-growth ledger — the pawl names any ledger that differs from the base's and the append writes denominations only; both tools grow past the cap and the growth stands as recorded debt",
-    "issue": "#2211"
-   },
-   {
-    "from": 18505,
-    "to": 24143,
-    "reason": "the growth ledger render's route to main (issue #2256): the pawl learns the pure render diff, the renderer's docstring names the route",
-    "issue": "#2256"
-   }
-  ]
- },
+    "path": "tools/baseline_pawl.py",
+    "bytes": 24284,
+    "raises": [
+      {
+        "from": null,
+        "to": 12858,
+        "reason": "the baseline pawl grows past the cap judging growth denominations and verifying the rendered ledger; it enters the baseline as recorded debt",
+        "issue": "#2179"
+      },
+      {
+        "from": 12858,
+        "to": 17992,
+        "reason": "the pawl gains its landed read (issue #2187): the whole-ledger comparison, its two CLI flags and the landed pass lines",
+        "issue": "#2187"
+      },
+      {
+        "from": 17992,
+        "to": 18580,
+        "reason": "CI programme item 1: branches stop carrying the rendered baseline-growth ledger \u2014 the pawl names any ledger that differs from the base's and the append writes denominations only; both tools grow past the cap and the growth stands as recorded debt",
+        "issue": "#2211"
+      },
+      {
+        "from": 18505,
+        "to": 24143,
+        "reason": "the growth ledger render's route to main (issue #2256): the pawl learns the pure render diff, the renderer's docstring names the route",
+        "issue": "#2256"
+      },
+      {
+        "from": 24143,
+        "to": 24284,
+        "reason": "issue #2401 (the banned-word scrub 1/5): the baseline machinery's accounting word is renamed to growth records throughout both tools \u2014 the longer plain noun grows the files past their caps; the growth stands as recorded debt",
+        "issue": "#2401"
+      }
+    ]
+  },
  {
   "path": "tools/build_pages_demo.py",
   "bytes": 17889
