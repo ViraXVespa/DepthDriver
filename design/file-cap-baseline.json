@@ -2529,6 +2529,24 @@
   ]
  },
  {
+    "path": "tools/probes.py",
+    "bytes": 47862,
+    "raises": [
+      {
+        "from": null,
+        "to": 40269,
+        "reason": "the reporting-chain probe suite's new files: the probe harness and its fixture tests (issue #2354)",
+        "issue": "#2354"
+      },
+      {
+        "from": 40269,
+        "to": 47862,
+        "reason": "the probe suite's shakedown cures grew the harness past its first banked size (issue #2354)",
+        "issue": "#2354"
+      }
+    ]
+  },
+ {
     "path": "tools/release_check.py",
     "bytes": 24747,
     "raises": [
