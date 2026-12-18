@@ -62,6 +62,22 @@ def demo_on(env: dict | None = None) -> bool:
     return any(str(env.get(k, "")).strip().lower() in ("1", "true", "yes", "on") for k in DEMO_ENVS)
 
 
+DEMO_NAME_ENVS = ("DD_DEMO_NAME",)
+
+
+def demo_name_on(env: dict | None = None) -> str:
+    """The demo serve's declared public name (issue #2456): the name the
+    demo answers to beyond the machine's own names — its public door's
+    name, declared at serve time beside DD_DEMO. Empty when undeclared:
+    an undeclared demo answers only where the machine itself answers."""
+    env = os.environ if env is None else env
+    for k in DEMO_NAME_ENVS:
+        value = str(env.get(k, "")).strip()
+        if value:
+            return value
+    return ""
+
+
 def make_api(game: Game, simulate: bool, demo: bool = False) -> Api:
     if demo:
         backend: Backend = DemoBackend(game)

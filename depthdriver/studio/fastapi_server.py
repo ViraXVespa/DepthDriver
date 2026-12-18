@@ -607,7 +607,8 @@ class _OwnOrigin:
 
 
 def make_fastapi_app(game: Game, *, simulate: bool, pin: str = "",
-                     bind_host: str = "", demo: bool = False) -> FastAPI:
+                     bind_host: str = "", demo: bool = False,
+                     demo_name: str = "") -> FastAPI:
     pin = str(pin or "")
     token = hashlib.sha256((pin + secrets.token_hex(16)).encode()).hexdigest() if pin else ""
     api: Api = make_api(game, simulate, demo=demo)
@@ -872,7 +873,15 @@ def make_fastapi_app(game: Game, *, simulate: bool, pin: str = "",
                       methods=["GET", "HEAD", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"])
     # _OwnOrigin inside _NoCache: the guard refuses first, and the
     # no-cache stamp still lands on its refusals (added later = outer).
-    app.add_middleware(_OwnOrigin, served_hosts=_served_hosts(bind_host))
+    served = _served_hosts(bind_host)
+    if demo and demo_name:
+        # The demo's public name (issue #2456): a demo serve exists to be
+        # read at a public address the machine does not call itself (its
+        # funnel door), so the name is declared at serve time and joins
+        # this serve's set. A non-demo serve never gains a name this way;
+        # the boundary (#1841) is otherwise exactly as it stands.
+        served = served | {_host_name(demo_name)}
+    app.add_middleware(_OwnOrigin, served_hosts=served)
     app.add_middleware(_NoCache)
     return app
 
@@ -922,10 +931,12 @@ class FastAPIServer:
 
 
 def make_fastapi_server(game: Game, *, host: str, port: int, simulate: bool,
-                        pin: str = "", demo: bool = False) -> FastAPIServer:
+                        pin: str = "", demo: bool = False,
+                        demo_name: str = "") -> FastAPIServer:
     """The studio's server: the arguments and the handle the stdlib
     make_server presented, over the FastAPI shell."""
     return FastAPIServer(make_fastapi_app(game, simulate=simulate, pin=pin,
-                                          bind_host=host, demo=demo),
+                                          bind_host=host, demo=demo,
+                                          demo_name=demo_name),
                          host=host, port=port)
 

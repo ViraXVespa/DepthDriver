@@ -798,7 +798,7 @@ def _studio_status(args) -> int:
 
 
 def cmd_studio(args) -> int:
-    from depthdriver.studio.server import demo_on, simulate_on
+    from depthdriver.studio.server import demo_name_on, demo_on, simulate_on
 
     if getattr(args, "status", False):
         return _studio_status(args)
@@ -826,6 +826,13 @@ def cmd_studio(args) -> int:
     host = load_host()
     simulate = bool(args.simulate) or simulate_on()
     demo = bool(getattr(args, "demo", False)) or demo_on()
+    demo_name = str(getattr(args, "demo_name", "") or demo_name_on()).strip()
+    if demo_name and not demo:
+        print("The studio cannot start: --demo-name names the public "
+              "address of a demo serve, and this serve is not a demo. "
+              "Drop --demo-name (and DD_DEMO_NAME), or serve the demo "
+              "with --demo.", file=sys.stderr)
+        return 1
     bind = args.host or host["studio"]["host"]
     port = int(args.port or host["studio"]["port"])
     pin = args.pin if args.pin is not None else str(host["studio"].get("pin") or "")
@@ -877,7 +884,7 @@ def cmd_studio(args) -> int:
     from depthdriver.studio.fastapi_server import make_fastapi_server
 
     server = make_fastapi_server(game, host=bind, port=port, simulate=simulate, pin=pin,
-                                 demo=demo)
+                                 demo=demo, demo_name=demo_name)
     mode = ("demo mode (the real studio over the populated demo store; "
             "job submissions run simulated)" if demo else
             "practice mode (nothing real runs)" if simulate else "real mode")
@@ -1357,6 +1364,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--game")
     s.add_argument("--simulate", action="store_true", help="practice mode: separate store, fake jobs, no GPU")
     s.add_argument("--demo", action="store_true", help="public demo mode: the real studio over a populated demo game (built by tools/build_demo.py), with job submissions run simulated (also DD_DEMO=1)")
+    s.add_argument("--demo-name", help="demo mode only: the public name the demo is served under (its public door's name), which the serve answers to beside the machine's own names (also DD_DEMO_NAME)")
     s.add_argument("--host")
     s.add_argument("--port", type=int)
     s.add_argument("--pin")
