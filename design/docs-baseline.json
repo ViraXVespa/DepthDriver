@@ -550,77 +550,83 @@
   ]
  },
  {
-  "path": "docs/INDEX.md",
-  "bytes": 48474,
-  "raises": [
-   {
-    "from": 44717,
-    "to": 44863,
-    "reason": "dd nodes lands (issue #2024): the regenerated what-it-does index gains the nodes command's row",
-    "issue": "#2024"
-   },
-   {
-    "from": 44863,
-    "to": 45276,
-    "reason": "the what-it-does index regenerates with the subjects row carrying the stated registry schemas",
-    "issue": "#2064"
-   },
-   {
-    "from": 45276,
-    "to": 46381,
-    "reason": "the what-it-does index regenerates with the tune family's tools in it (#2065)",
-    "issue": "#2065"
-   },
-   {
-    "from": 46381,
-    "to": 46471,
-    "reason": "brand assets coverage: the code map's Package shell row names brand.py, the design index gains the brand.md row, and the what-it-does index regenerates with the brand command's row",
-    "issue": "#2084"
-   },
-   {
-    "from": 46471,
-    "to": 46487,
-    "reason": "the read-only section names refs_drift among the writes for its out argument and the refs_drift row carries the gate; the regenerated index carries the gated out clause (issue #1843)",
-    "issue": "#1843"
-   },
-   {
-    "from": 46487,
-    "to": 46594,
-    "reason": "the migration registry (issue #1948): the registry section in docs/STORAGE.md, the dd migrate row in docs/INDEX.md, and migrations.py in design/code-map.md",
-    "issue": "#1948"
-   },
-   {
-    "from": 46594,
-    "to": 46832,
-    "reason": "issue #2091: the region-patch format lands — recomposed over the moved main, its doc surfaces re-raised at their composed sizes",
-    "issue": "#2091"
-   },
-   {
-    "from": 46832,
-    "to": 47081,
-    "reason": "the what-it-does index regenerates with the remove_subject operation (the subjects tool reaches 80 operations)",
-    "issue": "#1954"
-   },
-   {
-    "from": 47081,
-    "to": 47106,
-    "reason": "the decision-name index lands in the data export (#1911): export_decisions and the export's decisions key in depthdriver/data/__init__.py, the export command/tool descriptions naming it, and the docs that state what data.json carries (docs/EXPORT.md, design/dialogue-choices.md, design/story-scenes.md, design/game-data.md, with the MCP inventory and docs index regenerated)",
-    "issue": "#1911"
-   },
-   {
-    "from": 47106,
-    "to": 47146,
-    "reason": "docs/INDEX.md",
-    "issue": "#1935"
-   },
-   {
-    "from": 47146,
-    "to": 48474,
-    "reason": "the substitution seam (issue #1808): the registered generation backends, the execute layer's CLI/MCP surfaces, the [generation] declaration, and the docs they carry",
-    "issue": "#1808"
-   }
-  ]
- },
+    "path": "docs/INDEX.md",
+    "bytes": 48703,
+    "raises": [
+      {
+        "from": 44717,
+        "to": 44863,
+        "reason": "dd nodes lands (issue #2024): the regenerated what-it-does index gains the nodes command's row",
+        "issue": "#2024"
+      },
+      {
+        "from": 44863,
+        "to": 45276,
+        "reason": "the what-it-does index regenerates with the subjects row carrying the stated registry schemas",
+        "issue": "#2064"
+      },
+      {
+        "from": 45276,
+        "to": 46381,
+        "reason": "the what-it-does index regenerates with the tune family's tools in it (#2065)",
+        "issue": "#2065"
+      },
+      {
+        "from": 46381,
+        "to": 46471,
+        "reason": "brand assets coverage: the code map's Package shell row names brand.py, the design index gains the brand.md row, and the what-it-does index regenerates with the brand command's row",
+        "issue": "#2084"
+      },
+      {
+        "from": 46471,
+        "to": 46487,
+        "reason": "the read-only section names refs_drift among the writes for its out argument and the refs_drift row carries the gate; the regenerated index carries the gated out clause (issue #1843)",
+        "issue": "#1843"
+      },
+      {
+        "from": 46487,
+        "to": 46594,
+        "reason": "the migration registry (issue #1948): the registry section in docs/STORAGE.md, the dd migrate row in docs/INDEX.md, and migrations.py in design/code-map.md",
+        "issue": "#1948"
+      },
+      {
+        "from": 46594,
+        "to": 46832,
+        "reason": "issue #2091: the region-patch format lands \u2014 recomposed over the moved main, its doc surfaces re-raised at their composed sizes",
+        "issue": "#2091"
+      },
+      {
+        "from": 46832,
+        "to": 47081,
+        "reason": "the what-it-does index regenerates with the remove_subject operation (the subjects tool reaches 80 operations)",
+        "issue": "#1954"
+      },
+      {
+        "from": 47081,
+        "to": 47106,
+        "reason": "the decision-name index lands in the data export (#1911): export_decisions and the export's decisions key in depthdriver/data/__init__.py, the export command/tool descriptions naming it, and the docs that state what data.json carries (docs/EXPORT.md, design/dialogue-choices.md, design/story-scenes.md, design/game-data.md, with the MCP inventory and docs index regenerated)",
+        "issue": "#1911"
+      },
+      {
+        "from": 47106,
+        "to": 47146,
+        "reason": "docs/INDEX.md",
+        "issue": "#1935"
+      },
+      {
+        "from": 47146,
+        "to": 48474,
+        "reason": "the substitution seam (issue #1808): the registered generation backends, the execute layer's CLI/MCP surfaces, the [generation] declaration, and the docs they carry",
+        "issue": "#1808"
+      },
+      {
+        "from": 48474,
+        "to": 48703,
+        "reason": "piece B (issue #1013): train.py settles at its final size after the diff-claim docstring cure, and docs/INDEX.md regenerates with the train-lora row; records in design/baseline-growth.d/1013-piece-b-train-lora.json",
+        "issue": "#1013"
+      }
+    ]
+  },
  {
   "path": "docs/ROADMAP-0.2.0.md",
   "bytes": 13048
