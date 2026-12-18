@@ -687,6 +687,66 @@ def _mask_coverage_verdict(measurements: dict) -> dict | None:
             "measurements": carried}
 
 
+def _contents_count_verdict(measurements: dict) -> dict | None:
+    count = measurements.get("contents_count")
+    declared = measurements.get("contents_declared")
+    if count is None or declared is None:
+        return None
+    carried = {"contents_count": count, "contents_declared": declared}
+    if count == declared:
+        return {"property": "contents count", "verdict": "pass",
+                "reason": f"the contents read counted {count} contents — the "
+                          f"{declared} the case declares",
+                "measurements": carried}
+    return {"property": "contents count", "verdict": "fail",
+            "reason": f"the contents read counted {count} contents against the "
+                      f"{declared} the case declares",
+            "measurements": carried}
+
+
+def _contents_pairing_verdict(measurements: dict) -> dict | None:
+    pairs = measurements.get("contents_pairs")
+    if pairs is None:
+        return None
+    missing = measurements.get("contents_missing") or ""
+    extra = measurements.get("contents_extra") or ""
+    carried = {"contents_pairs": pairs, "contents_missing": missing,
+               "contents_extra": extra}
+    if not missing and not extra:
+        return {"property": "contents pairing", "verdict": "pass",
+                "reason": f"the contents read found the declared pairs and no "
+                          f"others: {pairs}",
+                "measurements": carried}
+    parts = []
+    if missing:
+        parts.append(f"missing {missing}")
+    if extra:
+        parts.append(f"undeclared {extra}")
+    return {"property": "contents pairing", "verdict": "fail",
+            "reason": f"the contents read's pairs depart from the declared "
+                      f"contents — {'; '.join(parts)} (found: {pairs})",
+            "measurements": carried}
+
+
+def _contents_fill_verdict(measurements: dict) -> dict | None:
+    fill = measurements.get("contents_fill")
+    if fill is None:
+        return None
+    unfilled = measurements.get("contents_unfilled") or ""
+    carried = {"contents_fill": fill, "contents_unfilled": unfilled}
+    if not unfilled:
+        return {"property": "contents fill", "verdict": "pass",
+                "reason": f"the contents read measured every declared shape "
+                          f"filled — the least filled at {fill:.0%} of its "
+                          f"shape's filled area, over the line the read "
+                          f"fails at",
+                "measurements": carried}
+    return {"property": "contents fill", "verdict": "fail",
+            "reason": f"the contents read measured a declared shape unfilled: "
+                      f"{unfilled}",
+            "measurements": carried}
+
+
 def measured_verdicts(judge: str, measurements: dict, *, color: bool = True) -> list[dict]:
     """The recorded verdict for every replaced property the case's
     judge measures, read off the entry's measurements at the judge's
@@ -724,6 +784,16 @@ def measured_verdicts(judge: str, measurements: dict, *, color: bool = True) -> 
         # it; on any other picture entry the settler reads nothing and
         # the property records nothing.
         add("placement", _settle_placement(measurements))
+    if judge in ("card", "picture"):
+        # The contents read (issue #2340): its measurements stand only
+        # on the card entries and the SD reference stills' entries the
+        # runner folds them into; on any other entry the reads are
+        # absent and the properties record nothing.
+        for contents_verdict in (_contents_count_verdict(measurements),
+                                 _contents_pairing_verdict(measurements),
+                                 _contents_fill_verdict(measurements)):
+            if contents_verdict is not None:
+                out.append(contents_verdict)
     return out
 
 
