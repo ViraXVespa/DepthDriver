@@ -112,6 +112,26 @@ class SurfaceParseTests(unittest.TestCase):
         self.assertEqual(pr.record_contains("a 47 b x9", ["47", "x9"]), [])
 
 
+class ReportShapeTests(unittest.TestCase):
+    REPORT = ("-- DepthDriver --\nNew Issue - 1\nIssues Closed - 2\n"
+              "Remaining Issues - 175\nPRs Merged - 3\nRoadmap Progress - 0%\n\n"
+              "-- GameRight --\nNew Issue - 0\nIssues Closed - 0\n"
+              "Remaining Issues - 22\nPRs Merged - 0\n")
+
+    def test_the_repo_block_figures_parse(self):
+        self.assertEqual(pr.report_repo_figures(self.REPORT, "DepthDriver"),
+                         {"new": 1, "closed": 2, "remaining": 175, "merged": 3})
+        self.assertIsNone(pr.report_repo_figures(self.REPORT, "WhatDwellsBelow"))
+
+    def test_the_claims_reading_of_one_claim(self):
+        text = ("Claims check: probe (DD #2354 P-01 claims probe)'s claim on "
+                "DepthDriver #2450 (row probe, claimed 2026-12-18) was released "
+                "(2026-12-18T13:42:04Z) — the issue stands back in the pool.")
+        self.assertEqual(pr.report_claims_reading(
+            text, 2450, "probe (DD #2354 P-01 claims probe)"), "released")
+        self.assertIsNone(pr.report_claims_reading(text, 9999, "probe"))
+
+
 class FeederShapeTests(unittest.TestCase):
     def test_the_state_files_id_list_and_condition_holds(self):
         state = {"staged": ["20260101-000000-other-x", "ENTRY1"],

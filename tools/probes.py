@@ -653,22 +653,66 @@ def step_packet_run2(led: Ledger, args) -> None:
                   f"packet={p_counts} gh={g_counts}"))
 
 
+def report_repo_figures(report_text: str, repo_short: str) -> dict | None:
+    """The composed report's per-repo block: '-- <Repo> --' followed by
+    New Issue / Issues Closed / Remaining Issues / PRs Merged figures."""
+    m = re.search(rf"-- {re.escape(repo_short)} --\n(.*?)(?=\n-- |\nProgress:|\Z)",
+                  report_text, re.S)
+    if not m:
+        return None
+    block = m.group(1)
+    out = {}
+    for key, label in (("new", "New Issue"), ("closed", "Issues Closed"),
+                       ("remaining", "Remaining Issues"), ("merged", "PRs Merged")):
+        mm = re.search(rf"{label} - (\d+)", block)
+        if mm is None:
+            return None
+        out[key] = int(mm.group(1))
+    return out
+
+
+def report_claims_reading(report_text: str, issue: int, agent: str) -> str | None:
+    """The report's claims-check section's reading of one claim: the
+    line naming the agent's claim on the issue — 'released' when the
+    section reads it released, 'live' when it reads it standing."""
+    for line in report_text.splitlines():
+        if f"#{issue}" in line and agent in line and "claim" in line:
+            if "was released" in line:
+                return "released"
+            if "held by" in line or "live" in line:
+                return "live"
+    return None
+
+
 def step_p08_report(led: Ledger, args) -> None:
     st = led.state()
     path = packet_path(led)
     if not path.exists():
         raise ProbeInvalid("P-08: no probe packet stands to compose from")
     packet = json.loads(path.read_text())
-    report = run([GAMERIGHT, "status", "report", "--requester", REQUESTER,
-                  "--root", str(probe_root(led))], timeout=300)
-    p_counts = packet_counts(packet, REPO)
-    # the composed report's DepthDriver lines carry the counts as
-    # rendered figures; judge the figures it prints for this repo.
-    figures = [int(n) for n in re.findall(r"(\d+)\s+open", report)]
-    ok = p_counts[0] in figures and p_counts[1] in figures
+    report = resolve_budget(run([GAMERIGHT, "status", "report", "--requester",
+                                 REQUESTER, "--root", str(probe_root(led))],
+                                timeout=300))
+    figures = report_repo_figures(report, "DepthDriver")
+    dd = next(r for r in packet["repos"] if r["repo"] == REPO)
+    truth = {"new": dd["issues"]["new_count"], "closed": dd["issues"]["closed_count"],
+             "remaining": dd["issues"]["remaining_open"],
+             "merged": dd["prs"]["merged_count"]}
     print(verdict(led, "P-08", "gameright status report (composed from the probe packet)",
-                  ok, f"the report prints the packet's DepthDriver counts {p_counts}",
-                  f"open-figures found in the report: {figures}"))
+                  figures == truth,
+                  f"the report's DepthDriver block prints the packet's figures {truth}",
+                  f"report figures: {figures}"))
+    # P-02's surface, as the tool realizes it: the packet file carries
+    # no claims section — build_packet adds the claims ledger only for
+    # the report's composition (claims_ledger=True) — so the claims
+    # read at H2 stands in the composed report's claims-check section.
+    issue = st["probe_issue"]
+    reading = report_claims_reading(report, issue, PROBE_AGENT)
+    print(verdict(led, "P-02", "the status report's claims section (the packet's claims read, realized in the report)",
+                  reading == "released",
+                  f"the status tool's claims read of probe issue #{issue} reads the "
+                  f"probe claim released, none live",
+                  f"claims reading of #{issue}: {reading}"))
 
 
 def step_p03_stage(led: Ledger, args) -> None:
