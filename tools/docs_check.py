@@ -1,5 +1,11 @@
 #!/usr/bin/env python3
-"""Fail when a hand-written copy of a fact drifts from the place that owns it.
+"""Fail when a copy of a fact drifts from the place that owns it.
+
+The copies below are generated from their sources by tools/docs_gen.py
+(issue #2109) and carried onto main by .github/workflows/docs-copies.yml;
+this check adjudicates their agreement on every pull request, and it
+refuses a `docs-gen stub` — the placeholder row the generator writes
+for a source entry whose prose nobody has written yet.
 
 Nine copies are guarded here (the VRAM figures have their own guard,
 tools/vram_check.py, and the CLI table its generator, tools/cli_doc.py):
@@ -323,8 +329,38 @@ def check_checks_copy() -> list[str]:
         return [
             f"{CHECKS_FIXTURE} has drifted from {CHECKS_TEMPLATE}; the fixture is a "
             "copy of the checklist a new game ships, so the two files must stay "
-            "byte-identical — change one and copy it over the other"]
+            "byte-identical — regenerate it with `python tools/docs_gen.py --write`"]
     return []
+
+
+# The generator (tools/docs_gen.py) writes a stub row for a source entry
+# whose prose nobody has written yet — a title family the catalog gained,
+# an event kind the code gained, a model family, a field note. A stub
+# standing in a landed copy is the silent lag the generator exists to
+# end, so it fails here, in the open, until a person writes the prose.
+STUB_MARK = "docs-gen stub"
+STUB_FILES = ("docs/WORKFLOWS.md", "docs/TELEMETRY.md", "docs/MODELS.md",
+              "docs/field-notes/README.md")
+
+
+def stub_problems(rel: str, text: str) -> list[str]:
+    """The stub lines in one guarded copy, as problems."""
+    return [
+        f"{rel}:{lineno}: a docs-gen stub stands where prose belongs — the "
+        "generator added this row because its source gained the entry and "
+        "no prose was written for it; write the prose in a pull request"
+        for lineno, line in enumerate(text.splitlines(), 1)
+        if STUB_MARK in line
+    ]
+
+
+def check_stubs() -> list[str]:
+    problems: list[str] = []
+    for rel in STUB_FILES:
+        path = REPO / rel
+        if path.is_file():
+            problems.extend(stub_problems(rel, path.read_text(encoding="utf-8")))
+    return problems
 
 
 LINK_RE = re.compile(r"\]\(([^)]+)\)")
@@ -552,7 +588,8 @@ def check_clip_tools() -> list[str]:
 def main() -> int:
     problems = (check_notes() + check_models() + check_starters() + check_field_notes()
                 + check_workflow_titles() + check_telemetry() + check_checks_copy()
-                + check_links() + check_env_overrides() + check_clip_tools())
+                + check_stubs() + check_links() + check_env_overrides()
+                + check_clip_tools())
     for problem in problems:
         print(f"docs_check: {problem}")
     if problems:
@@ -565,6 +602,7 @@ def main() -> int:
           f"and folder agree, the WORKFLOWS.md title table matches the catalog's "
           f"declared inputs, the TELEMETRY.md event list matches the code, "
           f"the shipped checks.yaml matches the minigame fixture's copy, "
+          f"no docs-gen stub stands in for unwritten prose, "
           f"every relative Markdown link resolves to a tracked file, "
           f"the CONFIG.md environment-override list matches the DD_* "
           f"variables the code reads, and the TOOLS.md Clips table and "

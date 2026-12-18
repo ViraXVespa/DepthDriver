@@ -29,13 +29,41 @@ invented here — and ends corroborated, refuted or indeterminate
 (the mesh module's words), with the measurements behind the outcome.
 
 What a claim cannot reach, arbitration does not touch: a mask's
-placement is not measured (the mask judge says so in its
-notProven), so a placement claim raises no claim here, and a
-picture's content — what it shows, whether an element belongs — is
-not a measurement either. The flag text always stands: arbitration
-changes a flag's standing, never its words. The review record
-carries the arbitration, and the flag note carries each settled
-claim's measurement beside it (smoke/review.py wires both).
+placement beyond the part region the fixture declares is not
+measured, so a placement claim beyond that region raises no claim
+here, and a picture's content — what it shows, whether an element
+belongs — is not a measurement either. The flag text always stands:
+arbitration changes a flag's standing, never its words. The review
+record carries the arbitration, and the flag note carries each
+settled claim's measurement beside it (smoke/review.py wires both).
+
+Replacement (issue #2357): the properties a settler stands for are
+no longer the VL review's to judge. For each of them the measure is
+the recorded verdict — `measured_verdicts` reads the entry's
+measurements at the judge's own lines and records the verdict per
+property, whether or not a review mentioned it — and a review's
+claims about them carry no verdict weight: a claim in a replaced
+class with a determinate settlement is *disposed*, and a failed
+review whose claims are all disposed writes no flag, whichever way
+the settlements fall. Refuted means the measure passes the property
+the reviewer failed; corroborated means the measure fails it, and
+the machine judge already failed the case at the same lines, so
+the fail stands on the machine verdict the way a mesh case's does.
+What no settler stands for is the residue, enumerated on issue
+#2357's face: the content axes (the named object, its colour and
+material as content, the count of named contents, the setting),
+quality, detail beyond the measured reads, and a failed review
+that names no claim at all. A claim whose settlement is
+indeterminate — the entry carries no reading for its property —
+is not disposed: the measure did not speak. As first landed,
+issue #2357 left the residue and the indeterminate claims their
+flag-standing — a flag could stand on either. The Author's
+ruling of 2026-12-17 ("measures where they settle, no flag on
+unsettleable residue"), composing issues #2356 and #2357,
+reversed that sentence: the residue and the indeterminate claims
+record on the review record as unsettled and stand no verdict —
+a flag stands only on a claim that settles corroborated and
+undisposed (smoke/review.py's flag_review carries the gate).
 """
 from __future__ import annotations
 
@@ -46,7 +74,8 @@ from depthdriver.mesh.corroborate import CORROBORATED, INDETERMINATE, REFUTED
 
 from . import verdicts as verdicts_mod
 
-__all__ = ["CORROBORATED", "INDETERMINATE", "REFUTED", "arbitrate", "classify", "settle"]
+__all__ = ["CORROBORATED", "INDETERMINATE", "REFUTED", "arbitrate", "claim_disposed",
+           "classify", "measured_verdicts", "settle"]
 
 # The denoise judge's own pass line (verdicts.judge_denoise): the
 # flat areas must come back at most half as noisy as they went in.
@@ -127,12 +156,33 @@ _MASK_EMPTY_PHRASES = ("mask is empty", "empty mask", "mask is missing", "missin
                        "no segmentation")
 _MASK_WHOLE_PHRASES = ("whole picture", "entire picture", "whole image", "entire image",
                        "covers everything", "all of the picture", "full picture")
+# A placement claim names the mask and a wrong place for it. The
+# settlement reaches only as far as the fixture's declared part
+# region (the head read, issue #1767): a sentence about a place the
+# entry carries no region read for settles indeterminate, and
+# placement beyond a declared region raises no claim at all.
+_MASK_PLACEMENT_PHRASES = ("on the ground", "on the background", "wrong part",
+                           "not on the head", "misses the head", "off the head",
+                           "not on the part", "found the ground", "covers the ground")
 
 _BLANK_PHRASES = ("blank", "black screen", "completely black", "all black",
                   "nothing in the picture", "nothing in the image", "no content",
                   "empty frame", "blank canvas", "blank image", "blank picture")
 _COLOUR_WORDS = ("grayscale", "greyscale", "monochrome", "colourless", "colorless")
 _COLOUR_PHRASES = ("black and white", "no colour", "no color")
+
+# The judges whose verdicts compose the picture checks: their
+# entries all carry the brightness, flatness and saturation
+# readings, so a blank or colour claim settles against any of them
+# — the claim names a picture-sanity property, not one judge's ask.
+_PICTURE_FAMILY = {"picture", "tile", "wang", "guide", "card", "figure", "anim",
+                   "sheet", "downsheet", "frames", "inpaint", "wangmask", "preview"}
+
+# The figure judge's one named change: the cloak the ask adds. A
+# sentence naming its absence raises the figure-keeping claim the
+# red-share reading settles.
+_CLOAK_PHRASES = ("no cloak", "cloak is missing", "missing cloak", "no red cloak",
+                  "without the cloak", "cloak is absent", "cloak is gone")
 
 
 def classify(sentence: str, judge: str) -> list[dict]:
@@ -166,7 +216,15 @@ def classify(sentence: str, judge: str) -> list[dict]:
             add("mask coverage")
         if _word_in(tokens, "mask") and _has(tokens, _MASK_WHOLE_PHRASES):
             add("mask coverage")
-    elif judge == "picture":
+        if _word_in(tokens, "mask") and _has(tokens, _MASK_PLACEMENT_PHRASES):
+            add("mask placement")
+    elif judge == "figure":
+        if (_any_word(tokens, _GUIDE_WORDS)
+                or (any(t in _LIMBS for t in tokens)
+                    and any(t in _LIMB_POSITIONS for t in tokens))
+                or _has(tokens, _CLOAK_PHRASES)):
+            add("figure keeping")
+    if judge in _PICTURE_FAMILY:
         if _has(tokens, _BLANK_PHRASES):
             add("blank picture")
         if _any_word(tokens, _COLOUR_WORDS) or _has(tokens, _COLOUR_PHRASES):
@@ -305,6 +363,105 @@ def _settle_mask(claim: dict, measurements: dict) -> dict:
                    carried)
 
 
+def _settle_mask_placement(measurements: dict) -> dict:
+    containment = measurements.get("head_containment")
+    head_coverage = measurements.get("head_coverage")
+    carried = {k: measurements[k] for k in ("head_iou", "head_containment", "head_coverage")
+               if measurements.get(k) is not None}
+    if containment is None or head_coverage is None:
+        return _result(INDETERMINATE,
+                       "the entry carries no head-region read to settle the claim "
+                       "against — the mask judge reads placement only against the "
+                       "part region the fixture declares",
+                       carried)
+    line = verdicts_mod.MASK_HEAD_MIN_SHARE
+    if containment >= line and head_coverage >= line:
+        return _result(REFUTED,
+                       f"the mask judge measured the mask on the part it was asked "
+                       f"for — {containment:.0%} of the mask lies inside the head "
+                       f"region and it covers {head_coverage:.0%} of the head, both "
+                       f"over the majority line the judge passes at ({line:.0%})",
+                       carried)
+    return _result(CORROBORATED,
+                   f"the mask judge measured the mask off the part it was asked "
+                   f"for — {containment:.0%} of the mask lies inside the head "
+                   f"region and it covers {head_coverage:.0%} of the head, one or "
+                   f"both under the majority line the judge passes at ({line:.0%})",
+                   carried)
+
+
+def _figure_number(raw, want_reference: bool):
+    """One figure reading as floats: the judge records some readings
+    bare (the reaches, the red share) and some with their reference
+    folded in ("0.152 (reference 0.152)"). Returns the value, plus
+    the reference when the reading carries one and it is asked for;
+    None when the reading is absent or unreadable."""
+    if raw is None:
+        return None
+    found = re.findall(r"-?\d+(?:\.\d+)?", str(raw))
+    if not found:
+        return None
+    if want_reference:
+        if len(found) < 2:
+            return None
+        return float(found[0]), float(found[1])
+    return float(found[0])
+
+
+def _settle_figure(measurements: dict) -> dict:
+    share = _figure_number(measurements.get("figure_share"), True)
+    aspect = _figure_number(measurements.get("figure_aspect"), True)
+    centre_raw = str(measurements.get("figure_centre") or "")
+    centre_nums = [float(x) for x in re.findall(r"-?\d+(?:\.\d+)?", centre_raw)]
+    reach_high = _figure_number(measurements.get("reach_right_high"), False)
+    reach_low = _figure_number(measurements.get("reach_left_low"), False)
+    red = _figure_number(measurements.get("cloak_red_share"), False)
+    carried = {k: measurements[k] for k in
+               ("figure_share", "figure_aspect", "figure_centre", "reach_right_high",
+                "reach_left_low", "cloak_red_share")
+               if measurements.get(k) is not None}
+    if (share is None or aspect is None or len(centre_nums) < 4
+            or reach_high is None or reach_low is None or red is None):
+        return _result(INDETERMINATE,
+                       "the entry carries no complete figure read to settle the "
+                       "claim against",
+                       carried)
+    # The judge's own gates (verdicts.judge_figure): the figure
+    # keeps the reference's scale band and build, stands where the
+    # reference stands, reaches as the ask names, and carries the
+    # cloak's red share.
+    failures = []
+    if not share[1] * 0.5 <= share[0] <= share[1] * 1.9:
+        failures.append(f"the figure takes {share[0]:.3f} of the frame against "
+                        f"the reference's {share[1]:.3f} — outside the scale band "
+                        f"the judge passes at")
+    if abs(aspect[0] - aspect[1]) > 0.18:
+        failures.append(f"the figure's proportions read {aspect[0]:.2f} wide-to-tall "
+                        f"against the reference's {aspect[1]:.2f} — past the 0.18 "
+                        f"line the judge passes at")
+    if abs(centre_nums[0] - centre_nums[2]) > 0.13 or abs(centre_nums[1] - centre_nums[3]) > 0.13:
+        failures.append("the figure stands somewhere else in the frame than the "
+                        "reference — past the 0.13 placement line the judge passes at")
+    if reach_high < 0.08:
+        failures.append(f"no arm reaches out at shoulder height on the reference's "
+                        f"side (reach {reach_high:.3f}, under the 0.08 line the "
+                        f"judge passes at) — the raised arm did not survive")
+    if not 0.02 <= reach_low <= 0.10:
+        failures.append(f"the lowered arm's reach at the waist reads {reach_low:.3f} "
+                        f"— outside the 0.02–0.10 band the judge passes at")
+    if red < 0.10:
+        failures.append(f"the figure's red share reads {red:.3f} — under the 0.10 "
+                        f"line the judge passes at, so the cloak is not there")
+    if failures:
+        return _result(CORROBORATED, "; ".join(failures), carried)
+    return _result(REFUTED,
+                   "the figure judge measured the redraw keeping its figure — "
+                   "scale, build and placement inside the gates it passes at, the "
+                   "raised arm reaching, the lowered arm in its band, and the "
+                   "cloak's red share over its line",
+                   carried)
+
+
 def _settle_blank(measurements: dict) -> dict:
     std, elsewhere = measurements.get("brightness_std"), measurements.get("elsewhere_share")
     carried = {k: measurements[k] for k in ("brightness_std", "elsewhere_share")
@@ -385,6 +542,10 @@ def settle(claim: dict, measurements: dict, *, color: bool = True) -> dict:
     claim no judge's line to settle against."""
     if claim["class"] == "mask coverage":
         settled = _settle_mask(claim, measurements)
+    elif claim["class"] == "mask placement":
+        settled = _settle_mask_placement(measurements)
+    elif claim["class"] == "figure keeping":
+        settled = _settle_figure(measurements)
     elif claim["class"] == "colour":
         settled = _settle_colour(measurements, color)
     else:
@@ -402,11 +563,27 @@ def arbitrate(judge: str, explanation: str, measurements: dict, *, color: bool =
     measures, or the entry carries no measurements to settle
     against. A review that named no arbitrable claim at all is
     recorded as one claim-free entry, indeterminate by construction,
-    so the record says why the flag stands unarbitrated. `color` is
-    the case's colour expectation, carried to the colour settlement:
-    a waived floor leaves a colour claim nothing to settle against."""
-    claims = [settle(claim, measurements, color=color)
-              for claim in classify_text(explanation, judge)]
+    so the record says the review named nothing settleable. The return
+    also carries "residue": the explanation's sentences that raised
+    no claim — prose naming nothing the deterministic layer
+    measures, in the review's own words (issue #2357). As #2357
+    first landed, a flag could stand on the residue; the Author's
+    ruling of 2026-12-17, composing #2356 and #2357, reversed
+    that: the residue records as unsettled and stands no verdict.
+    `color` is the case's colour expectation,
+    carried to the colour settlement: a waived floor leaves a
+    colour claim nothing to settle against."""
+    claims: list[dict] = []
+    residue: list[str] = []
+    for sentence in re.split(r"[.!?\n]+", explanation or ""):
+        if not sentence.strip():
+            continue
+        raised = [settle(claim, measurements, color=color)
+                  for claim in classify(sentence, judge)]
+        if raised:
+            claims.extend(raised)
+        else:
+            residue.append(" ".join(sentence.split()))
     if not claims:
         claims = [{"class": None, "text": "", "outcome": INDETERMINATE,
                    "reason": "the review answered No but named no claim the case's "
@@ -421,4 +598,96 @@ def arbitrate(judge: str, explanation: str, measurements: dict, *, color: bool =
         state = "corroborated"
     else:
         state = "mixed"
-    return {"state": state, "claims": claims}
+    return {"state": state, "claims": claims, "residue": residue}
+
+
+# ---- the recorded verdicts (issue #2357) -----------------------------------
+#
+# Replacement: for the properties named here, the measure is the
+# verdict. Each property's read is its settler run claim-free — the
+# same lines, the same readings — so the recorded verdict and a
+# claim's settlement can never disagree. A property whose readings
+# the entry does not carry in full is not recorded: the measure did
+# not speak, and the record says so by the property's absence.
+
+
+def _recorded(property_name: str, settled: dict) -> dict | None:
+    if settled["outcome"] == INDETERMINATE:
+        return None
+    return {"property": property_name,
+            "verdict": "fail" if settled["outcome"] == CORROBORATED else "pass",
+            "reason": settled["reason"], "measurements": settled["measurements"]}
+
+
+def _mask_coverage_verdict(measurements: dict) -> dict | None:
+    coverage = measurements.get("coverage")
+    if coverage is None:
+        return None
+    carried = {"coverage": coverage}
+    if coverage <= 0.0:
+        return {"property": "mask coverage", "verdict": "fail",
+                "reason": "the mask judge measured coverage 0 — the mask is empty",
+                "measurements": carried}
+    if coverage >= _MASK_WHOLE_SHARE:
+        return {"property": "mask coverage", "verdict": "fail",
+                "reason": f"the mask judge measured the mask claiming {coverage:.0%} "
+                          f"of the picture — at the whole-picture line the judge "
+                          f"fails at",
+                "measurements": carried}
+    return {"property": "mask coverage", "verdict": "pass",
+            "reason": f"the mask judge measured the mask claiming {coverage:.0%} "
+                      f"of the picture — a part, not nothing and not everything",
+            "measurements": carried}
+
+
+def measured_verdicts(judge: str, measurements: dict, *, color: bool = True) -> list[dict]:
+    """The recorded verdict for every replaced property the case's
+    judge measures, read off the entry's measurements at the judge's
+    own lines: [{"property", "verdict", "reason", "measurements"}].
+    Stands whether or not a review mentioned the property — this is
+    the verdict the VL review no longer gives for these properties.
+    A property the entry carries no complete reading for is absent
+    from the list, never guessed at."""
+    out: list[dict] = []
+
+    def add(property_name: str, settled: dict):
+        recorded = _recorded(property_name, settled)
+        if recorded is not None:
+            out.append(recorded)
+
+    if judge == "guide":
+        add("guide fidelity", _settle_guide(measurements))
+    elif judge == "denoise":
+        add("noise", _settle_noise(measurements))
+    elif judge in ("wang", "tile"):
+        add("seam", _settle_seam(measurements))
+    elif judge == "mask":
+        coverage = _mask_coverage_verdict(measurements)
+        if coverage is not None:
+            out.append(coverage)
+        add("mask placement", _settle_mask_placement(measurements))
+    elif judge == "figure":
+        add("figure keeping", _settle_figure(measurements))
+    if judge in _PICTURE_FAMILY:
+        add("blank picture", _settle_blank(measurements))
+        if color:
+            add("colour", _settle_colour(measurements, color))
+    return out
+
+
+def claim_disposed(claim: dict, entry_verdict: str | None) -> bool:
+    """Whether a settled claim is disposed of by a replaced measure
+    (issue #2357): its class is a measured property and the measure
+    spoke. A corroborated claim disposes only against a machine-
+    failed entry — at the judge's own lines that is the only shape
+    it can take, since the same readings drew the entry's verdict;
+    a corroborated claim standing on a machine-passed entry would
+    break that, so it is treated as not disposed and keeps its
+    weight, rather than being silently swallowed."""
+    if claim.get("class") is None:
+        return False
+    if claim.get("outcome") == INDETERMINATE:
+        return False
+    if claim.get("outcome") == CORROBORATED and entry_verdict != "fail":
+        return False
+    return True

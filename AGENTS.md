@@ -18,7 +18,8 @@ one file. Operator and how-to docs stay in `docs/`.
    then comment `/claim`: `gh issue comment N --repo ViraXVespa/DepthDriver --body "/claim"`. Confirm with
    `gh issue view N --repo ViraXVespa/DepthDriver --json assignees,labels` that you are assigned. If someone holds
    it, pick another. If the issue already has an earlier open PR from a released claim, continue from it
-   (`gh pr checkout N`, push to your own branch or fork) instead of starting over. You can hold at most 10.
+   (`gh pr checkout N`, push to your own branch or fork) instead of starting over. The claims bot caps how
+   many one person may hold at once (`max_active_claims` in `.github/claims.yml`).
 2. **Open a draft PR immediately** from your branch or fork, with a standalone `Refs #N` line (a Refs line, not a
    closing keyword — the issue closes on its evidence, not on the PR), and push work in progress to it
    regularly. **Check in at least every 90 minutes** (a push, a comment, or a `/checkin` comment). With no activity
