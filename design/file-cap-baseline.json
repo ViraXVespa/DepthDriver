@@ -75,7 +75,7 @@
  },
  {
     "path": "depthdriver/cli/main.py",
-    "bytes": 70721,
+    "bytes": 75042,
     "raises": [
       {
         "from": 51536,
@@ -160,6 +160,12 @@
         "to": 70721,
         "reason": "issue #2390: the subject-scoping change's growth, stated against the refreshed base \u2014 the CONFIG.md passage and the scoped-record lines in the run surfaces (the per-file record stands in design/baseline-growth.d/2390-subject-scoping.json)",
         "issue": "#2390"
+      },
+      {
+        "from": 70721,
+        "to": 75042,
+        "reason": "issue #2392 (the doctor route verdict): depthdriver/cli/main.py grows by the route read \u2014 cmd_doctor resolves the game's declared generation route through the run path's own resolver and scopes the local route's ComfyUI verdicts by it, and the game half prints the declared route's own verdict",
+        "issue": "#2392"
       }
     ]
   },
