@@ -2071,6 +2071,8 @@ def _check_tools() -> list[_Tool]:
     return [
         _Tool("check", "Validate the game and its catalogs: counts, problems, notes, ok. Not for the pending Verify checks, use verify.",
               _args(), _h_check),
+        _Tool("sheet_patterns", "Pattern consistency across subjects' pool sheets: every current pool picture is read, multi-view sheets are split into their panels, and a colour region's pattern (a line colour inside the region, measured line-thin and by the shortness of the region's runs) is compared across the views of a sheet set and, view by view, across a subject's sibling sheets. Returns the candidates — a pattern standing in exactly one view — each with its subject, sheet, file, view, region and the measures in every compared view, plus the pictures that could not be read and why. Candidates only: whether a flagged variation breaks the subject's canon or is a legitimate variant is a person's call, and the tool edits nothing. Optionally one subject's, as type/id. Not for the game's own validation, use check; not for measuring a pool against its locked references, use refs_drift.",
+              _args(subject=_opt(_str("only this subject, as type/id"))), _h_sheet_patterns),
         _Tool("smoke_coverage", "Live smoke coverage: which workflows, actions and models carry a fresh passing smoke run on this machine, and which are stale, failed or never run. Rows also carry a person's comments on the results, and a flagged count — a flag means someone looked at a result and objected to it, so flagged rows are triage input even when the run passed. The counts split outstanding flags by author: vl_flagged counts the flags the VL review follow-up raised when its model answered No on a result (each entry also carries its review record — the three answers and the explanation). A note that carries a resolution has been addressed and no longer counts as flagged. Not for running the smoke cases, use the dd smoke command; not for the game's own checks, use check.",
               _args(**_paging({})), _h_smoke_coverage),
         _Tool("generation_report", "Generation accounting (issue #1111): this machine's recorded generation attempts read back as true success rates — attempts, judged and unjudged counts, first-attempt pass rate, passes by attempt index, and the failure-mode histogram in the gates' own failure classes. Optionally one route's or one subject's, or a time window (since/until as ISO dates or datetimes). Attempts no gate judged are counted as unjudged, never folded into a rate; an empty window is an absence of record, not a zero rate. Machine state, not game state, like smoke_coverage — the attempts live in this machine's smoke ledger. Not for running generation, use the dd commands; not for smoke rigging coverage, use smoke_coverage.",
@@ -2096,6 +2098,18 @@ def _h_check(server: "Server", args: dict) -> dict:
     result = run_check(server.backend.game)
     result.pop("entries", None)
     return result
+
+
+def _h_sheet_patterns(server: "Server", args: dict) -> dict:
+    """The pool-sheet pattern read (depthdriver.data.sheetcheck), over
+    the whole store or one subject. It only looks."""
+    from depthdriver.data.sheetcheck import sheet_pattern_candidates
+
+    subject = args.get("subject")
+    subject_id = subject.partition("/")[2] if subject else None
+    if subject and not subject_id:
+        raise ValueError("say the subject as type/id")
+    return sheet_pattern_candidates(server.backend.store, subject_id)
 
 
 def _h_smoke_coverage(server: "Server", args: dict) -> dict:
