@@ -1,14 +1,14 @@
 """The growth ledger renderer (tools/baseline_growth.py, #2179).
 
 The ledger is derived content: it renders from the per-change
-denominations under design/baseline-growth.d/. These tests pin
+growth records under design/baseline-growth.d/. These tests pin
 the render's rules — files in name order, records in file
 order, a record standing twice standing once, one canonical
 form — and the check that the committed ledger in this tree is
 that render, so a hand-edited ledger fails here as it does at
-the pawl. Since #2211 the append writes the denomination only
+the pawl. Since #2211 the append writes the growth record only
 and leaves the tree's ledger as it stood: a branch carries
-denominations, and the render the checks judge is computed
+growth records, and the render the checks judge is computed
 from them.
 """
 import importlib.util
@@ -51,22 +51,22 @@ class Collect(unittest.TestCase):
     def test_collect_reads_files_in_name_order(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            denom = root / bg.DENOM_DIR
-            denom.mkdir(parents=True)
-            (denom / "0002-b.json").write_text(
+            record_dir = root / bg.GROWTH_RECORD_DIR
+            record_dir.mkdir(parents=True)
+            (record_dir / "0002-b.json").write_text(
                 json.dumps([record("b.py")]), encoding="utf-8")
-            (denom / "0001-a.json").write_text(
+            (record_dir / "0001-a.json").write_text(
                 json.dumps([record("a.py")]), encoding="utf-8")
             records, problems = bg.collect(root)
             self.assertEqual(problems, [])
             self.assertEqual([r["path"] for r in records], ["a.py", "b.py"])
 
-    def test_an_unreadable_denomination_is_named(self):
+    def test_an_unreadable_growth_record_is_named(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            denom = root / bg.DENOM_DIR
-            denom.mkdir(parents=True)
-            (denom / "0001-a.json").write_text('{"not": "a list"}',
+            record_dir = root / bg.GROWTH_RECORD_DIR
+            record_dir.mkdir(parents=True)
+            (record_dir / "0001-a.json").write_text('{"not": "a list"}',
                                                encoding="utf-8")
             records, problems = bg.collect(root)
             self.assertEqual(records, [])
@@ -75,14 +75,14 @@ class Collect(unittest.TestCase):
 
 
 class TheCommittedTree(unittest.TestCase):
-    def test_no_record_stands_in_the_ledger_that_no_denomination_carries(self):
-        # The ledger is a render of landed denominations: on
+    def test_no_record_stands_in_the_ledger_that_no_growth_record_carries(self):
+        # The ledger is a render of landed growth records: on
         # main, once the carry has run, it is the render of the
         # whole union; on a branch (or on main between a landing
-        # and its carry) it is the render of the denominations
+        # and its carry) it is the render of the growth records
         # landed so far. Either way every record in it stands in
-        # the computed render of the tree's denominations, in
-        # the render's order — a record no denomination carries
+        # the computed render of the tree's growth records, in
+        # the render's order — a record no growth record carries
         # (the hand-carried shape) fails here, as does a shuffle.
         # Byte-equality with the whole union is the carry's own
         # check on main, not a branch invariant (issue #2211).
@@ -138,9 +138,9 @@ def _root(tmp, head_bytes=250):
                                         "bytes": head_bytes}]),
                            encoding="utf-8")
     (root / "design/docs-baseline.json").write_text("[]", encoding="utf-8")
-    denom = root / bg.DENOM_DIR
-    denom.mkdir()
-    (denom / "0001-first.json").write_text(
+    record_dir = root / bg.GROWTH_RECORD_DIR
+    record_dir.mkdir()
+    (record_dir / "0001-first.json").write_text(
         json.dumps([{"baseline": FC, "path": "tools/x.py", "from": 100,
                      "to": 200, "reason": "the first move",
                      "issue": "#1"}]),
@@ -152,10 +152,10 @@ def _root(tmp, head_bytes=250):
 
 
 class Append(unittest.TestCase):
-    def test_append_writes_the_denomination_and_leaves_the_ledger(self):
-        # Issue #2211: the append writes the denomination only.
+    def test_append_writes_the_growth_record_and_leaves_the_ledger(self):
+        # Issue #2211: the append writes the growth record only.
         # The tree's ledger stands byte for byte as it stood;
-        # the computed render of the tree's denominations — the
+        # the computed render of the tree's growth records — the
         # render the checks judge — gains exactly the record's
         # line.
         with tempfile.TemporaryDirectory() as tmp:
@@ -169,9 +169,9 @@ class Append(unittest.TestCase):
             self.assertEqual(name, "2034-wiring.json")
             self.assertEqual((root / bg.LEDGER).read_text(encoding="utf-8"),
                              before)
-            denom = json.loads((root / bg.DENOM_DIR / name)
+            written = json.loads((root / bg.GROWTH_RECORD_DIR / name)
                                .read_text(encoding="utf-8"))
-            self.assertEqual(denom, [rec])
+            self.assertEqual(written, [rec])
             records, problems = bg.collect(root)
             self.assertEqual(problems, [])
             rendered = bg.render_text(records)
@@ -180,16 +180,16 @@ class Append(unittest.TestCase):
                              .replace(",\n" + line, "", 1), before)
 
     def test_append_against_mains_bytes(self):
-        # The standing tree's denominations, copied, with the
+        # The standing tree's growth records, copied, with the
         # ledger standing as a landed main's does: the render of
-        # the copied denominations, byte for byte. The append
+        # the copied growth records, byte for byte. The append
         # leaves that ledger untouched, and the computed render
         # gains exactly the record's line.
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root / "design").mkdir(parents=True)
             import shutil
-            shutil.copytree(REPO / bg.DENOM_DIR, root / bg.DENOM_DIR)
+            shutil.copytree(REPO / bg.GROWTH_RECORD_DIR, root / bg.GROWTH_RECORD_DIR)
             for rel in (FC, "design/docs-baseline.json"):
                 shutil.copy(REPO / rel, root / rel)
             records, problems = bg.collect(root)
@@ -236,7 +236,7 @@ class ChainCheck(unittest.TestCase):
             self.assertIn("chain does not verify", str(caught.exception))
             self.assertEqual((root / bg.LEDGER).read_text(encoding="utf-8"),
                              before)
-            self.assertFalse((root / bg.DENOM_DIR / "2034-wiring.json")
+            self.assertFalse((root / bg.GROWTH_RECORD_DIR / "2034-wiring.json")
                              .exists())
 
 
@@ -251,7 +251,7 @@ class RefusalForm(unittest.TestCase):
             message = str(caught.exception)
             self.assertIn("expected form", message)
             self.assertIn('"issue": "#<number>"', message)
-            self.assertFalse((root / bg.DENOM_DIR / "2034-wiring.json")
+            self.assertFalse((root / bg.GROWTH_RECORD_DIR / "2034-wiring.json")
                              .exists())
 
     def test_an_empty_reason_is_refused(self):
