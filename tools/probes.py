@@ -270,6 +270,35 @@ def packet_counts(packet: dict, repo: str) -> tuple[int, int]:
     return open_issues, prs.get("open_count")
 
 
+def feeder_entry_reading(state: dict, entry_id: str) -> tuple[bool, str | None]:
+    """The feeder state's own shapes: `staged` is a list of entry ids
+    (strings, or dicts carrying id), and a held entry also stands in
+    `condition_holds` as {entry: <id>, state: ...}. Returns (present,
+    standing): 'held' when a condition hold names it, else 'staged'."""
+    held = any(isinstance(h, dict) and h.get("entry") == entry_id
+               for h in state.get("condition_holds", []))
+    staged = False
+    for item in state.get("staged", []):
+        if item == entry_id or (isinstance(item, dict) and item.get("id") == entry_id):
+            staged = True
+    if held:
+        return True, "held"
+    if staged:
+        return True, "staged"
+    return False, None
+
+
+def client_entry_status(staged_text: str, entry_id: str) -> str | None:
+    """The client registry read's per-entry standing: the bracketed
+    word on the entry's own line ([staged], [dispatched], [withdrawn]).
+    The registry retains history; presence alone is not a standing."""
+    for line in staged_text.splitlines():
+        if entry_id in line:
+            m = re.search(r"\[(\w+)\]", line)
+            return m.group(1) if m else None
+    return None
+
+
 def find_entry(obj, entry_id: str):
     """Depth-first search for a staged-entry dict by id, tolerant of
     the feeder state's list shapes."""
@@ -365,9 +394,9 @@ def verdict(led: Ledger, probe_id: str, surface: str, ok: bool,
         led.record("readback", probe_id, surface=surface, verdict="pass",
                    reading=actual)
         return "pass"
-    for prior in led.divergences():
+    for prior in standing_divergences(led):
         if prior.get("probe_id") == probe_id and prior.get("surface") == surface:
-            return "divergence"  # already on the ledger; a re-read never duplicates it
+            return "divergence"  # already standing on the ledger; never duplicated
     div = divergence_record(probe, surface, truth, actual, probe["tolerance"])
     rec = led.record("divergence", probe_id, **div, read_at=now_iso())
     div["ledger_seq"] = rec["seq"]
@@ -673,33 +702,31 @@ def step_p03_read(led: Ledger, args) -> None:
     st = led.state()
     entry_id, title = st["feeder_entry"], st["feeder_title"]
     state, staged_text = _feeder_reads(led)
-    entry = find_entry(state, entry_id)
-    ok_state = entry is not None and entry.get("status") in (None, "staged")
+    present, standing = feeder_entry_reading(state, entry_id)
     print(verdict(led, "P-03", "the feeder's own state file (gpu-feeder-state.json)",
-                  ok_state, f"entry {entry_id} named staged in the feeder state",
-                  f"entry {'absent' if entry is None else 'status=' + str(entry.get('status'))}"))
-    ok_client = entry_id in staged_text and title.split("—")[0][:30] in staged_text or entry_id in staged_text
+                  present and standing == "held",
+                  f"entry {entry_id} stands in the feeder state, held on its release condition",
+                  f"present={present} standing={standing}"))
+    c_status = client_entry_status(staged_text, entry_id)
     print(verdict(led, "P-03", "laptop-queue.py staged (the client read)",
-                  entry_id in staged_text,
-                  f"entry {entry_id} present in the client's staged read",
-                  "entry id absent from the client's staged read"))
-    # P-04: main's read — a fresh client pair judged against the state file
-    status_text = run([QUEUE, "status"], timeout=120)
-    agree = (entry_id in staged_text) == (entry is not None)
+                  c_status == "staged",
+                  f"entry {entry_id} stands [staged] in the client's registry read",
+                  f"client standing={c_status}"))
+    # P-04: the two reads of the same substrate agree on the entry's standing
+    agree = (c_status == "staged") == present
     print(verdict(led, "P-04", "main's client read vs the feeder state file",
                   agree, "the client read and the substrate's own state agree on the entry",
-                  f"client staged contains id: {entry_id in staged_text}; "
-                  f"state file contains entry: {entry is not None}"))
+                  f"client standing={c_status}; state present={present} standing={standing}"))
 
 
 def step_p03_unstage(led: Ledger, args) -> None:
     entry_id = led.state()["feeder_entry"]
     run([QUEUE, "unstage", entry_id], timeout=120)
     state, staged_text = _feeder_reads(led)
-    gone = find_entry(state, entry_id) is None and entry_id not in staged_text
+    withdrawn = client_entry_status(staged_text, entry_id) == "withdrawn"
     led.record("cleanup", "P-03", act=f"unstaged entry {entry_id}",
-               verified_gone=gone)
-    print(f"P-03 cleanup: entry {'gone from both reads' if gone else 'STILL PRESENT'}")
+               verified_withdrawn=withdrawn)
+    print(f"P-03 cleanup: entry {'withdrawn in the client read' if withdrawn else 'NOT WITHDRAWN'}")
 
 
 def step_p09_note(led: Ledger, args) -> None:

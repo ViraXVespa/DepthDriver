@@ -112,6 +112,23 @@ class SurfaceParseTests(unittest.TestCase):
         self.assertEqual(pr.record_contains("a 47 b x9", ["47", "x9"]), [])
 
 
+class FeederShapeTests(unittest.TestCase):
+    def test_the_state_files_id_list_and_condition_holds(self):
+        state = {"staged": ["20260101-000000-other-x", "ENTRY1"],
+                 "condition_holds": [{"entry": "ENTRY1", "state": "held"}]}
+        self.assertEqual(pr.feeder_entry_reading(state, "ENTRY1"), (True, "held"))
+        self.assertEqual(pr.feeder_entry_reading(state, "20260101-000000-other-x"),
+                         (True, "staged"))
+        self.assertEqual(pr.feeder_entry_reading(state, "ABSENT"), (False, None))
+
+    def test_the_client_reads_standing_is_the_bracketed_word(self):
+        text = ("ENTRY1  [staged]  p3  a title\n"
+                "ENTRY2  [withdrawn]  p1  another\n")
+        self.assertEqual(pr.client_entry_status(text, "ENTRY1"), "staged")
+        self.assertEqual(pr.client_entry_status(text, "ENTRY2"), "withdrawn")
+        self.assertIsNone(pr.client_entry_status(text, "ABSENT"))
+
+
 class HostReadTests(unittest.TestCase):
     def test_the_host_path_stands_quoted_in_the_powershell(self):
         cmd = pr.ps_command(pr.FEEDER_STATE)
@@ -148,6 +165,16 @@ class FilingShapeTests(unittest.TestCase):
                        f"output=q99 detail={store}\n")
             self.assertIn("#2450", pr.resolve_budget(printed))
             self.assertEqual(pr.resolve_budget("short output"), "short output")
+
+    def test_a_reread_after_a_strike_records_fresh(self):
+        with tempfile.TemporaryDirectory() as td:
+            led = pr.Ledger(Path(td))
+            pr.verdict(led, "P-01", "a surface", False, "the truth", "the actual")
+            led.record("note", "P-01", invalidates=led.divergences()[0]["seq"],
+                       note="struck")
+            pr.verdict(led, "P-01", "a surface", False, "the truth", "the actual")
+            self.assertEqual(len(led.divergences()), 2)
+            self.assertEqual(len(pr.standing_divergences(led)), 1)
 
     def test_a_struck_divergence_files_nothing(self):
         with tempfile.TemporaryDirectory() as td:
