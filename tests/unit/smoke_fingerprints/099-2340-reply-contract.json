@@ -4,7 +4,7 @@
   ],
   "note": "The fingerprints the twelve tracked reviewed cases carried until the reply contract's closing form was revised (issue #2340). The quoted Final Answer line carried the ordering instruction as a tail inside the form, and a reply in the form copied the line whole \u2014 the contract's own words at the head of the parsed explanation, where the hollow check reads them as the prompt talking and voids the pass \u2014 while the all-Yes reply's shape stood governed only by a prohibition, and the reviewer closed with a no-defects sentence the same check voids on its second leg; the closing block now prescribes the all-Yes reply's whole shape (the ordering instruction outside the quoted form, the quoted line carrying no tail, the Final Answer line as the whole reply when all three answers are Yes), and the review contract is version 13; every reviewed case's fingerprint carries the review's identity, whose closure holds the assembled prompt, so the identity of every case the review reads moved while no generation code did. The entries the laptop holds under the old values read stale and are owed a re-run under the review as it now stands; for the corpus v2 specimens that re-run is the re-standing the #2340 tuning line stages behind this landing.",
   "pin": "PRE_2340_REPLY_CONTRACT_ACTION_FINGERPRINTS",
-  "seq": null,
+  "seq": 99,
   "supersedes": {
     "action:body": "2781ff2d165ac653",
     "action:cutout": "4b0cfd3e445bd64e",
