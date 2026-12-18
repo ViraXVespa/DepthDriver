@@ -2883,6 +2883,82 @@ class VerdictTests(TempDirCase):
         self.assertTrue(any("circle" in p and "245, 200, 25" in p
                             for p in got["problems"]), got["problems"])
 
+    def _contents_card(self, name: str, draw) -> Path:
+        """The fixture card with one contents change drawn on it —
+        the picture a generation that got the contents wrong comes
+        back as."""
+        made = fixtures.build(self.dir / f"fx-{name}")
+        im = Image.open(made["card"]).convert("RGB")
+        draw(ImageDraw.Draw(im))
+        path = self.dir / name
+        im.save(path)
+        return path
+
+    def test_contents_read_on_the_fixture_card(self):
+        """Issue #2340: the contents read on the card as drawn counts
+        four, pairs them exactly, and finds every shape filled; on
+        the target card (the circle yellow, the edit cases' declared
+        contents) it reads the same under the changed expectation."""
+        made = fixtures.build(self.dir / "fx-contents")
+        got = verdicts.judge_contents(made["card"])
+        self.assertEqual(got["contents_count"], 4, got)
+        self.assertEqual(got["contents_declared"], 4)
+        self.assertEqual(got["contents_missing"], "")
+        self.assertEqual(got["contents_extra"], "")
+        self.assertGreaterEqual(got["contents_fill"], verdicts.CONTENTS_FILL_LINE)
+        self.assertEqual(got["contents_unfilled"], "")
+        expect = {"regions": {**fixtures.CARD_REGION_COLOURS, "circle": "yellow"},
+                  "changed": "circle"}
+        got = verdicts.judge_contents(self._target_card("contents-target.png"),
+                                      expect=expect)
+        self.assertEqual(got["contents_count"], 4, got)
+        self.assertEqual(got["contents_missing"], "")
+        self.assertEqual(got["contents_extra"], "")
+        self.assertEqual(got["contents_unfilled"], "")
+
+    def test_contents_read_ring_fails_fill_not_count(self):
+        """The sd15 miss's shape (issue #2340): the disc drawn as a
+        ring is still one content — the count holds — but the fill
+        read fails it, naming the circle, its filled share and its
+        centre's word."""
+        def ring(d):
+            d.ellipse([140, 30, 235, 125], fill=fixtures.CARD_REGION_RGB["background"])
+            d.ellipse([140, 30, 235, 125], outline=fixtures.CARD_REGION_RGB["circle"],
+                      width=9)
+
+        got = verdicts.judge_contents(self._contents_card("contents-ring.png", ring))
+        self.assertEqual(got["contents_count"], 4, got)
+        self.assertIn("circle", got["contents_unfilled"])
+        self.assertLess(got["contents_fill"], verdicts.CONTENTS_FILL_LINE)
+
+    def test_contents_read_five_shapes_fail_count(self):
+        """The sdxl miss's shape (issue #2340): a fifth shape on the
+        card fails the count and stands named among the extras,
+        while the declared four still pair."""
+        def extra(d):
+            d.ellipse([16, 140, 60, 184], fill=fixtures.CARD_REGION_RGB["square"])
+
+        got = verdicts.judge_contents(self._contents_card("contents-five.png", extra))
+        self.assertEqual(got["contents_count"], 5, got)
+        self.assertEqual(got["contents_missing"], "")
+        self.assertIn("red circle", got["contents_extra"])
+
+    def test_contents_read_colour_swap_fails_pairing_not_count(self):
+        """The sdxl-turbo miss's shape (issue #2340): the circle and
+        the triangle in each other's colours — the count holds, the
+        pairing fails on both swapped pairs."""
+        def swap(d):
+            d.ellipse([140, 30, 235, 125], fill=fixtures.CARD_REGION_RGB["triangle"])
+            d.polygon([(60, 240), (130, 140), (200, 240)],
+                      fill=fixtures.CARD_REGION_RGB["circle"])
+
+        got = verdicts.judge_contents(self._contents_card("contents-swap.png", swap))
+        self.assertEqual(got["contents_count"], 4, got)
+        self.assertIn("blue circle", got["contents_missing"])
+        self.assertIn("yellow triangle", got["contents_missing"])
+        self.assertIn("yellow circle", got["contents_extra"])
+        self.assertIn("blue triangle", got["contents_extra"])
+
     def _strip(self, name: str, cells: list) -> Path:
         """A horizontal strip from per-cell pictures (the silhouette
         fixture, or a blank/texture stand-in), at the frames-2d run size."""
@@ -17430,6 +17506,53 @@ Explanation:
         self.assertEqual(props("picture", {"brightness_std": 61.0,
                                            "elsewhere_share": 0.42,
                                            "saturation": 0.01})["colour"], "fail")
+
+    def test_measured_verdicts_for_the_contents_read(self):
+        """Issue #2340: the contents properties record on the entries
+        that carry the read — the fixture card's readings pass all
+        three; the bar run's miss shapes fail theirs (the ring on
+        fill, the fifth shape on count, the swap on pairing); an
+        entry carrying no contents read records none of them."""
+        def props(judge, readings):
+            return {v["property"]: v["verdict"]
+                    for v in arbitrate_mod.measured_verdicts(judge, readings)}
+
+        healthy = {"contents_count": 4, "contents_declared": 4,
+                   "contents_pairs": "blue circle, purple rectangle, "
+                                     "red square, yellow triangle",
+                   "contents_missing": "", "contents_extra": "",
+                   "contents_fill": 0.998, "contents_unfilled": ""}
+        self.assertEqual(props("card", healthy),
+                         {"contents count": "pass", "contents pairing": "pass",
+                          "contents fill": "pass"})
+        # The stills' entries are picture-judged: the same readings
+        # record the same verdicts there.
+        self.assertEqual(props("picture", dict(
+            healthy, brightness_std=61.0, elsewhere_share=0.42,
+            saturation=0.31))["contents count"], "pass")
+        ring = dict(healthy, contents_fill=0.635,
+                    contents_unfilled="circle (filled share 0.64, "
+                                      "centre reads yellow)")
+        self.assertEqual(props("card", ring)["contents fill"], "fail")
+        five = dict(healthy, contents_count=5,
+                    contents_extra="yellow circle",
+                    contents_pairs="blue circle, purple rectangle, "
+                                   "red square, yellow circle, yellow triangle")
+        self.assertEqual(props("card", five)["contents count"], "fail")
+        swap = dict(healthy,
+                    contents_pairs="blue triangle, purple rectangle, "
+                                   "red square, yellow circle",
+                    contents_missing="blue circle, yellow triangle",
+                    contents_extra="blue triangle, yellow circle")
+        self.assertEqual(props("card", swap)["contents pairing"], "fail")
+        self.assertEqual(props("card", swap)["contents count"], "pass")
+        # No contents read stands in the entry: none of the three
+        # properties records (the picture family's own still do).
+        bare = props("card", {"brightness_std": 61.0})
+        self.assertFalse(any(p.startswith("contents") for p in bare), bare)
+        self.assertNotIn("contents count", props(
+            "picture", {"brightness_std": 61.0, "elsewhere_share": 0.42,
+                        "saturation": 0.31}))
 
     _FIGURE_HEALTHY = {"figure_share": "0.150 (reference 0.152)",
                        "figure_aspect": "0.51 (reference 0.507)",

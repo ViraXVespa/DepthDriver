@@ -1337,7 +1337,7 @@
  },
  {
     "path": "depthdriver/smoke/arbitrate.py",
-    "bytes": 38013,
+    "bytes": 41341,
     "raises": [
       {
         "from": 15980,
@@ -1362,6 +1362,12 @@
         "to": 38013,
         "reason": "the overlay seat read (issue #2357, slice 3): the overlay action records its placements in picchecks.py, verdicts.py gains the seat read, the runner folds it into the overlay entry, and arbitrate settles the placement claim class",
         "issue": "#2357"
+      },
+      {
+        "from": 38013,
+        "to": 41341,
+        "reason": "the contents read (issue #2340): judge_contents and its recorded verdicts are new measured surface the issue denominates",
+        "issue": "#2340"
       }
     ]
   },
@@ -1560,7 +1566,7 @@
   },
  {
     "path": "depthdriver/smoke/runner.py",
-    "bytes": 88364,
+    "bytes": 89575,
     "raises": [
       {
         "from": 85088,
@@ -1591,12 +1597,18 @@
         "to": 88364,
         "reason": "the overlay seat read (issue #2357, slice 3): the overlay action records its placements in picchecks.py, verdicts.py gains the seat read, the runner folds it into the overlay entry, and arbitrate settles the placement claim class",
         "issue": "#2357"
+      },
+      {
+        "from": 88364,
+        "to": 89575,
+        "reason": "the contents read (issue #2340): judge_contents and its recorded verdicts are new measured surface the issue denominates",
+        "issue": "#2340"
       }
     ]
   },
  {
     "path": "depthdriver/smoke/verdicts.py",
-    "bytes": 130378,
+    "bytes": 137052,
     "raises": [
       {
         "from": 126749,
@@ -1609,6 +1621,12 @@
         "to": 130378,
         "reason": "the overlay seat read (issue #2357, slice 3): the overlay action records its placements in picchecks.py, verdicts.py gains the seat read, the runner folds it into the overlay entry, and arbitrate settles the placement claim class",
         "issue": "#2357"
+      },
+      {
+        "from": 130378,
+        "to": 137052,
+        "reason": "the contents read (issue #2340): judge_contents and its recorded verdicts are new measured surface the issue denominates",
+        "issue": "#2340"
       }
     ]
   },
