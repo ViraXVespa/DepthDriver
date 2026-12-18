@@ -397,7 +397,7 @@ class Harness(unittest.TestCase):
 
 
 class PartialRun(unittest.TestCase):
-    """A live run's ending against its denomination (#2324): job
+    """A live run's ending against its statement (#2324): job
     p8bm exited reporting success on 24 of 78 readings when ComfyUI
     died mid-run — the entries that failed at fabrication left no
     rows, and nothing in the exit state, the summary, or the written
@@ -471,10 +471,10 @@ class PartialRun(unittest.TestCase):
         self.assertIn("good-b (short 3)", printed)
         self.assertEqual(record["run"]["state"], "partial")
         self.assertEqual(record["run"]["readings_completed"], 3)
-        self.assertEqual(record["run"]["readings_denominated"], 6)
+        self.assertEqual(record["run"]["readings_stated"], 6)
         self.assertEqual(record["run"]["incomplete"],
                          [{"entry": "good-b", "model": "incumbent",
-                           "rep": "old", "readings": 0, "denominated": 3}])
+                           "rep": "old", "readings": 0, "stated": 3}])
 
     def test_a_complete_live_run_exits_success_as_today(self):
         code, printed, record = self._run_live({"good-a", "good-b"})
@@ -482,9 +482,9 @@ class PartialRun(unittest.TestCase):
         self.assertNotIn("PARTIAL", printed)
         self.assertEqual(record["run"],
                          {"state": "complete", "readings_completed": 6,
-                          "readings_denominated": 6, "incomplete": []})
+                          "readings_stated": 6, "incomplete": []})
 
-    def test_run_completeness_counts_each_cell_against_the_denomination(self):
+    def test_run_completeness_counts_each_cell_against_the_statement(self):
         rows = [{"entry": "good-a", "model": "m", "rep": "old", "reading": n}
                 for n in (1, 2, 3)]
         rows += [{"entry": "good-a", "model": "m", "rep": "sprite", "reading": 1}]
@@ -493,7 +493,7 @@ class PartialRun(unittest.TestCase):
             readings=3)
         self.assertEqual(record["state"], "partial")
         self.assertEqual(record["readings_completed"], 4)
-        self.assertEqual(record["readings_denominated"], 12)
+        self.assertEqual(record["readings_stated"], 12)
         short = {(c["entry"], c["rep"]) for c in record["incomplete"]}
         self.assertEqual(short, {("good-a", "sprite"), ("good-b", "old"),
                                  ("good-b", "sprite")})

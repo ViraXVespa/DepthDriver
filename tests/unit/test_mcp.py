@@ -601,9 +601,9 @@ class McpCase(GameCase):
         self.assertEqual([(r["family"], r["slot"]) for r in packet["refs"]],
                          [("identity", "front")])
 
-    def test_prompt_packet_names_identity_denominates_parts_and_states_premises(self):
+    def test_prompt_packet_names_identity_declares_parts_and_states_premises(self):
         """Issue #2063: a fresh subject's packet names whose prompt it is,
-        denominates its portable parts against the local route's cargo, and
+        declares its portable parts against the local route's cargo, and
         states the identity premise its prompt asserts but the pool does
         not meet."""
         packet = self.call("prompt", {"type": "slime", "id": "green-slime",

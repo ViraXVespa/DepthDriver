@@ -271,7 +271,7 @@ def enrol_case(ledger_file: Path, home: Path, manifest_path: Path, *, case_id: s
         "sha256": setlib.sha256_of(home / mesh_rel),
         # The recreation record (issue #945): the enrolled run's full
         # ask and its inputs' provenance, so a clean machine can
-        # denominate this entry's recreation from the repo alone.
+        # specify this entry's recreation from the repo alone.
         "recreation": {"ask": ask, "inputs": recreation_inputs,
                        "mesh_source": mesh_source},
         "machine_verdict": entry.get("verdict"),

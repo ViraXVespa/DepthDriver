@@ -41,7 +41,7 @@ the cure window (settings: `stale_minutes`) is named CURE-READY: a
 comment puts the head's last movement time on its face and the
 `cure-ready` label (settings: `cure_label`) marks the branch for a
 cure worker under the standing claim machinery. The sweeper
-denominates and dispatches nothing itself; dispatching the cure is
+names and dispatches nothing itself; dispatching the cure is
 the desks' act. The cure naming lifts when the head moves or the
 stall otherwise clears.
 """
@@ -264,7 +264,7 @@ class PrSweep:
                 + "\n".join(reasons) +
                 f"\n\nThe `{self.cure_label}` label names this branch for a "
                 f"cure worker under the standing claim machinery — the owner's "
-                f"activity does not hold it. The sweeper denominates and "
+                f"activity does not hold it. The sweeper names and "
                 f"dispatches nothing itself; dispatching the cure is the "
                 f"desks' act. Push a head that clears the stall and the "
                 f"sweeper lifts this naming on its next pass. The design is "

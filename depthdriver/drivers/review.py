@@ -18,7 +18,7 @@ Only the ask itself returning no reply at all is an error: that is the review wo
 not a check going unanswered.
 
 The facing check is never asked blind: its comparator is the direction the view wants, which the
-caller denominates in words (``facing=``). Without one it stands aside, named in the result's
+caller states in words (``facing=``). Without one it stands aside, named in the result's
 ``abstained`` list — never chargeable, so neither a pass, a failure, nor a hold.
 """
 from __future__ import annotations
@@ -582,9 +582,9 @@ def view_for(image: Path, check: dict, folder: Path) -> Path:
 # The facing check is the one charge whose comparator is not in the
 # picture: "the wrong way for this view" settles only against the
 # direction this view wants, which never rides in the picture itself.
-# The caller denominates it (review_image's `facing`, in words — see
-# drivers/views.py's direction_for). Denominated, the ask names it.
-# Not denominated, the check stands aside: named in the result's
+# The caller states it (review_image's `facing`, in words — see
+# drivers/views.py's direction_for). Stated, the ask names it.
+# Not stated, the check stands aside: named in the result's
 # `abstained` list, never sent to a judge who would have to guess the
 # comparator — an honest judge fails a correctly-facing picture under
 # unsure-means-fail, and the manufactured fail derives a real
@@ -608,7 +608,7 @@ def review_image(checks_doc: dict, image: Path, role: str, ask: Ask, *, extra: l
     `views` are extra prepared pictures (filters); every role check is asked on the picture and on each view, and a
     check passes only when every picture passes it. `folder` holds region crops (default: next to the picture).
 
-    `facing` denominates the direction this view wants the subject to face, in words ("facing the camera");
+    `facing` states the direction this view wants the subject to face, in words ("facing the camera");
     it is the comparator the facing check charges against. Without it, a role's facing check stands aside
     and is named in the result's ``abstained`` list instead of being asked.
 
@@ -632,7 +632,7 @@ def review_image(checks_doc: dict, image: Path, role: str, ask: Ask, *, extra: l
             rows.append({**row, "fail_if": _facing_fail_if(facing)})
         else:
             abstained.append({"id": row["id"],
-                              "reason": "no direction was denominated for this view"})
+                              "reason": "no direction was stated for this view"})
     for row in rows:
         per_pic = []
         for pic in pictures:

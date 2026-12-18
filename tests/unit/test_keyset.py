@@ -1364,7 +1364,7 @@ class Composition(unittest.TestCase):
         self.assertNotEqual(crow["height_px"], mrow["height_px"])
 
     def test_kept_keys_of_a_plain_run_compose_clean(self):
-        # The denominated use: pass 1's kept keys, fed back as the
+        # The stated use: pass 1's kept keys, fed back as the
         # poses' guides, hold the set — the composed graph
         # assembles, every drawing is measured against the prior
         # drawing and the master, and the proportion gate passes on

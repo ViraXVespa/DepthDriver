@@ -17,11 +17,11 @@
  },
  {
   "baseline": "design/file-cap-baseline.json",
-  "from": 22065,
+  "from": 22059,
   "issue": "#2390",
   "path": "depthdriver/drivers/backends.py",
   "reason": "issue #2390: the agent route's request packet carries the composition's scoped record beside the prompt when a subject declaration fired, in the packet's standing conditional-key form",
-  "to": 22153
+  "to": 22147
  },
  {
   "baseline": "design/file-cap-baseline.json",
@@ -33,11 +33,11 @@
  },
  {
   "baseline": "design/file-cap-baseline.json",
-  "from": 208326,
+  "from": 208320,
   "issue": "#2390",
   "path": "depthdriver/mcp/server.py",
-  "reason": "issue #2390: the MCP run read carries the composition's scoped record when a subject declaration fired, beside the streams_excluded key in the same conditional form; stated against the refreshed base, where the file stands at 208326 under the landings that touched it — this entry names only this change's lines (208326 to 208410)",
-  "to": 208410
+  "reason": "issue #2390: the MCP run read carries the composition's scoped record when a subject declaration fired, beside the streams_excluded key in the same conditional form; stated against the refreshed base, where the file stands at 208320 under the landings that touched it — this entry names only this change's lines (208320 to 208404)",
+  "to": 208404
  },
  {
   "baseline": "design/file-cap-baseline.json",

@@ -233,7 +233,7 @@ GUARD_INPUTS: dict[str, tuple[str, ...]] = {
     # The baseline pawl (tools/baseline_pawl.py, issues
     # #1730/#2179): the moves it judges are written in exactly
     # these files — the two size baselines, the growth ledger,
-    # its denominations, and the guard and its renderer.
+    # its growth records, and the guard and its renderer.
     "baseline_pawl": ("design/file-cap-baseline.json",
                       "design/docs-baseline.json",
                       "design/baseline-growth.json",

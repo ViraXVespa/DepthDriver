@@ -3,13 +3,13 @@
 
 The pawl (issue #1730) fails a change
 whose size baseline re-saves upward without its record — the
-record being a denomination under design/baseline-growth.d/.
+record being a growth record under design/baseline-growth.d/.
 GameRight's prove machinery carries the same adjudication in
 its own form (GameRight #472): an entry that rose since a base
 ref fails unless a raise record stands on the entry itself,
 chained byte-exact across the move — the record the owning
 check's save writes under --allow-raise/--raise-issue. Issue
-#1939 denominated adopting that machinery in place of the
+#1939 recorded adopting that machinery in place of the
 pawl, on one bar: the pawl retires only when the adopted
 machinery proves verdict-equivalent to it. Issue #2241 ran
 that proof, and it does not stand entire:
@@ -17,7 +17,7 @@ that proof, and it does not stand entire:
 - on the cases both judges can see, they agree — an
   unrecorded re-save is refused by both, a raise recorded in
   the standing form (the save's record on the entry, the
-  worker's denomination beside it) is passed by both, and on
+  worker's growth record beside it) is passed by both, and on
   the landed tree the two landed reads agree wherever the
   growth ledger stands rendered (GameRight's --ledger-base
   judged the rendered ledger clean against the last carry
@@ -25,8 +25,8 @@ that proof, and it does not stand entire:
   --landed read passes the same tree);
 - but each judge also passes a change the other refuses: a
   raise recorded only on the entry passes GameRight and
-  fails the pawl (no denomination), and a raise recorded
-  only as a denomination passes the pawl and fails
+  fails the pawl (no growth record), and a raise recorded
+  only as a growth record passes the pawl and fails
   GameRight (no record on the entry). Neither read subsumes
   the other, so neither retires.
 
@@ -47,7 +47,7 @@ but does not surface the adjudication — measured on a
 planted unrecorded docs re-save, the run reported INFO and
 named no problem, while the shared function it documents
 (baseline_base_problems) names the move plainly. That gap
-is GameRight-side and stands denominated on issue #1939;
+is GameRight-side and stands recorded on issue #1939;
 until it closes, the docs baseline's GameRight adjudication
 is owed, not faked by this wrapper.
 
@@ -219,7 +219,7 @@ def main() -> int:
               "record standing on it. Record the raise in the same change "
               "(re-save through `gameright prove baselines --save "
               "--allow-raise \"<reason>\" --raise-issue #<issue>\"), or "
-              "bring the file down instead. The pawl's denomination "
+              "bring the file down instead. The pawl's growth record "
               "under design/baseline-growth.d/ is still owed beside it.")
         return 1
     print("baseline_gr_check: no upward re-save without its raise "

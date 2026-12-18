@@ -132,8 +132,8 @@ def required_capabilities(plan) -> list[str]:
 def request_from_plan(plan, *, type_id: str, step: str, subject: str | None,
                       mesh: Path | None = None, mask: Path | None = None) -> dict:
     """One planned run as the step request every backend receives: the
-    plan's portable parts, denominated against its local cargo the way
-    the MCP prompt packet denominates them (issue #2063). The filled
+    plan's portable parts, declared against its local cargo the way
+    the MCP prompt packet declares them (issue #2063). The filled
     ComfyUI graph is the local route's own and never travels.
 
     References are the picture files the run is fed (the plan's

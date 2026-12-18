@@ -12,8 +12,8 @@ Three pins, matching the issue's three legs:
     often and how fast the numbers are computed, never the numbers.
     The capture was refreshed once, for the corroboration settler
     batch (#2140, #2142-#2145): the diff was audited record by record
-    and every moved value is one of that batch's denominated changes
-    (the duplicated-part count read and the view denomination) — no
+    and every moved value is one of that batch's stated changes
+    (the duplicated-part count read and the view statement) — no
     outcome moved, and the profiles, the structural source, the gates
     verdict, the piece labels and the pass state are byte-identical.
     Refreshed a second time, for the proportion settle fix (#2176):

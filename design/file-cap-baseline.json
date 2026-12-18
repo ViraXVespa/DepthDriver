@@ -564,17 +564,23 @@
     ]
   },
  {
-  "path": "depthdriver/core/notproven.py",
-  "bytes": 23233,
-  "raises": [
-   {
-    "from": 21162,
-    "to": 23233,
-    "reason": "the #1698 composition entry: compose_keyset beside generate_keyset, the loop's conditioning step become a seam the two entries enter at different heights (registration for a guide render, the drawing as its own conditioned guide for a composition), the checkpoint identity's entry key, and the composition not-proven list",
-    "issue": "#1698"
-   }
-  ]
- },
+    "path": "depthdriver/core/notproven.py",
+    "bytes": 23448,
+    "raises": [
+      {
+        "from": 21162,
+        "to": 23233,
+        "reason": "the #1698 composition entry: compose_keyset beside generate_keyset, the loop's conditioning step become a seam the two entries enter at different heights (registration for a guide render, the drawing as its own conditioned guide for a composition), the checkpoint identity's entry key, and the composition not-proven list",
+        "issue": "#1698"
+      },
+      {
+        "from": 23233,
+        "to": 23448,
+        "reason": "issue #2403 (the banned-word scrub 3/5): the remaining code's accounting word is renamed in plain words; the longer plain words grow two files past their recorded sizes; the growth stands as recorded debt",
+        "issue": "#2403"
+      }
+    ]
+  },
  {
     "path": "depthdriver/core/profiles.py",
     "bytes": 13796,
@@ -678,77 +684,77 @@
     ]
   },
  {
-  "path": "depthdriver/data/__init__.py",
-  "bytes": 200700,
-  "raises": [
-   {
-    "from": 161972,
-    "to": 162514,
-    "reason": "the prompts block marked legacy on the surfaces that present it, and the set_fields refusal note",
-    "issue": "#2062"
-   },
-   {
-    "from": 162514,
-    "to": 166706,
-    "reason": "the scene panel-graph check (_scene_panel_problems) and its dialog_problems wiring land in the data module",
-    "issue": "#2120"
-   },
-   {
-    "from": 166706,
-    "to": 168790,
-    "reason": "the inverse-name collision check (_check_inverse_names) and its load_relations wiring land in the data module",
-    "issue": "#1921"
-   },
-   {
-    "from": 168790,
-    "to": 170766,
-    "reason": "set_fields applies its batch to one in-memory copy and saves once: the _apply_* split of set_field and its dispatched setters lands in the data module",
-    "issue": "#1964"
-   },
-   {
-    "from": 170766,
-    "to": 171627,
-    "reason": "the lookups answer from the index: the derived tag table and tag index on the SQLite backend, tags on the files index rows, and the index-row name comparison in find and resolve_subject (issue #1962)",
-    "issue": "#1962"
-   },
-   {
-    "from": 171627,
-    "to": 171777,
-    "reason": "the fixed project id: Game.project_id, the init minting, the record stamp and the resolve caller (issue #1959)",
-    "issue": "#1959"
-   },
-   {
-    "from": 171777,
-    "to": 172548,
-    "reason": "set_field refuses a step-named path with the sections path written out",
-    "issue": "#1913"
-   },
-   {
-    "from": 172548,
-    "to": 179811,
-    "reason": "the condition-key near-miss sweep (condition_key_notes in the data module), its dd check wiring and its progression design words land",
-    "issue": "#2121"
-   },
-   {
-    "from": 179811,
-    "to": 192630,
-    "reason": "remove_subject and the referential sweep (referential_problems and the named-path walk) land in the data module",
-    "issue": "#1954"
-   },
-   {
-    "from": 192630,
-    "to": 199834,
-    "reason": "issue #1952: the data layer carries the dialog and marker one-home machinery on the merged tree",
-    "issue": "#1952"
-   },
-   {
-    "from": 199834,
-    "to": 200700,
-    "reason": "the decision-name index lands in the data export (#1911): export_decisions and the export's decisions key in depthdriver/data/__init__.py, the export command/tool descriptions naming it, and the docs that state what data.json carries (docs/EXPORT.md, design/dialogue-choices.md, design/story-scenes.md, design/game-data.md, with the MCP inventory and docs index regenerated)",
-    "issue": "#1911"
-   }
-  ]
- },
+    "path": "depthdriver/data/__init__.py",
+    "bytes": 200695,
+    "raises": [
+      {
+        "from": 161972,
+        "to": 162514,
+        "reason": "the prompts block marked legacy on the surfaces that present it, and the set_fields refusal note",
+        "issue": "#2062"
+      },
+      {
+        "from": 162514,
+        "to": 166706,
+        "reason": "the scene panel-graph check (_scene_panel_problems) and its dialog_problems wiring land in the data module",
+        "issue": "#2120"
+      },
+      {
+        "from": 166706,
+        "to": 168790,
+        "reason": "the inverse-name collision check (_check_inverse_names) and its load_relations wiring land in the data module",
+        "issue": "#1921"
+      },
+      {
+        "from": 168790,
+        "to": 170766,
+        "reason": "set_fields applies its batch to one in-memory copy and saves once: the _apply_* split of set_field and its dispatched setters lands in the data module",
+        "issue": "#1964"
+      },
+      {
+        "from": 170766,
+        "to": 171627,
+        "reason": "the lookups answer from the index: the derived tag table and tag index on the SQLite backend, tags on the files index rows, and the index-row name comparison in find and resolve_subject (issue #1962)",
+        "issue": "#1962"
+      },
+      {
+        "from": 171627,
+        "to": 171777,
+        "reason": "the fixed project id: Game.project_id, the init minting, the record stamp and the resolve caller (issue #1959)",
+        "issue": "#1959"
+      },
+      {
+        "from": 171777,
+        "to": 172548,
+        "reason": "set_field refuses a step-named path with the sections path written out",
+        "issue": "#1913"
+      },
+      {
+        "from": 172548,
+        "to": 179811,
+        "reason": "the condition-key near-miss sweep (condition_key_notes in the data module), its dd check wiring and its progression design words land",
+        "issue": "#2121"
+      },
+      {
+        "from": 179811,
+        "to": 192630,
+        "reason": "remove_subject and the referential sweep (referential_problems and the named-path walk) land in the data module",
+        "issue": "#1954"
+      },
+      {
+        "from": 192630,
+        "to": 199834,
+        "reason": "issue #1952: the data layer carries the dialog and marker one-home machinery on the merged tree",
+        "issue": "#1952"
+      },
+      {
+        "from": 199834,
+        "to": 200700,
+        "reason": "the decision-name index lands in the data export (#1911): export_decisions and the export's decisions key in depthdriver/data/__init__.py, the export command/tool descriptions naming it, and the docs that state what data.json carries (docs/EXPORT.md, design/dialogue-choices.md, design/story-scenes.md, design/game-data.md, with the MCP inventory and docs index regenerated)",
+        "issue": "#1911"
+      }
+    ]
+  },
  {
     "path": "depthdriver/data/cli.py",
     "bytes": 113719,
@@ -873,7 +879,7 @@
  },
  {
     "path": "depthdriver/drivers/backends.py",
-    "bytes": 22153,
+    "bytes": 22147,
     "raises": [
       {
         "from": null,
@@ -882,8 +888,8 @@
         "issue": "#1808"
       },
       {
-        "from": 22065,
-        "to": 22153,
+        "from": 22059,
+        "to": 22147,
         "reason": "issue #2390: the subject-scoping change's growth, stated against the refreshed base \u2014 the CONFIG.md passage and the scoped-record lines in the run surfaces (the per-file record stands in design/baseline-growth.d/2390-subject-scoping.json)",
         "issue": "#2390"
       }
@@ -942,29 +948,29 @@
   ]
  },
  {
-  "path": "depthdriver/drivers/ref_fill.py",
-  "bytes": 16977,
-  "raises": [
-   {
-    "from": 16329,
-    "to": 16977,
-    "reason": "issues #2149, #2150, #2151, #2152: the checklist review's charge/settle agreement — one reply contract with no verdict field, the facing denomination and abstention, the frame-named scale charge",
-    "issue": "#2149"
-   }
-  ]
- },
+    "path": "depthdriver/drivers/ref_fill.py",
+    "bytes": 16967,
+    "raises": [
+      {
+        "from": 16329,
+        "to": 16977,
+        "reason": "issues #2149, #2150, #2151, #2152: the checklist review's charge/settle agreement \u2014 one reply contract with no verdict field, the facing denomination and abstention, the frame-named scale charge",
+        "issue": "#2149"
+      }
+    ]
+  },
  {
-  "path": "depthdriver/drivers/review.py",
-  "bytes": 32984,
-  "raises": [
-   {
-    "from": 30753,
-    "to": 32984,
-    "reason": "issues #2149, #2150, #2151, #2152: the checklist review's charge/settle agreement — one reply contract with no verdict field, the facing denomination and abstention, the frame-named scale charge",
-    "issue": "#2149"
-   }
-  ]
- },
+    "path": "depthdriver/drivers/review.py",
+    "bytes": 32954,
+    "raises": [
+      {
+        "from": 30753,
+        "to": 32984,
+        "reason": "issues #2149, #2150, #2151, #2152: the checklist review's charge/settle agreement \u2014 one reply contract with no verdict field, the facing denomination and abstention, the frame-named scale charge",
+        "issue": "#2149"
+      }
+    ]
+  },
  {
   "path": "depthdriver/drivers/run.py",
   "bytes": 36618,
@@ -1181,7 +1187,7 @@
  },
  {
     "path": "depthdriver/mcp/server.py",
-    "bytes": 208410,
+    "bytes": 208404,
     "raises": [
       {
         "from": 177543,
@@ -1286,8 +1292,8 @@
         "issue": "#2313"
       },
       {
-        "from": 208326,
-        "to": 208410,
+        "from": 208320,
+        "to": 208404,
         "reason": "issue #2390: the subject-scoping change's growth, stated against the refreshed base \u2014 the CONFIG.md passage and the scoped-record lines in the run surfaces (the per-file record stands in design/baseline-growth.d/2390-subject-scoping.json)",
         "issue": "#2390"
       }
@@ -1295,7 +1301,7 @@
   },
  {
     "path": "depthdriver/mesh/corroborate.py",
-    "bytes": 60273,
+    "bytes": 60252,
     "raises": [
       {
         "from": 38074,
@@ -1398,23 +1404,23 @@
   ]
  },
  {
-  "path": "depthdriver/setup/core.py",
-  "bytes": 11081,
-  "raises": [
-   {
-    "from": null,
-    "to": 10648,
-    "reason": "design/file-cap-baseline.json,design/docs-baseline.json",
-    "issue": "#1950"
-   },
-   {
-    "from": 10648,
-    "to": 11081,
-    "reason": "issue #1745: plan_files judges presence at the recorded folder — the dest-anchored presence read in setup's download plan",
-    "issue": "#1745"
-   }
-  ]
- },
+    "path": "depthdriver/setup/core.py",
+    "bytes": 11075,
+    "raises": [
+      {
+        "from": null,
+        "to": 10648,
+        "reason": "design/file-cap-baseline.json,design/docs-baseline.json",
+        "issue": "#1950"
+      },
+      {
+        "from": 10648,
+        "to": 11081,
+        "reason": "issue #1745: plan_files judges presence at the recorded folder \u2014 the dest-anchored presence read in setup's download plan",
+        "issue": "#1745"
+      }
+    ]
+  },
  {
   "path": "depthdriver/sizes/report.py",
   "bytes": 10173
@@ -1519,7 +1525,7 @@
   },
  {
     "path": "depthdriver/smoke/coverage.py",
-    "bytes": 42950,
+    "bytes": 42945,
     "raises": [
       {
         "from": 42065,
@@ -1728,7 +1734,7 @@
   },
  {
     "path": "depthdriver/smoke/watch.py",
-    "bytes": 136672,
+    "bytes": 136645,
     "raises": [
       {
         "from": 93191,
@@ -1856,7 +1862,7 @@
  },
  {
     "path": "depthdriver/studio/picchecks.py",
-    "bytes": 92183,
+    "bytes": 92178,
     "raises": [
       {
         "from": 88940,
@@ -2011,29 +2017,29 @@
   ]
  },
  {
-  "path": "depthdriver/studio/tiles.py",
-  "bytes": 49065,
-  "raises": [
-   {
-    "from": 48056,
-    "to": 48841,
-    "reason": "the guide-redraw loop names a scoreless try in the run's log and compares tries on guidecheck's overlap ordering (#1918)",
-    "issue": "#1918"
-   },
-   {
-    "from": 48841,
-    "to": 48974,
-    "reason": "issue #1916: the guide checker refuses a different-aspect frame instead of squeezing it, and the Studio loop's scoreless-try log names the outcome without asserting emptiness",
-    "issue": "#1916"
-   },
-   {
-    "from": 48974,
-    "to": 49065,
-    "reason": "recipe chains and review prepare pass the subject's type to Context.for_game (issue #1924)",
-    "issue": "#1924"
-   }
-  ]
- },
+    "path": "depthdriver/studio/tiles.py",
+    "bytes": 49060,
+    "raises": [
+      {
+        "from": 48056,
+        "to": 48841,
+        "reason": "the guide-redraw loop names a scoreless try in the run's log and compares tries on guidecheck's overlap ordering (#1918)",
+        "issue": "#1918"
+      },
+      {
+        "from": 48841,
+        "to": 48974,
+        "reason": "issue #1916: the guide checker refuses a different-aspect frame instead of squeezing it, and the Studio loop's scoreless-try log names the outcome without asserting emptiness",
+        "issue": "#1916"
+      },
+      {
+        "from": 48974,
+        "to": 49065,
+        "reason": "recipe chains and review prepare pass the subject's type to Context.for_game (issue #1924)",
+        "issue": "#1924"
+      }
+    ]
+  },
  {
     "path": "depthdriver/style/compose.py",
     "bytes": 14279,
@@ -2081,65 +2087,71 @@
   "bytes": 14091
  },
  {
-  "path": "tools/affected_tests.py",
-  "bytes": 27665,
-  "raises": [
-   {
-    "from": 25726,
-    "to": 25758,
-    "reason": "tools/coupling.py is the coupling pattern's one tool: a single stdlib file carried identically by every coupled repo",
-    "issue": "#2112"
-   },
-   {
-    "from": 25758,
-    "to": 25901,
-    "reason": "the baseline pawl's guard inputs gain the growth denominations and the growth renderer",
-    "issue": "#2179"
-   },
-   {
-    "from": 25901,
-    "to": 27121,
-    "reason": "the workflow drift check enters as a new tool over the cap, and the guard wiring grows check_pr.py and affected_tests.py",
-    "issue": "#2184"
-   },
-   {
-    "from": 27121,
-    "to": 27488,
-    "reason": "the fingerprint-records guard step and its GUARD_INPUTS registration (issue #2212)",
-    "issue": "#2212"
-   },
-   {
-    "from": 26268,
-    "to": 27036,
-    "reason": "GameRight's baseline adjudication runs in the gate beside the pawl (issue #2241): the new baseline_gr_check guard, its check_pr step and guard inputs, and its code-map row",
-    "issue": "#2241"
-   },
-   {
-    "from": 27036,
-    "to": 27631,
-    "reason": "the affected-tests selector learns that a deleted test file selects nothing (issue #2312's whole-file test cuts were the first deletions to meet the defect)",
-    "issue": "#2312"
-   },
-   {
-    "from": 27631,
-    "to": 27665,
-    "reason": "Issue #2109: the docs-copies generator build — docs_gen.py enters as recorded debt, docs_check.py grows by the stub refusal, affected_tests.py by the guard wiring; each raise denominated in design/baseline-growth.d/2109-*.json",
-    "issue": "#2109"
-   }
-  ]
- },
+    "path": "tools/affected_tests.py",
+    "bytes": 27666,
+    "raises": [
+      {
+        "from": 25726,
+        "to": 25758,
+        "reason": "tools/coupling.py is the coupling pattern's one tool: a single stdlib file carried identically by every coupled repo",
+        "issue": "#2112"
+      },
+      {
+        "from": 25758,
+        "to": 25901,
+        "reason": "the baseline pawl's guard inputs gain the growth denominations and the growth renderer",
+        "issue": "#2179"
+      },
+      {
+        "from": 25901,
+        "to": 27121,
+        "reason": "the workflow drift check enters as a new tool over the cap, and the guard wiring grows check_pr.py and affected_tests.py",
+        "issue": "#2184"
+      },
+      {
+        "from": 27121,
+        "to": 27488,
+        "reason": "the fingerprint-records guard step and its GUARD_INPUTS registration (issue #2212)",
+        "issue": "#2212"
+      },
+      {
+        "from": 26268,
+        "to": 27036,
+        "reason": "GameRight's baseline adjudication runs in the gate beside the pawl (issue #2241): the new baseline_gr_check guard, its check_pr step and guard inputs, and its code-map row",
+        "issue": "#2241"
+      },
+      {
+        "from": 27036,
+        "to": 27631,
+        "reason": "the affected-tests selector learns that a deleted test file selects nothing (issue #2312's whole-file test cuts were the first deletions to meet the defect)",
+        "issue": "#2312"
+      },
+      {
+        "from": 27631,
+        "to": 27665,
+        "reason": "Issue #2109: the docs-copies generator build \u2014 docs_gen.py enters as recorded debt, docs_check.py grows by the stub refusal, affected_tests.py by the guard wiring; each raise denominated in design/baseline-growth.d/2109-*.json",
+        "issue": "#2109"
+      },
+      {
+        "from": 27665,
+        "to": 27666,
+        "reason": "issue #2403 (the banned-word scrub 3/5): the remaining code's accounting word is renamed in plain words; the longer plain words grow two files past their recorded sizes; the growth stands as recorded debt",
+        "issue": "#2403"
+      }
+    ]
+  },
  {
-  "path": "tools/baseline_gr_check.py",
-  "bytes": 10169,
-  "raises": [
-   {
-    "from": null,
-    "to": 10169,
-    "reason": "GameRight's baseline adjudication runs in the gate beside the pawl (issue #2241): the new baseline_gr_check guard, its check_pr step and guard inputs, and its code-map row",
-    "issue": "#2241"
-   }
-  ]
- },
+    "path": "tools/baseline_gr_check.py",
+    "bytes": 10168,
+    "raises": [
+      {
+        "from": null,
+        "to": 10169,
+        "reason": "GameRight's baseline adjudication runs in the gate beside the pawl (issue #2241): the new baseline_gr_check guard, its check_pr step and guard inputs, and its code-map row",
+        "issue": "#2241"
+      }
+    ]
+  },
  {
     "path": "tools/baseline_growth.py",
     "bytes": 16325,
@@ -2399,41 +2411,41 @@
   "bytes": 21841
  },
  {
-  "path": "tools/gpu_feeder.py",
-  "bytes": 35054,
-  "raises": [
-   {
-    "from": null,
-    "to": 11719,
-    "reason": "the #2310 feeder validation: dd_subcommands derives the CLI subcommand set live from build_parser, entry_problem judges dd/command content, plan_cycle skips and names a dd entry naming no real subcommand",
-    "issue": "#2310"
-   },
-   {
-    "from": 11719,
-    "to": 12280,
-    "reason": "tools/gpu_feeder.py",
-    "issue": "#2334"
-   },
-   {
-    "from": 12280,
-    "to": 19224,
-    "reason": "the #2353 job classes: entry_problem judges the class denomination (an unknown class or touch is named, never dispatched on a guess), plan_cycle dispatches per lane — GPU entries on channel idleness, CPU entries on the CPU lane's admission room under queue/settings.json — and build_job carries the denomination onto the job file; the file crosses the cap with the addition and stands recorded",
-    "issue": "#2353"
-   },
-   {
-    "from": 19224,
-    "to": 33666,
-    "reason": "the #2394 release conditions and route standing: condition_state judges a staged entry's release condition (after_entry / after_job) from the queue's own records, plan_cycle holds unmet conditions and broken or undenominated routes by name without blocking the entries behind them, run_cycle reads route standing from done results joined to their job files and writes each outcome onto its registry entry, and build_job carries the condition and the route onto the job file; the file crosses the cap with the addition and stands recorded",
-    "issue": "#2394"
-   },
-   {
-    "from": 33666,
-    "to": 35054,
-    "reason": "the #2394 route-instant fix: _instant/_at_or_after/_strictly_after parse the two stamp shapes (staging-machine offset, runner offset) and route standing compares instants; the file crosses the cap with the addition and stands recorded",
-    "issue": "#2394"
-   }
-  ]
- },
+    "path": "tools/gpu_feeder.py",
+    "bytes": 35029,
+    "raises": [
+      {
+        "from": null,
+        "to": 11719,
+        "reason": "the #2310 feeder validation: dd_subcommands derives the CLI subcommand set live from build_parser, entry_problem judges dd/command content, plan_cycle skips and names a dd entry naming no real subcommand",
+        "issue": "#2310"
+      },
+      {
+        "from": 11719,
+        "to": 12280,
+        "reason": "tools/gpu_feeder.py",
+        "issue": "#2334"
+      },
+      {
+        "from": 12280,
+        "to": 19224,
+        "reason": "the #2353 job classes: entry_problem judges the class denomination (an unknown class or touch is named, never dispatched on a guess), plan_cycle dispatches per lane \u2014 GPU entries on channel idleness, CPU entries on the CPU lane's admission room under queue/settings.json \u2014 and build_job carries the denomination onto the job file; the file crosses the cap with the addition and stands recorded",
+        "issue": "#2353"
+      },
+      {
+        "from": 19224,
+        "to": 33666,
+        "reason": "the #2394 release conditions and route standing: condition_state judges a staged entry's release condition (after_entry / after_job) from the queue's own records, plan_cycle holds unmet conditions and broken or undenominated routes by name without blocking the entries behind them, run_cycle reads route standing from done results joined to their job files and writes each outcome onto its registry entry, and build_job carries the condition and the route onto the job file; the file crosses the cap with the addition and stands recorded",
+        "issue": "#2394"
+      },
+      {
+        "from": 33666,
+        "to": 35054,
+        "reason": "the #2394 route-instant fix: _instant/_at_or_after/_strictly_after parse the two stamp shapes (staging-machine offset, runner offset) and route standing compares instants; the file crosses the cap with the addition and stands recorded",
+        "issue": "#2394"
+      }
+    ]
+  },
  {
   "path": "tools/issue_sort.py",
   "bytes": 22034,
@@ -2458,7 +2470,7 @@
  },
  {
     "path": "tools/meshset/harvest.py",
-    "bytes": 25676,
+    "bytes": 25673,
     "raises": [
       {
         "from": 15523,
@@ -2475,50 +2487,50 @@
     ]
   },
  {
-  "path": "tools/meshset/run.py",
-  "bytes": 55998,
-  "raises": [
-   {
-    "from": 31963,
-    "to": 41626,
-    "reason": "the fabrication cache (#2057): the fingerprint, the cache read/write with provenance, the recording ask, and the cache-aware reading loop in the meshset harness",
-    "issue": "#2057"
-   },
-   {
-    "from": 41626,
-    "to": 42665,
-    "reason": "issue #2092: mesh judging bound — context reuse, welded raster, hooking piece labels",
-    "issue": "#2092"
-   },
-   {
-    "from": 42665,
-    "to": 48928,
-    "reason": "the J7 meshset charge/presentation fix: the charge seam in review.py, plural-reference enrolment in harvest.py, presentation scoping and plural fabrication in run.py, the references/prompt contract in setlib.py",
-    "issue": "#2155"
-   },
-   {
-    "from": 48928,
-    "to": 52277,
-    "reason": "the aggregate shape refusal and the failure record: _check_score_inputs names an unrecognised record shape before scoring, and main writes a crashed aggregate's failure where the summary goes (issue #2325)",
-    "issue": "#2325"
-   },
-   {
-    "from": 52277,
-    "to": 52718,
-    "reason": "issue #2321: the panel verdict rides the corroboration context — _panel_verdict and the bounded progress record in corroborate.py; the progress line and the judged record's claim count in the meshset run",
-    "issue": "#2321"
-   },
-   {
-    "from": 52718,
-    "to": 55998,
-    "reason": "tools/meshset/run.py",
-    "issue": "#2324"
-   }
-  ]
- },
+    "path": "tools/meshset/run.py",
+    "bytes": 55953,
+    "raises": [
+      {
+        "from": 31963,
+        "to": 41626,
+        "reason": "the fabrication cache (#2057): the fingerprint, the cache read/write with provenance, the recording ask, and the cache-aware reading loop in the meshset harness",
+        "issue": "#2057"
+      },
+      {
+        "from": 41626,
+        "to": 42665,
+        "reason": "issue #2092: mesh judging bound \u2014 context reuse, welded raster, hooking piece labels",
+        "issue": "#2092"
+      },
+      {
+        "from": 42665,
+        "to": 48928,
+        "reason": "the J7 meshset charge/presentation fix: the charge seam in review.py, plural-reference enrolment in harvest.py, presentation scoping and plural fabrication in run.py, the references/prompt contract in setlib.py",
+        "issue": "#2155"
+      },
+      {
+        "from": 48928,
+        "to": 52277,
+        "reason": "the aggregate shape refusal and the failure record: _check_score_inputs names an unrecognised record shape before scoring, and main writes a crashed aggregate's failure where the summary goes (issue #2325)",
+        "issue": "#2325"
+      },
+      {
+        "from": 52277,
+        "to": 52718,
+        "reason": "issue #2321: the panel verdict rides the corroboration context \u2014 _panel_verdict and the bounded progress record in corroborate.py; the progress line and the judged record's claim count in the meshset run",
+        "issue": "#2321"
+      },
+      {
+        "from": 52718,
+        "to": 55998,
+        "reason": "tools/meshset/run.py",
+        "issue": "#2324"
+      }
+    ]
+  },
  {
     "path": "tools/meshset/setlib.py",
-    "bytes": 14328,
+    "bytes": 14322,
     "raises": [
       {
         "from": null,
@@ -2535,23 +2547,23 @@
     ]
   },
  {
-  "path": "tools/pr_sweep.py",
-  "bytes": 20485,
-  "raises": [
-   {
-    "from": null,
-    "to": 13795,
-    "reason": "the PR sweeper is one stdlib module in the claims tool's shape: the sweep logic, the structural directive scan, and the GitHub client (issue #2163)",
-    "issue": "#2163"
-   },
-   {
-    "from": 13795,
-    "to": 20485,
-    "reason": "the sweeper gains the head-movement axis (issue #2213)",
-    "issue": "#2213"
-   }
-  ]
- },
+    "path": "tools/pr_sweep.py",
+    "bytes": 20473,
+    "raises": [
+      {
+        "from": null,
+        "to": 13795,
+        "reason": "the PR sweeper is one stdlib module in the claims tool's shape: the sweep logic, the structural directive scan, and the GitHub client (issue #2163)",
+        "issue": "#2163"
+      },
+      {
+        "from": 13795,
+        "to": 20485,
+        "reason": "the sweeper gains the head-movement axis (issue #2213)",
+        "issue": "#2213"
+      }
+    ]
+  },
  {
   "path": "tools/pre_pr_gate.py",
   "bytes": 22265,

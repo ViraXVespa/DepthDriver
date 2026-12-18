@@ -28,7 +28,10 @@ CHECK_NOT_PROVEN = [
 ]
 
 # A picture review against a checklist role (drivers/review.py review_image):
-# the listed traits were judged, nothing beyond them was.
+# the listed traits were judged, nothing beyond them was. Re-read against
+# review.py's wording at the 2026-12-18 rename (issue #2403) and it stands:
+# the rename changed how the caller is said to give the facing direction,
+# not what the review judges or leaves unproven.
 REVIEW_NOT_PROVEN = [
     "Whether the picture reads well at the size it will be used at in the game.",
     "Whether the picture faces the way the game needs, beyond what the checklist itself asks.",
