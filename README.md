@@ -12,7 +12,7 @@ validation that checks the work, and a plain-words studio where a human reviews 
 <!-- claim: readme-godot-pipeline --> subject-to-export pipeline, proved end to end for Godot — and video is the second: the same subject
 records and imaging operations <!-- claim: readme-video-today --> are carrying real video production today. The pipeline
 takes its work by two routes. <!-- claim: readme-generation-agent-route --> Your agent can drive it with its own
-tools — that route is proved, in daily production. Or DepthDriver's local AI generates on your own GPU, through
+tools — that route is proved, in daily production. Or DepthDriver's local AI can generate on your own GPU, through
 saved workflows: built in, and <!-- claim: readme-generation-arriving --> its results are the arriving proof, not the premise.</p>
 
 <p align="center"><b><!-- claim: readme-tells-you --> And it tells you what's broken.</b> Every model and workflow is marked Working, Broken or
