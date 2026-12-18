@@ -42,15 +42,15 @@ so a held entry is a visible wait, never a silent one. A
 predecessor that ended failed / refused / skipped / withdrawn
 never meets its condition on its own: the hold names the
 terminal state, and release is an agent act (unstage, re-stage).
-The design denomination stands on issue #431.
+The design declaration stands on issue #431.
 
 Route standing (issue #2394, as amended by the Author 2026-12-17:
 "Shouldn't it flag that route as broken and move on to the next
 queued job that uses different routes?"): failure is route-scoped,
-not channel-blocking. Each entry denominates its route — the
+not channel-blocking. Each entry declares its route — the
 driver / workflow identity it runs, declared by the staging desk
 and read here exactly as declared, never guessed — and the
-denomination is a requirement for a promotable entry, like a
+declaration is a requirement for a promotable entry, like a
 complete payload: the client refuses a stage without one, and the
 feeder holds a route-less entry, named. When a feeder job lands
 failed / refused, its route stands broken: the feeder writes the
@@ -87,10 +87,10 @@ CHECKOUT_MODES = ("as-is", "main", "branch")
 CLASS_VALUES = ("cpu", "gpu")
 TOUCH_VOCABULARY = ("gpu", "checkout", "studio", "scratch")
 
-# The CPU lane's denominated defaults, when queue\settings.json
+# The CPU lane's declared defaults, when queue\settings.json
 # does not stand or does not carry sane values: half the host's
 # logical processors (i9-11980HK, 8 physical / 16 logical) and a
-# two-job spawn guard. The settings file is the denomination of
+# two-job spawn guard. The settings file is the declaration of
 # record; these are its fallback, not a second source.
 LANE_DEFAULTS = {"cpu_lane_cores": 8, "cpu_lane_cap": 2}
 
@@ -341,7 +341,7 @@ def plan_cycle(entries, gpu_pending, gpu_running, cpu_jobs, lane,
     and never blocking the entries behind it. `broken_routes`
     injects the routes standing broken, {route: {job, status,
     ...}} as run_cycle computes them; an entry on a broken route,
-    or carrying no route denomination at all, is held the same
+    or carrying no route declaration at all, is held the same
     way — named in route_holds, never a candidate, never
     blocking. The holds compose in order: shape, condition,
     route — an entry is named by its first unmet requirement."""
@@ -374,7 +374,7 @@ def plan_cycle(entries, gpu_pending, gpu_running, cpu_jobs, lane,
         route = entry.get("route")
         if not (isinstance(route, str) and route.strip()):
             route_holds.append((entry, None,
-                                "route not denominated — held; "
+                                "route not declared — held; "
                                 "re-stage naming the route"))
             continue
         broken = (broken_routes or {}).get(route)
@@ -437,7 +437,7 @@ def build_job(entry, job_id, when):
     }
     if entry.get("issue"):
         job["issue"] = entry["issue"]
-    # The class denomination rides from entry to job file unchanged
+    # The class declaration rides from entry to job file unchanged
     # (issue #2353): the declared fields and the client's stamp, so
     # the job the runner admits is the job the staging desk declared.
     for field in ("class", "touches", "cpus", "class_effective",
@@ -447,7 +447,7 @@ def build_job(entry, job_id, when):
     if entry.get("prep_check"):
         # The entry's declared prep check (issue #2334): the stage
         # route already ran it, before the entry registered; the
-        # job file carries the denomination so the run's record
+        # job file carries the declaration so the run's record
         # names the check its staging stood on. The feeder does
         # not re-run it — stage time is where it runs.
         job["prep_check"] = entry["prep_check"]
@@ -460,7 +460,7 @@ def build_job(entry, job_id, when):
             # second evaluation.
             job[field] = entry[field]
     if entry.get("route"):
-        # The route denomination (issue #2394, as amended) rides
+        # The route declaration (issue #2394, as amended) rides
         # too: the job's outcome is judged against the route it
         # ran, and the flag a failure raises names this string.
         job["route"] = entry["route"]
@@ -512,7 +512,7 @@ def job_files(folder):
 def lane_settings(queue_root):
     """The CPU lane's caps for this cycle: (lane, source) — lane is
     {cores, cap}; source names where the values came from,
-    queue\\settings.json or the denominated defaults. A settings
+    queue\\settings.json or the declared defaults. A settings
     file that cannot be read, or carries an insane value for a
     field, leaves that field at its default — the feeder reports
     the source it used in its state, never a silent mix."""
@@ -520,7 +520,7 @@ def lane_settings(queue_root):
             "cap": LANE_DEFAULTS["cpu_lane_cap"]}
     data, err = read_json(queue_root / "settings.json")
     if err is not None or not isinstance(data, dict):
-        return lane, "denominated defaults (no readable settings.json)"
+        return lane, "declared defaults (no readable settings.json)"
     for field, key in (("cpu_lane_cores", "cores"), ("cpu_lane_cap", "cap")):
         value = data.get(field)
         if isinstance(value, int) and not isinstance(value, bool) \
@@ -602,7 +602,7 @@ def run_cycle(queue_root, dry_run=False, script_exists=None,
 
     # Route standing (issue #2394, as amended), read from the
     # queue's own records: a done result joined to its job file,
-    # which carries the route its entry denominated. The latest
+    # which carries the route its entry declared. The latest
     # terminal event per route decides whether the route stands
     # broken; an entry staged on the route after a failure
     # re-enters it — the re-stage is the desk's recorded

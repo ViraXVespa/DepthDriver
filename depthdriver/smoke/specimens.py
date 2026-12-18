@@ -4,12 +4,12 @@ itself on those and no others (issue #2348).
 
 The ruling (2026-12-17, DD #2340 and DD #431): the watcher keeps
 running reclassified as corpus feed, and its VL phase is *metered* to
-DD #2340's denominated specimen list — the cases the tuning programme
+DD #2340's stated specimen list — the cases the tuning programme
 names as specimens get their reviews; every other case's review phase
 does not run. The machine checks run unmetered over the whole owed
 backlog: fingerprints, geometry, telemetry are facts, and facts are
 not the meter's business. The meter grows only as #2340's
-denomination grows, on the record.
+statement grows, on the record.
 
 The list is a store of its own beside the ledger, in the
 documented-issue map's style (smoke/docissues.py): `vl-specimens.json`
@@ -25,10 +25,10 @@ specimen (`expected`: "pass" or "fail") — the tuning programme reads
 the list back and judges reviews against it — and who recorded it,
 and when.
 
-The list's growth path is one call: when #2340's denomination names
+The list's growth path is one call: when #2340's statement names
 new specimens, the staging that names them calls `add_specimen` in
 the same act, so the list's new form is written by the act that
-denominated it, never reconstructed later from the issue's prose.
+named it, never reconstructed later from the issue's prose.
 HQ owns the list's integrity; the tuning programme's seats write it.
 
 A missing list file is an empty list, and an empty list meters
@@ -60,7 +60,7 @@ def list_path(ledger_file: Path | None = None) -> Path:
 
 def load(path: Path | None = None) -> dict:
     """The list document. A missing file is an empty list — the
-    meter's denominated default, not an error. A file that is not a
+    meter's stated default, not an error. A file that is not a
     specimen list raises, and the watch holds its standing meter
     until the file reads again."""
     path = path or list_path()
@@ -75,7 +75,7 @@ def load(path: Path | None = None) -> dict:
 
 def save(doc: dict, path: Path | None = None) -> dict:
     """Write the list atomically, records sorted by case then
-    fingerprint so the file's diff is the denomination's diff."""
+    fingerprint so the file's diff is the statement's diff."""
     path = path or list_path()
     out = {"schema": SCHEMA,
            "specimens": sorted(doc.get("specimens") or [],

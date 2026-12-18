@@ -266,7 +266,7 @@ class TilesMixin:
                 # The checker gave this try no score — an empty picture,
                 # or a canvas it refused (a different aspect is never
                 # squeezed to fit, issue #1916); its message above names
-                # which. The denominated outcome is that it counts as
+                # which. The stated outcome is that it counts as
                 # the worse drawing and the loop redraws — never a crash
                 # on the missing key, which used to lose every try
                 # already made (issue #1918).

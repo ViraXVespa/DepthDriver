@@ -3780,7 +3780,7 @@ class GuideRedraw(LoadedGameCase):
 
     def test_when_every_try_comes_back_blank_the_best_is_kept_and_marked_redraw(self):
         # All tries missing the measure: no crash, and the outcome is the
-        # loop's denominated one — the first blank stands as the best of
+        # loop's stated one — the first blank stands as the best of
         # what came back (later blanks tie it and are discarded), its
         # verify reads as the empty failure it is, and next says redraw.
         backend, fake, res = self._run(failures=0, blanks={1, 2, 3})

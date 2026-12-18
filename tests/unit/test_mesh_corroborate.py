@@ -686,7 +686,7 @@ class Corroborate(unittest.TestCase):
         r = self.one("The legs are paper-thin.", self.ctx_bare, "thinness")
         self.assertEqual(r["outcome"], cor.INDETERMINATE, r)
 
-    def test_a_view_claim_denominates_the_view_in_its_record(self):
+    def test_a_view_claim_states_the_view_in_its_record(self):
         # #2144: no check consults the claim's view; the settled
         # record says so instead of leaving the qualifier silent.
         r = self.one("The right arm is missing in the back view.", self.ctx, "missing_part")

@@ -66,7 +66,7 @@ def measured_note(profile: dict, gpu_card: dict | None) -> str | None:
     """The plain-words note owed when the picked profile was measured on
     other hardware than this machine's — or None when no note is owed.
 
-    A profile denominates the vendors and devices it was measured on
+    A profile names the vendors and devices it was measured on
     (its `measured_on` record). A card of another vendor hears, in the
     open, that the profile has never been measured on a card like it:
     an NVIDIA-measured profile is never silently applied to an AMD or

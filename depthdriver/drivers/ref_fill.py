@@ -227,10 +227,10 @@ def _make(game, store, doc: dict, target: dict, step: str, fields: dict,
 
 def _facing_for(target: dict) -> str | None:
     """The wanted facing for one fill, in the judge's words: an identity
-    slot's view denominates it (front, the left profile, back — the
+    slot's view states it (front, the left profile, back — the
     views machinery's own names, through _VIEW_FOR_SLOT). Every other
     family's slot words name an expression or a state, not a direction,
-    so none is denominated for those fills and the checklist's facing
+    so none is stated for those fills and the checklist's facing
     check stands aside for them (issue #2150)."""
     if target["family"] != "identity":
         return None

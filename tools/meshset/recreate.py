@@ -13,11 +13,11 @@ What recreation takes, per entry:
                   the enrolled run's full request and its inputs'
                   store paths and hashes at enrolment) — a
                   generation act on the machine that serves
-                  ComfyUI, denominated on issue #945. No file
+                  ComfyUI, recorded on issue #945. No file
                   operation here recreates one, and this tool never
                   copies a case mesh and calls it recreated.
   constructions   a rebuild: construct.py's deterministic edits over
-                  the base entry's mesh, denominated by the entry's
+                  the base entry's mesh, stated by the entry's
                   own source (recipe, base, side). The rebuild is
                   exact — the written mesh must carry the manifest's
                   sha256 and read back its enrolment measurements.
@@ -25,7 +25,7 @@ What recreation takes, per entry:
 Two verbs:
 
   plan    state, per entry, the recreation step and whether the
-          record denominates it — from repo contents alone. A case
+          record states it — from repo contents alone. A case
           entry with no recreation record, a record whose ask the
           enrolled run never recorded, a case that no longer
           derives, a construction whose base chain does not
@@ -116,7 +116,7 @@ def plan_rows(doc: dict, case_ids: set[str] | None = None) -> list[dict]:
             rec = entry.get("recreation")
             if rec is None:
                 problems.append("carries no recreation record — its "
-                                "recreation is not denominated")
+                                "recreation is not stated")
             else:
                 problems.extend(setlib.recreation_problems(entry))
                 if rec.get("ask") is None:
