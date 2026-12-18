@@ -546,7 +546,9 @@ def reviewer_reliability(doc: dict) -> list[dict]:
     reviewer's row is never padded by the structural check's catches.
     Each row: how many mesh reviews the source spoke in, how many
     suspicions it raised, and how they settled — corroborated,
-    refuted, indeterminate. This is the production form of the #718
+    refuted, indeterminate, and (since issue #2340's iteration 4)
+    direction_contradiction, the settle leg's own bucket for a
+    claim its measure contradicted in direction. This is the production form of the #718
     lesson: reviewer quality as numbers that accumulate on the real
     record, not evaluation-day impressions — a reviewer that
     manufactures charges reads as a refuted count as large as its
@@ -559,7 +561,7 @@ def reviewer_reliability(doc: dict) -> list[dict]:
     def vl_row(model: str) -> dict:
         return rows.setdefault(model, {"model": model, "structural": False, "reviews": 0,
                                        "raised": 0, "corroborated": 0, "refuted": 0,
-                                       "indeterminate": 0})
+                                       "indeterminate": 0, "direction_contradiction": 0})
 
     for entry in (doc.get("cases") or {}).values():
         review = (entry or {}).get("review") or {}
@@ -574,14 +576,15 @@ def reviewer_reliability(doc: dict) -> list[dict]:
                 if structural is None:
                     structural = {"model": None, "structural": True, "reviews": 0,
                                   "raised": 0, "corroborated": 0, "refuted": 0,
-                                  "indeterminate": 0}
+                                  "indeterminate": 0, "direction_contradiction": 0}
                 target = structural
                 spoke_structural = True
             else:
                 target = mine
             target["raised"] += 1
             outcome = suspicion.get("outcome")
-            if outcome in ("corroborated", "refuted", "indeterminate"):
+            if outcome in ("corroborated", "refuted", "indeterminate",
+                           "direction_contradiction"):
                 target[outcome] += 1
         if spoke_structural:
             structural["reviews"] += 1

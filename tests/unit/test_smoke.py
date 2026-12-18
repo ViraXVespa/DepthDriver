@@ -17767,5 +17767,35 @@ class LedgerForwardCompatTests(TempDirCase):
             ledger_mod.record("workflow:x", {"verdict": "sideways"}, self.file)
 
 
+class ReviewerReliabilityTests(unittest.TestCase):
+    """The reliability readout's settlement buckets (issue #2340,
+    iteration 4): a direction-contradiction settlement counts in its
+    own bucket — raised but in no bucket would leave the row's
+    settled counts short of its raised count, the miscount the new
+    outcome exists to denominate."""
+
+    def test_direction_contradiction_counts_in_its_own_bucket(self):
+        doc = {"cases": {"action:x": {"review": {
+            "model": "qwen3vl-int8.gguf", "workflow": "qwen3-vl-int8",
+            "corroboration": {"state": "unverified", "suspicions": [
+                {"source": "vl", "class": "proportion",
+                 "outcome": "direction_contradiction"},
+                {"source": "vl", "class": "proportion",
+                 "outcome": "corroborated"},
+                {"source": "structural", "class": "detachment",
+                 "outcome": "refuted"}]}}}}}
+        rows = coverage_mod.reviewer_reliability(doc)
+        vl = next(r for r in rows if not r["structural"])
+        self.assertEqual(vl["raised"], 2)
+        self.assertEqual(vl["corroborated"], 1)
+        self.assertEqual(vl["direction_contradiction"], 1)
+        self.assertEqual(vl["refuted"], 0)
+        self.assertEqual(vl["indeterminate"], 0)
+        structural = next(r for r in rows if r["structural"])
+        self.assertEqual(structural["raised"], 1)
+        self.assertEqual(structural["refuted"], 1)
+        self.assertEqual(structural["direction_contradiction"], 0)
+
+
 if __name__ == "__main__":
     unittest.main()

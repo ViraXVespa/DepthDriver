@@ -392,6 +392,102 @@ class Corroborate(unittest.TestCase):
         self.assertEqual(mine[0]["view"], "side")
         self.assertEqual(mine[0]["outcome"], cor.INDETERMINATE, mine[0])
 
+    # -- the direction cure (issue #2340, iteration 4) -------------------
+    #
+    # The convicted shape, from the mesh tuning corpus v1's recorded
+    # settlements: a head claim (direction=low) citing the side view
+    # settled REFUTED — "the declared head measure reads inside its
+    # band" — on measurements carrying failed=['head_wide']: the
+    # measure had failed, as the opposite direction token. A claim
+    # whose cited measure fails as the opposite token now settles
+    # direction_contradiction, its own outcome; the inside-band
+    # prose issues only where the cited measure carries no failure
+    # token of its own. These tests seed the recorded shapes: B5 is
+    # corpus entry defect-proportion-body (claim low, side measure
+    # failed head_wide), B6 defect-proportion-smooth (claim high,
+    # settled view-less on the side failure).
+
+    def test_the_direction_contradiction_outcome_is_in_the_vocabulary(self):
+        self.assertEqual(cor.DIRECTION_CONTRADICTION, "direction_contradiction")
+
+    def test_a_claim_failing_as_the_opposite_token_is_a_direction_contradiction(self):
+        # B5's recorded shape, all three readings identical.
+        gates, ctx = self._gates_ctx(self._taken("front"),
+                                     self._taken("side", ["head_wide"]))
+        claim = {"class": "proportion", "part": "head", "direction": "low",
+                 "view": "side", "side": None, "text": "the head is too small"}
+        r = cor.check_claim(claim, ctx, gates=gates)
+        self.assertEqual(r["outcome"], cor.DIRECTION_CONTRADICTION, r)
+        self.assertIs(r["measurements"]["view_consulted"], True)
+        self.assertEqual(r["measurements"]["failed"], ["head_wide"])
+        self.assertIn("head_wide", r["reason"])
+        self.assertNotIn("inside its band", r["reason"])
+
+    def test_the_flipped_claim_on_the_same_measure_corroborates(self):
+        # B5 flipped (low -> high): the same failure is the claim's
+        # own token, and the settlement is a corroboration.
+        gates, ctx = self._gates_ctx(self._taken("front"),
+                                     self._taken("side", ["head_wide"]))
+        claim = {"class": "proportion", "part": "head", "direction": "high",
+                 "view": "side", "side": None, "text": "the head is too wide"}
+        r = cor.check_claim(claim, ctx, gates=gates)
+        self.assertEqual(r["outcome"], cor.CORROBORATED, r)
+
+    def test_a_viewless_claim_failing_as_its_own_token_corroborates(self):
+        # B6's recorded shape: claim high, view-less, the side
+        # measure failed head_wide, the front measure clean.
+        gates, ctx = self._gates_ctx(self._taken("front"),
+                                     self._taken("side", ["head_wide"]))
+        claim = {"class": "proportion", "part": "head", "direction": "high",
+                 "view": None, "side": None, "text": "the head is too wide"}
+        r = cor.check_claim(claim, ctx, gates=gates)
+        self.assertEqual(r["outcome"], cor.CORROBORATED, r)
+
+    def test_the_flipped_viewless_claim_is_a_direction_contradiction(self):
+        # B6 flipped (high -> low) on the same verdicts.
+        gates, ctx = self._gates_ctx(self._taken("front"),
+                                     self._taken("side", ["head_wide"]))
+        claim = {"class": "proportion", "part": "head", "direction": "low",
+                 "view": None, "side": None, "text": "the head is too small"}
+        r = cor.check_claim(claim, ctx, gates=gates)
+        self.assertEqual(r["outcome"], cor.DIRECTION_CONTRADICTION, r)
+        self.assertEqual(r["measurements"]["views_consulted"], ["front", "side"])
+        self.assertNotIn("inside its band", r["reason"])
+
+    def test_a_clean_measure_still_refutes_with_its_band_prose(self):
+        # The corpus's clean cases (the good entries' head claims,
+        # the headless entry's leg claim): the cited measure taken
+        # and carrying no failure — a clean refutation, unchanged.
+        gates, ctx = self._gates_ctx(self._taken("front"), self._taken("side"))
+        claim = {"class": "proportion", "part": "head", "direction": "low",
+                 "view": "side", "side": None, "text": "the head is too small"}
+        r = cor.check_claim(claim, ctx, gates=gates)
+        self.assertEqual(r["outcome"], cor.REFUTED, r)
+        self.assertIn("reads inside its band", r["reason"])
+
+    def test_another_measures_failure_does_not_contradict_the_cited_measure(self):
+        # The contradiction is scoped to the cited measure's own
+        # tokens: the side view's failure list carries the thigh's
+        # low token, the head measure itself reads clean.
+        gates, ctx = self._gates_ctx(self._taken("front"),
+                                     self._taken("side", ["thigh_thin"]))
+        claim = {"class": "proportion", "part": "head", "direction": "low",
+                 "view": "side", "side": None, "text": "the head is too small"}
+        r = cor.check_claim(claim, ctx, gates=gates)
+        self.assertEqual(r["outcome"], cor.REFUTED, r)
+        self.assertIn("reads inside its band", r["reason"])
+
+    def test_a_corroboration_on_any_view_precedes_a_contradiction(self):
+        # View-less precedence: the front measure fails as the
+        # claim's own token, the side as the opposite — the claim is
+        # corroborated on the front before any contradiction reads.
+        gates, ctx = self._gates_ctx(self._taken("front", ["head_narrow"]),
+                                     self._taken("side", ["head_wide"]))
+        claim = {"class": "proportion", "part": "head", "direction": "low",
+                 "view": None, "side": None, "text": "the head is too small"}
+        r = cor.check_claim(claim, ctx, gates=gates)
+        self.assertEqual(r["outcome"], cor.CORROBORATED, r)
+
     def test_a_duplicated_head_corroborates(self):
         results = self.settle("The figure has two heads.", self.ctx_two_heads)
         mine = [r for r in results if r["class"] == "duplicated_part"]
