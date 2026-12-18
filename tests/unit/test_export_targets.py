@@ -6,8 +6,8 @@ targets one send writes, the Godot target's documents are the export
 contract's own, the plain-files target delivers the files the store
 already has for the chosen areas behind its own check, and the store
 subject records what was sent where. These tests are the primary
-proof of each of those behaviours; the EXPORT.md contract tests
-(test_export_contract.py) pin the Godot documents unchanged.
+proof of each of those behaviours; the export contract's own tests
+pin the Godot documents unchanged.
 """
 import hashlib
 import io

@@ -2599,17 +2599,23 @@
   ]
  },
  {
-  "path": "tools/verb_registration.py",
-  "bytes": 30472,
-  "raises": [
-   {
-    "from": 30432,
-    "to": 30472,
-    "reason": "remove_subject joins FUNCTION_VERBS for the studio /data route",
-    "issue": "#1954"
-   }
-  ]
- },
+    "path": "tools/verb_registration.py",
+    "bytes": 30747,
+    "raises": [
+      {
+        "from": 30432,
+        "to": 30472,
+        "reason": "remove_subject joins FUNCTION_VERBS for the studio /data route",
+        "issue": "#1954"
+      },
+      {
+        "from": 30472,
+        "to": 30747,
+        "reason": "issue #2313: the delivery-target seam \u2014 the code-map row for the target module and the verb-registration exemption for export_send",
+        "issue": "#2313"
+      }
+    ]
+  },
  {
   "path": "tools/vram_check.py",
   "bytes": 17152,
