@@ -419,20 +419,34 @@ def probe_root(led: Ledger) -> Path:
     if not dst.exists():
         dst.write_text(src.read_text())
     if "probe2354:" not in dst.read_text():
-        # the report composes only for a requester whose profile names
-        # a checkpoint; the probe's profile names its own, in its root
+        # The report composes only for a requester whose profile names
+        # a checkpoint; the probe's profile names its own, in its root.
+        # The watched repos and the deadline are lifted from the copied
+        # config itself — the harness restates no repo names of its own.
         checkpoint = root / "checkpoint.md"
         checkpoint.write_text(
             "# Probe checkpoint — the DD #2354 reporting-chain probe suite\n\n"
             "## Active Work (machine-lifted by the probe harness)\n"
             "- DepthDriver - the #2354 probe suite's pass in flight "
             "(requester probe2354, its own watermarks)\n")
+        repos, deadline = [], None
+        in_repos = False
+        for line in dst.read_text().splitlines():
+            if line.startswith("repos:"):
+                in_repos = True
+                continue
+            if in_repos:
+                if line.startswith("  - "):
+                    repos.append(line[4:].strip())
+                elif line.strip():
+                    in_repos = False
+            if "game release:" in line and deadline is None:
+                deadline = line.strip()
+        repo_lines = "".join(f"      - {r}\n" for r in repos)
         profile = ("  probe2354:\n    mode: rolling\n    read: github\n"
-                   "    repos:\n      - ViraXVespa/DepthDriver\n"
-                   "      - ViraXVespa/WhatDwellsBelow\n"
-                   "      - ViraXVespa/GameRight\n"
+                   f"    repos:\n{repo_lines}"
                    "    deadlines:\n"
-                   "      game release: 2027-01-01 00:00 America/Chicago\n"
+                   f"      {deadline}\n"
                    f"    checkpoint: {checkpoint}\n")
         dst.write_text(dst.read_text().replace("requesters:\n",
                                                "requesters:\n" + profile, 1))

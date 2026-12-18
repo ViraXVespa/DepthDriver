@@ -121,7 +121,7 @@ class ReportShapeTests(unittest.TestCase):
     def test_the_repo_block_figures_parse(self):
         self.assertEqual(pr.report_repo_figures(self.REPORT, "DepthDriver"),
                          {"new": 1, "closed": 2, "remaining": 175, "merged": 3})
-        self.assertIsNone(pr.report_repo_figures(self.REPORT, "WhatDwellsBelow"))
+        self.assertIsNone(pr.report_repo_figures(self.REPORT, "NoSuchRepo"))
 
     def test_the_claims_reading_of_one_claim(self):
         text = ("Claims check: probe (DD #2354 P-01 claims probe)'s claim on "
