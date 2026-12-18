@@ -5211,6 +5211,9 @@ class TerritoryCaseTests(unittest.TestCase):
     PRE_2340_REPLY_CONTRACT_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2340_REPLY_CONTRACT_ACTION_FINGERPRINTS"]
     PRE_2340_REPLY_CONTRACT_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_2340_REPLY_CONTRACT_WORKFLOW_FINGERPRINTS"]
     PRE_2340_REPLY_CONTRACT_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2340_REPLY_CONTRACT_TERRITORY_ACTION_FINGERPRINTS"]
+    PRE_2403_REMAINING_CODE_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2403_REMAINING_CODE_ACTION_FINGERPRINTS"]
+    PRE_2403_REMAINING_CODE_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_2403_REMAINING_CODE_WORKFLOW_FINGERPRINTS"]
+    PRE_2403_REMAINING_CODE_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2403_REMAINING_CODE_TERRITORY_ACTION_FINGERPRINTS"]
     PRE_2313_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2313_ACTION_FINGERPRINTS"]
     PRE_2313_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_2313_WORKFLOW_FINGERPRINTS"]
     PRE_2313_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2313_TERRITORY_ACTION_FINGERPRINTS"]
@@ -5881,7 +5884,7 @@ class TerritoryCaseTests(unittest.TestCase):
         #2145) read stale. corroborate.py stands in the review
         closure every reviewed case hashes, and the settler now
         counts a duplicated part against an expectation per side,
-        settles pose and thinness on the claim's own part, denominates
+        settles pose and thinness on the claim's own part, states
         a claim's view in its record, and matches the demanded-detail
         feature as words. The old values are owed a re-run under the
         settler as it now stands."""
@@ -5900,7 +5903,7 @@ class TerritoryCaseTests(unittest.TestCase):
         #2152) read stale. review.py and the shipped checks template
         stand in both cases' closure: the reply contract dropped the
         verdict field no settler reads and speaks one text in both
-        forms, the facing check charges against a denominated
+        forms, the facing check charges against a stated
         direction or stands aside, and the isolated scale check names
         the frame. Their old values stand outside the tracked
         baseline, kept only by record 069. The old values are owed a
@@ -6103,6 +6106,27 @@ class TerritoryCaseTests(unittest.TestCase):
         under is not the code that runs now, and the old values
         are owed a re-run under it."""
         old = self.PRE_2340_REPLY_CONTRACT_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
+
+    def test_entries_recorded_before_the_2403_remaining_code_rename_read_stale(self):
+        """The twenty-four tracked entries from before the
+        banned-word scrub's third area (issue #2403) read stale:
+        the rename is prose — the house's accounting word renamed
+        out of the remaining code, the picture review's record
+        wording in drivers/review.py and its fellows across the
+        depthdriver package — and no behaviour changed, but a
+        case's fingerprint is the exact composition of what the
+        case tests, and those files stand in the derivations, so
+        the code those entries were judged under is not the code
+        that runs now, and the old values are owed a re-run
+        under it."""
+        old = self.PRE_2403_REMAINING_CODE_ACTION_FINGERPRINTS
         doc = {"schema": ledger_mod.SCHEMA, "cases": {
             case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
         self.assertEqual(ledger_mod.validate_doc(doc), [])
@@ -6325,6 +6349,23 @@ class TerritoryCaseTests(unittest.TestCase):
             expected = "skipped" if self.by_id[case_id].skip else "stale"
             self.assertEqual(cov["cases"][case_id], expected, case_id)
 
+    def test_workflow_entries_recorded_before_the_2403_remaining_code_rename_read_stale(self):
+        """The workflow entries from before the banned-word
+        scrub's third area (issue #2403) read stale, the same
+        read as the tracked set: the renamed prose across the
+        depthdriver package stands in the shared code the
+        workflow derivations hold, though no workflow's own
+        bytes did. Their old values stand outside the tracked
+        baseline, kept only by the standing record chain."""
+        old = self.PRE_2403_REMAINING_CODE_WORKFLOW_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
+
     def test_workflow_entries_recorded_before_the_1963_batch_export_read_stale(self):
         """The workflow entries from before the batch export read
         stale, the same read as the tracked set. Their old values
@@ -6393,6 +6434,22 @@ class TerritoryCaseTests(unittest.TestCase):
         record chain. A skipped case reads skipped, ahead of any
         entry's freshness."""
         old = self.PRE_2340_REPLY_CONTRACT_TERRITORY_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
+
+    def test_territory_entries_recorded_before_the_2403_remaining_code_rename_read_stale(self):
+        """The untracked action and territory entries from before
+        the banned-word scrub's third area (issue #2403) read
+        stale, the same read as the baseline set. Their old
+        values stand outside the tracked baseline, kept only by
+        the standing record chain. A skipped case reads skipped,
+        ahead of any entry's freshness."""
+        old = self.PRE_2403_REMAINING_CODE_TERRITORY_ACTION_FINGERPRINTS
         doc = {"schema": ledger_mod.SCHEMA, "cases": {
             case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
         self.assertEqual(ledger_mod.validate_doc(doc), [])
@@ -11469,7 +11526,7 @@ class RunnerFakeTests(TempDirCase):
         the case's purpose as its charge in the prompt's place (issue
         #2146 — the Author's flag on this case: "This doesn't ask it
         to do anything."). preview-run takes no prompt by its
-        declared shape, so the slot denominates that shape and
+        declared shape, so the slot states that shape and
         carries the purpose — the charge the film is judged
         against — where a prompted case carries its prompt."""
         case = self.cases["action:preview-run"]
@@ -12675,8 +12732,8 @@ class WatchTests(TempDirCase):
     def _name_specimen(self, case) -> None:
         """Name a case's standing entry on DD #2340's specimen list
         (issue #2348): the review phase runs only for specimens, so a
-        test exercising it denominates its case the way the tuning
-        programme denominates the real ones."""
+        test exercising it names its case the way the tuning
+        programme names the real ones."""
         specimens_mod.add_specimen(case.id, case.fingerprint, "fail",
                                    by="test",
                                    path=specimens_mod.list_path(self.ledger_file))
@@ -18318,7 +18375,7 @@ class ReviewerReliabilityTests(unittest.TestCase):
     iteration 4): a direction-contradiction settlement counts in its
     own bucket — raised but in no bucket would leave the row's
     settled counts short of its raised count, the miscount the new
-    outcome exists to denominate."""
+    outcome exists to name."""
 
     def test_direction_contradiction_counts_in_its_own_bucket(self):
         doc = {"cases": {"action:x": {"review": {

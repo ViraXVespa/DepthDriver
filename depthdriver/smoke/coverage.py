@@ -338,7 +338,7 @@ def coverage(doc: dict | None = None, notes_doc: dict | None = None,
     declared shape takes no text prompt (its catalog declaration
     carries `prompt: false`, issue #2146) — so a surface showing
     the case's ask can present the purpose as the case's charge in
-    the prompt's place, denominated as the action's own shape,
+    the prompt's place, stated as the action's own shape,
     instead of an empty prompt."""
     doc = doc if doc is not None else ledger_mod.load()
     notes_doc = notes_doc if notes_doc is not None else {}

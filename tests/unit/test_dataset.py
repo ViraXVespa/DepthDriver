@@ -384,7 +384,7 @@ class KohyaDatasetConfig(GameCase):
     kohya=True also carries the sd-scripts dataset config for its
     folder — the config parses, names the folder it stands in, and its
     trigger, repeats and resolution match the manifest's own record;
-    the repeats default lands the set in the denominated instance
+    the repeats default lands the set in the stated instance
     band. The seeding mirrors the refs class: hero's pool holds three
     current pictures, coin's one, and gem has no pool at all."""
 
@@ -459,7 +459,7 @@ class KohyaDatasetConfig(GameCase):
         self.assertEqual(subset["num_repeats"], kohya_repeats(4))
 
     def test_repeats_band_arithmetic(self):
-        # The denominated example: 47 pictures take 6 repeats, 282 instances.
+        # The stated example: 47 pictures take 6 repeats, 282 instances.
         self.assertEqual(kohya_repeats(47), 6)
         self.assertEqual(kohya_repeats(47) * 47, 282)
         self.assertEqual(kohya_repeats(1), 300)

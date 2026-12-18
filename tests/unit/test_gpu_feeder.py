@@ -275,7 +275,7 @@ class ClassTests(FeederCase):
         self.assertIn("gpu-job", state["last_action"])
         self.assertIn("cpu lane", state["last_action"])
 
-    def test_build_job_carries_the_class_denomination_unchanged(self):
+    def test_build_job_carries_the_class_declaration_unchanged(self):
         self.stage([cpu_entry()])
         self.cycle()
         job = self.cpu_pending_jobs()[0]
@@ -315,7 +315,7 @@ class ClassTests(FeederCase):
         self.assertEqual(self.cpu_pending_jobs(), [])
         self.assertIn("core budget", state["last_action"])
 
-    def test_settings_file_denominates_the_lane(self):
+    def test_settings_file_declares_the_lane(self):
         (self.root / "settings.json").write_text(
             json.dumps({"cpu_lane_cores": 16, "cpu_lane_cap": 3}),
             encoding="utf-8")
@@ -350,7 +350,7 @@ class ClassTests(FeederCase):
 
 
 class PrepCheckTests(FeederCase):
-    """The declared prep check (issue #2334): the denomination
+    """The declared prep check (issue #2334): the declaration
     belongs on the entry. The stage route runs the check before
     the entry registers; the feeder's half is carriage and shape —
     a well-formed declaration rides the entry onto the job file,
@@ -551,7 +551,7 @@ class RouteTests(FeederCase):
         hold = state["route_holds"][0]
         self.assertEqual(hold["entry"], "noroute")
         self.assertIsNone(hold["route"])
-        self.assertIn("route not denominated", hold["state"])
+        self.assertIn("route not declared", hold["state"])
         by_id = {e["id"]: e for e in self.registry()}
         self.assertEqual(by_id["noroute"]["status"], "staged")
 

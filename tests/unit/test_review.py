@@ -362,7 +362,7 @@ class Unjudged(unittest.TestCase):
 class ChecklistContract(unittest.TestCase):
     """The J5 fix batch (issues #2149, #2150, #2151, #2152): the reply
     contract charges only what its settler reads, in one text for both
-    forms; the facing check charges against a denominated direction or
+    forms; the facing check charges against a stated direction or
     stands aside; the isolated scale check names the frame."""
 
     FACING_DOC = {
@@ -411,7 +411,7 @@ class ChecklistContract(unittest.TestCase):
         self.assertEqual(R.parse_review(raw("fail", True), ["a"])["verdict"], "pass")
         self.assertEqual(R.parse_review(raw(None, True), ["a"])["verdict"], "pass")
 
-    def test_facing_names_the_denominated_direction(self):
+    def test_facing_names_the_stated_direction(self):
         asked = []
         with tempfile.TemporaryDirectory() as tmp:
             got = R.review_image(self.FACING_DOC, self.picture(tmp), "isolated",
@@ -430,7 +430,7 @@ class ChecklistContract(unittest.TestCase):
                                  self.recording_ask(asked), log=lambda _m: None)
         self.assertEqual([cid for cid, _text in asked], ["one_thing"])  # never asked
         self.assertEqual(got["abstained"], [{"id": "facing",
-                                             "reason": "no direction was denominated for this view"}])
+                                             "reason": "no direction was stated for this view"}])
         self.assertNotIn("facing", [row["id"] for row in got["checks"]])
         self.assertNotIn("unjudged", got)  # abstained is not unjudged: no hold, no fail
         self.assertEqual(got["verdict"], "pass")

@@ -44,7 +44,7 @@ no-drain ruling prices that churn — a moved fingerprint alone never
 re-owes a documented failure — and whole-file hashing manufactures
 moved fingerprints at file scale for line-scale changes in material
 most cases never exercise. So the driver part's grain is the
-per-action closure (issue #2132, denominated on its face): a case's
+per-action closure (issue #2132, recorded on its face): a case's
 fingerprint covers the driver material its own action exercises,
 derived from the case's own declaration — its driver path, keyed by
 its kind — not from file membership. An edit to code the path

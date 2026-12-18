@@ -18,7 +18,7 @@ the literal to make a test pass has misunderstood the tool.
 
 The registry is the extension point: a class is a name (the
 description a hit prints) plus its fragments. The private-strings
-sweep denominated on issue #2133 is the source of future entries —
+sweep recorded on issue #2133 is the source of future entries —
 add them here, as fragments, with the class's name beside them.
 """
 from __future__ import annotations
@@ -69,7 +69,7 @@ class Refusal:
         return any(pattern.search(message) for pattern in self.line_patterns)
 
 
-# The registry's initial contents, denominated on PR #2162's record:
+# The registry's initial contents, recorded on PR #2162's record:
 # the CI-skip directive in its bracketed and trailer forms, and the
 # house-private name the G-3 scrub removed from this repo's history.
 REGISTRY: tuple[Refusal, ...] = (

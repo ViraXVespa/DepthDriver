@@ -41,13 +41,13 @@ one in three per entry. A machine-failed entry's corroboration state
 is scored as agreement — its flag already stands on the machine
 verdict, and the review path writes no second one.
 
-A live run's ending is denominated: every (model, representation,
+A live run's ending is stated: every (model, representation,
 entry) cell owes the run's reading count, and a run that ends short
-of its denomination — an entry whose fabrication died mid-run, a
+of its statement — an entry whose fabrication died mid-run, a
 reading the production path returned nothing for — is a partial
 run, named as one in the written record, the printed summary and
 the exit state (3), never a success on the readings that happen to
-stand (issue #2324). Recorded mode carries no denomination: a
+stand (issue #2324). Recorded mode carries no statement: a
 recorded file is evidence being re-scored, and its omissions are
 the file's own facts.
 """
@@ -940,10 +940,10 @@ def score_configuration(rows: list[dict], entries: list[dict]) -> dict:
 
 def run_completeness(rows: list[dict], entries: list[dict], *, models: list[str],
                      reps: list[str], readings: int) -> dict:
-    """A live run's completeness against its own denomination.
+    """A live run's completeness against its own statement.
 
     Every (model, rep, entry) cell owes `readings` readings. A cell
-    short of its denomination — an entry whose fabrication failed
+    short of its statement — an entry whose fabrication failed
     mid-run, a reading the review path returned nothing for — is
     named with the count it reached, so the partial state stands
     wherever the run is read: the written record, the printed
@@ -966,10 +966,10 @@ def run_completeness(rows: list[dict], entries: list[dict], *, models: list[str]
                 if got < readings:
                     incomplete.append({"entry": entry["id"], "model": model,
                                        "rep": rep, "readings": got,
-                                       "denominated": readings})
+                                       "stated": readings})
     return {"state": "partial" if incomplete else "complete",
             "readings_completed": done,
-            "readings_denominated": len(models) * len(reps) * len(entries) * readings,
+            "readings_stated": len(models) * len(reps) * len(entries) * readings,
             "incomplete": incomplete}
 
 
@@ -1079,7 +1079,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"\nAGGREGATE PROBLEM: {type(exc).__name__}: {exc}")
         print("wrote", out_path, "(the failure record; no summary stands)")
         return 2
-    # A live run's ending is judged against its own denomination
+    # A live run's ending is judged against its own statement
     # before anything is written: the record, the printed summary
     # and the exit state below all carry this one count (#2324).
     completeness = None
@@ -1106,11 +1106,11 @@ def main(argv: list[str] | None = None) -> int:
         for cell in completeness["incomplete"]:
             short_by_entry[cell["entry"]] = (
                 short_by_entry.get(cell["entry"], 0)
-                + cell["denominated"] - cell["readings"])
+                + cell["stated"] - cell["readings"])
         names = ", ".join(f"{entry_id} (short {n})"
                           for entry_id, n in short_by_entry.items())
         print(f"PARTIAL RUN: {completeness['readings_completed']} of "
-              f"{completeness['readings_denominated']} denominated readings "
+              f"{completeness['readings_stated']} stated readings "
               f"completed; incomplete entries: {names}")
         return 3
     return 0

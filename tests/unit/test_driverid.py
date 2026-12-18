@@ -45,7 +45,7 @@ class DriverPartTests(unittest.TestCase):
 
     def test_material_no_case_travels_stands_in_no_closure(self):
         """The #1928 regression pin, at the grain issue #2132
-        denominated: `comfy.workflows.splice` is exercised only by
+        recorded: `comfy.workflows.splice` is exercised only by
         the studio's chain compile, a route no smoke case travels,
         so it stands in no kind's closure — and neither do the
         module's other run-path-external functions. Under the

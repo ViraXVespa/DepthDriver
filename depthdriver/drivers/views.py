@@ -43,11 +43,11 @@ FACING = {"front": "down", "back": "up", "left": "right", "right": "left"}  # wh
 # The judge's words for what each cardinal view wants the subject to do,
 # mirroring the shipped recipes' view prompts ("Facing the camera.",
 # "In profile, facing left."). The checklist's facing check charges
-# against these words when a caller denominates its view (drivers/
-# review.py's `facing`); a different denomination from FACING above,
+# against these words when a caller states its view (drivers/
+# review.py's `facing`); a different statement from FACING above,
 # which is the nose's direction on the game plate. The three-quarter is
 # absent on purpose: which way it turns is its own prompt's to say, so
-# no words are denominated for it here and its facing check stands aside.
+# no words are stated for it here and its facing check stands aside.
 DIRECTION_FOR_VIEW = {
     "front": "facing the camera",
     "left": "in profile, facing left",
@@ -58,7 +58,7 @@ DIRECTION_FOR_VIEW = {
 
 def direction_for(view: str | None) -> str | None:
     """The wanted facing for one view slot, in the judge's words. None
-    when the view denominates none (the three-quarter, or a slot the
+    when the view states none (the three-quarter, or a slot the
     views machinery does not name)."""
     if not view:
         return None
