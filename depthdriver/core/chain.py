@@ -170,20 +170,30 @@ def step_signature(game: Game, type_id: str, step_id: str) -> dict:
 def pack_instances(game: Game, type_id: str) -> list[dict]:
     """The pack's default chain steps for a type, as step instances (empty when there is no pack).
 
-    A pack step's instance id is `pack:<stage>:<kind>`; its params are resolved against the
-    game (export sizes, the style lock's palette). A step kind the chain does not know is
-    skipped here — the pack's own validation already refuses it at load."""
+    A pack step's instance id is `pack:<stage>:<kind>`; a pack that names the same kind
+    again in the same stage numbers the later ones (`pack:<stage>:<kind>-2`, `-3`, …),
+    so every step the pack names is an instance of its own — the same kind can appear
+    many times and at many positions (signal-chain.md §7.2, issue #1905). Its params are
+    resolved against the game (export sizes, the style lock's palette). A step kind the
+    chain does not know is skipped here — the pack's own validation already refuses it
+    at load."""
     from depthdriver.style import packs as packs_mod  # lazy: packs imports this module
 
     pack = game.pack
     if not pack:
         return []
     out: list[dict] = []
+    seen: dict[tuple[str, str], int] = {}
     for step in packs_mod.chain_steps(pack, game, type_id):
         info = kinds().get(step["step"])
         if info is None:
             continue
-        out.append({"id": f"pack:{step['stage']}:{step['step']}", "label": info["label"], "stage": step["stage"],
+        key = (step["stage"], step["step"])
+        seen[key] = seen.get(key, 0) + 1
+        iid = f"pack:{step['stage']}:{step['step']}"
+        if seen[key] > 1:
+            iid = f"{iid}-{seen[key]}"
+        out.append({"id": iid, "label": info["label"], "stage": step["stage"],
                     "on": True, "params": step["params"], "actions": list(info["actions"]),
                     "takes": list(info["takes"]), "gives": [info["gives"]] if info["gives"] else []})
     return out
@@ -195,11 +205,13 @@ def base_instances(game: Game, type_id: str) -> list[dict]:
 
     A pack step sits at the end of its stage: after the last step of that stage (the
     export step does not count, so Finish steps land just before it), or, when the
-    type has no step in that stage, before the first step of a later stage. A pack
-    step whose kind the chain already has is left out — the type's step IS that
-    instance (a type's `pixel` step satisfies the pack's pixelate, wherever it sits).
-    Each instance: {id, label, stage, source ("type" or "pack"), kind (a kind id, for
-    pack steps), actions, takes, gives, params, brick, as}."""
+    type has no step in that stage, before the first step of a later stage. Every
+    pack step stands, even when the type already has a step of the same kind or the
+    pack names the kind twice: neither step is dropped (the Author's ruling on issue
+    #1905). The overlap is flagged where the pack is chosen and in `dd check`
+    (`packs.overlap_warnings`), and each step can be switched off on its own, by
+    its instance id. Each instance: {id, label, stage, source ("type" or "pack"),
+    kind (a kind id, for pack steps), actions, takes, gives, params, brick, as}."""
     out: list[dict] = []
     steps = game.steps(type_id)
     classes = [_step_class(game, type_id, s) for s in steps]
@@ -211,12 +223,8 @@ def base_instances(game: Game, type_id: str) -> list[dict]:
                     "source": "type", "kind": None,
                     "actions": list(spec["actions"]), "takes": sig["takes"], "gives": sig["gives"],
                     "params": {}, "brick": spec.get("brick"), "as": spec.get("as")})
-    have = {kind_of(a) for inst in out for a in inst["actions"]}
     for inst in pack_instances(game, type_id):
         kind = kind_of(inst["actions"][0])
-        if kind in have:
-            continue
-        have.add(kind)
         entry = {"id": inst["id"], "label": inst["label"], "stage": inst["stage"],
                  "source": "pack", "kind": kind, "actions": list(inst["actions"]),
                  "takes": list(inst["takes"]), "gives": list(inst["gives"]),

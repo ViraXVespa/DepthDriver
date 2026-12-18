@@ -260,6 +260,36 @@ def missing_palette_warnings(pack: dict | None, game) -> list[str]:
     return [PALETTE_SNAP_WARNING] if missing else []
 
 
+def overlap_warnings(pack: dict | None, game) -> list[str]:
+    """The plain-words flag for a pack step whose kind a type already has (issue #1905).
+
+    The Author's ruling (2026-12-13): when a type's own step and a style pack's step
+    of the same kind overlap, neither is silently dropped — both stand in the chain,
+    the overlap is flagged to the user when the style changes, and each step can be
+    turned on or off independently. This is the flag: one warning per type and kind,
+    in type order, surfaced where the pack is chosen and in `dd check`, in the same
+    way `missing_palette_warnings` is. A pack step that does not stand for a type
+    (a palette-snap skipped for want of a palette) does not overlap."""
+    if not pack:
+        return []
+    out: list[str] = []
+    pack_label = pack.get("label") or pack.get("id") or "the pack"
+    known = chain_mod.kinds()
+    for type_id in game.type_ids():
+        own = {chain_mod.kind_of(a) for s in game.steps(type_id)
+               for a in (game.step_spec(type_id, s).get("actions") or [])}
+        type_label = game.types[type_id]["label"]
+        said: set[str] = set()
+        for step in chain_steps(pack, game, type_id):
+            kind = step["step"]
+            if kind in own and kind in known and kind not in said:
+                said.add(kind)
+                out.append(f"{type_label} already has its own {kind} step, and the {pack_label} pack "
+                           f"adds another one — both stand in {type_label}'s chain, so switch either "
+                           f"step off on a subject's chain if you only want it once")
+    return out
+
+
 def chain_steps(pack: dict, game, type_id: str) -> list[dict]:
     """The pack's default chain steps for a type, in order, with their params resolved: {stage, step, params}.
 

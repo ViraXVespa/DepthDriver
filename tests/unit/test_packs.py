@@ -235,7 +235,7 @@ class TestPackGameIntegration(TempDirCase):
         snap = packs.chain_steps(game.pack, game, "hero")[0]
         self.assertEqual(snap["params"]["palette"], str(pack_dir / "pal.txt"))
 
-    def test_chain_steps_resolve_params_and_dedup(self):
+    def test_chain_steps_resolve_params_and_both_pixel_steps_stand(self):
         # With a palette set, the snap step is in the chain (issue #1933 covers the skip).
         set_style_pack(self.root, "pixel-art@1")
         toml = (self.root / "depthdriver.toml").read_text(encoding="utf-8")
@@ -247,15 +247,28 @@ class TestPackGameIntegration(TempDirCase):
                          [("finish", "pixelate"), ("finish", "palette-snap")])
         self.assertEqual(steps[0]["params"]["to"], 64)  # the game's canvas, not the pack's 128
         self.assertEqual(steps[1]["params"]["palette"], "gamepal")
-        # coin and hero already offer pixel: the pack's pixelate is their step, not a second one.
+        # Issue #1905, the Author's ruling: coin and hero already offer pixel, and
+        # the pack's pixelate stands beside their own step — neither is dropped.
         for t in ("coin", "hero"):
             finish = [s for s in chain.chain_for(game, t)["stages"] if s["id"] == "finish"][0]
-            self.assertEqual([s["id"] for s in finish["steps"]], ["pack:finish:palette-snap", "export"])
+            self.assertEqual([s["id"] for s in finish["steps"]],
+                             ["pack:finish:pixelate", "pack:finish:palette-snap", "export"])
+            ids = [i["id"] for i in chain.base_instances(game, t)]
+            self.assertIn("pack:finish:pixelate", ids)
+        self.assertIn("animation", [i["id"] for i in chain.base_instances(game, "hero")])
+        self.assertIn("art", [i["id"] for i in chain.base_instances(game, "coin")])
         # slime offers no pixel: both pack steps land in Finish, before export.
         finish = [s for s in chain.chain_for(game, "slime")["stages"] if s["id"] == "finish"][0]
         self.assertEqual([s["id"] for s in finish["steps"]],
                          ["pack:finish:pixelate", "pack:finish:palette-snap", "export"])
         self.assertEqual(chain.check_chains(game), [])
+        # The overlap is flagged, per type, in the load warnings (issue #1905).
+        flagged = packs.overlap_warnings(game.pack, game)
+        self.assertEqual(len(flagged), 2)
+        self.assertTrue(any(w.startswith("Hero ") and "pixelate" in w for w in flagged))
+        self.assertTrue(any(w.startswith("Coin ") and "pixelate" in w for w in flagged))
+        for w in flagged:
+            self.assertIn(w, game.warnings)
 
     def test_no_palette_skips_the_snap_step_and_warns(self):
         # Issue #1933: the minigame has no palette anywhere, so the pixel-art
@@ -287,11 +300,106 @@ class TestPackGameIntegration(TempDirCase):
             toml.replace('[style]\n', '[style]\npalette = "gamepal"\n', 1), encoding="utf-8")
         game = load_game(self.root)
         self.assertEqual(game.problems, [])
-        self.assertEqual(game.warnings, [])
+        # No palette warning — the only warnings standing are the #1905
+        # overlap flags for Hero and Coin, whose own pixel steps the pack's
+        # pixelate now stands beside.
+        self.assertEqual(game.warnings, packs.overlap_warnings(game.pack, game))
+        self.assertNotIn(packs.PALETTE_SNAP_WARNING, game.warnings)
         snap = [s for s in packs.chain_steps(game.pack, game, "slime") if s["step"] == "palette-snap"]
         self.assertEqual(len(snap), 1)
         self.assertEqual(snap[0]["params"]["palette"], "gamepal")
         self.assertNotIn(packs.PALETTE_SNAP_WARNING, run_check(game)["notes"])
+
+
+class TestPackSecondStep(TempDirCase):
+    """Issue #1905: a pack's second step of the same kind stands in the chain.
+
+    The filing's twopix pack names pixelate in Shape and in Finish; the Finish
+    one used to vanish without a word. The Author's ruling (2026-12-13): neither
+    an overlapping type step nor a pack step is silently dropped — the overlap
+    is flagged, and each step can be switched off on its own."""
+
+    def setUp(self):
+        super().setUp()
+        self.root = Path(self.td.name) / "game"
+        shutil.copytree(FIXTURE, self.root)
+
+    def _write_pack(self, pack_id: str, chain_yaml: str):
+        pack_dir = self.root / "depthdriver" / "styles" / pack_id
+        pack_dir.mkdir(parents=True)
+        (pack_dir / "style.yaml").write_text(
+            f"schema: dd.style/1\nid: {pack_id}\nversion: 2.0.0\nlabel: {pack_id}\nchain:\n{chain_yaml}",
+            encoding="utf-8")
+        set_style_pack(self.root, f"{pack_id}@2")
+
+    def _game(self):
+        toml = (self.root / "depthdriver.toml").read_text(encoding="utf-8")
+        (self.root / "depthdriver.toml").write_text(
+            toml.replace('[style]\n', '[style]\npalette = "gamepal"\n', 1), encoding="utf-8")
+        return load_game(self.root)
+
+    def test_the_filings_twopix_pack_keeps_both_pixelates(self):
+        from depthdriver.core.check import run_check
+
+        self._write_pack("twopix",
+                         "  shape: [{step: pixelate, to: 32}]\n"
+                         "  finish: [{step: pixelate, to: canvas_px},"
+                         " {step: palette-snap, palette: from_style_or_game}]\n")
+        game = self._game()
+        self.assertEqual(game.problems, [])
+        self.assertEqual(packs.validate_pack(game.pack), [])
+        inst = chain.pack_instances(game, "lore")
+        self.assertEqual([i["id"] for i in inst],
+                         ["pack:shape:pixelate", "pack:finish:pixelate", "pack:finish:palette-snap"])
+        self.assertEqual(inst[0]["params"]["to"], 32)
+        self.assertEqual(inst[1]["params"]["to"], 64)  # canvas_px, resolved
+        stages = {s["id"]: [i["id"] for i in s["steps"]] for s in chain.chain_for(game, "lore")["stages"]}
+        self.assertIn("pack:shape:pixelate", stages["shape"])
+        self.assertEqual(stages["finish"][-3:],
+                         ["pack:finish:pixelate", "pack:finish:palette-snap", "export"])
+        self.assertEqual(chain.check_chains(game), [])
+        result = run_check(game)
+        self.assertTrue(result["ok"])
+        # Lore has no pixelate of its own, so twopix flags nothing for it;
+        # Hero and Coin do, and each is flagged once in check's notes.
+        flagged = packs.overlap_warnings(game.pack, game)
+        self.assertEqual(len(flagged), 2)
+        self.assertFalse(any(w.startswith("Lore ") for w in flagged))
+        for w in flagged:
+            self.assertIn(w, result["notes"])
+
+    def test_two_of_a_kind_in_one_stage_are_numbered(self):
+        self._write_pack("twostep",
+                         "  finish: [{step: pixelate, to: 32}, {step: pixelate, to: 64}]\n")
+        game = self._game()
+        inst = chain.pack_instances(game, "slime")
+        self.assertEqual([i["id"] for i in inst], ["pack:finish:pixelate", "pack:finish:pixelate-2"])
+        self.assertEqual([i["params"]["to"] for i in inst], [32, 64])
+        ids = [i["id"] for i in chain.base_instances(game, "slime")]
+        self.assertIn("pack:finish:pixelate", ids)
+        self.assertIn("pack:finish:pixelate-2", ids)
+        # Each numbered step switches off on its own.
+        steps, problems = chain.apply_edits(game, "slime", [
+            {"op": "bypass", "step": "pack:finish:pixelate-2"}])
+        self.assertEqual(problems, [])
+        self.assertEqual([(s["id"], s["bypassed"]) for s in steps if s["source"] == "pack"],
+                         [("pack:finish:pixelate", False), ("pack:finish:pixelate-2", True)])
+
+    def test_the_overlapping_steps_switch_off_independently(self):
+        set_style_pack(self.root, "pixel-art@1")
+        game = self._game()
+        steps, problems = chain.apply_edits(game, "hero", [
+            {"op": "bypass", "step": "pack:finish:pixelate"}])
+        self.assertEqual(problems, [])
+        by_id = {s["id"]: s for s in steps}
+        self.assertTrue(by_id["pack:finish:pixelate"]["bypassed"])
+        self.assertFalse(by_id["animation"]["bypassed"])
+        steps, problems = chain.apply_edits(game, "hero", [
+            {"op": "bypass", "step": "animation"}])
+        self.assertEqual(problems, [])
+        by_id = {s["id"]: s for s in steps}
+        self.assertTrue(by_id["animation"]["bypassed"])
+        self.assertFalse(by_id["pack:finish:pixelate"]["bypassed"])
 
 
 class TestPackStepsInThePlan(TempDirCase):
@@ -323,9 +431,11 @@ class TestPackStepsInThePlan(TempDirCase):
         self.assertEqual(snap["stage"], "finish")
         self.assertEqual(snap["fields"], [])
         self.assertEqual(snap["params"], {"palette": "gamepal"})
-        # hero's own pixel step IS the pack's pixelate: only palette-snap is added.
+        # hero's own pixel step does not swallow the pack's pixelate (issue
+        # #1905): both pack steps are rows in hero's plan too.
         hero = flow.plan(self.game, "hero")
-        self.assertEqual([r["id"] for r in hero if r["source"] == "pack"], ["pack:finish:palette-snap"])
+        self.assertEqual([r["id"] for r in hero if r["source"] == "pack"],
+                         ["pack:finish:pixelate", "pack:finish:palette-snap"])
 
     def test_pack_steps_gate_and_can_be_approved(self):
         from depthdriver.core import flow
@@ -381,6 +491,15 @@ class TestPackStudio(TempDirCase):
         # Issue #1933: the warning appears where the pack is chosen.
         result = self.backend.set_pack({"pack": "pixel-art@1"})
         self.assertIn(packs.PALETTE_SNAP_WARNING, result["warnings"])
+
+    def test_set_pack_flags_the_pixel_overlap(self):
+        # Issue #1905: the overlap flag appears where the pack is chosen —
+        # Hero and Coin already have a pixel step of their own.
+        result = self.backend.set_pack({"pack": "pixel-art@1"})
+        flagged = [w for w in result["warnings"] if "already has its own pixelate step" in w]
+        self.assertEqual(len(flagged), 2)
+        self.assertTrue(any(w.startswith("Hero ") for w in flagged))
+        self.assertTrue(any(w.startswith("Coin ") for w in flagged))
         self.backend.set_pack({"pack": None})
         result = self.backend.set_pack({"pack": "flat-finish@1"})
         self.assertIn(packs.PALETTE_SNAP_WARNING, result["warnings"])
