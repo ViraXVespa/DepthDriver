@@ -343,7 +343,7 @@
  },
  {
     "path": "design/mcp-server.md",
-    "bytes": 113716,
+    "bytes": 115365,
     "raises": [
       {
         "from": 99404,
@@ -431,8 +431,20 @@
       },
       {
         "from": 112951,
+        "to": 114586,
+        "reason": "piece B (issue #1013): the train_lora tool joins design/mcp-server.md's generated inventory and its group-section row; depthdriver/data/cli.py and depthdriver/mcp/server.py grow by the train-lora command and tool, depthdriver/config/host.py by the [train] section, and depthdriver/data/train.py lands as the runner module \u2014 the per-file growth records stand in design/baseline-growth.d/1013-piece-b-train-lora.json",
+        "issue": "#1013"
+      },
+      {
+        "from": 112951,
         "to": 113716,
         "reason": "issue #2313: the delivery-target seam \u2014 the code-map row for the target module and the verb-registration exemption for export_send",
+        "issue": "#2313"
+      },
+      {
+        "from": 114586,
+        "to": 115365,
+        "reason": "issue #2313: the delivery-target seam \u2014 the send, its surfaces, and the docs and maps that name them, banked at landing over the merged tree",
         "issue": "#2313"
       }
     ]
@@ -479,7 +491,7 @@
  },
  {
     "path": "docs/CONFIG.md",
-    "bytes": 18304,
+    "bytes": 19970,
     "raises": [
       {
         "from": 16885,
@@ -507,8 +519,26 @@
       },
       {
         "from": 18164,
+        "to": 18265,
+        "reason": "piece B (issue #1013): train.py's cap moves to its final size after the release-check allow comment joined the queue-client line; design/mcp-server.md's growth is the train_lora inventory and group row \u2014 the per-file records stand in design/baseline-growth.d/1013-piece-b-train-lora.json",
+        "issue": "#1013"
+      },
+      {
+        "from": 18265,
+        "to": 19830,
+        "reason": "piece B (issue #1013): docs/CONFIG.md stands at its merged size \u2014 the DD_LAPTOP_QUEUE line and the [train] example block the host single-source tests require; the record stands in design/baseline-growth.d/1013-piece-b-train-lora.json",
+        "issue": "#1013"
+      },
+      {
+        "from": 18164,
         "to": 18304,
         "reason": "issue #2313: the delivery-target seam \u2014 the code-map row for the target module and the verb-registration exemption for export_send",
+        "issue": "#2313"
+      },
+      {
+        "from": 19830,
+        "to": 19970,
+        "reason": "issue #2313: the delivery-target seam \u2014 the send, its surfaces, and the docs and maps that name them, banked at landing over the merged tree",
         "issue": "#2313"
       }
     ]
@@ -563,7 +593,7 @@
  },
  {
     "path": "docs/INDEX.md",
-    "bytes": 48706,
+    "bytes": 48935,
     "raises": [
       {
         "from": 44717,
@@ -633,8 +663,20 @@
       },
       {
         "from": 48474,
+        "to": 48703,
+        "reason": "piece B (issue #1013): train.py settles at its final size after the diff-claim docstring cure, and docs/INDEX.md regenerates with the train-lora row; records in design/baseline-growth.d/1013-piece-b-train-lora.json",
+        "issue": "#1013"
+      },
+      {
+        "from": 48474,
         "to": 48706,
         "reason": "issue #2313: the delivery-target seam \u2014 the code-map row for the target module and the verb-registration exemption for export_send",
+        "issue": "#2313"
+      },
+      {
+        "from": 48706,
+        "to": 48935,
+        "reason": "issue #2313: the delivery-target seam \u2014 the send, its surfaces, and the docs and maps that name them, banked at landing over the merged tree",
         "issue": "#2313"
       }
     ]

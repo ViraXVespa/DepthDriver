@@ -264,23 +264,29 @@
   ]
  },
  {
-  "path": "depthdriver/config/host.py",
-  "bytes": 12536,
-  "raises": [
-   {
-    "from": 12180,
-    "to": 12431,
-    "reason": "dd init trims the starter relations/streams to a --types subset so the scaffolded game passes dd check, and dd doctor detects the machine's GPU and judges fit against the card actually present (issues #1776, #1849)",
-    "issue": "#1849"
-   },
-   {
-    "from": 12431,
-    "to": 12536,
-    "reason": "the [ops] allow comment now states the pkg:op shape keyed by the package's distribution name, as issue #1926 rules it",
-    "issue": "#1926"
-   }
-  ]
- },
+    "path": "depthdriver/config/host.py",
+    "bytes": 14435,
+    "raises": [
+      {
+        "from": 12180,
+        "to": 12431,
+        "reason": "dd init trims the starter relations/streams to a --types subset so the scaffolded game passes dd check, and dd doctor detects the machine's GPU and judges fit against the card actually present (issues #1776, #1849)",
+        "issue": "#1849"
+      },
+      {
+        "from": 12431,
+        "to": 12536,
+        "reason": "the [ops] allow comment now states the pkg:op shape keyed by the package's distribution name, as issue #1926 rules it",
+        "issue": "#1926"
+      },
+      {
+        "from": 12536,
+        "to": 14435,
+        "reason": "piece B (issue #1013): the train_lora tool joins design/mcp-server.md's generated inventory and its group-section row; depthdriver/data/cli.py and depthdriver/mcp/server.py grow by the train-lora command and tool, depthdriver/config/host.py by the [train] section, and depthdriver/data/train.py lands as the runner module \u2014 the per-file growth records stand in design/baseline-growth.d/1013-piece-b-train-lora.json",
+        "issue": "#1013"
+      }
+    ]
+  },
  {
     "path": "depthdriver/config/load.py",
     "bytes": 44843,
@@ -733,7 +739,7 @@
  },
  {
     "path": "depthdriver/data/cli.py",
-    "bytes": 108913,
+    "bytes": 113719,
     "raises": [
       {
         "from": 103812,
@@ -773,8 +779,20 @@
       },
       {
         "from": 107006,
+        "to": 111810,
+        "reason": "piece B (issue #1013): the train_lora tool joins design/mcp-server.md's generated inventory and its group-section row; depthdriver/data/cli.py and depthdriver/mcp/server.py grow by the train-lora command and tool, depthdriver/config/host.py by the [train] section, and depthdriver/data/train.py lands as the runner module \u2014 the per-file growth records stand in design/baseline-growth.d/1013-piece-b-train-lora.json",
+        "issue": "#1013"
+      },
+      {
+        "from": 107006,
         "to": 108913,
         "reason": "issue #2313: the delivery-target seam \u2014 the send and its per-subject report in the store, the export-send command in the data CLI, the export_send tool in the MCP server, and the delivery list read in config load",
+        "issue": "#2313"
+      },
+      {
+        "from": 111810,
+        "to": 113719,
+        "reason": "issue #2313: the delivery-target seam \u2014 the send, its surfaces, and the docs and maps that name them, banked at landing over the merged tree",
         "issue": "#2313"
       }
     ]
@@ -811,6 +829,18 @@
   "path": "depthdriver/data/sheet.py",
   "bytes": 14160
  },
+ {
+    "path": "depthdriver/data/train.py",
+    "bytes": 22291,
+    "raises": [
+      {
+        "from": null,
+        "to": 22291,
+        "reason": "piece B (issue #1013): depthdriver/data/train.py lands whole as the kohya training runner module; its growth record stands in design/baseline-growth.d/1013-piece-b-train-lora.json",
+        "issue": "#1013"
+      }
+    ]
+  },
  {
   "path": "depthdriver/data/travel.py",
   "bytes": 10249,
@@ -1139,7 +1169,7 @@
  },
  {
     "path": "depthdriver/mcp/server.py",
-    "bytes": 204554,
+    "bytes": 208326,
     "raises": [
       {
         "from": 177543,
@@ -1233,8 +1263,20 @@
       },
       {
         "from": 203388,
+        "to": 207162,
+        "reason": "piece B (issue #1013): the train_lora tool joins design/mcp-server.md's generated inventory and its group-section row; depthdriver/data/cli.py and depthdriver/mcp/server.py grow by the train-lora command and tool, depthdriver/config/host.py by the [train] section, and depthdriver/data/train.py lands as the runner module \u2014 the per-file growth records stand in design/baseline-growth.d/1013-piece-b-train-lora.json",
+        "issue": "#1013"
+      },
+      {
+        "from": 203388,
         "to": 204554,
         "reason": "issue #2313: the delivery-target seam \u2014 the send and its per-subject report in the store, the export-send command in the data CLI, the export_send tool in the MCP server, and the delivery list read in config load",
+        "issue": "#2313"
+      },
+      {
+        "from": 207162,
+        "to": 208326,
+        "reason": "issue #2313: the delivery-target seam \u2014 the send, its surfaces, and the docs and maps that name them, banked at landing over the merged tree",
         "issue": "#2313"
       }
     ]
@@ -2523,6 +2565,24 @@
   ]
  },
  {
+    "path": "tools/probes.py",
+    "bytes": 47862,
+    "raises": [
+      {
+        "from": null,
+        "to": 40269,
+        "reason": "the reporting-chain probe suite's new files: the probe harness and its fixture tests (issue #2354)",
+        "issue": "#2354"
+      },
+      {
+        "from": 40269,
+        "to": 47862,
+        "reason": "the probe suite's shakedown cures grew the harness past its first banked size (issue #2354)",
+        "issue": "#2354"
+      }
+    ]
+  },
+ {
     "path": "tools/release_check.py",
     "bytes": 24747,
     "raises": [
@@ -2600,7 +2660,7 @@
  },
  {
     "path": "tools/verb_registration.py",
-    "bytes": 30747,
+    "bytes": 31216,
     "raises": [
       {
         "from": 30432,
@@ -2610,8 +2670,20 @@
       },
       {
         "from": 30472,
+        "to": 30941,
+        "reason": "piece B (issue #1013): train.py's cap moves to its final size after the release-check allow comment joined the queue-client line; design/mcp-server.md's growth is the train_lora inventory and group row \u2014 the per-file records stand in design/baseline-growth.d/1013-piece-b-train-lora.json",
+        "issue": "#1013"
+      },
+      {
+        "from": 30472,
         "to": 30747,
         "reason": "issue #2313: the delivery-target seam \u2014 the code-map row for the target module and the verb-registration exemption for export_send",
+        "issue": "#2313"
+      },
+      {
+        "from": 30941,
+        "to": 31216,
+        "reason": "issue #2313: the delivery-target seam \u2014 the send, its surfaces, and the docs and maps that name them, banked at landing over the merged tree",
         "issue": "#2313"
       }
     ]
