@@ -7183,12 +7183,13 @@ class SmokePage(unittest.TestCase):
         self.assertEqual(rows["qwen3vl_8b.safetensors"],
                          {"model": "qwen3vl_8b.safetensors", "structural": False,
                           "reviews": 2, "raised": 4, "corroborated": 1,
-                          "refuted": 2, "indeterminate": 1})
+                          "refuted": 2, "indeterminate": 1,
+                          "direction_contradiction": 0})
         structural = next(r for r in data["reviewers"] if r["structural"])
         self.assertEqual(structural,
                          {"model": None, "structural": True, "reviews": 1,
                           "raised": 1, "corroborated": 1, "refuted": 0,
-                          "indeterminate": 0})
+                          "indeterminate": 0, "direction_contradiction": 0})
         # The corroborated flag counts with the VL review's flags.
         self.assertEqual(data["vl_flagged"], 1)
         self.assertEqual(data["flagged"], 1)
