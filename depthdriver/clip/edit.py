@@ -696,9 +696,9 @@ def join(srcs: list, out, fade: float = 0.0, transition: str = "fade", curve: st
     A non-linear `curve` (grow.EASINGS' names; linear is the default and today's behaviour entire) shapes the
     picture blend of a `fade` transition: xfade takes no custom blend curve, so each boundary is built as an
     explicit blend of the overlap with weight curve(progress) (see _blend_boundary). The xfade offset
-    arithmetic is unchanged, so the manifest's arithmetic reads as before, and verify reads a curved
-    boundary by containment (its weak ends run under the splice measure's floor — see verify_join); the
-    manifest names the curve it used. The soundtrack's acrossfade keeps its standing tri/tri shape whatever the curve — the
+    arithmetic is unchanged, so the manifest's arithmetic reads as before, and the manifest's verify
+    reads a curved boundary by containment (its weak ends run under the splice measure's floor — the
+    verify section below names the reading); the manifest names the curve it used. The soundtrack's acrossfade keeps its standing tri/tri shape whatever the curve — the
     curve shapes the picture's motion, and ffmpeg's audio curve names are a different vocabulary."""
     if len(srcs) < 2:
         raise ValueError("join needs at least two clips")
