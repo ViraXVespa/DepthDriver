@@ -71,6 +71,7 @@ export function AppShell() {
   const closeMenu = useCallback(() => setMenuOpen(false), []);
   const router = useRouter();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const search = useRouterState({ select: (s) => s.location.search }) as Record<string, string | undefined>;
   const matches = useMatches();
   const infoQuery = useQuery({ queryKey: ["info"], queryFn: fetchInfo, retry: false });
 
@@ -88,12 +89,17 @@ export function AppShell() {
   useEffect(() => {
     if (pathname === "/feedback") return;
     const params = (matches[matches.length - 1]?.params ?? {}) as Record<string, string | undefined>;
+    // The picture screen is one route for every picture: its subject
+    // and step ride the search, not the route params, so the carry
+    // reads them from there — without them the report surface can
+    // only name "the studio" for a report filed from a picture.
+    const onPicture = pathname === "/picture";
     rememberFeedbackFrom({
       pathname,
-      subjectId: params.subjectId ?? null,
-      stepId: params.stepId ?? null,
+      subjectId: params.subjectId ?? (onPicture ? search.subject ?? null : null),
+      stepId: params.stepId ?? (onPicture ? search.step ?? null : null),
     });
-  }, [pathname, matches]);
+  }, [pathname, matches, search]);
 
   if (infoQuery.error instanceof PinRequired) return <PinGate />;
   if (infoQuery.isPending) {

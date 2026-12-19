@@ -80,6 +80,16 @@ export function Adjust({ subjectId: sid, stepId, thenCmd, fromPath, onClose, onD
   const dirty = useRef(false);
   const wordsDirty = useRef(false);
   const timer = useRef<number | undefined>(undefined);
+  // The debounced save fires long after the change that scheduled
+  // it, so it must read the values as they stand when it fires —
+  // the change handler's own render still holds the values from
+  // before its change, and a save collected from that render drops
+  // the last change while reporting "Saved". The latest values ride
+  // in a ref the save reads (the legacy panel read its live form).
+  const latest = useRef({ texts, numbers });
+  useEffect(() => {
+    latest.current = { texts, numbers };
+  }, [texts, numbers]);
 
   useEffect(() => {
     if (!data || seeded.current) return;
@@ -141,7 +151,7 @@ export function Adjust({ subjectId: sid, stepId, thenCmd, fromPath, onClose, onD
     dirty.current = false;
     setStatus("Saving…");
     try {
-      await setOverrides(sid, collect(texts, numbers));
+      await setOverrides(sid, collect(latest.current.texts, latest.current.numbers));
       setError(null);
       setStatus("Saved");
       void queryClient.invalidateQueries({ queryKey: ["subject", sid] });

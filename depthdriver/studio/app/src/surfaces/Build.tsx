@@ -72,7 +72,12 @@ function StepDoor({ typeId, subjects }: { typeId: string; subjects: SubjectRow[]
 }
 
 // ---- the recipe panel (§7.7.4's "open the recipe") --------------------------------
-// One panel, opened from a missing-recipe row. The top half is the
+// One panel, opened from a missing-recipe row, standing as a sheet
+// at the page level (the legacy studio's recipeSheet form): a create
+// takes the row off the list the moment it lands, and a panel living
+// in the row dies with it in the instant of success — the sheet
+// survives the row's departure and redraws itself with the created
+// recipe, while the list stays truthful underneath. The top half is the
 // viewer: the recipe's contents in plain words — the words it fills
 // the run form with, the avoid-list, its own model pick, and the
 // parts the panel does not edit named as counts, never hidden. Below
@@ -82,6 +87,18 @@ function StepDoor({ typeId, subjects }: { typeId: string; subjects: SubjectRow[]
 // A step with no recipe yet gets the same panel: the viewer says so,
 // and the editor starts from a starter recipe, so saving creates the
 // file the row is missing.
+function Sheet({ title, children, onClose }: { title: string; children: ReactNode; onClose: () => void }) {
+  return (
+    <div className="fixed inset-0 z-40 flex items-end justify-center sm:items-center" role="dialog" aria-modal="true" aria-label={title}>
+      <button type="button" aria-label="Close" className="absolute inset-0 cursor-pointer border-0 bg-black/60" onClick={onClose} />
+      <div className="relative max-h-[88vh] w-full max-w-[520px] overflow-y-auto rounded-sheet bg-panel p-4 shadow-sheet">
+        <p className="t-title my-1">{title}</p>
+        {children}
+      </div>
+    </div>
+  );
+}
+
 function recipeStarter(r: RecipePayload): string {
   const labels = r.actions.map((a) => a.label).join(", ");
   return (
@@ -269,9 +286,9 @@ function MarkedRow({ row, info }: { row: BuildRow; info: InfoPayload | undefined
 
 // A missing recipe, expanded in place (§7.7.4): what the action is,
 // the step that offers it, what its default recipe means, and the
-// deepest doors — open the recipe; open the step.
-function RecipeRow({ row, subjects, onChange }: { row: BuildRow; subjects: SubjectRow[]; onChange: () => void }) {
-  const [recipeOpen, setRecipeOpen] = useState(false);
+// deepest doors — open the recipe (its panel stands as the page's
+// sheet, above); open the step.
+function RecipeRow({ row, subjects, onOpenRecipe }: { row: BuildRow; subjects: SubjectRow[]; onOpenRecipe: (row: BuildRow) => void }) {
   return (
     <FoldShell title={row.label} sub="Needs its default recipe.">
       <p className="t-small">
@@ -282,8 +299,7 @@ function RecipeRow({ row, subjects, onChange }: { row: BuildRow; subjects: Subje
         {row.type && row.step ? (
           <button
             type="button"
-            aria-expanded={recipeOpen}
-            onClick={() => setRecipeOpen((v) => !v)}
+            onClick={() => onOpenRecipe(row)}
             className="flex min-h-[var(--tap)] items-center justify-center rounded-ctl bg-[linear-gradient(180deg,var(--brand),var(--brand-deep))] px-3 font-bold text-primary-foreground"
           >
             Open the recipe
@@ -291,9 +307,6 @@ function RecipeRow({ row, subjects, onChange }: { row: BuildRow; subjects: Subje
         ) : null}
         {row.type ? <StepDoor typeId={row.type} subjects={subjects} /> : null}
       </div>
-      {recipeOpen && row.type && row.step ? (
-        <RecipePanel typeId={row.type} stepId={row.step} onSaved={onChange} />
-      ) : null}
     </FoldShell>
   );
 }
@@ -383,14 +396,15 @@ function PlainRow({ row }: { row: BuildRow }) {
 }
 
 function BuildRowView({
-  row, info, subjects, onChange,
+  row, info, subjects, onChange, onOpenRecipe,
 }: {
   row: BuildRow;
   info: InfoPayload | undefined;
   subjects: SubjectRow[];
   onChange: () => void;
+  onOpenRecipe: (row: BuildRow) => void;
 }) {
-  if (row.kind === "recipe") return <RecipeRow row={row} subjects={subjects} onChange={onChange} />;
+  if (row.kind === "recipe") return <RecipeRow row={row} subjects={subjects} onOpenRecipe={onOpenRecipe} />;
   if (row.kind === "unwired") return <UnwiredRow row={row} info={info} subjects={subjects} />;
   if (row.kind === "step") return <StepNotesRow row={row} />;
   if (row.kind === "item") return <ItemRow row={row} />;
@@ -404,18 +418,19 @@ function BuildRowView({
 // ComfyUI"). The subgroup headings only render when a section
 // actually mixes both kinds, and they never carry a count.
 function SectionRows({
-  section, info, subjects, onChange, renderRow,
+  section, info, subjects, onChange, onOpenRecipe, renderRow,
 }: {
   section: BuildSection;
   info: InfoPayload | undefined;
   subjects: SubjectRow[];
   onChange: () => void;
+  onOpenRecipe: (row: BuildRow) => void;
   renderRow?: (row: BuildRow) => ReactNode;
 }) {
   const groups = section.groups && section.groups.length ? section.groups : [{ title: "", needs: "", rows: section.rows }];
   const split = groups.length > 1;
   const render = renderRow ?? ((row: BuildRow) => (
-    <BuildRowView row={row} info={info} subjects={subjects} onChange={onChange} />
+    <BuildRowView row={row} info={info} subjects={subjects} onChange={onChange} onOpenRecipe={onOpenRecipe} />
   ));
   return (
     <div className="flex flex-col gap-4">
@@ -492,6 +507,9 @@ export function Build() {
   const info = infoQuery.data;
   const subjects = useMemo(() => subjectsQuery.data ?? [], [subjectsQuery.data]);
   const onChange = () => void queryClient.invalidateQueries({ queryKey: ["build"] });
+  // The recipe panel's sheet stands at the page level (see the
+  // panel's own note): which row's recipe stands open, if any.
+  const [recipeFor, setRecipeFor] = useState<BuildRow | null>(null);
 
   if (buildQuery.isPending || (buildQuery.error instanceof PinRequired && !data)) {
     return <p className="t-body text-ink-2">Loading the build page…</p>;
@@ -523,11 +541,11 @@ export function Build() {
     if (rows.length) groups.push(<BuildGroup key={key} title={title}>{body}</BuildGroup>);
   };
   add("broken", "Broken", sec("broken").rows,
-    <SectionRows section={sec("broken")} info={info} subjects={subjects} onChange={onChange} />);
+    <SectionRows section={sec("broken")} info={info} subjects={subjects} onChange={onChange} onOpenRecipe={setRecipeFor} />);
   add("recipes", "Missing recipes", recipes,
     <div className="flex flex-col gap-2">
       {recipes.map((r, i) => (
-        <RecipeRow key={`${r.type}-${r.step}-${i}`} row={r} subjects={subjects} onChange={onChange} />
+        <RecipeRow key={`${r.type}-${r.step}-${i}`} row={r} subjects={subjects} onOpenRecipe={setRecipeFor} />
       ))}
     </div>);
   add("unmarked", "Not marked yet", sec("unmarked").rows,
@@ -539,20 +557,25 @@ export function Build() {
       ))}
     </div>);
   add("missing", "Missing workflows", sec("missing").rows,
-    <SectionRows section={sec("missing")} info={info} subjects={subjects} onChange={onChange} />);
+    <SectionRows section={sec("missing")} info={info} subjects={subjects} onChange={onChange} onOpenRecipe={setRecipeFor} />);
   add("bricks", "Bricks not set up", sec("bricks").rows,
-    <SectionRows section={sec("bricks")} info={info} subjects={subjects} onChange={onChange} />);
+    <SectionRows section={sec("bricks")} info={info} subjects={subjects} onChange={onChange} onOpenRecipe={setRecipeFor} />);
   add("seams", "Game seams", sec("seams").rows,
-    <SectionRows section={sec("seams")} info={info} subjects={subjects} onChange={onChange} />);
+    <SectionRows section={sec("seams")} info={info} subjects={subjects} onChange={onChange} onOpenRecipe={setRecipeFor} />);
   add("decide", "Still to decide", sec("decide").rows,
-    <SectionRows section={sec("decide")} info={info} subjects={subjects} onChange={onChange} />);
+    <SectionRows section={sec("decide")} info={info} subjects={subjects} onChange={onChange} onOpenRecipe={setRecipeFor} />);
   add("notes", "Notes", sec("notes").rows,
-    <SectionRows section={sec("notes")} info={info} subjects={subjects} onChange={onChange} />);
+    <SectionRows section={sec("notes")} info={info} subjects={subjects} onChange={onChange} onOpenRecipe={setRecipeFor} />);
 
   return (
     <div>
       {readinessLine(data, recipes.length, !!info?.simulated)}
       {groups.length ? groups : <p className="t-title mt-4">Nothing outstanding.</p>}
+      {recipeFor?.type && recipeFor?.step ? (
+        <Sheet title="The recipe" onClose={() => setRecipeFor(null)}>
+          <RecipePanel typeId={recipeFor.type} stepId={recipeFor.step} onSaved={onChange} />
+        </Sheet>
+      ) : null}
     </div>
   );
 }

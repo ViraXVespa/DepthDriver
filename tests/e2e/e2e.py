@@ -249,7 +249,14 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
             r.errs.append(f"{name}: technical words {sorted(set(bad))}")
         if pg.evaluate("document.documentElement.scrollWidth > document.documentElement.clientWidth + 1"):
             r.errs.append(f"{name}: sideways overflow")
-        small = pg.evaluate("""() => [...document.querySelectorAll('button, a, select, input[type=text], input[type=number], input[type=password], summary')]
+        # The tap floor's population is controls: buttons and
+        # button-styled anchors (the legacy scan's a.btn / a.item /
+        # tab links; the app's button-styled anchors carry the tap
+        # utility in their class, which is how they are named here).
+        # A bare anchor inside a sentence is a text link in both
+        # studios and was never in the population — the port's first
+        # map scanned every anchor and swept the sentence links in.
+        small = pg.evaluate("""() => [...document.querySelectorAll('button, a[class*="min-h-"], select, input[type=text], input[type=number], input[type=password], summary')]
             .filter(e => { const b = e.getBoundingClientRect(); return b.width && b.height && getComputedStyle(e).visibility !== 'hidden' && (b.height < 36 || b.width < 36); })
             .map(e => (e.innerText || e.getAttribute('aria-label') || e.tagName).trim().slice(0, 24))""")
         if small:
@@ -764,7 +771,12 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         go("/subject/the-fall")
         pg.wait_for_selector("text=About")
         pg.click("button[aria-expanded]:has-text('About')")
-        lore_text = pg.locator("main textarea").first.input_value()
+        # A textarea's value is not in innerText, so read the lore
+        # field itself: the About facet's fields stand Description
+        # first, Lore second (the type's own declaration), so the
+        # lore text is the facet's second box — the legacy journey
+        # read it the same way, in its card.
+        lore_text = pg.locator("main textarea").nth(1).input_value()
         assert "Ash covered the city" in lore_text, lore_text
         assert pg.locator("a:has-text('Original file')").count() == 1, "the kept original is not offered"
         shot("48-lore-upload", full=True)
@@ -781,6 +793,10 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         tags_box = pg.locator("main textarea[placeholder='One per line']")
         assert tags_box.count() == 1, "the tags facet stands on the lore subject's page"
         tags_box.fill("ash\ngrey city")
+        # The facet saves on its own button, in the legacy studio
+        # and the app alike; the port's first map filled the box and
+        # read the pool without the save, so nothing ever landed.
+        pg.click("main button:has-text('Save tags')")
         pg.wait_for_timeout(600)
         pool = r.api("/data/lore/the-fall/tags")[1]
         assert [t["tag"] for t in pool["tags"]] == ["ash", "grey city"], pool
@@ -1012,8 +1028,14 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
             assert not any(ch.isdigit() for ch in hd), hd
         if state.get("broken"):
             # A broken row expands in place to the notes that put it there.
+            # The row names its setup across two lines — the title's
+            # first clause and the model line under it (the app's
+            # MarkedRow) — so the fold is found by both parts of the
+            # registry label, not by the label whole.
             label = r.api("/info")[1]["registry"]["setups"][state["broken"]["workflow"]]["label"]
-            pg.locator("main button[aria-expanded]", has_text=label).first.click()
+            head, _, paren = label.partition(" (")
+            pg.locator("main button[aria-expanded]", has_text=head) \
+                .filter(has_text=paren.rstrip(")")).first.click()
             pg.wait_for_selector(f"text={broken_note}")
         # Unmarked setups are listed by name on the Build page, each row
         # the door to Model setups, where the setup and its pick live —
@@ -1982,7 +2004,10 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         view = pg.locator("main").inner_text()
         assert "the picker shows the wrong fit word" in view
         assert f"Test Subject › {step_label}" in view, "list location line is not this subject and step"
-        assert "New" in view
+        # The flag is a badge in the app's micro type, which renders
+        # uppercase; inner_text reads the rendered case (the port's
+        # restatement — the claim is the flag stands, not its case).
+        assert "new" in view.lower()
         shot("41-feedback-list", full=True)
         pg.click("button:has-text('Mark seen')")
         pg.wait_for_selector("text=Seen")
@@ -2030,6 +2055,10 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         pg.wait_for_selector("text=Miss flagged")
         pg.click("a:has-text('See your reports')")
         pg.wait_for_selector("text=Checker misses by trait")
+        # The counts stand inside the trait fold; open it before
+        # reading them (a closed fold's text is not on the page) —
+        # the verify journey's fold-opening idiom, carried here.
+        pg.click("summary:has-text('Checker misses by trait')")
         view = pg.locator("main").inner_text()
         assert "Exactly one subject — missed 1 time" in view, view
         assert "Checker miss" in view
@@ -2084,6 +2113,9 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         pg.wait_for_selector("text=Miss flagged")
         pg.click("a:has-text('See your reports')")
         pg.wait_for_selector("text=Checker misses by trait")
+        # The counts stand inside the trait fold; open it before
+        # reading them (a closed fold's text is not on the page).
+        pg.click("summary:has-text('Checker misses by trait')")
         view = pg.locator("main").inner_text()
         # The checker_miss step already filed that trait once in this game, so this second miss makes two.
         assert "Exactly one subject — missed 2 times" in view, view
