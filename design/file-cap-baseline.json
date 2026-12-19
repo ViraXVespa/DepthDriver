@@ -75,7 +75,7 @@
  },
  {
     "path": "depthdriver/cli/main.py",
-    "bytes": 79263,
+    "bytes": 79505,
     "raises": [
       {
         "from": 51536,
@@ -178,6 +178,12 @@
         "to": 79263,
         "reason": "the panels step's per-panel composition ported onto the shared composer: the new style/panels.py module, and growth in the composer, the MCP server, the CLI and the backends seam that serve it",
         "issue": "#2512"
+      },
+      {
+        "from": 79263,
+        "to": 79505,
+        "reason": "depthdriver/drivers/backends.py",
+        "issue": "#2513"
       }
     ]
   },
@@ -945,7 +951,7 @@
  },
  {
     "path": "depthdriver/drivers/backends.py",
-    "bytes": 22492,
+    "bytes": 24396,
     "raises": [
       {
         "from": null,
@@ -964,6 +970,12 @@
         "to": 22492,
         "reason": "the panels step's per-panel composition ported onto the shared composer: the new style/panels.py module, and growth in the composer, the MCP server, the CLI and the backends seam that serve it",
         "issue": "#2512"
+      },
+      {
+        "from": 22492,
+        "to": 24396,
+        "reason": "depthdriver/drivers/backends.py",
+        "issue": "#2513"
       }
     ]
   },
@@ -1283,7 +1295,7 @@
  },
  {
     "path": "depthdriver/mcp/server.py",
-    "bytes": 213227,
+    "bytes": 213738,
     "raises": [
       {
         "from": 177543,
@@ -1410,6 +1422,12 @@
         "to": 213227,
         "reason": "the panels step's per-panel composition ported onto the shared composer: the new style/panels.py module, and growth in the composer, the MCP server, the CLI and the backends seam that serve it",
         "issue": "#2512"
+      },
+      {
+        "from": 213227,
+        "to": 213738,
+        "reason": "depthdriver/drivers/backends.py",
+        "issue": "#2513"
       }
     ]
   },
@@ -2570,7 +2588,7 @@
  },
  {
     "path": "tools/gpu_feeder.py",
-    "bytes": 35029,
+    "bytes": 46200,
     "raises": [
       {
         "from": null,
@@ -2601,6 +2619,12 @@
         "to": 35054,
         "reason": "the #2394 route-instant fix: _instant/_at_or_after/_strictly_after parse the two stamp shapes (staging-machine offset, runner offset) and route standing compares instants; the file crosses the cap with the addition and stands recorded",
         "issue": "#2394"
+      },
+      {
+        "from": 35029,
+        "to": 46200,
+        "reason": "chain precedence (GameRight #1326): the feeder reads the chain-route declaration record and honors candidacy, reservation and gap-naming; its tests grow with the claim's cases",
+        "issue": "#2522"
       }
     ]
   },
