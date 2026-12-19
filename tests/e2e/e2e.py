@@ -425,8 +425,12 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         assert chips == ["Stance: lethal", "Stance: dutiful", "two-word radio orders"], chips
         shot("40-link-props", full=True)
         # The Connect form: stance is picked from the declared scale, in its
-        # declared order — the eight words, lowest disposition first.
-        form = pg.locator("main div", has_text="Connect to something").last
+        # declared order — the eight words, lowest disposition first. The
+        # typed form is headed "Link to something" in the legacy studio and
+        # the app alike; "Connect to something" heads the simple form,
+        # which carries no stance scale (the port's first map named the
+        # wrong form — cured here).
+        form = pg.locator("main div", has_text="Link to something").last
         form.locator("select").first.select_option("guards")
         pick = form.locator("div:has(> button:text-is('lethal')) button")
         scale = ["lethal", "hostile", "resentful", "wary", "instrumental", "dutiful", "fond", "devoted"]
@@ -509,7 +513,12 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         pg.wait_for_selector("a[href^='/app/picture?']")
         pg.locator("a[href^='/app/picture?']").first.click()
         pg.wait_for_url("**/app/picture*")
-        assert pg.locator("button:has-text('Approve')").count() >= 1, "the picture's screen carries no verdict row"
+        # The screen loads its payload before the verdict row stands; the
+        # claim is that the row stands on the picture's own screen, so the
+        # wait rides the row itself (the port's first map counted the DOM
+        # in the same instant as the navigation and read the loading
+        # screen — cured here).
+        pg.wait_for_selector("button:has-text('Approve')", timeout=15000)
         shot("37-hold-picture")
         go(f"/subject/{sid}/step/{pic_step['id']}")
     subj_step("tap a picture to reach its screen (the hold's reach, restated)", hold_picture)
@@ -587,7 +596,12 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
     def needs_ok():
         go("/")
         pg.wait_for_selector("section[aria-label='Things that need you']")
-        assert "needs you" in pg.locator("section[aria-label='Things that need you']").inner_text()
+        # The section stands only when something needs her (Home.tsx, and
+        # the legacy home before it), headed in the designed words — the
+        # singular and plural forms differ ("1 thing needs you" / "N
+        # things need you"), so the claim reads either form.
+        head = pg.locator("section[aria-label='Things that need you']").inner_text()
+        assert "needs you" in head or "things need you" in head, head
         shot("14-home-needs-ok")
     r.step("home lists what needs your OK", needs_ok)
 
@@ -772,7 +786,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         assert [t["tag"] for t in pool["tags"]] == ["ash", "grey city"], pool
         shot("50-tag-suggestions", full=True)
         pg.click("button[aria-expanded]:has-text('Links')")
-        form = pg.locator("main div:has(> p:text-is('Connect to something'))")
+        form = pg.locator("main div:has(> p:text-is('Link to something'))")
         form.locator("select").nth(0).select_option(label="Describes")
         form.locator("select").nth(1).select_option(label=f"Test Subject ({deep})")
         form.locator("button:has-text('Connect')").click()
@@ -961,8 +975,35 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         build = r.api("/build")[1]
         heads = pg.evaluate("""() => [...document.querySelectorAll('main h2, main h3')]
             .map(h => h.textContent.trim()).filter(Boolean)""")
-        sec_titles = [sec["title"] for sec in build["sections"] if sec["rows"]]
-        assert heads[:len(sec_titles)] == sec_titles, (heads, sec_titles)
+        # The app groups the build list in its own shape (§7.7): the
+        # payload's unwired section splits into its recipe rows and its
+        # action rows under their own headings, and the notes section
+        # reads "Notes" — the legacy page rendered the payload's sections
+        # whole, so the port's first map compared the page's headings to
+        # the payload's titles and could never agree. The expected
+        # headings are the app's group titles for the state's non-empty
+        # groups, in the app's order (Build.tsx).
+        secs = {sec["id"]: sec for sec in build["sections"]}
+
+        def sec_rows(sid_: str):
+            return secs.get(sid_, {}).get("rows", [])
+
+        unwired = sec_rows("unwired")
+        expected = []
+        if sec_rows("broken"):
+            expected.append("Broken")
+        if any(r.get("kind") == "recipe" for r in unwired):
+            expected.append("Missing recipes")
+        if sec_rows("unmarked"):
+            expected.append("Not marked yet")
+        if any(r.get("kind") == "unwired" for r in unwired):
+            expected.append("Missing actions")
+        for sid_, title in (("missing", "Missing workflows"), ("bricks", "Bricks not set up"),
+                            ("seams", "Game seams"), ("decide", "Still to decide"),
+                            ("notes", "Notes")):
+            if sec_rows(sid_):
+                expected.append(title)
+        assert heads[:len(expected)] == expected, (heads, expected)
         if state.get("broken"):
             assert heads[0].lower().startswith("broken"), heads
         # The readiness line is the page's only count (§7.7.1, C3): no group
@@ -2086,17 +2127,17 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
                 break
             pg.wait_for_timeout(250)
         assert r.subj(esid)["chain_info"]["preview"], "the preview switch did not stick"
-        pg.locator("[data-door='steps-editor'] div:has(> button[aria-expanded])").first
-        first_row = pg.locator("main div", has_text="More").last
-        pg.locator("button:has-text('More')").first.click()
+        # The legacy editor folded each row's controls behind a "More"
+        # summary; the app's editor stands the row's switch in the open
+        # (Subject.tsx's StepsEditor), so the journey taps it directly,
+        # and the switched-off state reads "Switched off" on the row.
         pg.wait_for_selector("button:has-text('Switch off')")
         pg.locator("button:has-text('Switch off')").first.click()
-        pg.wait_for_selector("text=Switched off on this subject")
+        pg.wait_for_selector("text=Switched off")
         shot("48-steps-editor", full=True)
-        pg.locator("button:has-text('More')").first.click()
         pg.wait_for_selector("button:has-text('Switch on')")
         pg.locator("button:has-text('Switch on')").first.click()
-        pg.wait_for_function("() => ![...document.querySelectorAll('main *')].some((e) => e.children.length === 0 && e.textContent.includes('Switched off on this subject'))")
+        pg.wait_for_function("() => ![...document.querySelectorAll('main *')].some((e) => e.children.length === 0 && e.textContent.includes('Switched off'))")
         assert r.subj(esid)["chain_info"]["edits"] == [], "switching back on did not clear the change"
     r.step("steps editor: previews switch on; a step switches off and back on", steps_editor)
 
