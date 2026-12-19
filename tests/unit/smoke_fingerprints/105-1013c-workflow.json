@@ -4,7 +4,7 @@
   ],
   "note": "The fingerprints the thirty-seven workflow cases carried until the run planner gained the subject LoRA slot's read (issue #1013, piece C, the subject LoRA slot). plan() in depthdriver/drivers/run.py now reads the subject's record once through the projected get \u2014 the voiceless-picture floor's lore read shares that one read \u2014 and supplies the record's lora entry to composition as the subject tier, so a run for a subject with a registered LoRA sends that LoRA at the head of its list. The run planner unit stands in every tracked case's driver closure, so the identity of the code each case travels moved, though no case's run can reach the new leg (the cases' drivers plan with no store and no subject), a subject with no registered LoRA composes exactly the LoRA list it composed before, and no case's ask, fixture or judge moved with it. Ninety-five cases moved in all \u2014 twenty-four tracked actions, thirty-four territory cases and thirty-seven workflow cases, one record per population. The entries the laptop holds under the old values read stale and are owed a re-run under the code as it now stands.",
   "pin": "PRE_1013C_WORKFLOW_FINGERPRINTS",
-  "seq": null,
+  "seq": 105,
   "supersedes": {
     "workflow:ace-step-1.5-turbo": "a8f0d5f423043cd3",
     "workflow:direct3d-v3-1536": "d6525d3f3fc31157",
