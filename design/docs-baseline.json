@@ -1,8 +1,14 @@
 [
  {
     "path": "CONTRIBUTING.md",
-    "bytes": 33873,
+    "bytes": 33996,
     "raises": [
+      {
+        "from": 33873,
+        "to": 33996,
+        "reason": "the cutover restates the Studio-code line (#2477): the app is the studio and the legacy web tree is retired",
+        "issue": "#2477"
+      },
       {
         "from": 33345,
         "to": 33399,
@@ -133,7 +139,7 @@
  },
  {
     "path": "design/code-map.md",
-    "bytes": 13852,
+    "bytes": 13850,
     "raises": [
       {
         "from": 12272,
@@ -919,8 +925,14 @@
  },
  {
     "path": "docs/decisions.md",
-    "bytes": 15222,
+    "bytes": 15923,
     "raises": [
+      {
+        "from": 15222,
+        "to": 15923,
+        "reason": "the cutover's decision entry stands at the head of the log (#2477): the studio in one form, the legacy tree deleted, the bundle sentence carried forward",
+        "issue": "#2477"
+      },
       {
         "from": 13706,
         "to": 14092,

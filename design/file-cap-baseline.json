@@ -1909,7 +1909,7 @@
  },
  {
     "path": "depthdriver/studio/fastapi_server.py",
-    "bytes": 44301,
+    "bytes": 42813,
     "raises": [
       {
         "from": 32802,

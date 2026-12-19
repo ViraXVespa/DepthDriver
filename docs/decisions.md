@@ -3,6 +3,14 @@
 Short, dated, final. State lives in the game's marks, not here. When a later entry replaces an
 earlier one, the earlier entry says so in place — see "Superseded docs say so" in CONTRIBUTING.md.
 
+- 2026-12-19: The studio stands in one form (issue #2477, the course-correction plan's step 41).
+  Every surface lives in the app under `depthdriver/studio/app/`; the legacy tree
+  `depthdriver/studio/web/` is deleted whole (issue #765) and the hash routes it served are
+  retired with it (issue #940). The studio app bundle, `depthdriver/studio/app/dist/`, is the
+  only frontend tree: the studio server serves this directory as it stands (server.py's
+  APP_DIST_DIR); there is no build step at install or run time, so the built form is what
+  ships, and `tools/build_app.py` regenerates it. The 2026-12-08 bundle entry below stands as
+  written for its day; this entry carries its sentence forward.
 - 2026-12-18: The demo is served, not snapshotted (issue #2456, the Author's ruling: "why isn't
   the demo just the actual studio site serving a DD db (populated with actual results) with a
   simulation route for page events gated by a flag?"). `dd studio --demo` serves the real studio
