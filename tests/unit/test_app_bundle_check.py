@@ -5,7 +5,9 @@ sources alone, the rebuilt bundle follows as its own carry pull
 request, and a change mixing the two is refused. These tests pin the
 judge's reading of a change's shape — the build itself is injected,
 so no Node runs here: the verdicts are about which files stand in
-the change, and the build is consulted only for the pure carry.
+the change, and the build is consulted only for the pure carry and
+for the one excepted landing (the studio cutover, issue #2477: the
+bundle rides it, proved byte-exact by the same build).
 """
 import importlib.util
 import unittest
@@ -84,6 +86,41 @@ class CarriageShapes(unittest.TestCase):
         self.assertEqual(parts["sources"], [SRC, "tools/build_app.py"])
         self.assertEqual(parts["furniture"], [ENTRY])
         self.assertEqual(parts["others"], ["docs/SMOKE.md"])
+
+
+CUTOVER = "changelog/unreleased/next-2477-studio-cutover.md"
+WEB = "depthdriver/studio/web/js/app.js"
+
+
+class CutoverException(unittest.TestCase):
+    """The one excepted landing (issue #2477, pull request #2509):
+    keyed to the landing's own changelog entry and its retirement of
+    the legacy web tree, proved by the build like a carry, and closed
+    to every other change."""
+
+    def test_the_cutover_landing_rides_proved_by_the_build(self):
+        problems, notes = abc.judge([SRC, ASSET, CUTOVER, WEB], current_build)
+        self.assertEqual(problems, [])
+        self.assertEqual(len(notes), 1)
+        self.assertIn("#2477", notes[0])
+        self.assertIn("expires with this landing", notes[0])
+
+    def test_the_cutover_landing_with_a_stale_bundle_is_refused(self):
+        problems, _notes = abc.judge([SRC, ASSET, CUTOVER, WEB], stale_build)
+        self.assertTrue(any("not what the change's sources build" in p
+                            for p in problems))
+        self.assertTrue(any("index-abc123.js (differs)" in p
+                            for p in problems))
+
+    def test_the_entry_alone_does_not_except(self):
+        problems, _notes = abc.judge([SRC, ASSET, CUTOVER], never_build)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("machine-carried and lands alone", problems[0])
+
+    def test_the_tree_retirement_alone_does_not_except(self):
+        problems, _notes = abc.judge([SRC, ASSET, WEB], never_build)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("machine-carried and lands alone", problems[0])
 
 
 if __name__ == "__main__":

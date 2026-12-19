@@ -34,6 +34,23 @@ against the merge-base with origin/main and judges its shape:
   (.github/workflows/app-bundle.yml) names it on main until the carry
   lands.
 
+One exception stands, recorded here because this judge is its record:
+the studio cutover (issue #2477, pull request #2509) replaces the app
+wholesale — its bundle and its sources are one surface, and no
+sequence of ordinary acts lands it (the sources cannot merge ahead of
+the bundle their own e2e serves; the bundle cannot land ahead of
+sources that do not yet stand on main). HQ's ruling on #2477
+(2026-12-19) allows the rebuilt bundle to ride that one pull request,
+proved the way a carry is proved: the build runs, and the carried
+bundle must be exactly what the change's sources build, byte for
+byte. The allowance is keyed to the landing itself — the change must
+carry the cutover's own changelog entry and retire the legacy web
+tree, the two facts no other change can stand in — and it expires
+with the landing: once the cutover is on main, neither fact can stand
+in a later change, and the refusal below governs every change again.
+It is not a general relaxation. When the cutover has landed, this
+allowance is spent and comes out (its removal is recorded on #2477).
+
 The unscoped read (a push to main, a local run without a base) keeps
 the tree-whole freshness check, tools/build_app.py --check, exactly as
 it stood: the committed bundle against what the committed source builds.
@@ -67,6 +84,31 @@ CARRY_OWED = (
     "(.github/workflows/app-bundle.yml) names the debt on main until "
     "the carry lands.")
 
+# The cutover exception's key (issue #2477, pull request #2509; the
+# ruling and its reasons stand in this module's head comment): the
+# landing's own changelog entry, and the legacy tree it retires. Both
+# must stand in the change for the allowance to apply, and the second
+# can never stand again once the landing is on main — the tree is
+# gone — so the allowance expires with the landing by construction.
+CUTOVER_ENTRY = "changelog/unreleased/next-2477-studio-cutover.md"
+LEGACY_TREE = "depthdriver/studio/web/"
+
+CUTOVER_NOTE = (
+    "app_bundle_check: this change is the studio cutover landing "
+    "(issue #2477, pull request #2509), the one exception to the "
+    "carriage rule recorded in this judge: the rebuilt bundle rides "
+    "the landing, and it is exactly what the change's sources build, "
+    "byte for byte. The allowance expires with this landing.")
+
+
+def cutover_landing(parts: dict[str, list[str]]) -> bool:
+    """Whether a classified change is the one excepted landing: it
+    carries the cutover's own changelog entry and retires the legacy
+    web tree. Anything less — either fact alone, or any other change
+    however similar — is judged by the carriage rule as it stands."""
+    return CUTOVER_ENTRY in parts["furniture"] and any(
+        name.startswith(LEGACY_TREE) for name in parts["others"])
+
 
 def classify(files: list[str]) -> dict[str, list[str]]:
     """The change's files by their part in the bundle's carriage:
@@ -96,7 +138,28 @@ def judge(files: list[str],
     parts = classify(files)
     problems: list[str] = []
     notes: list[str] = []
-    if parts["bundle"] and (parts["sources"] or parts["others"]):
+    if parts["bundle"] and (parts["sources"] or parts["others"]) \
+            and cutover_landing(parts):
+        # The one excepted landing (see the head comment): the bundle
+        # rides, proved the way a carry is proved — the build runs and
+        # the carried bundle must be its exact output.
+        rc, output = build()
+        if rc != 0:
+            problems.append(
+                "app_bundle_check: this change is the studio cutover "
+                "landing (issue #2477, pull request #2509), where the "
+                "bundle rides under the recorded exception — but the "
+                "carried bundle is not what the change's sources "
+                "build, and the exception's proof is the carry's own: "
+                "byte for byte. Rebuild with `python "
+                "tools/build_app.py` and carry the result. The "
+                "build's own read:")
+            problems.extend(
+                line for line in output.splitlines()
+                if line.startswith("build_app:") or line.startswith("  "))
+        else:
+            notes.append(CUTOVER_NOTE)
+    elif parts["bundle"] and (parts["sources"] or parts["others"]):
         problems.append(
             "app_bundle_check: this change carries the studio bundle "
             "together with other content — the bundle is "
@@ -143,13 +206,14 @@ def main(argv: list[str] | None = None) -> int:
         print(f"app_bundle_check: {exc}", file=sys.stderr)
         return 2
     parts = classify(files)
-    if parts["bundle"] and not (parts["sources"] or parts["others"]) \
+    if parts["bundle"] and (not (parts["sources"] or parts["others"])
+                            or cutover_landing(parts)) \
             and shutil.which("npm") is None:
-        # The carry shape is judged by running the build, and the
-        # build runs where Node runs — the VM, never the laptop
-        # (build_app.py's build story). A machine without Node has
-        # no verdict to give on a carry; it says so instead of
-        # guessing one.
+        # The carry shape (and the one excepted landing) is judged by
+        # running the build, and the build runs where Node runs — the
+        # VM, never the laptop (build_app.py's build story). A machine
+        # without Node has no verdict to give on a carry; it says so
+        # instead of guessing one.
         print("app_bundle_check: this change is a bundle carry, and "
               "judging it runs the build — Node.js and npm run on the "
               "VM, never on the laptop, and this machine has no npm. "
