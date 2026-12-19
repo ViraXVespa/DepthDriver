@@ -11,7 +11,10 @@ same packet is served through `subjects prompt`, `generate_start`,
 and `art_needs` alike, so the agent route and the studio plan the
 same per-panel runs. The composition itself moved into
 `depthdriver/style/panels.py`, spoken by the composer and the studio
-both; the studio's panel jobs behave as they did. A generate-kind
+both; the studio's panel jobs now take the composer's feed as their
+own (their parallel cast-feed computation is removed, and the used
+entry's cast note is read off the plan's cast records), and behave
+as they did. A generate-kind
 plan on a panels step that names no panel now refuses in plain words
 and names the step's panels, and `art_needs` attaches one packet per
 missing panel row to a panels step in gap state, where a single

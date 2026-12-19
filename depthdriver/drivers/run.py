@@ -542,11 +542,14 @@ def plan(game, kind: str, *, type_id: str, step: str, subject: str | None = None
                                        "has, so the cast is carried by their words in the "
                                        "prompt alone.")
             else:
+                for cid, _path in fed:
+                    panel_notes.append(f"panel {panel}: {cid}'s approved picture goes "
+                                       "in as a reference picture.")
                 if unfed:
-                    names = ", ".join(cid for cid, _path in unfed)
+                    unfed_names = ", ".join(cid for cid, _path in unfed)
                     panel_notes.append(f"panel {panel}: {w['label']} has room for {room} "
-                                       f"reference picture(s) here, so {names} are carried "
-                                       "by their words alone.")
+                                       f"reference picture(s) here, so {unfed_names} are "
+                                       "carried by their words alone.")
                 root = Path(game.root)
                 cast_records = [
                     {"path": path.relative_to(root).as_posix()

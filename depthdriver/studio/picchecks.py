@@ -446,15 +446,6 @@ class PictureChecksMixin:
                 and (view is None or self._still_view(s) == view)]
         return rows[0] if rows else None
 
-    def _cast_picture(self, doc: dict) -> dict | None:
-        """The picture a story scene's panel generation borrows for one cast
-        member — the one composition's pick (style/panels.py, issue #2512):
-        their approved portrait when they have one, else their newest
-        approved picture."""
-        from depthdriver.style import panels as panel_comp
-
-        return panel_comp.cast_picture(doc, self.root)
-
     def _run_body(self, job: Job, subject_id: str, step: str, pictures: list[Path], workflow: str,
                   gates: dict | None) -> tuple[dict, Path | None]:
         """Plate the pictures and build the body through the mesh driver, until one try passes.

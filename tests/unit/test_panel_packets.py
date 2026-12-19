@@ -170,6 +170,45 @@ class CastLend(PanelCase):
                             for w in plan.warnings), plan.warnings)
         self.assertIn(SUMMARY, plan.composed["prompt"])
 
+    def test_a_partial_feed_fills_the_room_and_names_the_rest(self):
+        # A one-slot workflow (sdxl, pinned as the studio's own test pins
+        # it) and two cast members with approved pictures: the first in
+        # cast order is fed, the second is named as carried by words —
+        # and the plan completes.
+        root = template_game("Panel packets sdxl")
+        cfg = root / "depthdriver.toml"
+        cfg.write_text(cfg.read_text() + '\n[models]\nstill = "sdxl"\n')
+        game = load_game(root)
+        store = Store(game, Layout.real(game))
+        for cid, name in (("guild-receptionist", "Guild Receptionist"),
+                          ("night-porter", "Night Porter")):
+            store.create("npc", name, cid)
+            doc = store.load(cid)
+            doc["sections"]["details"]["data"] = {
+                "summary": f"{name} of the guild.", "role": "staff",
+                "stationary": True}
+            pic = _png(root / "subjects" / "npc" / cid / "pic.png")
+            picreg.add_picture(doc, {"file": f"subjects/npc/{cid}/pic.png",
+                                     "state": "approved", "step": "body"})
+            store.save(doc)
+        store.create("story-scene", "Caught at the Bins", "caught-at-the-bins")
+        panels = [{"id": "caught", "description": "Two figures, arms folded.",
+                   "cast": ["guild-receptionist", "night-porter"],
+                   "player": "over-shoulder", "framing": "close two-shot"}]
+        doc = store.load("caught-at-the-bins")
+        doc["sections"]["panels"]["data"] = {"panels": panels}
+        store.save(doc)
+        plan = R.plan(game, "still", type_id="story-scene", step="panels",
+                      subject="caught-at-the-bins", fields={"panels": panels},
+                      store=store, panel="caught", seed=3)
+        self.assertEqual(len(plan.uploads), 1)
+        self.assertIn("guild-receptionist", str(plan.uploads[0]))
+        self.assertEqual(plan.refs_used[0]["subject"], "guild-receptionist")
+        self.assertTrue(any("night-porter" in w and "words alone" in w
+                            for w in plan.warnings), plan.warnings)
+        self.assertTrue(any("guild-receptionist's approved picture goes in" in w
+                            for w in plan.warnings), plan.warnings)
+
 
 class McpSurface(PanelCase):
     def setUp(self):

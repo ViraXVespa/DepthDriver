@@ -1045,7 +1045,7 @@
   },
  {
     "path": "depthdriver/drivers/run.py",
-    "bytes": 46360,
+    "bytes": 46568,
     "raises": [
       {
         "from": 34375,
@@ -1075,6 +1075,12 @@
         "from": 39577,
         "to": 46360,
         "reason": "the panels step's per-panel composition ported onto the shared composer: the new style/panels.py module, and growth in the composer, the MCP server, the CLI and the backends seam that serve it",
+        "issue": "#2512"
+      },
+      {
+        "from": 46360,
+        "to": 46568,
+        "reason": "the panels step's per-panel composition ported onto the shared composer: the new style/panels.py module, and growth in the composer, the MCP server, the CLI and the backends seam that serve it; the studio's parallel cast-feed computation removed",
         "issue": "#2512"
       }
     ]
@@ -1984,11 +1990,11 @@
  },
  {
     "path": "depthdriver/studio/panels.py",
-    "bytes": 25752
+    "bytes": 22000
   },
  {
     "path": "depthdriver/studio/picchecks.py",
-    "bytes": 91662,
+    "bytes": 91237,
     "raises": [
       {
         "from": 88940,
