@@ -1721,6 +1721,18 @@
     ]
   },
  {
+    "path": "depthdriver/smoke/specimens.py",
+    "bytes": 14986,
+    "raises": [
+      {
+        "from": null,
+        "to": 14986,
+        "reason": "the specimen record form gains the declaration (schema dd.smoke-specimens/2): specimens.py carries the /2 writer, its legs and readers",
+        "issue": "#2475"
+      }
+    ]
+  },
+ {
     "path": "depthdriver/smoke/verdicts.py",
     "bytes": 137052,
     "raises": [
