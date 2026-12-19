@@ -2520,23 +2520,29 @@
     ]
   },
  {
-  "path": "tools/issue_sort.py",
-  "bytes": 22034,
-  "raises": [
-   {
-    "from": null,
-    "to": 20833,
-    "reason": "issue #1901: the issue sorter is a new over-cap tool file, denominated in design/baseline-growth.d/",
-    "issue": "#1901"
-   },
-   {
-    "from": 20833,
-    "to": 22034,
-    "reason": "the state-label consolidation: route.py gains derive_state and the sorter stops writing state labels",
-    "issue": "#2242"
-   }
-  ]
- },
+    "path": "tools/issue_sort.py",
+    "bytes": 23094,
+    "raises": [
+      {
+        "from": null,
+        "to": 20833,
+        "reason": "issue #1901: the issue sorter is a new over-cap tool file, denominated in design/baseline-growth.d/",
+        "issue": "#1901"
+      },
+      {
+        "from": 20833,
+        "to": 22034,
+        "reason": "the state-label consolidation: route.py gains derive_state and the sorter stops writing state labels",
+        "issue": "#2242"
+      },
+      {
+        "from": 22034,
+        "to": 23094,
+        "reason": "the organization layer restated on the restored address (issue #2471): route.py gains the filled map's jobs parser, the address derivation and door-first selection; the sorter's suggestion headlines the address; the organization doc's taxonomy, birth field and triage rule are restated from the settlement",
+        "issue": "#2471"
+      }
+    ]
+  },
  {
   "path": "tools/meshset/construct.py",
   "bytes": 10045
@@ -2733,7 +2739,7 @@
  },
  {
     "path": "tools/route.py",
-    "bytes": 19052,
+    "bytes": 25399,
     "raises": [
       {
         "from": null,
@@ -2752,6 +2758,12 @@
         "to": 19097,
         "reason": "the state-label consolidation: route.py gains derive_state and the sorter stops writing state labels",
         "issue": "#2242"
+      },
+      {
+        "from": 19052,
+        "to": 25399,
+        "reason": "the organization layer restated on the restored address (issue #2471): route.py gains the filled map's jobs parser, the address derivation and door-first selection; the sorter's suggestion headlines the address; the organization doc's taxonomy, birth field and triage rule are restated from the settlement",
+        "issue": "#2471"
       }
     ]
   },

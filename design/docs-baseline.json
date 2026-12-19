@@ -336,23 +336,29 @@
   ]
  },
  {
-  "path": "design/issue-organization.md",
-  "bytes": 20627,
-  "raises": [
-   {
-    "from": 13622,
-    "to": 16922,
-    "reason": "issue #1901: the sorting revision grows design/issue-organization.md and the code-map patch grows design/code-map.md, both denominated in design/baseline-growth.d/",
-    "issue": "#1901"
-   },
-   {
-    "from": 16922,
-    "to": 20627,
-    "reason": "the state-label consolidation: issue-organization.md restates the state axis in the consolidated vocabulary and records the consolidation revision",
-    "issue": "#2242"
-   }
-  ]
- },
+    "path": "design/issue-organization.md",
+    "bytes": 25239,
+    "raises": [
+      {
+        "from": 13622,
+        "to": 16922,
+        "reason": "issue #1901: the sorting revision grows design/issue-organization.md and the code-map patch grows design/code-map.md, both denominated in design/baseline-growth.d/",
+        "issue": "#1901"
+      },
+      {
+        "from": 16922,
+        "to": 20627,
+        "reason": "the state-label consolidation: issue-organization.md restates the state axis in the consolidated vocabulary and records the consolidation revision",
+        "issue": "#2242"
+      },
+      {
+        "from": 20627,
+        "to": 25239,
+        "reason": "the organization layer restated on the restored address (issue #2471): route.py gains the filled map's jobs parser, the address derivation and door-first selection; the sorter's suggestion headlines the address; the organization doc's taxonomy, birth field and triage rule are restated from the settlement",
+        "issue": "#2471"
+      }
+    ]
+  },
  {
     "path": "design/mcp-server.md",
     "bytes": 116515,
