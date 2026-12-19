@@ -6196,9 +6196,13 @@ class ShellContract(unittest.TestCase):
         for path in ("/index.html", "/studio.css", "/js/app.js", "/js/views_smoke.js", "/sw.js"):
             status, headers, data = self.one("GET", path)
             self.assertEqual((status, data), (200, index), path)
-        # a directory address is the app's door, never a listing
-        status, headers, _ = self.one("GET", "/js/")
+        # a directory address is never a listing of the bundle: an
+        # address inside the bundle's own tree redirects to the app's
+        # door, and a legacy directory answers with the entry page
+        status, headers, _ = self.one("GET", "/assets/")
         self.assertEqual((status, headers.get("location")), (301, "/app/"))
+        status, _, data = self.one("GET", "/js/")
+        self.assertEqual((status, data), (200, index))
         # HEAD on an app file: the file's headers, no body
         status, headers, data = self.req("HEAD", "/app/icon.svg")
         self.assertEqual(status, 200)
