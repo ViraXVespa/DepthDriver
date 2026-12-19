@@ -1,0 +1,1 @@
+[{"baseline": "design/docs-baseline.json", "from": null, "issue": "#2367", "path": "design/suite-map.md", "reason": "the suite-to-address record (plan step 38): 232 entries, one per suite in the stated population, each naming the row it proves; the record's size is its population, stated whole rather than trimmed to the tier", "to": 18771}]
