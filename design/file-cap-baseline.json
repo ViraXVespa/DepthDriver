@@ -2238,7 +2238,7 @@
  },
  {
     "path": "tools/affected_tests.py",
-    "bytes": 27642,
+    "bytes": 27967,
     "raises": [
       {
         "from": 25726,
@@ -2287,6 +2287,12 @@
         "to": 27666,
         "reason": "issue #2403 (the banned-word scrub 3/5): the remaining code's accounting word is renamed in plain words; the longer plain words grow two files past their recorded sizes; the growth stands as recorded debt",
         "issue": "#2403"
+      },
+      {
+        "from": 27642,
+        "to": 27967,
+        "reason": "the suite-record agreement pin's registry note (issue #2368): GUARD_INPUTS' header now states the agreement the SuiteMapAgreement pins check, and the dead scenarios/ pattern retires \u2014 the growth is the note",
+        "issue": "#2368"
       }
     ]
   },
