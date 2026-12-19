@@ -290,12 +290,18 @@
         "to": 13852,
         "reason": "issue #1013 piece C, the subject LoRA slot: register-lora (CLI + MCP twin + its doc rows), the subject tier in the style merge and composition, the run plan's subject-LoRA read, the verb-registration exemption, and the regenerated MCP/what-it-does inventories the new verb requires",
         "issue": "#1013"
+      },
+      {
+        "from": 13852,
+        "to": 13870,
+        "reason": "Plan step 29: the code-map gains the tools/carry_guard.py row in its Repo tooling system; the baselined doc grows by the row's entry.",
+        "issue": "#2366"
       }
     ]
   },
  {
     "path": "design/contributor-protocol.md",
-    "bytes": 29129,
+    "bytes": 30209,
     "raises": [
       {
         "from": 28639,
@@ -308,6 +314,12 @@
         "to": 29129,
         "reason": "the claim key re-derived under the address: the claim convention restated in design/issue-organization.md and the claim form restated in design/contributor-protocol.md (issue #2472)",
         "issue": "#2472"
+      },
+      {
+        "from": 29129,
+        "to": 30209,
+        "reason": "the gather packet prescription in design/contributor-protocol.md \u00a78 step 4 restated to the address form (plan step 36, denominated on issue #431): resolution through the map first, the packet as the map's own assembly for the resolved address \u2014 the job's doc, the door's read_when, and the code-map row of every system the door declares",
+        "issue": "#431"
       }
     ]
   },

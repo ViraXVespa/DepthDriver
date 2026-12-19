@@ -67,18 +67,31 @@ file_types:
 
 # The row→door join (the door axis of the adopted door/row
 # triage, GameRight #469): a door may declare the code-map
-# systems its doc governs in a `systems:` list — the batch
-# packet for a row (`gameright doc roadmap batch --row
-# <system>`) ingests its governing doors' packets, so the
-# join is declared here, never guessed from prose. Every
-# code-map row needs a join decision: a door's `systems:`
-# list, or a deliberate entry in the top-level
-# `doorless_systems:` list below. `gameright doc roadmap
-# check` judges a declared join like the code map itself —
-# an undecided row fails it, and a batch packet on an
-# undecided row refuses outright. A row may be governed by
-# several doors (the packet ingests them all); a door may
-# govern several rows, or none: the index and code-map
+# systems its doc governs in a `systems:` list — the join
+# is declared here, never guessed from prose. The gather
+# packet for a job's work assembles by the job's address
+# from this map: the job's doc, the door's `read_when`,
+# and the code-map row of every system a door joins here.
+# The batch packet for a row (`gameright doc roadmap
+# batch --row <system>`) stands as the batch owner's
+# queue ingestion, ingesting its governing doors'
+# packets; its use as the gather packet for a job's work
+# is retired. Every code-map row needs a join decision:
+# a door's `systems:` list, or a deliberate entry in the
+# top-level `doorless_systems:` list below. `gameright
+# doc roadmap check` judges a declared join like the
+# code map itself — an undecided row fails it, and a
+# batch packet on an undecided row refuses outright. One
+# entry names no code-map row of this tree:
+# contributor-protocol's `gameright-prove` — the coupled
+# prove tooling's own row, which stands in GameRight's
+# code map, governed here so the prove umbrella's
+# verdicts carry that door's address (plan step 37,
+# issue #2367); no packet row is read from it in this
+# tree. A
+# row may be governed by several doors (the batch packet
+# ingests them all); a door may govern several rows, or
+# none: the index and code-map
 # doors route the design docs' own organization, and
 # story-scenes' built code rides the Studio row under
 # studio-rebuild — its doc's subject files by door, per
@@ -162,6 +175,16 @@ doors:
   contributor-protocol:
     file: design/contributor-protocol.md
     read_when: "contributing to this repo as an agent: identity and the registry, claims and the claimable scope, filing, verification, and how external work is gated"
+    # The prove row's join (plan step 37, issue #2367): the prove
+    # umbrella's checks answer to the gameright-prove package, a row
+    # of the coupled tooling's map, not of this tree's code map.
+    # This door governs it — its doc carries verification and merge
+    # gating — so the umbrella's verdict lines carry this door's
+    # address and its selection keys on it. The door divides its
+    # work under its own job names, none of them prove's division
+    # names, so verdicts carry the door alone: the carried form's
+    # stated outcome for such a door, never a guessed job.
+    systems: [gameright-prove]
     jobs:
       identity: design/contributor-protocol.md
       claims: design/contributor-protocol.md
