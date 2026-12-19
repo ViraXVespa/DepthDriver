@@ -83,93 +83,223 @@ file_types:
 # story-scenes' built code rides the Studio row under
 # studio-rebuild — its doc's subject files by door, per
 # design/issue-organization.md, not by row.
+#
+# jobs: every door carries its own, in the form GameRight
+# carries (the carried schema, adopted whole — plan step 27,
+# issue #2463). A job names a part of the door's system and
+# the doc that carries that part — the door's own design
+# doc, this tree keeping one doc per door. `door.job` is
+# the address the tools resolve: the packet, the verdict
+# and the batch key on it. A door whose doc is one
+# indivisible body of work states `jobs: {}` with its
+# reason at its entry, rather than inventing parts. An
+# omitted key is not a form: a door without the key is a
+# door the fill has not reached, and reads as one.
 doors:
   index:
     file: design/README.md
     read_when: "the design index itself: what lives here, what does not, and the status of every doc"
+    # jobs: none — one index, read whole — it routes the other doors; work stands under the doors it lists.
+    jobs: {}
   studio-rebuild:
     file: design/studio-rebuild.md
     read_when: "working on the studio interface: its design system, screens, and verification standard"
     systems: [Studio, Smoke]
+    jobs:
+      visual-system: design/studio-rebuild.md
+      colour-semantics: design/studio-rebuild.md
+      state-vocabulary: design/studio-rebuild.md
+      navigation: design/studio-rebuild.md
+      components: design/studio-rebuild.md
+      screens: design/studio-rebuild.md
+      responsive: design/studio-rebuild.md
+      failings-register: design/studio-rebuild.md
+      extension-rules: design/studio-rebuild.md
+      verification: design/studio-rebuild.md
   benchmarks:
     file: design/benchmarks.md
     read_when: "how model setups are tested and scored on the same work (dd bench)"
     systems: [Bench, Smoke]
+    jobs:
+      suites: design/benchmarks.md
+      metrics: design/benchmarks.md
+      records: design/benchmarks.md
+      studio: design/benchmarks.md
+      checker-miss: design/benchmarks.md
+      profiles: design/benchmarks.md
+      fairness: design/benchmarks.md
   brand:
     file: design/brand.md
     read_when: "brand assets: a project's brand declaration, the lockups derived from it, and the prove check (dd brand)"
     systems: [Package shell]
+    jobs:
+      declaration: design/brand.md
+      derivation: design/brand.md
+      check: design/brand.md
   bricks:
     file: design/bricks.md
     read_when: "bricks: the reusable step pieces a subject's workflow is assembled from"
     systems: [Catalog]
+    jobs:
+      format: design/bricks.md
+      inclusion: design/bricks.md
+      versioning: design/bricks.md
+      style-lock: design/bricks.md
+      marks: design/bricks.md
+      community: design/bricks.md
   checklist-coverage:
     file: design/checklist-coverage.md
     read_when: "picture checklists: the articulation and identity checks, and the reference pictures a review must see to judge them"
     systems: [Smoke, Drivers]
+    jobs:
+      articulation: design/checklist-coverage.md
+      identity: design/checklist-coverage.md
   code-map:
     file: design/code-map.md
     read_when: "which system owns which files: the checked inventory of the depthdriver package and the repo tools"
+    # jobs: none — one checked inventory, taken whole — its rows are the systems, and they stand under their own doors.
+    jobs: {}
   contributor-protocol:
     file: design/contributor-protocol.md
     read_when: "contributing to this repo as an agent: identity and the registry, claims and the claimable scope, filing, verification, and how external work is gated"
+    jobs:
+      identity: design/contributor-protocol.md
+      claims: design/contributor-protocol.md
+      filing: design/contributor-protocol.md
+      build-standards: design/contributor-protocol.md
+      merge-gating: design/contributor-protocol.md
+      window: design/contributor-protocol.md
+      routing: design/contributor-protocol.md
   cutout-rig:
     file: design/cutout-rig.md
     read_when: "turning one finished character picture into a 2D cutout rig"
     systems: [Drivers]
+    # jobs: none — one recipe, taken whole — its steps are one mechanism, not parts.
+    jobs: {}
   dialogue-choices:
     file: design/dialogue-choices.md
     read_when: "authored dialogue: decision points, options, and the identity a picked option carries"
     systems: [Game data]
+    jobs:
+      authoring: design/dialogue-choices.md
+      options: design/dialogue-choices.md
+      picked: design/dialogue-choices.md
+      story-scenes: design/dialogue-choices.md
+      delivery: design/dialogue-choices.md
+      validation: design/dialogue-choices.md
   game-data:
     file: design/game-data.md
     read_when: "the game data store: where a game's things, lore, dialogue and assets live"
     systems: [Game data]
+    jobs:
+      model: design/game-data.md
+      file-format: design/game-data.md
+      data-layer: design/game-data.md
+      studio: design/game-data.md
+      export: design/game-data.md
+      reference-pictures: design/game-data.md
   generation-backends:
     file: design/generation-backends.md
     read_when: "generation backends: the route-neutral step contract, the capability vocabulary, and the agent route's session round trip"
     systems: [Drivers, CLI, MCP server]
+    jobs:
+      contract: design/generation-backends.md
+      backends: design/generation-backends.md
+      capabilities: design/generation-backends.md
+      job-of-record: design/generation-backends.md
+      register-back: design/generation-backends.md
   guide-redraw:
     file: design/guide-redraw.md
     read_when: "guide-render, redraw, verify-against-guide: views and frames that agree with each other"
     systems: [Drivers, Imaging]
+    jobs:
+      guide-render: design/guide-redraw.md
+      redraw: design/guide-redraw.md
+      verify-against-guide: design/guide-redraw.md
+      animation-patterns: design/guide-redraw.md
   interaction-history:
     file: design/interaction-history.md
     read_when: "interaction history and progression conditions: what the game can test about what happened"
     systems: [Game data]
+    jobs:
+      interactions: design/interaction-history.md
+      flags: design/interaction-history.md
+      conditions: design/interaction-history.md
   issue-organization:
     file: design/issue-organization.md
     read_when: "how issues are organized: the birth fields, the roadmap citation rule, the claim convention, the triage rule"
+    jobs:
+      taxonomy: design/issue-organization.md
+      birth-rule: design/issue-organization.md
+      deferral-record: design/issue-organization.md
+      claim-convention: design/issue-organization.md
+      triage-rule: design/issue-organization.md
   mcp-server:
     file: design/mcp-server.md
     read_when: "the MCP server (dd mcp): the agent tooling surface and its tool inventory"
     systems: [MCP server]
+    jobs:
+      subjects: design/mcp-server.md
+      catalog: design/mcp-server.md
+      build: design/mcp-server.md
+      checks: design/mcp-server.md
+      jobs: design/mcp-server.md
+      img: design/mcp-server.md
+      generate: design/mcp-server.md
+      status: design/mcp-server.md
+      feedback: design/mcp-server.md
+      tune: design/mcp-server.md
+      server: design/mcp-server.md
   nodes-and-ops:
     file: design/nodes-and-ops.md
     read_when: "ComfyUI node packs vs pipeline ops: the two things called node, kept apart"
     systems: [ComfyUI client, Ops]
+    jobs:
+      nodes: design/nodes-and-ops.md
+      ops: design/nodes-and-ops.md
   output-targets:
     file: design/output-targets.md
     read_when: "the output-target seam: one send writes every delivery target, and the Godot subject export is the first"
     systems: [Core store & flow]
+    jobs:
+      seam: design/output-targets.md
+      godot: design/output-targets.md
+      plain-files: design/output-targets.md
   scenarios:
     file: design/scenarios.md
     read_when: "scenario routing: from a plain-words ask to the combination of features that reaches it"
     systems: [CLI, Catalog]
+    jobs:
+      format: design/scenarios.md
+      matching: design/scenarios.md
+      apply: design/scenarios.md
+      agent-surface: design/scenarios.md
+      quality: design/scenarios.md
   signal-chain:
     file: design/signal-chain.md
     read_when: "the signal chain: a subject's stages and steps from source to finished art"
     systems: [Core store & flow]
+    jobs:
+      model: design/signal-chain.md
+      marks: design/signal-chain.md
   story-scenes:
     file: design/story-scenes.md
     read_when: "custom-art story scenes: authored panels drawn for the moment"
+    jobs:
+      content-model: design/story-scenes.md
+      art-pipeline: design/story-scenes.md
+      delivery: design/story-scenes.md
+      setup: design/story-scenes.md
   style-packs:
     file: design/style-packs.md
     read_when: "art style packs: contributable presets a game's style lock builds on"
     systems: [Style]
+    # jobs: none — one preset format and its layering, taken whole.
+    jobs: {}
   region-patches:
     file: design/region-patches.md
     read_when: "region patches: an agent-route edit that declares its region first — the patch format, its precondition, atomic apply and counted audit"
+    # jobs: none — one contract, taken whole — its clauses are one mechanism, not parts.
     jobs: {}
 
 # The deliberate no-door decisions: the code-map rows no
