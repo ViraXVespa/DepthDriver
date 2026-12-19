@@ -2604,7 +2604,7 @@
       },
       {
         "from": 35029,
-        "to": 46207,
+        "to": 46200,
         "reason": "chain precedence (GameRight #1326): the feeder reads the chain-route declaration record and honors candidacy, reservation and gap-naming; its tests grow with the claim's cases",
         "issue": "#2522"
       }
