@@ -49,14 +49,10 @@ export function Menu({
         {d.desc && <span className="t-small text-ink-2">{d.desc}</span>}
       </>
     );
-    return d.appPath !== undefined ? (
+    return (
       <Link key={d.key} to={d.appPath} className={cls} aria-current={here ? "page" : undefined}>
         {body}
       </Link>
-    ) : (
-      <a key={d.key} href={d.oldHref} className={cls}>
-        {body}
-      </a>
     );
   };
 

@@ -209,7 +209,10 @@ class ServedNameTests(unittest.TestCase):
 
     def test_a_demo_serve_answers_to_its_declared_name(self) -> None:
         port = self.serve(demo=True, demo_name="demo.example")
-        self.assertEqual(self.get(port, "/", "demo.example"), 200)
+        # the root redirects into the app (#2477); the app answers
+        # under the declared name
+        self.assertEqual(self.get(port, "/", "demo.example"), 301)
+        self.assertEqual(self.get(port, "/app/", "demo.example"), 200)
         self.assertEqual(self.get(port, "/api/studio/subjects", "demo.example"), 200)
         self.assertEqual(self.get(port, "/api/studio/subjects", "attacker.example"), 403)
 

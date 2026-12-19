@@ -6,19 +6,19 @@
 
 The build story (SPA design §3, issue #714; step 0 is #757): Node.js and
 npm run on the VM only — never on the laptop. A worker finishing an SPA
-surface commits the source only: the finished bundle
-(depthdriver/studio/app/dist/) is machine-carried (issue #2107), so the
-laptop's ordinary deploy pull still carries it like any other file, but
-no app change carries it by hand. After a source change lands, the
-landing worker runs this on the landed main and lands the rebuilt bundle
-as its own carry pull request; tools/app_bundle_check.py judges the pull
-requests (a change mixing bundle and other content is refused, a carry
-is judged byte-exact against the build, a sources-only change passes
-with the owed carry printed). The --check mode is the freshness read:
-it rebuilds from the committed source and fails, naming the differing
+surface commits the rebuilt bundle with the sources: the finished bundle
+(depthdriver/studio/app/dist/) rides in the same change, a generated
+file under the registry, so the laptop's ordinary deploy pull still
+carries it like any other file. tools/app_bundle_check.py is the pull
+requests' verify: on any change that touches the app it runs this build,
+and the carried bundle must be exactly what the change's sources build.
+(The carriage rule of issue #2107 — sources only, the bundle landed
+afterwards as its own carry pull request, mixed changes refused — is
+retired, issue #2517.) The --check mode is the freshness read: it
+rebuilds from the committed source and fails, naming the differing
 files, when the committed bundle is not what the source produces — the
 read the landed tree gets from .github/workflows/app-bundle.yml, and
-the build the carry judgement runs.
+the build the verify runs.
 
 The build is byte-deterministic (same source + locked dependencies in,
 same bundle out — the app's theme.css keeps the bundle itself out of
@@ -178,8 +178,8 @@ def main(argv: list[str] | None = None) -> int:
               "the build from the committed source differs:", file=sys.stderr)
         for name in stale:
             print(f"  {name}", file=sys.stderr)
-        print("Rebuild with `python tools/build_app.py` and land the result "
-              "as its own bundle-carry pull request.",
+        print("Rebuild with `python tools/build_app.py` and carry the "
+              "result in the same change.",
               file=sys.stderr)
         return 1
     print("build_app: the committed studio app bundle is current")

@@ -53,7 +53,7 @@ packages = [
 "depthdriver.profiles" = "profiles"
 
 [tool.setuptools.package-data]
-depthdriver = ["catalog/*.yaml", "templates/**/*", "templates/**/.gitignore", "templates/**/.gitkeep", "studio/web/*", "studio/web/js/*", "studio/app/dist/*", "studio/app/dist/assets/*"]
+depthdriver = ["catalog/*.yaml", "templates/**/*", "templates/**/.gitignore", "templates/**/.gitkeep", "studio/app/dist/*", "studio/app/dist/assets/*"]
 "depthdriver.schemas" = ["*.json"]
 "depthdriver.mcp" = ["*.yaml"]
 "depthdriver.comfy" = ["*.json"]

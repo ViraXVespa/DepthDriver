@@ -1,8 +1,9 @@
-"""The Smoke item-view settings are one shape, checked on both frontends.
+"""The Smoke item-view settings are one shape, checked on the one frontend.
 
 The key and the fields live in depthdriver/studio/item_view.json.
-The SPA type and the legacy page each still carry their own copy,
-and this test fails when either copy leaves that shape (issue #969).
+The SPA carries the only copy since the cutover (issue #2477) retired
+the legacy page; this test fails when the SPA's copy leaves that
+shape (issue #969).
 """
 import json
 import re
@@ -13,15 +14,12 @@ from tests.helpers import REPO
 SPEC = REPO / "depthdriver" / "studio" / "item_view.json"
 SPA_UI = REPO / "depthdriver" / "studio" / "app" / "src" / "smoke" / "ui.tsx"
 SPA_SMOKE = REPO / "depthdriver" / "studio" / "app" / "src" / "surfaces" / "Smoke.tsx"
-WEB = REPO / "depthdriver" / "studio" / "web" / "js" / "views_smoke.js"
-
-
 def _js_bool(value: bool) -> str:
     return "true" if value else "false"
 
 
 class ItemViewSettings(unittest.TestCase):
-    def test_both_frontends_match_the_one_shape(self):
+    def test_the_frontend_matches_the_one_shape(self):
         spec = json.loads(SPEC.read_text(encoding="utf-8"))
         fields = spec["fields"]
         defaults = spec["defaults"]
@@ -44,17 +42,6 @@ class ItemViewSettings(unittest.TestCase):
         )
         self.assertIn(base, smoke)
 
-        web = WEB.read_text(encoding="utf-8")
-        self.assertIn(f'const ITEM_VIEW_KEY = "{key}"', web)
-        self.assertIn(f'let itemLayout = "{defaults["layout"]}"', web)
-        self.assertIn(f'let itemRefs = {_js_bool(defaults["refs"])}', web)
-        self.assertIn(f'let itemEqualSize = {_js_bool(defaults["equalSize"])}', web)
-        for name in spec["layout"]:
-            self.assertIn(f'saved.layout === "{name}"', web)
-        save = re.search(r"function saveItemView\(\) \{.*?\n\}", web, re.S)
-        self.assertIsNotNone(save, "the legacy page does not save the item view")
-        saved = re.findall(r"(\w+)\s*:", save.group(0))
-        self.assertEqual([name for name in saved if name in fields], fields)
 
 
 if __name__ == "__main__":

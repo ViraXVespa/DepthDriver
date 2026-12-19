@@ -21,7 +21,7 @@ from depthdriver.drivers import run as runner
 from depthdriver.studio import backend as backend_mod
 
 REPO = Path(__file__).resolve().parents[2]
-PLAN_JS = REPO / "depthdriver" / "studio" / "web" / "js" / "form_plan.js"
+PLAN_TS = REPO / "depthdriver" / "studio" / "app" / "src" / "surfaces" / "form-plan.ts"
 
 
 class DdInputDeclarations(unittest.TestCase):
@@ -115,14 +115,14 @@ class FormPlan(unittest.TestCase):
 
     def plan(self, fields, ctx=None):
         script = (
-            f"import {{ planForm, missingMessage }} from {json.dumps(str(PLAN_JS))};\n"
+            f"import {{ planForm, missingMessage }} from {json.dumps(str(PLAN_TS))};\n"
             f"const fields = {json.dumps(fields)};\n"
             f"const ctx = {json.dumps(ctx or {})};\n"
             "ctx.word = (s) => String(s).replace(/[-_]+/g, ' ').replace(/^\\w/, (c) => c.toUpperCase());\n"
             "const plan = planForm(fields, ctx);\n"
             "console.log(JSON.stringify(plan));\n"
         )
-        out = subprocess.run(["node", "--input-type=module", "-e", script],
+        out = subprocess.run(["node", "--experimental-strip-types", "--input-type=module", "-e", script],
                              capture_output=True, text=True, cwd=REPO)
         self.assertEqual(out.returncode, 0, out.stderr)
         return json.loads(out.stdout)
