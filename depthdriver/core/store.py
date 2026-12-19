@@ -13,8 +13,10 @@ or the game's export folder.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import re
+import shutil
 import unicodedata
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -90,6 +92,20 @@ def _json_copy(value):
     if isinstance(value, list):
         return [_json_copy(item) for item in value]
     return value
+
+
+def _same_bytes(a: Path, b: Path) -> bool:
+    """Whether two standing files hold the same bytes — the keep
+    fold's name-clash test, the same digest comparison the run
+    backends make when a landed file meets an existing one."""
+    def digest(path: Path) -> str:
+        h = hashlib.sha256()
+        with path.open("rb") as fh:
+            for chunk in iter(lambda: fh.read(1 << 20), b""):
+                h.update(chunk)
+        return h.hexdigest()
+
+    return a.stat().st_size == b.stat().st_size and digest(a) == digest(b)
 
 
 def _dig(doc: dict, dotted: str) -> object:
@@ -913,6 +929,66 @@ class Store:
                          "Reload the subject and make your change again, so neither "
                          "writer's change is lost")
 
+    def _resolve_picture(self, standing: str) -> Path | None:
+        """Where a registered picture path stands on disk, or None.
+        Registry paths are written relative to the game root; the
+        plain-files delivery target reads them against the content
+        root as well, and this reader follows the same two roots."""
+        for root in (self.game.root, self.game.content):
+            path = root / standing
+            if path.is_file():
+                return path
+        return None
+
+    def _picture_rel(self, path: Path) -> str:
+        """A picture path in the registry's written form: relative to
+        the game root, the form register-back and the Studio judge
+        both write."""
+        return path.resolve().relative_to(self.game.root.resolve()).as_posix()
+
+    def _keep_approved(self, doc: dict) -> None:
+        """Approval keeps (issue #2531). An approved picture's
+        committed copy stands in the subject's own art folder
+        (subjects/<type>/<id>/), beside the record — the Studio stills
+        judge has always made that copy at judgement time, but a state
+        can also be recorded through the record's other write paths
+        (the subjects set picture path among them), which left
+        approved panel art standing only in scratch while the export
+        named it inside the subject's folder. The store makes the
+        copy here, at save, beside the legacy fold, so the keep is a
+        property of the record and not of whichever surface recorded
+        the approval. A picture whose file stands nowhere cannot be
+        kept; the export names that gap when it is asked. A name
+        clash inside the folder takes the Studio judge's own cure:
+        the source folder's name prefixes the file name."""
+        from depthdriver.core import pictures as picreg
+
+        folder = self.lay.subjects / doc["type"] / doc["id"]
+        for entry in picreg.registry(doc).values():
+            if not isinstance(entry, dict) or entry.get("state") != "approved":
+                continue
+            kept = entry.get("kept")
+            if kept and self._resolve_picture(str(kept)) is not None:
+                continue
+            standing = picreg.picture_file(entry)
+            if not standing:
+                continue
+            src = self._resolve_picture(str(standing))
+            if src is None:
+                continue
+            if src.resolve().parent == folder.resolve():
+                entry["kept"] = self._picture_rel(src)
+                continue
+            dest = folder / src.name
+            if dest.is_file() and not _same_bytes(dest, src):
+                dest = folder / f"{src.parent.name}-{src.name}"
+            if dest.is_file() and not _same_bytes(dest, src):
+                continue  # both names stand taken by other bytes; the export names it
+            folder.mkdir(parents=True, exist_ok=True)
+            if not dest.is_file():
+                shutil.copy2(src, dest)
+            entry["kept"] = self._picture_rel(dest)
+
     def save(self, doc: dict, *, propagate: bool = True) -> dict:
         if isinstance(doc, ProjectedRecord):
             raise ValueError("this record is a projection — streams were left out when it was "
@@ -924,6 +1000,7 @@ class Store:
         from depthdriver.core import pictures
 
         pictures.convert_legacy(doc)
+        self._keep_approved(doc)
         self.validate(doc)
         doc["name"] = doc["name"].strip()
         self._save_one(doc)
@@ -955,6 +1032,7 @@ class Store:
                                  "read, and saving it would replace their data with empties. "
                                  "Read the subject again without exclusions to change it")
             pictures.convert_legacy(doc)
+            self._keep_approved(doc)
             self.validate(doc)
             doc["name"] = doc["name"].strip()
         written: list[dict] = []
@@ -1243,6 +1321,51 @@ class Store:
             raise ValueError("unknown area(s): " + ", ".join(unknown))
         return chosen
 
+    def _check_named_pictures(self, doc: dict, exported: dict) -> None:
+        """The pictures the built contract names — a panel's picture,
+        a slot's layers, a view's picture — must stand where the
+        contract says they stand: the subject's own art folder. One
+        that stands only in scratch (an approval the save fold has not
+        reached, on a record saved before it stood) or nowhere refuses
+        the export in plain words, naming the picture and where it
+        stands, rather than writing a document that names a file
+        where it does not stand (issue #2531)."""
+        from depthdriver.core import pictures as picreg
+
+        panels, layers, views = _lifted_pictures(doc)
+        folder = (self.lay.subjects / doc["type"] / doc["id"]).resolve()
+        problems: list[str] = []
+
+        def ask(kind: str, key: str, entry: dict) -> None:
+            standing = str(picreg.picture_file(entry))
+            src = self._resolve_picture(standing)
+            if src is not None and folder in src.resolve().parents:
+                return
+            name = Path(standing).name
+            if src is not None:
+                problems.append(f"{kind} {key}'s picture {name} stands at "
+                                f"{standing}, not in the subject's art folder")
+            else:
+                problems.append(f"{kind} {key}'s picture {name} is gone — "
+                                "it stands nowhere the store can find")
+
+        built_panels = {p["id"] for p in exported.get("panels") or []}
+        for pid, entry in panels.items():
+            if pid in built_panels:
+                ask("panel", pid, entry)
+        for (pid, layer), entry in layers.items():
+            if pid in built_panels:
+                ask("panel", f"{pid} (the {layer} layer)", entry)
+        built_views = {v["id"] for v in (exported.get("views") or {}).get("views") or []}
+        for vid, entry in views.items():
+            if vid in built_views:
+                ask("view", vid, entry)
+        if problems:
+            raise ValueError(
+                "the export names picture(s) that do not stand in the subject's "
+                f"art folder (subjects/{doc['type']}/{doc['id']}/): "
+                + "; ".join(problems))
+
     def _build_export(self, doc: dict, areas: list[str] | None, *, bypass_hard: bool, stamp: str) -> dict:
         """One subject's export document, built and validated against
         the contract; nothing is written. The send builds them all
@@ -1259,6 +1382,7 @@ class Store:
             "exported_at": stamp,
         }
         pack_contract(doc, exported, chosen)
+        self._check_named_pictures(doc, exported)
         if hard and bypass_hard:
             exported["bypassed"] = hard
         # The export is the game contract (docs/EXPORT.md): what is written
@@ -1454,6 +1578,37 @@ def pack_contract(doc: dict, exported: dict, chosen: list[str]) -> None:
         exported["panels"] = panels
 
 
+def _lifted_pictures(doc: dict) -> tuple[dict[str, dict],
+                                          dict[tuple[str, str], dict],
+                                          dict[str, dict]]:
+    """The approved registry entries the contract's lifts name, as the
+    entries themselves: per panel, per (panel, layer) and per view,
+    the newest registered winning — the one scan _panel_set and
+    _view_set both read, kept in one place so the export's standing
+    check (Store._check_named_pictures) reads the same winners the
+    lifts name."""
+    from depthdriver.core import pictures as picreg
+
+    panels: dict[str, dict] = {}
+    layers: dict[tuple[str, str], dict] = {}
+    views: dict[str, dict] = {}
+    for entry in picreg.registry(doc).values():
+        if not isinstance(entry, dict) or entry.get("state") != "approved":
+            continue
+        if not picreg.picture_file(entry):
+            continue
+        panel = entry.get("panel")
+        if panel:
+            if entry.get("layer"):
+                layers[(str(panel), str(entry["layer"]))] = entry
+            else:
+                panels[str(panel)] = entry
+        view_for = entry.get("view_for")
+        if view_for:
+            views[str(view_for)] = entry
+    return panels, layers, views
+
+
 def _view_set(doc: dict, chosen: list[str]) -> dict | None:
     """The linked view set a subject declares (a building's exterior/interior
     pictures and the doors between them), lifted from the first chosen section
@@ -1491,14 +1646,9 @@ def _view_set(doc: dict, chosen: list[str]) -> dict | None:
         return None
     from depthdriver.core import pictures as picreg
 
-    pictures: dict[str, str] = {}
-    for entry in picreg.registry(doc).values():
-        view_for = entry.get("view_for") if isinstance(entry, dict) else None
-        if not view_for or entry.get("state") != "approved":
-            continue
-        standing = picreg.picture_file(entry)
-        if standing:
-            pictures[str(view_for)] = Path(str(standing)).name
+    _panels, _layers, view_entries = _lifted_pictures(doc)
+    pictures = {vid: Path(str(picreg.picture_file(entry))).name
+                for vid, entry in view_entries.items()}
     for row in declared:
         if row["id"] in pictures:
             row["picture"] = pictures[row["id"]]
@@ -1539,21 +1689,11 @@ def _panel_set(doc: dict, chosen: list[str]) -> list[dict] | None:
         return None
     from depthdriver.core import pictures as picreg
 
-    pictures: dict[str, str] = {}
-    layers: dict[tuple[str, str], str] = {}
-    for entry in picreg.registry(doc).values():
-        if not isinstance(entry, dict):
-            continue
-        panel = entry.get("panel")
-        if not panel or entry.get("state") != "approved":
-            continue
-        standing = picreg.picture_file(entry)
-        if standing:
-            fname = Path(str(standing)).name
-            if entry.get("layer"):
-                layers[(str(panel), str(entry["layer"]))] = fname
-            else:
-                pictures[str(panel)] = fname
+    panel_entries, layer_entries, _views = _lifted_pictures(doc)
+    pictures = {pid: Path(str(picreg.picture_file(entry))).name
+                for pid, entry in panel_entries.items()}
+    layers = {key: Path(str(picreg.picture_file(entry))).name
+              for key, entry in layer_entries.items()}
     for entry in declared:
         src = rows[entry["id"]]
         if str(src.get("player") or "absent") != "slot":
