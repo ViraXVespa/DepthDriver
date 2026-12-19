@@ -163,7 +163,7 @@
  },
  {
     "path": "design/code-map.md",
-    "bytes": 14215,
+    "bytes": 14332,
     "raises": [
       {
         "from": 12272,
@@ -338,6 +338,12 @@
         "to": 14242,
         "reason": "DD #2526: the fixed mesh reviewer protocol \u2014 protocol.py is the new protocol module, run.py grows by the protocol wiring in judge_reading and live_readings, and the code-map's Repo tooling row names protocol.py",
         "issue": "#2526"
+      },
+      {
+        "from": 14215,
+        "to": 14332,
+        "reason": "the code-map render committed at the verify-only adoption (issue #2478) picks up standing unmapped files other landings left behind their renders; the map grows by their rows",
+        "issue": "#2478"
       }
     ]
   },
