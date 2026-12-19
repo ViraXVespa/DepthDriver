@@ -616,9 +616,17 @@
   ]
  },
  {
-  "path": "design/studio-rebuild.md",
-  "bytes": 73309
- },
+    "path": "design/studio-rebuild.md",
+    "bytes": 73404,
+    "raises": [
+      {
+        "from": 73309,
+        "to": 73404,
+        "reason": "the design table gains the --fail-deep row so the table and the token file agree",
+        "issue": "#1904"
+      }
+    ]
+  },
  {
   "path": "design/suite-map.md",
   "bytes": 18852,

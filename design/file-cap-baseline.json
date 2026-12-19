@@ -570,17 +570,23 @@
   ]
  },
  {
-  "path": "depthdriver/core/jobs.py",
-  "bytes": 21908,
-  "raises": [
-   {
-    "from": 16895,
-    "to": 21908,
-    "reason": "the jobs registry takes one cross-process lock, caps retained events, and refuses a second GPU job while one is queued or running",
-    "issue": "#1847"
-   }
-  ]
- },
+    "path": "depthdriver/core/jobs.py",
+    "bytes": 22219,
+    "raises": [
+      {
+        "from": 16895,
+        "to": 21908,
+        "reason": "the jobs registry takes one cross-process lock, caps retained events, and refuses a second GPU job while one is queued or running",
+        "issue": "#1847"
+      },
+      {
+        "from": 21908,
+        "to": 22219,
+        "reason": "the seen stamp and its route: the jobs record and the studio API grew by the record they now carry",
+        "issue": "#1903"
+      }
+    ]
+  },
  {
     "path": "depthdriver/core/migrations.py",
     "bytes": 19328,
@@ -1947,29 +1953,35 @@
   "bytes": 14460
  },
  {
-  "path": "depthdriver/studio/api.py",
-  "bytes": 24420,
-  "raises": [
-   {
-    "from": 23790,
-    "to": 24121,
-    "reason": "the jobs registry takes one cross-process lock, caps retained events, and refuses a second GPU job while one is queued or running",
-    "issue": "#1847"
-   },
-   {
-    "from": 24121,
-    "to": 24156,
-    "reason": "the #1919 mine-marking lands on all four surfaces at once: the CLI answer, the Studio data save and section save, and the MCP set answers with their flagged list",
-    "issue": "#1919"
-   },
-   {
-    "from": 24156,
-    "to": 24420,
-    "reason": "the POST /data/<type>/<id>/remove route delegating to remove_subject",
-    "issue": "#1954"
-   }
-  ]
- },
+    "path": "depthdriver/studio/api.py",
+    "bytes": 25228,
+    "raises": [
+      {
+        "from": 23790,
+        "to": 24121,
+        "reason": "the jobs registry takes one cross-process lock, caps retained events, and refuses a second GPU job while one is queued or running",
+        "issue": "#1847"
+      },
+      {
+        "from": 24121,
+        "to": 24156,
+        "reason": "the #1919 mine-marking lands on all four surfaces at once: the CLI answer, the Studio data save and section save, and the MCP set answers with their flagged list",
+        "issue": "#1919"
+      },
+      {
+        "from": 24156,
+        "to": 24420,
+        "reason": "the POST /data/<type>/<id>/remove route delegating to remove_subject",
+        "issue": "#1954"
+      },
+      {
+        "from": 24420,
+        "to": 25228,
+        "reason": "the seen stamp and its route: the jobs record and the studio API grew by the record they now carry",
+        "issue": "#1903"
+      }
+    ]
+  },
  {
   "path": "depthdriver/studio/fakes.py",
   "bytes": 16775
