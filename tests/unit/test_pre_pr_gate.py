@@ -101,7 +101,7 @@ class Timed(unittest.TestCase):
         once, in check_declared (see LandingConsumption's incapable
         install test). Before the #2013 swap this runner judged
         incapacity itself; that second judgment is retired."""
-        r = pg.timed("demo freshness",
+        r = pg.timed("claim",
                      py("import sys; print('error: invalid choice: prove', file=sys.stderr); "
                         "raise SystemExit(2)"))
         self.assertEqual(r.verdict, pg.MISS)
@@ -168,7 +168,7 @@ class LandingConsumption(unittest.TestCase):
         two lists is where the code-map check fell through."""
         text = pg.DECLARATION.read_text(encoding="utf-8")
         self.assertIn("direct:", text)
-        for name in ("claim", "demo freshness", "scoped guards"):
+        for name in ("claim", "scoped guards"):
             self.assertIn(f"  {name}:", text)
 
     def test_parse_landing_maps_a_pass_and_a_miss(self):

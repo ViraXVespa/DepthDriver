@@ -228,8 +228,7 @@ jobs:
           tests.unit.test_index_doc
           tests.unit.test_mcp_doc
           tests.unit.test_meshset
-          tests.unit.test_pages_demo
-          tests.unit.test_pages_demo_fidelity
+          tests.unit.test_demo
           tests.unit.test_pre_pr_gate
           tests.unit.test_release_check
           tests.unit.test_resolve_generated

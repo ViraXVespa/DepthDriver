@@ -22,8 +22,8 @@ in plain words, instead of failing quietly.</p>
 <p align="center"><b>📱 Built for non-technical people first.</b> <!-- claim: readme-phone-first --> The studio is phone-first and speaks plain words:
 no nodes, no terminals, no file names on screen. If you can review photos on your phone, you can run it.</p>
 
-<p align="center"><b>Try it now: <a href="https://viraxvespa.github.io/DepthDriver/demo/">live studio demo</a></b> —
-<!-- claim: readme-demo --> practice mode in your browser, made-up data, nothing to install.</p>
+<p align="center"><b>Try it now: <a href="https://vincentv-laptop.tail34b98c.ts.net:8443/">live studio demo</a></b> —
+<!-- claim: readme-demo --> the real studio in practice mode over a made-up game, nothing to install.</p>
 
 <p align="center"><b>Browse the showroom: <a href="https://viraxvespa.github.io/DepthDriver/showcase/">the feature showcase</a></b> —
 what DepthDriver does, organised by the problem it solves, <!-- claim: readme-showroom --> every feature with its proof status in plain words.</p>

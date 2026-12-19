@@ -3,8 +3,7 @@ name: MCP inventory
 # The tool inventory table inside design/mcp-server.md is generated from
 # the MCP registry by tools/mcp_doc.py. The prose around the table stays
 # hand-written. This workflow carries the table onto main whenever a
-# registry input changes, the same way .github/workflows/pages.yml carries
-# the demo.
+# registry input changes.
 #
 # The trigger paths are the mcp_doc guard's inputs
 # (GUARD_INPUTS in tools/affected_tests.py) except the table itself.

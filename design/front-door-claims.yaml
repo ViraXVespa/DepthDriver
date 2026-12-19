@@ -125,7 +125,7 @@ claims:
     surface: README.md
     status: proved
     canon: "front-door discipline — the demo is the studio itself in practice mode"
-    proof: "the Pages demo (tools/build_pages_demo.py); the e2e suites run it"
+    proof: "the served demo (tools/build_demo.py + dd studio --demo, issue #2456); the e2e suites run it"
   - id: readme-showroom
     surface: README.md
     status: proved

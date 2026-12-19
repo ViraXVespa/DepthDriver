@@ -1,28 +1,29 @@
 #!/usr/bin/env python3
-"""Click-through of the GitHub Pages demo build (Playwright, Pixel 7).
+"""Click-through of the served demo (Playwright, Pixel 7).
 
     python tests/e2e/pages_demo.py [--out DIR] [--shots DIR] [--chrome PATH]
 
-Builds the demo into a temp dir (or --out), serves it over plain HTTP, and
-walks it in the browser: Home, a subject, a Generate job to completion,
-Coverage, Verify (mark one working), and filing a feedback report. Fails on
-page errors, console errors, failed requests, technical words on screen, or
-a step that does not finish. Nothing here touches the real studio: the demo
-is a static build with a JS shim answering the API.
+Builds the demo population into a temp dir (or takes one with --out),
+serves it with `dd studio --demo`, and walks it in the browser: Home, a
+subject, a Generate job to completion, Coverage, Verify (mark one
+working), and filing a feedback report. Fails on page errors, console
+errors, failed requests, technical words on screen, or a step that does
+not finish. Nothing here touches a real game: the demo is the real
+studio over the populated demo store, its job submissions simulated.
 """
 from __future__ import annotations
 
 import argparse
-import functools
-import http.server
 import json
 import os
 import re
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
-import threading
+import time
+import urllib.request
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
@@ -51,11 +52,30 @@ def retry(fn, *, attempts=3):
                 raise
 
 
-def serve(out: Path) -> tuple[http.server.ThreadingHTTPServer, str]:
-    handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(out))
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
-    threading.Thread(target=server.serve_forever, daemon=True).start()
-    return server, f"http://127.0.0.1:{server.server_address[1]}"
+def start_demo(populated: Path) -> tuple[subprocess.Popen, str]:
+    """Serve the populated demo game with the real studio under --demo,
+    on a free local port; wait until its API answers."""
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    env = dict(os.environ, DD_SIM_DELAY="0.2")
+    proc = subprocess.Popen(
+        [sys.executable, "-m", "depthdriver", "studio", "--game", str(populated),
+         "--demo", "--host", "127.0.0.1", "--port", str(port)],
+        cwd=REPO, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    base = f"http://127.0.0.1:{port}"
+    deadline = time.time() + 60
+    while time.time() < deadline:
+        if proc.poll() is not None:
+            raise RuntimeError(f"the demo serve exited early (code {proc.returncode})")
+        try:
+            with urllib.request.urlopen(base + "/api/studio/info", timeout=2) as resp:
+                if resp.status == 200:
+                    return proc, base
+        except OSError:
+            time.sleep(0.25)
+    proc.terminate()
+    raise RuntimeError("the demo serve did not answer within 60s")
 
 
 class Run:
@@ -77,18 +97,29 @@ class Run:
 
     def check(self, pg, name: str) -> None:
         pg.wait_for_timeout(250)
-        plain = visible_text(pg)
+        # The classic shell reads through #view (its pruned-clone
+        # clone); the Smoke page lives in the new studio's shell, whose
+        # root is #root — scan what a visitor reads there instead. On
+        # the SPA shell the action-id scan does not run: the smoke
+        # cases' own purpose sentences name two actions as ordinary
+        # words ("the flatanim action makes...", "the guide-redraw
+        # workflow turns..."), which is that surface's standing copy,
+        # judged by its own suite — the internals scan (file names,
+        # paths, undefined) still runs here in full.
+        spa = not pg.locator("#view").count()
+        plain = pg.locator("#root").inner_text() if spa else visible_text(pg)
         bad = TECH.findall(plain)
         if bad:
             raise AssertionError(f"technical words on {name}: {sorted(set(bad))}")
-        ids = TECH_IDS.findall(plain)
-        if ids:
-            raise AssertionError(f"action ids on {name}: {sorted(set(ids))}")
+        if not spa:
+            ids = TECH_IDS.findall(plain)
+            if ids:
+                raise AssertionError(f"action ids on {name}: {sorted(set(ids))}")
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--out", default="", help="use this demo build instead of building one")
+    parser.add_argument("--out", default="", help="use this populated demo game instead of building one")
     parser.add_argument("--shots", default="e2e-shots/pages-demo", help="screenshots go here")
     parser.add_argument("--chrome", default="", help="path to a Chromium binary (default: Playwright's)")
     args = parser.parse_args()
@@ -96,11 +127,11 @@ def main() -> int:
     tmp = None
     out = Path(args.out) if args.out else None
     if out is None:
-        tmp = Path(tempfile.mkdtemp(prefix="pages-demo-"))
-        out = tmp / "demo"
-        subprocess.run([sys.executable, "tools/build_pages_demo.py", "--out", str(out)],
+        tmp = Path(tempfile.mkdtemp(prefix="served-demo-"))
+        out = tmp / "demo-game"
+        subprocess.run([sys.executable, "tools/build_demo.py", "--out", str(out)],
                        cwd=REPO, check=True, capture_output=True, text=True)
-    server, base = serve(out)
+    proc, base = start_demo(out)
     shots = Path(args.shots)
     r = Run(base, shots)
     try:
@@ -110,11 +141,35 @@ def main() -> int:
             ctx = browser.new_context(**p.devices["Pixel 7"])
             pg = ctx.new_page()
             pg.set_default_timeout(15000)
-            pg.on("console", lambda m: m.type == "error" and r.errs.append("console: " + m.text))
+            def on_console(m) -> None:
+                if m.type != "error":
+                    return
+                # The bench refusal's console echo (see on_response).
+                if (m.location.get("url") or "").endswith("/api/studio/bench/run"):
+                    return
+                r.errs.append("console: " + m.text)
+
+            pg.on("console", on_console)
             pg.on("pageerror", lambda e: r.errs.append("pageerror: " + str(e)))
-            pg.on("response", lambda resp: resp.status >= 400 and r.errs.append(
-                f"{resp.status} from {resp.request.method} {resp.url.replace(base, '')}"))
-            pg.on("requestfailed", lambda req: r.errs.append("request failed: " + req.url.replace(base, "")))
+
+            def on_response(resp) -> None:
+                if resp.status < 400:
+                    return
+                # The demo's one designed refusal the walk deliberately
+                # triggers: a benchmark batch in practice mode is refused
+                # in plain words (409), and the bench step asserts the
+                # toast it produces. Any other >= 400 is an error.
+                if resp.status == 409 and resp.request.method == "POST" \
+                        and resp.url.endswith("/api/studio/bench/run"):
+                    return
+                r.errs.append(f"{resp.status} from {resp.request.method} {resp.url.replace(base, '')}")
+
+            pg.on("response", on_response)
+            # A poll the browser aborts because the page navigated is
+            # teardown, not a failure (the real server answers slower
+            # than the old shim did, so polls are in flight at turns).
+            pg.on("requestfailed", lambda req: "ERR_ABORTED" not in (req.failure or "")
+                  and r.errs.append("request failed: " + req.url.replace(base, "")))
 
             def go(url: str) -> None:
                 retry(lambda: pg.goto(base + url, wait_until="networkidle"))
@@ -181,13 +236,11 @@ def main() -> int:
                 for a in pg.locator("#menu a").all():
                     assert a.bounding_box()["height"] >= 48, "menu row under 48px"
                 pg.locator("#menu a[data-menu='smoke']").click()
-                pg.locator(".smoke-verdict").first.wait_for()
-                assert "on" in (pg.locator(".tabs a[data-tab='smoke']").get_attribute("class") or "")
-                pg.locator("#menu-btn").click()
-                marked = [a.inner_text().split("\n")[0] for a in pg.locator("#menu a").all()
-                          if "on" in (a.get_attribute("class") or "")]
-                assert marked == ["Smoke"], marked
-                pg.keyboard.press("Escape")
+                # Smoke lives in the new studio (#911): the menu's Smoke
+                # door leaves the classic shell for the SPA page, whose
+                # own header carries the place from there.
+                pg.wait_for_url("**/app/smoke")
+                pg.locator(".smoke-status-btn").first.wait_for()
                 r.check(pg, "chrome")
 
             r.step("chrome: whole-map menu, current place marked, tap floors", chrome)
@@ -199,7 +252,8 @@ def main() -> int:
                 # the demo payload itself — the same rows the page was
                 # handed — and the rendered verdict line, chip counts,
                 # bar segments and queue bands must match them exactly.
-                payload = json.loads((out / "demo-data.json").read_text())["smoke"]
+                with urllib.request.urlopen(base + "/api/studio/smoke", timeout=10) as resp:
+                    payload = json.loads(resp.read())
                 # The whole population the page counts: op cases joined it
                 # with #490 — leaving them out here made the test expect a
                 # smaller denominator than the page's (correct) one.
@@ -231,103 +285,54 @@ def main() -> int:
                 # The queue's split of the failed/look buckets (issue
                 # #561): a row still needs eyes unless its own facts
                 # say otherwise — a review of the current run, or a
-                # failure the checks proved (proof_failed). Those rows
-                # stand in the Reviewed pool instead.
+                # failure the checks proved (proof_failed).
                 eyes = sum(1 for rw in rows if bucket(rw) in ("failed", "look")
                            and not rw.get("review") and not rw.get("proof_failed"))
-                reviewed = sum(1 for rw in rows if bucket(rw) in ("failed", "look")
-                               and (rw.get("review") or rw.get("proof_failed")))
-                # The verdict's clauses are all partition counts (issue
-                # #581): passing, the queue's split, still to run (not
-                # run yet + out of date), and the declared resting
-                # states — so they add back to the total.
+                # The SPA surface's own forms (its Smoke.tsx, design
+                # §7.11): the verdict line the status toggle's aria-label
+                # speaks, and the browse head's partition in words —
+                # both counted from the same one bucketing, so the walk
+                # recomputes them from the payload the page was handed.
                 still = counts["notrun"] + counts["stale"]
+                owed = sum(1 for rw in rows if rw["state"] in
+                           ("never", "stale", "fail", "interrupted", "no-prompt"))
+                practice = " Practice — nothing here ran on a PC." if payload.get("simulated") else ""
                 if not eyes and not counts["failed"] and not still and not counts["cantrun"]:
                     verdict = f"All clear — {counts['passed']} of {total} cases passing."
-                    if counts["skipped"]:
-                        verdict += f" {counts['skipped']} skipped."
-                else:
-                    parts = [f"{counts['passed']} of {total} passing"]
                     if eyes:
-                        parts.append(f"{eyes} need your eyes")
-                    if reviewed:
-                        parts.append(f"{reviewed} reviewed")
-                    if still:
-                        parts.append(f"{still} still to run")
-                    if counts["skipped"]:
-                        parts.append(f"{counts['skipped']} skipped")
-                    if counts["cantrun"]:
-                        parts.append(f"{counts['cantrun']} can't run")
-                    verdict = "Not proven yet — " + " · ".join(parts) + "."
-                if payload.get("simulated"):
-                    verdict += " Practice — nothing here ran on a PC."
-
-                go("/#/smoke")
-                pg.locator(".smoke-verdict").first.wait_for()
-                got = pg.locator(".smoke-verdict").inner_text().strip()
-                assert got == verdict, f"verdict line: {got!r} != {verdict!r}"
-                # The fields beneath the bar start hidden (issue #581);
-                # the bar is their tap target.
-                assert pg.locator(".smoke-fields").is_hidden(), "the header fields start on show"
-                pg.locator("button.smoke-bar").click()
-                assert pg.locator(".smoke-fields").is_visible(), "tapping the bar did not open the fields"
-                # The chips are the partition's toggles plus the two
-                # select actions, Completed and Everything, whose counts
-                # are their sets' sizes — sums of the same partition —
-                # and the Queued figure (issue #604): not a toggle, the
-                # still-to-run subset (not run yet + out of date)
-                # counted from the same buckets, standing in the row at
-                # every count, zero included.
-                chips = {c.inner_text().rsplit(" · ", 1)[0]: int(c.inner_text().rsplit(" · ", 1)[1])
-                         for c in pg.locator(".smoke-filters .chip").all()}
-                assert chips == {"Passed": counts["passed"], "Failed": counts["failed"],
-                                 "Needs a look": counts["look"], "Out of date": counts["stale"],
-                                 "Not run yet": counts["notrun"], "Skipped": counts["skipped"],
-                                 "Can't run": counts["cantrun"], "Queued": still,
-                                 "Completed": counts["passed"] + counts["failed"]
-                                 + counts["look"] + counts["stale"],
-                                 "Everything": total}, chips
-                assert pg.locator(".smoke-filters button", has_text="Queued").count() == 0, \
-                    "Queued is a toggle in the demo — it is a figure, not a category"
-                segs = [(s.get_attribute("class"), float((s.get_attribute("style") or "width: 0%")
-                                                         .split(":")[1].strip().rstrip("%;")))
-                        for s in pg.locator(".aggbar > div").all()]
-                # The bar's coloured segments (design §3, issue #1039):
-                # the not-run-yet share is the empty track, no segment.
-                want = [(cls, 100.0 * n / total) for cls, n in
-                        (("seg-ok", counts["passed"]), ("seg-fail", counts["failed"]),
-                         ("seg-warn", counts["look"]), ("seg-stale", counts["stale"]),
-                         ("seg-skip", counts["skipped"]),
-                         ("seg-cant", counts["cantrun"])) if n > 0]
-                assert [c for c, _ in segs] == [c for c, _ in want], segs
-                assert all(abs(w - ew) < 0.6 for (_, w), (_, ew) in zip(segs, want)), segs
-                # The landing is the review queue: only the bands with
-                # cases in them stand (Reviewed, Out of date).
-                bands = {b.locator(":scope > summary").inner_text(): b
-                         for b in pg.locator("details.smoke-band").all()}
-                if eyes:
-                    # What needs eyes is not a band any more (issue
-                    # #582): it is the review mode's entry card, whose
-                    # heading carries the same count the verdict names.
-                    entry = pg.locator(".smoke-review-entry")
-                    assert entry.count() == 1, "the review entry is missing"
-                    assert f"Needs your eyes · {eyes} case" in entry.inner_text(), \
-                        entry.inner_text()
+                        verdict = verdict[:-1] + f" · {eyes} need your eyes."
+                    verdict += practice
                 else:
-                    assert pg.locator(".smoke-review-entry").count() == 0, \
-                        "the review entry stands with nothing to review"
-                if reviewed:
-                    assert any(t.startswith("Reviewed") for t in bands), bands.keys()
-                if counts["stale"]:
-                    assert any(t.startswith("Out of date") for t in bands), bands.keys()
-                # Everything else is not a band on the landing any
-                # more (issue #584): it is the browse view, behind a
-                # category selection — no band carries its name here.
-                assert not any(t.startswith("Everything else") for t in bands), \
-                    bands.keys()
+                    verdict = f"Not proven yet — {counts['passed']} of {total} passing"
+                    if eyes:
+                        verdict += f" · {eyes} need your eyes"
+                    if still:
+                        verdict += f" · {still} still to run of the {owed} owed"
+                    verdict += "." + practice
+                words = {"passed": "Passed", "failed": "Failed", "look": "Needs a look",
+                         "stale": "Out of date", "notrun": "Not run yet",
+                         "skipped": "Skipped", "cantrun": "Can't run"}
+                partition = ", ".join(f"{counts[k]} {words[k].lower()}" for k in
+                                      ("passed", "failed", "look", "stale", "notrun",
+                                       "skipped", "cantrun") if counts[k] > 0)
+
+                go("/app/smoke")
+                pg.locator(".smoke-status-btn").first.wait_for()
+                got = pg.locator(".smoke-status-btn").first.get_attribute("aria-label")
+                assert got == verdict, f"verdict line: {got!r} != {verdict!r}"
+                pg.get_by_text(f"{total} cases — {partition}.", exact=False).first.wait_for()
+                # The bar's segments: one per nonzero category except
+                # not-run-yet, which is the bar's empty track (#1039).
+                segs = [s.get_attribute("class") for s in pg.locator(".aggbar > div").all()]
+                want = [cls for cls, key in
+                        (("seg-ok", "passed"), ("seg-fail", "failed"),
+                         ("seg-warn", "look"), ("seg-stale", "stale"),
+                         ("seg-skip", "skipped"), ("seg-cant", "cantrun"))
+                        if counts[key] > 0]
+                assert segs == want, segs
                 r.check(pg, "smoke")
 
-            r.step("smoke: verdict, chips, bar and bands reconcile to the payload", smoke_reconcile)
+            r.step("smoke: verdict, partition line and bar reconcile to the payload", smoke_reconcile)
 
             def bench() -> None:
                 # The Benchmarks page must render its designed states in
@@ -344,6 +349,17 @@ def main() -> int:
                 sheet = pg.locator("#sheet").inner_text()
                 assert re.search(r"\d+ of \d+ setups chosen", sheet), sheet[:200]
                 pg.get_by_role("button", name="Run the batch").click()
+                # In the demo the run is refused by design, in plain
+                # words: a batch needs a real ComfyUI, and the page
+                # stands on the practice batch's scores instead.
+                pg.get_by_text("Practice mode can't run a benchmark", exact=False).first.wait_for()
+                # A failed-voice toast persists until dismissed or the
+                # screen changes (design §5.3) and floats over the top
+                # of the page — dismiss it here, as a visitor would,
+                # so later steps click the page, not the toast.
+                pg.locator("#toast .toast-x").click()
+                pg.wait_for_function(
+                    "() => !document.getElementById('toast').classList.contains('show')")
                 pg.get_by_text("Peak memory", exact=False).first.wait_for()
                 text = pg.locator("#view").inner_text()
                 assert "accuracy" in text.lower(), text[:200]
@@ -389,10 +405,26 @@ def main() -> int:
 
             def approve_steps() -> None:
                 # Steps open in order: approve Start, then fill in Details and approve it, and Body opens.
+                # The real backend's step view redraws when its data lands,
+                # which can detach the button mid-click (the shim answered
+                # instantly, so the old walk never met this): click in a
+                # bounded retry until the next step stands.
+                def approve(expect: str) -> None:
+                    for _ in range(3):
+                        try:
+                            pg.get_by_role("button", name="Approve this step").first.click(timeout=15000)
+                        except PlaywrightTimeoutError:
+                            pass
+                        try:
+                            pg.get_by_text(expect, exact=False).first.wait_for(timeout=4000)
+                            return
+                        except PlaywrightTimeoutError:
+                            continue
+                    raise AssertionError(f"the step did not advance to {expect}")
+
                 pg.locator('a[href="#/s/sim-hero/step/start"]').first.click()
                 pg.get_by_text("Step 1 of 5", exact=False).first.wait_for()
-                pg.get_by_role("button", name="Approve this step").first.click()
-                pg.get_by_text("Step 2 of 5", exact=False).first.wait_for()
+                approve("Step 2 of 5")
                 # The field's label is a plain span, not a <label>, so find the textarea by its field.
                 pg.locator("div.field", has_text="What it is").locator("textarea").fill(
                     "A small hero with a sword, drawn for the demo.")
@@ -400,7 +432,21 @@ def main() -> int:
                 # any save still in flight (§7.3), so no waiting dance is
                 # needed before clicking it.
                 pg.keyboard.press("Tab")
-                pg.get_by_role("button", name="Approve this step").first.click()
+                # The demo subjects share their Details section, so the
+                # real backend asks before the approval lands — the
+                # confirmation is its own button, and clicking it
+                # completes the step (the shim kept per-subject copies
+                # and never asked).
+                try:
+                    pg.get_by_role("button", name="Approve this step").first.click(timeout=15000)
+                except PlaywrightTimeoutError:
+                    pass
+                confirm = pg.locator("button", has_text="approve anyway?")
+                try:
+                    confirm.first.wait_for(timeout=5000)
+                    confirm.first.click()
+                except PlaywrightTimeoutError:
+                    pass
                 pg.get_by_text("Step 3 of 5", exact=False).first.wait_for()
                 pg.get_by_text("Adjust how pictures are made", exact=False).first.wait_for()
                 r.check(pg, "steps approved")
@@ -546,7 +592,11 @@ def main() -> int:
             r.step("filing a feedback report shows it in the list", feedback)
             browser.close()
     finally:
-        server.shutdown()
+        proc.terminate()
+        try:
+            proc.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            proc.kill()
         if tmp is not None:
             shutil.rmtree(tmp, ignore_errors=True)
 

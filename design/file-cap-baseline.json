@@ -75,7 +75,7 @@
  },
  {
     "path": "depthdriver/cli/main.py",
-    "bytes": 75039,
+    "bytes": 78648,
     "raises": [
       {
         "from": 51536,
@@ -166,7 +166,12 @@
         "to": 75039,
         "reason": "issue #2392 (the doctor route verdict): depthdriver/cli/main.py grows by the route read \u2014 cmd_doctor resolves the game's declared generation route through the run path's own resolver and scopes the local route's ComfyUI verdicts by it, and the game half prints the declared route's own verdict",
         "issue": "#2392"
-      }
+      },
+      {
+        "from": 75039,
+        "to": 78648,
+        "reason": "the served demo (issue #2456), re-saved on the merged tree at the landing’s merge-up: #2392’s doctor-route growth landed on main first (70721 → 75039), so this raise carries the demo’s growth over it — the demo flag and its public-name declaration on the CLI and the serving shell; the front door, config and decision records of the same change",
+        "issue": "#2456"      }
     ]
   },
  {
@@ -1867,29 +1872,35 @@
   "bytes": 16775
  },
  {
-  "path": "depthdriver/studio/fastapi_server.py",
-  "bytes": 43633,
-  "raises": [
-   {
-    "from": 32802,
-    "to": 37785,
-    "reason": "the #1841 transport boundary lands in the shell: the _OwnOrigin middleware, the served-hosts derivation and its docstring, and the module docstring's paragraph naming the deliberate break",
-    "issue": "#1841"
-   },
-   {
-    "from": 37785,
-    "to": 42822,
-    "reason": "the PIN login attempt limit (#1842): the per-address throttle, its plain-words waits and the login handler's pause refusal live in the studio's FastAPI shell",
-    "issue": "#1842"
-   },
-   {
-    "from": 42822,
-    "to": 43633,
-    "reason": "the chunked-body read (#1844): the streamed body read with its running-total cap lives in body_of in the studio's FastAPI shell",
-    "issue": "#1844"
-   }
-  ]
- },
+    "path": "depthdriver/studio/fastapi_server.py",
+    "bytes": 44301,
+    "raises": [
+      {
+        "from": 32802,
+        "to": 37785,
+        "reason": "the #1841 transport boundary lands in the shell: the _OwnOrigin middleware, the served-hosts derivation and its docstring, and the module docstring's paragraph naming the deliberate break",
+        "issue": "#1841"
+      },
+      {
+        "from": 37785,
+        "to": 42822,
+        "reason": "the PIN login attempt limit (#1842): the per-address throttle, its plain-words waits and the login handler's pause refusal live in the studio's FastAPI shell",
+        "issue": "#1842"
+      },
+      {
+        "from": 42822,
+        "to": 43633,
+        "reason": "the chunked-body read (#1844): the streamed body read with its running-total cap lives in body_of in the studio's FastAPI shell",
+        "issue": "#1844"
+      },
+      {
+        "from": 43633,
+        "to": 44301,
+        "reason": "the served demo (issue #2456), re-saved on the merged tree: the demo flag and its public-name declaration on the CLI and the serving shell; the front door, config and decision records of the same change",
+        "issue": "#2456"
+      }
+    ]
+  },
  {
   "path": "depthdriver/studio/feedback.py",
   "bytes": 11783
@@ -2142,7 +2153,7 @@
  },
  {
     "path": "tools/affected_tests.py",
-    "bytes": 27666,
+    "bytes": 27642,
     "raises": [
       {
         "from": 25726,
@@ -2272,10 +2283,6 @@
       }
     ]
   },
- {
-  "path": "tools/build_pages_demo.py",
-  "bytes": 17889
- },
  {
   "path": "tools/build_showcase.py",
   "bytes": 24531
@@ -2631,41 +2638,41 @@
     ]
   },
  {
-  "path": "tools/pre_pr_gate.py",
-  "bytes": 22265,
-  "raises": [
-   {
-    "from": 14734,
-    "to": 14907,
-    "reason": "the gate collects the declared code-map check's verdict with the other declared checks, and its header names the #2055 reconciliation",
-    "issue": "#2055"
-   },
-   {
-    "from": 14907,
-    "to": 15021,
-    "reason": "tools/coupling.py is the coupling pattern's one tool: a single stdlib file carried identically by every coupled repo",
-    "issue": "#2112"
-   },
-   {
-    "from": 15021,
-    "to": 16673,
-    "reason": "tools/pre_pr_gate.py",
-    "issue": "#2162"
-   },
-   {
-    "from": 16673,
-    "to": 17236,
-    "reason": "the gate's docstring records its residual nature (the #2233 shrink): the local runner for the declaration's direct steps, with the incapacity judgment retired from the step runner to the one landing-check consumption",
-    "issue": "#2233"
-   },
-   {
-    "from": 17236,
-    "to": 22265,
-    "reason": "the gate gains the host gate-slot semaphore (issue #2349): at most two gates run their checks on this host at once, held as an flock slot for the whole run, with printed waiting lines — the cap as mechanism, not convention",
-    "issue": "#2349"
-   }
-  ]
- },
+    "path": "tools/pre_pr_gate.py",
+    "bytes": 21759,
+    "raises": [
+      {
+        "from": 14734,
+        "to": 14907,
+        "reason": "the gate collects the declared code-map check's verdict with the other declared checks, and its header names the #2055 reconciliation",
+        "issue": "#2055"
+      },
+      {
+        "from": 14907,
+        "to": 15021,
+        "reason": "tools/coupling.py is the coupling pattern's one tool: a single stdlib file carried identically by every coupled repo",
+        "issue": "#2112"
+      },
+      {
+        "from": 15021,
+        "to": 16673,
+        "reason": "tools/pre_pr_gate.py",
+        "issue": "#2162"
+      },
+      {
+        "from": 16673,
+        "to": 17236,
+        "reason": "the gate's docstring records its residual nature (the #2233 shrink): the local runner for the declaration's direct steps, with the incapacity judgment retired from the step runner to the one landing-check consumption",
+        "issue": "#2233"
+      },
+      {
+        "from": 17236,
+        "to": 22265,
+        "reason": "the gate gains the host gate-slot semaphore (issue #2349): at most two gates run their checks on this host at once, held as an flock slot for the whole run, with printed waiting lines \u2014 the cap as mechanism, not convention",
+        "issue": "#2349"
+      }
+    ]
+  },
  {
     "path": "tools/probes.py",
     "bytes": 47862,
@@ -2686,7 +2693,7 @@
   },
  {
     "path": "tools/release_check.py",
-    "bytes": 24747,
+    "bytes": 21091,
     "raises": [
       {
         "from": 23516,
@@ -2703,9 +2710,9 @@
     ]
   },
  {
-  "path": "tools/resolve_generated.py",
-  "bytes": 14237
- },
+    "path": "tools/resolve_generated.py",
+    "bytes": 13689
+  },
  {
   "path": "tools/roadmap_check.py",
   "bytes": 19224,

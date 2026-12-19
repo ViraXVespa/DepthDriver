@@ -897,7 +897,7 @@ def _studio_status(args) -> int:
 
 
 def cmd_studio(args) -> int:
-    from depthdriver.studio.server import simulate_on
+    from depthdriver.studio.server import demo_name_on, demo_on, simulate_on
 
     if getattr(args, "status", False):
         return _studio_status(args)
@@ -924,16 +924,69 @@ def cmd_studio(args) -> int:
         return 1
     host = load_host()
     simulate = bool(args.simulate) or simulate_on()
+    demo = bool(getattr(args, "demo", False)) or demo_on()
+    demo_name = str(getattr(args, "demo_name", "") or demo_name_on()).strip()
+    if demo_name and not demo:
+        print("The studio cannot start: --demo-name names the public "
+              "address of a demo serve, and this serve is not a demo. "
+              "Drop --demo-name (and DD_DEMO_NAME), or serve the demo "
+              "with --demo.", file=sys.stderr)
+        return 1
     bind = args.host or host["studio"]["host"]
     port = int(args.port or host["studio"]["port"])
     pin = args.pin if args.pin is not None else str(host["studio"].get("pin") or "")
+    if demo:
+        # The demo's refusals, each in plain words on stderr like every
+        # startup refusal: demo mode is the real studio over a populated
+        # demo store with job submissions routed to simulation (issue
+        # #2456) — three shapes contradict it, and each is named before
+        # anything is copied or served.
+        if simulate:
+            print("The studio cannot start: --demo already routes job "
+                  "submissions to simulation over the populated demo store; "
+                  "--simulate would swap in the practice store instead. "
+                  "Drop --simulate (and DD_SIMULATE) to serve the demo.",
+                  file=sys.stderr)
+            return 1
+        if pin:
+            print("The studio cannot start: the demo is public, so it "
+                  "cannot sit behind a studio PIN. Clear the PIN (the "
+                  "--pin argument or the host file's [studio] pin) to "
+                  "serve the demo.", file=sys.stderr)
+            return 1
+        from depthdriver.studio.demo import population_marker
+
+        if population_marker(game.root) is None:
+            print(f"The studio cannot start: {game.root} is not a "
+                  "populated demo game (it carries no demo-population.json "
+                  "marker). Build one first: python tools/build_demo.py "
+                  "--out <folder>, then serve that folder with --demo.",
+                  file=sys.stderr)
+            return 1
+        # The serve works on a copy of the populated folder, remade at
+        # every start: visitor writes land in the copy, the population
+        # itself is never written, and a restart resets the demo — the
+        # served form of the static demo's fresh copy per visitor.
+        live_root = game.root.parent / (game.root.name + ".live")
+        if live_root.exists():
+            shutil.rmtree(live_root)
+        shutil.copytree(game.root, live_root)
+        game = load_game(live_root)
+        if game.problems:
+            for p in game.problems:
+                print("problem:", p, file=sys.stderr)
+            print("Fix these first (dd check lists them).", file=sys.stderr)
+            return 1
     # The serving migration (#712) completed at the #756 cutover: the
     # FastAPI + uvicorn shell is the studio's only serving path, and the
     # StudioServer task launches this same command.
     from depthdriver.studio.fastapi_server import make_fastapi_server
 
-    server = make_fastapi_server(game, host=bind, port=port, simulate=simulate, pin=pin)
-    mode = "practice mode (nothing real runs)" if simulate else "real mode"
+    server = make_fastapi_server(game, host=bind, port=port, simulate=simulate, pin=pin,
+                                 demo=demo, demo_name=demo_name)
+    mode = ("demo mode (the real studio over the populated demo store; "
+            "job submissions run simulated)" if demo else
+            "practice mode (nothing real runs)" if simulate else "real mode")
     print(f"{NAME} studio for {game.name}, {mode}: http://{'<this-pc>' if bind == '0.0.0.0' else bind}:{port}/", flush=True)
     # The substrate line (issue #843): the code this process serves,
     # named in the startup output — the same stamp /info carries.
@@ -955,7 +1008,14 @@ def cmd_studio(args) -> int:
              "interpreter": substrate.interpreter,
              "version": substrate.version,
              "host": bind, "port": port, "game": game.name}
-    watch = liveness.supervised(liveness.liveness_path(), start=start, ring=ring)
+    # The record is one per machine because the studio is one per
+    # machine; a demo serve is a second studio on the machine, so it
+    # keeps its own record beside the studio's rather than overwriting
+    # it (issue #2456).
+    record_path = liveness.liveness_path()
+    if demo:
+        record_path = record_path.with_name("demo-liveness.json")
+    watch = liveness.supervised(record_path, start=start, ring=ring)
     try:
         with watch:
             if watch.unwatched is not None:
@@ -1404,6 +1464,8 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("studio", help="start the phone studio")
     s.add_argument("--game")
     s.add_argument("--simulate", action="store_true", help="practice mode: separate store, fake jobs, no GPU")
+    s.add_argument("--demo", action="store_true", help="public demo mode: the real studio over a populated demo game (built by tools/build_demo.py), with job submissions run simulated (also DD_DEMO=1)")
+    s.add_argument("--demo-name", help="demo mode only: the public name the demo is served under (its public door's name), which the serve answers to beside the machine's own names (also DD_DEMO_NAME)")
     s.add_argument("--host")
     s.add_argument("--port", type=int)
     s.add_argument("--pin")
