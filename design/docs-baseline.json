@@ -139,7 +139,7 @@
  },
  {
     "path": "design/code-map.md",
-    "bytes": 13883,
+    "bytes": 13898,
     "raises": [
       {
         "from": 12272,
@@ -302,6 +302,12 @@
         "to": 13883,
         "reason": "the panels step's per-panel composition ported onto the shared composer: the new style/panels.py module, and growth in the composer, the MCP server, the CLI and the backends seam that serve it",
         "issue": "#2512"
+      },
+      {
+        "from": 13883,
+        "to": 13898,
+        "reason": "DD #2526: the fixed mesh reviewer protocol \u2014 protocol.py is the new protocol module, run.py grows by the protocol wiring in judge_reading and live_readings, and the code-map's Repo tooling row names protocol.py",
+        "issue": "#2526"
       }
     ]
   },
@@ -583,6 +589,18 @@
   "path": "design/studio-rebuild.md",
   "bytes": 73309
  },
+ {
+    "path": "design/suite-map.md",
+    "bytes": 18852,
+    "raises": [
+      {
+        "from": null,
+        "to": 18852,
+        "reason": "the suite-to-address record (issue #2367, plan step 38): every suite in the stated population naming the row it proves, in the code-map's record shape; the record enters the docs baseline at its landing size (its population read at landing: 204 unit modules, 233 entries), denominated in design/baseline-growth.d/2367-suite-map.json",
+        "issue": "#2367"
+      }
+    ]
+  },
  {
   "path": "docs/ARCHITECTURE.md",
   "bytes": 9088
@@ -1032,18 +1050,6 @@
         "to": 11216,
         "reason": "the VRAM sync (issue #2110): vram_check gains the --write mode and the Fits judgement; VRAM.md's intro and the generated-files inventory row name the write",
         "issue": "#2110"
-      }
-    ]
-  },
-  {
-    "path": "design/suite-map.md",
-    "bytes": 18852,
-    "raises": [
-      {
-        "from": null,
-        "to": 18852,
-        "reason": "the suite-to-address record (issue #2367, plan step 38): every suite in the stated population naming the row it proves, in the code-map's record shape; the record enters the docs baseline at its landing size (its population read at landing: 204 unit modules, 233 entries), denominated in design/baseline-growth.d/2367-suite-map.json",
-        "issue": "#2367"
       }
     ]
   }

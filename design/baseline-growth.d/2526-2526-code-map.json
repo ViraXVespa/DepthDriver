@@ -1,0 +1,1 @@
+[{"baseline":"design/docs-baseline.json","from":13883,"issue":"#2526","path":"design/code-map.md","reason":"DD #2526: the fixed mesh reviewer protocol \u2014 protocol.py is the new protocol module, run.py grows by the protocol wiring in judge_reading and live_readings, and the code-map's Repo tooling row names protocol.py","to":13898}]
