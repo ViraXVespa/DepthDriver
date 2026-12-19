@@ -304,3 +304,52 @@ class SharedFile(unittest.TestCase):
                 gate.set()
                 if started:
                     self.assertTrue(_wait_for(lambda: Registry(path).get(started[0]).status == "done"))
+
+
+class SeenStamp(unittest.TestCase):
+    """The seen stamp (issue #1903): the record the header's
+    finished dot derives from — it rides the job's row, survives
+    the registry file, and a second process's read carries it."""
+
+    def test_the_stamp_rides_the_row_and_survives_a_reload(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "jobs.json"
+            reg = Registry(path)
+            job = Job("preview", None, {}, gpu=False, simulated=True)
+            job.status = "done"
+            job.finished = time.time()
+            reg.jobs[job.id] = job
+            self.assertIsNone(job.row()["seen"])
+            job.seen = time.time()
+            reg.save()
+            again = Registry(path).get(job.id)
+            self.assertIsNotNone(again)
+            self.assertEqual(again.row()["seen"], job.seen)
+            self.assertGreaterEqual(again.seen, again.finished)
+
+    def test_the_seen_route_stamps_the_job_and_404s_an_unknown_one(self):
+        from depthdriver.studio.api import Api
+
+        class NoBackend:
+            """The seen act touches no backend surface (the job it
+            answers carries no ask), so any accidental reach for
+            one fails loudly here."""
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "jobs.json"
+            reg = Registry(path)
+            # The serving process owns the jobs it starts, as the
+            # studio server holds them: the stamp is laid on the
+            # owner's live record and published with it.
+            job = Job("preview", None, {}, gpu=False, simulated=True)
+            reg.start(job, lambda j: {})
+            self.assertTrue(_wait_for(lambda: reg.get(job.id).status == "done"))
+            api = Api(NoBackend(), reg)  # type: ignore[arg-type]
+            code, out = api.handle("POST", f"/api/studio/jobs/{job.id}/seen", {})
+            self.assertEqual(code, 200, out)
+            self.assertIsNotNone(out["seen"])
+            self.assertGreaterEqual(out["seen"], out["finished"])
+            again = Registry(path).get(job.id)
+            self.assertEqual(again.row()["seen"], out["seen"])
+            code, out = api.handle("POST", "/api/studio/jobs/abcdef012345/seen", {})
+            self.assertEqual(code, 404, out)

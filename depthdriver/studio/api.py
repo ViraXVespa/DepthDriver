@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import re
 import threading
+import time
 from urllib.parse import parse_qs, urlparse
 
 from depthdriver.config.host import who
@@ -177,6 +178,7 @@ class Api:
             ("GET", r"/jobs/(?P<jid>[a-f0-9]+)", self.job),
             ("POST", r"/jobs/(?P<jid>[a-f0-9]+)/cancel", self.cancel_job),
             ("POST", r"/jobs/(?P<jid>[a-f0-9]+)/worked", self.worked),
+            ("POST", r"/jobs/(?P<jid>[a-f0-9]+)/seen", self.job_seen),
         ]
 
     def handle(self, method: str, raw_path: str, body: dict) -> tuple[int, dict]:
@@ -294,6 +296,21 @@ class Api:
                 if part in which and about.get(part):
                     self.b.set_mark({"scope": scope, "key": about[part], "state": state, "note": note or None, "by": body.get("by") or who()})
         job.answer = {"state": state, "at": now_minute(), **({"note": note} if note else {})}
+        self.jobs.save()
+        return self._asks(job.row())
+
+    def job_seen(self, q: dict, body: dict, jid: str) -> dict:
+        """She looked at this job — the Jobs list rendered it, or its
+        own screen opened (issue #1903). The stamp is the header's
+        finished-dot derivation: a finished job counts as waiting
+        for her verdict until a seen stamp stands at or after its
+        finish, so a look while the job still runs is recorded
+        without spending the dot — the outcome was not there to be
+        seen yet. Mirrors the feedback family's seen act."""
+        job = self.jobs.get(jid)
+        if job is None:
+            raise ApiError(404, "no such job")
+        job.seen = time.time()
         self.jobs.save()
         return self._asks(job.row())
 

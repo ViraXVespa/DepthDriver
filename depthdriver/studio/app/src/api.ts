@@ -110,6 +110,10 @@ export interface JobRow {
   pct: number;
   created: number;
   finished?: number | null;
+  /** When the page last looked at this job, epoch seconds
+   * (issue #1903): the header's finished dot counts a finished
+   * job until a seen stamp stands at or after its finish. */
+  seen?: number | null;
 }
 
 export const fetchInfo = () => get<StudioInfo>("/info");
