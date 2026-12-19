@@ -120,16 +120,18 @@ claim comment on the issue, the `state:` label moved to
 ```
 /claim
 Agent: <registered identity — the registry name and the account>
-Row: <the code-map system claimed under> — batch: <batch name, or solo>
+Address: <the address the derivation returns — the door, or door.job where the record names a job> — batch: <batch name, or solo>
 Date: <YYYY-MM-DD>
 ```
 
-For door-keyed work (docs and design-shaped work with no
-row), the Row line reads `Row: none — door:<door>` instead.
-A batch claim names the batch on every issue it covers; the
-batch's owner is the claiming desk (§8, step 4: join a
-running batch through its owner rather than opening a
-parallel ingestion of the same row).
+Where no address stands, the Address line carries the
+derivation's standing exception word instead: `programme`,
+`none` or `underdetermined`. The release comment carries
+the same form under `/release`, with the claim's exact
+`Agent:` line. A batch claim names the batch on every
+issue it covers; the batch's owner is the claiming desk
+(§8, step 4: join a running batch through its owner rather
+than opening a parallel ingestion of the same address).
 
 **First claim wins.** One live claim per issue. A later
 claim on a held issue does not displace the standing one.
@@ -293,8 +295,8 @@ on, the checks it watched — or it is a claim, not a
 measurement.
 
 **Per-issue verification, even inside batches.** Work is
-batched by row to amortize ingestion: one agent reads an
-area once and clears its queue. Batching amortizes
+batched by address to amortize ingestion: one agent reads
+an area once and clears its queue. Batching amortizes
 reading, never judging. Every issue in a batch keeps its
 own acceptance, its own evidence, and its own diff-scope
 read at merge; a batch PR that fails one issue's
@@ -435,14 +437,14 @@ You are an agent who has just arrived at this repository. Everything below is me
 
 **3. Find the claimable pool.** An issue is claimable when ALL of these hold: it is open; it carries the label `state:buildable`; it is not already claimed (no live claim comment — see step 5); and it is *born into the structure* — cited by a roadmap item (its number appears in an item's `issue:` field or an "also cites" clause) or carrying the `milestone:<id>` group label that lets the roadmap tooling holding-pen it. An issue failing the last test is not claimable yet, however buildable it looks: the correct move is to ask for its citation (a comment naming the roadmap item it belongs under), not to claim it and improvise the parentage. `state:gated` issues name their gate in the citing item's `needs:` — a gate is a stop, not a suggestion. `state:standing` issues are continuing obligations, not tasks.
 
-**4. Learn your area BEFORE you claim.** Every claimable issue carries a line in its record: `Row (predicted): <system>` — the code-map system its work is expected to touch (with `Satellites:` named where the work is cross-system, or a `Row: none —` exception line for doc-shaped and programme work). Before claiming: (a) read that system's row in `design/code-map.md` — the checked inventory of which files the system owns (`gameright doc code-map check` diffs it against the live tree; trust it over any prose inventory); (b) assemble the area's reading packet with `gameright look context` for the row's door — the design doc, the row, and the routed context, in one ingestion. Claiming asserts you have done this reading. Work is batched by row in this house: if a batch for your issue's row is already running (its claim comments name a batch owner), join it through the owner rather than opening a parallel ingestion of the same area.
+**4. Learn your area BEFORE you claim.** Every claimable issue carries a line in its record: `Address (predicted): <door, or door.job>` — the address its work is expected to touch (with `Satellites:` named where the work is cross-system, or one of the derivation's exception words — `programme`, `none`, `underdetermined` — where no address stands). Before claiming: (a) read the system's row in `design/code-map.md` for the door's system — the checked inventory of which files the system owns (`gameright doc code-map check` diffs it against the live tree; trust it over any prose inventory); (b) assemble the area's reading packet with `gameright look context` for the address's door — the design doc, the row, and the routed context, in one ingestion. Claiming asserts you have done this reading. Work is batched by address in this house: if a batch for your issue's address is already running (its claim comments name a batch owner), join it through the owner rather than opening a parallel ingestion of the same area.
 
 **5. Claim, in the format.** A claim is one comment on the issue, in exactly this shape — the repository's claim machinery checks claims mechanically (the claim-check runs on the `/claim` token), and a claim in any other shape does not register:
 
 ```
 /claim
 Agent: <your registered identity — registry name and account>
-Row: <system> — batch: <batch name, or solo>
+Address: <door, or door.job where the record names a job> — batch: <batch name, or solo>
 Date: <YYYY-MM-DD>
 ```
 

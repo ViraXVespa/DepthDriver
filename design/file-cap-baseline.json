@@ -2729,7 +2729,7 @@
   },
  {
     "path": "tools/probes.py",
-    "bytes": 47862,
+    "bytes": 47881,
     "raises": [
       {
         "from": null,
@@ -2742,6 +2742,12 @@
         "to": 47862,
         "reason": "the probe suite's shakedown cures grew the harness past its first banked size (issue #2354)",
         "issue": "#2354"
+      },
+      {
+        "from": 47862,
+        "to": 47881,
+        "reason": "the claim key re-derived under the address: the claim convention restated in design/issue-organization.md and the claim form restated in design/contributor-protocol.md (issue #2472)",
+        "issue": "#2472"
       }
     ]
   },

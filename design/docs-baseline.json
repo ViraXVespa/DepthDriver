@@ -270,17 +270,23 @@
     ]
   },
  {
-  "path": "design/contributor-protocol.md",
-  "bytes": 28812,
-  "raises": [
-   {
-    "from": 28639,
-    "to": 28812,
-    "reason": "the pin ruling's last standing prescriptions come off design/contributor-protocol.md (issue #2294): the entry path and the appendix now name the coupled GameRight route instead of 'the version this repo pins', which grows the doc by 173 bytes over its recorded size",
-    "issue": "#2294"
-   }
-  ]
- },
+    "path": "design/contributor-protocol.md",
+    "bytes": 29129,
+    "raises": [
+      {
+        "from": 28639,
+        "to": 28812,
+        "reason": "the pin ruling's last standing prescriptions come off design/contributor-protocol.md (issue #2294): the entry path and the appendix now name the coupled GameRight route instead of 'the version this repo pins', which grows the doc by 173 bytes over its recorded size",
+        "issue": "#2294"
+      },
+      {
+        "from": 28812,
+        "to": 29129,
+        "reason": "the claim key re-derived under the address: the claim convention restated in design/issue-organization.md and the claim form restated in design/contributor-protocol.md (issue #2472)",
+        "issue": "#2472"
+      }
+    ]
+  },
  {
   "path": "design/dialogue-choices.md",
   "bytes": 32034,
@@ -343,7 +349,7 @@
  },
  {
     "path": "design/issue-organization.md",
-    "bytes": 25246,
+    "bytes": 25252,
     "raises": [
       {
         "from": 13622,
@@ -368,6 +374,12 @@
         "to": 25246,
         "reason": "the organization layer restated on the restored address (issue #2471), re-banked on the merged tree after merging current main up: route.py gains the filled map's jobs parser, the address derivation and door-first selection; the sorter's suggestion headlines the address; the organization doc's taxonomy, birth field and triage rule are restated from the settlement",
         "issue": "#2471"
+      },
+      {
+        "from": 25246,
+        "to": 25252,
+        "reason": "the claim key re-derived under the address: the claim convention restated in design/issue-organization.md and the claim form restated in design/contributor-protocol.md (issue #2472)",
+        "issue": "#2472"
       }
     ]
   },

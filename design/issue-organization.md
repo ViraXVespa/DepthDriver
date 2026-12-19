@@ -456,18 +456,17 @@ retires its claim with it. A claim that moves only the
 comment leaves the board lying about who holds what; the
 three are one act.
 
-Claims key on the row: the normal claim is a batch claim —
-"Claimed by <desk> as part of the <row> batch" — one desk
-holding the row's buildable queue, so two batches cannot
-hold the same row. A collision yields the one issue out of
-the batch; a lone issue is claimed singly. Batching is an
-efficiency, never a gate.
-
-The premise this section stands under, recorded by the
-2026-12-18 revision: the address is the work address, and
-this key's restatement under it belongs to the claims
-apparatus's own account (issue #2472), not to the
-organization revision. The mechanics above stand as ruled.
+Claims key on the address: the normal claim is a batch
+claim — "Claimed by <desk> as part of the door:<door>
+batch", or "Claimed by <desk> as part of the
+door:<door>.<job> batch" where the record names a job —
+one desk holding that address's buildable queue, so two
+batches cannot hold the same address. The key's full form
+is the address in the form the derivation returns it: the
+door, and the job under it where named, so batch
+granularity follows the record's own naming. A collision
+yields the one issue out of the batch; a lone issue is
+claimed singly. Batching is an efficiency, never a gate.
 
 ## The triage rule
 
