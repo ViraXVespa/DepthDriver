@@ -2,9 +2,9 @@
   "issues": [
     "#2513"
   ],
-  "note": "The fingerprints the thirty-seven workflow cases carried until the agent route's answer path gained the panel identity (issue #2513). The step request a panels step's run serves now names its panel row, the answer names it back, and register-back files the artifact against that row — the execution leg in depthdriver/drivers/backends.py and depthdriver/drivers/execute.py, which stands in every tracked case's driver closure (the local route's execution leg is one of the closure's roots), so the identity of the code each case travels moved, and no case's ask, fixture or judge moved with it. No case's run answers a panels step on the agent route — the cases travel the local route or plan only — so the new leg is reached by none of them. The entries the laptop holds under the old values read stale and are owed a re-run under the code as it now stands.",
+  "note": "The fingerprints the thirty-seven workflow cases carried until the agent route's answer path gained the panel identity (issue #2513). The step request a panels step's run serves now names its panel row, the answer names it back, and register-back files the artifact against that row \u2014 the execution leg in depthdriver/drivers/backends.py and depthdriver/drivers/execute.py, which stands in every tracked case's driver closure (the local route's execution leg is one of the closure's roots), so the identity of the code each case travels moved, and no case's ask, fixture or judge moved with it. No case's run answers a panels step on the agent route \u2014 the cases travel the local route or plan only \u2014 so the new leg is reached by none of them. The entries the laptop holds under the old values read stale and are owed a re-run under the code as it now stands.",
   "pin": "PRE_2513_WORKFLOW_FINGERPRINTS",
-  "seq": null,
+  "seq": 107,
   "supersedes": {
     "workflow:ace-step-1.5-turbo": "beed4b1786c04c52",
     "workflow:direct3d-v3-1536": "715730bbae167cf2",
