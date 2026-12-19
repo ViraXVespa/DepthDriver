@@ -75,10 +75,11 @@ class PanelsMixin:
         see _panel_layer_for for how the layer is picked. An ordinary panel
         has no layer, and its tag stays off the picture.
 
-        The prompt words are the row's own: its framing, its description as
-        the core, the player-character framing in words (or, for a slot
-        panel, the layer's own words), and each cast subject's own
-        description words, so the model draws the people the row names.
+        The prompt words are the row's own: its structured camera
+        direction, its framing, its description as the core, the
+        player-character framing in words (or, for a slot panel, the
+        layer's own words), and each cast subject's own description
+        words, so the model draws the people the row names.
         They take the recipe text's place; the step's style lock still goes
         in front of them (a caller's prompt never replaces the lock —
         compose joins the lock first)."""

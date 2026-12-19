@@ -26,6 +26,7 @@ from depthdriver.core import pictures as picreg
 from depthdriver.core.store import Layout, Store
 from depthdriver.drivers import run as R
 from depthdriver.mcp.server import serve
+from depthdriver.style import panels as panel_comp
 from depthdriver.studio.backend import Backend
 from tests.helpers import RootCase, mcp_route, template_game
 
@@ -135,6 +136,52 @@ class Composition(PanelCase):
                    subject="caught-at-the-bins", fields=fields,
                    store=self.store, panel="caught", seed=3)
         self.assertIn("names ghost in its cast", str(caught.exception))
+
+
+class CameraDirection(PanelCase):
+    """The structured camera vocabulary (issue #2539): the row's named
+    shot size, angle and move compose into the packet's words ahead of
+    the framing, and a row that names none composes exactly as it did
+    before the fields existed."""
+
+    def test_the_packet_carries_the_camera_sentence(self):
+        fields = {"panels": [dict(PANELS[1], shot_size="medium-close",
+                                  angle="profile", camera_move="push-in",
+                                  camera_speed="slow")]}
+        plan = R.plan(self.game, "still", type_id="story-scene", step="panels",
+                      subject="caught-at-the-bins", fields=fields,
+                      store=self.store, panel="caught", seed=3)
+        prompt = plan.composed["prompt"]
+        self.assertIn("a medium close-up, in profile; "
+                      "the camera pushes in slowly", prompt)
+        self.assertIn("close two-shot", prompt)  # the framing words still ride
+
+    def test_camera_words_lead_and_change_nothing_else(self):
+        row = dict(PANELS[1])
+        plain = panel_comp.panel_words(self.game, self.store, "caught", row)
+        directed = panel_comp.panel_words(
+            self.game, self.store, "caught",
+            dict(row, shot_size="close", camera_move="locked"))
+        self.assertEqual(directed, "a close-up; the camera stays locked "
+                                   "off, perfectly still. " + plain)
+
+    def test_a_row_with_no_camera_fields_says_no_camera_words(self):
+        self.assertIsNone(panel_comp.camera_words(PANELS[0]))
+        self.assertIsNone(panel_comp.camera_words({}))
+
+    def test_speed_speaks_only_with_a_move(self):
+        self.assertIsNone(panel_comp.camera_words({"camera_speed": "slow"}))
+        self.assertEqual(panel_comp.camera_words(
+            {"camera_move": "locked", "camera_speed": "fast"}),
+            "the camera stays locked off, perfectly still")
+        self.assertEqual(panel_comp.camera_words(
+            {"camera_move": "pan", "camera_speed": "steady"}),
+            "the camera pans at a steady pace")
+
+    def test_a_value_outside_the_vocabulary_is_not_spoken(self):
+        self.assertIsNone(panel_comp.camera_words({"shot_size": "enormous"}))
+        self.assertEqual(panel_comp.camera_words(
+            {"shot_size": "enormous", "angle": "low"}), "from a low angle")
 
 
 class CastLend(PanelCase):

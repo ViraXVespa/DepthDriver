@@ -3,10 +3,11 @@ becomes a run's words and borrowed pictures.
 
 A panels step makes one picture per panel row (design/story-scenes.md,
 scene-panel-art): the row's description as the prompt's core, its
-framing, the player-character framing in words (or, for a
-character-slot panel, the words of the layer being made), each cast
-subject's own description words, and the cast subjects' lent approved
-pictures as the run's references. That composition stood only in the
+framing and its structured camera direction (issue #2539), the
+player-character framing in words (or, for a character-slot panel,
+the words of the layer being made), each cast subject's own
+description words, and the cast subjects' lent approved pictures as
+the run's references. That composition stood only in the
 studio's panels family (studio/panels.py), so the agent route — the
 MCP surface and the generation seam behind it — planned the panels
 step as a whole and could not obtain a panel's packet at all (issue
@@ -53,6 +54,59 @@ PANEL_PLAYER_WORDS = {
     "over-shoulder": "the newcomer is seen over a cast member's shoulder, face turned away",
     "hooded": "the newcomer is a hooded figure, face in shadow",
 }
+# The structured camera direction a panel row can carry (issue #2539,
+# design/story-scenes.md): the shot's size and angle, and the one move
+# the camera makes, with its speed. The type's panels table declares
+# these as choice columns; the maps below are the vocabulary — their
+# keys are the values the type declares, and PANEL_CAMERA_FIELDS is
+# the same list read as value sets by the scene check (`dd check`
+# judges a row's camera values against it, in data/__init__.py), so
+# the type's options, the composer's words and the check are one list
+# read three ways. The framing column stays the author's own words;
+# these fields are the checkable, portable part of the direction —
+# the part a video leg executes. The phrasing follows the H3 Director
+# Kit's camera-writing rules (King Stanky, MIT; harvested for this
+# build): one move per shot — structural here, a single choice — and
+# `locked` speaking the static-camera rule's sense, that the camera
+# does not move at all.
+PANEL_SHOT_WORDS = {
+    "wide": "a wide shot",
+    "full": "a full shot",
+    "medium": "a medium shot",
+    "medium-close": "a medium close-up",
+    "close": "a close-up",
+    "detail": "an extreme close-up detail",
+}
+PANEL_ANGLE_WORDS = {
+    "eye-level": "at eye level",
+    "low": "from a low angle",
+    "high": "from a high angle",
+    "overhead": "from directly overhead",
+    "front": "seen from the front",
+    "three-quarter": "a front three-quarter view",
+    "profile": "in profile",
+    "from-behind": "from behind",
+}
+PANEL_MOVE_WORDS = {
+    "locked": "the camera stays locked off, perfectly still",
+    "push-in": "the camera pushes in",
+    "pull-back": "the camera pulls back",
+    "pan": "the camera pans",
+    "tilt": "the camera tilts",
+    "track": "the camera tracks with the subject",
+}
+PANEL_SPEED_WORDS = {
+    "slow": "slowly",
+    "steady": "at a steady pace",
+    "fast": "quickly",
+}
+PANEL_CAMERA_FIELDS = {
+    "shot_size": PANEL_SHOT_WORDS,
+    "angle": PANEL_ANGLE_WORDS,
+    "camera_move": PANEL_MOVE_WORDS,
+    "camera_speed": PANEL_SPEED_WORDS,
+}
+
 # The layers a character-slot panel is made in (design/story-scenes.md):
 # the scene art behind the character, the art in front of them, and the mask
 # that says where in the frame they may show. A slot panel's pictures are
@@ -134,21 +188,53 @@ def cast_words(game, store, panel: str, row: dict) -> str:
     return ". ".join(bits)
 
 
+def camera_words(row: dict) -> str | None:
+    """One panel row's structured camera direction as prompt words
+    (issue #2539): the shot phrase — its size and angle — then the
+    move phrase, the one camera move with its speed. The composition
+    is one and kind-blind, so the move words ride every packet the
+    panel composes, still or video: the packet is the panel's
+    direction record, and a leg that animates the panel (the video
+    step, an assembly tween) executes the move from it. A value
+    outside the vocabulary is not spoken — `dd check` reports it on
+    the scene, as it reports a broken panel graph, so a typo is
+    caught there and not silently carried. A speed is spoken only
+    with a move, and never with `locked`, which already says the
+    camera does not move. None when the row names no camera field."""
+    shot = PANEL_SHOT_WORDS.get(str(row.get("shot_size") or "").strip())
+    angle = PANEL_ANGLE_WORDS.get(str(row.get("angle") or "").strip())
+    move_key = str(row.get("camera_move") or "").strip()
+    move = PANEL_MOVE_WORDS.get(move_key)
+    bits: list[str] = []
+    stance = ", ".join(bit for bit in (shot, angle) if bit)
+    if stance:
+        bits.append(stance)
+    if move:
+        speed = PANEL_SPEED_WORDS.get(str(row.get("camera_speed") or "").strip())
+        if speed and move_key != "locked":
+            move = f"{move} {speed}"
+        bits.append(move)
+    return "; ".join(bits) if bits else None
+
+
 def panel_words(game, store, panel: str, row: dict, layer: str | None = None) -> str | None:
-    """One panel row's prompt words: its framing, its description as
-    the core, the player-character framing in words (or, for a slot
-    panel, the layer's own words), and each cast subject's own
-    description words, so the model draws the people the row names.
-    They take the recipe text's place in a run; the step's style lock
-    still goes in front of them (a caller's prompt never replaces the
-    lock — compose joins the lock first). None when the row says
-    nothing at all. A slot panel whose caller names no layer is
-    composed at the behind layer, the generate default (see the
-    module note)."""
+    """One panel row's prompt words: its structured camera direction,
+    its framing, its description as the core, the player-character
+    framing in words (or, for a slot panel, the layer's own words),
+    and each cast subject's own description words, so the model draws
+    the people the row names. They take the recipe text's place in a
+    run; the step's style lock still goes in front of them (a caller's
+    prompt never replaces the lock — compose joins the lock first).
+    None when the row says nothing at all. A slot panel whose caller
+    names no layer is composed at the behind layer, the generate
+    default (see the module note)."""
     if layer and layer not in PANEL_LAYER_WORDS:
         raise PanelError(f"There is no layer called {layer} on a slot panel. "
                          "Its layers are: behind, front and mask.")
     bits: list[str] = []
+    camera = camera_words(row)
+    if camera:
+        bits.append(camera)
     for key in ("framing", "description"):
         text = str(row.get(key) or "").strip().rstrip(".")
         if text:

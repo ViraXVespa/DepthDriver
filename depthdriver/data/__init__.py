@@ -3321,6 +3321,17 @@ def condition_key_notes(store: Store) -> list[str]:
     return out
 
 
+def _panel_camera_fields() -> dict:
+    """The story-scene panel camera vocabulary (issue #2539): the
+    camera fields a panel row can carry and the values each holds,
+    read from the one composition's word maps (style/panels.py), so
+    the type's declared options, the composer's words and the scene
+    check are one list read three ways."""
+    from depthdriver.style.panels import PANEL_CAMERA_FIELDS
+
+    return PANEL_CAMERA_FIELDS
+
+
 def _scene_panel_problems(doc: dict) -> list[tuple[str, str]]:
     """The panel graph of one record, as (section, plain-words problem)
     pairs (issue #2120).
@@ -3334,9 +3345,13 @@ def _scene_panel_problems(doc: dict) -> list[tuple[str, str]]:
     (panel ids, one per entry — or, as authored in a list field, one
     per line of a plain string). A reference to a panel the scene
     does not declare is a problem whether or not any panel table
-    exists at all. The write path is not changed: like duplicate
-    decision ids, a broken panel graph is `dd check`'s to report,
-    not the table machinery's to refuse at save time.
+    exists at all. A panel row's camera direction is judged the same
+    way (issue #2539): a shot_size, angle, camera_move or
+    camera_speed standing outside the vocabulary the type declares
+    is a problem, so a mistyped value is caught here rather than
+    silently dropped by the composer. The write path is not changed:
+    like duplicate decision ids, a broken panel graph is `dd check`'s
+    to report, not the table machinery's to refuse at save time.
     """
     out: list[tuple[str, str]] = []
     sections = doc.get("sections")
@@ -3356,6 +3371,16 @@ def _scene_panel_problems(doc: dict) -> list[tuple[str, str]]:
             if not isinstance(row, dict):
                 continue
             pid = row.get("id")
+            label = (f"panel {pid.strip()!r}"
+                     if isinstance(pid, str) and pid.strip() else "a panel")
+            for field, values in _panel_camera_fields().items():
+                value = row.get(field)
+                if isinstance(value, str) and value.strip() \
+                        and value.strip() not in values:
+                    out.append((sec_name, f"{label} names {field} "
+                                          f"{value.strip()!r}, which the camera "
+                                          f"vocabulary does not hold — its values "
+                                          f"are: {', '.join(values)}"))
             if not isinstance(pid, str) or not pid.strip():
                 out.append((sec_name, "a panel has no id"))
                 continue

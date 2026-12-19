@@ -102,11 +102,30 @@ class TemplateShape(RootCase):
         self.assertTrue(panels["required"])
         self.assertEqual([c["key"] for c in panels["columns"]],
                          ["id", "description", "cast", "player", "framing",
+                          "shot_size", "angle", "camera_move", "camera_speed",
                           "slot", "slot_x", "slot_y", "slot_scale"])
         slot_cols = {c["key"]: c for c in panels["columns"]}
         self.assertEqual(slot_cols["slot"]["kind"], "text")
         for key in ("slot_x", "slot_y", "slot_scale"):
             self.assertEqual(slot_cols[key]["kind"], "number", key)
+        # The structured camera vocabulary (issue #2539): four choice
+        # columns beside framing, their options the composer's word-map
+        # keys, and no defaults — a blank camera field says nothing.
+        camera_options = {
+            "shot_size": ["wide", "full", "medium", "medium-close",
+                          "close", "detail"],
+            "angle": ["eye-level", "low", "high", "overhead", "front",
+                      "three-quarter", "profile", "from-behind"],
+            "camera_move": ["locked", "push-in", "pull-back", "pan",
+                            "tilt", "track"],
+            "camera_speed": ["slow", "steady", "fast"],
+        }
+        for key, options in camera_options.items():
+            column = slot_cols[key]
+            self.assertEqual(column["kind"], "choice", key)
+            self.assertEqual(column["options"], options, key)
+            self.assertNotIn("default", column, key)
+            self.assertEqual(sorted(column["labels"]), sorted(options), key)
         framing = next(c for c in panels["columns"] if c["key"] == "player")
         self.assertEqual(framing["kind"], "choice")
         self.assertEqual(framing["options"],
