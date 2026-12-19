@@ -12,7 +12,7 @@ lands the output `.safetensors` and the trainer log back in the run
 folder.
 
 The trainer is architecture-routed over the Kohya family, in the
-family's own vocabulary (the denomination on issue #1013): sd-scripts'
+family's own vocabulary (the terms stated on issue #1013): sd-scripts'
 `sdxl_train_network.py` (SDXL) and `flux_train_network.py` (FLUX.1),
 and musubi-tuner's `flux_2_train_network.py` for FLUX.2 — preceded by
 its two pre-caching steps, which are part of that route's form. The

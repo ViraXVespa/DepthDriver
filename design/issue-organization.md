@@ -97,7 +97,7 @@ stopped 13–23 minutes after the filings it covered). What changed:
   runs whenever the Author asks an agent.
 - **A machine-guessed row is a suggestion, never the record.**
   It is posted as a suggestion until someone confirms it; the
-  derivation record (the birth field, or a denomination comment)
+  derivation record (the birth field, or a board-finish derivation comment)
   remains the only record of a row.
 - **Blank issues are off** (`blank_issues_enabled: false`):
   every issue goes through a template in the chooser. Filings
@@ -140,7 +140,7 @@ state axis speaks the cross-repo vocabulary, and no private
 - **Buildable is a derivation, never a label.** An open issue
   carrying none of the state labels and no claim derives
   buildable by query — tools/route.py's `derive_state` is the
-  derivation's home, and the sorter denominates states through
+  derivation's home, and the sorter derives states through
   it. Where several state labels stand together, the first in
   the order blocked, needs-design-decision, awaiting-verdict,
   waiting-external, claimed is the operative state: a wait
@@ -157,6 +157,74 @@ state axis speaks the cross-repo vocabulary, and no private
   already had it; the claim convention below is amended to say
   so, and the triage rule's filters are restated as the
   derivation's queries.
+
+## Revision — 2026-12-18: the address is restored
+
+The course-correction settlement (2026-12-18) restores the
+door.job address the 2026-12-13 revision's row replaced:
+the address was supposed to remain, and this tree's
+organization takes the form GameRight carries — adopted,
+not re-invented. GameRight carries the whole map (every
+door carrying `jobs:`, each door's jobs named as
+subordinate parts of its system), and this tree's routes
+stand filled from what it carries (design/routes.yaml).
+What changed:
+
+- **The work address is the address, not the row.** An
+  issue's address is its door, and the job under it where
+  the work names one. The row does not disappear: a system
+  is what a door owns, and an issue's system is read as
+  its door's system from the map. Derived-never-assigned
+  stands, now of the address.
+- **Birth field 1 is the predicted address**: the door,
+  and the job under it where named, recorded as `door` or
+  `door.job`. The two moments stand — prediction at
+  filing, measurement at the pull request, the measurement
+  read against the map: the doors (and jobs) whose files
+  the diff touches. Records filed under the 2026-12-13
+  form name the row; the derivation reads them still, the
+  system they name read under its door from the map.
+- **`door:<name>` stops being an exception word.** The
+  door is the rule: docs/design-only work names its door
+  (and its job) like any other work — under the map's
+  one-door-per-design-doc rule, the doc it amends is the
+  door's own substance. The doorless case is no exception
+  word either: it is carried by routes.yaml's
+  `doorless_systems` list, whose entries stand with their
+  reasons. `programme` stands — a spine exception
+  (citation-organized, no area key), not an address
+  exception.
+- **The triage rule and the plan-filing rule re-key on
+  the address**: the claimable pool is the buildable
+  derivation read by address, and a plan item's area is
+  its predicted address.
+- **The sorter derives door-first** (tools/issue_sort.py):
+  it resolves the address from the filled map and
+  headlines it, the system named as the door's; its marker
+  carries the address it suggested. **The router routes
+  by the address** (tools/route.py): `--door` (with
+  `--job` under it) is the primary selection, and `--row`
+  as a primary key retires — a system is selected as its
+  door's system, inside the address. The `row:` label
+  stands as what the 2026-12-13 revision already had it:
+  a cache of the derivation's system, never the source.
+- **The claim key is not this revision's act.** The claim
+  convention's keying sentence is the 2026-12-13 ruling's
+  own record; claims stand out of the settlement's scope,
+  and their re-derivation belongs to the claims
+  apparatus's own account (issue #2472). The claim
+  section below records the premise — the address is the
+  work address — and leaves the claim mechanics untouched.
+
+Amendments to the standing text: two layers (the area
+axis is the address); taxonomy (Rows restated as
+Addresses — the map's systems standing under their
+doors); birth rule (field 1 is the predicted address);
+desks (batch owner of an address's queue); triage rule
+(read by address); plan filing (an item's area is its
+predicted address). The claim mechanics, the gate rule,
+the deferral record, the state axis and the reserved
+terms stand unamended.
 
 ## The two layers
 
@@ -191,26 +259,36 @@ label is stale — fix the label on sight. Two states carry no
 label at all: buildable is derived by query (an issue with no
 state label and no claim), and a standing tracker's nature
 stands on its face. The area axis is not a hand label: it is
-the issue's row, derived from the code-map (see Rows) and
-standing with the spine; a `row:` label only caches it for
-filtering.
+the issue's address, derived from the map (see Addresses)
+and standing with the spine; a `row:` label only caches
+the derivation's system for filtering.
 
 ## The taxonomy
 
-### Rows — the area of work, derived
+### Addresses — where the work lives, derived
 
-An issue's row is the system in design/code-map.md whose
-files its work touches. It is derived, never assigned: the
-birth field Predicted row records the prediction, and the
-pull request's diff is the measurement. The code-map is
-CI-checked — UNMAPPED, MISSING and DUPLICATE all fail — so
-a derived row cannot drift the way a hand label does. The
-code-map is the rows' definition; this doc keeps no second
-copy of the list to drift against it. The six
-exceptions are recorded in the revision section above.
-(Before this revision the axis was the `lane:` family;
-existing issues keep those labels until the derivation pass
-records their rows.)
+An issue's address is its door, and the job under it where
+the work names one. A system is what a door owns: the
+code-map is the systems' definition — CI-checked, UNMAPPED,
+MISSING and DUPLICATE all fail, so a derived system cannot
+drift the way a hand label does — and design/routes.yaml
+stands the systems under their doors and names each door's
+jobs. An issue's system is read as its door's system from
+that map. The address is derived, never assigned: the birth
+field Predicted address records the prediction, and the
+pull request's diff is the measurement. This doc keeps no
+second copy of either list to drift against them. The
+exceptions are recorded in the revision sections above:
+cross-system work takes one primary address (majority of
+files), satellites recorded, never co-primary; test-only
+work takes the address of the system its tests prove; a
+system no door governs stands in routes.yaml's
+`doorless_systems` list with its reason, and work on it
+names the system, there being no door to name. (Before the
+2026-12-13 revision the axis was the `lane:` family, and
+until the 2026-12-18 revision the row stood as the address
+itself; standing records name the row, and the derivation
+reads them under their doors.)
 
 ### States — where the work stands
 
@@ -256,9 +334,9 @@ names the operative one.
 - `desk:hub` — The hub desk (the game project's hub).
 - `desk:pool` — Buildable and unowned: any desk may claim it.
 
-A `desk:` label names the batch owner of a row's queue; the
-label is the source of that ownership (see the revision
-section).
+A `desk:` label names the batch owner of the queue at an
+address; the label is the source of that ownership (see
+the revision sections).
 
 ## Reserved terms
 
@@ -280,12 +358,16 @@ An issue is born with six fields filled — the bug, feature and
 work templates in `.github/ISSUE_TEMPLATE/` carry them as
 required form fields — and with the two matching labels on:
 
-1. **Predicted row** — the code-map system whose files the
-   work is expected to touch, or an exception word:
-   `door:<name>` (docs/design-only), `programme`
-   (citation-organized). Predicted from the record at filing,
-   measured against the pull request's diff; a miss is
-   reported, not hidden.
+1. **Predicted address** — the door whose doc governs the
+   work, and the job under it where the work names one,
+   recorded as `door` or `door.job`; or the exception word
+   `programme` (citation-organized). The issue's system is
+   read as the door's system from the map. Predicted from
+   the record at filing, measured against the pull request's
+   diff; a miss is reported, not hidden. A filing that can
+   name only its system names it, and the derivation reads
+   the system under its door — the standing records' form,
+   read the same way.
 2. **State at birth** — buildable, gated or standing.
 3. **Gate** — `none` when buildable. Otherwise the gate itself,
    named in the body: the ruling it waits on, the landing it
@@ -381,11 +463,18 @@ hold the same row. A collision yields the one issue out of
 the batch; a lone issue is claimed singly. Batching is an
 efficiency, never a gate.
 
+The premise this section stands under, recorded by the
+2026-12-18 revision: the address is the work address, and
+this key's restatement under it belongs to the claims
+apparatus's own account (issue #2472), not to the
+organization revision. The mechanics above stand as ruled.
+
 ## The triage rule
 
-The board is the triage. The claimable pool is a derivation —
-the buildable query (no state label, no claim) with
-`desk:pool` — not a meeting and not a pass. Gated work is a
+The board is the triage. The claimable pool is a derivation
+read by address — the buildable query (no state label, no
+claim) with `desk:pool`, selectable by door (and job)
+through the router — not a meeting and not a pass. Gated work is a
 filter too (`awaiting-verdict`, each gate read in its body).
 Standing work has no filter: it is read off the issues' faces,
 the residue the vocabulary does not express.
@@ -410,8 +499,8 @@ born as its own issue, in the structure from its first line:
   in the same change, citing the issue in `issue:` — or the item
   is grouped under a `milestone:<id>` label the issues carry,
   so the sequence derives from the spine, never from a comment;
-- the predicted row names the item's area (the SPA plan's
-  items predict the Studio row), its state its readiness (a
+- the predicted address names the item's area (the SPA plan's
+  items predict the studio-rebuild door), its state its readiness (a
   consolidated label, or the buildable derivation), and
   a gated item's gate is the named predecessor, ruling or
   landing it waits on;

@@ -38,16 +38,20 @@ sweep for misses (the workflow's schedule leg). Per issue it:
   default in its comment, so a default is never mistaken for a
   filer's answer. The state axis has no default: an issue with no
   state label derives buildable;
-- posts the suggested row and door as a comment — a suggestion, never
-  the record (her ruling: a machine-guessed row is posted as a
-  suggestion until someone confirms it). The row comes from the
-  issue's own record first (its Predicted row birth field or its
-  denomination comment, read by tools/route.py's derivation), then
-  from a community template's standing per-template default
-  (benchmark -> Bench, style pack -> Style, ...), then from the
-  files the body names, owned through GameRight's exact code-map
-  parser (gameright.doc.codemap) — never a parser of this tool's
-  own. The door is the row-to-door join in design/routes.yaml.
+- posts the suggested address as a comment — a suggestion, never
+  the record (her ruling: a machine-guessed address is posted as a
+  suggestion until someone confirms it). The address comes from the
+  issue's own record first (its Predicted address birth field —
+  standing records name the Predicted row, and the system they name
+  is read under its door — or its board-finish derivation comment,
+  read by tools/route.py's derivation), then from a community
+  template's standing per-template default (benchmark -> Bench,
+  style pack -> Style, ...), then from the files the body names,
+  owned through GameRight's exact code-map parser
+  (gameright.doc.codemap) — never a parser of this tool's own. The
+  system a suggestion names is read as its door's system from the
+  filled map in design/routes.yaml, and the suggestion headlines
+  the address.
 
 The comment also names, in plain words, what only a person can cure:
 an issue standing `awaiting-verdict` with no gate named in the body
@@ -211,21 +215,23 @@ def doorless_systems(path: Path = ROUTES_PATH) -> set[str]:
 
 class Tables:
     """The derivation tables: the record reader (tools/route.py), the
-    row-to-door join (design/routes.yaml) and the code-map ownership
-    read (GameRight's parser over design/code-map.md). The ownership
-    read arrives as a callable so tests can fake it without the
-    coupled install."""
+    filled map's joins (design/routes.yaml: door->systems and
+    door->jobs) and the code-map ownership read (GameRight's parser
+    over design/code-map.md). The ownership read arrives as a
+    callable so tests can fake it without the coupled install."""
 
     def __init__(self, route_mod, rows: dict, door_systems: dict,
-                 doorless: set, owners_of):
+                 doorless: set, owners_of, door_jobs: dict | None = None):
         self.rt = route_mod
         self.rows = rows                    # {row slug: system name}
         self.door_systems = door_systems    # {door: [system names]}
         self.doorless = doorless            # {system names}
+        self.door_jobs = door_jobs or {}    # {door: [job names]}
         self._owners_of = owners_of         # path -> [system names]
 
     def derive(self, issue: dict):
-        return self.rt.derive(issue, self.rows)
+        return self.rt.derive(issue, self.rows, self.door_systems,
+                              self.door_jobs)
 
     def derive_state(self, labels: list) -> str:
         return self.rt.derive_state(labels)
@@ -250,7 +256,8 @@ def load_tables() -> Tables:
     codemap_rows = codemap.parse_rows(CODE_MAP_PATH.read_text(encoding="utf-8"))
     return Tables(rt, rt.code_map_rows(), rt.door_systems(),
                   doorless_systems(),
-                  lambda path: codemap.row_owners(path, codemap_rows))
+                  lambda path: codemap.row_owners(path, codemap_rows),
+                  rt.door_jobs())
 
 
 # ---------- the sorter ----------
@@ -264,18 +271,19 @@ class Sorter:
     def __init__(self, gh, cfg: dict, tables: Tables, emit=print):
         self.gh, self.cfg, self.tables, self.emit = gh, cfg, tables, emit
 
-    # -- the row + door suggestion
-    def _door_clause(self, system: str) -> str:
+    # -- the address suggestion
+    def _address_clause(self, system: str) -> str:
         doors = self.tables.doors_for(system)
         if doors:
-            return (f"its door: {', '.join(doors)} (the row-to-door join "
-                    f"in design/routes.yaml)")
+            return (f"its address: {', '.join(doors)} (the doors the "
+                    f"filled map in design/routes.yaml joins to it)")
         if system in self.tables.doorless:
-            return ("it has no door — the row stands in routes.yaml's "
-                    "doorless list, so there is no door to suggest")
+            return ("it has no door — the system stands in routes.yaml's "
+                    "doorless list, a deliberate no-door decision, so "
+                    "there is no address to suggest")
         return "no door is recorded for it in design/routes.yaml"
 
-    def _door_short(self, system: str) -> str:
+    def _address_short(self, system: str) -> str:
         doors = self.tables.doors_for(system)
         if doors:
             return "door: " + ", ".join(doors)
@@ -283,31 +291,40 @@ class Sorter:
             return "doorless"
         return "no door recorded"
 
-    def _row_suggestion(self, system: str, source: str) -> Suggestion:
+    def _system_suggestion(self, system: str, source: str) -> Suggestion:
         slug = self.tables.slug_of(system)
+        doors = self.tables.doors_for(system)
+        if doors:
+            headline = (f"**Suggested address: {', '.join(doors)}** — "
+                        f"the system is {system} (`row:{slug}`), read as "
+                        f"the door's system from the filled map")
+            mark = doors[0] if len(doors) == 1 else "multi-door"
+            return Suggestion(f"{headline}, from {source}.", mark)
         return Suggestion(
-            f"**Suggested row: {system}** (`row:{slug}`), from {source}; "
-            f"{self._door_clause(system)}.", slug)
+            f"**Suggested system: {system}** (`row:{slug}`), from "
+            f"{source}; {self._address_clause(system)}.", slug)
 
     def _suggestion(self, issue: dict, labels: list[str]) -> Suggestion:
-        kind, value, _note = self.tables.derive(issue)
-        if kind == "row":
-            return self._row_suggestion(self.tables.rows[value],
-                                        "the issue's own Predicted row record")
-        if kind == "programme":
+        d = self.tables.derive(issue)
+        if d.kind == "address" and d.system:
+            return self._system_suggestion(
+                self.tables.rows[d.system],
+                "the issue's own Predicted address record")
+        if d.kind == "programme":
             return Suggestion(
                 "This issue's record carries the **programme** exception: "
-                "it is organized by its roadmap citation, so it has no row "
-                "or door to suggest.", "programme")
-        if kind == "door":
+                "it is organized by its roadmap citation, so it has no "
+                "address to suggest.", "programme")
+        if d.kind == "address" and d.door:
+            address = d.door + (f".{d.job}" if d.job else "")
             return Suggestion(
-                f"This issue's record carries the **door:{value}** "
-                f"exception: docs- or design-only work routes by its door, "
-                f"not by a row, so there is no row to suggest.",
-                f"door-{value}")
+                f"**Suggested address: {address}** — the issue's own "
+                f"record names its door, and work names its door (and "
+                f"its job under it) like any other work.",
+                f"door-{d.door}")
         for label, system in self.cfg["template_rows"].items():
             if label in labels and system in self.tables.rows.values():
-                return self._row_suggestion(
+                return self._system_suggestion(
                     system, f"the `{label}` template's standing default")
         owners: dict[str, list[str]] = {}
         for path in named_paths(issue.get("body")):
@@ -316,19 +333,20 @@ class Sorter:
         if len(owners) == 1:
             system, paths = next(iter(owners.items()))
             named = ", ".join(f"`{p}`" for p in paths)
-            return self._row_suggestion(
+            return self._system_suggestion(
                 system, f"the files the body names ({named})")
         if len(owners) > 1:
             named = "; ".join(
-                f"{s} ({self._door_short(s)})" for s in sorted(owners))
+                f"{s} ({self._address_short(s)})" for s in sorted(owners))
             return Suggestion(
-                f"**Suggested row: one of {named}** — the files the body "
-                f"names live in more than one system, so a person confirms "
-                f"which row this work belongs to.", "multi")
+                f"**Suggested address: one of {named}** — the files the "
+                f"body names live in more than one system, so a person "
+                f"confirms which address this work belongs to.", "multi")
         return Suggestion(
-            "No row could be suggested: the record names no Predicted row, "
-            "no template default applies, and the files the body names "
-            "settle no system. The row awaits the judgment pass.", "none")
+            "No address could be suggested: the record names no "
+            "Predicted address, no template default applies, and the "
+            "files the body names settle no system. The address "
+            "awaits the judgment pass.", "none")
 
     # -- the standing sort, read back from the sorter's own comments
     def _prior_sort(self, comments: list) -> dict | None:
@@ -343,7 +361,7 @@ class Sorter:
 
     def _comment_text(self, kind: str, applied: list, sugg: Suggestion,
                       warns: list, state: str, desk: str) -> str:
-        lines = [marker(kind, state=state, desk=desk, row=sugg.mark),
+        lines = [marker(kind, state=state, desk=desk, address=sugg.mark),
                  "**Sorted by the issue sorter** — the birth rule's "
                  "mechanical half (design/issue-organization.md, issue "
                  "#1901)."]
@@ -353,11 +371,11 @@ class Sorter:
         lines += ["", sugg.text]
         for w in warns:
             lines += ["", w]
-        lines += ["", "A suggested row is a suggestion, not the record: "
-                      "it stands until a person confirms it. Confirming "
-                      "rows, spotting exceptions and naming gates are the "
-                      "judgment half of sorting, which runs when the Author "
-                      "asks an agent."]
+        lines += ["", "A suggested address is a suggestion, not the "
+                      "record: it stands until a person confirms it. "
+                      "Confirming addresses, spotting exceptions and "
+                      "naming gates are the judgment half of sorting, "
+                      "which runs when the Author asks an agent."]
         return "\n".join(lines)
 
     def sort_issue(self, issue: dict, dry_run: bool = False) -> str:

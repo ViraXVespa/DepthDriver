@@ -620,7 +620,7 @@ export function KnownBlock({ row, variant = "record" }: { row: SmokeRow; variant
 // (#852 point 3) — except a promptless-declared case (#2146): its
 // action takes no text prompt by its declared shape, so its
 // charge — its purpose — stands in the prompt's place behind the
-// same expansion, denominated as the action's own shape. The bare
+// same expansion, stated as the action's own shape. The bare
 // line read as the case asking nothing, which was the Author's
 // flag on preview-run ("This doesn't ask it to do anything.").
 export function PromptArea({ row }: { row: SmokeRow }) {

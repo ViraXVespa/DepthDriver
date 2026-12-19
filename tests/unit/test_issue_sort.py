@@ -1,7 +1,7 @@
 """tools/issue_sort.py with a fake GitHub: the form's answers become labels
 (the desk label, and awaiting-verdict for a gated birth — buildable writes
 no state label, being a derivation), the desk default is applied and named
-as a default, the row suggestion is posted as a suggestion (never the
+as a default, the address suggestion is posted as a suggestion (never the
 record), and a repeat pass changes nothing."""
 import importlib.util
 import unittest
@@ -22,6 +22,8 @@ ROWS = {"smoke": "Smoke", "studio": "Studio", "repo-tooling": "Repo tooling",
 DOORS = {"benchmarks": ["Bench", "Smoke"], "studio-rebuild": ["Studio", "Smoke"],
          "checklist-coverage": ["Smoke", "Drivers"], "bricks": ["Catalog"]}
 DOORLESS = {"Repo tooling", "Setup"}
+JOBS = {"benchmarks": ["suites"], "studio-rebuild": ["screens"],
+        "checklist-coverage": ["identity"]}
 OWNERS = {"depthdriver/smoke/watch.py": ["Smoke"],
           "depthdriver/studio/backend.py": ["Studio"],
           "tools/claims.py": ["Repo tooling"]}
@@ -31,7 +33,7 @@ BOT = {"type": "Bot", "login": "github-actions[bot]"}
 
 def tables():
     return sorter_mod.Tables(route_mod, ROWS, DOORS, DOORLESS,
-                             lambda path: OWNERS.get(path, []))
+                             lambda path: OWNERS.get(path, []), JOBS)
 
 
 def form_body(state="buildable", desk="hq", row="Imaging", gpu=False, gate="none"):
@@ -100,14 +102,15 @@ class FormFiled(unittest.TestCase):
         make_sorter(gh).sort_issue(gh.issue(1))
         self.assertNotIn("needs:gpu", gh.issue(1)["labels"])
 
-    def test_row_comes_from_the_birth_field_with_its_door(self):
+    def test_address_comes_from_the_birth_field_with_its_door(self):
         gh = FakeGh()
         gh.add_issue(1, labels=["bug"], body=form_body(row="Smoke"))
         make_sorter(gh).sort_issue(gh.issue(1))
         text = gh.comments_on(1)[0]
-        self.assertIn("**Suggested row: Smoke** (`row:smoke`)", text)
-        self.assertIn("the issue's own Predicted row record", text)
-        self.assertIn("door: benchmarks, checklist-coverage, studio-rebuild", text)
+        self.assertIn("**Suggested address: benchmarks, checklist-coverage, studio-rebuild**", text)
+        self.assertIn("the system is Smoke (`row:smoke`)", text)
+        self.assertIn("the issue's own Predicted address record", text)
+        self.assertIn("address=multi-door", text)
         self.assertIn("a suggestion, not the record", text)
 
     def test_gated_without_a_named_gate_is_named_unexamined(self):
@@ -139,7 +142,7 @@ class UnsortedArrivals(unittest.TestCase):
         text = gh.comments_on(2)[0]
         self.assertNotIn("no form supplied a state", text)
         self.assertIn("the standing default — no form supplied a desk", text)
-        self.assertIn("**Suggested row: Smoke** (`row:smoke`)", text)
+        self.assertIn("**Suggested address: benchmarks, checklist-coverage, studio-rebuild**", text)
         self.assertIn("the files the body names (`depthdriver/smoke/watch.py`)", text)
 
     def test_community_template_default_row(self):
@@ -147,25 +150,26 @@ class UnsortedArrivals(unittest.TestCase):
         gh.add_issue(3, labels=["benchmark"], body="Ran the suite on a 4070.")
         make_sorter(gh).sort_issue(gh.issue(3))
         text = gh.comments_on(3)[0]
-        self.assertIn("**Suggested row: Bench** (`row:bench`)", text)
+        self.assertIn("**Suggested address: benchmarks**", text)
+        self.assertIn("the system is Bench (`row:bench`)", text)
         self.assertIn("the `benchmark` template's standing default", text)
-        self.assertIn("door: benchmarks", text)
+        self.assertIn("address=benchmarks", text)
 
     def test_files_in_two_systems_name_both_as_candidates(self):
         gh = FakeGh()
         gh.add_issue(4, body="Touches depthdriver/smoke/watch.py and tools/claims.py.")
         make_sorter(gh).sort_issue(gh.issue(4))
         text = gh.comments_on(4)[0]
-        self.assertIn("**Suggested row: one of", text)
+        self.assertIn("**Suggested address: one of", text)
         self.assertIn("Smoke", text)
         self.assertIn("Repo tooling", text)
-        self.assertIn("row=multi", text)
+        self.assertIn("address=multi", text)
 
-    def test_nothing_settles_a_row(self):
+    def test_nothing_settles_an_address(self):
         gh = FakeGh()
         gh.add_issue(5, body="Something feels off about the whole thing.")
         make_sorter(gh).sort_issue(gh.issue(5))
-        self.assertIn("No row could be suggested", gh.comments_on(5)[0])
+        self.assertIn("No address could be suggested", gh.comments_on(5)[0])
 
     def test_programme_exception_is_named_not_rowed(self):
         gh = FakeGh()
@@ -173,15 +177,15 @@ class UnsortedArrivals(unittest.TestCase):
         make_sorter(gh).sort_issue(gh.issue(6))
         text = gh.comments_on(6)[0]
         self.assertIn("**programme** exception", text)
-        self.assertNotIn("Suggested row:", text)
+        self.assertNotIn("**Suggested address:", text)
 
-    def test_doorless_row_names_no_door(self):
+    def test_doorless_system_names_no_door(self):
         gh = FakeGh()
         gh.add_issue(7, body="Predicted row: Repo tooling\n\nA tools fix.")
         make_sorter(gh).sort_issue(gh.issue(7))
         text = gh.comments_on(7)[0]
-        self.assertIn("**Suggested row: Repo tooling** (`row:repo-tooling`)", text)
-        self.assertIn("it has no door — the row stands in routes.yaml's doorless list", text)
+        self.assertIn("**Suggested system: Repo tooling** (`row:repo-tooling`)", text)
+        self.assertIn("it has no door — the system stands in routes.yaml's doorless list", text)
 
 
 class StandingState(unittest.TestCase):

@@ -688,7 +688,7 @@ The verdict: verdict-equivalence fails for every class the two
 tools enforce, so neither retires — `tools/release_check.py`
 stands for all its classes (run by `tools/check_pr.py`'s
 release leg, and in CI), and `tools/find_flagged.py` stands as
-its diagnostic. The gap is denominated on issue #2232, class by
+its diagnostic. The gap is recorded on issue #2232, class by
 class, so the pairing is not re-proposed on the census's word
 alone: a future retirement needs a replacement that judges
 pattern classes over the would-publish set, reads hashed lists

@@ -1,5 +1,6 @@
-"""tools/route.py with a fake GitHub: selection derives from each issue's record, the routing
-statement speaks the claims grammar, and no post happens before the membership is printed."""
+"""tools/route.py with a fake GitHub: selection derives each issue's address from its
+record, the routing statement speaks the claims grammar, and no post happens before
+the membership is printed."""
 import importlib.util
 import unittest
 
@@ -10,7 +11,9 @@ rt = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(rt)
 
 ROWS = {"smoke": "Smoke", "studio": "Studio", "repo-tooling": "Repo tooling", "mesh": "Mesh"}
-DOORS = {"story-scenes": ["Studio"], "index": []}
+DOORS = {"story-scenes": ["Studio"], "index": [],
+         "benchmarks": ["Smoke", "Studio"], "studio-rebuild": ["Studio"]}
+JOBS = {"studio-rebuild": ["screens", "components"], "benchmarks": ["suites"]}
 
 
 class FakeGh:
@@ -70,25 +73,29 @@ def board():
                  body="No fields here either.",
                  comments=["Board finish (DD #2116) — derivation under the adopted "
                            "organization: **Predicted row: Smoke.**"])
+    gh.add_issue(10, "a job item", labels=["desk:pool"],
+                 body="1. **Predicted address:** studio-rebuild.screens")
+    gh.add_issue(11, "a door-only item", labels=["desk:pool"],
+                 body="1. **Predicted address:** studio-rebuild")
     return gh
 
 
 class SelectionTests(unittest.TestCase):
     def router(self, gh, lines):
-        return rt.Router(gh, ROWS, DOORS, emit=lines.append)
+        return rt.Router(gh, ROWS, DOORS, JOBS, emit=lines.append)
 
-    def test_row_selection_uses_the_derivation_not_the_cache(self):
+    def test_door_selection_uses_the_derivation_not_the_cache(self):
         lines = []
-        members, named = self.router(board(), lines).select({"row": "smoke"})
-        # #1 by its birth field; #3 by its birth field despite the row:studio cache; #6 by its verified cache.
-        self.assertEqual([m["number"] for m in members], [1, 3, 6, 9])
+        members, named = self.router(board(), lines).select({"door": "benchmarks"})
+        # #1 by its birth field; #3 by its birth field despite the row:studio cache;
+        # #6 by its verified cache; #9 by its derivation comment; #2 by the join.
+        self.assertEqual([m["number"] for m in members], [1, 2, 3, 6, 9])
         self.assertTrue(any(n.startswith("#3: stale cache") for n in named), named)
 
     def test_exceptions_are_excluded_and_named(self):
         lines = []
-        members, named = self.router(board(), lines).select({"row": "smoke"})
+        members, named = self.router(board(), lines).select({"door": "benchmarks"})
         self.assertTrue(any(n.startswith("#4: programme exception") for n in named), named)
-        self.assertTrue(any(n.startswith("#5: door:story-scenes exception") for n in named), named)
         self.assertTrue(any(n.startswith("#7:") for n in named), named)
         # #8's only derivation is its derivation comment; it is named by it.
         self.assertTrue(any(n.startswith("#8: programme exception") for n in named), named)
@@ -96,30 +103,40 @@ class SelectionTests(unittest.TestCase):
     def test_state_desk_and_needs_dimensions(self):
         lines = []
         r = self.router(board(), lines)
-        members, _ = r.select({"row": "smoke", "state": "buildable", "desk": "pool"})
-        self.assertEqual([m["number"] for m in members], [1, 3, 6, 9])
-        members, _ = r.select({"row": "smoke", "needs": "gpu"})
+        members, _ = r.select({"door": "benchmarks", "state": "buildable", "desk": "pool"})
+        self.assertEqual([m["number"] for m in members], [1, 2, 3, 6, 9])
+        members, _ = r.select({"door": "benchmarks", "needs": "gpu"})
         self.assertEqual([m["number"] for m in members], [6])
-        members, _ = r.select({"row": "smoke", "state": "awaiting-verdict"})
+        members, _ = r.select({"door": "benchmarks", "state": "awaiting-verdict"})
         self.assertEqual(members, [])
         members, _ = r.select({"state": "awaiting-verdict"})
         self.assertEqual([m["number"] for m in members], [5])
 
-    def test_door_selection_by_exception_and_by_join(self):
+    def test_door_selection_by_record_and_by_join(self):
         lines = []
         r = self.router(board(), lines)
         members, _ = r.select({"door": "story-scenes"})
-        # #5 by its door: exception; #2 by the join (story-scenes governs the Studio row).
+        # #5 by its door: record; #2 by the join (story-scenes governs the Studio row).
         self.assertEqual([m["number"] for m in members], [2, 5])
+
+    def test_job_selection_names_the_job_under_the_door(self):
+        lines = []
+        r = self.router(board(), lines)
+        members, named = r.select({"door": "studio-rebuild"})
+        self.assertEqual([m["number"] for m in members], [2, 10, 11])
+        members, named = r.select({"door": "studio-rebuild", "job": "screens"})
+        # Only #10 names the job; #11 (door, no job) and #2 (the join, no job) are named.
+        self.assertEqual([m["number"] for m in members], [10])
+        self.assertTrue(any(n.startswith("#11: at door:studio-rebuild with no job named") for n in named), named)
 
 
 class RouteActTests(unittest.TestCase):
     def test_dry_run_posts_nothing(self):
         gh, lines = board(), []
-        rt.Router(gh, ROWS, DOORS, emit=lines.append).route(
-            {"row": "smoke", "state": "buildable", "desk": "pool"}, "hq", execute=False)
+        rt.Router(gh, ROWS, DOORS, JOBS, emit=lines.append).route(
+            {"door": "benchmarks", "state": "buildable", "desk": "pool"}, "hq", execute=False)
         self.assertEqual(gh.calls, [])
-        self.assertTrue(any("membership: 4 issue(s)" in line for line in lines), lines)
+        self.assertTrue(any("membership: 5 issue(s)" in line for line in lines), lines)
 
     def test_membership_is_printed_before_the_first_post(self):
         shared = []
@@ -131,30 +148,30 @@ class RouteActTests(unittest.TestCase):
 
         gh = board()
         gh.__class__ = SharedGh
-        rt.Router(gh, ROWS, DOORS, emit=lambda line: shared.append(("emit", line))).route(
-            {"row": "smoke", "state": "buildable", "desk": "pool"}, "hq", execute=True)
+        rt.Router(gh, ROWS, DOORS, JOBS, emit=lambda line: shared.append(("emit", line))).route(
+            {"door": "benchmarks", "state": "buildable", "desk": "pool"}, "hq", execute=True)
         membership_at = next(i for i, e in enumerate(shared) if e[0] == "emit" and "membership:" in e[1])
         post_at = next(i for i, e in enumerate(shared) if e[0] == "post")
         self.assertLess(membership_at, post_at)
 
     def test_the_act_moves_the_desk_label_and_speaks_the_grammar(self):
         gh, lines = board(), []
-        rt.Router(gh, ROWS, DOORS, emit=lines.append).route(
-            {"row": "smoke", "state": "buildable", "desk": "pool"}, "hq", execute=True)
-        for n in (1, 3, 6, 9):
+        rt.Router(gh, ROWS, DOORS, JOBS, emit=lines.append).route(
+            {"door": "benchmarks", "state": "buildable", "desk": "pool"}, "hq", execute=True)
+        for n in (1, 2, 3, 6, 9):
             self.assertIn("desk:hq", gh.issues[n]["labels"])
             self.assertNotIn("desk:pool", gh.issues[n]["labels"])
             body = next(c for c in gh.issues[n]["comments"] if c.startswith("/route"))
             self.assertTrue(body.startswith("/route\n"), body)
             self.assertIn("Routed to desk:hq", body)
-            self.assertIn("selection: row:smoke + state:buildable + desk:pool", body)
+            self.assertIn("selection: door:benchmarks + state:buildable + desk:pool", body)
             kind, fields = rt.read_marker(body)
             self.assertEqual(kind, "route")
             self.assertEqual(fields["desk"], "hq")
-            self.assertEqual(fields["via"], "row-smoke")
+            self.assertEqual(fields["via"], "door-benchmarks")
         # the unselected keep their desk
-        self.assertIn("desk:pool", gh.issues[2]["labels"])
-        self.assertFalse(any(c.startswith("/route") for c in gh.issues[2]["comments"]))
+        self.assertIn("desk:pool", gh.issues[10]["labels"])
+        self.assertFalse(any(c.startswith("/route") for c in gh.issues[10]["comments"]))
 
 
 class DeriveStateTests(unittest.TestCase):
@@ -182,54 +199,83 @@ class DeriveStateTests(unittest.TestCase):
 
 class DeriveTests(unittest.TestCase):
     def test_birth_field_forms(self):
-        self.assertEqual(rt.derive({"labels": [], "body": "**Predicted row:** programme"}, ROWS)[:2],
-                         ("programme", None))
-        self.assertEqual(rt.derive({"labels": [], "body": "Predicted row: door:index (design)"}, ROWS)[:2],
-                         ("door", "index"))
-        self.assertEqual(rt.derive({"labels": [], "body": "Predicted row: tools (the gate's home)"}, ROWS)[:2],
-                         ("row", "repo-tooling"))
-        self.assertEqual(rt.derive({"labels": ["row:bogus"], "body": ""}, ROWS)[0], "underived")
-        self.assertEqual(rt.derive({"labels": [], "body": ""}, ROWS)[0], "underived")
+        d = rt.derive({"labels": [], "body": "**Predicted row:** programme"}, ROWS)
+        self.assertEqual((d.kind, d.door, d.system), ("programme", None, None))
+        d = rt.derive({"labels": [], "body": "Predicted row: door:index (design)"}, ROWS)
+        self.assertEqual((d.kind, d.door, d.job), ("address", "index", None))
+        d = rt.derive({"labels": [], "body": "Predicted row: tools (the gate's home)"}, ROWS)
+        self.assertEqual((d.kind, d.system), ("address", "repo-tooling"))
+        self.assertEqual(rt.derive({"labels": ["row:bogus"], "body": ""}, ROWS).kind, "underived")
+        self.assertEqual(rt.derive({"labels": [], "body": ""}, ROWS).kind, "underived")
+
+    def test_address_field_forms(self):
+        # The address in its own form, read against the filled map.
+        d = rt.derive({"labels": [], "body": "**Predicted address:** studio-rebuild.screens"},
+                      ROWS, DOORS, JOBS)
+        self.assertEqual((d.kind, d.door, d.job), ("address", "studio-rebuild", "screens"))
+        d = rt.derive({"labels": [], "body": "**Predicted address:** studio-rebuild"}, ROWS, DOORS, JOBS)
+        self.assertEqual((d.kind, d.door, d.job), ("address", "studio-rebuild", None))
+        d = rt.derive({"labels": [], "body": "**Predicted address:** door:studio-rebuild.screens"},
+                      ROWS, DOORS, JOBS)
+        self.assertEqual((d.kind, d.door, d.job), ("address", "studio-rebuild", "screens"))
+        # A job the door does not carry settles nothing: the record is underived, not guessed.
+        d = rt.derive({"labels": [], "body": "**Predicted address:** studio-rebuild.bogus"},
+                      ROWS, DOORS, JOBS)
+        self.assertEqual(d.kind, "underived")
+        self.assertIn("names no job under door studio-rebuild", d.note)
+        # A name that is both a door and a system reads as the system the standing records name.
+        rows2 = dict(ROWS, **{"game-data": "Game data"})
+        d = rt.derive({"labels": [], "body": "**Predicted row:** Game data"}, rows2, DOORS, JOBS)
+        self.assertEqual((d.kind, d.system), ("address", "game-data"))
 
     def test_derivation_comment_is_read_when_the_body_has_no_field(self):
         comment = ("Board finish (DD #2116) — derivation under the adopted "
                    "organization: **Predicted row: programme.** Organized by its citation.")
         # The pinned fixture (issue #2118): the comment is the only derivation.
-        self.assertEqual(rt.derive({"labels": [], "body": "No fields here.",
-                                     "comments": [comment]}, ROWS)[:2],
-                         ("programme", None))
-        self.assertEqual(rt.derive({"labels": [], "body": "",
-                                     "comments": ["Board finish (DD #2116) — x: "
-                                                  "**Predicted row: door:index.**"]}, ROWS)[:2],
-                         ("door", "index"))
-        self.assertEqual(rt.derive({"labels": [], "body": "",
-                                     "comments": ["Board finish (DD #2116) — x: "
-                                                  "**Predicted row: Smoke.**"]}, ROWS)[:2],
-                         ("row", "smoke"))
+        d = rt.derive({"labels": [], "body": "No fields here.", "comments": [comment]}, ROWS)
+        self.assertEqual((d.kind, d.door), ("programme", None))
+        d = rt.derive({"labels": [], "body": "",
+                       "comments": ["Board finish (DD #2116) — x: "
+                                    "**Predicted row: door:index.**"]}, ROWS)
+        self.assertEqual((d.kind, d.door), ("address", "index"))
+        d = rt.derive({"labels": [], "body": "",
+                       "comments": ["Board finish (DD #2116) — x: "
+                                    "**Predicted row: Smoke.**"]}, ROWS)
+        self.assertEqual((d.kind, d.system), ("address", "smoke"))
         # A recorded no-row is named by its record, not by an absence.
-        kind, _, note = rt.derive({"labels": [], "body": "",
-                                   "comments": ["Board finish (DD #2116) — x: "
-                                                "**Predicted row: none.**"]}, ROWS)
-        self.assertEqual(kind, "underived")
-        self.assertIn("derivation comment records no row", note)
-        kind, _, note = rt.derive({"labels": [], "body": "",
-                                   "comments": ["Board finish (DD #2116) — x: "
-                                                "**Predicted row: underdetermined.**"]}, ROWS)
-        self.assertEqual(kind, "underived")
-        self.assertIn("underdetermined", note)
+        d = rt.derive({"labels": [], "body": "",
+                       "comments": ["Board finish (DD #2116) — x: "
+                                    "**Predicted row: none.**"]}, ROWS)
+        self.assertEqual(d.kind, "underived")
+        self.assertIn("derivation comment records no row", d.note)
+        d = rt.derive({"labels": [], "body": "",
+                       "comments": ["Board finish (DD #2116) — x: "
+                                    "**Predicted row: underdetermined.**"]}, ROWS)
+        self.assertEqual(d.kind, "underived")
+        self.assertIn("underdetermined", d.note)
 
     def test_derivation_precedence_body_then_comment_then_cache(self):
         comment = "Board finish (DD #2116) — x: **Predicted row: programme.**"
         # The body birth field wins over the derivation comment.
-        self.assertEqual(rt.derive({"labels": [], "body": "**Predicted row:** Smoke",
-                                     "comments": [comment]}, ROWS)[:2], ("row", "smoke"))
+        d = rt.derive({"labels": [], "body": "**Predicted row:** Smoke",
+                       "comments": [comment]}, ROWS)
+        self.assertEqual((d.kind, d.system), ("address", "smoke"))
         # The derivation comment wins over the cache label.
-        self.assertEqual(rt.derive({"labels": ["row:smoke"], "body": "",
-                                     "comments": [comment]}, ROWS)[:2], ("programme", None))
+        d = rt.derive({"labels": ["row:smoke"], "body": "", "comments": [comment]}, ROWS)
+        self.assertEqual(d.kind, "programme")
         # A comment that is not a board finish records nothing.
-        self.assertEqual(rt.derive({"labels": ["row:smoke"], "body": "",
-                                     "comments": ["Predicted row: programme"]}, ROWS)[:2],
-                         ("row", "smoke"))
+        d = rt.derive({"labels": ["row:smoke"], "body": "",
+                       "comments": ["Predicted row: programme"]}, ROWS)
+        self.assertEqual((d.kind, d.system), ("address", "smoke"))
+
+    def test_door_jobs_parse_the_filled_map(self):
+        jobs = rt.door_jobs()
+        doors = rt.door_systems()
+        # Every door carries the key (step 27's fill): filled, or stated empty.
+        self.assertEqual(set(jobs), set(doors))
+        self.assertIn("screens", jobs["studio-rebuild"])
+        self.assertEqual(jobs["index"], [])
+        self.assertEqual(sum(len(v) for v in jobs.values()), 91)
 
     def test_code_map_rows_parse_the_real_map(self):
         rows = rt.code_map_rows()

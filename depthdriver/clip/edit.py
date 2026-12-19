@@ -1727,14 +1727,100 @@ def sigscan(path, near, tol: int = 8, box=None, floor: int = 0) -> dict:
             "max": mx, "max_frame": mf, "clean": not present, "note": note}
 
 
+# ---------------------------------------------------------------- caption sidecars
+# The caption cue list in its portable forms (issue #2075): the same cues the burn-in
+# renders, written as .srt / .vtt files beside the output, so a platform's own caption
+# system can switch, localize and read them. One cue source, both artefacts: caption()
+# and write_sidecars() take the call's cue list and nothing else, so the sidecar can
+# never drift from what was burned in.
+
+SIDECAR_FORMATS = ("srt", "vtt")
+
+
+def _stamp(t: float, sep: str) -> str:
+    """A sidecar timestamp, HH:MM:SS<sep>mmm, rounded once to whole milliseconds."""
+    ms = int(round(t * 1000))
+    h, ms = divmod(ms, 3_600_000)
+    m, ms = divmod(ms, 60_000)
+    s, ms = divmod(ms, 1000)
+    return f"{h:02d}:{m:02d}:{s:02d}{sep}{ms:03d}"
+
+
+def _resolved_cues(cues: list, dur: float) -> list:
+    """The cue list with every end made concrete: an end of 0 runs to the clip's length
+    `dur` (the burn-in's own reading). A sidecar has no 'to the end', so a cue whose
+    resolved end stands at or before its start — or whose end cannot be resolved — is
+    refused by name. Cues with no text carry nothing a sidecar can hold and are left
+    out; the burn-in's own text check stands upstream."""
+    out = []
+    for n, (s, e, t) in enumerate(cues):
+        if not t:
+            continue
+        if s < 0:
+            raise ValueError(f"cue {n + 1} starts before 0 ({s})")
+        if e <= 0:
+            if dur <= 0:
+                raise ValueError(f"cue {n + 1} runs to the end, but the clip's length is not known")
+            e = dur
+        if e <= s:
+            raise ValueError(f"cue {n + 1} ends at {e} before it starts at {s}")
+        out.append((float(s), float(e), t))
+    if not out:
+        raise ValueError("a caption needs text")
+    return out
+
+
+def srt_text(cues: list, dur: float = 0.0) -> str:
+    """The cue list as a SubRip (.srt) document: numbered cues, comma milliseconds."""
+    lines = []
+    for n, (s, e, t) in enumerate(_resolved_cues(cues, dur)):
+        lines += [str(n + 1), f"{_stamp(s, ',')} --> {_stamp(e, ',')}", t, ""]
+    return "\n".join(lines)
+
+
+def vtt_text(cues: list, dur: float = 0.0) -> str:
+    """The cue list as a WebVTT (.vtt) document: the WEBVTT head, dot milliseconds,
+    the cue text escaped for the format's own markup characters."""
+    lines = ["WEBVTT", ""]
+    for s, e, t in _resolved_cues(cues, dur):
+        esc = t.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+        lines += [f"{_stamp(s, '.')} --> {_stamp(e, '.')}", esc, ""]
+    return "\n".join(lines)
+
+
+def sidecar_path(out, fmt: str) -> Path:
+    """The sidecar file for format `fmt` beside output `out`: the output's own name
+    with the format as its suffix (clip.mp4 -> clip.srt)."""
+    if fmt not in SIDECAR_FORMATS:
+        raise ValueError(f"a sidecar format is one of {', '.join(SIDECAR_FORMATS)} (got {fmt!r})")
+    return Path(out).with_suffix(f".{fmt}")
+
+
+def write_sidecars(cues: list, out, formats, dur: float = 0.0) -> list:
+    """Write the cue list as one sidecar per named format beside `out`, from the cue
+    list alone; returns the files written, in the formats' order. `dur` is the clip's
+    length, resolving a cue end of 0 the way the burn-in reads it."""
+    texts = {"srt": srt_text, "vtt": vtt_text}
+    written = []
+    for fmt in formats:
+        path = sidecar_path(out, fmt)
+        path.write_text(texts[fmt](cues, dur), encoding="utf-8")
+        written.append(path)
+    return written
+
+
 def caption(src, out, text: str = "", start: float = 0.0, end: float = 0.0, pos: str = "bottom", font: str = "",
-            cues: list | None = None) -> Path:
-    """One caption (`text`, shown from `start` to `end`; end 0 = to the end) or timed `cues` [(start, end, text), ...]."""
+            cues: list | None = None, sidecars: tuple = ()) -> Path:
+    """One caption (`text`, shown from `start` to `end`; end 0 = to the end) or timed `cues` [(start, end, text), ...].
+    With `sidecars` naming formats ("srt", "vtt"), the same cue list is also written as
+    sidecar files beside the output once the burn-in renders."""
     cues = cues or [(start, end, text)]
     if not any(c[2] for c in cues):
         raise ValueError("a caption needs text")
     if pos not in ("top", "bottom", "top-left", "top-right"):
         raise ValueError("pos is top, bottom, top-left or top-right")
+    for fmt in sidecars:
+        sidecar_path(out, fmt)                     # an unknown format is refused before any rendering
     i = info(src)
     with tempfile.TemporaryDirectory() as td:
         inputs, chain, last = ["-i", str(src)], [], "0:v"
@@ -1746,6 +1832,8 @@ def caption(src, out, text: str = "", start: float = 0.0, end: float = 0.0, pos:
             chain.append(f"[{last}][{n + 1}:v]overlay={_pos_xy(pos, i['h'])}{en}[c{n}]")
             last = f"c{n}"
         run([*inputs, "-filter_complex", ";".join(chain), "-map", f"[{last}]", *_carry(src, "0:a?"), *H264, str(_out(out))])
+    if sidecars:
+        write_sidecars(cues, out, sidecars, i["sec"])
     return Path(out)
 
 
