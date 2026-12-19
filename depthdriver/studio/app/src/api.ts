@@ -53,6 +53,9 @@ export const post = <T>(path: string, body: unknown) => request<T>("POST", path,
 export interface StudioInfo {
   simulated: boolean;
   game: string;
+  /** The reader's own name from the host file's [me] name, or null
+   * when none is set — the name ask's read (shell/me.ts, issue #577). */
+  me: string | null;
 }
 
 export interface ComfyStatus {

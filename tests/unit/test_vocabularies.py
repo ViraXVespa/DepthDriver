@@ -13,31 +13,16 @@ from depthdriver.config.schema import schema as load_schema
 from depthdriver.core import jobs, status
 from depthdriver.smoke import coverage, verdicts
 
-WEB_JS = PKG_DIR / "studio" / "web" / "js"
+APP_SRC = PKG_DIR / "studio" / "app" / "src"
 
 
 def _js_object_keys(filename: str, marker: str) -> set:
     """The keys of the flat object literal that follows `marker` in a
-    studio JS file — enough to pin a word map without a JS parser."""
-    text = (WEB_JS / filename).read_text(encoding="utf-8")
+    studio app file — enough to pin a word map without a JS parser."""
+    text = (APP_SRC / filename).read_text(encoding="utf-8")
     start = text.index(marker) + len(marker)
     body = text[start:text.index("}", start)]
     return set(re.findall(r'"?([a-z][a-z0-9-]*)"?\s*:', body))
-
-
-def _states_table_keys() -> set:
-    """Every key the studio's semantics table (states.js) can resolve: the
-    canonical STATES entries plus the ALIASES that map data keys onto them."""
-    text = (WEB_JS / "states.js").read_text(encoding="utf-8")
-    canonical = set(re.findall(r"^  ([a-z_]+): \{ word:", text, re.M))
-    return canonical | _js_object_keys("states.js", "const ALIASES = {")
-
-
-def _js_set_words(filename: str, marker: str) -> set:
-    text = (WEB_JS / filename).read_text(encoding="utf-8")
-    start = text.index(marker) + len(marker)
-    body = text[start:text.index("]", start)]
-    return set(re.findall(r'"([a-z-]+)"', body))
 
 
 class Marks(unittest.TestCase):
@@ -47,8 +32,17 @@ class Marks(unittest.TestCase):
         self.assertTrue(set(status.STORED_STATES) < set(status.STATES))
 
     def test_studio_mark_words_are_the_states(self):
-        self.assertEqual(_js_object_keys("marks.js", "export const MARK = {"), set(status.STATES))
-        self.assertTrue(_js_object_keys("marks.js", "const MARK_ABOUT = {") <= set(status.STATES))
+        # The legacy page carried a MARK word map; the app carries no
+        # transcription — it posts the mark states themselves (the
+        # judge-api mark types) and renders the backend's words. The
+        # pin that survives the cutover (#2477): the states the app
+        # can post are the vocabulary's states.
+        text = (APP_SRC / "surfaces" / "judge-api.ts").read_text(encoding="utf-8")
+        posted = set()
+        for union in re.findall(r'state\?:((?: "[a-z]+" \|?)+)', text):
+            posted |= set(re.findall(r'"([a-z]+)"', union))
+        self.assertTrue(posted <= set(status.STATES), posted)
+        self.assertTrue({"working", "broken"} <= posted, posted)
 
     def test_mcp_mark_lists_derive_from_status(self):
         from depthdriver.mcp import server as mcp
@@ -92,11 +86,11 @@ class Smoke(unittest.TestCase):
         self.assertEqual(set(coverage._STATE_WORDS), set(coverage.STATES))
 
     def test_studio_smoke_words_are_the_coverage_states(self):
-        # The studio's state words live in states.js now (the rebuild's one
-        # semantics table): every coverage state must resolve through it —
-        # as a canonical state of its own or as an alias onto one.
-        self.assertTrue(set(coverage.STATES) <= _states_table_keys())
-        self.assertTrue(_js_object_keys("views_smoke.js", "const STATE_NOTES = {") <= set(coverage.STATES))
+        # The studio's smoke state notes live in the app's record
+        # module since the cutover (#2477): every note's key is a
+        # coverage state.
+        self.assertTrue(
+            _js_object_keys("smoke/record.tsx", "export const STATE_NOTES") <= set(coverage.STATES))
 
 
 class Kinds(unittest.TestCase):
@@ -124,10 +118,18 @@ class Jobs(unittest.TestCase):
         self.assertTrue(set(jobs.ACTIVE) <= set(jobs.STATUSES))
 
     def test_studio_js_job_words_are_the_vocabulary(self):
-        self.assertEqual(_js_set_words("jobs.js", "const ACTIVE = new Set(["), set(jobs.ACTIVE))
-        # Job statuses resolve through the states.js table's JOB_KEYS map.
-        self.assertEqual(_js_object_keys("states.js", "const JOB_KEYS = {"),
+        # Job statuses resolve through the app's JOB_STATE table
+        # (home-jobs-api.ts, the legacy page's JOB_KEYS map carried
+        # across at the cutover, #2477): its keys are the vocabulary,
+        # and the statuses it treats as live are the active set.
+        job_text = (APP_SRC / "surfaces" / "home-jobs-api.ts").read_text(encoding="utf-8")
+        start = job_text.index("export const JOB_STATE")
+        body = job_text[start:job_text.index("};", start)]
+        self.assertEqual(set(re.findall(r"^  ([a-z]+): \{", body, re.M)),
                          set(jobs.STATUSES))
+        text = (APP_SRC / "surfaces" / "home-jobs-api.ts").read_text(encoding="utf-8")
+        live = set(re.findall(r'job.status === "([a-z]+)"', text))
+        self.assertEqual(live, set(jobs.ACTIVE))
 
 
 if __name__ == "__main__":

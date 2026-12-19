@@ -467,14 +467,13 @@ def guard_steps(files: list[str], tmp_path: Path, scoped: bool = False
         # touch the app — Node is a VM-side build tool, and unrelated PRs
         # never pay for it. (This guard has always been input-scoped;
         # it is the model the others now follow on the PR path.)
-        # The bundle is machine-carried (issue #2107): on the PR path
-        # the carriage judge reads the change's shape — sources land
-        # alone with the build unpaid and the landing's carry printed,
-        # the bundle lands alone as a carry judged byte-exact against
-        # the build, a change mixing the two is refused. Unscoped (a
-        # push to main, a local run) the read is the tree whole, as
-        # before: the committed bundle against the build of the
-        # committed source.
+        # The bundle rides with its sources (the carriage rule of
+        # issue #2107 is retired, issue #2517): on the PR path the
+        # verify runs the build on any change that touches the app,
+        # and the carried bundle must be exactly what the change's
+        # sources build. Unscoped (a push to main, a local run) the
+        # read is the tree whole, as before: the committed bundle
+        # against the build of the committed source.
         if scoped:
             tagged.append(("app_bundle", "studio app bundle is current",
                            [VENV, "tools/app_bundle_check.py"], None))
