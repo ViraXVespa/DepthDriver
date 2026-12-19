@@ -219,7 +219,7 @@ dd clip export demo.mp4 --to x                              # inside 1280x720, 1
 | `export` | a copy sized for posting. `--to x`: MP4 inside 1280x720 (720x1280 for a tall source), at most 140 s, 512 MB, 60 fps. `--to gif`: 15 fps, 640 px wide, 15 MB. A copy over a limit is still written, and the tool exits 1 and says which limit |
 
 From Python: `from depthdriver.clip import edit` (`info`, `trim`, `join`, `verify_join`, `audiocheck`,
-`mix`, `master`, `continuity`, `colourmatch`, `sigscan`, `caption`, `write_sidecars`, `title`, `sbs`, `wipe`, `pip`, `crop`, `zoom`, `fit`, `frames`,
+`mix`, `master`, `continuity`, `colourmatch`, `sigscan`, `caption`, `title`, `sbs`, `wipe`, `pip`, `crop`, `zoom`, `fit`, `frames`,
 `seqextract`, `export`); every function raises `NeedsFFmpeg` when ffmpeg is missing and `ClipError` with ffmpeg's last message
 when it fails. Clip tools stay **CLI-only** (and this Python module). They are not registered as ops: ops are
 picture and mesh steps a recipe can run.
