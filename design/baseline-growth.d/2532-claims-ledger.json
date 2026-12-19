@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":32540,"issue":"#2532","path":"tools/claims.py","reason":"the claims bot's holder state moves off its notice comments into the issue's ledger read: latest_act and _record, the label-timeline desk return, and the migration bridge for legacy release markers replace the marker store","to":34830}]
