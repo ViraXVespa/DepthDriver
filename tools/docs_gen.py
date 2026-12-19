@@ -37,8 +37,9 @@ text, not a copy; there is nothing to generate for it.
   fails when one differs.
 - `python tools/docs_gen.py --write` rewrites the copies in place.
 
-Carried onto main by .github/workflows/docs-copies.yml whenever a
-source moves; tools/docs_check.py still adjudicates every pull request.
+Regenerated in the change's own commit whenever a source moves (the
+commit-time form, issue #2478); tools/docs_check.py adjudicates
+every pull request.
 """
 from __future__ import annotations
 

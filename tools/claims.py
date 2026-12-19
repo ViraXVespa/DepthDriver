@@ -6,7 +6,7 @@ Run by .github/workflows/claims.yml with the built-in GITHUB_TOKEN only (standar
     python tools/claims.py event      handle one comment (/claim, /release, /checkin) or issues(closed) event
     python tools/claims.py sweep      warn and release idle claims (hourly; --dry-run only prints)
     python tools/claims.py closeout   list open issues a merged pull request is linked to; change nothing
-    python tools/claims.py check-pr   soft check: warn when a PR is not linked to an issue its author claimed
+    python tools/claims.py check-pr   fail when a PR is not linked to an issue its author claimed (issue #2370)
 
 Settings live in .github/claims.yml. State lives on the issue itself, read as a ledger (issue #2532,
 adopting GameRight's claims form): the binding comments — a comment opening `/claim` or `/release`
@@ -675,12 +675,14 @@ def main(argv: list[str] | None = None) -> int:
         pr = event["pull_request"]
         problems = claims.check_pr({"author": pr["user"]["login"], "body": pr.get("body") or ""})
         for p in problems:
-            print(f"::warning title=Claim check::{p}")
+            print(f"::error title=Claim check::{p}")
         summary = os.environ.get("GITHUB_STEP_SUMMARY")
         if summary:
             with open(summary, "a", encoding="utf-8") as f:
-                f.write("### Claim check (soft, never fails)\n" + ("\n".join(f"- {p}" for p in problems) if problems else "This pull request is linked to an issue its author claimed.") + "\n")
+                f.write("### Claim check\n" + ("\n".join(f"- {p}" for p in problems) if problems else "This pull request is linked to an issue its author claimed.") + "\n")
         print("claim check: " + ("; ".join(problems) if problems else "ok"))
+        if problems:
+            return 1
     return 0
 
 

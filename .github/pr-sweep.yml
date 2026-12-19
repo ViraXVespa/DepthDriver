@@ -1,4 +1,6 @@
-# The PR sweeper's settings (tools/pr_sweep.py): the label a finding is
+# The PR sweeper's settings (the carried sweep, `gameright status
+# pr-sweep`, run by .github/workflows/gameright-pr-sweep.yml; this tree's
+# local placeholder retired at issue #2478): the label a finding is
 # blocked with, and the grace in minutes a fresh head gets before zero
 # check runs counts as a finding.
 label: ci-suppressed
