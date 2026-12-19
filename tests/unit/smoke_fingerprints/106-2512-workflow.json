@@ -2,9 +2,9 @@
   "issues": [
     "#2512"
   ],
-  "note": "The fingerprints the thirty-seven workflow cases carried until the run planner gained the panels step's per-panel composition (issue #2512). plan() in depthdriver/drivers/run.py now composes a named panel row's own packet — the row's words under the type lock, its cast subjects' lent approved pictures fed as references with their role records — from the one composition in depthdriver/style/panels.py, and refuses a generate-kind plan on a panels step that names no panel. The run planner unit stands in every tracked case's driver closure, so the identity of the code each case travels moved, and no case's ask, fixture or judge moved with it. The entries the laptop holds under the old values read stale and are owed a re-run under the code as it now stands.",
+  "note": "The fingerprints the thirty-seven workflow cases carried until the run planner gained the panels step's per-panel composition (issue #2512). plan() in depthdriver/drivers/run.py now composes a named panel row's own packet \u2014 the row's words under the type lock, its cast subjects' lent approved pictures fed as references with their role records \u2014 from the one composition in depthdriver/style/panels.py, and refuses a generate-kind plan on a panels step that names no panel. The run planner unit stands in every tracked case's driver closure, so the identity of the code each case travels moved, and no case's ask, fixture or judge moved with it. The entries the laptop holds under the old values read stale and are owed a re-run under the code as it now stands.",
   "pin": "PRE_2512_WORKFLOW_FINGERPRINTS",
-  "seq": null,
+  "seq": 106,
   "supersedes": {
     "workflow:ace-step-1.5-turbo": "5494ef046d49d085",
     "workflow:direct3d-v3-1536": "31e7668f642b9d0f",
