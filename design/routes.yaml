@@ -313,6 +313,11 @@ doors:
       art-pipeline: design/story-scenes.md
       delivery: design/story-scenes.md
       setup: design/story-scenes.md
+  suite-map:
+    file: design/suite-map.md
+    read_when: "which code-map row a suite proves: the suite-to-address record standing beside the code-map"
+    # jobs: none — one record, taken whole — its entries are the suites, and they stand under their own rows.
+    jobs: {}
   style-packs:
     file: design/style-packs.md
     read_when: "art style packs: contributable presets a game's style lock builds on"
