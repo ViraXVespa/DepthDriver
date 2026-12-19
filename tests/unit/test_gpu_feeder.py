@@ -662,6 +662,213 @@ class RouteTests(FeederCase):
                       self.registry()[0]["skip_reason"])
 
 
+class ChainTests(FeederCase):
+    """Chain precedence (GameRight #1326, DepthDriver #2522): a
+    staged entry on a declared chain route is its lane's
+    candidate ahead of non-chain entries, and its declared cores
+    stand reserved against non-chain dispatches — while work
+    already running is never preempted and a held chain entry
+    reserves nothing."""
+
+    CHAIN_ROUTE = "chain-route"
+
+    def declare(self, routes=None, **over):
+        decl = {"declared_by": "dd-desk",
+                "declared_at": "2026-12-19T02:00:00-06:00",
+                "window_minutes": 10, "issue": "DepthDriver#2340"}
+        decl.update(over)
+        record = {"routes": routes if routes is not None
+                  else {self.CHAIN_ROUTE: decl}}
+        (self.feeder / "chain-routes.json").write_text(
+            json.dumps(record), encoding="utf-8")
+
+    def chain_cpu(self, entry_id="chain-cpu", **over):
+        over.setdefault("route", self.CHAIN_ROUTE)
+        over.setdefault("issue", "DepthDriver#2340")
+        return cpu_entry(entry_id, **over)
+
+    def test_chain_cpu_entry_dispatches_ahead_of_higher_priority(self):
+        self.declare()
+        spill = cpu_entry("spill", priority=9, cpus=2)
+        chain = self.chain_cpu(priority=1, cpus=2)
+        self.stage([spill, chain])
+        state = self.cycle()
+        jobs = self.cpu_pending_jobs()
+        self.assertEqual(len(jobs), 1)
+        self.assertEqual(jobs[0]["feeder_entry"], "chain-cpu")
+        by_id = {e["id"]: e for e in self.registry()}
+        self.assertEqual(by_id["spill"]["status"], "staged")
+        self.assertEqual(state["chain_routes"][0]["route"],
+                         self.CHAIN_ROUTE)
+
+    def test_chain_gpu_entry_dispatches_ahead_of_higher_priority(self):
+        self.declare()
+        other = entry("other", priority=9)
+        chain = entry("chain-gpu", priority=1, route=self.CHAIN_ROUTE,
+                      issue="DepthDriver#2340")
+        self.stage([other, chain])
+        self.cycle()
+        jobs = self.pending_jobs()
+        self.assertEqual(len(jobs), 1)
+        self.assertEqual(jobs[0]["feeder_entry"], "chain-gpu")
+
+    def test_nonchain_cpu_entry_waits_outside_the_reserved_cores(self):
+        self.declare()
+        # With 5 cores standing and the chain reserving 4 of 8,
+        # a 2-core non-chain entry would fit the lane as it
+        # stands (5+2<=8) but not the capacity the reservation
+        # leaves (5+4+2>8): it waits, and the hold names the
+        # reservation. The chain entry itself also waits this
+        # cycle (5+4>8) — nothing preempts the standing tenant.
+        self.cpu_job_file("tenant-a", cpus=5)
+        chain = self.chain_cpu(cpus=4)
+        spill = cpu_entry("spill", priority=9, cpus=2)
+        self.stage([chain, spill])
+        state = self.cycle()
+        self.assertEqual(self.cpu_pending_jobs(), [])
+        by_id = {e["id"]: e for e in self.registry()}
+        self.assertEqual(by_id["spill"]["status"], "staged")
+        self.assertIn("chain reservation", state["last_action"])
+        reservations = state["chain_reservations"]
+        self.assertEqual(len(reservations), 1)
+        self.assertEqual(reservations[0]["entry"], "chain-cpu")
+        self.assertEqual(reservations[0]["cpus"], 4)
+
+    def test_plain_entry_never_crosses_a_whole_budget_reservation(self):
+        self.declare()
+        chain = self.chain_cpu(cpus=8)
+        # A standing tenant takes 6 cores; the chain reserves
+        # the whole budget and waits (6+8>8). A 2-core non-chain
+        # entry could run beside the tenant (6+2<=8) — but the
+        # moment the tenant finished, that entry would stand
+        # across the chain's cores. It does not dispatch.
+        self.cpu_job_file("tenant-a", cpus=6)
+        spill = cpu_entry("spill", priority=9, cpus=2)
+        self.stage([chain, spill])
+        self.cycle()
+        self.assertEqual(self.cpu_pending_jobs(), [])
+
+    def test_chain_takes_the_next_freed_capacity(self):
+        self.declare()
+        # A tenant admitted before the chain staged runs to its
+        # end — nothing preempts it. While it stands, the chain
+        # waits; when it finishes, the chain dispatches and the
+        # non-chain entry behind it does not jump it.
+        self.cpu_job_file("tenant-a", cpus=7)
+        chain = self.chain_cpu(cpus=4)
+        spill = cpu_entry("spill", priority=9, cpus=2)
+        self.stage([chain, spill])
+        self.cycle()
+        self.assertEqual(self.cpu_pending_jobs(), [])
+        (self.root / "running-cpu" / "tenant-a.json").unlink()
+        self.cycle()
+        jobs = self.cpu_pending_jobs()
+        self.assertEqual(len(jobs), 1)
+        self.assertEqual(jobs[0]["feeder_entry"], "chain-cpu")
+
+    def test_reservation_counts_against_the_cap(self):
+        self.declare()
+        # Default fixture lane: cap 2. One job standing, the
+        # chain reserving the second slot — a non-chain entry
+        # may not take the slot the chain is waiting for.
+        self.cpu_job_file("tenant-a", cpus=1)
+        chain = self.chain_cpu(cpus=8)
+        spill = cpu_entry("spill", priority=9, cpus=1)
+        self.stage([chain, spill])
+        state = self.cycle()
+        self.assertEqual(self.cpu_pending_jobs(), [])
+        self.assertIn("chain reservation(s) held",
+                      state["last_action"])
+
+    def test_condition_held_chain_entry_reserves_nothing(self):
+        self.declare()
+        # The chain successor waits on its predecessor, a staged
+        # non-chain entry: reserving for the successor would
+        # starve the very job it waits on. The predecessor
+        # dispatches; the successor reserves nothing this cycle.
+        pred = cpu_entry("pred", priority=5, cpus=2)
+        succ = self.chain_cpu("chain-succ", priority=9, cpus=8,
+                              after_entry="pred")
+        self.stage([pred, succ])
+        state = self.cycle()
+        jobs = self.cpu_pending_jobs()
+        self.assertEqual(len(jobs), 1)
+        self.assertEqual(jobs[0]["feeder_entry"], "pred")
+        self.assertEqual(state["chain_reservations"], [])
+        self.assertEqual(len(state["condition_holds"]), 1)
+
+    def test_chain_gpu_reservation_does_not_bind_the_cpu_lane(self):
+        self.declare()
+        # The chain's GPU entry reserves the card, not cores:
+        # both lanes dispatch in the same cycle, the CPU entry
+        # into the CPU lane exactly as if no chain stood.
+        chain_gpu = entry("chain-gpu", route=self.CHAIN_ROUTE,
+                          issue="DepthDriver#2340")
+        plain_cpu = cpu_entry("plain-cpu", cpus=2)
+        self.stage([chain_gpu, plain_cpu])
+        state = self.cycle()
+        self.assertEqual(self.pending_jobs()[0]["feeder_entry"],
+                         "chain-gpu")
+        self.assertEqual(self.cpu_pending_jobs()[0]["feeder_entry"],
+                         "plain-cpu")
+        reservations = state["chain_reservations"]
+        self.assertEqual(len(reservations), 1)
+        self.assertEqual(reservations[0]["class"], "gpu")
+        self.assertIsNone(reservations[0]["cpus"])
+
+    def test_undeclared_route_entry_is_no_chain_entry(self):
+        self.declare()
+        spill = cpu_entry("spill", priority=9, cpus=2,
+                          route="some-other-route")
+        chain = self.chain_cpu(priority=1, cpus=2)
+        self.stage([spill, chain])
+        self.cycle()
+        jobs = self.cpu_pending_jobs()
+        self.assertEqual(jobs[0]["feeder_entry"], "chain-cpu")
+
+    def test_declaration_gap_is_named(self):
+        self.declare()
+        stray = cpu_entry("stray", route="next-phase-route",
+                          issue="DepthDriver#2340")
+        self.stage([stray])
+        state = self.cycle()
+        gaps = state["chain_declaration_gaps"]
+        self.assertEqual(len(gaps), 1)
+        self.assertEqual(gaps[0]["entry"], "stray")
+        self.assertEqual(gaps[0]["declared_routes"],
+                         [self.CHAIN_ROUTE])
+
+    def test_no_gap_for_an_entry_of_another_issue(self):
+        self.declare()
+        other = cpu_entry("other", route="some-route",
+                          issue="DepthDriver#999")
+        self.stage([other])
+        state = self.cycle()
+        self.assertEqual(state["chain_declaration_gaps"], [])
+
+    def test_malformed_declaration_is_named_and_honors_nothing(self):
+        self.declare(routes={self.CHAIN_ROUTE: {
+            "declared_by": "dd-desk", "window_minutes": -3,
+            "issue": "DepthDriver#2340"}})
+        spill = cpu_entry("spill", priority=9, cpus=2)
+        chain = self.chain_cpu(priority=1, cpus=2)
+        self.stage([spill, chain])
+        state = self.cycle()
+        self.assertEqual(state["chain_routes"], [])
+        self.assertTrue(state["chain_routes_problems"])
+        # No claim honored: plain plan order decides, spill first.
+        jobs = self.cpu_pending_jobs()
+        self.assertEqual(jobs[0]["feeder_entry"], "spill")
+
+    def test_unreadable_chain_record_is_named(self):
+        (self.feeder / "chain-routes.json").write_text(
+            "{not json", encoding="utf-8")
+        self.stage([cpu_entry("spill")])
+        state = self.cycle()
+        self.assertTrue(state["chain_routes_problems"])
+        self.assertIn("unreadable", state["chain_routes_problems"][0])
+
+
 class MergeTests(FeederCase):
     def test_mutations_preserve_entries_staged_mid_cycle(self):
         # script_exists is consulted after the feeder's first

@@ -64,6 +64,51 @@ re-stage is the desk's recorded statement that the route was
 addressed; the stage checks are where its evidence stands). The
 broken route's diagnosis proceeds off the channel; moving on
 never re-runs the broken route.
+
+Chain precedence (GameRight issue #1326, DepthDriver issue
+#2522): the GPU pipeline's critical path — the chain its owner
+declares, phase by phase — holds a claim on the resources its
+entries declare, ahead of the spill and inspect tenants that fill
+the lanes around it. The claim's denomination is a queue-side
+record, feeder\\chain-routes.json, written by the chain's owner
+through the queue client's declaration form (laptop-queue.py
+declare-route, or stage --chain, which writes the declaration in
+the staging act itself): each standing declaration names a route,
+its stall window in minutes, and its programme issue. The feeder
+reads the record every cycle, as data; no route string is baked
+in here, so a phase turn is a new declaration, not a code change.
+
+The claim binds at dispatch, in three parts. (1) Candidacy: a
+staged entry on a declared chain route is its lane's candidate
+ahead of every non-chain entry, whatever the priority bands say;
+chain entries among themselves keep plan order. (2) Reservation:
+every releasable chain entry — one that has passed shape, its
+release condition, and route standing — reserves what it
+declares (a CPU entry its cores, and a slot of the lane's cap;
+a GPU entry the card). A non-chain CPU entry dispatches only
+into the capacity the standing reservations leave; a non-chain
+entry never dispatches across a reservation. A chain entry that
+is itself held — an unmet release condition, a broken route —
+reserves nothing: its wait is its own programme's or its desk's
+deliberate act, and reserving behind it could starve the very
+predecessor it waits on. (3) Publication: the cycle's state
+names the standing reservations, so the CPU lane's runner —
+which admits directly submitted jobs this feeder never sees —
+honors the same reservation from the fresh state.
+
+Nothing here preempts: work already running when a chain entry
+stages runs to its end. The chain takes the next freed capacity
+because new non-chain admissions stop consuming it — which is
+where every recorded stall of this class formed (the chain's
+harvest held on the CPU lane's core budget behind spill and
+inspect tenants admitted after it staged, 2026-12-19).
+
+The declaration gap is named, not inferred: a staged entry whose
+issue is a declaration's programme issue but whose route is not
+among the routes declared for that issue stands outside the
+claim, and the state names it — a phase staged under an
+undeclared route is a visible defect in the cycle's own record,
+not a silent miss a person has to remember to look for.
 """
 from __future__ import annotations
 
@@ -296,6 +341,51 @@ def condition_state(entry, entries_by_id, job_result, job_standing):
                    f"— held; release is an agent act"), True
 
 
+# The chain declaration's default stall window, in minutes, when a
+# declaration does not carry its own: the window DepthDriver HQ
+# denominated on GameRight #1326 from the stall record (every
+# recorded stall ran at least ~30 minutes before a person found
+# it; ten minutes is inside every discovery time by 3x and longer
+# than an ordinary feeder cycle's promotion).
+CHAIN_WINDOW_DEFAULT_MINUTES = 10
+
+
+def chain_declarations(record):
+    """The chain-route declarations a chain-routes record carries,
+    as ({route: declaration}, problems): each declaration
+    normalised to {route, declared_by, declared_at,
+    window_minutes, issue}. A malformed declaration is named in
+    problems and never honored — precedence keyed on a guess is
+    the class this record exists to retire. A record that is not
+    an object with a routes object is one problem, whole."""
+    if not isinstance(record, dict) \
+            or not isinstance(record.get("routes"), dict):
+        return {}, ["chain-routes record carries no routes object"]
+    declarations, problems = {}, []
+    for route, decl in sorted(record["routes"].items()):
+        if not isinstance(route, str) or not route.strip() \
+                or not isinstance(decl, dict):
+            problems.append(f"chain declaration {route!r} is not an "
+                            f"object under a route name")
+            continue
+        window = decl.get("window_minutes",
+                          CHAIN_WINDOW_DEFAULT_MINUTES)
+        if not isinstance(window, (int, float)) \
+                or isinstance(window, bool) or window <= 0:
+            problems.append(f"chain declaration {route}: "
+                            f"window_minutes {window!r} is not a "
+                            f"positive number")
+            continue
+        declarations[route] = {
+            "route": route,
+            "declared_by": decl.get("declared_by"),
+            "declared_at": decl.get("declared_at"),
+            "window_minutes": window,
+            "issue": decl.get("issue"),
+        }
+    return declarations, problems
+
+
 def order_key(entry):
     return (-entry["priority"], entry["staged_at"], entry["id"])
 
@@ -319,7 +409,7 @@ def effective_cpus(job, lane_cores: int) -> int:
 
 def plan_cycle(entries, gpu_pending, gpu_running, cpu_jobs, lane,
                script_exists, subcommands=_SUBCOMMANDS_UNSET,
-               conditions=None, broken_routes=None):
+               conditions=None, broken_routes=None, chain_routes=None):
     """One cycle's decision, pure: {skips, dispatches, why,
     condition_holds, route_holds}. dispatches is a list of
     (entry, lane_name) — at most one per lane. cpu_jobs is the
@@ -344,10 +434,21 @@ def plan_cycle(entries, gpu_pending, gpu_running, cpu_jobs, lane,
     or carrying no route declaration at all, is held the same
     way — named in route_holds, never a candidate, never
     blocking. The holds compose in order: shape, condition,
-    route — an entry is named by its first unmet requirement."""
+    route — an entry is named by its first unmet requirement.
+    `chain_routes` injects the chain declarations standing,
+    {route: declaration} as chain_declarations returns them
+    (GameRight #1326): an entry on a declared route is a chain
+    entry — its lane's candidate ahead of every non-chain entry,
+    and, while it stands releasable, a reservation the plan
+    accounts against non-chain dispatches (its cores and a cap
+    slot in the CPU lane, the card in the GPU lane). The plan
+    returns the reservations it accounted, as chain_reservations,
+    for the cycle's state to publish."""
+    chain_routes = chain_routes or {}
     standing = [e for e in entries if isinstance(e, dict)
                 and e.get("status", "staged") == "staged"]
     skips, candidates, condition_holds, route_holds = [], {}, [], []
+    chain_candidates, plain_candidates, reservations = {}, {}, []
     for entry in sorted(standing, key=order_key):
         problem = entry_problem(entry)
         if problem is None and entry["kind"] == "script" \
@@ -384,7 +485,27 @@ def plan_cycle(entries, gpu_pending, gpu_running, cpu_jobs, lane,
                                 f"{broken['job']} {broken['status']}) "
                                 f"— held until the route is re-entered"))
             continue
-        candidates.setdefault(effective_class(entry), entry)
+        # Releasable: the entry has passed shape, condition and
+        # route standing. A releasable entry on a declared chain
+        # route is a chain entry — its lane's chain candidate
+        # (plan order among chain entries) and a standing
+        # reservation, whatever else the cycle decides.
+        entry_class = effective_class(entry)
+        if route in chain_routes:
+            chain_candidates.setdefault(entry_class, entry)
+            reservations.append({
+                "entry": entry["id"], "route": route,
+                "class": entry_class,
+                "cpus": (effective_cpus(entry, lane["cores"])
+                         if entry_class == "cpu" else None),
+                "since": entry.get("staged_at")})
+        else:
+            candidates.setdefault(entry_class, entry)
+            plain_candidates.setdefault(entry_class, entry)
+    # The chain candidate heads its lane, ahead of every
+    # non-chain entry, whatever the priority bands say.
+    for entry_class, chain_entry in chain_candidates.items():
+        candidates[entry_class] = chain_entry
     dispatches, holds = [], []
     gpu = candidates.get("gpu")
     if gpu is not None:
@@ -397,15 +518,69 @@ def plan_cycle(entries, gpu_pending, gpu_running, cpu_jobs, lane,
     cpu = candidates.get("cpu")
     if cpu is not None:
         used = sum(effective_cpus(j, lane["cores"]) for j in cpu_jobs)
-        if len(cpu_jobs) >= lane["cap"]:
-            holds.append(f"cpu lane at cap {lane['cap']} "
-                         f"({len(cpu_jobs)} job(s) standing)")
-        elif used + effective_cpus(cpu, lane["cores"]) > lane["cores"]:
-            holds.append(f"cpu lane core budget (used {used} + this "
-                         f"entry's {effective_cpus(cpu, lane['cores'])} "
-                         f"> {lane['cores']})")
+        cpu_reservations = [r for r in reservations
+                            if r["class"] == "cpu"]
+        chain_cpu = chain_candidates.get("cpu")
+
+        def cpu_dispatch(candidate, reserved_cores, reserved_slots):
+            """Judge one CPU candidate against the lane, with the
+            given reservation counted as standing. Returns True
+            when the candidate dispatches; otherwise appends the
+            hold that bound it, naming the reservation when the
+            reservation is the binding constraint."""
+            if len(cpu_jobs) + reserved_slots >= lane["cap"]:
+                if reserved_slots:
+                    holds.append(
+                        f"cpu lane at cap {lane['cap']} "
+                        f"({len(cpu_jobs)} job(s) standing + "
+                        f"{reserved_slots} chain reservation(s) held)")
+                else:
+                    holds.append(f"cpu lane at cap {lane['cap']} "
+                                 f"({len(cpu_jobs)} job(s) standing)")
+                return False
+            if used + reserved_cores \
+                    + effective_cpus(candidate, lane["cores"]) \
+                    > lane["cores"]:
+                if reserved_cores and used \
+                        + effective_cpus(candidate, lane["cores"]) \
+                        <= lane["cores"]:
+                    named = "; ".join(
+                        f"route {r['route']}: {r['cpus']} core(s) "
+                        f"for entry {r['entry']}"
+                        for r in cpu_reservations)
+                    holds.append(
+                        f"cpu lane chain reservation ({named}) — "
+                        f"this entry waits outside the reserved "
+                        f"cores")
+                else:
+                    holds.append(
+                        f"cpu lane core budget (used {used} + this "
+                        f"entry's "
+                        f"{effective_cpus(candidate, lane['cores'])} "
+                        f"> {lane['cores']})")
+                return False
+            dispatches.append((candidate, "cpu"))
+            return True
+
+        if chain_cpu is not None and cpu is chain_cpu:
+            # The chain's own dispatch judges against the lane as
+            # it stands — its reservation is itself, and chain
+            # entries among themselves take plan order across
+            # cycles, one dispatch per lane per cycle as always.
+            if not cpu_dispatch(cpu, 0, 0):
+                # Held: the lane's non-chain head may still fill
+                # the capacity the chain's reservations leave —
+                # around the chain, never across it.
+                plain_cpu = plain_candidates.get("cpu")
+                if plain_cpu is not None:
+                    cpu_dispatch(
+                        plain_cpu,
+                        sum(r["cpus"] for r in cpu_reservations),
+                        len(cpu_reservations))
         else:
-            dispatches.append((cpu, "cpu"))
+            # No chain CPU candidate stands (reservations of this
+            # class are therefore empty): the standing accounting.
+            cpu_dispatch(cpu, 0, 0)
     hold_texts = [f"held: {e['id']} waits on {text}"
                   for e, text, _dead in condition_holds]
     hold_texts += [f"route-held: {e['id']} — {text}"
@@ -420,7 +595,8 @@ def plan_cycle(entries, gpu_pending, gpu_running, cpu_jobs, lane,
         why = "; ".join(holds + hold_texts)
     return {"skips": skips, "dispatches": dispatches, "why": why,
             "holds": holds, "condition_holds": condition_holds,
-            "route_holds": route_holds, "hold_texts": hold_texts}
+            "route_holds": route_holds, "hold_texts": hold_texts,
+            "chain_reservations": reservations}
 
 
 def build_job(entry, job_id, when):
@@ -556,6 +732,22 @@ def run_cycle(queue_root, dry_run=False, script_exists=None,
             return finish()
         entries = got
 
+    # Chain declarations (GameRight #1326): the queue-side record
+    # the chain's owner writes through the client's declaration
+    # form. A record that does not stand is no declarations — the
+    # claim simply stands undeclared. A record that stands but
+    # cannot be read, or carries malformed declarations, honors
+    # nothing and names itself in the state: precedence keyed on
+    # an unread record would be a guess wearing the claim's name.
+    chain_routes, chain_problems = {}, []
+    chain_path = feeder_dir / "chain-routes.json"
+    if chain_path.exists():
+        record, err = read_json(chain_path)
+        if err is not None:
+            chain_problems = [f"chain-routes record unreadable: {err}"]
+        else:
+            chain_routes, chain_problems = chain_declarations(record)
+
     pending = job_ids(queue_root / "pending")
     running = job_ids(queue_root / "running")
     cpu_pending = job_ids(queue_root / "pending-cpu")
@@ -661,7 +853,31 @@ def run_cycle(queue_root, dry_run=False, script_exists=None,
 
     plan = plan_cycle(entries, pending, running, cpu_jobs, lane,
                       script_exists, subcommands=subcommands,
-                      conditions=conditions, broken_routes=broken_routes)
+                      conditions=conditions, broken_routes=broken_routes,
+                      chain_routes=chain_routes)
+
+    # The declaration gap (GameRight #1326): a staged entry whose
+    # issue is a declaration's programme issue, standing on a route
+    # not declared for that issue, stands outside the claim. Named
+    # every cycle it stands, in the state — the visible defect,
+    # named by the machinery rather than remembered by a person.
+    declared_by_issue = {}
+    for decl in chain_routes.values():
+        if isinstance(decl.get("issue"), str) and decl["issue"]:
+            declared_by_issue.setdefault(decl["issue"], set()).add(
+                decl["route"])
+    chain_gaps = []
+    for e in entries:
+        if not isinstance(e, dict) \
+                or e.get("status", "staged") != "staged":
+            continue
+        issue = e.get("issue")
+        if issue in declared_by_issue \
+                and e.get("route") not in declared_by_issue[issue]:
+            chain_gaps.append({
+                "entry": e.get("id"), "route": e.get("route"),
+                "issue": issue,
+                "declared_routes": sorted(declared_by_issue[issue])})
     mutations, log_lines = {}, []
     for entry_id, record in outcome_records.items():
         target = entries_by_id.get(entry_id)
@@ -757,6 +973,10 @@ def run_cycle(queue_root, dry_run=False, script_exists=None,
              "entry": event["entry"], "status": event["status"],
              "at": event["at"]}
             for route, event in sorted(broken_routes.items())],
+        "chain_routes": [chain_routes[r] for r in sorted(chain_routes)],
+        "chain_routes_problems": chain_problems,
+        "chain_reservations": plan["chain_reservations"],
+        "chain_declaration_gaps": chain_gaps,
         "last_dispatch": dispatched[0] if dispatched else None,
         "last_dispatches": dispatched, "last_action": action,
     })

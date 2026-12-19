@@ -355,6 +355,73 @@ beside it.
   stand-in batch would manufacture the number it pretends to
   measure.
 
+## Chain precedence (GameRight #1326, DepthDriver #2522)
+
+A programme's chain — the staged entries whose outputs feed
+each other toward the GPU work (the #2340 type case: a
+CPU-class harvest, then the GPU pilot it feeds) — is declared,
+not inferred, the same law as job classes after GR #1170. The
+declaration is a queue-side machine record,
+`queue\feeder\chain-routes.json`, written through the queue
+client's own forms: `laptop-queue.py declare-route --route R
+--by WHO [--window-min N] [--issue I]` stands a route declared
+(withdrawn with `--withdraw`); `laptop-queue.py stage --chain`
+stages an entry on a declared route and writes the declaration
+in the same act when it does not already stand — the
+declaration act IS the staging act. The programme issue's face
+carries the human record of the same declaration. The record's
+shape: `routes` maps each route to its current declaration
+(`declared_by`, `declared_at`, `window_minutes`, `issue`);
+`history` is the append-only trail of declarations and
+withdrawals. A malformed declaration is named in the feeder's
+state (`chain_routes_problems`) and honors nothing.
+
+The claim the feeder honors, in three parts:
+
+- **Candidacy.** A releasable staged entry on a declared route
+  is its class's candidate ahead of every non-chain entry,
+  whatever the priority bands say — both classes, GPU and CPU.
+- **Reservation.** A releasable chain entry's declared cores
+  stand reserved on the CPU lane: a non-chain dispatch counts
+  the standing reservations as standing jobs, for the cap and
+  the core budget alike, and a hold caused by a reservation
+  names it. The reservation is charged against the lane as it
+  stands, not as a forecast. Work already running is never
+  preempted: against a lane at cap with spill tenants mid-run,
+  they finish, and the chain takes the next freed capacity
+  because new non-chain admissions stop consuming it.
+- **What does not reserve.** An entry held by its release
+  condition reserves nothing — reserving behind an unmet
+  condition could starve the very predecessor the entry waits
+  on. An entry held off a broken route reserves nothing — its
+  wait is a desk's deliberate act. Chain entries never reserve
+  against each other: plan order and the one-dispatch-per-lane-
+  per-cycle rule serialize them.
+
+The CPU runner honors the same reservation at admission, from
+the feeder's published state (`chain_reservations` in
+`gpu-feeder-state.json`), while that state is fresh (within two
+feeder cycles plus margin); a stale state honors nothing — a
+dead feeder must not freeze the lane, and its staleness is
+already its own named defect. The GPU lane's claim is the
+feeder's candidacy: feeder GPU dispatch already requires a
+fully idle lane, and direct submits to the GPU lane are the
+GPU runner's FIFO, outside the feeder's reach — the boundary
+is stated, not hidden.
+
+The binding's other half: a staged entry carrying a declared
+programme's issue under a route not declared for that issue is
+the visible defect — the feeder names it every cycle in its
+state (`chain_declaration_gaps`), so a chain entry staged
+outside the declaration cannot wait silently. And a chain
+entry staged but not running past its declaration's window
+(the #2340 evidence: 10 minutes) is a journal event —
+`gpu.chain_stalled` in the GameRight signal family's queue
+adapter, routed by the journal to main and the owning desk —
+with the release-condition carve-out: an entry whose release
+condition stands unmet on a live predecessor is waiting
+lawfully and fires nothing.
+
 ## Run batching (#2030)
 
 The feeder executes the staging order; it does not compute it.
