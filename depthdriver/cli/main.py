@@ -476,9 +476,92 @@ def _models_dir(host: dict) -> Path | None:
     return None
 
 
-def _doctor_machine(host) -> dict | None:
+def _doctor_route(game):
+    """The game's generation route, resolved by the run path's own
+    resolver (issue #2392): the same read every run takes in
+    `drivers.backends`, so the doctor's route verdict and the run's
+    route can never disagree. Returns (backend, None), or
+    (None, words) when the resolver refuses the declaration — the
+    refusal is the doctor's to report, not to die on."""
+    from depthdriver.drivers import backends
+
+    try:
+        return backends.for_game(game), None
+    except backends.BackendError as exc:
+        return None, str(exc)
+
+
+def _route_is_local(route_read) -> bool:
+    """Whether a route read leaves the local route's verdicts standing
+    as fixes: no read at all (the machine half alone), or the read
+    resolved to the local route itself. A refused declaration is not
+    the local route either — the game declared something else, badly,
+    and the route verdict carries that fix."""
+    if route_read is None:
+        return True
+    backend, _error = route_read
+    if backend is None:
+        return False
+    from depthdriver.drivers import backends
+
+    return isinstance(backend, backends.ComfyBackend)
+
+
+def _doctor_route_verdict(route_read) -> None:
+    """The declared generation route's own verdict (issue #2392),
+    printed with the game's facts. The local route prints nothing:
+    the machine half's ComfyUI lines are its verdict, as they have
+    always been."""
+    if route_read is None:
+        return
+    backend, error = route_read
+    if error is not None:
+        _line(False, f"generation route: {error}")
+        return
+    if backend is None or _route_is_local(route_read):
+        return
+    from depthdriver.drivers import backends
+
+    if isinstance(backend, backends.AgentBackend):
+        words = "generation route: the agent route"
+        if backend.tool:
+            words += f", tool {backend.tool}"
+        if backend.capabilities:
+            declared = [c for c in backends.CAPABILITIES
+                        if c in backend.capabilities]
+            _line(True, words + f" — declares {', '.join(declared)}")
+        else:
+            _line(None, words + " — no capabilities declared in the game's "
+                                "[generation] section: each step names the "
+                                "capability it needs at planning time")
+        return
+    _line(True, f"generation route: {backend.label}")
+
+
+def _doctor_route_read(args):
+    """The route read for the game `dd doctor` was pointed at, taken
+    silently before the machine half prints (issue #2392): the
+    machine half's local-route verdicts are scoped by it. Any failure
+    — no game there, a game that will not load — returns None, and
+    the standing flow in cmd_doctor reproduces it exactly, in its
+    own order."""
+    try:
+        root, _how = find_game(args.game)
+        return _doctor_route(load_game(root))
+    except Exception:
+        return None
+
+
+def _doctor_machine(host, route_read=None) -> dict | None:
     """The doctor's machine half: every check that needs no game folder.
-    Returns the active hardware profile (the game half reads it)."""
+    Returns the active hardware profile (the game half reads it).
+
+    `route_read` is the game's generation-route read (issue #2392)
+    when the caller holds one: the local route's verdicts below —
+    the ComfyUI server and its model files — are fixes only for a
+    game that runs on the local route, and read as notes for a game
+    that declares another. No read (setup's no-game caller) judges
+    the local route as it always has."""
     print("This machine")
     _line(host["_exists"], f"host file: {host['_path']}" + ("" if host["_exists"] else "  (dd init writes one, or copy docs/CONFIG.md's example)"))
     for problem in host.get("_problems") or []:
@@ -491,10 +574,16 @@ def _doctor_machine(host) -> dict | None:
         ok = importlib.util.find_spec(mod) is not None
         _line(ok, f"Python package {mod}")
     up = _comfy_up(host["comfy"]["url"])
-    _line(up, f"ComfyUI at {host['comfy']['url']}" + ("" if up else " is not answering (start ComfyUI for real runs; practice mode does not need it)"))
+    local = _route_is_local(route_read)
+    if local:
+        _line(up, f"ComfyUI at {host['comfy']['url']}" + ("" if up else " is not answering (start ComfyUI for real runs; practice mode does not need it)"))
+    else:
+        _line(None, f"ComfyUI at {host['comfy']['url']}" + (" is answering" if up else " is not answering") + " — this game's generation route does not use it, so it is not a fix here")
     models = _models_dir(host)
     if models is None:
         _line(None, "ComfyUI models folder: not set in the host file")
+    elif not local:
+        _line(None, f"ComfyUI models folder: {models} — its files are not judged: this game's generation route does not use the local route's models")
     else:
         _line(models.is_dir(), f"ComfyUI models folder: {models}")
         if models.is_dir():
@@ -566,7 +655,8 @@ def cmd_doctor(args) -> int:
     _FIX[0] = 0
     host = load_host()
     print(f"{NAME} {__version__} on Python {sys.version.split()[0]}")
-    prof, detected_gb = _doctor_machine(host)
+    route_read = _doctor_route_read(args)
+    prof, detected_gb = _doctor_machine(host, route_read)
     print("This game")
     try:
         root, how = find_game(args.game)
@@ -582,8 +672,11 @@ def cmd_doctor(args) -> int:
     from depthdriver.ops import plugins as ops_plugins
     if ops_plugins.game_folder_key(game):
         _line(None, ops_plugins.GAME_FOLDER_NOTE)
+    if route_read is None:
+        route_read = _doctor_route(game)
+    _doctor_route_verdict(route_read)
     _doctor_picks(game, prof, detected_gb)
-    _doctor_nodes(host, game, prof)
+    _doctor_nodes(host, game, prof, route_read)
     _doctor_bricks(game)
     missing = [w["label"] for w in catalog.workflows() if catalog.workflow_file_state(w) == "missing"]
     _line(None, f"{len(missing)} of {len(catalog.workflows())} saved workflows are not in {NAME} yet (they arrive with later milestones)")
@@ -704,14 +797,20 @@ def _doctor_bricks(game) -> None:
         _line(True, "bricks: every included brick's requires are set up")
 
 
-def _doctor_nodes(host: dict, game, prof: dict | None) -> None:
+def _doctor_nodes(host: dict, game, prof: dict | None, route_read=None) -> None:
     """The picked workflows' node classes against the running server
     (issue #1747): when ComfyUI answers, its /object_info names every
     class it can run, and a picked workflow whose class is absent fails
     at queue time unless the pack that provides it is installed. Each
     missing class is a fix line naming the pack and its pinned source;
     a server that is not answering is a note, never a fix — the class
-    check simply was not made."""
+    check simply was not made. A game whose generation route is not
+    the local route (issue #2392) never calls the server at all, so
+    the check is not made for it either, and reads as the same kind
+    of note."""
+    if not _route_is_local(route_read):
+        _line(None, "node packs: not checked — this game's generation route does not use ComfyUI's node packs")
+        return
     if prof is None:
         return
     from depthdriver.comfy.client import Client, ComfyError
