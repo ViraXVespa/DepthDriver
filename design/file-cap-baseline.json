@@ -2551,7 +2551,7 @@
   },
  {
     "path": "tools/issue_sort.py",
-    "bytes": 22045,
+    "bytes": 23107,
     "raises": [
       {
         "from": null,
@@ -2570,6 +2570,12 @@
         "to": 22045,
         "reason": "the banned-word prose rename: the plain words run longer in tools/issue_sort.py and design/issue-organization.md and shorter in the five files that shrank",
         "issue": "#2404"
+      },
+      {
+        "from": 22045,
+        "to": 23107,
+        "reason": "the organization layer restated on the restored address (issue #2471), re-banked on the merged tree after merging current main up: route.py gains the filled map's jobs parser, the address derivation and door-first selection; the sorter's suggestion headlines the address; the organization doc's taxonomy, birth field and triage rule are restated from the settlement",
+        "issue": "#2471"
       }
     ]
   },
@@ -2769,7 +2775,7 @@
  },
  {
     "path": "tools/route.py",
-    "bytes": 19052,
+    "bytes": 25399,
     "raises": [
       {
         "from": null,
@@ -2788,6 +2794,12 @@
         "to": 19097,
         "reason": "the state-label consolidation: route.py gains derive_state and the sorter stops writing state labels",
         "issue": "#2242"
+      },
+      {
+        "from": 19052,
+        "to": 25399,
+        "reason": "the organization layer restated on the restored address (issue #2471), re-banked on the merged tree after merging current main up: route.py gains the filled map's jobs parser, the address derivation and door-first selection; the sorter's suggestion headlines the address; the organization doc's taxonomy, birth field and triage rule are restated from the settlement",
+        "issue": "#2471"
       }
     ]
   },
