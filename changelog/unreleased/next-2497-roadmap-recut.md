@@ -23,4 +23,8 @@ the studio rebuild in M17). The render ran with --sync-stored, so
 the source stores the states the board derives — the session-6
 family's stale stored statuses among them. The roadmap stands at
 24 milestones and 302 items; the check reads problems 0, and every
-cited item's derived state agrees with the source.
+cited item's derived state agrees with the source. One test grew
+with it: test_mcp's roadmap read asked for a literal page of 100
+against an open set the re-cut took to 199 — its limit now derives
+from the source's open-item count, the same derivation the test
+already used for its expectations.

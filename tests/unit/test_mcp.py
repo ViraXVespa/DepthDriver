@@ -1079,7 +1079,11 @@ class McpCase(GameCase):
         self.assertEqual(len(sec["rows"]), 2)
         self.assertGreater(sec["total"], 2)
         self.assertEqual(self.call("build_section", {"section": "nope"})["error"]["code"], -32602)
-        roadmap = self.call("roadmap", {"limit": 100})
+        # The page limit derives from the source too: a literal limit
+        # stales the moment the open set grows past it (the #2497
+        # re-cut took the open set past the old literal 100).
+        open_items = roadmap_mod.open_items()
+        roadmap = self.call("roadmap", {"limit": len(open_items)})
         # The roadmap read is the source's open items with their counts
         # (design/roadmap.yaml through core.roadmap, since issue #588
         # repointed the tools from spec.yaml). The expectations are
@@ -1089,7 +1093,6 @@ class McpCase(GameCase):
         # test — only a broken reading can fail it. (The literal counts
         # this replaced taxed three merges in one night: PRs #328,
         # #337, and the last step of #365. Issue #350.)
-        open_items = roadmap_mod.open_items()
         self.assertEqual(roadmap["total"], len(open_items))
         self.assertEqual([i["id"] for i in roadmap["items"]], [i["id"] for i in open_items])
         source_items = {i["id"]: i for i in roadmap_mod.items()}
