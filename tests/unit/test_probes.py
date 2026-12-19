@@ -66,24 +66,16 @@ class ClaimsParseTests(unittest.TestCase):
 
 
 class PacketParseTests(unittest.TestCase):
+    # The packet as the tool writes it (DD #2479's live read): no
+    # claims section stands in it — the claims ledger is added only
+    # for the report's composition, so no packet-claims parse stands
+    # in the suite.
     PACKET = {
-        "claims": {"repos": [{"repo": "ViraXVespa/DepthDriver", "issues": [
-            {"issue": 999, "verdict": "read",
-             "claims": [{"agent": "probe", "released": "2026-12-18T13:20:00Z"}]},
-            {"issue": 998, "verdict": "read", "claims": [{"agent": "someone"}]},
-        ]}]},
         "repos": [{"repo": "ViraXVespa/DepthDriver",
                    "issues": {"new": [{"number": 999, "title": "probe"}],
                               "remaining_open": 190},
                    "prs": {"open": [{"number": 77}], "open_count": 7}}],
     }
-
-    def test_packet_claims_entry_and_liveness(self):
-        entry = pr.packet_claims_entry(self.PACKET, "ViraXVespa/DepthDriver", 999)
-        self.assertFalse(any(pr.claim_is_live(c) for c in entry["claims"]))
-        entry = pr.packet_claims_entry(self.PACKET, "ViraXVespa/DepthDriver", 998)
-        self.assertTrue(any(pr.claim_is_live(c) for c in entry["claims"]))
-        self.assertIsNone(pr.packet_claims_entry(self.PACKET, "ViraXVespa/DepthDriver", 997))
 
     def test_packet_items_and_counts(self):
         self.assertTrue(pr.packet_has_new_issue(self.PACKET, "ViraXVespa/DepthDriver", 999))
