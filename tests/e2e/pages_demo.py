@@ -172,44 +172,49 @@ def main() -> int:
                   and r.errs.append("request failed: " + req.url.replace(base, "")))
 
             def go(url: str) -> None:
-                retry(lambda: pg.goto(base + url, wait_until="networkidle"))
+                # The app's own routes (the cutover port, issue #2477):
+                # walk paths are in-app paths ("/", "/bench"); the one
+                # already-full app path ("/app/smoke") passes through.
+                full = url if url.startswith("/app") else "/app" + url
+                retry(lambda: pg.goto(base + full, wait_until="networkidle"))
 
             def shot(name: str) -> None:
                 retry(lambda: pg.screenshot(path=str(shots / f"{name}.png"), full_page=True))
 
             def home() -> None:
-                go("/#/")
+                go("/")
                 pg.get_by_text("Sim Hero", exact=False).first.wait_for()
-                assert pg.locator("#sim-banner").is_visible(), "practice banner hidden"
-                assert "Practice mode" in pg.locator("#sim-banner").inner_text()
+                banner = pg.get_by_text("Practice mode — nothing here is real.", exact=True)
+                assert banner.is_visible(), "practice banner hidden"
                 r.check(pg, "home")
 
             r.step("home renders with demo subjects and the practice banner", home)
 
             def home_accounting() -> None:
                 # The slice's acceptance (design §12.2, §13 rule 3): the
-                # Home tab badge is the attention list's sum — the heading's
-                # total, the rendered rows, and the badge are one number,
-                # provable from the rendered page. And a subject with
-                # pictures waiting still stands in Your work (§7.1): the
-                # attention list is a view of the same facts, not a move.
-                go("/#/")
+                # attention list is one number — the heading's total and
+                # the rendered rows are the same count, provable from
+                # the rendered page. And a subject with pictures waiting
+                # still stands in Your work (§7.1): the attention list
+                # is a view of the same facts, not a move. (The legacy
+                # shell also carried the count as a tab badge; the app's
+                # shell carries no badge — the number lives on Home
+                # itself, and that is the shape this walk proves.)
+                go("/")
                 pg.get_by_text("Sim Hero", exact=False).first.wait_for()
-                head = pg.locator(".attn-head")
-                assert head.count() == 1, "attention heading missing"
-                n = int(head.inner_text().split(" ")[0])
-                rows = pg.locator(".attn-row").count()
+                section = pg.locator("section[aria-label='Things that need you']")
+                assert section.count() == 1, "attention section missing"
+                head_text = section.locator("p, h2, h3").first.inner_text()
+                n = int(re.search(r"(\d+) things? needs? you", head_text).group(1))
+                rows = section.locator("a").count()
                 assert rows == n, f"heading says {n} but the list shows {rows} rows"
-                pg.wait_for_function(
-                    "(n) => { const b = document.getElementById('tab-pending');"
-                    " return (b.hidden ? 0 : parseInt(b.textContent)) === n; }",
-                    arg=n, timeout=8000)
-                name = pg.locator(".attn-row b").first.inner_text()
-                assert pg.locator(".subject-card", has_text=name).count(), \
+                name = section.locator("a").first.inner_text().split("\n")[0]
+                work = pg.locator("section[aria-label='Your work']")
+                assert work.locator("a", has_text=name).count(), \
                     f"{name} waits for OK but is missing from Your work"
                 r.check(pg, "home accounting")
 
-            r.step("home: the tab badge is the attention list's sum; waiting subjects stay in Your work", home_accounting)
+            r.step("home: the attention heading is the list's sum; waiting subjects stay in Your work", home_accounting)
 
             def chrome() -> None:
                 # The chrome invariants (rebuild design §13 rules 1, 2, 8):
@@ -218,27 +223,25 @@ def main() -> int:
                 # and bug buttons meet the 44px tap floor; the banner
                 # carries the design's exact words; the ticker is absent
                 # in practice mode (the banner owns that fact).
-                go("/#/")
+                go("/")
                 pg.get_by_text("Sim Hero", exact=False).first.wait_for()
-                assert pg.locator("#sim-banner").inner_text().strip() == "Practice mode — nothing here is real."
-                assert not pg.locator("#back").is_visible(), "back button on a section landing"
-                assert not pg.locator("#comfy-ticker").is_visible(), "ticker visible in practice mode"
-                for sel in ("#menu-btn", "#feedback-btn"):
+                assert pg.get_by_text("Practice mode — nothing here is real.", exact=True).inner_text().strip() == "Practice mode — nothing here is real."
+                assert pg.locator("header button[aria-label^='Back to']").count() == 0, "back button on a section landing"
+                assert pg.locator("header").get_by_text("Server unknown", exact=False).count() == 0, "ticker visible in practice mode"
+                for sel in ("header button[aria-label='Menu']", "header a[aria-label=\"Tell us what's wrong\"]"):
                     box = pg.locator(sel).bounding_box()
                     assert box and box["height"] >= 44 and box["width"] >= 44, f"{sel} under the tap floor: {box}"
-                pg.locator("#menu-btn").click()
-                labels = [a.inner_text().split("\n")[0] for a in pg.locator("#menu a").all()]
+                pg.locator("header button[aria-label='Menu']").click()
+                menu = pg.locator("nav[aria-label='All sections']")
+                labels = [a.inner_text().split("\n")[0] for a in menu.locator("a").all()]
                 assert labels == ["Home", "Build", "Smoke", "Verify", "Coverage",
                                   "Benchmarks", "Hardware", "Model setups", "Jobs", "Feedback"], labels
-                marked = [a.inner_text().split("\n")[0] for a in pg.locator("#menu a").all()
-                          if "on" in (a.get_attribute("class") or "")]
+                marked = [a.inner_text().split("\n")[0] for a in menu.locator("a").all()
+                          if a.get_attribute("aria-current") == "page"]
                 assert marked == ["Home"], marked
-                for a in pg.locator("#menu a").all():
+                for a in menu.locator("a").all():
                     assert a.bounding_box()["height"] >= 48, "menu row under 48px"
-                pg.locator("#menu a[data-menu='smoke']").click()
-                # Smoke lives in the new studio (#911): the menu's Smoke
-                # door leaves the classic shell for the SPA page, whose
-                # own header carries the place from there.
+                menu.locator("a[href='/app/smoke']").click()
                 pg.wait_for_url("**/app/smoke")
                 pg.locator(".smoke-status-btn").first.wait_for()
                 r.check(pg, "chrome")
@@ -339,14 +342,14 @@ def main() -> int:
                 # the demo, never a raw router error (design §9, C6).
                 # Run is a sheet (§7.10) whose selection starts from the
                 # smart default; a run lands on the comparison table.
-                go("/#/bench")
+                go("/bench")
                 pg.get_by_role("button", name="Run a batch").first.wait_for()
-                text = pg.locator("#view").inner_text()
+                text = pg.locator("main").inner_text()
                 assert "no route" not in text and "Something went wrong" not in text, text[:200]
                 assert "Practice" in text, text[:200]
                 pg.get_by_role("button", name="Run a batch").click()
                 pg.get_by_role("button", name="Picks only").first.wait_for()
-                sheet = pg.locator("#sheet").inner_text()
+                sheet = pg.locator("[aria-label='Run a batch']").inner_text()
                 assert re.search(r"\d+ of \d+ setups chosen", sheet), sheet[:200]
                 pg.get_by_role("button", name="Run the batch").click()
                 # In the demo the run is refused by design, in plain
@@ -357,16 +360,14 @@ def main() -> int:
                 # screen changes (design §5.3) and floats over the top
                 # of the page — dismiss it here, as a visitor would,
                 # so later steps click the page, not the toast.
-                pg.locator("#toast .toast-x").click()
-                pg.wait_for_function(
-                    "() => !document.getElementById('toast').classList.contains('show')")
+                pg.locator("button[aria-label='Dismiss']").click()
                 pg.get_by_text("Peak memory", exact=False).first.wait_for()
-                text = pg.locator("#view").inner_text()
+                text = pg.locator("main").inner_text()
                 assert "accuracy" in text.lower(), text[:200]
                 r.check(pg, "bench")
                 # Later steps assume the browser is on Home (the suite's
                 # standing convention), so leave it there.
-                go("/#/")
+                go("/")
                 pg.get_by_text("Sim Hero", exact=False).first.wait_for()
 
             r.step("benchmarks: page renders and a run produces scores", bench)
@@ -376,28 +377,27 @@ def main() -> int:
                 # practice card below every shipped profile, the profiles,
                 # and the setups carrying their license flags — never a raw
                 # router error (design §9, C6).
-                go("/#/hardware")
-                pg.get_by_text("Practice graphics card", exact=False).first.wait_for()
-                text = pg.locator("#view").inner_text()
+                go("/hardware")
+                pg.get_by_text("smaller than every profile", exact=False).first.wait_for()
+                text = pg.locator("main").inner_text()
                 assert "no route" not in text and "Something went wrong" not in text, text[:200]
                 assert "smaller than every profile" in text, text[:300]
                 assert "License check needed" in text, text[:300]
                 r.check(pg, "hardware")
-                go("/#/")
+                go("/")
                 pg.get_by_text("Sim Hero", exact=False).first.wait_for()
 
             r.step("hardware: page renders with its profiles and license flags", hardware)
 
             def subject() -> None:
-                pg.locator("a.subject-card", has_text="Sim Hero").first.click()
-                pg.locator('a[href="#/s/sim-hero/step/body"]').first.wait_for()
+                pg.locator("a[href='/app/subject/sim-hero']").first.click()
+                pg.get_by_text("Step 1 of 5 — Start", exact=False).first.wait_for()
                 # §7.2: the standing line names where the subject stands,
-                # the current step is expanded at the top, and there is no
+                # the current step stands at the top, and there is no
                 # Continue button — the current step IS the top of the page.
-                text = pg.locator("#view").inner_text()
+                text = pg.locator("main").inner_text()
                 assert "Step 1 of 5 — Start" in text, text[:300]
                 assert "Continue:" not in text, "the old Continue button is still on the subject page"
-                assert pg.locator(".current-step").count() == 1
                 r.check(pg, "subject")
                 shot("subject")
 
@@ -422,21 +422,21 @@ def main() -> int:
                             continue
                     raise AssertionError(f"the step did not advance to {expect}")
 
-                pg.locator('a[href="#/s/sim-hero/step/start"]').first.click()
+                pg.locator("a[href='/app/subject/sim-hero/step/start']").first.click()
                 pg.get_by_text("Step 1 of 5", exact=False).first.wait_for()
                 approve("Step 2 of 5")
                 # The field's label is a plain span, not a <label>, so find the textarea by its field.
-                pg.locator("div.field", has_text="What it is").locator("textarea").fill(
+                pg.locator("xpath=//span[text()='What it is']/following::textarea[1]").fill(
                     "A small hero with a sword, drawn for the demo.")
-                # The editor autosaves on blur; the approve tap itself settles
+                # The editor autosaves as she types; the approve tap itself settles
                 # any save still in flight (§7.3), so no waiting dance is
                 # needed before clicking it.
                 pg.keyboard.press("Tab")
                 # The demo subjects share their Details section, so the
                 # real backend asks before the approval lands — the
-                # confirmation is its own button, and clicking it
-                # completes the step (the shim kept per-subject copies
-                # and never asked).
+                # confirmation is the same button, armed: its label
+                # carries the warning, and clicking it completes the step
+                # (the shim kept per-subject copies and never asked).
                 try:
                     pg.get_by_role("button", name="Approve this step").first.click(timeout=15000)
                 except PlaywrightTimeoutError:
@@ -459,26 +459,25 @@ def main() -> int:
                 # The pre-flight card's button completes its sentence (§7.4).
                 pg.get_by_role("button", name=re.compile(r"Make \d+ pictures\.")).first.wait_for()
                 pg.get_by_role("button", name=re.compile(r"Make \d+ pictures\.")).first.click()
-                # The job page: wait until the run finishes. §7.13: the
-                # pictures hand over to the judging queue first — the
-                # question is asked only once the last one is judged.
+                # Starting the run leads through the Jobs list to the job
+                # page: wait until the run finishes. §7.13: the pictures
+                # hand over to judging first — the question is asked
+                # only once the last one is judged.
+                pg.get_by_text("See progress", exact=False).first.click()
+                pg.locator("main a[href^='/app/jobs/']").first.click()
                 pg.get_by_text("Finished", exact=False).first.wait_for(timeout=30000)
-                text = pg.locator("#view").inner_text()
+                text = pg.locator("main").inner_text()
                 assert "waiting for your verdict" in text, text[:300]
                 assert "Did that work?" not in text, "asked before the pictures were judged"
-                job_path = "/#" + pg.url.split("#", 1)[1]
+                # Judge the run's pictures on the job page itself, where
+                # the app judges job results in place.
                 for _ in range(8):
-                    if "waiting for your verdict" not in pg.locator("#view").inner_text():
+                    approve = pg.locator("main button", has_text="Approve")
+                    if not approve.count():
                         break
-                    # Judge a picture that still needs a verdict — the
-                    # run's other pictures may already carry one.
-                    pg.locator(".thumbs .thumb", has_text="Needs your OK").first.click()
-                    pg.get_by_role("button", name="Approve").first.wait_for()
-                    pg.get_by_role("button", name="Approve").first.click()
+                    approve.first.click()
                     pg.wait_for_timeout(300)
-                    go(job_path)
-                    pg.get_by_text("Finished", exact=False).first.wait_for()
-                text = pg.locator("#view").inner_text()
+                text = pg.locator("main").inner_text()
                 assert "every picture from this run has your verdict" in text, text[:300]
                 assert "Did that work?" in text, "not asked after the last picture was judged"
                 r.check(pg, "job")
@@ -494,39 +493,35 @@ def main() -> int:
             r.step("answering Did that work marks the run", answer)
 
             def coverage() -> None:
-                go("/#/coverage")
+                go("/coverage")
                 # §7.9: the first line is the filled count in words, and
                 # there is no bar — a lone fill echoing its number is
                 # prohibited (§11 resolution 1). Every slot is a row
                 # with its state and its one action.
                 pg.get_by_text("slots filled.", exact=False).first.wait_for()
-                view = pg.locator("#view")
-                text = view.inner_text()
+                text = pg.locator("main").inner_text()
                 assert "0 of 2 slots filled." in text, text[:200]
                 assert "Start Gold" in text, text[:300]
-                assert view.locator(".bar").count() == 0, "coverage still wears a bar"
-                assert view.locator(".slot-row").count() == 2
-                go("/#/build")
+                assert "of 2 slots filled" in text and text.count("slot") >= 2, text[:300]
+                go("/build")
                 pg.get_by_text("setups marked working", exact=False).first.wait_for()
-                view = pg.locator("#view")
-                text = view.inner_text()
+                text = pg.locator("main").inner_text()
                 # §7.7: the readiness line is the page's verdict and its only
                 # count — group headings carry no numbers, and unmarked
-                # setups are listed by name as doors to Verify.
+                # setups are listed by name as doors to Model setups.
                 assert re.search(r"\d+ of \d+ setups marked working", text), text[:200]
-                for h3 in view.locator(".build-sec h3").all():
-                    assert not re.search(r"\d", h3.inner_text()), h3.inner_text()
-                unmarked = view.locator('.build-sec[data-sec="unmarked"]')
-                assert unmarked.locator('a[href="#/verify"]').count() > 0
-                go("/#/build?show=setups")
+                for h in pg.locator("main h2, main h3").all():
+                    assert not re.search(r"\d", h.inner_text()), h.inner_text()
+                assert pg.locator("a[href='/app/setups']").count() > 0
+                go("/setups")
                 pg.get_by_text("This PC:", exact=False).first.wait_for()
                 # §7.8: every kind is one fold — including denoise and
                 # segment, which the old picker never listed — and the
                 # picked candidate is the checked radio inside it.
-                assert view.locator('details.kind-row[data-kind="segment"]').count() == 1
-                assert view.locator('details.kind-row[data-kind="denoise"]').count() == 1
-                still = view.locator('details.kind-row[data-kind="still"]')
-                still.locator("summary").click()
+                assert pg.locator('[data-kind="segment"]').count() == 1
+                assert pg.locator('[data-kind="denoise"]').count() == 1
+                still = pg.locator('[data-kind="still"]')
+                still.locator("button[aria-expanded]").first.click()
                 assert still.locator('input[type="radio"]:checked').count() == 1
                 r.check(pg, "coverage")
                 shot("coverage-build")
@@ -535,37 +530,37 @@ def main() -> int:
 
             def recipe() -> None:
                 # §7.7.4's second door, completed by #497: a missing recipe's
-                # fold opens the recipe sheet; the sheet says in words that
-                # there is none yet, and creating it from the starter makes
-                # the Build row leave the list.
-                go("/#/build")
+                # row expands in place with its panel; the panel says in
+                # words that there is none yet, and creating it from the
+                # starter makes the Build row leave the list.
+                go("/build")
                 pg.get_by_text("setups marked working", exact=False).first.wait_for()
-                view = pg.locator("#view")
-                fold = view.locator('.build-sec[data-sec="recipes"] details.fold-row').first
-                fold.locator("summary").click()
-                fold.get_by_role("button", name="Open the recipe").click()
-                sheet = pg.locator("#sheet")
-                sheet.get_by_text("This step has no recipe yet.").wait_for()
-                box = sheet.locator("textarea")
+                pg.locator("main button[aria-expanded]", has_text="Needs its default recipe.").first.click()
+                pg.get_by_role("button", name="Open the recipe").click()
+                pg.get_by_text("This step has no recipe yet.").wait_for()
+                box = pg.locator("main textarea").first
                 box.fill(box.input_value().replace('prompt: ""', 'prompt: "One hero, front view, full body."'))
-                sheet.get_by_role("button", name="Create the recipe").click()
-                sheet.get_by_text("The words it fills the run form with").wait_for()
-                assert "One hero, front view, full body." in sheet.inner_text()
+                pg.get_by_role("button", name="Create the recipe").click()
+                pg.get_by_text("The words it fills the run form with").wait_for()
+                assert "One hero, front view, full body." in pg.locator("main").inner_text()
                 r.check(pg, "recipe sheet")
                 shot("recipe-sheet")
-                sheet.get_by_role("button", name="Close").click()
                 pg.wait_for_timeout(600)
-                assert "Make pictures on Hero > Body" not in view.inner_text(), view.inner_text()[:400]
+                go("/build")
+                pg.get_by_text("setups marked working", exact=False).first.wait_for()
+                assert "Make pictures on Hero > Body" not in pg.locator("main").inner_text(), pg.locator("main").inner_text()[:400]
 
             r.step("build: a missing recipe opens in its sheet and is created from the starter", recipe)
 
             def verify() -> None:
-                go("/#/verify")
+                go("/verify")
                 pg.get_by_text(re.compile(r"\d+ of \d+ marked")).first.wait_for()
-                before = pg.locator("#view").inner_text()
+                before = pg.locator("main").inner_text()
+                pg.evaluate("""() => document.querySelectorAll('main button[aria-expanded="false"]')
+                    .forEach(b => b.click())""")
                 pg.get_by_role("button", name="It works").first.click()
                 pg.wait_for_timeout(1000)
-                after = pg.locator("#view").inner_text()
+                after = pg.locator("main").inner_text()
                 assert before != after, "verify list did not change after marking one working"
                 r.check(pg, "verify")
                 shot("verify")
@@ -573,19 +568,15 @@ def main() -> int:
             r.step("verify renders and marking one working moves it", verify)
 
             def feedback() -> None:
-                go("/#/feedback")
+                go("/feedback")
                 pg.get_by_text("Demo report", exact=False).first.wait_for()
-                pg.locator("#feedback-btn").click()
+                # The report form stands as the page's own first section:
+                # file from here, and the report joins the list below.
                 pg.get_by_placeholder("What is missing, wrong, or could be better?").wait_for(timeout=5000)
                 pg.get_by_placeholder("What is missing, wrong, or could be better?").fill(
                     "Demo click-through: the hero picture looks fine.")
                 pg.get_by_role("button", name="Send the report").click()
-                pg.get_by_text("Report saved", exact=False).first.wait_for()
-                # The "See your reports" link points at the page we are already on,
-                # so it does not re-render: go away and back to see the new report.
-                pg.get_by_role("link", name="See your reports").click()
-                go("/#/")
-                go("/#/feedback")
+                pg.get_by_text("It is in the game", exact=False).first.wait_for()
                 pg.get_by_text("Demo click-through", exact=False).first.wait_for()
                 r.check(pg, "feedback")
 

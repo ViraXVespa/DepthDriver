@@ -90,7 +90,7 @@ from depthdriver.config.load import Game
 
 from .api import Api
 from .backend import ApiError
-from .server import APP_DIST_DIR, COOKIE, MAX_BODY, WEB_DIR, make_api
+from .server import APP_DIST_DIR, COOKIE, MAX_BODY, make_api
 
 
 # ---- replies, in the serving contract's exact shapes ----------------------------
@@ -123,7 +123,7 @@ def _error_page(code: int, message: str | None = None) -> Response:
 
 # ---- the static files, with SimpleHTTPRequestHandler's semantics -----------------
 
-def _translate_path(raw_path: str, base: Path = WEB_DIR) -> Path:
+def _translate_path(raw_path: str, base: Path = APP_DIST_DIR) -> Path:
     """http.server's translate_path: strip query/fragment, unquote, normalise,
     and drop every part that could climb out of the base directory."""
     path = raw_path.split("?", 1)[0].split("#", 1)[0]
@@ -174,58 +174,23 @@ def _serve_file(request: Request, path: Path) -> Response:
     return Response(content=data, status_code=200, headers=headers)
 
 
-def _list_directory(request: Request, path: Path) -> Response:
-    """http.server's directory listing page, byte for byte (its exact row
-    shapes, including the newlines inside the joined rows)."""
-    try:
-        names = os.listdir(path)
-    except OSError:
-        return _error_page(404, "No permission to list directory")
-    names.sort(key=lambda a: a.lower())
-    try:
-        display = unquote(request.url.path, errors="surrogatepass")
-    except UnicodeDecodeError:
-        display = unquote(request.url.path)
-    display = html.escape(display, quote=False)
-    enc = sys.getfilesystemencoding()
-    title = f"Directory listing for {display}"
-    rows = ["<!DOCTYPE HTML>", '<html lang="en">', "<head>", f'<meta charset="{enc}">',
-            f"<title>{title}</title>\n</head>", f"<body>\n<h1>{title}</h1>", "<hr>\n<ul>"]
-    for name in names:
-        fullname = path / name
-        shown = label = name
-        if fullname.is_dir():
-            shown = label = name + "/"
-        if fullname.is_symlink():
-            shown = name + "@"
-        rows.append('<li><a href="%s">%s</a></li>'
-                    % (quote(label, errors="surrogatepass"), html.escape(shown, quote=False)))
-    rows.append("</ul>\n<hr>\n</body>\n</html>\n")
-    body = "\n".join(rows).encode(enc, "surrogateescape")
-    return _raw(200, f"text/html; charset={enc}", body)
-
-
 def _static(request: Request) -> Response:
     raw = request.scope["path"]
     path = _translate_path(raw)
     if path.is_dir():
-        if not raw.endswith(("/", "%2f", "%2F")):
-            parts = urlparse(raw)
-            location = parts.path + "/"
-            if parts.query:
-                location += "?" + parts.query
-            return Response(status_code=301, headers={"Location": location})
-        for index in ("index.html", "index.htm"):
-            candidate = path / index
-            if candidate.exists():
-                return _serve_file(request, candidate)
-        return _list_directory(request, path)
+        # Since the cutover (#2477) the only tree this shell serves is
+        # the app's own bundle: a directory address is the app's door,
+        # never a listing of the bundle's files.
+        return Response(status_code=301, headers={"Location": "/app/"})
     if not path.exists():
-        # The SPA fallback (umbrella #714): a path that is nothing on disk is
-        # a page the client-side router owns, so answer with the entry page
-        # instead of the 404 page. Every existing file, directory, redirect
-        # and /api answer is untouched by it; the contract tests pin it.
-        index = WEB_DIR / "index.html"
+        # The SPA fallback (umbrella #714), since the cutover (#2477)
+        # the only fallback there is: the legacy tree is retired and
+        # the shell serves the SPA alone, so a path that is nothing on
+        # disk is a page the app's router owns — answer with the app's
+        # entry page instead of the 404 page. Every existing file,
+        # directory, redirect and /api answer is untouched by it; the
+        # contract tests pin it.
+        index = APP_DIST_DIR / "index.html"
         if index.exists():
             return _serve_file(request, index)
         return _error_page(404, "File not found")
@@ -855,15 +820,15 @@ def make_fastapi_app(game: Game, *, simulate: bool, pin: str = "",
     async def app_route(request: Request) -> Response:
         return await run_in_threadpool(_app_static, request)
 
+    app.add_api_route("/", app_root, methods=["GET", "HEAD"])
     app.add_api_route("/app", app_root, methods=["GET", "HEAD"])
     app.add_api_route("/app/{path:path}", app_route, methods=["GET", "HEAD"])
-    # -- retired legacy routes for surfaces the SPA has taken over ------------
-    # Smoke landed in the app (#905), so the legacy shell's old server path
-    # for it redirects to the SPA page instead of falling through to the
-    # static catch-all, which would serve the legacy shell (#911). The
-    # hash form of the same address (#/smoke) never reaches the server;
-    # the legacy shell's own router redirects that one (web/js/app.js).
-    # Surfaces the SPA has not taken over keep their legacy routes.
+    # -- retired legacy routes ------------------------------------------------
+    # Smoke landed in the app first (#905), so its old server path
+    # redirects to the SPA page instead of falling through to the
+    # static catch-all (#911). Since the cutover (#2477) every surface
+    # stands in the app and the legacy tree is retired; the redirect
+    # stays as the standing answer for the old address.
     async def legacy_smoke_redirect(request: Request) -> Response:
         return Response(status_code=301, headers={"Location": "/app/smoke"})
 

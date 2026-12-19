@@ -1,9 +1,12 @@
-import { useCallback, useState, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, Outlet, useMatches, useRouter, useRouterState } from "@tanstack/react-router";
 import { fetchInfo, PinRequired } from "../api";
 import { Header, type HeaderInfo } from "./Header";
+import { rememberFeedbackFrom } from "./feedback-from";
 import { Menu } from "./Menu";
+import { NameSheet } from "./NameSheet";
+import { seedMe } from "./me";
 import { PinGate } from "./PinGate";
 import { ToastHost } from "./toast";
 import { PRIMARY, REST } from "./destinations";
@@ -68,8 +71,35 @@ export function AppShell() {
   const closeMenu = useCallback(() => setMenuOpen(false), []);
   const router = useRouter();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const search = useRouterState({ select: (s) => s.location.search }) as Record<string, string | undefined>;
   const matches = useMatches();
   const infoQuery = useQuery({ queryKey: ["info"], queryFn: fetchInfo, retry: false });
+
+  // The reader's name rides /info; the name ask (shell/me.ts) keeps
+  // its session state seeded from it, so the first record of a
+  // session knows whether a name stands before it asks (issue #577).
+  useEffect(() => {
+    if (infoQuery.data) seedMe(infoQuery.data.me ?? null);
+  }, [infoQuery.data]);
+
+  // The place a feedback report is filed from rides with the reader
+  // (shell/feedback-from.ts): every route that is not the report
+  // surface itself is remembered as she moves, so arriving at the
+  // surface keeps where she was.
+  useEffect(() => {
+    if (pathname === "/feedback") return;
+    const params = (matches[matches.length - 1]?.params ?? {}) as Record<string, string | undefined>;
+    // The picture screen is one route for every picture: its subject
+    // and step ride the search, not the route params, so the carry
+    // reads them from there — without them the report surface can
+    // only name "the studio" for a report filed from a picture.
+    const onPicture = pathname === "/picture";
+    rememberFeedbackFrom({
+      pathname,
+      subjectId: params.subjectId ?? (onPicture ? search.subject ?? null : null),
+      stepId: params.stepId ?? (onPicture ? search.step ?? null : null),
+    });
+  }, [pathname, matches, search]);
 
   if (infoQuery.error instanceof PinRequired) return <PinGate />;
   if (infoQuery.isPending) {
@@ -130,39 +160,32 @@ export function AppShell() {
           />
           DepthDriver
         </div>
-        {PRIMARY.map((d) =>
-          d.appPath !== undefined ? (
+        {PRIMARY.map((d) => (
+          <Link
+            key={d.key}
+            to={d.appPath}
+            className={`relative flex min-h-[var(--tap)] items-center rounded-ctl px-3 font-semibold no-underline ${
+              here(d.appPath)
+                ? "bg-panel text-brand shadow-[inset_3px_0_0_var(--brand)]"
+                : "text-ink-2"
+            }`}
+            aria-current={here(d.appPath) ? "page" : undefined}
+          >
+            {d.word}
+          </Link>
+        ))}
+        <div className="mt-auto flex flex-col gap-1 border-t border-line pt-2.5">
+          {REST.map((d) => (
             <Link
               key={d.key}
               to={d.appPath}
-              className={`relative flex min-h-[var(--tap)] items-center rounded-ctl px-3 font-semibold no-underline ${
-                here(d.appPath)
-                  ? "bg-panel text-brand shadow-[inset_3px_0_0_var(--brand)]"
-                  : "text-ink-2"
+              className={`flex min-h-[var(--tap)] items-center rounded-ctl px-3 font-medium no-underline ${
+                here(d.appPath) ? "bg-panel text-brand" : "text-ink-2"
               }`}
               aria-current={here(d.appPath) ? "page" : undefined}
             >
               {d.word}
             </Link>
-          ) : (
-            <a
-              key={d.key}
-              href={d.oldHref}
-              className="flex min-h-[var(--tap)] items-center rounded-ctl px-3 font-semibold text-ink-2 no-underline"
-            >
-              {d.word}
-            </a>
-          ),
-        )}
-        <div className="mt-auto flex flex-col gap-1 border-t border-line pt-2.5">
-          {REST.map((d) => (
-            <a
-              key={d.key}
-              href={d.oldHref}
-              className="flex min-h-[var(--tap)] items-center rounded-ctl px-3 font-medium text-ink-2 no-underline"
-            >
-              {d.word}
-            </a>
           ))}
         </div>
       </nav>
@@ -194,6 +217,8 @@ export function AppShell() {
 
         {menuOpen && <Menu practice={info.simulated} onClose={closeMenu} />}
 
+        <NameSheet />
+
         <main
           className="mx-auto max-w-[1180px] p-3 pb-[calc(var(--tabbar-h)+env(safe-area-inset-bottom)+12px)] min-[1000px]:p-6 min-[1000px]:pb-6"
         >
@@ -221,7 +246,7 @@ export function AppShell() {
                 <span className="text-[12px]">{d.word}</span>
               </>
             );
-            return d.appPath !== undefined ? (
+            return (
               <Link
                 key={d.key}
                 to={d.appPath}
@@ -230,10 +255,6 @@ export function AppShell() {
               >
                 {body}
               </Link>
-            ) : (
-              <a key={d.key} href={d.oldHref} className={cls}>
-                {body}
-              </a>
             );
           })}
         </nav>

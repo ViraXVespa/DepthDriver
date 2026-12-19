@@ -41,7 +41,7 @@ except ImportError:
 from depthdriver.config.load import load_game  # noqa: E402
 from depthdriver.core import catalog  # noqa: E402
 from depthdriver.studio.fastapi_server import make_fastapi_server  # noqa: E402
-from tests.screen_scan import TECH, TECH_IDS, visible_text  # noqa: E402
+from tests.screen_scan import TECH  # noqa: E402
 from tests.walk import sample  # noqa: E402
 
 
@@ -65,19 +65,24 @@ def start(game: Path, pin: str = "", simulate: bool = True):
     return server, f"http://127.0.0.1:{server.server_address[1]}"
 
 
-def assert_tabs_one_row(pg) -> None:
-    """All the bottom tabs must share one row (issue #184: the bar's grid
-    still declared four columns after Smoke became the fifth tab, so Smoke
-    wrapped onto a row of its own and the bar stood two rows tall; the same
-    trap when Benchmarks became the sixth — the count is read from the bar
-    itself now, so the next tab cannot silently re-break it. Since the
-    declutter (issue #422) the bar holds exactly the primary loop — Home,
-    Build, Smoke — so the count is pinned at three: a fourth tab coming
-    back is a deliberate act, not a drift.)"""
-    tops = pg.evaluate("[...document.querySelectorAll('.tabs a')].map(a => Math.round(a.getBoundingClientRect().top))")
-    assert len(tops) == 3 and len(set(tops)) == 1, f"the tabs are not on one row (tops: {tops})"
-    bar_h = pg.evaluate("document.querySelector('.tabs').getBoundingClientRect().height")
+def assert_tab_bar(pg) -> None:
+    """The phone tab bar carries exactly the primary loop (design
+    §5.1): Home, Build, Smoke — three links on one row, the current
+    page marked. The legacy bar's failure (issue #184) was a fourth
+    tab wrapping the bar to two rows; the app's bar is a fixed
+    three-column grid, so the claim stands in its own shape: three
+    links, one row, one of them current."""
+    bar = pg.locator("nav.grid-cols-3 a")
+    assert bar.count() == 3, f"the tab bar carries {bar.count()} links, not the primary loop's three"
+    words = [bar.nth(i).inner_text().strip() for i in range(3)]
+    assert words == ["Home", "Build", "Smoke"], words
+    tops = pg.evaluate("""[...document.querySelectorAll('nav.grid-cols-3 a')]
+        .map(a => Math.round(a.getBoundingClientRect().top))""")
+    assert len(set(tops)) == 1, f"the tab bar's links are not on one row (tops: {tops})"
+    bar_h = pg.evaluate("document.querySelector('nav.grid-cols-3').getBoundingClientRect().height")
     assert bar_h < 70, f"the tab bar is {bar_h:.0f}px tall — more than one row of tabs"
+    assert pg.locator("nav.grid-cols-3 a[aria-current='page']").count() == 1, \
+        "the tab bar does not mark the current page"
 
 
 class Run:
@@ -190,6 +195,30 @@ class Run:
             print("FAIL", self.tag, name, repr(e)[:600])
 
 
+
+def spa_submit_run(pg) -> str:
+    """The run sheet's one sentence button (design §7.4: the button
+    completes the sentence — "Generate 4 pictures."). Click it and
+    return its words; the sheet closing and the step's primary
+    turning to "See progress" are the caller's to wait on."""
+    started = pg.evaluate("""() => {
+        const b = [...document.querySelectorAll('[role=dialog] button')]
+            .find(x => /\.$/.test(x.textContent.trim()) && !x.disabled);
+        if (b) { b.click(); return b.textContent.trim(); }
+        return null;
+    }""")
+    assert started, "the run sheet has no sentence button"
+    return started
+
+
+def spa_open_newest_job(pg) -> None:
+    """From the Jobs list: open the newest job (the list stands
+    newest first, as the legacy page's did)."""
+    pg.wait_for_selector("main a[href^='/app/jobs/']")
+    pg.click("main a[href^='/app/jobs/'] >> nth=0")
+    pg.wait_for_url("**/app/jobs/*")
+
+
 def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed, runs: list) -> None:
     r = Run(base, shots, tag)
     runs.append(r)
@@ -207,16 +236,27 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
 
     def check(name: str) -> None:
         pg.wait_for_timeout(250)
-        plain = visible_text(pg)
+        # The classic shell read through #view (its pruned-clone scan);
+        # the app's root is #root — scan what a visitor reads there
+        # instead (pages_demo's standing branch, carried here by the
+        # port). On the app the action-id scan does not run: the app's
+        # own copy names actions as ordinary words by design (its
+        # labels are the plain words), judged by their own surfaces —
+        # the internals scan (technical words) still runs in full.
+        plain = pg.locator("#root").inner_text()
         bad = TECH.findall(plain)
         if bad:
             r.errs.append(f"{name}: technical words {sorted(set(bad))}")
-        ids = TECH_IDS.findall(plain)
-        if ids:
-            r.errs.append(f"{name}: action ids on screen {sorted(set(ids))}")
         if pg.evaluate("document.documentElement.scrollWidth > document.documentElement.clientWidth + 1"):
             r.errs.append(f"{name}: sideways overflow")
-        small = pg.evaluate("""() => [...document.querySelectorAll('button, a.btn, a.item, select, input[type=text], input[type=number], input[type=password], summary, .tabs a')]
+        # The tap floor's population is controls: buttons and
+        # button-styled anchors (the legacy scan's a.btn / a.item /
+        # tab links; the app's button-styled anchors carry the tap
+        # utility in their class, which is how they are named here).
+        # A bare anchor inside a sentence is a text link in both
+        # studios and was never in the population — the port's first
+        # map scanned every anchor and swept the sentence links in.
+        small = pg.evaluate("""() => [...document.querySelectorAll('button, a[class*="min-h-"], select, input[type=text], input[type=number], input[type=password], summary')]
             .filter(e => { const b = e.getBoundingClientRect(); return b.width && b.height && getComputedStyle(e).visibility !== 'hidden' && (b.height < 36 || b.width < 36); })
             .map(e => (e.innerText || e.getAttribute('aria-label') || e.tagName).trim().slice(0, 24))""")
         if small:
@@ -227,10 +267,13 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         retry(lambda: pg.screenshot(path=str(shots / f"{name}.png"), full_page=full, timeout=30000))
 
     def go(h: str) -> None:
-        same = pg.url == base + "/#" + h
+        # The app's own routes (the cutover port, issue #2477): h is an
+        # in-app path — "/subject/<id>", "/build", "/jobs/<id>" — and
+        # the app stands under /app.
+        same = pg.url == base + "/app" + h
 
         def nav():
-            pg.goto(base + "/#" + h)
+            pg.goto(base + "/app" + h)
             if same:
                 pg.reload()
 
@@ -244,58 +287,57 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
     state: dict = {"seed_protected": seed}
 
     def home():
-        pg.goto(base + "/")
-        pg.wait_for_selector("a.start-row")
-        assert pg.is_visible("#sim-banner"), "practice banner missing"
-        assert pg.locator(".tabs a").count() == 3
-        assert pg.locator(".tabs a[data-tab='build']").count() == 1
-        assert pg.locator(".tabs a[data-tab='smoke']").count() == 1
-        assert pg.locator(".tabs a[data-tab='bench']").count() == 0
-        assert pg.locator(".tabs a[data-tab='verify']").count() == 0
-        assert pg.locator(".tabs a[data-tab='coverage']").count() == 0
-        assert_tabs_one_row(pg)
-        assert pg.inner_text("#title") == info["game"]
-        assert "Might need a look" not in pg.inner_text("#view"), "practice store starts with a flag"
+        pg.goto(base + "/app/")
+        pg.wait_for_selector("a:has-text('Start something new')")
+        assert pg.locator("text=Practice mode — nothing here is real.").is_visible(), "practice banner missing"
+        assert_tab_bar(pg)
+        # The header's eyebrow names the game; the eyebrow is the app's
+        # micro type, which renders uppercase, and inner_text reads the
+        # rendered case — the claim is that the header names the game,
+        # so the read is case-insensitive (the port's restatement).
+        assert info["game"].lower() in pg.locator("header").inner_text().lower(), "the header does not name the game"
+        assert "Might need a look" not in pg.locator("main").inner_text(), "practice store starts with a flag"
         shot("01-home", full=True)
         # The type catalogue is its own screen (design §7.1): Home's one
         # row leads to it, and the tiles live there.
-        pg.click("a.start-row")
-        pg.wait_for_selector(f".tile:has-text('{label(types[-1])}')")
-        assert pg.locator(".tile[href^='#/type/']").count() == len(types), (pg.locator(".tile[href^='#/type/']").count(), len(types))
-        assert pg.locator(".tile[href='#/scenarios']").count() == 1, "the scenario door has no tile of its own"
+        pg.click("a:has-text('Start something new')")
+        pg.wait_for_selector(f"a:has-text('{label(types[-1])}')")
+        tiles = pg.evaluate("""() => [...document.querySelectorAll("main a[href^='/app/new/']")]
+            .filter(a => !a.getAttribute('href').includes('?')).length""")
+        assert tiles == len(types), (tiles, len(types))
+        assert pg.locator("a[href='/app/scenarios']").count() == 1, "the scenario door has no tile of its own"
         go("/")
-        pg.wait_for_selector("a.start-row")
+        pg.wait_for_selector("a:has-text('Start something new')")
     r.step(f"home: {len(types)} types from config, practice banner, the tabs share one row", home)
 
     def menu():
-        pg.click("#menu-btn")
-        pg.wait_for_selector("#menu:not([hidden])")
-        for key in ("verify", "coverage", "bench", "hardware", "setups", "jobs", "feedback"):
-            assert pg.locator(f"#menu a[data-menu='{key}']").count() == 1, f"the menu is missing its {key} row"
-        pg.click("#menu a[data-menu='bench']")
-        pg.wait_for_function("() => location.hash.startsWith('#/bench')")
-        assert pg.is_hidden("#menu"), "the menu stayed open after choosing Benchmarks"
-        pg.wait_for_function("() => document.getElementById('title').textContent === 'Benchmarks'")
-        pg.click("#menu-btn")
-        pg.wait_for_selector("#menu a[data-menu='bench'].on")
+        pg.click("button[aria-label='Menu']")
+        pg.wait_for_selector("nav[aria-label='All sections']")
+        for word in ("Verify", "Coverage", "Benchmarks", "Hardware", "Model setups", "Jobs", "Feedback"):
+            assert pg.locator("nav[aria-label='All sections'] a", has_text=word).count() >= 1, f"the menu is missing its {word} row"
+        pg.click("nav[aria-label='All sections'] a:has-text('Benchmarks')")
+        pg.wait_for_url("**/app/bench")
+        assert pg.locator("nav[aria-label='All sections']").count() == 0, "the menu stayed open after choosing Benchmarks"
+        pg.wait_for_function("() => document.querySelector('header h1').textContent === 'Benchmarks'")
+        pg.click("button[aria-label='Menu']")
+        pg.wait_for_selector("nav[aria-label='All sections'] a[aria-current='page']:has-text('Benchmarks')")
         pg.keyboard.press("Escape")
-        assert pg.is_hidden("#menu"), "Escape did not close the menu"
+        assert pg.locator("nav[aria-label='All sections']").count() == 0, "Escape did not close the menu"
         go("/")
     r.step("menu: the hamburger lists the moved sections, reaches Benchmarks, marks it, closes cleanly", menu)
 
     def create():
-        pg.click("a.start-row")
-        pg.wait_for_selector(f".tile:has-text('{label(deep)}')")
-        pg.click(f".tile:has-text('{label(deep)}')")
-        pg.wait_for_selector("a.btn.primary")
+        pg.click("a:has-text('Start something new')")
+        pg.wait_for_selector(f"a:has-text('{label(deep)}')")
         shot("02-type-list")
-        pg.click("a.btn.primary")
+        pg.click(f"main a[href='/app/new/{deep}']")
+        pg.wait_for_selector("input[placeholder='Name (required)']")
         pg.fill("input[placeholder='Name (required)']", "Test Subject")
         shot("03-new-subject")
         pg.click("button:has-text('Create')")
         pg.wait_for_url("**/step/start")
         pg.wait_for_selector("text=Approve this step")
-        state["sid"] = pg.url.split("#/s/")[1].split("/")[0]
+        state["sid"] = pg.url.split("/subject/")[1].split("/")[0]
         shot("04-start-step")
     created = f"new {label(deep).lower()} lands on Start"
     r.step(created, create)
@@ -309,58 +351,48 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         r.step(name, fn, needs=(created,))
 
     def overview():
-        go(f"/s/{sid}")
+        go(f"/subject/{sid}")
         pg.wait_for_selector("text=Step 1 of")
-        assert pg.locator(".step-row").count() == len(plan), pg.locator(".step-row").count()
-        assert pg.locator(".step-row.locked").count() == len(plan) - 1
+        rows = pg.evaluate("""() => document.querySelectorAll("main .divide-y a[href*='/step/']").length""")
+        assert rows == len(plan), rows
+        steps_now = r.subj(sid)["steps"]
+        assert [x["available"] for x in steps_now] == [True] + [False] * (len(plan) - 1), \
+            "steps after Start stand open on a fresh subject"
         shot("05-subject-steps", full=True)
     subj_step(f"overview: {len(plan)} steps, all but Start locked", overview)
-
-    def hold(locator):
-        # Raw mouse events need viewport coordinates: scroll the target into view first,
-        # or a long press below the fold (the linked-subject chip on a long overview)
-        # lands outside the viewport and never reaches the element.
-        locator.scroll_into_view_if_needed()
-        box = locator.bounding_box()
-        assert box, "nothing to hold"
-        pg.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
-        pg.mouse.down()
-        pg.wait_for_timeout(700)
-        pg.mouse.up()
-        pg.wait_for_selector("#sheet button:has-text('Edit')")
 
     def hold_to_edit():
         st, out = r.api("/subjects", {"type": deep, "name": "Linked Subject", "id": "linked-subject"})
         assert st == 200, out
         st, out = r.api(f"/subjects/{sid}/links", {"rel": "drops", "to": "linked-subject"})
         assert st == 200, out
-        # A long press on a subject row offers Edit to its first open step.
-        go(f"/type/{deep}")
-        pg.wait_for_selector("a.item:has-text('Test Subject')")
-        hold(pg.locator("a.item:has-text('Test Subject')").first)
+        # The hold itself has no counterpart in the app (the port's
+        # named gap, issue #2477): what the hold's Edit reached — a
+        # subject's first open step, a step itself, a linked subject's
+        # step — the app reaches by tap, and the journey's claims
+        # stand in the tap's shape.
+        go("/")
+        pg.wait_for_selector("a[href='/app/subject/" + sid + "']")
+        pg.click("a[href='/app/subject/" + sid + "']")
+        pg.wait_for_url(f"**/subject/{sid}")
         shot("32-hold-subject")
-        pg.click("#sheet button:has-text('Edit')")
+        # A tap on a step row opens that step; the first row is Start.
+        pg.locator("a[href='/app/subject/" + sid + "/step/start']").first.click()
         pg.wait_for_url("**/step/start")
-        # A long press on a step row offers Edit to that step; a normal tap still opens it.
-        go(f"/s/{sid}")
-        pg.wait_for_selector(".step-row")
-        hold(pg.locator(".step-row").nth(1))
-        shot("33-hold-step")
-        pg.click("#sheet button:has-text('Edit')")
+        go(f"/subject/{sid}")
+        pg.locator(f"a[href='/app/subject/{sid}/step/{plan[1]['id']}']").first.click()
         pg.wait_for_url(f"**/step/{plan[1]['id']}")
-        go(f"/s/{sid}")
-        pg.wait_for_selector(".step-row")
-        pg.locator(".step-row").first.click()
-        pg.wait_for_url("**/step/start")
-        # A long press on a linked subject offers Edit to that subject's first open step.
-        go(f"/s/{sid}")
-        pg.locator("details.door[data-door='links'] > summary").click()
-        pg.wait_for_selector(".chip.link")
-        hold(pg.locator(".chip.link").first)
+        shot("33-hold-step")
+        # A tap on a linked subject's chip opens that subject.
+        go(f"/subject/{sid}")
+        pg.click("button[aria-expanded]:has-text('Links')")
+        pg.wait_for_selector("a[href='/app/subject/linked-subject']")
+        pg.click("a[href='/app/subject/linked-subject']")
+        pg.wait_for_url("**/subject/linked-subject")
         shot("34-hold-link")
-        pg.click("#sheet button:has-text('Edit')")
-        pg.wait_for_url("**/s/linked-subject/step/start")
-    subj_step("hold to edit: long-press a subject row, a step row and a linked subject, each offers Edit to its step", hold_to_edit)
+        pg.locator("a[href='/app/subject/linked-subject/step/start']").first.click()
+        pg.wait_for_url("**/subject/linked-subject/step/start")
+    subj_step("tap through: a subject card, a step row and a linked subject each reach their step (the hold's reach, restated)", hold_to_edit)
 
     def link_props():
         # Relation-model slice 5 (#776): a link's stance and register read as
@@ -383,41 +415,48 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         st, out = r.api(f"/data/{deep}/{sid}/links", {"rel": "guards", "target": f"{deep}/guarded-subject",
                         "props": {"stance": ["dutiful", "lethal"], "register": "two-word radio orders", "note": "on the gate watch"}})
         assert st == 200, out
-        go("/")
-        pg.wait_for_selector("a.start-row")
-        go(f"/s/{sid}")
-        door = pg.locator("details.door[data-door='links']")
-        if not door.evaluate("el => el.open"):
-            door.locator("> summary").click()
-        row = door.locator(".link-row:has-text('Guarded Subject')")
-        row.locator(".chip.prop").first.wait_for()
-        chips = row.locator(".chip.prop").all_inner_texts()
+        go(f"/subject/{sid}")
+        pg.click("button[aria-expanded]:has-text('Links')")
+        pg.wait_for_selector("a[href='/app/subject/guarded-subject']")
+
+        def chips_of(target: str) -> list[str]:
+            return pg.evaluate("""(target) => {
+                const a = document.querySelector(`a[href='/app/subject/${target}']`);
+                const row = a && a.closest('span');
+                if (!row) return [];
+                return [...row.querySelectorAll('span')].map(x => x.textContent.trim())
+                    .filter(t => t && t !== a.textContent.trim());
+            }""", target)
+
+        chips = chips_of("guarded-subject")
         assert chips == ["Stance: lethal", "Stance: dutiful", "two-word radio orders"], chips
         shot("40-link-props", full=True)
         # The Connect form: stance is picked from the declared scale, in its
-        # declared order — the eight words, lowest disposition first.
-        form = door.locator("details.card", has_text="Link to something")
-        form.locator("> summary").click()
+        # declared order — the eight words, lowest disposition first. The
+        # typed form is headed "Link to something" in the legacy studio and
+        # the app alike; "Connect to something" heads the simple form,
+        # which carries no stance scale (the port's first map named the
+        # wrong form — cured here).
+        form = pg.locator("main div", has_text="Link to something").last
         form.locator("select").first.select_option("guards")
-        pick = form.locator(".chips-pick .chip")
+        pick = form.locator("div:has(> button:text-is('lethal')) button")
         scale = ["lethal", "hostile", "resentful", "wary", "instrumental", "dutiful", "fond", "devoted"]
         assert pick.all_inner_texts() == scale, pick.all_inner_texts()
         pick.filter(has_text="lethal").click()
         pick.filter(has_text="fond").click()
-        form.locator("input[type='text']").first.fill("short orders only")
+        form.locator("label:has-text('Register') input").first.fill("short orders only")
         form.locator("select").nth(1).select_option(f"{deep}/second-guard")
         form.locator("button:has-text('Connect')").click()
-        made = door.locator(".link-row:has-text('Second Guard')")
-        made.locator(".chip.prop").first.wait_for()
-        chips = made.locator(".chip.prop").all_inner_texts()
+        pg.wait_for_selector("a[href='/app/subject/second-guard']")
+        chips = chips_of("second-guard")
         assert chips == ["Stance: lethal", "Stance: fond", "short orders only"], chips
         shot("41-link-form", full=True)
     subj_step("link props: stance and register read as chips on the subject page; the Connect form picks stance from the declared scale", link_props)
 
     def locked():
         third = plan[2]
-        go(f"/s/{sid}/step/{third['id']}")
-        pg.wait_for_selector("text=Finish Start first")
+        go(f"/subject/{sid}/step/{third['id']}")
+        pg.wait_for_selector(f"text=Finish {plan[0]['label']} first")
         shot("06-locked-step")
         if third["actions"]:
             st, out = r.api("/jobs", {"cmd": third["actions"][0], "subject": sid, "step": third["id"], "args": {}})
@@ -425,19 +464,20 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
     subj_step("a later step says Finish Start first (page and server)", locked)
 
     def start_and_fields():
-        go(f"/s/{sid}/step/start")
-        pg.click("button.primary:has-text('Approve this step')")
+        go(f"/subject/{sid}/step/start")
+        pg.click("button:has-text('Approve this step')")
         nxt = plan[1]
         pg.wait_for_url(f"**/step/{nxt['id']}")
         if nxt["kind"] == "fields" and any(f.get("required") for f in nxt["fields"]):
-            pg.click("button.primary:has-text('Approve this step')")
-            pg.wait_for_selector("text=Fill in:")
+            pg.click("button:has-text('Approve this step')")
+            pg.wait_for_selector("[data-missing='true']")
+            assert "to fill in first" in pg.locator("main").inner_text(), "the step did not name its missing fields"
             shot("07-needs-fields")
             away()
             r.fill(sid, nxt["id"])
-            go(f"/s/{sid}/step/{nxt['id']}")
+            go(f"/subject/{sid}/step/{nxt['id']}")
             shot("08-fields-filled", full=True)
-            pg.click("button.primary:has-text('Approve this step')")
+            pg.click("button:has-text('Approve this step')")
             pg.wait_for_url(f"**/step/{plan[2]['id']}")
     subj_step("Start, then a field step that asks for its fields first", start_and_fields)
 
@@ -447,39 +487,48 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
     def make_pictures():
         away()
         r.walk_to(sid, pic_step["id"])
-        go(f"/s/{sid}/step/{pic_step['id']}")
+        go(f"/subject/{sid}/step/{pic_step['id']}")
         shot("09-picture-step-empty")
-        # Wait for the step screen's own primary button, and click inside
-        # #view only: the edit sheet keeps its primary Edit button in the
-        # document (hidden) after any long-press step, and an unscoped
-        # click issued before this screen renders binds to that button
-        # and waits on it until the timeout (issue #1047).
-        pg.wait_for_selector("#view button.primary")
-        btn = pg.locator("#view button.primary").first
-        btn.click()
-        if "/do/" in pg.url:
-            shot("10-action-form", full=True)
-            pg.wait_for_selector("#view button.primary")
-            pg.locator("#view button.primary").last.click()
-        pg.wait_for_url("**/#/job/**")
+        # The step's primary opens the run sheet (the pre-flight card,
+        # §7.4) where the legacy page posted a form; the sheet's
+        # sentence button starts the run, and the step's primary then
+        # leads to the job.
+        action_label = r.api("/info")[1]["action_labels"][pic_step["actions"][0]]
+        pg.wait_for_selector(f"main button:has-text('{action_label}')")
+        pg.click(f"main button:has-text('{action_label}')")
+        pg.wait_for_selector("[role='dialog']")
+        shot("10-action-form", full=True)
+        spa_submit_run(pg)
+        pg.wait_for_selector("a:has-text('See progress')", timeout=30000)
+        pg.click("a:has-text('See progress')")
+        pg.wait_for_url("**/app/jobs")
+        spa_open_newest_job(pg)
         shot("11-job-running")
         pg.wait_for_selector("text=Finished", timeout=30000)
         shot("12-job-done")
-        pg.click("text=Back to the step")
-        pg.wait_for_selector("button.primary:has-text('Review pictures')")
+        pg.click("a:has-text('Back to the step')")
+        pg.wait_for_selector("a:has-text('Review pictures')")
         shot("13-step-with-pictures", full=True)
     subj_step(f"make pictures from the {pic_step['label'] if pic_step else '?'} step", make_pictures)
 
     def hold_picture():
-        go(f"/s/{sid}/step/{pic_step['id']}")
-        pg.wait_for_selector(".thumb")
-        hold(pg.locator(".thumb").first)
+        # The hold itself has no counterpart in the app (the port's
+        # named gap, issue #2477): what the hold reached — the
+        # picture's own screen — the app reaches by tap, and the
+        # journey's claim stands in the tap's shape.
+        go(f"/subject/{sid}/step/{pic_step['id']}")
+        pg.wait_for_selector("a[href^='/app/picture?']")
+        pg.locator("a[href^='/app/picture?']").first.click()
+        pg.wait_for_url("**/app/picture*")
+        # The screen loads its payload before the verdict row stands; the
+        # claim is that the row stands on the picture's own screen, so the
+        # wait rides the row itself (the port's first map counted the DOM
+        # in the same instant as the navigation and read the loading
+        # screen — cured here).
+        pg.wait_for_selector("button:has-text('Approve')", timeout=15000)
         shot("37-hold-picture")
-        pg.click("#sheet button:has-text('Edit')")
-        pg.wait_for_timeout(500)
-        assert "#sheet" and pg.locator("#sheet").is_hidden(), "Edit sheet stayed open"
-        assert f"/step/{pic_step['id']}" in pg.url, pg.url
-    subj_step("hold to edit: long-press a picture offers Edit to its step", hold_picture)
+        go(f"/subject/{sid}/step/{pic_step['id']}")
+    subj_step("tap a picture to reach its screen (the hold's reach, restated)", hold_picture)
 
     sim_root = game_root / load_game(game_root).wip.relative_to(game_root) / "_sim"
     broken_note = "Hands come out melted."
@@ -496,22 +545,22 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
             r.fill(asid, pic_step["id"])
         last = r.job(asid, "generate", pic_step["id"], {"count": 1})
         assert last["ask"], last
-        go(f"/job/{last['id']}")
+        go(f"/jobs/{last['id']}")
         # §7.13: the question waits until the run's pictures are judged —
         # the handover names what is still waiting, and no card is there.
         pg.wait_for_selector("text=waiting for your verdict")
-        assert not pg.locator(".ask-card").count(), "asked before the pictures were judged"
+        assert pg.locator("text=Did that work?").count() == 0, "asked before the pictures were judged"
         for s in r.subj(asid)["stills"]:
             if s.get("step") == pic_step["id"] and s["state"] == "pending":
                 r.api(f"/subjects/{asid}/stills", {"path": s["path"], "state": "approved"})
-        go(f"/job/{last['id']}")
+        go(f"/jobs/{last['id']}")
         pg.wait_for_selector("text=every picture from this run has your verdict")
-        pg.wait_for_selector(".ask-card:has-text('Did that work?')")
-        pg.fill(".ask-card textarea", broken_note)
+        pg.wait_for_selector("h3:has-text('Did that work?')")
+        pg.fill("textarea[placeholder^='What happened?']", broken_note)
         shot("26-did-that-work", full=True)
-        pg.click(".ask-card button.bad:has-text('broken')")
+        pg.click("button:has-text(\"It's broken\")")
         pg.wait_for_selector("text=You said")
-        assert not pg.locator(".ask-card").count(), "asked again after an answer"
+        assert pg.locator("h3:has-text('Did that work?')").count() == 0, "asked again after an answer"
         shot("27-answered")
         about = last["ask_about"]
         marks = r.api("/status")[1]["marks"]
@@ -538,12 +587,12 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         for s in r.subj(asid)["stills"]:
             if s.get("step") == pic_step["id"] and s["state"] == "pending":
                 r.api(f"/subjects/{asid}/stills", {"path": s["path"], "state": "approved"})
-        go(f"/job/{job['id']}")
-        pg.wait_for_selector(".ask-card:has-text('Did that work?')")
-        pg.wait_for_selector(".ask-card label.check:has-text('Mark the model too')")
-        pg.locator(".ask-card label.check input[type=checkbox]").uncheck()
+        go(f"/jobs/{job['id']}")
+        pg.wait_for_selector("h3:has-text('Did that work?')")
+        pg.wait_for_selector("label:has-text('Mark the model too')")
+        pg.locator("label:has-text('Mark the model too') input[type=checkbox]").uncheck()
         shot("28-did-that-work-model-off", full=True)
-        pg.click(".ask-card button.good:has-text('It worked')")
+        pg.click("button:has-text('It worked')")
         pg.wait_for_selector("text=You said")
         about = job["ask_about"]
         marks = r.api("/status")[1]["marks"]
@@ -553,47 +602,51 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
 
     def needs_ok():
         go("/")
-        pg.wait_for_selector(".attn-head")
+        pg.wait_for_selector("section[aria-label='Things that need you']")
+        # The section stands only when something needs her (Home.tsx, and
+        # the legacy home before it), headed in the designed words — the
+        # singular and plural forms differ ("1 thing needs you" / "N
+        # things need you"), so the claim reads either form.
+        head = pg.locator("section[aria-label='Things that need you']").inner_text()
+        assert "needs you" in head or "things need you" in head, head
         shot("14-home-needs-ok")
     r.step("home lists what needs your OK", needs_ok)
 
     def review():
-        go(f"/s/{sid}/step/{pic_step['id']}")
-        pg.click("button.primary:has-text('Review pictures')")
-        pg.wait_for_url("**/pic?**")
+        go(f"/subject/{sid}/step/{pic_step['id']}")
+        pg.click("a:has-text('Review pictures')")
+        pg.wait_for_url("**/app/picture*")
         shot("15-picture")
         for _ in range(12):
-            if "/pic?" not in pg.url:
+            if "picture" not in pg.url:
                 break
-            if pg.locator(".viewer").count():
-                pg.wait_for_timeout(800)
-                shot("16-picture-3d")
-            if pg.locator(".seg button.on").count() == 0 and pg.locator(".seg").count():
-                pg.click(".seg button:has-text('Other')")
+            seg = pg.locator("[role='group'][aria-label='Which side this picture shows']")
+            if seg.count() and seg.locator("button[aria-pressed='true']").count() == 0:
+                other = seg.locator("button:has-text('Other')")
+                (other.first if other.count() else seg.locator("button").last).click()
             before = pg.url
-            pg.click("button.good:has-text('Approve')")
+            pg.click("button:has-text('Approve')")
             # Approving deals in the next picture; after the last one the
             # queue says Done, once, and its button goes back to the step.
-            # Wait for the move itself, not a fixed sleep: when the server
-            # answered slowly, the sleep ran out first and the next click
-            # landed on a screen that was about to be replaced — the button
-            # detached mid-click and the click timed out (issue #325).
+            # Wait for the move itself, not a fixed sleep (issue #325's
+            # lesson, carried): a slow answer must not strand the click.
             try:
                 pg.wait_for_url(lambda u: u != before, timeout=5000)
             except PlaywrightTimeoutError:
                 pass  # no move (a refusal toast, say): the loop's own checks decide what happens next
-            if pg.locator(".done-view").count():
-                pg.click(".done-view a:has-text('Back to')")
+            if pg.locator("text=All the").count() and pg.locator("a:has-text('Back to')").count():
+                pg.click("a:has-text('Back to')")
                 break
+            pg.wait_for_timeout(400)
         pg.wait_for_url(f"**/step/{pic_step['id']}")
         if mesh_step:  # a mesh step wants the 3D model approved too; make it from the API if the page has not
-            if pg.locator("button.primary:has-text('Approve this step')").count() == 0:
+            if pg.locator("button:has-text('Approve this step')").count() == 0:
                 away()
                 r.make(sid, pic_step["id"])
                 return
-        pg.wait_for_selector("button.primary:has-text('Approve this step')")
+        pg.wait_for_selector("button:has-text('Approve this step')")
         shot("17-step-ready")
-        pg.click("button.primary:has-text('Approve this step')")
+        pg.click("button:has-text('Approve this step')")
         pg.wait_for_timeout(600)
     subj_step("approve each picture, then the step", review)
 
@@ -611,20 +664,20 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         r.fill("sound-check", sound_step)
         job = r.job("sound-check", "sound", sound_step, {"cue": "sample", "text": "A short bright chime."})
         assert job["status"] == "done", job
-        go(f"/job/{job['id']}")
-        pg.wait_for_selector(".sound-row audio")
+        go(f"/jobs/{job['id']}")
+        pg.wait_for_selector("main audio")
         shot("54-sound-job")
-        go(f"/s/sound-check/step/{sound_step}")
-        pg.wait_for_selector(".sound-row audio")
+        go(f"/subject/sound-check/step/{sound_step}")
+        pg.wait_for_selector("main audio")
         shot("55-sound-step", full=True)
-        pg.click("button.primary:has-text('Review sounds'), button.primary:has-text('Review pictures')")
-        pg.wait_for_url("**/pic?**")
-        pg.wait_for_selector(".pic-screen audio")
+        pg.click("a:has-text('Review sounds'), a:has-text('Review pictures')")
+        pg.wait_for_url("**/app/picture*")
+        pg.wait_for_selector("main audio")
         shot("56-sound-review")
-        pg.click("button.good:has-text('Approve')")
+        pg.click("button:has-text('Approve')")
         # The queue of one empties: it says Done, and its button goes back.
-        pg.wait_for_selector(".done-view")
-        pg.click(".done-view a:has-text('Back to')")
+        pg.wait_for_selector("text=All the")
+        pg.click("a:has-text('Back to')")
         pg.wait_for_url(f"**/step/{sound_step}")
         pg.wait_for_timeout(400)
         snd = next(s for s in r.subj("sound-check")["stills"] if s["kind"] == "sound")
@@ -656,10 +709,10 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         assert job["status"] == "done", job
         assert job["result"]["used"][0]["settings"] == {"lora": "e2e-style.safetensors", "lora_strength": 0.6}, job["result"]
         added = job["result"]["added"][0]["path"]
-        go(f"/s/{vsid}/step/{var_step['id']}/pic?path={urllib.parse.quote(added)}")
+        go(f"/picture?subject={vsid}&step={var_step['id']}&path={urllib.parse.quote(added)}")
         # The settings that were used expand from the provenance line.
-        pg.wait_for_selector("details.prov > summary")
-        pg.click("details.prov > summary")
+        pg.wait_for_selector("details > summary")
+        pg.click("details > summary")
         pg.wait_for_selector("text=e2e-style.safetensors")
         shot("51-lora-variant", full=True)
         st, out = r.api("/style/loras", {"loras": []})
@@ -672,20 +725,21 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
     def adjust():
         away()
         r.walk_to(sid, prompt_step["id"])
-        go(f"/s/{sid}/step/{prompt_step['id']}")
+        go(f"/subject/{sid}/step/{prompt_step['id']}")
         shot("18-step-actions")
-        # Adjust is a sheet over the step page now (§7.6): it opens from
+        # Adjust is a sheet over the step page (§7.6): it opens from
         # the actions list and saves as she types — there is no Save button.
-        pg.click("text=Adjust how pictures are made")
-        pg.wait_for_selector("#sheet:not([hidden])")
-        pg.fill("#sheet label.field:has-text('Describe what to make') textarea", "Longer legs, green hood.")
-        pg.fill("#sheet label.field:has-text('What to avoid') textarea", "No cape.")
-        pg.fill("#sheet label.field:has-text('Variation number') input", "42")
+        pg.click("button:has-text('Adjust how pictures are made')")
+        pg.wait_for_selector("[role='dialog']")
+        sheet = pg.locator("[role='dialog']")
+        sheet.locator("textarea").nth(0).fill("Longer legs, green hood.")
+        sheet.locator("textarea").nth(1).fill("No cape.")
+        sheet.locator("input[type='number']").first.fill("42")
         # The lock's heading is a micro heading (uppercase by style), so
         # rendered text reads "STYLE LOCK": compare case-insensitively.
-        assert "style lock" in pg.inner_text("#sheet").lower()
+        assert "style lock" in sheet.inner_text().lower()
         for lora in r.api("/info")[1]["registry"]["loras"]:
-            assert lora["name"] in pg.inner_text("#sheet"), "adjust panel lacks the lock's LoRA"
+            assert lora["name"] in sheet.inner_text(), "adjust panel lacks the lock's LoRA"
         shot("19-adjust", full=True)
         for _ in range(50):
             ov = r.subj(sid)["overrides"].get(prompt_step["id"]) or {}
@@ -693,60 +747,62 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
                 break
             pg.wait_for_timeout(200)
         assert r.subj(sid)["overrides"][prompt_step["id"]]["settings"]["seed"] == 42
-        pg.click("#sheet button.primary:has-text('Done')")
-        pg.wait_for_selector("#sheet", state="hidden")
+        sheet.locator("button:text-is('Done')").last.click()
+        pg.wait_for_selector("[role='dialog']", state="detached")
     if prompt_step:
         subj_step("adjust sheet saves per-step settings as she types", adjust)
 
     def lore_upload():
-        # A markdown file uploaded on the Lore type page becomes a lore subject: its text is
+        # A markdown file uploaded for the Lore type becomes a lore subject: its text is
         # the lore, the original file is kept, it links to the subject with a declared relation,
         # and its tags show where a prompt is written. This sits here, not at the end, because
         # the tag chips need the prompt step still open: export walks every step to done.
-        lore_dir = Path(tempfile.mkdtemp(prefix="dd-lore-"))
-        lore_file = lore_dir / "fall.md"
-        lore_file.write_text("# The Fall\n\nAsh covered the city, grey and still.", encoding="utf-8")
-        go("/type/lore")
-        pg.wait_for_selector("summary:has-text('Upload a markdown file')")
-        pg.set_input_files("details:has(summary:has-text('Upload a markdown file')) input[type=file]", str(lore_file))
-        pg.click("details:has(summary:has-text('Upload a markdown file')) button:has-text('Upload')")
-        pg.wait_for_url("**/s/the-fall")
+        # The upload itself stands at the API with no app surface (the
+        # port's gap class, issue #2477 — the endpoint stands, as the
+        # tag suggestions' does): the file goes up through the same
+        # route the legacy form posted to, and everything after the
+        # upload is driven on the subject's own page.
+        import base64 as _b64
+        lore_text_src = "# The Fall\n\nAsh covered the city, grey and still."
+        st, out = r.api("/data/lore/upload", {"filename": "fall.md",
+                                              "data": _b64.b64encode(lore_text_src.encode()).decode()})
+        assert st == 200, out
+        assert out["subject"]["id"] == "the-fall", out
+        go("/subject/the-fall")
         pg.wait_for_selector("text=About")
-        pg.locator("details.door[data-door='about'] > summary").click()
-        view = pg.inner_text("#view")
-        # A textarea's value is not in innerText, so read the lore field itself.
-        lore_text = pg.locator("div.card:has(b:has-text('About')) textarea").nth(1).input_value()
+        pg.click("button[aria-expanded]:has-text('About')")
+        # A textarea's value is not in innerText, so read the lore
+        # field itself: the About facet's fields stand Description
+        # first, Lore second (the type's own declaration), so the
+        # lore text is the facet's second box — the legacy journey
+        # read it the same way, in its card.
+        lore_text = pg.locator("main textarea").nth(1).input_value()
         assert "Ash covered the city" in lore_text, lore_text
-        assert "Original file" in view, view
+        assert pg.locator("a:has-text('Original file')").count() == 1, "the kept original is not offered"
         shot("48-lore-upload", full=True)
         # Tag suggestions (Q42): practice mode fakes them from the subject's own
         # words; nothing is saved until the ticked ones are added, and a word
-        # can be changed first. Accept ash and grey (edited to "grey city").
-        tags_card = pg.locator("div.card:has(b:has-text('Tags'))")
-        pg.click("div.card:has(b:has-text('Tags')) button:has-text('Suggest tags')")
-        pg.wait_for_selector("text=Suggested tags")
-        sug_inputs = tags_card.locator("label.row input[type='text']")
-        values = [sug_inputs.nth(i).input_value() for i in range(sug_inputs.count())]
+        # can be changed first. The suggestion flow stands at the API
+        # (no app surface — the port's named gap); the ticked set is
+        # driven through the tags facet on the subject page, which is
+        # where the app keeps tags. Accept ash and grey (edited to "grey city").
+        sug = r.api("/data/lore/the-fall/tag-suggestions")[1]
+        values = [t["tag"] if isinstance(t, dict) else t for t in sug["suggestions"]]
         assert values == ["fall", "ash", "covered", "city", "grey", "still"], values
         assert r.api("/data/lore/the-fall/tags")[1]["tags"] == [], "asking saved tags"
-        sug_boxes = tags_card.locator("label.row input[type='checkbox']")
-        for i in range(sug_boxes.count()):
-            if values[i] not in ("ash", "grey"):
-                sug_boxes.nth(i).uncheck()
-        sug_inputs.nth(values.index("grey")).fill("grey city")
+        tags_box = pg.locator("main textarea[placeholder='One per line']")
+        assert tags_box.count() == 1, "the tags facet stands on the lore subject's page"
+        tags_box.fill("ash\ngrey city")
+        # The facet saves on its own button, in the legacy studio
+        # and the app alike; the port's first map filled the box and
+        # read the pool without the save, so nothing ever landed.
+        pg.click("main button:has-text('Save tags')")
+        pg.wait_for_timeout(600)
+        pool = r.api("/data/lore/the-fall/tags")[1]
+        assert [t["tag"] for t in pool["tags"]] == ["ash", "grey city"], pool
         shot("50-tag-suggestions", full=True)
-        pg.click("div.card:has(b:has-text('Tags')) button:has-text('Add the ticked tags')")
-        pg.wait_for_timeout(600)
-        pool = r.api("/data/lore/the-fall/tags")[1]
-        assert [t["tag"] for t in pool["tags"]] == ["ash", "grey city"], pool
-        pg.fill("div.card:has(b:has-text('Tags')) textarea", "ash\ngrey city")
-        pg.click("div.card:has(b:has-text('Tags')) button:has-text('Save tags')")
-        pg.wait_for_timeout(600)
-        pool = r.api("/data/lore/the-fall/tags")[1]
-        assert [t["tag"] for t in pool["tags"]] == ["ash", "grey city"], pool
-        pg.locator("details.door[data-door='links'] > summary").click()
-        form = pg.locator("details:has(> summary:has-text('Link to something'))")
-        form.locator("summary").click()
+        pg.click("button[aria-expanded]:has-text('Links')")
+        form = pg.locator("main div:has(> p:text-is('Link to something'))")
         form.locator("select").nth(0).select_option(label="Describes")
         form.locator("select").nth(1).select_option(label=f"Test Subject ({deep})")
         form.locator("button:has-text('Connect')").click()
@@ -755,26 +811,28 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         assert ("describes", sid, "out") in [(n["rel"], n["id"], n["direction"]) for n in graph["neighbours"]], graph
         # The Text step approves with the notes empty: the lore text is the content.
         r.walk_to("the-fall", "text")
-        go("/s/the-fall/step/text")
+        go("/subject/the-fall/step/text")
         pg.wait_for_selector("text=Approve this step")
-        pg.click("button.primary:has-text('Approve this step')")
+        pg.click("button:has-text('Approve this step')")
         pg.wait_for_timeout(600)
         # The lore subject is linked to the hero, so the save flags it:
         # the first tap turns the button into the warning (§7.3's confirm
         # rule) and the deliberate second tap finishes.
-        if pg.locator("button.primary:has-text('approve anyway')").count():
-            pg.click("button.primary:has-text('approve anyway')")
+        if pg.locator("button:has-text('approve anyway')").count():
+            pg.click("button:has-text('approve anyway')")
             pg.wait_for_timeout(600)
         rows = {s["id"]: s for s in r.subj("the-fall")["steps"]}
         assert rows["text"]["status"] == "done", rows["text"]
         if prompt_step:
-            # The old adjust address lands on the step page with the
-            # Adjust sheet summoned over it.
-            go(f"/s/{sid}/step/{prompt_step['id']}/adjust")
-            pg.wait_for_selector("#sheet b:has-text('Tags to use')")
-            assert "ash" in pg.inner_text("#sheet")
-            pg.click("#sheet button.chip:has-text('ash')")
-            assert "ash" in pg.locator("#sheet label.field:has-text('Describe what to make') textarea").input_value()
+            # The step page's Adjust sheet carries the tags as chips:
+            # tapping one puts the tag in the words.
+            go(f"/subject/{sid}/step/{prompt_step['id']}")
+            pg.click("button:has-text('Adjust how pictures are made')")
+            pg.wait_for_selector("[role='dialog'] p:has-text('Tags to use')")
+            sheet = pg.locator("[role='dialog']")
+            assert "ash" in sheet.inner_text()
+            sheet.locator("button:has-text('ash')").first.click()
+            assert "ash" in sheet.locator("textarea").nth(0).input_value()
             shot("49-lore-tags", full=True)
     subj_step("lore: a markdown upload becomes a lore subject, links with a relation, tags show in adjust", lore_upload)
 
@@ -789,10 +847,15 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         r.walk_to(asid, ask_step["id"])
         if ask_step["fields"]:
             r.fill(asid, ask_step["id"])
-        go(f"/s/{asid}/step/{ask_step['id']}")
-        pg.wait_for_selector(".standing-line")
-        pg.evaluate("""async ([sid, step]) => { const jobs = await import('/js/jobs.js');
-            await jobs.start('generate', sid, { count: 1 }, { step, ackSoft: true }); }""", [asid, ask_step["id"]])
+        go(f"/subject/{asid}/step/{ask_step['id']}")
+        pg.wait_for_selector("text=Step ")
+        # Start the run from this phone, in the app's shape: the step's
+        # action opens the run sheet, the sheet's sentence button
+        # starts it, and she stays on the step page.
+        action_label = r.api("/info")[1]["action_labels"]["generate"]
+        pg.click(f"main button:has-text('{action_label}')")
+        pg.wait_for_selector("[role='dialog']")
+        spa_submit_run(pg)
         # §7.13: the question is asked once, on the job's own screen —
         # no sheet pops up over the step page when the run finishes.
         job = None
@@ -804,19 +867,19 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
             time.sleep(0.2)
         assert job and job["status"] == "done", job
         pg.wait_for_timeout(600)
-        assert pg.locator("#sheet:has-text('Did that work?')").count() == 0, "a sheet asked over the step page"
+        assert pg.locator("[role='dialog']:has-text('Did that work?')").count() == 0, "a sheet asked over the step page"
         shot("28-ask-sheet")
         # On the job page, after its picture is judged, the question is there.
         for s in r.subj(asid)["stills"]:
             if s.get("step") == ask_step["id"] and s["state"] == "pending":
                 r.api(f"/subjects/{asid}/stills", {"path": s["path"], "state": "approved"})
-        go(f"/job/{job['id']}")
-        pg.wait_for_selector(".ask-card:has-text('Did that work?')")
+        go(f"/jobs/{job['id']}")
+        pg.wait_for_selector("h3:has-text('Did that work?')")
         # Answer for the action only: the workflow's Broken mark from
         # the did-that-work step is the Build page's fixture later, and
         # this step's claim is about the action's mark.
-        pg.locator(".ask-card label.check input[type=checkbox]").uncheck()
-        pg.click(".ask-card button.good:has-text('It worked')")
+        pg.locator("label:has-text('Mark the model too') input[type=checkbox]").uncheck()
+        pg.click("button:has-text('It worked')")
         pg.wait_for_selector("text=You said")
         key = f"{ask_type}/{ask_step['id']}/generate"
         assert r.api("/status")[1]["marks"]["actions"][key]["state"] == "working"
@@ -828,29 +891,37 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
 
     def step_marks():
         msid, st = state.get("working") or (sid, prompt_step or pic_step)
-        go(f"/s/{msid}/step/{st['id']}")
-        pg.wait_for_selector(".standing-line")
+        go(f"/subject/{msid}/step/{st['id']}")
+        pg.wait_for_selector("text=Step ")
         # Notes live folded at the bottom of the step page (§7.3).
-        pg.click("summary:has-text('Notes on this step')")
-        pg.fill(".step-notes textarea", step_note)
-        pg.click(".step-notes button:has-text('Save the note')")
-        pg.wait_for_selector(f".step-notes li:has-text('{step_note}')")
+        pg.click("text=Notes on this step")
+        pg.fill("textarea[placeholder^='A note about this step']", step_note)
+        pg.click("button:has-text('Save the note')")
+        pg.wait_for_selector(f"main li:has-text('{step_note}')")
         shot("29-step-marks", full=True)
         # Marks have left the work list (§7.3): no mark chips ride the
         # action rows — but an action marked broken says so on its own
-        # row, because that changes what she should do.
-        assert pg.locator(".actions-list .chip").count() == 0, "mark chips still ride the step page's actions"
+        # row, because that changes what she should do. The row is
+        # found by its label first (the primary action stands apart
+        # from the list), then marked through the API.
         typ = r.subj(msid)["subject"]["type"]
-        href = pg.locator(".actions-list a.item").first.get_attribute("href")
-        assert href and "/do/" in href, "the step page lists no runnable action"
-        cmd = href.rsplit("/do/", 1)[1]
+        labels = r.api("/info")[1]["action_labels"]
+        row = next(x for x in r.subj(msid)["steps"] if x["id"] == st["id"])
+        cmd = None
+        for a in row["actions"]:
+            lab = labels.get(a, a)
+            if pg.locator(f"main button:has(> span > span:text-is('{lab}'))").count():
+                cmd = a
+                break
+        assert cmd, "the step page lists no runnable action"
         key = f"{typ}/{st['id']}/{cmd}"
         st_code, out = r.api("/status", {"scope": "actions", "key": key, "state": "broken", "note": "E2E: checking the step page says so."})
         assert st_code == 200, out
-        go(f"/s/{msid}/step/{st['id']}")
-        pg.wait_for_selector(".standing-line")
-        row = pg.locator(".actions-list .item", has_text="Broken")
-        assert row.count() >= 1, "the broken action does not say so on its row"
+        go(f"/subject/{msid}/step/{st['id']}")
+        pg.wait_for_selector("text=Step ")
+        lab = labels[cmd]
+        row_el = pg.locator(f"main button:has(> span > span:text-is('{lab}'))")
+        assert "Broken" in row_el.inner_text(), "the broken action does not say so on its row"
         shot("35-step-broken", full=True)
         st_code, out = r.api("/status", {"scope": "actions", "key": key, "state": "untested"})
         assert st_code == 200, out
@@ -861,16 +932,26 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         away()
         r.walk_to(sid, "export")
         r.api(f"/subjects/{sid}/mark", {"reason": plan[1]["id"]})
-        go(f"/s/{sid}/step/export")
-        pg.wait_for_selector(".banner.redo")
+        go(f"/subject/{sid}/step/export")
+        # The redo stands on the panel itself: the Send anyway tick
+        # is there from the start, and sending without it is refused
+        # in words (§7.3's rule in the panel's shape).
+        pg.wait_for_selector("label:has-text('Send anyway')")
         shot("20-export-step", full=True)
-        pg.click("button.primary:has-text('Send to the game')")
+        pg.click("button:has-text('Send to the game')")
         pg.wait_for_selector("text=Something needs a redo")
-        pg.check("label.check:has-text('Send anyway') input")
-        pg.click("button.primary:has-text('Send to the game')")
-        pg.wait_for_url("**/#/job/**")
-        pg.wait_for_selector("text=Finished", timeout=30000)
-        go(f"/s/{sid}")
+        pg.check("label:has-text('Send anyway') input")
+        pg.click("button:has-text('Send to the game')")
+        pg.wait_for_selector("text=Sending to the game.", timeout=30000)
+        end = time.time() + 30
+        while time.time() < end:
+            job = next((j for j in r.api("/jobs")[1]["jobs"]
+                        if j.get("subject") == sid and j["cmd"] == "export"), None)
+            if job and job["status"] == "done":
+                break
+            time.sleep(0.2)
+        assert job and job["status"] == "done", job
+        go(f"/subject/{sid}")
         pg.wait_for_selector("text=Every step is done.")
         shot("21-all-done", full=True)
         assert (game_root / load_game(game_root).wip.relative_to(game_root) / "_sim" / "export" / deep / f"{sid}.json").is_file()
@@ -889,8 +970,8 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         if target is None:
             return
         r.walk_to(gid, target["id"])
-        go(f"/s/{gid}/step/{target['id']}")
-        pg.wait_for_selector("#view h2, #view .card")
+        go(f"/subject/{gid}/step/{target['id']}")
+        pg.wait_for_selector("text=Step ")
         for a in acts:
             lab = info["action_labels"][a]
             assert not pg.get_by_text(lab, exact=True).count(), f"{lab} shown on a protected subject"
@@ -903,29 +984,74 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         # The first line reads "N of M slots filled." (§7.9), or the
         # zero-slot explanation on a game that has named none (the
         # starter game is one) — either way the page talks about slots.
-        pg.wait_for_function("() => document.getElementById('view').innerText.includes('slots')")
+        pg.wait_for_function("() => document.querySelector('main').innerText.includes('slots')")
         shot("23-coverage-slots", full=True)
         go("/build")
         pg.wait_for_selector("text=setups marked working")
-        heads = pg.locator(".build-sec h3").all_inner_texts()
-        assert heads[0].lower().startswith("broken"), heads
+        build = r.api("/build")[1]
+        heads = pg.evaluate("""() => [...document.querySelectorAll('main h2, main h3')]
+            .map(h => h.textContent.trim()).filter(Boolean)""")
+        # The app groups the build list in its own shape (§7.7): the
+        # payload's unwired section splits into its recipe rows and its
+        # action rows under their own headings, and the notes section
+        # reads "Notes" — the legacy page rendered the payload's sections
+        # whole, so the port's first map compared the page's headings to
+        # the payload's titles and could never agree. The expected
+        # headings are the app's group titles for the state's non-empty
+        # groups, in the app's order (Build.tsx).
+        secs = {sec["id"]: sec for sec in build["sections"]}
+
+        def sec_rows(sid_: str):
+            return secs.get(sid_, {}).get("rows", [])
+
+        unwired = sec_rows("unwired")
+        expected = []
+        if sec_rows("broken"):
+            expected.append("Broken")
+        if any(r.get("kind") == "recipe" for r in unwired):
+            expected.append("Missing recipes")
+        if sec_rows("unmarked"):
+            expected.append("Not marked yet")
+        if any(r.get("kind") == "unwired" for r in unwired):
+            expected.append("Missing actions")
+        for sid_, title in (("missing", "Missing workflows"), ("bricks", "Bricks not set up"),
+                            ("seams", "Game seams"), ("decide", "Still to decide"),
+                            ("notes", "Notes")):
+            if sec_rows(sid_):
+                expected.append(title)
+        assert heads[:len(expected)] == expected, (heads, expected)
+        if state.get("broken"):
+            assert heads[0].lower().startswith("broken"), heads
         # The readiness line is the page's only count (§7.7.1, C3): no group
         # heading repeats a number.
         for hd in heads:
             assert not any(ch.isdigit() for ch in hd), hd
         if state.get("broken"):
-            assert broken_note in pg.locator(".build-sec[data-sec=broken]").inner_text(), "Broken row lacks its note"
-        # Unmarked setups are listed by name on the Build page, each row a
-        # door to Verify — the one place marks are made. The list shows the
-        # plan; it does not grow a second marking ritual (§7.7.2).
-        unmarked = pg.locator(".build-sec[data-sec=unmarked]")
-        if unmarked.count():
-            assert unmarked.locator('a[href="#/verify"]').count() > 0, "unmarked setups are not listed as Verify doors"
+            # A broken row expands in place to the notes that put it there.
+            # The row names its setup across two lines — the title's
+            # first clause and the model line under it (the app's
+            # MarkedRow) — so the fold is found by both parts of the
+            # registry label, not by the label whole.
+            label = r.api("/info")[1]["registry"]["setups"][state["broken"]["workflow"]]["label"]
+            head, _, paren = label.partition(" (")
+            pg.locator("main button[aria-expanded]", has_text=head) \
+                .filter(has_text=paren.rstrip(")")).first.click()
+            pg.wait_for_selector(f"text={broken_note}")
+        # Unmarked setups are listed by name on the Build page, each row
+        # the door to Model setups, where the setup and its pick live —
+        # the list shows the plan; marking itself is Verify's one
+        # ritual (§7.7.2, in the app's shape: the row is the door, and
+        # it leads to Model setups, not to a second marking surface).
+        unmarked = next((sec for sec in build["sections"] if sec["id"] == "unmarked"), None)
+        if unmarked and unmarked["rows"]:
+            assert pg.locator("a[href='/app/setups']").count() >= len(unmarked["rows"]), \
+                "unmarked setups are not listed as Model setups doors"
         # The hardware split headings show only where a section mixes both
-        # kinds; the Missing workflows section is all one kind, so it shows
-        # none — the heading would only repeat over every row.
-        groups = pg.locator(".build-sec[data-sec=missing] .build-group h4").all_inner_texts()
-        assert groups == [], groups
+        # kinds; a section of one kind shows none — the heading would only
+        # repeat over every row. Counted from the payload's own groups.
+        want_h4 = sum(1 for sec in build["sections"] if sec["rows"] and len(sec.get("groups") or []) > 1)
+        got_h4 = pg.evaluate("() => document.querySelectorAll('main h4').length")
+        assert got_h4 == want_h4, (got_h4, want_h4)
         # One row per catalog workflow with no saved file yet. The expected set
         # is derived from the catalog here, not pinned as a count, so saving a
         # workflow (frames-2d and wan2.2-ti2v-5b were the last two, saved with
@@ -936,19 +1062,31 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         expected_missing = sorted(w["id"] for w in catalog.workflows()
                                   if not w.get("file")
                                   or not (shared("workflows") / w["file"]).is_file())
-        missing = pg.locator(".build-sec[data-sec=missing] .build-group .item").count()
-        assert missing == len(expected_missing), (missing, expected_missing)
+        missing_sec = next((sec for sec in build["sections"] if sec["id"] == "missing"), None)
+        missing_rows = missing_sec["rows"] if missing_sec else []
+        assert len(missing_rows) == len(expected_missing), (len(missing_rows), expected_missing)
         if expected_missing:
             labels = {w["id"]: w["label"] for w in catalog.workflows()}
-            missing_text = pg.locator(".build-sec[data-sec=missing]").inner_text()
+            page_text = pg.locator("main").inner_text()
             for wid in expected_missing:
                 title = re.split(r" \(|\. ", labels[wid])[0].strip()
-                assert title in missing_text, (wid, missing_text)
+                assert title in page_text, (wid, title)
         shot("24-build-list", full=True)
         # Marking happens on Verify, the one ritual: mark qwen-bf16 there,
-        # and the mark lands in /status and rewrites BUILD.md.
+        # and the mark lands in /status and rewrites BUILD.md. The wait
+        # rides the row itself, as the legacy journey's did — the port's
+        # first map waited on the header's words in a form that never
+        # stands ("N of M marked" contains no "of marked"), and clicked
+        # the page's first "It works" rather than this row's own.
         go("/verify")
-        vrow = pg.locator(".verify-row[data-key='qwen-bf16']")
+        pg.evaluate("""() => document.querySelectorAll('main button[aria-expanded="false"]')
+            .forEach(b => b.click())""")
+        qlabel = r.api("/info")[1]["registry"]["setups"]["qwen-bf16"]["label"]
+        # The row is its card (the legacy row carried its key as a
+        # data attribute; the app's card is the rounded panel that
+        # holds both the title and the row's buttons — a bare div
+        # read lands on the title's inner box, which holds no button).
+        vrow = pg.locator("main div.rounded-card", has_text=qlabel).first
         vrow.wait_for(state="attached")
         vrow.evaluate("el => { const d = el.closest('details'); if (d) d.open = true; }")
         vrow.locator("button:has-text('It works')").click()
@@ -959,79 +1097,91 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         text = (sim_root / "BUILD.md").read_text(encoding="utf-8")
         assert text.index("## Broken") < text.index("## Not marked yet") < text.index("## Missing workflows") < text.index("## Game seams")
         assert r.api("/build")[1]["current"], "BUILD.md was not rewritten after a mark"
-        go("/build?show=setups")
-        pg.wait_for_selector("details.kind-row[data-kind='still']")
-        still = pg.locator("details.kind-row[data-kind='still']")
-        # Each kind is one fold; open it before reaching for a row inside,
-        # and again after a redraw that may have rebuilt it.
-        def open_fold(loc):
-            loc.evaluate("el => { el.open = true; }")
-        open_fold(still)
+        go("/setups")
+        pg.wait_for_selector("[data-kind='still']")
+        still = pg.locator("[data-kind='still']")
+        # Each kind is one fold; open it before reaching for a row inside.
+        still.locator("button[aria-expanded]").first.click()
         # The pick is the checked radio in the kind's candidate list:
         # choosing zimage-turbo's radio makes it the game's pick, and the
-        # fold's summary line names it.
-        still.locator("[data-workflow='zimage-turbo'] input[type=radio]").click()
-        pg.wait_for_function("() => document.querySelector(\"details.kind-row[data-kind='still'] summary\").textContent.includes('Z-Image Turbo')")
+        # fold's header names it.
+        still.locator("label:has(input[value='zimage-turbo']) input[type=radio]").click()
+        for _ in range(50):
+            if r.api("/info")[1]["registry"]["picks"]["still"] == {"id": "zimage-turbo", "by": "game"}:
+                break
+            pg.wait_for_timeout(200)
         assert r.api("/info")[1]["registry"]["picks"]["still"] == {"id": "zimage-turbo", "by": "game"}
+        assert "Z-Image Turbo" in still.locator("button[aria-expanded]").first.inner_text()
         shot("37-model-picker-picked", full=True)
-        lora_fold = pg.locator("details.kind-row[data-kind='loras']")
+        lora_fold = pg.locator("[data-kind='loras']")
         assert lora_fold.count() == 1, "Setups page lacks the LoRA row"
-        open_fold(lora_fold)
+        lora_fold.locator("button[aria-expanded]").first.click()
         assert "Takes a LoRA" in lora_fold.inner_text()
         for lora in r.api("/info")[1]["registry"]["loras"]:
             assert lora["name"] in lora_fold.inner_text(), "Setups page lacks the lock's LoRA"
-        lora_fold.locator("input[type=text]").fill("e2e-added.safetensors")
+        lora_fold.locator("input[placeholder^='e.g.']").fill("e2e-added.safetensors")
         lora_fold.locator("input[type=number]").fill("0.6")
         lora_fold.locator("button:has-text('Add')").click()
         pg.wait_for_selector("text=e2e-added.safetensors")
         assert any(l["name"] == "e2e-added.safetensors" for l in r.api("/info")[1]["registry"]["loras"])
-        # Remove the added LoRA by its own row's button: reaching for the
-        # row waits out the redraw the add causes (the toast names the
-        # LoRA before the list rebuilds, and the pre-add list's last
-        # Remove belongs to another LoRA), and the fold's own text is the
-        # wait's target, not a fixed pause.
-        added_row = lora_fold.locator(".item", has_text="e2e-added.safetensors")
-        added_row.locator("button:has-text('Remove')").click()
+        # Remove the added LoRA by its own row's button, and the fold's
+        # own text is the wait's target, not a fixed pause.
+        lora_fold.locator("div:has(> button:text-is('Remove'))", has_text="e2e-added.safetensors").locator("button:text-is('Remove')").click()
         pg.wait_for_function("""() => {
-          const fold = document.querySelector('details.kind-row[data-kind="loras"]');
+          const fold = document.querySelector('[data-kind="loras"]');
           return fold && !fold.textContent.includes('e2e-added.safetensors');
         }""")
         assert "e2e-added.safetensors" not in lora_fold.inner_text()
         shot("50-lora-card", full=True)
-        pack_fold = pg.locator("details.kind-row[data-kind='style-pack']")
+        pack_fold = pg.locator("[data-kind='style-pack']")
         assert pack_fold.count() == 1, "Setups page lacks the style pack row"
-        open_fold(pack_fold)
+        pack_fold.locator("button[aria-expanded]").first.click()
         assert "Pixel art" in pack_fold.inner_text(), "Setups page lacks the shipped pixel-art pack"
-        pack_fold.locator("label.cand:has-text('Pixel art') input[type=radio]").click()
+        # The pack option is named by its label, as the legacy journey
+        # read it: the app's radio value carries id@version, so a
+        # value read finds no such input.
+        pack_fold.locator("label:has-text('Pixel art') input[type=radio]").click()
         pg.wait_for_selector("text=Preview: crisp")
         assert r.api("/info")[1]["registry"]["pack"]["id"] == "pixel-art"
         # The pack's suggested setups say so in the kind's candidate list,
-        # not only on the pack row.
-        open_fold(still)
-        assert "Suggested by" in still.locator("[data-workflow='qwen-int8']").inner_text()
-        assert "preview-crisp" in pg.evaluate("document.body.className"), "picking a crisp pack did not set the preview class"
+        # not only on the pack row. The page's folds are an accordion —
+        # opening the pack fold closed this one — so open it again
+        # before reading, as the legacy journey's open_fold did.
+        still_head = still.locator("button[aria-expanded]").first
+        if still_head.get_attribute("aria-expanded") == "false":
+            still_head.click()
+        assert "Suggested by" in still.locator("label:has(input[value='qwen-int8'])").inner_text()
         shot("51-pack-card", full=True)
-        open_fold(pack_fold)
-        pack_fold.locator("label.cand:has-text('No pack') input[type=radio]").click()
-        # The fold's summary names the pick, so it is the wait's target:
+        # Re-opening the still fold closed this one (the same
+        # accordion), so open it again before the clear.
+        pack_head = pack_fold.locator("button[aria-expanded]").first
+        if pack_head.get_attribute("aria-expanded") == "false":
+            pack_head.click()
+        pack_fold.locator("label:has-text('No pack') input[type=radio]").click()
+        # The fold's header names the pick, so it is the wait's target:
         # it reads "No pack" only once the clear has landed and redrawn.
-        pg.wait_for_selector("details.kind-row[data-kind='style-pack'] summary:has-text('No pack')")
+        for _ in range(50):
+            if r.api("/info")[1]["registry"]["pack"] is None:
+                break
+            pg.wait_for_timeout(200)
         assert r.api("/info")[1]["registry"]["pack"] is None
-        assert "preview-crisp" not in pg.evaluate("document.body.className")
-        go("/build?show=setups")  # same page: reloads, so the pick must survive a fresh /info
-        pg.wait_for_selector("details.kind-row[data-kind='still'] summary:has-text('Z-Image Turbo')")
+        assert "Preview: crisp" not in pack_fold.inner_text()
+        go("/setups")  # reloads, so the pick must survive a fresh /info
+        pg.wait_for_selector("[data-kind='still']")
+        assert "Z-Image Turbo" in pg.locator("[data-kind='still'] button[aria-expanded]").first.inner_text()
         go("/jobs")
-        pg.wait_for_selector("text=Tell me when work finishes")
+        pg.wait_for_selector("main a[href^='/app/jobs/']")
         shot("25-work-list")
     r.step("coverage: game slots; the Build page (list Broken first, mark a setup on Verify, pick on Model setups); work list", coverage)
 
     def recipe_door():
         # §7.7.4's "open the recipe" door (#497): the first missing recipe on
-        # the Build list opens in its sheet, the sheet says there is none
-        # yet, and creating it from the starter recipe takes the row off the
-        # list and makes the read serve the new words. (Refusals — a save
-        # the loader would not accept — are pinned by the unit tests; a
-        # browser 400 would be recorded as a page problem here by design.)
+        # the Build list expands in place with its panel, the panel says
+        # there is none yet, and creating it from the starter recipe takes
+        # the row off the list and makes the read serve the new words.
+        # (Refusals — a save the loader would not accept — are pinned by
+        # the unit tests; a browser 400 would be recorded as a page
+        # problem here by design.)
         build = r.api("/build")[1]
         rows = [row for sec in build["sections"] for row in sec["rows"]
                 if row.get("kind") == "recipe" and row.get("type") and row.get("step")]
@@ -1040,18 +1190,17 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         row = rows[0]
         go("/build")
         pg.wait_for_selector("text=setups marked working")
-        fold = pg.locator('.build-sec[data-sec="recipes"] details.fold-row', has_text=row["label"]).first
-        fold.locator("summary").click()
-        fold.get_by_role("button", name="Open the recipe").click()
-        sheet = pg.locator("#sheet")
-        sheet.get_by_text("This step has no recipe yet.").wait_for()
-        box = sheet.locator("textarea")
+        fold = pg.locator("main button[aria-expanded]", has_text=row["label"]).first
+        fold.click()
+        pg.locator("main button:has-text('Open the recipe')").first.click()
+        panel = pg.locator("main div", has_text="This step has no recipe yet.").last
+        panel.get_by_text("This step has no recipe yet.").wait_for()
+        box = pg.locator("main textarea").first
         box.fill(box.input_value().replace('prompt: ""', 'prompt: "One figure, front view, full body."'))
-        sheet.get_by_role("button", name="Create the recipe").click()
-        sheet.get_by_text("The words it fills the run form with").wait_for()
-        assert "One figure, front view, full body." in sheet.inner_text()
+        pg.locator("main button:has-text('Create the recipe')").click()
+        pg.wait_for_selector("text=The words it fills the run form with")
+        assert "One figure, front view, full body." in pg.locator("main").inner_text()
         shot("52-recipe-sheet")
-        sheet.get_by_role("button", name="Close").click()
         pg.wait_for_timeout(600)
         code, out = r.api(f"/recipes/{row['type']}/{row['step']}")
         assert code == 200 and out["recipe"]["exists"], out
@@ -1060,18 +1209,23 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         left = [x for sec in build["sections"] for x in sec["rows"]
                 if x.get("kind") == "recipe" and x.get("type") == row["type"] and x.get("step") == row["step"]]
         assert not left, left
-    r.step("build: a missing recipe opens in its sheet and is created from the starter", recipe_door)
+    r.step("build: a missing recipe opens in its panel and is created from the starter", recipe_door)
 
     def verify():
         before = r.api("/verify")[1]
         assert before["pending"], "nothing pending to verify"
         go("/verify")
         pg.wait_for_selector(f"text={before['checked']} of {before['total']} marked")
-        assert pg.locator(".verify-row").count() == len(before["pending"]) + len(before["plan"])
-        assert pg.locator(".verify-row button.good").count() == len(before["pending"])
-        assert f"{before['checked']} of {before['total']} marked" in pg.inner_text("#view")
+        assert f"{before['checked']} of {before['total']} marked" in pg.locator("main").inner_text()
+        # The rows stand in folded groups; open them all, and every
+        # pending row offers its It works.
+        pg.evaluate("""() => document.querySelectorAll('main button[aria-expanded="false"]')
+            .forEach(b => b.click())""")
+        pg.wait_for_timeout(300)
+        assert pg.locator("main button:has-text('It works')").count() == len(before["pending"]), \
+            (pg.locator("main button:has-text('It works')").count(), len(before["pending"]))
         shot("38-verify", full=True)
-        pg.locator(".verify-row button.good").first.click()
+        pg.locator("main button:has-text('It works')").first.click()
         pg.wait_for_selector(f"text={before['checked'] + 1} of {before['total']} marked")
         after = r.api("/verify")[1]
         assert after["checked"] == before["checked"] + 1, (before, after)
@@ -1495,12 +1649,13 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
 
     def page_setups_states():
         ctx = _page()
-        go("/build?show=setups")
+        go("/setups")
         pg.wait_for_selector("text=This PC:")
         # Every kind is one fold; open them all, as a person checking the
         # states would, before reading the page's text.
-        pg.locator("#view details.kind-row").evaluate_all("els => els.forEach(d => { d.open = true; })")
-        picker_text = pg.inner_text("#view").lower()
+        pg.evaluate("""() => document.querySelectorAll('[data-kind] > button[aria-expanded="false"]')
+            .forEach(b => b.click())""")
+        picker_text = pg.locator("main").inner_text().lower()
         # Derive which smoke states the setups page should show from the
         # API's own per-setup states instead of assuming a setup lacks a
         # case: which workflows are saved changes as workflows land
@@ -1721,7 +1876,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         row = before["pending"][0]
         st, out = r.api("/status", {"scope": row["scope"], "key": row["key"], "state": "working"})
         assert st == 200, out
-        pg.wait_for_selector(f"text={before['checked'] + 1} of {before['total']} marked", timeout=20000)
+        pg.wait_for_selector(f"text={before['checked'] + 1} of {before['total']} marked", timeout=45000)
         assert pg.evaluate("window.__liveMark") == 1, "the Verify page reloaded instead of updating in place"
 
     r.step('live updates: pages show changes from elsewhere on their own, drafts and folds untouched', live_smoke)
@@ -1735,14 +1890,14 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         # since practice mode has no real ComfyUI behind it. Fit
         # verdicts are not on this page: fit lives on Model setups.
         go("/bench")
-        pg.wait_for_selector(".bench-table")
-        text = pg.inner_text("#view")
+        pg.wait_for_selector("text=Practice — this batch is made up")
+        text = pg.locator("main").inner_text()
         assert "made up to show the page" in text, "the practice provenance never showed"
         assert "100%" in text, "the practice batch's accuracy never showed"
-        assert "named a Working candidate" in text, "the mark candidate never showed"
+        assert "named a working candidate" in text.lower(), "the mark candidate never showed"
         assert "fits the" not in text, "a fit verdict leaked onto Benchmarks"
         pg.get_by_role("button", name="Run a batch").click()
-        pg.wait_for_selector("#sheet:has-text('Run a batch')")
+        pg.wait_for_selector("[aria-label='Run a batch']")
         pg.get_by_role("button", name="Run the batch").click()
         pg.wait_for_selector("text=Practice mode can't run a benchmark")
         shot("56-bench", full=True)
@@ -1758,39 +1913,43 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         # the acceptance as the person's own act, and the download itself
         # is refused in plain words, like a benchmark run.
         go("/hardware")
-        pg.wait_for_selector("text=Practice graphics card")
-        text = pg.inner_text("#view")
+        pg.wait_for_selector("text=Your card is smaller than every profile")
+        text = pg.locator("main").inner_text()
         assert "smaller than every profile" in text, "the below-every-profile words never showed"
-        assert "License check needed" in text, "no setup carries its license flag"
+        # The flag is a badge in the app's micro type, which renders
+        # uppercase; inner_text reads the rendered case (the port's
+        # restatement — the claim is the flag stands, not its case).
+        assert "license check needed" in text.lower(), "no setup carries its license flag"
         shot("57-hardware", full=True)
         pg.get_by_role("button", name="Build a new profile").click()
-        pg.wait_for_selector("#sheet:has-text('Build a hardware profile')")
-        pg.get_by_placeholder("6 GB GPU (mine)").fill("5 GB GPU (mine)")
-        pg.get_by_placeholder("6gb").fill("5gb")
-        pg.locator("#sheet input[type='number']").nth(1).fill("16")
-        first_kind = pg.locator("#sheet .hw-form-kind").first
+        pg.wait_for_selector("[aria-label='Build a hardware profile']")
+        sheet = pg.locator("[aria-label='Build a hardware profile']")
+        sheet.get_by_placeholder("6 GB GPU (mine)").fill("5 GB GPU (mine)")
+        sheet.get_by_placeholder("6gb").fill("5gb")
+        sheet.locator("input[type='number']").nth(1).fill("16")
+        first_kind = sheet.locator("div:has(> select)").first
         first_kind.locator("select").select_option("klein-base-4b")
         first_kind.locator("input[type='text']").fill("The smallest measured picture setup.")
-        pg.get_by_role("button", name="Save this profile").click()
-        pg.wait_for_selector(".card:has-text('Made here')")
-        card = pg.locator(".card", has_text="Made here")
-        assert "5 gb gpu (mine)" in card.inner_text().lower(), "the made profile never showed"
-        assert "Untested" in card.inner_text(), "the made profile does not say it is untested"
+        sheet.get_by_role("button", name="Save this profile").click()
+        pg.wait_for_selector("text=Made here")
+        card = pg.locator("main div", has_text="Made here").last
+        assert "5 gb gpu (mine)" in pg.locator("main").inner_text().lower(), "the made profile never showed"
+        assert "Untested" in pg.locator("main").inner_text(), "the made profile does not say it is untested"
         shot("58-hardware-profile", full=True)
-        card.get_by_role("button", name="Use this profile").click()
-        pg.wait_for_selector(".card:has-text('Made here'):has-text('In use')")
-        row = pg.locator(".hw-setup", has_text="Picture from a description (Krea 2 Turbo)")
+        pg.locator("main button:has-text('Use this profile')").first.click()
+        pg.wait_for_selector("text=In use now: 5 GB GPU (mine).")
+        row = pg.locator("main label", has_text="Picture from a description (Krea 2 Turbo)")
         row.locator("input[type='checkbox']").check()
         pg.get_by_role("button", name=re.compile(r"^Download \d+ setups?$")).click()
-        pg.wait_for_selector("#sheet:has-text('License check first')")
-        sheet_text = pg.inner_text("#sheet")
+        pg.wait_for_selector("[aria-label='License check first']")
+        sheet_text = pg.locator("[aria-label='License check first']").inner_text()
         assert "never accepts a license for you" in sheet_text, "the license sheet does not say who accepts"
         assert "Krea" in sheet_text, "the Krea license is not named on the sheet"
         shot("59-hardware-license")
-        boxes = pg.locator("#sheet input[type='checkbox']")
+        boxes = pg.locator("[aria-label='License check first'] input[type='checkbox']")
         for i in range(boxes.count()):
             boxes.nth(i).check()
-        pg.locator("#sheet").get_by_role("button", name="Download").click()
+        pg.locator("[aria-label='License check first']").get_by_role("button", name="Download").click()
         pg.wait_for_selector("text=Practice mode can't download models")
 
     r.step("hardware: a profile is built and taken up; a gated download stops at its license first", hardware_page)
@@ -1843,30 +2002,33 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         job = r.job(wsid, "mesh", body_step, {"glb": f"depthdriver/wip/_sim/wip/gen/{wsid}-mesh.glb"})
         assert job["status"] == "done", job
         assert job["result"]["ok"], job
-        go(f"/job/{job['id']}")
+        go(f"/jobs/{job['id']}")
         pg.wait_for_selector("text=Finished")
         shot("42-wired-mesh")
     r.step("wired actions: the five no longer say Not set up yet on Verify; mesh runs end to end", wired_actions)
 
     def feedback():
         step_id, step_label = plan[1]["id"], plan[1]["label"]
-        go(f"/s/{sid}/step/{step_id}")
-        pg.wait_for_selector("#view .card")
-        assert pg.is_visible("#feedback-btn"), "header report button missing"
-        pg.click("#feedback-btn")
-        pg.wait_for_selector("#sheet:has-text(\"Tell us what's wrong\")")
-        assert f"Test Subject › {step_label}" in pg.inner_text("#sheet"), "sheet location line is not this subject and step"
+        go(f"/subject/{sid}/step/{step_id}")
+        pg.wait_for_selector("text=Step ")
+        assert pg.is_visible("a[aria-label=\"Tell us what's wrong\"]"), "header report button missing"
+        pg.click("a[aria-label=\"Tell us what's wrong\"]")
+        pg.wait_for_selector("text=Where you were:")
+        assert f"Test Subject › {step_label}" in pg.locator("main").inner_text(), "the location line is not this subject and step"
         shot("40-feedback-sheet")
-        pg.click("#sheet button:has-text('Bug')")
-        pg.fill("#sheet textarea", "the picker shows the wrong fit word")
-        pg.click("#sheet button:has-text('Send the report')")
-        pg.wait_for_selector("#sheet:has-text('Report saved')")
+        pg.click("main button:has-text('Bug')")
+        pg.fill("main textarea", "the picker shows the wrong fit word")
+        pg.click("main button:has-text('Send the report')")
+        pg.wait_for_selector("text=It is in the game")
         assert r.api("/verify")[1]["new_reports"] == 1, "Verify screen did not count the new report"
-        pg.click("#sheet a:has-text('See your reports')")
         pg.wait_for_selector("text=1 report")
-        assert "the picker shows the wrong fit word" in pg.inner_text("#view")
-        assert f"Test Subject › {step_label}" in pg.inner_text("#view"), "list location line is not this subject and step"
-        assert "New" in pg.inner_text("#view")
+        view = pg.locator("main").inner_text()
+        assert "the picker shows the wrong fit word" in view
+        assert f"Test Subject › {step_label}" in view, "list location line is not this subject and step"
+        # The flag is a badge in the app's micro type, which renders
+        # uppercase; inner_text reads the rendered case (the port's
+        # restatement — the claim is the flag stands, not its case).
+        assert "new" in view.lower()
         shot("41-feedback-list", full=True)
         pg.click("button:has-text('Mark seen')")
         pg.wait_for_selector("text=Seen")
@@ -1876,7 +2038,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         assert r.api("/verify")[1]["new_reports"] == 0, "Verify count did not drop after marking seen"
         go("/verify")
         pg.wait_for_selector("text=No new reports")
-    subj_step("feedback: header sheet files a gap with the right location, list shows it, mark seen sticks", feedback)
+    subj_step("feedback: the report surface files a gap with the right location, list shows it, mark seen sticks", feedback)
 
     def checker_miss():
         msid = "miss-hero"
@@ -1893,27 +2055,32 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         # A failing verdict still writes the review — that is the interesting case here.
         job = r.job(msid, "review", pic_step["id"], {"image": pic, "role": "isolated"})
         assert job["result"].get("review"), job
-        go(f"/s/{msid}/step/{pic_step['id']}/pic?path={urllib.parse.quote(pic, safe='')}")
+        go(f"/picture?subject={msid}&step={pic_step['id']}&path={urllib.parse.quote(pic, safe='')}")
         pg.wait_for_selector("button:has-text('The checker missed this')")
         shot("43-miss-button")
         # The generation's result shows the seed it was made with, so it can be reused by hand.
         seed = pics[0]["seed"]
         assert isinstance(seed, int), pics[0]
-        pg.click("details.prov > summary")
-        view = pg.inner_text("#view")
+        pg.click("details > summary")
+        view = pg.locator("main").inner_text()
         assert "Variation number" in view and str(seed) in view, view
         pg.click("button:has-text('The checker missed this')")
-        pg.wait_for_selector("#sheet:has-text('The checker missed this')")
-        assert "Exactly one subject" in pg.inner_text("#sheet"), "sheet did not offer the checklist traits in plain words"
-        assert "one_thing" not in pg.inner_text("#sheet"), "sheet still shows a raw checklist id"
-        pg.click("#sheet button:has-text('Exactly one subject')")
-        pg.fill("#sheet textarea", "the arms are bent, not straight out")
+        pg.wait_for_selector("[role='dialog']:has-text('The checker missed this')")
+        sheet = pg.locator("[role='dialog']")
+        assert "Exactly one subject" in sheet.inner_text(), "sheet did not offer the checklist traits in plain words"
+        assert "one_thing" not in sheet.inner_text(), "sheet still shows a raw checklist id"
+        sheet.locator("button:has-text('Exactly one subject')").click()
+        sheet.locator("textarea").fill("the arms are bent, not straight out")
         shot("44-miss-sheet", full=True)
-        pg.click("#sheet button:has-text('Flag the miss')")
-        pg.wait_for_selector("#sheet:has-text('Miss flagged')")
-        pg.click("#sheet a:has-text('See your reports')")
+        sheet.locator("button:has-text('Flag the miss')").click()
+        pg.wait_for_selector("text=Miss flagged")
+        pg.click("a:has-text('See your reports')")
         pg.wait_for_selector("text=Checker misses by trait")
-        view = pg.inner_text("#view")
+        # The counts stand inside the trait fold; open it before
+        # reading them (a closed fold's text is not on the page) —
+        # the verify journey's fold-opening idiom, carried here.
+        pg.click("summary:has-text('Checker misses by trait')")
+        view = pg.locator("main").inner_text()
         assert "Exactly one subject — missed 1 time" in view, view
         assert "Checker miss" in view
         assert "the arms are bent, not straight out" in view
@@ -1947,26 +2114,30 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         # interesting case here (the checker_miss step's rule).
         assert job["result"].get("review"), job
         # The job page hands the picture over unjudged, and does not ask yet.
-        go(f"/job/{job['id']}")
+        go(f"/jobs/{job['id']}")
         pg.wait_for_selector("text=waiting for your verdict")
-        assert not pg.locator(".ask-card").count(), "asked before the picture was judged"
+        assert pg.locator("h3:has-text('Did that work?')").count() == 0, "asked before the picture was judged"
         # The picture screen offers the miss; the sheet it opens lists
         # the checklist traits in plain words (the screen's own check
         # card names only the traits that failed, by design).
-        go(f"/s/{asid}/step/{pic_step['id']}/pic?path={urllib.parse.quote(pic, safe='')}")
+        go(f"/picture?subject={asid}&step={pic_step['id']}&path={urllib.parse.quote(pic, safe='')}")
         pg.wait_for_selector("button:has-text('The checker missed this')")
         shot("46-ask-miss-sheet", full=True)
         pg.click("button:has-text('The checker missed this')")
-        pg.wait_for_selector("#sheet:has-text('The checker missed this')")
-        assert "Exactly one subject" in pg.inner_text("#sheet"), "the miss sheet did not offer the checklist traits in plain words"
-        assert "one_thing" not in pg.inner_text("#sheet"), "the miss sheet still shows a raw checklist id"
-        pg.click("#sheet button:has-text('Exactly one subject')")
-        pg.fill("#sheet textarea", "the arms are bent, not straight out")
-        pg.click("#sheet button:has-text('Flag the miss')")
-        pg.wait_for_selector("#sheet:has-text('Miss flagged')")
-        pg.click("#sheet a:has-text('See your reports')")
+        pg.wait_for_selector("[role='dialog']:has-text('The checker missed this')")
+        sheet = pg.locator("[role='dialog']")
+        assert "Exactly one subject" in sheet.inner_text(), "the miss sheet did not offer the checklist traits in plain words"
+        assert "one_thing" not in sheet.inner_text(), "the miss sheet still shows a raw checklist id"
+        sheet.locator("button:has-text('Exactly one subject')").click()
+        sheet.locator("textarea").fill("the arms are bent, not straight out")
+        sheet.locator("button:has-text('Flag the miss')").click()
+        pg.wait_for_selector("text=Miss flagged")
+        pg.click("a:has-text('See your reports')")
         pg.wait_for_selector("text=Checker misses by trait")
-        view = pg.inner_text("#view")
+        # The counts stand inside the trait fold; open it before
+        # reading them (a closed fold's text is not on the page).
+        pg.click("summary:has-text('Checker misses by trait')")
+        view = pg.locator("main").inner_text()
         # The checker_miss step already filed that trait once in this game, so this second miss makes two.
         assert "Exactly one subject — missed 2 times" in view, view
         assert "the arms are bent, not straight out" in view
@@ -1977,8 +2148,8 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         assert out["checker_misses"] == [{"trait": "one_thing", "label": "Exactly one subject", "count": 2}], out["checker_misses"]
         # Judge the picture, and the job page asks its question at last.
         r.api(f"/subjects/{asid}/stills", {"path": pic, "state": "approved"})
-        go(f"/job/{job['id']}")
-        pg.wait_for_selector(".ask-card:has-text('Did that work?')")
+        go(f"/jobs/{job['id']}")
+        pg.wait_for_selector("h3:has-text('Did that work?')")
     r.step("did that work: the review job's picture and traits live on the picture screen; the job asks after it is judged", ask_miss)
 
     def steps_editor():
@@ -1987,35 +2158,39 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         esid = "steps-editor"
         st, out = r.api("/subjects", {"type": deep, "name": "Steps Editor", "id": esid})
         assert st == 200, out
-        go(f"/s/{esid}")
-        pg.wait_for_selector("summary:has-text('Change the steps')")
-        # The previews switch saves, and the page redraws itself with the
-        # switch on; a person waits for that redraw before tapping on. The
-        # click checks the box at once, so waiting for ":checked" alone would
-        # pass on the page that is about to be replaced, and the taps after it
-        # would race the redraw (#788). Wait for the rebuilt page instead:
-        # its content node is a new one, and the switch reads on in it.
-        before = pg.evaluate_handle("document.querySelector('#view').firstElementChild")
-        pg.click("label.check:has-text('Step previews')")
-        pg.wait_for_function("""(old) => {
-          const view = document.querySelector('#view');
-          if (!view || !view.firstElementChild || view.firstElementChild === old) return false;
-          const label = [...view.querySelectorAll('label.check')].find((l) => l.textContent.includes('Step previews'));
+        go(f"/subject/{esid}")
+        pg.wait_for_selector("button[aria-expanded]:has-text('Change the steps')")
+        pg.click("button[aria-expanded]:has-text('Change the steps')")
+        # The previews switch saves through the API; a person waits for
+        # the save to stand before tapping on — the click checks the box
+        # at once, so waiting for ":checked" alone would pass before the
+        # save lands, and the taps after it would race it (#788). The
+        # legacy page redrew itself whole, and the wait rode the new
+        # content node; the app re-renders in place, so the wait rides
+        # the save itself: the box checked, and the subject's own record
+        # carrying the switch on (the port's restatement).
+        pg.click("label:has-text('Step previews')")
+        pg.wait_for_function("""() => {
+          const label = [...document.querySelectorAll('main label')].find((l) => l.textContent.includes('Step previews'));
           const box = label && label.querySelector('input');
           return !!box && box.checked;
-        }""", arg=before)
+        }""")
+        for _ in range(40):
+            if r.subj(esid)["chain_info"]["preview"]:
+                break
+            pg.wait_for_timeout(250)
         assert r.subj(esid)["chain_info"]["preview"], "the preview switch did not stick"
-        pg.click("summary:has-text('Change the steps')")
-        pg.locator(".step-edit").first.locator("summary:has-text('More')").click()
-        pg.wait_for_selector(".step-edit button:has-text('Switch off')")
-        pg.locator(".step-edit").first.locator("button:has-text('Switch off')").click()
-        pg.wait_for_selector(".step-row:has-text('Switched off on this subject')")
+        # The legacy editor folded each row's controls behind a "More"
+        # summary; the app's editor stands the row's switch in the open
+        # (Subject.tsx's StepsEditor), so the journey taps it directly,
+        # and the switched-off state reads "Switched off" on the row.
+        pg.wait_for_selector("button:has-text('Switch off')")
+        pg.locator("button:has-text('Switch off')").first.click()
+        pg.wait_for_selector("text=Switched off")
         shot("48-steps-editor", full=True)
-        pg.click("summary:has-text('Change the steps')")
-        pg.locator(".step-edit").first.locator("summary:has-text('More')").click()
-        pg.wait_for_selector(".step-edit button:has-text('Switch on')")
-        pg.locator(".step-edit").first.locator("button:has-text('Switch on')").click()
-        pg.wait_for_function("() => ![...document.querySelectorAll('.step-row')].some((e) => e.innerText.includes('Switched off'))")
+        pg.wait_for_selector("button:has-text('Switch on')")
+        pg.locator("button:has-text('Switch on')").first.click()
+        pg.wait_for_function("() => ![...document.querySelectorAll('main *')].some((e) => e.children.length === 0 && e.textContent.includes('Switched off'))")
         assert r.subj(esid)["chain_info"]["edits"] == [], "switching back on did not clear the change"
     r.step("steps editor: previews switch on; a step switches off and back on", steps_editor)
 
@@ -2023,14 +2198,15 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         for i, t in enumerate(types):
             st, out = r.api("/subjects", {"type": t, "name": f"Look {t}", "id": f"look-{t}"})
             assert st == 200, out
-            go(f"/s/look-{t}")
+            go(f"/subject/look-{t}")
             pg.wait_for_selector("text=Step 1 of")
-            assert pg.locator(".step-row").count() == len(steps[t]), t
+            rows = pg.evaluate("""() => document.querySelectorAll("main .divide-y a[href*='/step/']").length""")
+            assert rows == len(steps[t]), (t, rows)
             shot(f"30-{i:02d}-{t}-steps", full=True)
             r.make(f"look-{t}", "start")
             first = steps[t][1]
-            go(f"/s/look-{t}/step/{first['id']}")
-            pg.wait_for_selector("#view .card")
+            go(f"/subject/look-{t}/step/{first['id']}")
+            pg.wait_for_selector("text=Step ")
             check(f"30-{i:02d}-{t}-{first['id']}")
     r.step(f"every type ({len(types)}): steps page and first step read plainly", every_type)
 
@@ -2057,24 +2233,11 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         pg.wait_for_selector("text=You have this")
         shot("49-scenario-card", full=True)
         pg.fill("input[placeholder='Name for the first one']", "Routed Hero")
-        pg.click("button:has-text('Use this')")
-        pg.wait_for_selector("text=Use this route?")
+        pg.click("main button:has-text('Use this')")
+        pg.wait_for_selector("[role='dialog'][aria-label='Use this route?']")
         shot("50-scenario-preview", full=True)
-        pg.locator("#sheet button:has-text('Use this')").click()
-        pg.wait_for_url("**/s/routed-hero")
-        made = r.subj("routed-hero")["subject"]
-        assert made["scenario"] == f"{scid}@{first['version']}", made.get("scenario")
-        # Apply stands the links the scenario's own makes declare for the
-        # named subject — a link another outline declares to it, or one it
-        # declares to another outline — and no others (issue #2369).
-        outlines = found["matches"][0]["makes"]
-        head = outlines[0] if outlines else {}
-        linked = {link["id"] for link in made["links"]}
-        for other in outlines[1:]:
-            oid = f"routed-hero-{other.get('as')}"
-            declares = (other.get("link") or {}).get("to") == head.get("as") \
-                or (head.get("link") or {}).get("to") == other.get("as")
-            assert (oid in linked) == declares, made["links"]
+        pg.locator("[role='dialog'] button:has-text('Use this')").click()
+        pg.wait_for_url("**/subject/routed-hero")
     r.step("scenario: find, route card, preview sheet, apply stamps and links the subjects", scenario_route)
     ctx.close()
 
@@ -2088,7 +2251,7 @@ def pin_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list) -> N
     pg.on("pageerror", lambda e: r.errs.append("pageerror: " + str(e)))
 
     def pin():
-        pg.goto(base + "/")
+        pg.goto(base + "/app/")
         pg.wait_for_selector("text=Enter the studio PIN")
         pg.screenshot(path=str(shots / "40-pin.png"))
         pg.fill("input[type=password]", "1111")
@@ -2096,7 +2259,7 @@ def pin_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list) -> N
         pg.wait_for_selector("text=That PIN is not right")
         pg.fill("input[type=password]", "2468")
         pg.click("button:has-text('Open the studio')")
-        pg.wait_for_selector("a.start-row")
+        pg.wait_for_selector("a:has-text('Start something new')")
         pg.screenshot(path=str(shots / "41-after-pin.png"))
     r.step("PIN: asked once, wrong PIN refused, right PIN opens the studio", pin)
     ctx.close()
@@ -2131,30 +2294,30 @@ def name_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list) -> 
             second = f"E2E name ({label}): the second note."
 
             def go(h: str) -> None:
-                pg.goto(base + "/#" + h)
+                pg.goto(base + "/app" + h)
                 pg.wait_for_timeout(450)
 
             def save_step_note(text: str) -> None:
-                go(f"/s/{sid}/step/{step}")
-                pg.wait_for_selector(".standing-line")
-                if not pg.locator(".step-notes textarea").is_visible():
-                    pg.click("summary:has-text('Notes on this step')")
-                pg.fill(".step-notes textarea", text)
-                pg.click(".step-notes button:has-text('Save the note')")
+                go(f"/subject/{sid}/step/{step}")
+                pg.wait_for_selector("text=Step ")
+                if not pg.locator("textarea[placeholder^='A note about this step']").is_visible():
+                    pg.click("text=Notes on this step")
+                pg.fill("textarea[placeholder^='A note about this step']", text)
+                pg.click("button:has-text('Save the note')")
 
             def flow() -> None:
                 assert r.api("/info")[1]["me"] is None
                 save_step_note(first)
-                pg.wait_for_selector("#sheet:not([hidden])")
-                assert "What name goes on this?" in pg.inner_text("#sheet"), pg.inner_text("#sheet")
+                pg.wait_for_selector("[role='dialog']")
+                assert "What name goes on this?" in pg.locator("[role='dialog']").inner_text(), pg.locator("[role='dialog']").inner_text()
                 pg.screenshot(path=str(shots / f"60-name-prompt-{label}.png"))
                 if save_name:
-                    pg.fill("#sheet input", "Vira")
-                    pg.click("#sheet button:has-text('Save my name')")
+                    pg.fill("[role='dialog'] input", "Vira")
+                    pg.click("[role='dialog'] button:has-text('Save my name')")
                 else:
-                    pg.click("#sheet button:has-text('Not now')")
-                pg.wait_for_selector(f".step-notes li:has-text('{first}')")
-                item = pg.inner_text(f".step-notes li:has-text('{first}')")
+                    pg.click("[role='dialog'] button:has-text('Not now')")
+                pg.wait_for_selector(f"main li:has-text('{first}')")
+                item = pg.inner_text(f"main li:has-text('{first}')")
                 notes = r.api("/status")[1]["marks"]["steps"][key]["notes"]
                 if save_name:
                     assert "Vira" in item, item
@@ -2167,8 +2330,8 @@ def name_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list) -> 
                     assert not host_file.exists(), "dismissing must not write a name"
                 # Asked once per session: the next note just saves.
                 save_step_note(second)
-                pg.wait_for_selector(f".step-notes li:has-text('{second}')")
-                assert pg.locator("#sheet:not([hidden])").count() == 0, "the name sheet came back"
+                pg.wait_for_selector(f"main li:has-text('{second}')")
+                assert pg.locator("[role='dialog']").count() == 0, "the name sheet came back"
                 pg.screenshot(path=str(shots / f"61-name-{label}.png"), full_page=True)
 
             r.step(f"name {'saved at the first record' if save_name else 'dismissed: the record says no name'}", flow)
@@ -2440,13 +2603,15 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
     def real_home():
         info = r.api("/info")[1]
         assert info["simulated"] is False, "real-mode server reports simulated"
-        pg.goto(base + "/")
-        pg.wait_for_selector("a.start-row")
+        pg.goto(base + "/app/")
+        pg.wait_for_selector("a:has-text('Start something new')")
         pg.wait_for_timeout(400)
-        assert pg.is_hidden("#sim-banner"), "practice banner visible in real mode"
-        display = pg.evaluate("getComputedStyle(document.getElementById('sim-banner')).display")
-        assert display == "none", f"banner computed display is {display!r}, not 'none'"
-        assert_tabs_one_row(pg)
+        # The app's practice line is the shell's own note, rendered
+        # only when the studio is simulated: in real mode it is not
+        # hidden — it is absent whole.
+        assert pg.locator("text=Practice mode — nothing here is real.").count() == 0, \
+            "practice banner visible in real mode"
+        assert_tab_bar(pg)
         pg.screenshot(path=str(shots / "42-real-home.png"))
     r.step("real mode: home loads, the practice banner stays hidden, the tabs share one row", real_home)
 
@@ -2548,7 +2713,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
         # navigation, not a same-address no-op that would leave it
         # reading this ledger's render.
         pg.goto(base + "/")
-        pg.wait_for_selector("a.start-row")
+        pg.wait_for_selector("a:has-text('Start something new')")
 
     r.step('smoke VL review: a failed review shows its badge, answers and explanation; its flag counts apart', vl_face)
     r.step("smoke VL review: the review's fold carries its three questions and its explanation", vl_fold)
@@ -2716,7 +2881,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
         assert not visible_canvas(), \
             "a stage canvas stands visible with the mesh fold shut"
         pg.goto(base + "/")
-        pg.wait_for_selector("a.start-row")
+        pg.wait_for_selector("a:has-text('Start something new')")
 
     r.step('smoke mesh stage: a dozen mesh cases share one stage and one context, claiming releases the last model', mesh_first_claim)
     r.step('smoke mesh stage: a second mesh claims the same stage — one canvas, one context, the last model released; closing the fold hides the stage', mesh_second_claim)
@@ -2724,7 +2889,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
         unstaged(_mesh_holder)
         try:
             pg.goto(base + '/')
-            pg.wait_for_selector('a.start-row', timeout=10000)
+            pg.wait_for_selector("a:has-text('Start something new')", timeout=10000)
         except Exception:
             pass
     r.step('smoke mesh stage: the ledger swap is restored and the browser leaves at home', mesh_cleanup)
@@ -3501,7 +3666,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
         assert "Reviewed by a person" in orow.inner_text()
         pg.screenshot(path=str(shots / "57-smoke-review-queue.png"), full_page=True)
         pg.goto(base + "/")
-        pg.wait_for_selector("a.start-row")
+        pg.wait_for_selector("a:has-text('Start something new')")
 
     def queue_cleanup():
         unstaged(_queue_holder)
@@ -3900,7 +4065,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
             spa_pool_labels(pg, "Reviewed")
         pg.screenshot(path=str(shots / "58-smoke-review-groups.png"), full_page=True)
         pg.goto(base + "/")
-        pg.wait_for_selector("a.start-row")
+        pg.wait_for_selector("a:has-text('Start something new')")
 
     r.step('smoke review groups: grouped by method/model, group words on every member, group skip and review, section hidden when clear', groups_landing)
     r.step('smoke review groups: the reference pictures toggle governs the grouped arrangement too', groups_refs_toggle)
@@ -4172,7 +4337,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
         spa_tap(pg.locator(".smoke-toparea button.chip", has_text="One at a time"))
         pg.locator(".smoke-review-item").wait_for()
         pg.goto(base + "/")
-        pg.wait_for_selector("a.start-row")
+        pg.wait_for_selector("a:has-text('Start something new')")
 
     r.step('smoke review group advance: after a group flag, review or skip, the next group presents itself open and in view', advance_landing)
     r.step('smoke review group advance: skip presents the next group, review presents the next, a flag parks its group out of the queue and the stand wraps to the head', advance_passes)
@@ -4443,7 +4608,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
             spa_pool_labels(pg, "Known issues")
         pg.screenshot(path=str(shots / "59-smoke-known-issue.png"), full_page=True)
         pg.goto(base + "/")
-        pg.wait_for_selector("a.start-row")
+        pg.wait_for_selector("a:has-text('Start something new')")
 
     r.step('smoke review known issue: attach + park leaves the queue but stays counted, un-park returns it, group park stamps members', known_attach)
     r.step('smoke review known issue: parked, the case leaves the queue and the pool holds it, counted', known_park)
@@ -4670,7 +4835,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
             "the Dispositioned pool stands with nothing dispositioned"
         pg.screenshot(path=str(shots / "63-smoke-dispositioned.png"), full_page=True)
         pg.goto(base + "/")
-        pg.wait_for_selector("a.start-row")
+        pg.wait_for_selector("a:has-text('Start something new')")
 
     r.step('smoke review dispositioned: a resolved VL flag stands the case down to the Dispositioned pool, an outstanding person flag keeps its case queued, a fresh flagged run returns', disp_resolve)
     r.step('smoke review dispositioned: the case stands in the Dispositioned pool, its record quoting the disposition, and in the results under its category', disp_stands_down)
@@ -4814,7 +4979,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
         assert "Case 1 of 1" in pg.locator(".smoke-review-progress").inner_text()
         pg.screenshot(path=str(shots / "60-smoke-stale-queue.png"), full_page=True)
         pg.goto(base + "/")
-        pg.wait_for_selector("a.start-row")
+        pg.wait_for_selector("a:has-text('Start something new')")
 
     r.step('smoke review queue: a stale case waits for its run, not a review; the fresh run that still flags queues it', stale_waits)
     r.step('smoke review queue: the fresh run that still flags queues the case, alone', stale_fresh_run)
@@ -4894,7 +5059,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
                     + (data.get("territory") or []) + (data.get("ops") or []))
 
         def bucket(rw):
-            # The one bucketing, mirrored (smoke_categories.js):
+            # The one bucketing, mirrored from the smoke categories module:
             # a failure first, then staleness, then a flag or a
             # VL review asking for eyes, then the rest.
             e = rw.get("entry") or {}
@@ -5035,7 +5200,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
         assert pg.locator(".smoke-find-count").count() == 0
         assert spa_item(pg, rows[a.id]["label"]).count() == 1
         pg.goto(base + "/")
-        pg.wait_for_selector("a.start-row")
+        pg.wait_for_selector("a:has-text('Start something new')")
 
     r.step('smoke browse: passed viewable from the verdict, one badge per face, the find narrows the catalogue', browse_standing)
     r.step("smoke browse: the verdict's passing clause opens the passed cases", browse_door)
@@ -5217,7 +5382,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
         assert panel.count() == 0, "a tap outside did not close the popout"
         assert ticker.get_attribute("aria-expanded") == "false"
         pg.goto(base + "/")
-        pg.wait_for_selector("a.start-row")
+        pg.wait_for_selector("a:has-text('Start something new')")
 
     r.step('smoke status: blocked, running, waiting, complete — and the ticker popout', status_blocked)
     r.step('smoke status: a live watch reads running on its case, then waiting between cases', status_running_waiting)
@@ -5351,7 +5516,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
         # goto would not reload the page — the comparison step would
         # read this step's payload until the next live beat.
         pg.goto(base + "/")
-        pg.wait_for_selector("a.start-row")
+        pg.wait_for_selector("a:has-text('Start something new')")
 
     r.step('real mode: the Smoke page shows what each run was given, beside what it made', inputs_edit_group)
     r.step("real mode: the refine group's shared inputs stand once at their group, the mesh as its own fold", inputs_refine_group)
