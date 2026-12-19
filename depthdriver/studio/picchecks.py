@@ -448,19 +448,12 @@ class PictureChecksMixin:
 
     def _cast_picture(self, doc: dict) -> dict | None:
         """The picture a story scene's panel generation borrows for one cast
-        member: their approved portrait when they have one — the portrait is
-        the picture a cast member is recognised by, and the design names it
-        first among "their portrait and locked views" (docs/design/
-        story-scenes.md) — else their newest approved picture. The choice
-        matters: a full-body design sheet fed as a panel reference redraws
-        the sheet instead of steering the person (issue #229's live proof),
-        where the portrait steers the person and leaves the panel's staging
-        standing."""
-        rows = [s for s in self.stills(doc) if s.get("kind") == "still" and s.get("state") == "approved"]
-        for row in rows:  # newest first
-            if row.get("step") == "portrait":
-                return row
-        return rows[0] if rows else None
+        member — the one composition's pick (style/panels.py, issue #2512):
+        their approved portrait when they have one, else their newest
+        approved picture."""
+        from depthdriver.style import panels as panel_comp
+
+        return panel_comp.cast_picture(doc, self.root)
 
     def _run_body(self, job: Job, subject_id: str, step: str, pictures: list[Path], workflow: str,
                   gates: dict | None) -> tuple[dict, Path | None]:

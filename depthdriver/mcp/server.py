@@ -543,7 +543,7 @@ def _data_tools() -> list[_Tool]:
         _Tool("sheet_verify", "Audit a subject's reference sheets against their provenance: the sheet file's own hash and every source picture's. Read-only. Returns ok and the problems found — a locked sheet with any drift is the silent change the lock exists to catch.",
               _args("type", "id", type=_str("the subject type"), id=_str("the subject id")),
               _h_sheet_verify),
-        _Tool("prompt", "The prompt packet DepthDriver itself composes for one subject's step and a kind of run: the composed prompt, the negative, the reference pictures the run would be fed (the uploads, and which pool slots they came from), and the workflow it picks — the same packet `dd run --dry-run` prints, from the same composition, so an agent can generate the art with an external generator and file it back. The packet names the subject's identity — its name and the identity words at lore.description — or stamps plainly that it carries no identity and where identity lives; it declares its portable parts (prompt, negative, identity) against the local route's cargo (the workflow, the uploads, the ComfyUI api payload), and it states on its face any premise the prompt asserts that the subject does not meet. Read-only: it plans the run and contacts nothing. Not for the tags a prompt can reference, use tag_pool; not for generating the art here, use refs_fill; not for everything the subject still needs, use art_needs.",
+        _Tool("prompt", "The prompt packet DepthDriver itself composes for one subject's step and a kind of run: the composed prompt, the negative, the reference pictures the run would be fed (the uploads, and which pool slots they came from), and the workflow it picks — the same packet `dd run --dry-run` prints, from the same composition, so an agent can generate the art with an external generator and file it back. The packet names the subject's identity — its name and the identity words at lore.description — or stamps plainly that it carries no identity and where identity lives; it declares its portable parts (prompt, negative, identity) against the local route's cargo (the workflow, the uploads, the ComfyUI api payload), and it states on its face any premise the prompt asserts that the subject does not meet. For a step that makes one picture per panel row (a story scene's panels step), name the panel: the packet is that row's own — its description as the prompt's core under the type's lock, its framing, and its cast subjects' lent approved pictures as references with their role records — and a panels step asked without a panel refuses and names its panels. Read-only: it plans the run and contacts nothing. Not for the tags a prompt can reference, use tag_pool; not for generating the art here, use refs_fill; not for everything the subject still needs, use art_needs.",
               _args("type", "id", "step", "kind", type=_str("the subject type"), id=_str("the subject id"),
                     step=_str("the step whose recipe gives the prompt"),
                     kind=_str("the kind of run: still, edit, mesh, ... (a workflow kind)"),
@@ -555,7 +555,8 @@ def _data_tools() -> list[_Tool]:
                     size=_opt(_str("WxH for workflows that take a size, for example 1280x720")),
                     pick=_opt(_strs("references from the subject's pool to feed this run, by record path or file name; the pick leads the run's references")),
                     drop=_opt(_strs("references to leave out of this run, by record path or file name")),
-                    exclude=_opt(_strs("stream names to leave out of the subject this run reads"))),
+                    exclude=_opt(_strs("stream names to leave out of the subject this run reads")),
+                    panel=_opt(_str("the panel row this run is for, on a step that makes one picture per panel row (a story scene's panels step): the packet is that row's own composition"))),
               _h_prompt),
         _Tool("flags", "The game's progression flags from progression.yaml: plain marks and stage flags (stages in order). Definitions only — which flags a playthrough has set is the game's save state, not held here. Not for the conditions built on them, use conditions.",
               _args(**_paging({})),
@@ -573,7 +574,7 @@ def _data_tools() -> list[_Tool]:
               _h_refs_drift),
         _Tool("sheet_patterns", "Pattern consistency across subjects' pool sheets: every current pool picture is read, multi-view sheets are split into their panels, and a colour region's pattern (a line colour inside the region, measured line-thin and by the shortness of the region's runs) is compared across the views of a sheet set and, view by view, across a subject's sibling sheets. Returns the candidates — a pattern standing in exactly one view — each with its subject, sheet, file, view, region and the measures in every compared view, plus the pictures that could not be read and why. Candidates only: whether a flagged variation breaks the subject's canon or is a legitimate variant is a person's call, and the tool edits nothing. Optionally one subject's, as type/id. Read-only. Not for the game's own validation, use check; not for measuring a pool against its locked references, use refs_drift.",
               _args(subject=_opt(_str("only this subject, as type/id"))), _h_sheet_patterns),
-        _Tool("art_needs", "Everything one subject still needs, art-wise: each step's state and the artifact kind it is missing (picture, clip, mesh or sound), the prompt packet attached for every gap a generated picture can close, the needs no picture generation can satisfy named plainly as blockers — a step that needs a mesh, pictures waiting for a person's approval, fields that need words — and the reference pool's families and slots with their states (filled, gap, proposed, awaiting), each empty slot's fill words, and the filled slots whose picture predates a design change named stale, with the change's stamp. Read-only. Not for the reference pool alone, use refs; not for one step's packet on its own, use prompt; not for the game's whole build list, use build.",
+        _Tool("art_needs", "Everything one subject still needs, art-wise: each step's state and the artifact kind it is missing (picture, clip, mesh or sound), the prompt packet attached for every gap a generated picture can close — for a step that makes one picture per panel row, one packet per missing panel under packets, each the row's own composition — the needs no picture generation can satisfy named plainly as blockers — a step that needs a mesh, pictures waiting for a person's approval, fields that need words — and the reference pool's families and slots with their states (filled, gap, proposed, awaiting), each empty slot's fill words, and the filled slots whose picture predates a design change named stale, with the change's stamp. Read-only. Not for the reference pool alone, use refs; not for one step's packet on its own, use prompt; not for the game's whole build list, use build.",
               _args("type", "id", type=_str("the subject type"), id=_str("the subject id")),
               _h_art_needs),
         _Tool("video_sources", "The video source material ingested into this game: each video's id, name, length, extracted frame count, where it was published (url, post id, date) and whether its transcript and on-screen text have been read. Read-only. Not for one video's whole record, use video_source; not for bringing a video in, use video_ingest.",
@@ -1436,7 +1437,7 @@ def _h_import_subject(server: "Server", args: dict) -> dict:
 
 def _prompt_packet(server: "Server", type_id: str, subject_id: str, step: str, kind: str,
                    *, seed=None, workflow=None, adjust="", prompt=None, negative=None,
-                   size=None, pick=None, drop=None, exclude=None) -> dict:
+                   size=None, pick=None, drop=None, exclude=None, panel=None) -> dict:
     """The `dd run --dry-run` packet for one subject's step (issue #1018).
 
     The CLI's own preparation, shared: the subject's record gives the type
@@ -1483,12 +1484,14 @@ def _prompt_packet(server: "Server", type_id: str, subject_id: str, step: str, k
                       adjust=adjust or "", prompt=prompt, negative=negative,
                       size=parsed_size, host=load_host(),
                       exclude_streams=exclude or None, pick=pick or None,
-                      drop=drop or None, store=store)
+                      drop=drop or None, store=store, panel=panel)
     w = plan.workflow
     out = {"workflow": w["id"],
            "prompt": plan.sent.get("prompt", plan.composed["prompt"]),
            "negative": plan.sent.get("negative", plan.composed["negative"]),
            "uploads": [str(p) for p in plan.uploads], "api": strip_meta(plan.api)}
+    if plan.panel:
+        out["panel"] = plan.panel
     if plan.streams_excluded:
         out["streams_excluded"] = plan.streams_excluded
     if plan.composed.get("scoped"):
@@ -1535,7 +1538,7 @@ def _h_prompt(server: "Server", args: dict) -> dict:
                             adjust=args.get("adjust") or "", prompt=args.get("prompt"),
                             negative=args.get("negative"), size=args.get("size"),
                             pick=args.get("pick"), drop=args.get("drop"),
-                            exclude=args.get("exclude"))
+                            exclude=args.get("exclude"), panel=args.get("panel"))
     return {"subject": f"{args['type']}/{args['id']}", "step": args["step"],
             "kind": args["kind"], **packet}
 
@@ -1603,6 +1606,7 @@ def _art_step(server: "Server", type_id: str, subject_id: str, row: dict) -> dic
         # actually still needs, not the route it is not on.
         needs_kind = "picture"
     state, blocker, packet, packet_problem = "filled", None, None, None
+    packets = None
     if row["status"] in ("done", "bypassed") or code is None:
         state = "filled"
         needs_kind = None
@@ -1617,19 +1621,38 @@ def _art_step(server: "Server", type_id: str, subject_id: str, row: dict) -> dic
             needs_kind = None
     if state == "gap" or (state == "blocked" and code in ("fields", "empty")
                           and row["kind"] == "pictures"):
-        try:
-            packet = _prompt_packet(server, type_id, subject_id, row["id"], "still")
-        except (ValueError, KeyError, OSError) as exc:
-            packet_problem = _plain(exc)
-    return {"id": row["id"], "label": row["label"], "kind": row["kind"],
-            "status": row["status"], "state": state,
-            "needs": ["pictures"] if row.get("route") == "sprite" else list(row.get("needs") or []),
-            "route": row.get("route"),
-            "needs_kind": needs_kind, "finish_blocker": code, "missing": missing,
-            "blocker": blocker, "packet": packet, "packet_problem": packet_problem,
-            "pictures": row["pictures"], "pending": row["pending"],
-            "approved": row["approved"], "available": row["available"],
-            "blocked_by": row["blocked_by"], "blocked_by_label": row["blocked_by_label"]}
+        if "panels" in (row.get("needs") or []) and missing:
+            # A panels step's gap is per panel row (issue #2512): one packet
+            # per missing panel, each the row's own composition, where the
+            # single step packet used to stand — a step-level packet names
+            # no panel, and an agent answering it could not count one.
+            packets = []
+            problems = []
+            for pid in missing:
+                try:
+                    packets.append(_prompt_packet(server, type_id, subject_id,
+                                                  row["id"], "still", panel=pid))
+                except (ValueError, KeyError, OSError) as exc:
+                    problems.append(f"panel {pid}: {_plain(exc)}")
+            if problems:
+                packet_problem = "; ".join(problems)
+        else:
+            try:
+                packet = _prompt_packet(server, type_id, subject_id, row["id"], "still")
+            except (ValueError, KeyError, OSError) as exc:
+                packet_problem = _plain(exc)
+    out = {"id": row["id"], "label": row["label"], "kind": row["kind"],
+           "status": row["status"], "state": state,
+           "needs": ["pictures"] if row.get("route") == "sprite" else list(row.get("needs") or []),
+           "route": row.get("route"),
+           "needs_kind": needs_kind, "finish_blocker": code, "missing": missing,
+           "blocker": blocker, "packet": packet, "packet_problem": packet_problem,
+           "pictures": row["pictures"], "pending": row["pending"],
+           "approved": row["approved"], "available": row["available"],
+           "blocked_by": row["blocked_by"], "blocked_by_label": row["blocked_by_label"]}
+    if packets is not None:
+        out["packets"] = packets
+    return out
 
 
 def _art_refs(tree: dict) -> dict:
@@ -2384,7 +2407,8 @@ def _generate_tools() -> list[_Tool]:
                     image=_opt(_strs("input pictures, in order, for edit and video runs")),
                     pick=_opt(_strs("references from the subject's pool to feed this run")),
                     drop=_opt(_strs("references to leave out of this run")),
-                    exclude=_opt(_strs("stream names to leave out of the subject this run reads"))),
+                    exclude=_opt(_strs("stream names to leave out of the subject this run reads")),
+                    panel=_opt(_str("the panel row this run makes, on a step that makes one picture per panel row (a story scene's panels step): the run is planned from that row — its words, its cast's lent pictures"))),
               _h_generate_start),
         _Tool("generate_answer", "Answer a standing agent-route generation run: the "
               "artifact files you made with your own tools from the run's step request, "
@@ -2454,7 +2478,7 @@ def _h_generate_start(server: "Server", args: dict) -> dict:
         workflow=args.get("workflow"), adjust=args.get("adjust") or "",
         prompt=args.get("prompt"), negative=args.get("negative"), size=size,
         host=load_host(), pick=args.get("pick") or None, drop=args.get("drop") or None,
-        exclude_streams=args.get("exclude") or None)
+        exclude_streams=args.get("exclude") or None, panel=args.get("panel"))
     return _generate_view(server, job)
 
 
