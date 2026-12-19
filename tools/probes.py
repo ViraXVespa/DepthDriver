@@ -59,7 +59,7 @@ SSH = ["ssh", "-F", str(Path.home() / ".ssh/config"), "vira-laptop"]
 FEEDER_STATE = r"$env:USERPROFILE\Muse\queue\feeder\gpu-feeder-state.json"
 WATCHER_LOG = r"$env:USERPROFILE\Muse\smoke-watch.log"
 PROBE_AGENT = "probe (DD #2354 P-01 claims probe)"
-PROBE_ROW = "probe"
+PROBE_ADDRESS = "none"
 
 # The named probe list. The full five-part naming for a
 # pass is stated on the issue's face before the first injection; this
@@ -519,7 +519,7 @@ def step_p01_claim(led: Ledger, args) -> None:
                known_answer=f"one live claim stands on #{issue} under Agent '{PROBE_AGENT}'",
                agent=PROBE_AGENT)
     run(["gh", "issue", "comment", str(issue), "--repo", REPO, "--body",
-         f"/claim\n\nAgent: {PROBE_AGENT}\nRow: {PROBE_ROW}\nDate: {date}\n\n"
+         f"/claim\n\nAgent: {PROBE_AGENT}\nAddress: {PROBE_ADDRESS}\nDate: {date}\n\n"
          f"Probe injection P-01 phase A (DD #2354, pass {led.state()['pass_token']}): "
          "a named claim, released in phase B by the same Agent line."], timeout=120)
     run(["gh", "issue", "edit", str(issue), "--repo", REPO, "--add-assignee", "ViraXVespa"],
@@ -590,7 +590,7 @@ def step_p01_release(led: Ledger, args) -> None:
                known_answer=f"no live claim stands on #{issue}; the release binds",
                agent=PROBE_AGENT, phase="B")
     run(["gh", "issue", "comment", str(issue), "--repo", REPO, "--body",
-         f"/release\n\nAgent: {PROBE_AGENT}\nRow: {PROBE_ROW}\nDate: {date}\n\n"
+         f"/release\n\nAgent: {PROBE_AGENT}\nAddress: {PROBE_ADDRESS}\nDate: {date}\n\n"
          "Probe injection P-01 phase B (DD #2354): the release whose binding "
          "the read-backs judge."], timeout=120)
     print("P-01 phase B injected (release)")
