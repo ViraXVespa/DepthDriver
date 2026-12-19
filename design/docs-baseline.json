@@ -349,7 +349,7 @@
  },
  {
     "path": "design/mcp-server.md",
-    "bytes": 115365,
+    "bytes": 116515,
     "raises": [
       {
         "from": 99404,
@@ -452,6 +452,12 @@
         "to": 115365,
         "reason": "issue #2313: the delivery-target seam \u2014 the send, its surfaces, and the docs and maps that name them, banked at landing over the merged tree",
         "issue": "#2313"
+      },
+      {
+        "from": 115365,
+        "to": 116515,
+        "reason": "the sheet_patterns check (issue #2400): the new read's module, its CLI and MCP wiring and verb-registration exemption, and the operation's rows in the MCP inventory, its detail row and its what-it-does index entry",
+        "issue": "#2400"
       }
     ]
   },
@@ -605,7 +611,7 @@
  },
  {
     "path": "docs/INDEX.md",
-    "bytes": 48935,
+    "bytes": 49311,
     "raises": [
       {
         "from": 44717,
@@ -690,6 +696,12 @@
         "to": 48935,
         "reason": "issue #2313: the delivery-target seam \u2014 the send, its surfaces, and the docs and maps that name them, banked at landing over the merged tree",
         "issue": "#2313"
+      },
+      {
+        "from": 48935,
+        "to": 49311,
+        "reason": "the sheet_patterns check (issue #2400): the new read's module, its CLI and MCP wiring and verb-registration exemption, and the operation's rows in the MCP inventory, its detail row and its what-it-does index entry",
+        "issue": "#2400"
       }
     ]
   },

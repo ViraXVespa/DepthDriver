@@ -30,7 +30,8 @@ from depthdriver.data import (LORE_EXTS, SOURCES, add_link, add_pair_record, add
                               lift_facet_refs,
                               linked_flags, place_ref, read_cell_catalog,
                               ref_drift, ref_tree,
-                              reject_fill, remove_family,
+                              reject_fill, remove_family, sheet_pattern_candidates,
+                              candidate_words,
                               remove_pair_record, remove_ref, remove_ref_rule,
                               remove_signature, remove_subject, rule_feed,
                               rule_words, seed_ref, set_family, set_field,
@@ -627,6 +628,38 @@ def cmd_refs_drift(args) -> int:
     else:
         _show_drift(report)
     return 1 if report["fail"] else 0
+
+
+def _show_sheet_patterns(report: dict) -> None:
+    """The sheet-pattern report in words: what was read, then each
+    candidate with its measures, then what could not be read."""
+    print(f"read {report['pictures']} view pictures across "
+          f"{report['subjects']} subjects")
+    if report["candidates"]:
+        for cand in report["candidates"]:
+            print(f"  candidate: {candidate_words(cand)}")
+    else:
+        print("  no pattern candidates — no region's pattern stands in one view only")
+    for miss in report["skipped"]:
+        print(f"  not read: {miss}")
+    print("candidates are for a person's judgment: a flagged variation may be a "
+          "legitimate variant, and the check edits nothing")
+
+
+def cmd_sheet_patterns(args) -> int:
+    subject_id = None
+    if args.subject:
+        try:
+            _type_id, subject_id = _split(args.subject)
+        except ValueError as exc:
+            print(f"{NAME}: {exc}")
+            return 1
+    report = sheet_pattern_candidates(_store(args), subject_id)
+    if args.json:
+        print(json.dumps(report, indent=1))
+    else:
+        _show_sheet_patterns(report)
+    return 0
 
 
 def cmd_refs_add(args) -> int:
@@ -1925,6 +1958,11 @@ def add_parser(sub) -> None:
     rd.add_argument("--game", default=argparse.SUPPRESS)
     rd.add_argument("--json", action="store_true", help="print the whole report")
     rd.set_defaults(fn=cmd_refs_drift)
+    sp = d.add_parser("sheet-patterns", help="read subjects' pool sheets for a pattern that stands in one view of a sheet set and in no other (and, view by view, in one of a subject's sibling sheets): candidates with their measures, for a person's judgment; reads only and edits nothing")
+    sp.add_argument("subject", nargs="?", help="one subject, as type/id (default: every subject in the store)")
+    sp.add_argument("--game", default=argparse.SUPPRESS)
+    sp.add_argument("--json", action="store_true", help="print the whole report")
+    sp.set_defaults(fn=cmd_sheet_patterns)
     ra = d.add_parser("refs-add", help="add a picture to a subject's reference pool (copied into the subject's pool folder unless it already lives in the subject folder)")
     ra.add_argument("subject", help="the subject, as type/id")
     ra.add_argument("file", help="the picture's path on this machine")
