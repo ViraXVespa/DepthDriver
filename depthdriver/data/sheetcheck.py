@@ -369,7 +369,7 @@ def _subject_pictures(store: Store, doc: dict) -> tuple[list[dict], list[str]]:
     """One subject's view pictures: {set, view, file, measures} per
     panel of every current pool picture that names a view — by family
     and slot, or by file name for loose entries. Multi-panel sheets
-    denominate their panels by position (front, side, back, then
+    name their panels by position (front, side, back, then
     panel N). Unreadable pictures are named in the skipped list."""
     pictures: list[dict] = []
     skipped: list[str] = []

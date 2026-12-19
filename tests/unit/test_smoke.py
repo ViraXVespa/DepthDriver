@@ -14616,7 +14616,7 @@ class SpecimenMeterTests(TempDirCase):
         """The unreached mark does mechanical work: the record stands
         in the list for the programme's read-back, and the meter
         holds its case out of review — not reviewed, counted in no
-        denominator (the decoration/art denomination)."""
+        denominator (the decoration/art declaration)."""
         case = self._case("workflow:qwen-int8")
         record = specimens_mod.add_specimen(
             case.id, case.fingerprint, "fail", by="test", path=self.list_file,

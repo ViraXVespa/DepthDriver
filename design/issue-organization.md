@@ -97,7 +97,7 @@ stopped 13–23 minutes after the filings it covered). What changed:
   runs whenever the Author asks an agent.
 - **A machine-guessed row is a suggestion, never the record.**
   It is posted as a suggestion until someone confirms it; the
-  derivation record (the birth field, or a denomination comment)
+  derivation record (the birth field, or a board-finish derivation comment)
   remains the only record of a row.
 - **Blank issues are off** (`blank_issues_enabled: false`):
   every issue goes through a template in the chooser. Filings
@@ -140,7 +140,7 @@ state axis speaks the cross-repo vocabulary, and no private
 - **Buildable is a derivation, never a label.** An open issue
   carrying none of the state labels and no claim derives
   buildable by query — tools/route.py's `derive_state` is the
-  derivation's home, and the sorter denominates states through
+  derivation's home, and the sorter derives states through
   it. Where several state labels stand together, the first in
   the order blocked, needs-design-decision, awaiting-verdict,
   waiting-external, claimed is the operative state: a wait
