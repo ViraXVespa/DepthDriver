@@ -94,6 +94,8 @@ checks:
       # any other naming of the removed tools is drift
       # and fails.
       - "design/baseline-growth.d/1901-1901-issue-sort-tool.json|tools/pr_sweep.py"
+      - "design/baseline-growth.d/1901-1901-issue-sort-tool.json|pr_sweep.py"
+      - "design/baseline-growth.json|pr_sweep.py"
       - "design/baseline-growth.d/1901-1901-issue-sort-tool.json|tools/issue_sort.py"
       - "design/baseline-growth.d/1901-1901-code-map-row.json|tools/issue_sort.py"
       - "design/baseline-growth.d/2242-2242-sorter-state.json|tools/issue_sort.py"
