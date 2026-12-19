@@ -163,7 +163,7 @@
  },
  {
     "path": "design/code-map.md",
-    "bytes": 14332,
+    "bytes": 14461,
     "raises": [
       {
         "from": 12272,
@@ -344,6 +344,12 @@
         "to": 14332,
         "reason": "the code-map render committed at the verify-only adoption (issue #2478) picks up standing unmapped files other landings left behind their renders; the map grows by their rows",
         "issue": "#2478"
+      },
+      {
+        "from": 14332,
+        "to": 14461,
+        "reason": "the code map's Style and Studio rows name the two film modules the panels-step video build lands (issue #2542)",
+        "issue": "#2542"
       }
     ]
   },
