@@ -558,17 +558,23 @@
     ]
   },
  {
-  "path": "depthdriver/core/flow.py",
-  "bytes": 14171,
-  "raises": [
-   {
-    "from": 13763,
-    "to": 14171,
-    "reason": "Approvals record who made them: the actor stamps on step finish/reopen and picture judging, and the step rows that carry them",
-    "issue": "#1946"
-   }
-  ]
- },
+    "path": "depthdriver/core/flow.py",
+    "bytes": 15301,
+    "raises": [
+      {
+        "from": 13763,
+        "to": 14171,
+        "reason": "Approvals record who made them: the actor stamps on step finish/reopen and picture judging, and the step rows that carry them",
+        "issue": "#1946"
+      },
+      {
+        "from": 14171,
+        "to": 15301,
+        "reason": "the panels step executes video (issue #2542): the storyboard compiler (style/film.py) and the film job family (studio/film.py) land new, and the build's growth in the seam's picture room (drivers/run.py), the film counting (core/flow.py, studio/steps.py), the practice film body (studio/sim.py), the art-needs film packets (mcp/server.py) and the design record's filming-a-panel section (design/story-scenes.md) is banked with it",
+        "issue": "#2542"
+      }
+    ]
+  },
  {
   "path": "depthdriver/core/jobs.py",
   "bytes": 21908,
@@ -1075,7 +1081,7 @@
   },
  {
     "path": "depthdriver/drivers/run.py",
-    "bytes": 46568,
+    "bytes": 48051,
     "raises": [
       {
         "from": 34375,
@@ -1112,6 +1118,12 @@
         "to": 46568,
         "reason": "the panels step's per-panel composition ported onto the shared composer: the new style/panels.py module, and growth in the composer, the MCP server, the CLI and the backends seam that serve it; the studio's parallel cast-feed computation removed",
         "issue": "#2512"
+      },
+      {
+        "from": 46568,
+        "to": 48051,
+        "reason": "the panels step executes video (issue #2542): the storyboard compiler (style/film.py) and the film job family (studio/film.py) land new, and the build's growth in the seam's picture room (drivers/run.py), the film counting (core/flow.py, studio/steps.py), the practice film body (studio/sim.py), the art-needs film packets (mcp/server.py) and the design record's filming-a-panel section (design/story-scenes.md) is banked with it",
+        "issue": "#2542"
       }
     ]
   },
@@ -1313,7 +1325,7 @@
  },
  {
     "path": "depthdriver/mcp/server.py",
-    "bytes": 213738,
+    "bytes": 216826,
     "raises": [
       {
         "from": 177543,
@@ -1446,6 +1458,12 @@
         "to": 213738,
         "reason": "depthdriver/drivers/backends.py",
         "issue": "#2513"
+      },
+      {
+        "from": 213738,
+        "to": 216826,
+        "reason": "the panels step executes video (issue #2542): the storyboard compiler (style/film.py) and the film job family (studio/film.py) land new, and the build's growth in the seam's picture room (drivers/run.py), the film counting (core/flow.py, studio/steps.py), the practice film body (studio/sim.py), the art-needs film packets (mcp/server.py) and the design record's filming-a-panel section (design/story-scenes.md) is banked with it",
+        "issue": "#2542"
       }
     ]
   },
@@ -2009,6 +2027,18 @@
   "bytes": 11783
  },
  {
+    "path": "depthdriver/studio/film.py",
+    "bytes": 12014,
+    "raises": [
+      {
+        "from": null,
+        "to": 12014,
+        "reason": "the panels step executes video (issue #2542): the storyboard compiler (style/film.py) and the film job family (studio/film.py) land new, and the build's growth in the seam's picture room (drivers/run.py), the film counting (core/flow.py, studio/steps.py), the practice film body (studio/sim.py), the art-needs film packets (mcp/server.py) and the design record's filming-a-panel section (design/story-scenes.md) is banked with it",
+        "issue": "#2542"
+      }
+    ]
+  },
+ {
   "path": "depthdriver/studio/hardware.py",
   "bytes": 15103,
   "raises": [
@@ -2065,17 +2095,23 @@
     ]
   },
  {
-  "path": "depthdriver/studio/sim.py",
-  "bytes": 46417,
-  "raises": [
-   {
-    "from": 46348,
-    "to": 46417,
-    "reason": "the smooth review-reference fix: the smooth handler names the run's front picture, the runner records it as the review's reference, and the sim backend names it the same way",
-    "issue": "#2049"
-   }
-  ]
- },
+    "path": "depthdriver/studio/sim.py",
+    "bytes": 48600,
+    "raises": [
+      {
+        "from": 46348,
+        "to": 46417,
+        "reason": "the smooth review-reference fix: the smooth handler names the run's front picture, the runner records it as the review's reference, and the sim backend names it the same way",
+        "issue": "#2049"
+      },
+      {
+        "from": 46417,
+        "to": 48600,
+        "reason": "the panels step executes video (issue #2542): the storyboard compiler (style/film.py) and the film job family (studio/film.py) land new, and the build's growth in the seam's picture room (drivers/run.py), the film counting (core/flow.py, studio/steps.py), the practice film body (studio/sim.py), the art-needs film packets (mcp/server.py) and the design record's filming-a-panel section (design/story-scenes.md) is banked with it",
+        "issue": "#2542"
+      }
+    ]
+  },
  {
     "path": "depthdriver/studio/smoke.py",
     "bytes": 58346,
@@ -2119,35 +2155,41 @@
     ]
   },
  {
-  "path": "depthdriver/studio/steps.py",
-  "bytes": 22826,
-  "raises": [
-   {
-    "from": 21244,
-    "to": 21816,
-    "reason": "splicing a subject's steps refuses a middle step that hands on a 3D model, a clip, a sound, or no picture",
-    "issue": "#1928"
-   },
-   {
-    "from": 21816,
-    "to": 22519,
-    "reason": "Approvals record who made them: the actor stamps on step finish/reopen and picture judging, and the step rows that carry them",
-    "issue": "#1946"
-   },
-   {
-    "from": 22519,
-    "to": 22770,
-    "reason": "the #1919 mine-marking lands on all four surfaces at once: the CLI answer, the Studio data save and section save, and the MCP set answers with their flagged list",
-    "issue": "#1919"
-   },
-   {
-    "from": 22770,
-    "to": 22826,
-    "reason": "mark names its error: the ApiError import every sibling carries (issue #1840)",
-    "issue": "#1840"
-   }
-  ]
- },
+    "path": "depthdriver/studio/steps.py",
+    "bytes": 22897,
+    "raises": [
+      {
+        "from": 21244,
+        "to": 21816,
+        "reason": "splicing a subject's steps refuses a middle step that hands on a 3D model, a clip, a sound, or no picture",
+        "issue": "#1928"
+      },
+      {
+        "from": 21816,
+        "to": 22519,
+        "reason": "Approvals record who made them: the actor stamps on step finish/reopen and picture judging, and the step rows that carry them",
+        "issue": "#1946"
+      },
+      {
+        "from": 22519,
+        "to": 22770,
+        "reason": "the #1919 mine-marking lands on all four surfaces at once: the CLI answer, the Studio data save and section save, and the MCP set answers with their flagged list",
+        "issue": "#1919"
+      },
+      {
+        "from": 22770,
+        "to": 22826,
+        "reason": "mark names its error: the ApiError import every sibling carries (issue #1840)",
+        "issue": "#1840"
+      },
+      {
+        "from": 22826,
+        "to": 22897,
+        "reason": "the panels step executes video (issue #2542): the storyboard compiler (style/film.py) and the film job family (studio/film.py) land new, and the build's growth in the seam's picture room (drivers/run.py), the film counting (core/flow.py, studio/steps.py), the practice film body (studio/sim.py), the art-needs film packets (mcp/server.py) and the design record's filming-a-panel section (design/story-scenes.md) is banked with it",
+        "issue": "#2542"
+      }
+    ]
+  },
  {
   "path": "depthdriver/studio/stills.py",
   "bytes": 24312,
@@ -2223,6 +2265,18 @@
         "to": 14621,
         "reason": "issue #1013 piece C, the subject LoRA slot: register-lora (CLI + MCP twin + its doc rows), the subject tier in the style merge and composition, the run plan's subject-LoRA read, the verb-registration exemption, and the regenerated MCP/what-it-does inventories the new verb requires",
         "issue": "#1013"
+      }
+    ]
+  },
+ {
+    "path": "depthdriver/style/film.py",
+    "bytes": 13042,
+    "raises": [
+      {
+        "from": null,
+        "to": 13042,
+        "reason": "the panels step executes video (issue #2542): the storyboard compiler (style/film.py) and the film job family (studio/film.py) land new, and the build's growth in the seam's picture room (drivers/run.py), the film counting (core/flow.py, studio/steps.py), the practice film body (studio/sim.py), the art-needs film packets (mcp/server.py) and the design record's filming-a-panel section (design/story-scenes.md) is banked with it",
+        "issue": "#2542"
       }
     ]
   },
