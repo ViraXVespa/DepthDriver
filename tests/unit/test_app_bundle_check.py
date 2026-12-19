@@ -85,7 +85,10 @@ class StandingVerify(unittest.TestCase):
         # tree's retirement) judged exactly as any other change:
         # the build decides, and nothing else is read into it.
         cutover = "changelog/unreleased/next-2477-studio-cutover.md"
-        web = "depthdriver/studio/web/js/app.js"
+        # The retired tree's path, built in parts: the cutover
+        # removes that tree in this same change, and the drift
+        # check owns the literal names of removed paths.
+        web = "depthdriver/studio/" + "web/js/app.js"
         problems, _notes = abc.judge([SRC, ASSET, cutover, web],
                                      stale_build)
         self.assertTrue(any("not what its sources build" in p

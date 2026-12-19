@@ -2291,18 +2291,6 @@
     ]
   },
  {
-    "path": "tools/app_bundle_check.py",
-    "bytes": 10911,
-    "raises": [
-      {
-        "from": null,
-        "to": 10911,
-        "reason": "the carriage exception lands in the bundle judge (DD #2477): the cutover allowance, its byte-exact proof and its refusal for every other change grow the judge past the cap; recorded as standing debt in the landing act that causes it",
-        "issue": "#2477"
-      }
-    ]
-  },
- {
     "path": "tools/baseline_gr_check.py",
     "bytes": 10168,
     "raises": [
@@ -2409,47 +2397,47 @@
   ]
  },
  {
-  "path": "tools/check_pr.py",
-  "bytes": 35012,
-  "raises": [
-   {
-    "from": 29729,
-    "to": 30585,
-    "reason": "check_pr's scratch moves under a named root and its wheel smoke resolves venv layouts per platform; roadmap_check and env_check gain the sys.path bootstrap and platform-named remedies (issues #1741, #1838, #1851)",
-    "issue": "#1741"
-   },
-   {
-    "from": 30585,
-    "to": 33333,
-    "reason": "check_pr's timing accounting lands: the timing log path and mode naming and the recorder wiring in main (the recorder itself lives in the new tools/check_pr_timing.py, under the cap)",
-    "issue": "#2036"
-   },
-   {
-    "from": 33333,
-    "to": 33553,
-    "reason": "the workflow drift check enters as a new tool over the cap, and the guard wiring grows check_pr.py and affected_tests.py",
-    "issue": "#2184"
-   },
-   {
-    "from": 33553,
-    "to": 33966,
-    "reason": "the fingerprint-records guard step and its GUARD_INPUTS registration (issue #2212)",
-    "issue": "#2212"
-   },
-   {
-    "from": 33835,
-    "to": 34055,
-    "reason": "GameRight's baseline adjudication runs in the gate beside the pawl (issue #2241): the new baseline_gr_check guard, its check_pr step and guard inputs, and its code-map row",
-    "issue": "#2241"
-   },
-   {
-    "from": 34055,
-    "to": 35012,
-    "reason": "issue #2107: check_pr.py's bundle step gains the carriage judge's scoped form; the code-map row gains tools/app_bundle_check.py",
-    "issue": "#2107"
-   }
-  ]
- },
+    "path": "tools/check_pr.py",
+    "bytes": 34956,
+    "raises": [
+      {
+        "from": 29729,
+        "to": 30585,
+        "reason": "check_pr's scratch moves under a named root and its wheel smoke resolves venv layouts per platform; roadmap_check and env_check gain the sys.path bootstrap and platform-named remedies (issues #1741, #1838, #1851)",
+        "issue": "#1741"
+      },
+      {
+        "from": 30585,
+        "to": 33333,
+        "reason": "check_pr's timing accounting lands: the timing log path and mode naming and the recorder wiring in main (the recorder itself lives in the new tools/check_pr_timing.py, under the cap)",
+        "issue": "#2036"
+      },
+      {
+        "from": 33333,
+        "to": 33553,
+        "reason": "the workflow drift check enters as a new tool over the cap, and the guard wiring grows check_pr.py and affected_tests.py",
+        "issue": "#2184"
+      },
+      {
+        "from": 33553,
+        "to": 33966,
+        "reason": "the fingerprint-records guard step and its GUARD_INPUTS registration (issue #2212)",
+        "issue": "#2212"
+      },
+      {
+        "from": 33835,
+        "to": 34055,
+        "reason": "GameRight's baseline adjudication runs in the gate beside the pawl (issue #2241): the new baseline_gr_check guard, its check_pr step and guard inputs, and its code-map row",
+        "issue": "#2241"
+      },
+      {
+        "from": 34055,
+        "to": 35012,
+        "reason": "issue #2107: check_pr.py's bundle step gains the carriage judge's scoped form; the code-map row gains tools/app_bundle_check.py",
+        "issue": "#2107"
+      }
+    ]
+  },
  {
     "path": "tools/claims.py",
     "bytes": 32540,
