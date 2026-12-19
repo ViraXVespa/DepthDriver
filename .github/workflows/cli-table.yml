@@ -3,7 +3,7 @@ name: CLI command table
 # The command table inside docs/CLI.md is generated from the CLI parser
 # by tools/cli_doc.py. The prose around the table stays hand-written.
 # This workflow carries the table onto main whenever a parser input
-# changes, the same way .github/workflows/pages.yml carries the demo.
+# changes.
 #
 # The trigger paths are the cli_doc guard's inputs
 # (GUARD_INPUTS in tools/affected_tests.py) except the table itself.

@@ -1,15 +1,14 @@
 name: Triage dashboard
 
 # Publishes the board's triage dashboard: the single generated page
-# under triage/ that GitHub Pages serves alongside the studio demo.
+# under triage/ that GitHub Pages serves.
 # The page is rendered by the GameRight roadmap machinery's own
 # derivation (`gameright doc roadmap list --triage` over the row,
 # state and desk axes — GameRight #465/#469), formatted by
 # tools/build_triage_page.py, which derives nothing itself. The tree
 # is committed only when the board's picture actually changed (a run
 # whose sole difference is the generated-at line commits nothing), and
-# the page is never edited by hand. This mirrors the demo's proven
-# pattern in .github/workflows/pages.yml.
+# the page is never edited by hand.
 #
 # The page moves no derived surface a later change would pay for:
 # it is rendered from the board's live data, not from repo files,

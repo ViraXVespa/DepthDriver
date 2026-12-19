@@ -21,8 +21,8 @@ GameRight install judging (#586).
 The GameRight-grammar checks (prove, changelog, code-map) are
 consumed through `gameright status landing-check` over the
 tree's own declaration, design/landing.yaml (issues #2013,
-#2055). The rest of the set — the claim, the commit-message scan, demo
-freshness, the scoped guards — a static declaration cannot name
+#2055). The rest of the set — the claim, the commit-message scan,
+the scoped guards — a static declaration cannot name
 (each is computed from the branch, the interpreter, or the
 change's own files), so the gate runs those as direct steps; the
 declaration names them as such in its direct: section, where the
@@ -82,10 +82,6 @@ _ENTRY_OK = re.compile(r"^ok (\S+) — .* in ([\d.]+)s \(")
 _ENTRY_MISS = re.compile(r"^MISS (\S+) — .* in ([\d.]+)s \(")
 _ENTRY_UNRUNNABLE = re.compile(r"^UNRUNNABLE (\S+) — (.*); this entry did not run")
 INCAPABLE = re.compile(r"no such command|unknown command|invalid choice", re.I)
-DEMO_CMD = [sys.executable, "-c",
-            "import sys; sys.path.insert(0, 'tools'); import release_check; "
-            "bad = release_check.stale_demo(); print('\\n'.join(bad)); "
-            "sys.exit(1 if bad else 0)"]
 EXCLUDED = (
     ("unit tests", "signal, not discipline; the full suite is #859's "
      ">25-minute run; CI's shards judge it"),
@@ -487,10 +483,6 @@ def _run_gate(base_ref: str, files: list[str], branch: str,
         declared = check_declared(gr, version, base_ref, tmp_path)
         collect(declared["prove"])
         collect(declared["code-map"])
-        # A direct step: demo freshness is a probe on this gate's
-        # own interpreter (release_check.stale_demo), not a declared
-        # entry point a static argv can name.
-        collect(timed("demo freshness", DEMO_CMD))  # stale_demo names its own fix
         # Direct steps: the scoped guards are computed from this
         # change's own files, with chain semantics a declaration
         # has no form for.

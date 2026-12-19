@@ -31,8 +31,6 @@ cli_doc = load_tool("cli_doc")
 class Registry(unittest.TestCase):
     def test_the_known_generated_paths_classify(self):
         for path in ["tests/fixtures/minigame/depthdriver/BUILD.md",
-                     "demo/demo-data.json",
-                     "demo/js/views_smoke.js",
                      "depthdriver/studio/app/dist/index.html",
                      "depthdriver/studio/app/dist/assets/index-abc123.js",
                      "workflows/api/klein-base-4b.json",
@@ -46,7 +44,11 @@ class Registry(unittest.TestCase):
         # lives at the root, rendered by the GameRight tooling, which
         # this registry — resolvers run with this interpreter — cannot
         # drive; the roadmap gate guards its freshness instead).
+        # The demo paths classify no longer either: the registry's demo
+        # entry was deleted with the committed demo tree (issue #2456).
         for path in ["docs/ROADMAP.md",
+                     "demo/demo-data.json",
+                     "demo/js/views_smoke.js",
                      "ROADMAP.md",
                      "design/roadmap.yaml",
                      "depthdriver/core/buildlist.py",

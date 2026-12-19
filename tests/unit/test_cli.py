@@ -485,6 +485,101 @@ class Cli(unittest.TestCase):
                       " — it needs Blender", out)
         self.assertIn("external auto-riggers: blocked", out)
 
+    def test_doctor_on_an_agent_route_game_reads_its_own_route(self):
+        # Issue #2392: a game declaring the agent generation route is
+        # judged on that route. The ComfyUI server's silence is a note
+        # (the route never calls it), the node-pack check is not made,
+        # and the game half prints the route's own verdict — the
+        # declared tool and capabilities, read by the run path's own
+        # resolver. Nothing else is a fix, so the doctor reads OK.
+        from tests.helpers import cleanup, fresh_game
+        game = fresh_game()
+        try:
+            with open(game / "depthdriver.toml", "a", encoding="utf-8") as fh:
+                fh.write('\n[generation]\nbackend = "agent"\n'
+                         '[generation.agent]\ntool = "test-tools"\n'
+                         'capabilities = ["text-to-image", "image-edit"]\n')
+            with tempfile.TemporaryDirectory() as tmp, mock.patch.dict("os.environ", {
+                "DD_HOST_FILE": str(Path(tmp) / "host.toml"), "DD_COMFY_URL": "http://127.0.0.1:9",
+            }):
+                (Path(tmp) / "host.toml").write_text('[me]\nname = "Vira"\n')
+                with mock.patch("depthdriver.cli.main._blender", return_value="/opt/blender/blender"):
+                    code, out = run("doctor", "--game", str(game))
+        finally:
+            cleanup(game)
+        self.assertIn("generation route: the agent route, tool test-tools"
+                      " — declares text-to-image, image-edit", out)
+        self.assertIn("ComfyUI at http://127.0.0.1:9 is not answering"
+                      " — this game's generation route does not use it", out)
+        self.assertNotIn("FIX ComfyUI", out)
+        self.assertIn("node packs: not checked — this game's generation route"
+                      " does not use ComfyUI's node packs", out)
+        self.assertEqual(code, 0, out)
+
+    def test_doctor_on_an_agent_route_game_does_not_judge_model_files(self):
+        # Issue #2392: the model-file verdicts are the local route's
+        # readiness. On an agent-route game they collapse to one note,
+        # however many files are absent — where the same host file on
+        # a local-route game draws a fix per missing file (the standing
+        # read in test_doctor_judges_a_model_file_in_its_recorded_folder).
+        from tests.helpers import cleanup, fresh_game
+        game = fresh_game()
+        try:
+            with open(game / "depthdriver.toml", "a", encoding="utf-8") as fh:
+                fh.write('\n[generation]\nbackend = "agent"\n'
+                         '[generation.agent]\ntool = "test-tools"\n'
+                         'capabilities = ["text-to-image"]\n')
+            with tempfile.TemporaryDirectory() as tmp, mock.patch.dict("os.environ", {
+                "DD_HOST_FILE": str(Path(tmp) / "host.toml"), "DD_COMFY_URL": "http://127.0.0.1:9",
+            }):
+                (Path(tmp) / "comfy" / "models").mkdir(parents=True)
+                (Path(tmp) / "host.toml").write_text(
+                    f'[comfy]\nroot = "{Path(tmp) / "comfy"}"\n')
+                code, out = run("doctor", "--game", str(game))
+        finally:
+            cleanup(game)
+        self.assertIn("its files are not judged: this game's generation route"
+                      " does not use the local route's models", out)
+        self.assertNotIn(" model file ", out)
+
+    def test_doctor_names_a_refused_generation_declaration(self):
+        # Issue #2392: a declaration the run path's resolver refuses —
+        # a capability word outside the closed vocabulary — is a fix
+        # in the resolver's own words, and the local route's verdicts
+        # stay scoped off: the game declared another route, badly.
+        from tests.helpers import cleanup, fresh_game
+        game = fresh_game()
+        try:
+            with open(game / "depthdriver.toml", "a", encoding="utf-8") as fh:
+                fh.write('\n[generation]\nbackend = "agent"\n'
+                         '[generation.agent]\ntool = "test-tools"\n'
+                         'capabilities = ["text-to-image", "fly-to-the-moon"]\n')
+            env = {"DD_HOST_FILE": "/nonexistent/none.toml", "DD_COMFY_URL": "http://127.0.0.1:9"}
+            with mock.patch.dict("os.environ", env):
+                code, out = run("doctor", "--game", str(game))
+        finally:
+            cleanup(game)
+        self.assertIn("FIX generation route: the game's [generation] declaration"
+                      " names fly-to-the-moon, which is not in the capability"
+                      " vocabulary", out)
+        self.assertNotIn("FIX ComfyUI", out)
+        self.assertEqual(code, 1)
+
+    def test_doctor_on_a_local_route_game_keeps_the_comfyui_fix(self):
+        # Issue #2392: what does not change. A game with no
+        # [generation] declaration runs on the local route, and the
+        # machine half's ComfyUI verdict stands as the fix it has
+        # always been, in its standing words; no route line is
+        # printed for it.
+        env = {"DD_HOST_FILE": "/nonexistent/none.toml", "DD_COMFY_URL": "http://127.0.0.1:9"}
+        with mock.patch.dict("os.environ", env):
+            code, out = run("doctor", "--game", str(MINIGAME))
+        self.assertIn("FIX ComfyUI at http://127.0.0.1:9 is not answering"
+                      " (start ComfyUI for real runs; practice mode does not"
+                      " need it)", out)
+        self.assertNotIn("generation route:", out)
+        self.assertEqual(code, 1)
+
 
 if __name__ == "__main__":
     unittest.main()

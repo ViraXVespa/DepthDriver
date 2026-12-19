@@ -24,23 +24,35 @@
   ]
  },
  {
-  "path": "README.md",
-  "bytes": 28397,
-  "raises": [
-   {
-    "from": 28376,
-    "to": 28383,
-    "reason": "ROADMAP.md,README.md,design/code-map.md",
-    "issue": "#1956"
-   },
-   {
-    "from": 28383,
-    "to": 28397,
-    "reason": "the [studio] extra (issue #1782): cli/main.py learns the missing-extra refusal and the doctor's studio line, release_check's dependency guard learns the core-plus-studio list, and the README quick start and CONTRIBUTING's dev setup name the extra",
-    "issue": "#1782"
-   }
-  ]
- },
+    "path": "README.md",
+    "bytes": 28807,
+    "raises": [
+      {
+        "from": 28376,
+        "to": 28383,
+        "reason": "ROADMAP.md,README.md,design/code-map.md",
+        "issue": "#1956"
+      },
+      {
+        "from": 28383,
+        "to": 28397,
+        "reason": "the [studio] extra (issue #1782): cli/main.py learns the missing-extra refusal and the doctor's studio line, release_check's dependency guard learns the core-plus-studio list, and the README quick start and CONTRIBUTING's dev setup name the extra",
+        "issue": "#1782"
+      },
+      {
+        "from": 28397,
+        "to": 28797,
+        "reason": "README grew 400 bytes carrying the two routes in the lead \u2014 the #1977 rework's item 2 correction (#2480): the agent route stated as proved, the arriving hedge scoped to the local route",
+        "issue": "#2480"
+      },
+      {
+        "from": 28797,
+        "to": 28807,
+        "reason": "the served demo (issue #2456), re-saved on the merged tree: the demo flag and its public-name declaration on the CLI and the serving shell; the front door, config and decision records of the same change",
+        "issue": "#2456"
+      }
+    ]
+  },
  {
   "path": "ROADMAP.md",
   "bytes": 46029,
@@ -103,7 +115,7 @@
  },
  {
     "path": "design/code-map.md",
-    "bytes": 13847,
+    "bytes": 13841,
     "raises": [
       {
         "from": 12272,
@@ -343,7 +355,7 @@
  },
  {
     "path": "design/mcp-server.md",
-    "bytes": 115365,
+    "bytes": 116515,
     "raises": [
       {
         "from": 99404,
@@ -446,6 +458,12 @@
         "to": 115365,
         "reason": "issue #2313: the delivery-target seam \u2014 the send, its surfaces, and the docs and maps that name them, banked at landing over the merged tree",
         "issue": "#2313"
+      },
+      {
+        "from": 115365,
+        "to": 116515,
+        "reason": "the sheet_patterns check (issue #2400): the new read's module, its CLI and MCP wiring and verb-registration exemption, and the operation's rows in the MCP inventory, its detail row and its what-it-does index entry",
+        "issue": "#2400"
       }
     ]
   },
@@ -491,7 +509,7 @@
  },
  {
     "path": "docs/CONFIG.md",
-    "bytes": 20862,
+    "bytes": 20981,
     "raises": [
       {
         "from": 16885,
@@ -546,6 +564,12 @@
         "to": 20862,
         "reason": "issue #2390: the subject-scoping change's growth, stated against the refreshed base \u2014 the CONFIG.md passage and the scoped-record lines in the run surfaces (the per-file record stands in design/baseline-growth.d/2390-subject-scoping.json)",
         "issue": "#2390"
+      },
+      {
+        "from": 20862,
+        "to": 20981,
+        "reason": "the served demo (issue #2456), re-saved on the merged tree: the demo flag and its public-name declaration on the CLI and the serving shell; the front door, config and decision records of the same change",
+        "issue": "#2456"
       }
     ]
   },
@@ -599,7 +623,7 @@
  },
  {
     "path": "docs/INDEX.md",
-    "bytes": 48935,
+    "bytes": 49311,
     "raises": [
       {
         "from": 44717,
@@ -684,6 +708,12 @@
         "to": 48935,
         "reason": "issue #2313: the delivery-target seam \u2014 the send, its surfaces, and the docs and maps that name them, banked at landing over the merged tree",
         "issue": "#2313"
+      },
+      {
+        "from": 48935,
+        "to": 49311,
+        "reason": "the sheet_patterns check (issue #2400): the new read's module, its CLI and MCP wiring and verb-registration exemption, and the operation's rows in the MCP inventory, its detail row and its what-it-does index entry",
+        "issue": "#2400"
       }
     ]
   },
@@ -822,17 +852,23 @@
   ]
  },
  {
-  "path": "docs/decisions.md",
-  "bytes": 14092,
-  "raises": [
-   {
-    "from": 13706,
-    "to": 14092,
-    "reason": "the decisions log records that articulation and identity are named checks, decided against the subject's reference pictures, and that they stay off the one-image review",
-    "issue": "#2113"
-   }
-  ]
- },
+    "path": "docs/decisions.md",
+    "bytes": 15222,
+    "raises": [
+      {
+        "from": 13706,
+        "to": 14092,
+        "reason": "the decisions log records that articulation and identity are named checks, decided against the subject's reference pictures, and that they stay off the one-image review",
+        "issue": "#2113"
+      },
+      {
+        "from": 14092,
+        "to": 15222,
+        "reason": "the served demo (issue #2456), re-saved on the merged tree: the demo flag and its public-name declaration on the CLI and the serving shell; the front door, config and decision records of the same change",
+        "issue": "#2456"
+      }
+    ]
+  },
  {
   "path": "docs/design/design-questions.md",
   "bytes": 18648
@@ -850,51 +886,51 @@
   ]
  },
  {
-  "path": "docs/field-notes/practice/generated-files.md",
-  "bytes": 11216,
-  "raises": [
-   {
-    "from": 8167,
-    "to": 8470,
-    "reason": "the generated-files note records that main carries the MCP inventory table",
-    "issue": "#2102"
-   },
-   {
-    "from": 8470,
-    "to": 9103,
-    "reason": "the generated-files inventory gains the what-it-does index's carry row",
-    "issue": "#2103"
-   },
-   {
-    "from": 9103,
-    "to": 9526,
-    "reason": "the generated-files note records that main carries the CLI command table",
-    "issue": "#2101"
-   },
-   {
-    "from": 9526,
-    "to": 10024,
-    "reason": "the generated-files note's build-list row records that main carries the fixture build list",
-    "issue": "#2106"
-   },
-   {
-    "from": 9987,
-    "to": 10422,
-    "reason": "the generated-files note's variants row records that main carries the workflow API variants",
-    "issue": "#2105"
-   },
-   {
-    "from": 10422,
-    "to": 11127,
-    "reason": "the generated-files note gains the showcase page's carry row",
-    "issue": "#2104"
-   },
-   {
-    "from": 11127,
-    "to": 11216,
-    "reason": "the VRAM sync (issue #2110): vram_check gains the --write mode and the Fits judgement; VRAM.md's intro and the generated-files inventory row name the write",
-    "issue": "#2110"
-   }
-  ]
- }
+    "path": "docs/field-notes/practice/generated-files.md",
+    "bytes": 10744,
+    "raises": [
+      {
+        "from": 8167,
+        "to": 8470,
+        "reason": "the generated-files note records that main carries the MCP inventory table",
+        "issue": "#2102"
+      },
+      {
+        "from": 8470,
+        "to": 9103,
+        "reason": "the generated-files inventory gains the what-it-does index's carry row",
+        "issue": "#2103"
+      },
+      {
+        "from": 9103,
+        "to": 9526,
+        "reason": "the generated-files note records that main carries the CLI command table",
+        "issue": "#2101"
+      },
+      {
+        "from": 9526,
+        "to": 10024,
+        "reason": "the generated-files note's build-list row records that main carries the fixture build list",
+        "issue": "#2106"
+      },
+      {
+        "from": 9987,
+        "to": 10422,
+        "reason": "the generated-files note's variants row records that main carries the workflow API variants",
+        "issue": "#2105"
+      },
+      {
+        "from": 10422,
+        "to": 11127,
+        "reason": "the generated-files note gains the showcase page's carry row",
+        "issue": "#2104"
+      },
+      {
+        "from": 11127,
+        "to": 11216,
+        "reason": "the VRAM sync (issue #2110): vram_check gains the --write mode and the Fits judgement; VRAM.md's intro and the generated-files inventory row name the write",
+        "issue": "#2110"
+      }
+    ]
+  }
 ]

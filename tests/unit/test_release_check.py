@@ -50,11 +50,9 @@ class ReleaseCheck(unittest.TestCase):
         self.assertEqual(rc.media_problem("docs/media/home.png", 120 * 1024), [])
         self.assertIn("over the 400 KB", rc.media_problem("docs/media/home.png", 500 * 1024)[0])
         self.assertIn("belong in docs/media/", rc.media_problem("depthdriver/templates/art.png", 10)[0])
-        # The published demo's fixture pictures live in demo/files/, not docs/media/.
-        self.assertEqual(rc.media_problem("demo/files/hero-1.png", 5 * 1024), [])
-        self.assertIn("over the 400 KB", rc.media_problem("demo/files/hero-1.png", 500 * 1024)[0])
-        # Anywhere else under demo/ is still refused: only demo/files/ is allowed.
-        self.assertIn("belong in docs/media/", rc.media_problem("demo/hero-1.png", 10)[0])
+        # docs/media/ is the only home: anywhere else is refused (the
+        # published demo's demo/files/ allowance went with the demo,
+        # issue #2456).
 
     def test_generated_files_must_be_current(self):
         from unittest import mock
@@ -66,28 +64,6 @@ class ReleaseCheck(unittest.TestCase):
         # must make the staleness bite name that file.
         with mock.patch("depthdriver.core.buildlist.game_markdown", return_value="# changed\n"):
             self.assertIn("BUILD.md is stale", " ".join(rc.stale_generated()))
-
-    def test_demo_must_be_current(self):
-        # demo/ is a generated snapshot of the studio's answers (catalog,
-        # profiles, build list, scenarios); a stale copy fails here, not
-        # silently on the public Pages site.
-        self.assertEqual(rc.stale_demo(), [])
-
-    def test_demo_check_ignores_the_machines_own_host_name(self):
-        # #666: the comparison build runs under a pinned nameless host
-        # file, so a machine whose host.toml carries a [me] name must read
-        # the same verdict as CI (nameless) — before the pin, the build
-        # inherited the ambient host file, wrote the name into the
-        # snapshot's note records (updated_by), and a fresh demo reported
-        # stale on exactly the machines people develop on.
-        import os
-        from unittest import mock
-
-        with tempfile.TemporaryDirectory() as tmp:
-            named = Path(tmp) / "host.toml"
-            named.write_text('[me]\nname = "Some Developer"\n', encoding="utf-8")
-            with mock.patch.dict(os.environ, {"DD_HOST_FILE": str(named)}):
-                self.assertEqual(rc.stale_demo(), [])
 
     def test_packages_must_be_listed(self):
         self.assertEqual(rc.stale_packages(), [])
@@ -254,7 +230,6 @@ class ReleaseCheck(unittest.TestCase):
                        mock.patch.object(rc, "NAMES_ALLOW", root / "tools" / "project-names-allowlist.txt"),
                        mock.patch.object(rc, "PLAIN", root / ".depthdriver-denylist"),
                        mock.patch.object(rc, "stale_generated", lambda: []),
-                       mock.patch.object(rc, "stale_demo", lambda: []),
                        mock.patch.object(rc, "stale_packages", lambda: []),
                        mock.patch.object(rc, "dependency_lists", lambda: [])]
             for p in patches:
@@ -311,7 +286,6 @@ class ReleaseCheck(unittest.TestCase):
                        mock.patch.object(rc, "NAMES_ALLOW", root / "tools" / "project-names-allowlist.txt"),
                        mock.patch.object(rc, "PLAIN", root / ".depthdriver-denylist"),
                        mock.patch.object(rc, "stale_generated", lambda: []),
-                       mock.patch.object(rc, "stale_demo", lambda: []),
                        mock.patch.object(rc, "stale_packages", lambda: []),
                        mock.patch.object(rc, "dependency_lists", lambda: [])]
             for p in patches:

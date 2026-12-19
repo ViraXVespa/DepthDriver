@@ -69,18 +69,6 @@ GENERATED = [
         "stage": ["tests/fixtures/minigame/depthdriver/BUILD.md"],
     },
     {
-        "name": "the Pages demo (demo/)",
-        "patterns": ["demo/"],
-        "command": ["tools/build_pages_demo.py", "--out", "demo"],
-        "display": "python tools/build_pages_demo.py --out demo",
-        "sources": ["depthdriver/studio/", "depthdriver/core/",
-                    "depthdriver/catalog/",
-                    "tools/pages_demo/", "tools/build_pages_demo.py",
-                    "tests/fixtures/minigame/"],
-        "kind": "whole",
-        "stage": ["demo"],
-    },
-    {
         "name": "the studio app bundle (depthdriver/studio/app/dist/)",
         "patterns": ["depthdriver/studio/app/dist/"],
         "command": ["tools/build_app.py"],
@@ -281,9 +269,8 @@ def resolve(root: Path) -> int:
     problems: list[str] = []
     resolved: list[str] = []
     # Registry order is resolution order: an entry whose source is another
-    # entry's generated file (the demo snapshots the fixture's BUILD.md)
-    # sees that file already resolved when its turn comes, because the
-    # conflict state is re-read for every entry.
+    # entry's generated file sees that file already resolved when its
+    # turn comes, because the conflict state is re-read for every entry.
     for entry in GENERATED:
         stages = unmerged(root)
         files = [p for p in sorted(stages) if entry_for(p) is entry]
