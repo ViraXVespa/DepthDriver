@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":16786,"issue":"#2474","path":"tools/carry_guard.py","reason":"the FLAT_LIMIT cure (issue #2474): carry_guard refuses a tiered ruleset that declares no docs-size limit, in plain words, instead of falling back to a restated default of its own — the growth is the refusal's statement and its docstring","to":17097}]

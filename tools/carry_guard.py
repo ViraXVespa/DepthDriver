@@ -74,9 +74,12 @@ surfaces to main, and the derived surfaces its output can move:
 
 The judgement mirrors the docs-size prove's ratchet for the
 files a carry moves (GameRight's docssize, tiers mode): the
-tiers, the default limit, and any declared components are read
+tiers, the docs-size limit, and any declared components are read
 from design/prove_rules.yaml, and the recorded debt from
-design/docs-baseline.json. A tree whose ruleset declares no
+design/docs-baseline.json. The limit is read, never restated:
+a ruleset that declares tiers but no limit fails the carry
+closed, rather than being repaired from a number of this
+guard's own. A tree whose ruleset declares no
 tiers carries no ratchet — the flat sweep fails nothing — and
 the guard says so and passes. A ruleset or baseline the guard
 cannot read fails the carry closed: a judge that cannot read
@@ -104,7 +107,6 @@ from depthdriver import yamlio  # noqa: E402
 RULESET = "design/prove_rules.yaml"
 BASELINE = "design/docs-baseline.json"
 GROWTH_DIR = "design/baseline-growth.d"
-FLAT_LIMIT = 8000  # the docs-size sweep's own default, when a ruleset sets none
 DOC_BASES = ("design", "docs", ".grok/skills")
 SKIP_PREFIXES = ("design/changelog/", "design/refs/", "design/tasks/")
 
@@ -154,7 +156,9 @@ def load_ruleset(root: Path):
         return None, ""
     if not isinstance(tiers_spec, dict):
         return None, f"{RULESET}: docs-size declares its tiers as {tiers_spec!r}, not a mapping of names to settings, so the guard cannot mirror the prove's judgement"
-    limit = spec.get("limit", FLAT_LIMIT)
+    limit = spec.get("limit")
+    if limit is None:
+        return None, f"{RULESET}: docs-size declares tiers but no limit; the guard reads the limit from the ruleset and does not restate the prove's carried default, so declare `limit:` under docs-size in {RULESET}"
     if not isinstance(limit, int) or limit < 0:
         return None, f"{RULESET}: docs-size declares its default limit as {limit!r}, not a byte count, so the guard cannot mirror the prove's judgement"
     tiers = []

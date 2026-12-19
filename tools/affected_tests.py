@@ -132,6 +132,12 @@ def pr_modules(files: list[str]) -> set[str]:
 # - The trigger evals are a unit test (tests/unit/test_trigger_evals.py),
 #   selected by the module mapping above when the MCP package changes;
 #   the index they score against is their subject, not a freshness guard.
+#
+# The registry's agreement with the suite record (design/suite-map.md,
+# issue #2367) is pinned by tests/unit/test_affected_tests.py's
+# SuiteMapAgreement (issue #2368): the record's guards section names
+# this registry minus the prove umbrella's own checks, plus release,
+# and every pattern below names a path that stands in the tree.
 GUARD_INPUTS: dict[str, tuple[str, ...]] = {
     # design/roadmap.yaml and its renders (ROADMAP.md, roadmap-badge.json),
     # judged by the GameRight tooling. README.md is not an input:
@@ -191,7 +197,7 @@ GUARD_INPUTS: dict[str, tuple[str, ...]] = {
     # dd check on the fixture game validates the game against the whole
     # data ecosystem; its inputs are broad by nature.
     "dd_check": ("depthdriver/", "tests/fixtures/minigame/", "workflows/",
-                 "schemas/", "bricks/", "profiles/", "scenarios/", "styles/",
+                 "schemas/", "bricks/", "profiles/", "styles/",
                  "glyphs/", "dd.py"),
     # The mesh set's manifest contract (tools/meshset_check.py over
     # setlib.validate_manifest): the committed manifest itself, the

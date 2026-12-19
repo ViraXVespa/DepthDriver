@@ -2256,7 +2256,7 @@
  },
  {
     "path": "tools/affected_tests.py",
-    "bytes": 27642,
+    "bytes": 27967,
     "raises": [
       {
         "from": 25726,
@@ -2305,6 +2305,12 @@
         "to": 27666,
         "reason": "issue #2403 (the banned-word scrub 3/5): the remaining code's accounting word is renamed in plain words; the longer plain words grow two files past their recorded sizes; the growth stands as recorded debt",
         "issue": "#2403"
+      },
+      {
+        "from": 27642,
+        "to": 27967,
+        "reason": "the suite-record agreement pin's registry note (issue #2368): GUARD_INPUTS' header now states the agreement the SuiteMapAgreement pins check, and the dead scenarios/ pattern retires \u2014 the growth is the note",
+        "issue": "#2368"
       }
     ]
   },
@@ -2403,17 +2409,23 @@
   ]
  },
  {
-  "path": "tools/carry_guard.py",
-  "bytes": 16786,
-  "raises": [
-   {
-    "from": null,
-    "to": 16786,
-    "reason": "the carry guard (issue #2133) is one read with its denomination table in its docstring — the table is the issue's owed denomination, written where the carries' operators read it, and the file stands over the cap by that record's size",
-    "issue": "#2133"
-   }
-  ]
- },
+    "path": "tools/carry_guard.py",
+    "bytes": 17097,
+    "raises": [
+      {
+        "from": null,
+        "to": 16786,
+        "reason": "the carry guard (issue #2133) is one read with its denomination table in its docstring \u2014 the table is the issue's owed denomination, written where the carries' operators read it, and the file stands over the cap by that record's size",
+        "issue": "#2133"
+      },
+      {
+        "from": 16786,
+        "to": 17097,
+        "reason": "the FLAT_LIMIT cure (issue #2474): carry_guard refuses a tiered ruleset that declares no docs-size limit, in plain words, instead of falling back to a restated default of its own \u2014 the growth is the refusal's statement and its docstring",
+        "issue": "#2474"
+      }
+    ]
+  },
  {
     "path": "tools/check_pr.py",
     "bytes": 34956,
