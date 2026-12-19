@@ -960,10 +960,19 @@ class Store:
         the approval. A picture whose file stands nowhere cannot be
         kept; the export names that gap when it is asked. A name
         clash inside the folder takes the Studio judge's own cure:
-        the source folder's name prefixes the file name."""
+        the source folder's name prefixes the file name.
+
+        The fold keeps the store's own scratch-standing pictures —
+        the run outputs under the wip folder, whose home was always
+        temporary. A picture standing at a deliberate path elsewhere
+        (a hand placement outside the folder, another subject's art)
+        is left where it stands: readers read it there, and if a
+        contract lift names it, the export names where it stands
+        rather than the store rearranging it on an unrelated save."""
         from depthdriver.core import pictures as picreg
 
         folder = self.lay.subjects / doc["type"] / doc["id"]
+        wip = self.lay.wip.resolve()
         for entry in picreg.registry(doc).values():
             if not isinstance(entry, dict) or entry.get("state") != "approved":
                 continue
@@ -978,6 +987,8 @@ class Store:
                 continue
             if src.resolve().parent == folder.resolve():
                 entry["kept"] = self._picture_rel(src)
+                continue
+            if wip not in src.resolve().parents:
                 continue
             dest = folder / src.name
             if dest.is_file() and not _same_bytes(dest, src):
