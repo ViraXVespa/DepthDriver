@@ -67,18 +67,24 @@ file_types:
 
 # The row→door join (the door axis of the adopted door/row
 # triage, GameRight #469): a door may declare the code-map
-# systems its doc governs in a `systems:` list — the batch
-# packet for a row (`gameright doc roadmap batch --row
-# <system>`) ingests its governing doors' packets, so the
-# join is declared here, never guessed from prose. Every
-# code-map row needs a join decision: a door's `systems:`
-# list, or a deliberate entry in the top-level
-# `doorless_systems:` list below. `gameright doc roadmap
-# check` judges a declared join like the code map itself —
-# an undecided row fails it, and a batch packet on an
-# undecided row refuses outright. A row may be governed by
-# several doors (the packet ingests them all); a door may
-# govern several rows, or none: the index and code-map
+# systems its doc governs in a `systems:` list — the join
+# is declared here, never guessed from prose. The gather
+# packet for a job's work assembles by the job's address
+# from this map: the job's doc, the door's `read_when`,
+# and the code-map row of every system a door joins here.
+# The batch packet for a row (`gameright doc roadmap
+# batch --row <system>`) stands as the batch owner's
+# queue ingestion, ingesting its governing doors'
+# packets; its use as the gather packet for a job's work
+# is retired. Every code-map row needs a join decision:
+# a door's `systems:` list, or a deliberate entry in the
+# top-level `doorless_systems:` list below. `gameright
+# doc roadmap check` judges a declared join like the
+# code map itself — an undecided row fails it, and a
+# batch packet on an undecided row refuses outright. A
+# row may be governed by several doors (the batch packet
+# ingests them all); a door may govern several rows, or
+# none: the index and code-map
 # doors route the design docs' own organization, and
 # story-scenes' built code rides the Studio row under
 # studio-rebuild — its doc's subject files by door, per
