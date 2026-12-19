@@ -69,6 +69,10 @@ def step_record(game, plan, *, route: str, job_id: str) -> dict:
         record["streams_excluded"] = list(plan.streams_excluded)
     if plan.composed.get("scoped"):
         record["scoped"] = plan.composed["scoped"]
+    if getattr(plan, "panel", None):
+        # The panel row this run was for (issue #2513): the registry
+        # entry carries it, and the step's per-panel count reads it.
+        record["panel"] = plan.panel
     return record
 
 
@@ -86,6 +90,27 @@ def register_back(game, store, subject: str, plan, *, route: str,
     if not subject or not plan.saved or not store.exists(subject):
         return []
     doc = store.load(subject)
+    panel = getattr(plan, "panel", None)
+    if panel:
+        # A named panel files against a row of the step's own table
+        # (issue #2513): a row the table does not hold, or a step
+        # holding no panels table at all, refuses in plain words —
+        # the artifact is never filed against a row that does not
+        # stand. This is the validation the answer-only path reaches
+        # without the composer's own refusal in front of it.
+        from depthdriver.drivers.run import RunError
+        from depthdriver.style import panels as panel_comp
+
+        fields = ((doc.get("sections") or {}).get(step) or {}).get("data") or {}
+        rows = panel_comp.panel_rows(fields)
+        if not rows:
+            raise RunError(f"panel {panel} is named for the {step} step, but "
+                           "that step holds no panels table — a panel files "
+                           "only against a row of a panels step")
+        if panel_comp.panel_row(fields, panel) is None:
+            ids = ", ".join(str(r.get("id")) for r in rows if r.get("id"))
+            raise RunError(f"There is no panel called {panel} on this step. "
+                           f"Its panels are: {ids}.")
     record = step_record(game, plan, route=route, job_id=job_id)
     added = []
     for path in plan.saved:

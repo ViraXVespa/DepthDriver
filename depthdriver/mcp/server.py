@@ -2408,11 +2408,14 @@ def _generate_tools() -> list[_Tool]:
                     pick=_opt(_strs("references from the subject's pool to feed this run")),
                     drop=_opt(_strs("references to leave out of this run")),
                     exclude=_opt(_strs("stream names to leave out of the subject this run reads")),
-                    panel=_opt(_str("the panel row this run makes, on a step that makes one picture per panel row (a story scene's panels step): the run is planned from that row — its words, its cast's lent pictures"))),
+                    panel=_opt(_str("the panel row this run makes, on a step that makes one picture per panel row (a story scene's panels step): the run is planned from that row — its words, its cast's lent pictures — and its step request names the row"))),
               _h_generate_start),
         _Tool("generate_answer", "Answer a standing agent-route generation run: the "
               "artifact files you made with your own tools from the run's step request, "
-              "the tool you used, and the cost when your route carries one. The waiting "
+              "the tool you used, and the cost when your route carries one. When the "
+              "run's request names a panel row (a panels step's run), name that panel "
+              "back: the artifact is filed against that panel row, and an answer "
+              "naming a different panel is refused in plain words. The waiting "
               "job files the artifacts and writes the step record itself (its sha256 is "
               "computed at filing, never reported). An answer naming a file that is not "
               "of the family the step makes is refused in plain words and the run keeps "
@@ -2422,7 +2425,8 @@ def _generate_tools() -> list[_Tool]:
                     job=_str("the job id generate_start returned"),
                     files=_strs("the artifact files you made, one per output"),
                     tool=_opt(_str("the tool that made them; the game's declaration is the fallback")),
-                    cost=_opt(_str("what the run cost, in your route's own terms"))),
+                    cost=_opt(_str("what the run cost, in your route's own terms")),
+                    panel=_opt(_str("the panel row this answer is for, when the run's step request names one (a panels step's run): the artifact files against that row"))),
               _h_generate_answer),
         _Tool("generate_status", "One generation run as it stands: its job, and — while "
               "an agent-route run waits — the step request it waits on (the composed "
@@ -2493,7 +2497,8 @@ def _h_generate_answer(server: "Server", args: dict) -> dict:
         raise ValueError(f"no generation run {args['job']!r}")
     session = execute.session_dir(server.backend.store.game, job.id)
     backends.write_answer(session, [Path(f) for f in args["files"]],
-                          tool=args.get("tool"), cost=args.get("cost"))
+                          tool=args.get("tool"), cost=args.get("cost"),
+                          panel=args.get("panel"))
     return _generate_view(server, job)
 
 

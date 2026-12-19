@@ -178,6 +178,11 @@ def request_from_plan(plan, *, type_id: str, step: str, subject: str | None,
                "warnings": list(plan.warnings)}
     if plan.composed.get("scoped"):
         request["scoped"] = plan.composed["scoped"]
+    if getattr(plan, "panel", None):
+        # A panels step's run names its panel row on the request itself
+        # (issue #2513), so the answer can name it back and register-back
+        # can file the artifact against that row.
+        request["panel"] = plan.panel
     if mesh is not None:
         request["mesh"] = str(mesh)
     if mask is not None:
@@ -316,6 +321,11 @@ class AgentBackend(Backend):
             / f"{plan.workflow['kind']}-{int(time.time())}")
         session.mkdir(parents=True, exist_ok=True)
         request = dict(request)
+        panel_words = (
+            f" This run makes panel {request['panel']}: name it back in "
+            f"the answer (\"panel\": \"{request['panel']}\") so the "
+            "artifact is filed against that panel row."
+            if request.get("panel") else "")
         request["answer"] = (
             "Generate the artifact this request names with your own tools, "
             "then answer: write answer.json in this folder — "
@@ -323,7 +333,7 @@ class AgentBackend(Backend):
             "\"tool\": \"<the tool you used>\", \"cost\": \"<what it cost, when "
             "your route carries a cost>\"} — or answer through DepthDriver "
             "(dd run-answer, the MCP generate_answer). DepthDriver files the "
-            "artifacts and writes the step record itself.")
+            "artifacts and writes the step record itself." + panel_words)
         _write_json(session / REQUEST_FILE, request)
         if emit is not None:
             emit("request", f"the {self.id} route waits on the agent's tools",
@@ -342,6 +352,11 @@ class AgentBackend(Backend):
                     f"local route")
             time.sleep(0.2)
         answer = _read_answer(answer_path, request)
+        if answer.get("panel"):
+            # The answer's panel (validated against the request's in
+            # _read_answer) rides the plan into the step record, so
+            # register-back files the artifact against that panel row.
+            plan.panel = str(answer["panel"])
         leaf = f"{request.get('subject') or request.get('type')}-{request.get('step')}"
         folder = dest or (game.wip / "gen" / leaf)
         folder.mkdir(parents=True, exist_ok=True)
@@ -401,15 +416,32 @@ def _read_answer(path: Path, request: dict) -> dict:
             raise BackendError(f"the answer names {f.name}, a {f.suffix.lower()} "
                                f"file, but this step makes {makes} "
                                f"({'/'.join(exts)})")
+    # The panel identity (issue #2513): a request that names a panel row
+    # is answered for that row. An answer naming a different panel is
+    # refused — it is never filed against a row it was not made for —
+    # and the effective panel (the answer's when it names one, else the
+    # request's) is stated on the returned answer for the step record.
+    asked = str(request.get("panel") or "").strip()
+    named = str(doc.get("panel") or "").strip()
+    if asked and named and named != asked:
+        raise BackendError(f"the request names panel {asked}, but the answer "
+                           f"names panel {named} — an answer is filed against "
+                           f"the panel its request named; answer for {asked}, "
+                           f"or start a run for {named} instead")
+    effective = named or asked
+    if effective:
+        doc["panel"] = effective
     return doc
 
 
 def write_answer(session: Path, files: list[Path], *, tool: str | None = None,
-                 cost: object = None) -> Path:
+                 cost: object = None, panel: str | None = None) -> Path:
     """Write one agent session's answer — the surface `dd run-answer`
     and the MCP `generate_answer` share, so an answer is the same
     record whichever face wrote it. The files are named as given; the
-    waiting backend checks them against the request when it wakes."""
+    waiting backend checks them against the request when it wakes. A
+    panel names the panel row the answer is for (issue #2513), on a
+    run whose request names one."""
     session = Path(session)
     if not (session / REQUEST_FILE).is_file():
         raise BackendError(f"no step request stands in {session} — there is "
@@ -422,6 +454,8 @@ def write_answer(session: Path, files: list[Path], *, tool: str | None = None,
         doc["tool"] = tool
     if cost not in (None, ""):
         doc["cost"] = cost
+    if panel:
+        doc["panel"] = panel
     _write_json(session / ANSWER_FILE, doc)
     return session / ANSWER_FILE
 

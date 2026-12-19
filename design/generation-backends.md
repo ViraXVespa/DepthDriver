@@ -38,7 +38,13 @@ the **step request** (schema `dd.step-request/1`):
   audio, a mesh, or text — the artifact family the workflow kind
   produces);
 - the step record's standing half: the workflow id and the settings
-  that reached the work.
+  that reached the work;
+- the panel row, when the step is a panels step and the run is for
+  one row (issue #2513): the request names it under `panel`, the
+  answer names it back, and register-back files the artifact against
+  that row, so the step's per-panel count moves as panels land. An
+  answer naming a different panel than its request is refused in
+  plain words and never filed.
 
 What a backend returns is the **step outcome**: the artifact files it
 made, and its provenance — the tool that made them, and the cost when

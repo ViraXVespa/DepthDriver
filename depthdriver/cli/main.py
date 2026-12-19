@@ -1316,7 +1316,8 @@ def cmd_run_answer(args) -> int:
         session = execute.session_dir(game, args.session)
     try:
         path = backends.write_answer(session, [Path(f) for f in args.file or []],
-                                     tool=args.tool, cost=args.cost)
+                                     tool=args.tool, cost=args.cost,
+                                     panel=getattr(args, "panel", None))
     except backends.BackendError as exc:
         print(f"{NAME}: {exc}")
         return 1
@@ -1532,6 +1533,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--file", action="append", required=True, help="one artifact file you made (repeat per file)")
     s.add_argument("--tool", help="the tool that made them (the step record names it; the game's declaration is the fallback)")
     s.add_argument("--cost", help="what the run cost, in your route's own terms, when it carries a cost")
+    s.add_argument("--panel", help="the panel row this answer is for, when the run's step request names one (a panels step's run): the artifact files against that row")
     s.set_defaults(fn=cmd_run_answer)
     s = sub.add_parser("keyset", help="generate a subject's pose keys as one set against a master key's skeleton (needs ComfyUI)")
     s.add_argument("--game")
