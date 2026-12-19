@@ -401,7 +401,7 @@ class Plan(Base):
     def test_a_step_with_its_own_words_composes_as_before(self):
         # The floor is a floor, not a rewrite: a step carrying its own
         # words gains nothing — the lore description does not ride
-        # along beside them (issue #2391's denomination).
+        # along beside them (issue #2391's statement).
         from depthdriver.core.store import Layout, Store
         from depthdriver.data import set_field
 

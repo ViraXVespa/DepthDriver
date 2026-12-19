@@ -12,8 +12,8 @@ pattern's other face.
 
 Two repos that consume each other used to trade **installed
 copies**: the consumer pinned, installed, or vendored a snapshot of
-the producer, and every verdict the consumer issued was denominated
-in a copy that could silently lag the producer's main. The pin was
+the producer, and every verdict the consumer issued was issued against
+a copy that could silently lag the producer's main. The pin was
 abolished and then the snapshot remained — latest-always installs
 still judge with whatever a package index last served. The
 Author's ruling replaces the snapshot with the tree itself:
@@ -25,7 +25,7 @@ Author's ruling replaces the snapshot with the tree itself:
 
 ## The four terms
 
-Every instantiation denominates itself in these four terms:
+Every instantiation states itself in these four terms:
 
 - **Residence** — how the dependency sits in the host setup. The
   dependency is a **live checkout beside the host** (a sibling
@@ -88,7 +88,7 @@ Every instantiation denominates itself in these four terms:
    work-starting carrier. Between them, advancement fires when a
    pull merges and when a branch is checked out; a no-op pull
    advances nothing, and `advance` is the manual verb for that
-   case — the pattern denominates this limit rather than hiding
+   case — the pattern names this limit rather than hiding
    it.
 4. **The finder rule** for consumed tooling: the consumer's gate
    tools resolve the partner's executable in their standing order
@@ -121,7 +121,7 @@ route.
   into a venv whose coupling marker names the tree that advanced —
   a venv coupled to another checkout of the partner is not the
   advance's business. A partner change that alters the dependency
-  set itself is a `setup` re-run — denominated here so nobody
+  set itself is a `setup` re-run — named here so nobody
   reads a stale dependency set as the pattern failing silently.
 - Per-clone setup is one command and idempotent; a fresh clone is
   uncoupled until it runs, and says so (`status`) rather than
@@ -135,7 +135,7 @@ measured case (verified 2026-12-15): the wrapper forces
 `core.hooksPath=/dev/null` for plain invocations and quarantines
 repo-local keys it does not recognise — a written
 `coupling.<name>.path` is gone at read-back. Two things carry such
-a host, and the pattern denominates both rather than pretending
+a host, and the pattern names both rather than pretending
 the wrapper away: the **declared sibling default** (every house
 layout keeps coupled checkouts as siblings, so resolution lands
 without config), and the caller's lever for the hooks,

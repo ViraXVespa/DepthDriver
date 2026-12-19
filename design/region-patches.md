@@ -16,7 +16,7 @@ This design makes the covered class of edits a **patch**: a small
 record that declares the region it may touch *before* the edit, binds
 itself to the state it read, applies atomically or not at all, and
 reports a counted audit of what changed inside the region and what
-changed outside it. The edit becomes a denominated act — stored,
+changed outside it. The edit becomes a recorded act — stored,
 diffed, reviewed and replayed as a document — instead of a side
 effect to reconstruct.
 
@@ -73,7 +73,7 @@ precondition and its ops; an application adds the audit counts.
 That document is the edit — review, replay and the tune loop work
 on it directly. Reverting one named patch out of a stack of landed
 patches needs the state-set form (patches as individually
-disableable state), which this design denominates as follow-on
+disableable state), which this design names as follow-on
 work, not as part of the first slice.
 
 ## The transport: the grammar is the safety
@@ -122,7 +122,7 @@ the stdin route. The payload is written for the sending agent, so
 the recovery is one turn by design, including for the weakest
 driver on the surface.
 
-## What stands, and what is denominated follow-on
+## What stands, and what is named follow-on
 
 Standing with this design: the format and its applier in the
 Imaging row (`depthdriver/imaging/regionpatch.py`), the
@@ -134,9 +134,9 @@ file. The verb also rides the MCP route with this landing: the MCP
 server's `img` root serves every `dd img` operation, so `patch`
 stands in its inventory (84 operations) with no MCP-side code —
 the route was already the road; the edit's home is the Imaging
-row, as the discovery denominated it.
+row, as the discovery named it.
 
-Denominated follow-on, filed as its own issue at this landing:
+Named follow-on, filed as its own issue at this landing:
 bringing more of the non-generative edit class under the contract
 as patch ops; resolving `part` addressing from the store's own
 records instead of a caller-supplied map; the state-set form

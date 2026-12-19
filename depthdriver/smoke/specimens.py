@@ -4,12 +4,12 @@ itself on those and no others (issue #2348).
 
 The ruling (2026-12-17, DD #2340 and DD #431): the watcher keeps
 running reclassified as corpus feed, and its VL phase is *metered* to
-DD #2340's denominated specimen list — the cases the tuning programme
+DD #2340's declared specimen list — the cases the tuning programme
 names as specimens get their reviews; every other case's review phase
 does not run. The machine checks run unmetered over the whole owed
 backlog: fingerprints, geometry, telemetry are facts, and facts are
 not the meter's business. The meter grows only as #2340's
-denomination grows, on the record.
+declaration grows, on the record.
 
 The list is a store of its own beside the ledger, in the
 documented-issue map's style (smoke/docissues.py): `vl-specimens.json`
@@ -42,7 +42,7 @@ settles.kind "residue" — instead of standing silent.
 The mark does mechanical work. `named` names only the pairs the
 review phase may spend on: a residue record names its specimen for
 the record (the programme reads it back through `residue`) and holds
-its case out of review, exactly as the denomination holds a residue
+its case out of review, exactly as the declaration holds a residue
 specimen — not reviewed, counted in no denominator. A record that
 states less than the declaration is refused at the write, on the
 enrolment guard's legs: the writer is where the form is enforced,
@@ -59,10 +59,10 @@ record into damage and break the fail-safe's shape. `save` writes
 carried, and every record the /2 writer writes carries the
 declaration.
 
-The list's growth path is one call: when #2340's denomination names
+The list's growth path is one call: when #2340's declaration names
 new specimens, the staging that names them calls `add_specimen` in
 the same act, so the list's new form is written by the act that
-denominated it, never reconstructed later from the issue's prose.
+declared it, never reconstructed later from the issue's prose.
 HQ owns the list's integrity; the tuning programme's seats write it.
 
 A missing list file is an empty list, and an empty list meters
@@ -97,7 +97,7 @@ def list_path(ledger_file: Path | None = None) -> Path:
 
 def load(path: Path | None = None) -> dict:
     """The list document. A missing file is an empty list — the
-    meter's denominated default, not an error. A file that is not a
+    meter's declared default, not an error. A file that is not a
     specimen list raises, and the watch holds its standing meter
     until the file reads again. Documents of either standing schema
     (/1 and /2) load; a schema id this code does not know is not a
@@ -117,7 +117,7 @@ def load(path: Path | None = None) -> dict:
 
 def save(doc: dict, path: Path | None = None) -> dict:
     """Write the list atomically in the /2 form, records sorted by
-    case then fingerprint so the file's diff is the denomination's
+    case then fingerprint so the file's diff is the declaration's
     diff. Records carried from a /1 file keep their fields as
     carried; the document's schema is /2 from this write on."""
     path = path or list_path()
@@ -285,7 +285,7 @@ def named(doc: dict) -> set[tuple[str, str]]:
     halves — a record for a case's older run names that run, not
     whatever stands there now. A residue record does not name its
     pair for review: its specimen stands in the record, held out of
-    the review phase the denomination holds it out of."""
+    the review phase the declaration holds it out of."""
     out: set[tuple[str, str]] = set()
     for record in doc.get("specimens") or []:
         if is_residue(record):

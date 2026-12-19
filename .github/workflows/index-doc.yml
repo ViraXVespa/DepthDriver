@@ -36,7 +36,7 @@ name: What-it-does index
 # cause. The step before the commit runs tools/carry_guard.py,
 # which fails this job closed on exactly that, naming the re-save
 # the baseline is owed; the re-save then lands in a pull request,
-# where the pawl and the prove judge it. The full denomination of
+# where the pawl and the prove judge it. The full growth record of
 # which derived surfaces each carry can move stands in
 # tools/carry_guard.py (issue #2133).
 

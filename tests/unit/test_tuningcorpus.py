@@ -18,7 +18,7 @@ import unittest
 from depthdriver.smoke.tuningcorpus import check_bar_set
 
 # The pinned artifact's own hash: building/views' r8 draw, viewed by
-# the seat that denominated the fix (a coherent building front
+# the seat that recorded the fix (a coherent building front
 # elevation — gabled roof, plank walls, lit lantern, bench) and held
 # in the corpus's keeping under this hash.
 PINNED_SHA = "67ee8ef2a79b727a65ca78c6702d4cf86c1b6fa002464173444a9f247bd0d4e4"

@@ -220,7 +220,7 @@ principles as written." The short form lives in
     *Answers: editing drivers/run.py, comfy/workflows.py or comfy/client.py staling 0 of 122 cases, with no ComfyUI or node-pack version on the ledger entry. (#1754; the judge's code entered the fingerprint under #717.)*
 15. Every outcome traces to a record, a set-aside, or an alarm. A verdict class that records without consequence, an exception that escapes the runner, or a case retried forever at the head of the queue is a defect in the suite, not weather.
     *Answers: 309 identical blocked attempts on one case over two days while the queue behind it starved. (#1979, with #1981 and #1982.)*
-16. A VL verdict is evidence of a stated denomination, not ground truth. It carries its substrate — model, prompt assembly, fingerprint — on its face, and it can be refuted on its face; the ledger of its misses is kept so its reliability is measured, not assumed.
+16. A VL verdict is evidence of a stated declaration, not ground truth. It carries its substrate — model, prompt assembly, fingerprint — on its face, and it can be refuted on its face; the ledger of its misses is kept so its reliability is measured, not assumed.
     *Answers: the VL-miss ledger (#1008) — 58 entries at this drafting — and the unreliable-judge flags the geometric cases were leaning on. (#876, #879, #1693, via #1767.)*
 
 ### Failures, flakes, and upkeep

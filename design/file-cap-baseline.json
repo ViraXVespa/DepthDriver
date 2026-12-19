@@ -866,7 +866,7 @@
  },
  {
     "path": "depthdriver/data/sheetcheck.py",
-    "bytes": 26118,
+    "bytes": 26112,
     "raises": [
       {
         "from": null,
@@ -1757,7 +1757,7 @@
   },
  {
     "path": "depthdriver/smoke/specimens.py",
-    "bytes": 14986,
+    "bytes": 14972,
     "raises": [
       {
         "from": null,
@@ -2520,23 +2520,29 @@
     ]
   },
  {
-  "path": "tools/issue_sort.py",
-  "bytes": 22034,
-  "raises": [
-   {
-    "from": null,
-    "to": 20833,
-    "reason": "issue #1901: the issue sorter is a new over-cap tool file, denominated in design/baseline-growth.d/",
-    "issue": "#1901"
-   },
-   {
-    "from": 20833,
-    "to": 22034,
-    "reason": "the state-label consolidation: route.py gains derive_state and the sorter stops writing state labels",
-    "issue": "#2242"
-   }
-  ]
- },
+    "path": "tools/issue_sort.py",
+    "bytes": 22045,
+    "raises": [
+      {
+        "from": null,
+        "to": 20833,
+        "reason": "issue #1901: the issue sorter is a new over-cap tool file, denominated in design/baseline-growth.d/",
+        "issue": "#1901"
+      },
+      {
+        "from": 20833,
+        "to": 22034,
+        "reason": "the state-label consolidation: route.py gains derive_state and the sorter stops writing state labels",
+        "issue": "#2242"
+      },
+      {
+        "from": 22034,
+        "to": 22045,
+        "reason": "the banned-word prose rename: the plain words run longer in tools/issue_sort.py and design/issue-organization.md and shorter in the five files that shrank",
+        "issue": "#2404"
+      }
+    ]
+  },
  {
   "path": "tools/meshset/construct.py",
   "bytes": 10045

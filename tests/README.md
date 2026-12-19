@@ -31,7 +31,7 @@ Author's ruling on issue #1846 (2026-12-14) — is in
 13. A verdict names its cause class; a setup failure is never recorded as `fail`.
 14. A verdict is only as good as its fingerprint — everything the result depends on is inside it.
 15. Every outcome traces to a record, a set-aside, or an alarm.
-16. A VL verdict is denominated evidence, not ground truth; its misses are ledgered so its reliability is measured.
+16. A VL verdict is stated evidence, not ground truth; its misses are ledgered so its reliability is measured.
 
 **Failures, flakes, upkeep**
 

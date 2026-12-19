@@ -1,9 +1,9 @@
 # The training runner's defaults (issue #1013, piece B): per-architecture
-# starting denominations for `dd data train-lora`. These are config, not
+# starting values for `dd data train-lora`. These are config, not
 # code — a run names its own values when it disagrees, and every value a
 # run used stands in its run record either way. The numbers are starting
-# denominations, proven or redrawn by the first real run per architecture
-# (the denomination on issue #1013 says so in those words).
+# values, proven or redrawn by the first real run per architecture
+# (the record on issue #1013 says so in those words).
 #
 # flags ride the route's train step as the trainer's own switches: the
 # FLUX.2 set is musubi-tuner's fp8 form for a 16 GB card (--fp8_base and

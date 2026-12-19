@@ -7,7 +7,7 @@ execution route the project declares — the local ComfyUI route, or an
 agent's own image/video tools standing in for it — behind one shared
 step contract, so the media source can be swapped per project without
 the step, its record, or its checks changing shape. This is issue
-#1808's build, denominated by the blocker census on #2362: until this
+#1808's build, named by the blocker census on #2362: until this
 landed, the run path's only execution protocol was the ComfyUI
 client's (upload a filled graph, queue it, wait, save), the MCP
 surface exposed only a run's dry plan, and a substituted run left no

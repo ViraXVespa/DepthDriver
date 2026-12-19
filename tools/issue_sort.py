@@ -42,7 +42,7 @@ sweep for misses (the workflow's schedule leg). Per issue it:
   the record (her ruling: a machine-guessed row is posted as a
   suggestion until someone confirms it). The row comes from the
   issue's own record first (its Predicted row birth field or its
-  denomination comment, read by tools/route.py's derivation), then
+  board-finish derivation comment, read by tools/route.py's derivation), then
   from a community template's standing per-template default
   (benchmark -> Bench, style pack -> Style, ...), then from the
   files the body names, owned through GameRight's exact code-map
