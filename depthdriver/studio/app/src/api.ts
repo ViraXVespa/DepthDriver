@@ -24,12 +24,41 @@ export class ApiFailure extends Error {
   }
 }
 
+/** The studio could not be reached at all — the server stopped,
+ * the network dropped, the PC slept. fetch() answers that with
+ * the browser's own exception text, which is different in every
+ * browser and is never copy; this typed error carries the one
+ * designed sentence instead (the PIN gate's standing words for
+ * the same fact, issue #1899). */
+export class StudioUnreachable extends Error {
+  constructor() {
+    super("The studio could not be reached.");
+    this.name = "StudioUnreachable";
+  }
+}
+
+/** The words a screen may show for a failed read (issue #1899):
+ * an ApiFailure's own message — the studio's designed words for
+ * that answer — the unreachable sentence, or, for anything else,
+ * the unreachable sentence again. An unknown error's own text
+ * never reaches a screen. */
+export function errorWords(err: unknown): string {
+  if (err instanceof ApiFailure) return err.message;
+  if (err instanceof StudioUnreachable) return err.message;
+  return "The studio could not be reached.";
+}
+
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const res = await fetch(`/api/studio${path}`, {
-    method,
-    headers: body !== undefined ? { "Content-Type": "application/json" } : undefined,
-    body: body !== undefined ? JSON.stringify(body) : undefined,
-  });
+  let res: Response;
+  try {
+    res = await fetch(`/api/studio${path}`, {
+      method,
+      headers: body !== undefined ? { "Content-Type": "application/json" } : undefined,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    });
+  } catch {
+    throw new StudioUnreachable();
+  }
   let data: unknown = null;
   try {
     data = await res.json();

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, Outlet, useMatches, useRouter, useRouterState } from "@tanstack/react-router";
-import { fetchInfo, PinRequired } from "../api";
+import { errorWords, fetchInfo, PinRequired } from "../api";
 import { Header, type HeaderInfo } from "./Header";
 import { rememberFeedbackFrom } from "./feedback-from";
 import { Menu } from "./Menu";
@@ -114,11 +114,7 @@ export function AppShell() {
       <Bare>
         <div className="rounded-card border border-line bg-[linear-gradient(180deg,var(--panel-top),var(--panel))] p-3 shadow-card">
           <h2 className="t-display my-1.5 mb-3">The studio could not be read</h2>
-          <p className="text-ink-2">
-            {infoQuery.error instanceof Error
-              ? infoQuery.error.message
-              : "The studio did not answer."}
-          </p>
+          <p className="text-ink-2">{errorWords(infoQuery.error)}</p>
           <button
             type="button"
             onClick={() => void infoQuery.refetch()}

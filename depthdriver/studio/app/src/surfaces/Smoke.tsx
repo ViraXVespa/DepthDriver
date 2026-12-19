@@ -26,7 +26,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { fetchInfo, get, post as apiPost, PinRequired } from "../api";
+import { errorWords, fetchInfo, get, post as apiPost, PinRequired } from "../api";
 import { ensureName } from "../shell/me";
 import { useToast } from "../shell/toast";
 import "../smoke/smoke.css";
@@ -267,8 +267,7 @@ export function Smoke() {
       };
     });
 
-  const fail = (e: unknown) =>
-    show(e instanceof Error ? e.message : "That didn't go through.", "failed");
+  const fail = (e: unknown) => show(errorWords(e), "failed");
   const toast = (message: string, voice?: "done" | "attention" | "failed") =>
     show(message, voice);
 
