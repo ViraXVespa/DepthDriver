@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":22034,"issue":"#2404","path":"tools/issue_sort.py","reason":"the banned-word prose rename (issue #2404): the derivation comment takes tools/route.py's own longer name, board-finish derivation comment","to":22045}]
