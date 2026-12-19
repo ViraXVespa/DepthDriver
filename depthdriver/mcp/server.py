@@ -861,6 +861,11 @@ def _data_tools() -> list[_Tool]:
                     seed=_opt(_int("the training seed")), repeats=_opt(_int("the kohya subset's repeats for a subject's refresh")),
                     submit=_opt(_bool("submit the prepared job to the laptop queue (default true); false prepares only"))),
               _h_train_lora),
+        _Tool("register_lora", "Register a training run's trained LoRA onto its subject (issue #1013, piece C): install the run folder's .safetensors into ComfyUI's models/loras under its recorded name and write the registration onto the subject record — the installed file name, the strength composition applies it at (default 1.0), the trigger it trained with, and its provenance as content-relative citations (the dataset manifest, the run folder). Composition then heads the subject's runs' LoRA list with the subject's own LoRA. The run folder is one dd data train-lora prepared and its job completed; a run that has produced no .safetensors yet refuses. Needs --write.",
+              _args("type", "id", "run", type=_str("the subject type"), id=_str("the subject id"),
+                    run=_str("the training run folder whose output is registered"),
+                    strength=_opt(_num("the strength composition applies the LoRA at (default 1.0)"))),
+              _h_register_lora),
         _Tool("export_subject", "Export ONE subject as a portable bundle folder, for import into another project with import_subject: its record and every file it holds travel together, and the provenance (source project, game, subject, export stamp) rides in the bundle's envelope. The report names any pool file named but not on disk. Needs --write. Not for the whole game's data export, use export_data.",
               _args("type", "id", type=_str("the subject type"), id=_str("the subject id"),
                     out=_opt(_str("the bundle folder (default: <subject>.subject in the export folder)"))),
@@ -1400,6 +1405,15 @@ def _h_train_lora(server: "Server", args: dict) -> dict:
         repeats=args.get("repeats"),
         submit=args.get("submit") is not False)
     return {"run_folder": str(folder), "record": record}
+
+
+def _h_register_lora(server: "Server", args: dict) -> dict:
+    server._need_write()
+    from pathlib import Path
+
+    from depthdriver.data.lora import register_lora
+    return register_lora(server.backend.store, args["type"], args["id"],
+                         Path(args["run"]), strength=args.get("strength"))
 
 
 def _h_export_subject(server: "Server", args: dict) -> dict:
