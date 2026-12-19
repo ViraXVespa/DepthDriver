@@ -4894,7 +4894,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
                     + (data.get("territory") or []) + (data.get("ops") or []))
 
         def bucket(rw):
-            # The one bucketing, mirrored (smoke_categories.js):
+            # The one bucketing, mirrored from the smoke categories module:
             # a failure first, then staleness, then a flag or a
             # VL review asking for eyes, then the rest.
             e = rw.get("entry") or {}

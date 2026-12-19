@@ -119,7 +119,7 @@ class Jobs(unittest.TestCase):
 
     def test_studio_js_job_words_are_the_vocabulary(self):
         # Job statuses resolve through the app's JOB_STATE table
-        # (home-jobs-api.ts, the old states.js JOB_KEYS map carried
+        # (home-jobs-api.ts, the legacy page's JOB_KEYS map carried
         # across at the cutover, #2477): its keys are the vocabulary,
         # and the statuses it treats as live are the active set.
         job_text = (APP_SRC / "surfaces" / "home-jobs-api.ts").read_text(encoding="utf-8")

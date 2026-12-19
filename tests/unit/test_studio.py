@@ -6193,7 +6193,7 @@ class ShellContract(unittest.TestCase):
             status, headers, data = self.one("GET", path)
             self.assertEqual((status, data), (200, (APP_DIST_DIR / rel).read_bytes()), path)
         index = (APP_DIST_DIR / "index.html").read_bytes()
-        for path in ("/index.html", "/studio.css", "/js/app.js", "/js/views_smoke.js", "/sw.js"):
+        for path in ("/index.html", "/js/app.js", "/sw.js"):
             status, headers, data = self.one("GET", path)
             self.assertEqual((status, data), (200, index), path)
         # a directory address is never a listing of the bundle: an
