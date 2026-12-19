@@ -89,7 +89,10 @@ function GroupSummary({ name, marked, total, fallbackCount }: {
 export function Verify() {
   const { show } = useToast();
   const queryClient = useQueryClient();
-  const verifyQuery = useQuery({ queryKey: ["verify"], queryFn: fetchVerify });
+  // The page keeps up on its own (the family's live beat, as on
+  // Build, Coverage and Model setups): a mark landing from elsewhere
+  // moves the count on the open page without a refresh by hand.
+  const verifyQuery = useQuery({ queryKey: ["verify"], queryFn: fetchVerify, refetchInterval: 30000 });
   const subjectsQuery = useQuery({ queryKey: ["judge-subjects"], queryFn: fetchSubjects });
   const infoQuery = useQuery({ queryKey: ["info"], queryFn: fetchJudgeInfo, retry: false });
   const data: VerifyPayload | undefined = verifyQuery.data;

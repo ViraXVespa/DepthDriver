@@ -28,8 +28,20 @@ const SMOKE_PATH = "/smoke";
 
 // A setup's smoke state in the canonical words, where the surface
 // shows one at all (only when the setups' smoke states differ —
-// §7.8.4; a uniform state is stated once at the top instead).
-const SMOKE_WORD: Record<string, string> = { pass: "Passed", fail: "Failed" };
+// §7.8.4; a uniform state is stated once at the top instead). The
+// words are the Smoke surface's own (smoke/categories.ts): a state
+// left out of this map would print its raw id on the page.
+const SMOKE_WORD: Record<string, string> = {
+  pass: "Passed",
+  "workflow-only": "Passed",
+  fail: "Failed",
+  unjudged: "Needs a look",
+  stale: "Out of date",
+  never: "Not run yet",
+  missing: "Can't run",
+  "not-wired": "Can't run",
+  skipped: "Skipped",
+};
 const smokeWord = (state: string): string => SMOKE_WORD[state] ?? state;
 
 interface Ctx {

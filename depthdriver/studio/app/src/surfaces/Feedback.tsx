@@ -12,19 +12,21 @@
 // one seen is the list's own act, kept from the legacy page.
 //
 // Location: the header's bug button brings the person here from
-// anywhere; the sheet's prefill is derived from the current route
-// the way the legacy sheet derived it from the address, and the
-// backend stores its own plain-words line on the record besides, so
-// a report still reads right if its subject is renamed later. On
-// this page the prefill reads "Feedback"; a future sheet opened in
-// place over another surface would pass that surface's route
-// through the same mapping.
+// anywhere; the sheet's prefill names where she was, the way the
+// legacy sheet derived it from the address — the shell remembers
+// the route she came from (shell/feedback-from.ts) and the surface
+// passes that route through the same mapping, subject and step
+// included — and the backend stores its own plain-words line on
+// the record besides, so a report still reads right if its subject
+// is renamed later.
 
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouterState } from "@tanstack/react-router";
 import { ApiFailure, PinRequired, fetchInfo } from "../api";
+import { readFeedbackFrom } from "../shell/feedback-from";
 import { useToast } from "../shell/toast";
+import { fetchSubject } from "./make-api";
 import {
   FEEDBACK_KINDS,
   SHEET_KINDS,
@@ -129,7 +131,29 @@ export function Feedback() {
   const pathname = useRouterState({
     select: (s) => s.location.pathname,
   });
-  const where = ROUTE_WORDS[pathname] ?? "the studio";
+  // Where she was, carried by the shell (shell/feedback-from.ts):
+  // read once, on arrival — moving around this surface afterwards
+  // must not rewrite the place the report is about.
+  const [from] = useState(readFeedbackFrom);
+  const fromSubjectQuery = useQuery({
+    queryKey: ["subject", from?.subjectId],
+    queryFn: () => fetchSubject(from?.subjectId ?? ""),
+    enabled: !!from?.subjectId,
+    retry: false,
+  });
+  const fromSubject = fromSubjectQuery.data;
+  const where = from?.subjectId
+    ? fromSubject
+      ? [
+          fromSubject.subject.name,
+          from.stepId
+            ? fromSubject.steps.find((x) => x.id === from.stepId)?.label
+            : null,
+        ]
+          .filter(Boolean)
+          .join(" › ")
+      : "the studio"
+    : (ROUTE_WORDS[from?.pathname ?? pathname] ?? "the studio");
 
   const feedbackQuery = useQuery({
     queryKey: ["utility", "feedback"],
@@ -171,7 +195,13 @@ export function Feedback() {
       await fileFeedback({
         kind,
         words: text,
-        location: { route: pathname },
+        location: from?.subjectId
+          ? {
+              route: `/s/${from.subjectId}${from.stepId ? `/step/${from.stepId}` : ""}`,
+              subject_id: from.subjectId,
+              ...(from.stepId ? { step_id: from.stepId } : {}),
+            }
+          : { route: from?.pathname ?? pathname },
       });
       show("Thanks — saved in the game", "done");
       setWords("");

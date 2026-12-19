@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, Outlet, useMatches, useRouter, useRouterState } from "@tanstack/react-router";
 import { fetchInfo, PinRequired } from "../api";
 import { Header, type HeaderInfo } from "./Header";
+import { rememberFeedbackFrom } from "./feedback-from";
 import { Menu } from "./Menu";
 import { NameSheet } from "./NameSheet";
 import { seedMe } from "./me";
@@ -79,6 +80,20 @@ export function AppShell() {
   useEffect(() => {
     if (infoQuery.data) seedMe(infoQuery.data.me ?? null);
   }, [infoQuery.data]);
+
+  // The place a feedback report is filed from rides with the reader
+  // (shell/feedback-from.ts): every route that is not the report
+  // surface itself is remembered as she moves, so arriving at the
+  // surface keeps where she was.
+  useEffect(() => {
+    if (pathname === "/feedback") return;
+    const params = (matches[matches.length - 1]?.params ?? {}) as Record<string, string | undefined>;
+    rememberFeedbackFrom({
+      pathname,
+      subjectId: params.subjectId ?? null,
+      stepId: params.stepId ?? null,
+    });
+  }, [pathname, matches]);
 
   if (infoQuery.error instanceof PinRequired) return <PinGate />;
   if (infoQuery.isPending) {
