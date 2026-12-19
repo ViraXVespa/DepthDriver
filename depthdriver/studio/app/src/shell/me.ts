@@ -21,7 +21,28 @@ export interface MeState {
 }
 
 let state: MeState = { name: null, sheetOpen: false };
-let asked = false; // this session: the sheet has been shown (saved or dismissed)
+// This session: the sheet has been shown (saved or dismissed). The
+// flag rides sessionStorage — the tab session is the session the
+// ruling names, and it outlives the page loads a session can carry
+// (a refresh, the export's full navigation) the way the legacy
+// studio's module flag outlived its view swaps.
+const ASKED_KEY = "dd.nameAsked";
+let asked = false;
+try {
+  asked = sessionStorage.getItem(ASKED_KEY) === "1";
+} catch {
+  asked = false;
+}
+
+function markAsked(): void {
+  asked = true;
+  try {
+    sessionStorage.setItem(ASKED_KEY, "1");
+  } catch {
+    // A storage that refuses (privacy modes) leaves the module flag
+    // standing for the page's own life, as the legacy module's did.
+  }
+}
 let pending: ((saved: boolean) => void) | null = null;
 const listeners = new Set<() => void>();
 
@@ -61,7 +82,7 @@ export function sign<B extends object>(body: B): B & { by?: string } {
  * either way. */
 export function ensureName(): Promise<boolean> {
   if (state.name || asked) return Promise.resolve(!!state.name);
-  asked = true;
+  markAsked();
   set({ sheetOpen: true });
   return new Promise<boolean>((resolve) => {
     pending = resolve;

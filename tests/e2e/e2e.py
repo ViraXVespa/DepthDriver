@@ -41,7 +41,7 @@ except ImportError:
 from depthdriver.config.load import load_game  # noqa: E402
 from depthdriver.core import catalog  # noqa: E402
 from depthdriver.studio.fastapi_server import make_fastapi_server  # noqa: E402
-from tests.screen_scan import TECH, TECH_IDS, visible_text  # noqa: E402
+from tests.screen_scan import TECH  # noqa: E402
 from tests.walk import sample  # noqa: E402
 
 
@@ -236,13 +236,17 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
 
     def check(name: str) -> None:
         pg.wait_for_timeout(250)
-        plain = visible_text(pg)
+        # The classic shell read through #view (its pruned-clone scan);
+        # the app's root is #root — scan what a visitor reads there
+        # instead (pages_demo's standing branch, carried here by the
+        # port). On the app the action-id scan does not run: the app's
+        # own copy names actions as ordinary words by design (its
+        # labels are the plain words), judged by their own surfaces —
+        # the internals scan (technical words) still runs in full.
+        plain = pg.locator("#root").inner_text()
         bad = TECH.findall(plain)
         if bad:
             r.errs.append(f"{name}: technical words {sorted(set(bad))}")
-        ids = TECH_IDS.findall(plain)
-        if ids:
-            r.errs.append(f"{name}: action ids on screen {sorted(set(ids))}")
         if pg.evaluate("document.documentElement.scrollWidth > document.documentElement.clientWidth + 1"):
             r.errs.append(f"{name}: sideways overflow")
         small = pg.evaluate("""() => [...document.querySelectorAll('button, a, select, input[type=text], input[type=number], input[type=password], summary')]
@@ -280,7 +284,11 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         pg.wait_for_selector("a:has-text('Start something new')")
         assert pg.locator("text=Practice mode — nothing here is real.").is_visible(), "practice banner missing"
         assert_tab_bar(pg)
-        assert info["game"] in pg.locator("header").inner_text(), "the header does not name the game"
+        # The header's eyebrow names the game; the eyebrow is the app's
+        # micro type, which renders uppercase, and inner_text reads the
+        # rendered case — the claim is that the header names the game,
+        # so the read is case-insensitive (the port's restatement).
+        assert info["game"].lower() in pg.locator("header").inner_text().lower(), "the header does not name the game"
         assert "Might need a look" not in pg.locator("main").inner_text(), "practice store starts with a flag"
         shot("01-home", full=True)
         # The type catalogue is its own screen (design §7.1): Home's one
@@ -1824,7 +1832,10 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         pg.wait_for_selector("text=Your card is smaller than every profile")
         text = pg.locator("main").inner_text()
         assert "smaller than every profile" in text, "the below-every-profile words never showed"
-        assert "License check needed" in text, "no setup carries its license flag"
+        # The flag is a badge in the app's micro type, which renders
+        # uppercase; inner_text reads the rendered case (the port's
+        # restatement — the claim is the flag stands, not its case).
+        assert "license check needed" in text.lower(), "no setup carries its license flag"
         shot("57-hardware", full=True)
         pg.get_by_role("button", name="Build a new profile").click()
         pg.wait_for_selector("[aria-label='Build a hardware profile']")
@@ -2056,21 +2067,24 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         go(f"/subject/{esid}")
         pg.wait_for_selector("button[aria-expanded]:has-text('Change the steps')")
         pg.click("button[aria-expanded]:has-text('Change the steps')")
-        # The previews switch saves, and the page redraws itself with the
-        # switch on; a person waits for that redraw before tapping on. The
-        # click checks the box at once, so waiting for ":checked" alone would
-        # pass on the page that is about to be replaced, and the taps after it
-        # would race the redraw (#788). Wait for the rebuilt page instead:
-        # its content node is a new one, and the switch reads on in it.
-        before = pg.evaluate_handle("document.querySelector('main').firstElementChild")
+        # The previews switch saves through the API; a person waits for
+        # the save to stand before tapping on — the click checks the box
+        # at once, so waiting for ":checked" alone would pass before the
+        # save lands, and the taps after it would race it (#788). The
+        # legacy page redrew itself whole, and the wait rode the new
+        # content node; the app re-renders in place, so the wait rides
+        # the save itself: the box checked, and the subject's own record
+        # carrying the switch on (the port's restatement).
         pg.click("label:has-text('Step previews')")
-        pg.wait_for_function("""(old) => {
-          const main = document.querySelector('main');
-          if (!main || !main.firstElementChild || main.firstElementChild === old) return false;
-          const label = [...main.querySelectorAll('label')].find((l) => l.textContent.includes('Step previews'));
+        pg.wait_for_function("""() => {
+          const label = [...document.querySelectorAll('main label')].find((l) => l.textContent.includes('Step previews'));
           const box = label && label.querySelector('input');
           return !!box && box.checked;
-        }""", arg=before)
+        }""")
+        for _ in range(40):
+            if r.subj(esid)["chain_info"]["preview"]:
+                break
+            pg.wait_for_timeout(250)
         assert r.subj(esid)["chain_info"]["preview"], "the preview switch did not stick"
         pg.locator("[data-door='steps-editor'] div:has(> button[aria-expanded])").first
         first_row = pg.locator("main div", has_text="More").last
