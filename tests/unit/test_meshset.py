@@ -615,9 +615,10 @@ class ProtocolPerViewObservation(unittest.TestCase):
         pask(b"sheet", "The charge.\n/no_think")
         pask(b"sheet", "The charge.\n/no_think")
         self.assertEqual(calls[0], protocol.OBSERVATION_PROMPT)
-        self.assertEqual(len(calls), 3)
+        self.assertEqual(calls[1], protocol.DETACHMENT_PROMPT)
+        self.assertEqual(len(calls), 4)
         self.assertEqual(pask.observations, _OBSERVATIONS_PLAIN)
-        synthesis = calls[1]
+        synthesis = calls[2]
         self.assertIn("Per-view observations", synthesis)
         self.assertIn(protocol.SYNTHESIS_RULE, synthesis)
         self.assertIn(protocol.GROUNDING_BLOCK, synthesis)
