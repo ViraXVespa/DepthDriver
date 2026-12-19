@@ -203,7 +203,12 @@ def review_from_recorded(row: dict) -> dict:
     """A review record from a recorded row: the stored parse when the
     row carries one (the #718 rows were parsed under the production
     contract when they were taken), else the production parser over
-    the row's final reply."""
+    the row's final reply. A row carrying a whole stored review
+    record (a fixed-protocol run's per-entry record, issue #2526)
+    carries it through whole, protocol fields and all."""
+    stored = row.get("review")
+    if isinstance(stored, dict) and stored.get("outcome"):
+        return dict(stored)
     if row.get("answers") is not None or row.get("outcome"):
         return {"outcome": row.get("outcome"), "answers": row.get("answers"),
                 "explanation": row.get("explanation") or ""}
@@ -706,14 +711,16 @@ def live_readings(entry: dict, home: Path, *, model: str, reps: list[str],
     fabrication state (fabricated / reused) and its fingerprint."""
     out: list[dict] = []
     ask = make_live_ask(model, template, comfy, output_dir)
-    # The fixed protocol (issue #2526) wraps the live ask: every
-    # synthesis prompt leaves carrying the protocol block. The
-    # degenerate uncached branch below keeps the raw ask — it is
-    # not a shape the real path takes, and its readings carry no
-    # protocol fields, so the counting rules read them as the
-    # incumbent's.
-    pask = protocol.ProtocolAsk(ask)
     for rep in reps:
+        # The fixed protocol (issue #2526) wraps the live ask, one
+        # wrapper per presentation: every synthesis prompt leaves
+        # carrying the protocol block, and the wrapper's
+        # observation record rides each reading of the
+        # presentation. The degenerate uncached branch below keeps
+        # the raw ask — it is not a shape the real path takes, and
+        # its readings carry no protocol fields, so the counting
+        # rules read them as the incumbent's.
+        pask = protocol.ProtocolAsk(ask)
         fingerprint = fabrication_fingerprint(entry, home, rep, prompt)
         cached = _read_cached_presentation(home, fingerprint)
         first_review: dict | None = None
@@ -801,6 +808,8 @@ def live_readings(entry: dict, home: Path, *, model: str, reps: list[str],
             else:
                 review = _ask_loop(pask, picture, prompt_text,
                                    drop_tail=(rep == "old"))
+            if pask.observations is not None:
+                review = {**review, "observations": pask.observations}
             out.append({"entry": entry["id"], "model": model, "rep": rep,
                         "reading": n, "review": review,
                         "fabrication": fabrication, "fingerprint": fingerprint})

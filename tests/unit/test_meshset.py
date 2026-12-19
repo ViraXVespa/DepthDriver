@@ -509,6 +509,122 @@ class ProtocolGroundedAbsence(unittest.TestCase):
         self.assertEqual(protocol.synthesis_prompt(prompt, None), prompt)
 
 
+_OBSERVATIONS_PLAIN = (
+    "Panel 1 — the mesh from the front three-quarter: one head, two arms, "
+    "two legs.\n"
+    "Panel 2 — the mesh from the front: one head, two arms, two legs.\n"
+    "Panel 3 — the mesh from the left: one head, one arm, two legs.\n"
+    "Panel 4 — the mesh from the right: one head, one arm, two legs.\n"
+    "Panel 5 — the mesh from the back: one head, two arms, two legs.\n"
+    "Panel 6 — the mesh from above: one head, two arms, two legs.")
+
+_OBSERVATIONS_TWO_HEADS = _OBSERVATIONS_PLAIN.replace(
+    "Panel 2 — the mesh from the front: one head, two arms, two legs.",
+    "Panel 2 — the mesh from the front: two heads, two arms, two legs.")
+
+
+class ProtocolPerViewObservation(unittest.TestCase):
+    """Fix 2 (DD #2526): observations are recorded per view, and the
+    synthesis may not sum a part's appearances across views into a
+    duplication claim. The audited specimens are the class's own:
+    the bar's view-pair duplication claims, and a claim outrunning
+    its cited view's plain observation."""
+
+    @classmethod
+    def setUpClass(cls):
+        ProtocolGroundedAbsence.setUpClass.__func__(cls)
+
+    def test_observations_parse_into_panel_segments(self):
+        segments = protocol.parse_observations(_OBSERVATIONS_PLAIN)
+        self.assertEqual([s["panel"] for s in segments], [1, 2, 3, 4, 5, 6])
+        self.assertIn("two arms", segments[1]["text"])
+        self.assertEqual(protocol.parse_observations("no panels here"), [])
+        self.assertEqual(protocol.parse_observations(None), [])
+
+    def test_the_audited_duplication_specimens_read_as_cross_view_sums(self):
+        specimens = [
+            # The bar's good-hunyuan-2.0-mv form: a view PAIR cited.
+            {"class": "duplicated_part", "part": "arm", "view": "front",
+             "text": "The body has a duplicated arm in the front view "
+                     "(panel 2) and the back view (panel 5)"},
+            # The bar's good-smooth-npc form: panel 6 records one head.
+            {"class": "duplicated_part", "part": "head", "view": "top",
+             "text": "The head is duplicated in the top-down view (panel 6)"},
+            # No view cited at all: no observation to rest on.
+            {"class": "duplicated_part", "part": "arm", "view": None,
+             "text": "The body has a duplicated arm"},
+        ]
+        for claim in specimens:
+            self.assertFalse(
+                protocol.duplication_grounded(claim, _OBSERVATIONS_PLAIN),
+                claim["text"])
+
+    def test_a_within_view_multiplicity_grounds_a_duplication_claim(self):
+        claim = {"class": "duplicated_part", "part": "head", "view": "front",
+                 "text": "The body has a duplicated head in the front view "
+                         "(panel 2)"}
+        self.assertTrue(
+            protocol.duplication_grounded(claim, _OBSERVATIONS_TWO_HEADS))
+        self.assertFalse(
+            protocol.duplication_grounded(claim, _OBSERVATIONS_PLAIN))
+
+    def test_a_cross_view_sum_does_not_count(self):
+        review = {**_fail_review(
+            "The body has a duplicated arm in the front view (panel 2) "
+            "and the back view (panel 5)."),
+            "observations": _OBSERVATIONS_PLAIN}
+        judged = run.judge_reading(self.entry, review, self.home)
+        self.assertFalse(any(s["class"] == "duplicated_part"
+                             for s in judged["suspicions"]))
+        self.assertEqual(len(judged["voided"]), 1)
+        self.assertEqual(judged["voided"][0]["class"], "duplicated_part")
+        self.assertEqual(judged["voided"][0]["outcome"], "voided")
+        self.assertEqual(judged["voided"][0]["settled_outcome"], cor.REFUTED)
+
+    def test_a_within_view_duplication_counts_and_settles(self):
+        review = {**_fail_review(
+            "The body has a duplicated head in the front view (panel 2)."),
+            "observations": _OBSERVATIONS_TWO_HEADS}
+        judged = run.judge_reading(self.entry, review, self.home)
+        self.assertEqual(judged["voided"], [])
+        duplication = [s for s in judged["suspicions"]
+                       if s["class"] == "duplicated_part"]
+        self.assertEqual(len(duplication), 1)
+        self.assertEqual(duplication[0]["outcome"], cor.REFUTED)
+
+    def test_a_recorded_reading_without_observations_scores_as_incumbent(self):
+        judged = run.judge_reading(
+            self.entry,
+            _fail_review("The body has a duplicated arm in the front view "
+                         "(panel 2) and the back view (panel 5)."),
+            self.home)
+        self.assertEqual(judged["voided"], [])
+        self.assertTrue(any(s["class"] == "duplicated_part"
+                            for s in judged["suspicions"]))
+
+    def test_the_protocol_ask_observes_once_then_synthesises(self):
+        calls = []
+
+        def fake_ask(picture, prompt):
+            calls.append(prompt)
+            if prompt == protocol.OBSERVATION_PROMPT:
+                return _OBSERVATIONS_PLAIN
+            return "a reply"
+
+        pask = protocol.ProtocolAsk(fake_ask)
+        pask(b"sheet", "The charge.\n/no_think")
+        pask(b"sheet", "The charge.\n/no_think")
+        self.assertEqual(calls[0], protocol.OBSERVATION_PROMPT)
+        self.assertEqual(len(calls), 3)
+        self.assertEqual(pask.observations, _OBSERVATIONS_PLAIN)
+        synthesis = calls[1]
+        self.assertIn("Per-view observations", synthesis)
+        self.assertIn(protocol.SYNTHESIS_RULE, synthesis)
+        self.assertIn(protocol.GROUNDING_BLOCK, synthesis)
+        self.assertLess(synthesis.index(protocol.GROUNDING_BLOCK),
+                        synthesis.index("/no_think"))
+
+
 class PartialRun(unittest.TestCase):
     """A live run's ending against its statement (#2324): job
     p8bm exited reporting success on 24 of 78 readings when ComfyUI

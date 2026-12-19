@@ -18,11 +18,24 @@ on DD #2526 prices the placement):
   reading's counted suspicions, recorded on the judged record
   under `voided` with outcome "ungrounded".
 
+  Fix 2 — per-view observation, separate synthesis. The protocol
+  ask first takes an observation ask over the same sheet: a record
+  of what each panel shows, one segment per panel, no judgement.
+  The synthesis ask is the production prompt with the observations
+  appended and the synthesis rule stated over them. The judging
+  applies the rule: a duplicated_part claim counts only when the
+  single view it cites has an observation segment recording that
+  part with a multiplicity marker; a claim citing two or more
+  views, citing none, or outrunning its cited view's observation
+  is voided as a cross-view sum.
+
 The protocol ask wraps the live ask the harness builds: every
 synthesis prompt it is handed leaves with the protocol block
 inserted before the closing /no_think (the seam review._retry_prompt
 uses for its own note), exactly once, however many times the ask is
-retried.
+retried. The observation ask runs once per presentation (the
+reviewer is deterministic — one draw per entry, #2326), and its
+record rides every reading of that presentation.
 """
 from __future__ import annotations
 
@@ -91,6 +104,114 @@ def absence_grounded(claim: dict) -> bool:
 
 
 # ---------------------------------------------------------------------------
+# Fix 2 — per-view observation, separate synthesis
+# ---------------------------------------------------------------------------
+
+OBSERVATION_PROMPT = (
+    "The attached sheet shows one body in several panels, each panel "
+    "captioned with the view it shows. Record what you see, panel by "
+    "panel, and nothing else. Begin each panel's record with 'Panel N — ' "
+    "followed by the view the panel's caption names, then state the parts "
+    "that panel shows and how many copies of each part appear in that "
+    "panel. Record only what each panel itself shows: a part that "
+    "appears in several panels is recorded in each of those panels as "
+    "the copies that panel shows. Do not judge, compare or conclude — "
+    "record only.\n/no_think")
+
+SYNTHESIS_RULE = (
+    "Synthesis rule: your verdict rests on the observations above. A part "
+    "that appears in several panels is one part seen from several sides, "
+    "never a duplicate for being seen again: name a part duplicated only "
+    "when one single panel's observation above records more copies of it "
+    "than the body should carry, and name that one panel in your sentence. "
+    "Summing a part's appearances across panels into a duplication claim "
+    "is forbidden.")
+
+_SEGMENT_HEAD = re.compile(r"^\s*(?:panel|frame)\s*(\d+)\b", re.IGNORECASE)
+
+
+def parse_observations(observations: str | None) -> list[dict]:
+    """The observation record as segments: one per panel, in order,
+    each {panel, header, text} — the header line and the lines that
+    follow it, up to the next header. Text before the first header
+    is the reply's preamble and belongs to no panel. An observation
+    record with no panel headers parses to no segments, and a
+    duplication claim then has no observation to answer to."""
+    segments: list[dict] = []
+    current: dict | None = None
+    for line in (observations or "").splitlines():
+        head = _SEGMENT_HEAD.match(line)
+        if head:
+            current = {"panel": int(head.group(1)), "header": line.strip(),
+                       "text": line}
+            segments.append(current)
+        elif current is not None:
+            current["text"] += "\n" + line
+    return segments
+
+
+def duplication_grounded(claim: dict, observations: str | None) -> bool:
+    """Whether a duplicated_part claim rests on a within-view
+    observation, as fix 2's rule requires: the claim cites exactly
+    one view — one panel named in its text, or its one classified
+    view — and that view's observation segment records the claimed
+    part together with a multiplicity marker (the duplicate
+    vocabulary, or an explicit count of two or more). A claim
+    citing two or more views is a cross-view sum by construction;
+    a claim citing none has no observation to rest on; a claim
+    whose cited view's observation records the part plainly
+    outruns its own observation."""
+    segments = parse_observations(observations)
+    if not segments:
+        return False
+    text = (claim.get("text") or "").lower()
+    cited = {int(n) for n in re.findall(r"panel\s*(\d+)", text)}
+    if len(cited) > 1:
+        return False
+    if len(cited) == 1:
+        panel = next(iter(cited))
+        candidates = [s for s in segments if s["panel"] == panel]
+    else:
+        view = claim.get("view")
+        if not view:
+            return False
+        words = {"side": ("left", "right"), "top": ("top", "above")}.get(
+            view, (view,))
+        candidates = [s for s in segments
+                      if any(w in s["header"].lower() for w in words)]
+    if not candidates:
+        return False
+    part = claim.get("part")
+    if not part:
+        return False
+    part_words = cor.PARTS.get(part, {}).get("words", ())
+    for segment in candidates:
+        # The marker must bind to the part's own mention: the
+        # record's grammar is one part phrase per clause ("one
+        # head, two arms, two legs"), so a multiplicity marker in
+        # another part's clause — panel 6's two arms — grounds
+        # nothing about the head. The header's own panel number is
+        # stripped first: "Panel 6" is a digit, not a count.
+        body = _SEGMENT_HEAD.sub("", segment["text"], count=1)
+        for clause in re.split(r"[,;\n]", body):
+            tokens = _tokens(clause)
+            if not any(word in tokens for word in part_words):
+                continue
+            marker = any(tok in cor._DUPLICATE or tok in _COUNT_WORDS
+                         for tok in tokens) \
+                or any(tok.isdigit() and int(tok) >= 2 for tok in tokens)
+            if marker:
+                return True
+    return False
+
+
+_COUNT_WORDS = frozenset({
+    "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
+    "pair", "both",
+})
+
+
+# ---------------------------------------------------------------------------
 # The counting rules: which of a reading's settled claims count
 # ---------------------------------------------------------------------------
 
@@ -103,9 +224,13 @@ def apply_counting_rules(suspicions: list[dict], review: dict) -> tuple[list[dic
     and carry no narration to ground, and the detachment pass's
     claims answer a question that is its own grounding. A voided
     claim keeps its settlement on the record (settled_outcome) —
-    the rule voids its counting, not its history."""
+    the rule voids its counting, not its history. The duplication
+    rule binds only readings that carry observations: a recorded
+    reading taken under the incumbent protocol is scored under the
+    incumbent counting, as the Gather statement on DD #2526 states."""
     counted: list[dict] = []
     voided: list[dict] = []
+    observations = review.get("observations")
     for suspicion in suspicions:
         if suspicion.get("source") == "vl" \
                 and suspicion.get("class") == "missing_part" \
@@ -117,6 +242,17 @@ def apply_counting_rules(suspicions: list[dict], review: dict) -> tuple[list[dic
                                      "grounding: it names no panel or view "
                                      "together with what stands at the part's "
                                      "place (DD #2526, fix 1)"})
+        elif suspicion.get("source") == "vl" \
+                and suspicion.get("class") == "duplicated_part" \
+                and observations is not None \
+                and not duplication_grounded(suspicion, observations):
+            voided.append({**suspicion,
+                           "settled_outcome": suspicion.get("outcome"),
+                           "outcome": "voided",
+                           "reason": "a cross-view sum: the claim cites no "
+                                     "single view whose recorded observation "
+                                     "records the multiplicity it asserts "
+                                     "(DD #2526, fix 2)"})
         else:
             counted.append(suspicion)
     return counted, voided
@@ -129,13 +265,21 @@ def apply_counting_rules(suspicions: list[dict], review: dict) -> tuple[list[dic
 def synthesis_prompt(prompt: str, observations: str | None) -> str:
     """The production-assembled prompt with the protocol block
     inserted before the closing /no_think — or appended where the
-    prompt carries no such closing. Idempotent: a prompt already
+    prompt carries no such closing. With observations, the block
+    carries them and the synthesis rule stated over them, ahead of
+    the grounding instruction. Idempotent: a prompt already
     carrying the block is returned unchanged, so a retry (which
     re-derives its prompt from the original) is re-blocked and a
     blocked prompt is never double-blocked."""
-    block = GROUNDING_BLOCK
-    if block in prompt:
+    if GROUNDING_BLOCK in prompt:
         return prompt
+    parts = []
+    if observations is not None:
+        parts.append("Per-view observations, recorded before this verdict:\n"
+                     + observations.strip())
+        parts.append(SYNTHESIS_RULE)
+    parts.append(GROUNDING_BLOCK)
+    block = "\n\n".join(parts)
     base = prompt.rstrip()
     if base.endswith("/no_think"):
         base = base[: -len("/no_think")].rstrip()
@@ -144,13 +288,27 @@ def synthesis_prompt(prompt: str, observations: str | None) -> str:
 
 
 class ProtocolAsk:
-    """Wraps the live ask with the fixed protocol. Commit 1 carries
-    the synthesis block (fix 1's instruction); the observation ask
-    (fix 2) and the detachment pass (fix 3) extend this wrapper in
-    their own commits."""
+    """Wraps the live ask with the fixed protocol, one instance per
+    presentation (an entry under one representation). On its first
+    synthesis call it takes the observation ask over the same
+    sheet; every synthesis prompt it is handed then leaves with
+    the observations, the synthesis rule and the grounding
+    instruction, however the ask is retried behind it. The
+    observation record rides the instance as `observations` for
+    the harness to carry onto the readings. The detachment pass
+    (fix 3) extends this wrapper in its own commit."""
 
     def __init__(self, ask):
         self._ask = ask
+        self.observations: str | None = None
+        self._prepared = False
+
+    def _prepare(self, picture: bytes) -> None:
+        if self._prepared:
+            return
+        self._prepared = True
+        self.observations = self._ask(picture, OBSERVATION_PROMPT)
 
     def __call__(self, picture, prompt):
-        return self._ask(picture, synthesis_prompt(prompt, None))
+        self._prepare(picture)
+        return self._ask(picture, synthesis_prompt(prompt, self.observations))
