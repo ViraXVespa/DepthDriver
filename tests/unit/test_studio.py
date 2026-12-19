@@ -13,7 +13,7 @@ from depthdriver.config.load import load_game
 from depthdriver.studio import fakes, fastapi_server
 from depthdriver.studio.backend import Backend
 from depthdriver.studio.fastapi_server import _LoginThrottle, _wait_words, make_fastapi_server
-from depthdriver.studio.server import APP_DIST_DIR, WEB_DIR, make_api, simulate_on
+from depthdriver.studio.server import APP_DIST_DIR, make_api, simulate_on
 from tests.helpers import GameCase, LoadedGameCase, REPO, RootCase, cleanup, fresh_game
 from tests.walk import Walk
 
@@ -5620,7 +5620,10 @@ class Pin(unittest.TestCase):
         status, _, data = self.req("GET", "/api/studio/info")
         self.assertEqual(status, 401)
         self.assertTrue(json.loads(data)["pin_required"])
-        self.assertEqual(self.req("GET", "/")[0], 200)  # the page itself stays open
+        # the page itself stays open: the root redirects into the
+        # app, and the app's entry page answers without the PIN
+        self.assertEqual(self.req("GET", "/")[0], 301)
+        self.assertEqual(self.req("GET", "/app/")[0], 200)
         self.assertEqual(self.req("POST", "/api/studio/login", {"pin": "0000"})[0], 401)
         status, cookie, _ = self.req("POST", "/api/studio/login", {"pin": "2468"})
         self.assertEqual(status, 200)
@@ -5976,7 +5979,8 @@ class OwnOrigin(unittest.TestCase):
         self.assertNotIn("csrf probe", self.subject_names())
 
     def test_the_studios_own_flows_are_unchanged(self):
-        self.assertEqual(self.req("GET", "/")[0], 200)  # the page itself
+        self.assertEqual(self.req("GET", "/")[0], 301)  # the root redirects into the app
+        self.assertEqual(self.req("GET", "/app/")[0], 200)  # the page itself
         own = f"http://127.0.0.1:{self.port}"
         status, _ = self.create({"Origin": own, "Content-Type": "application/json"})
         self.assertEqual(status, 200)  # the SPA's own call shape
@@ -6178,26 +6182,31 @@ class ShellContract(unittest.TestCase):
         return jar.split(";")[0]
 
     def test_static_files(self):
-        for path, rel in (("/", "index.html"), ("/index.html", "index.html"),
-                          ("/studio.css", "studio.css"), ("/js/app.js", "js/app.js"),
-                          ("/js/views_smoke.js", "js/views_smoke.js"),
-                          ("/icon.svg", "icon.svg"), ("/sw.js", "sw.js")):
+        """Since the cutover (#2477) the shell serves the SPA alone:
+        the root redirects into the app, the app's own files serve
+        under /app/, and every legacy address answers with the app's
+        entry page — no legacy file exists to serve."""
+        status, headers, _ = self.one("GET", "/")
+        self.assertEqual((status, headers.get("location")), (301, "/app/"))
+        for path, rel in (("/app/", "index.html"), ("/app/index.html", "index.html"),
+                          ("/app/icon.svg", "icon.svg")):
             status, headers, data = self.one("GET", path)
-            self.assertEqual((status, data), (200, (WEB_DIR / rel).read_bytes()), path)
-        status, headers, _ = self.one("GET", "/js")
-        self.assertEqual((status, headers.get("location")), (301, "/js/"))
-        status, _, data = self.one("GET", "/js/")  # the directory listing
-        self.assertEqual(status, 200)
-        self.assertIn(b"Directory listing for /js/", data)
-        self.assertIn(b"app.js", data)
-        # HEAD: the file's headers, no body
-        status, headers, data = self.req("HEAD", "/studio.css")
+            self.assertEqual((status, data), (200, (APP_DIST_DIR / rel).read_bytes()), path)
+        index = (APP_DIST_DIR / "index.html").read_bytes()
+        for path in ("/index.html", "/studio.css", "/js/app.js", "/js/views_smoke.js", "/sw.js"):
+            status, headers, data = self.one("GET", path)
+            self.assertEqual((status, data), (200, index), path)
+        # a directory address is the app's door, never a listing
+        status, headers, _ = self.one("GET", "/js/")
+        self.assertEqual((status, headers.get("location")), (301, "/app/"))
+        # HEAD on an app file: the file's headers, no body
+        status, headers, data = self.req("HEAD", "/app/icon.svg")
         self.assertEqual(status, 200)
         self.assertEqual(data, b"")
         self.assertEqual(int(headers["content-length"]),
-                         len((WEB_DIR / "studio.css").read_bytes()))
-        # an unmodified file answers 304, no body
-        status, _, data = self.req("GET", "/studio.css",
+                         len((APP_DIST_DIR / "icon.svg").read_bytes()))
+        # an unmodified app file answers 304, no body
+        status, _, data = self.req("GET", "/app/icon.svg",
                                    headers={"If-Modified-Since": "Wed, 01 Jan 2042 00:00:00 GMT"})
         self.assertEqual((status, data), (304, b""))
 
@@ -6363,29 +6372,27 @@ class ShellContract(unittest.TestCase):
             cleanup(root)
 
     def test_spa_fallback(self):
-        """The SPA fallback (#714), a named divergence under the twin
-        shells and simply this shell's contract since the cutover: a
-        path that is nothing on disk answers with the entry page."""
-        index = (WEB_DIR / "index.html").read_bytes()
+        """The SPA fallback (#714), since the cutover (#2477) the
+        shell's only fallback: a path that is nothing on disk answers
+        with the app's entry page."""
+        index = (APP_DIST_DIR / "index.html").read_bytes()
         for path in ("/some/future/page", "/js/nope.js"):
             status, headers, data = self.one("GET", path)
             self.assertEqual((status, data), (200, index), path)
             self.assertEqual(headers.get("content-type"), "text/html")
 
     def test_legacy_smoke_route_redirects_to_the_app(self):
-        """The retired legacy Smoke address (#911): Smoke landed in the
-        SPA (#905), so the old server path redirects to /app/smoke
-        instead of falling through to the static catch-all and serving
-        the legacy shell. The shell itself and the SPA page are
-        untouched neighbours: the root still serves the shell for the
-        surfaces that have not migrated, and /app/smoke still serves
-        the app's entry page."""
+        """The retired legacy Smoke address (#911): Smoke landed in
+        the SPA (#905), so the old server path redirects to /app/smoke
+        instead of falling through to the static catch-all. The root
+        itself redirects into the app since the cutover (#2477), and
+        /app/smoke serves the app's entry page."""
         for path in ("/smoke", "/smoke/"):
             status, headers, _ = self.one("GET", path)
             self.assertEqual((status, headers.get("location")),
                              (301, "/app/smoke"), path)
-        status, _, data = self.one("GET", "/")
-        self.assertEqual((status, data), (200, (WEB_DIR / "index.html").read_bytes()))
+        status, headers, _ = self.one("GET", "/")
+        self.assertEqual((status, headers.get("location")), (301, "/app/"))
         status, _, data = self.one("GET", "/app/smoke")
         self.assertEqual((status, data),
                          (200, (APP_DIST_DIR / "index.html").read_bytes()))

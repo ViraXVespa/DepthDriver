@@ -130,39 +130,32 @@ export function AppShell() {
           />
           DepthDriver
         </div>
-        {PRIMARY.map((d) =>
-          d.appPath !== undefined ? (
+        {PRIMARY.map((d) => (
+          <Link
+            key={d.key}
+            to={d.appPath}
+            className={`relative flex min-h-[var(--tap)] items-center rounded-ctl px-3 font-semibold no-underline ${
+              here(d.appPath)
+                ? "bg-panel text-brand shadow-[inset_3px_0_0_var(--brand)]"
+                : "text-ink-2"
+            }`}
+            aria-current={here(d.appPath) ? "page" : undefined}
+          >
+            {d.word}
+          </Link>
+        ))}
+        <div className="mt-auto flex flex-col gap-1 border-t border-line pt-2.5">
+          {REST.map((d) => (
             <Link
               key={d.key}
               to={d.appPath}
-              className={`relative flex min-h-[var(--tap)] items-center rounded-ctl px-3 font-semibold no-underline ${
-                here(d.appPath)
-                  ? "bg-panel text-brand shadow-[inset_3px_0_0_var(--brand)]"
-                  : "text-ink-2"
+              className={`flex min-h-[var(--tap)] items-center rounded-ctl px-3 font-medium no-underline ${
+                here(d.appPath) ? "bg-panel text-brand" : "text-ink-2"
               }`}
               aria-current={here(d.appPath) ? "page" : undefined}
             >
               {d.word}
             </Link>
-          ) : (
-            <a
-              key={d.key}
-              href={d.oldHref}
-              className="flex min-h-[var(--tap)] items-center rounded-ctl px-3 font-semibold text-ink-2 no-underline"
-            >
-              {d.word}
-            </a>
-          ),
-        )}
-        <div className="mt-auto flex flex-col gap-1 border-t border-line pt-2.5">
-          {REST.map((d) => (
-            <a
-              key={d.key}
-              href={d.oldHref}
-              className="flex min-h-[var(--tap)] items-center rounded-ctl px-3 font-medium text-ink-2 no-underline"
-            >
-              {d.word}
-            </a>
           ))}
         </div>
       </nav>
@@ -221,7 +214,7 @@ export function AppShell() {
                 <span className="text-[12px]">{d.word}</span>
               </>
             );
-            return d.appPath !== undefined ? (
+            return (
               <Link
                 key={d.key}
                 to={d.appPath}
@@ -230,10 +223,6 @@ export function AppShell() {
               >
                 {body}
               </Link>
-            ) : (
-              <a key={d.key} href={d.oldHref} className={cls}>
-                {body}
-              </a>
             );
           })}
         </nav>
