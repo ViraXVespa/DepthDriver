@@ -1,13 +1,14 @@
-"""tools/app_bundle_check.py: the studio bundle's carriage judge.
+"""tools/app_bundle_check.py: the studio bundle's standing verify.
 
-The bundle is machine-carried (issue #2107): app changes land their
-sources alone, the rebuilt bundle follows as its own carry pull
-request, and a change mixing the two is refused. These tests pin the
-judge's reading of a change's shape — the build itself is injected,
-so no Node runs here: the verdicts are about which files stand in
-the change, and the build is consulted only for the pure carry and
-for the one excepted landing (the studio cutover, issue #2477: the
-bundle rides it, proved byte-exact by the same build).
+The bundle rides in the same change as its sources, a generated
+file under the registry (the carriage rule of issue #2107 — sources
+only, the bundle landed alone afterwards, mixed changes refused —
+is retired by issue #2517, and its one recorded exception, the
+studio cutover's, retired with it). These tests pin the verify's
+reading of a change: the build itself is injected, so no Node runs
+here — the verdicts are about which files stand in the change, and
+the build is consulted on every change that touches the app and
+on no other.
 """
 import importlib.util
 import unittest
@@ -37,47 +38,62 @@ def stale_build():
                "  assets/index-abc123.js (differs)")
 
 
-class CarriageShapes(unittest.TestCase):
-    def test_sources_only_passes_with_the_carry_named_and_no_build(self):
-        problems, notes = abc.judge([SRC, ENTRY], never_build)
+class StandingVerify(unittest.TestCase):
+    def test_bundle_riding_with_sources_passes_on_a_current_build(self):
+        problems, notes = abc.judge([SRC, ASSET, ENTRY], current_build)
         self.assertEqual(problems, [])
         self.assertEqual(len(notes), 1)
-        self.assertIn("bundle carry is owed at landing", notes[0])
+        self.assertIn("byte for byte", notes[0])
 
-    def test_the_generator_alone_is_a_sources_change(self):
-        problems, notes = abc.judge(["tools/build_app.py"], never_build)
-        self.assertEqual(problems, [])
-        self.assertEqual(len(notes), 1)
-
-    def test_bundle_with_sources_is_refused_naming_the_split(self):
-        problems, notes = abc.judge([SRC, ASSET], never_build)
-        self.assertEqual(notes, [])
-        self.assertEqual(len(problems), 1)
-        self.assertIn("machine-carried and lands alone", problems[0])
-        self.assertIn(ASSET, problems[0])
-        self.assertIn(SRC, problems[0])
-
-    def test_bundle_with_any_other_content_is_refused(self):
-        problems, _notes = abc.judge([ASSET, "README.md"], never_build)
-        self.assertEqual(len(problems), 1)
-        self.assertIn("README.md", problems[0])
-
-    def test_pure_carry_with_a_current_build_passes(self):
-        problems, notes = abc.judge([ASSET, ENTRY], current_build)
-        self.assertEqual(problems, [])
-        self.assertEqual(notes, [])
-
-    def test_pure_carry_is_judged_by_the_build(self):
-        problems, _notes = abc.judge([ASSET], stale_build)
-        self.assertTrue(any("not what the app sources build" in p
+    def test_bundle_riding_with_sources_is_judged_by_the_build(self):
+        problems, _notes = abc.judge([SRC, ASSET], stale_build)
+        self.assertTrue(any("not what its sources build" in p
                             for p in problems))
         self.assertTrue(any("index-abc123.js (differs)" in p
                             for p in problems))
+
+    def test_sources_without_the_rebuilt_bundle_fail_by_the_build(self):
+        # The retired rule passed this shape with the carry owed;
+        # the verify now reads the tree the change actually
+        # carries, and its bundle is stale against its sources.
+        problems, _notes = abc.judge([SRC, ENTRY], stale_build)
+        self.assertTrue(any("not what its sources build" in p
+                            for p in problems))
+
+    def test_a_hand_touched_bundle_fails_by_the_build(self):
+        problems, _notes = abc.judge([ASSET], stale_build)
+        self.assertTrue(any("not what its sources build" in p
+                            for p in problems))
+
+    def test_the_generator_alone_is_an_app_change(self):
+        problems, notes = abc.judge(["tools/build_app.py"], current_build)
+        self.assertEqual(problems, [])
+        self.assertEqual(len(notes), 1)
+
+    def test_no_app_files_no_build_no_verdict(self):
+        problems, notes = abc.judge(["README.md", ENTRY], never_build)
+        self.assertEqual(problems, [])
+        self.assertEqual(notes, [])
 
     def test_furniture_alone_is_no_shape_at_all(self):
         problems, notes = abc.judge([ENTRY], never_build)
         self.assertEqual(problems, [])
         self.assertEqual(notes, [])
+
+    def test_the_former_exception_key_excepts_nothing(self):
+        # The cutover's key (its changelog entry plus the legacy
+        # tree's retirement) judged exactly as any other change:
+        # the build decides, and nothing else is read into it.
+        cutover = "changelog/unreleased/next-2477-studio-cutover.md"
+        web = "depthdriver/studio/web/js/app.js"
+        problems, _notes = abc.judge([SRC, ASSET, cutover, web],
+                                     stale_build)
+        self.assertTrue(any("not what its sources build" in p
+                            for p in problems))
+        problems, notes = abc.judge([SRC, ASSET, cutover, web],
+                                    current_build)
+        self.assertEqual(problems, [])
+        self.assertEqual(len(notes), 1)
 
     def test_classify_sorts_the_parts(self):
         parts = abc.classify([SRC, ASSET, ENTRY, "tools/build_app.py",
@@ -86,41 +102,6 @@ class CarriageShapes(unittest.TestCase):
         self.assertEqual(parts["sources"], [SRC, "tools/build_app.py"])
         self.assertEqual(parts["furniture"], [ENTRY])
         self.assertEqual(parts["others"], ["docs/SMOKE.md"])
-
-
-CUTOVER = "changelog/unreleased/next-2477-studio-cutover.md"
-WEB = abc.LEGACY_TREE + "js/app.js"
-
-
-class CutoverException(unittest.TestCase):
-    """The one excepted landing (issue #2477, pull request #2509):
-    keyed to the landing's own changelog entry and its retirement of
-    the legacy web tree, proved by the build like a carry, and closed
-    to every other change."""
-
-    def test_the_cutover_landing_rides_proved_by_the_build(self):
-        problems, notes = abc.judge([SRC, ASSET, CUTOVER, WEB], current_build)
-        self.assertEqual(problems, [])
-        self.assertEqual(len(notes), 1)
-        self.assertIn("#2477", notes[0])
-        self.assertIn("expires with this landing", notes[0])
-
-    def test_the_cutover_landing_with_a_stale_bundle_is_refused(self):
-        problems, _notes = abc.judge([SRC, ASSET, CUTOVER, WEB], stale_build)
-        self.assertTrue(any("not what the change's sources build" in p
-                            for p in problems))
-        self.assertTrue(any("index-abc123.js (differs)" in p
-                            for p in problems))
-
-    def test_the_entry_alone_does_not_except(self):
-        problems, _notes = abc.judge([SRC, ASSET, CUTOVER], never_build)
-        self.assertEqual(len(problems), 1)
-        self.assertIn("machine-carried and lands alone", problems[0])
-
-    def test_the_tree_retirement_alone_does_not_except(self):
-        problems, _notes = abc.judge([SRC, ASSET, WEB], never_build)
-        self.assertEqual(len(problems), 1)
-        self.assertIn("machine-carried and lands alone", problems[0])
 
 
 if __name__ == "__main__":
