@@ -3,11 +3,10 @@ becomes a run's words and borrowed pictures.
 
 A panels step makes one picture per panel row (design/story-scenes.md,
 scene-panel-art): the row's description as the prompt's core, its
-framing and its structured camera direction (issue #2539), the
-player-character framing in words (or, for a character-slot panel,
-the words of the layer being made), each cast subject's own
-description words, and the cast subjects' lent approved pictures as
-the run's references. That composition stood only in the
+framing, the player-character framing in words (or, for a
+character-slot panel, the words of the layer being made), each cast
+subject's own description words, and the cast subjects' lent approved
+pictures as the run's references. That composition stood only in the
 studio's panels family (studio/panels.py), so the agent route — the
 MCP surface and the generation seam behind it — planned the panels
 step as a whole and could not obtain a panel's packet at all (issue
@@ -34,6 +33,11 @@ Two readings the port settles, named so they stand on the record:
   that names no layer gets the generate default — the behind layer,
   the scene art the rest of the panel hangs on — which is the
   studio's own default for a generate.
+
+The row's structured camera direction (issue #2539) leads the words
+when the row names it: its shot size, angle and one camera move as
+named values, rendered by camera_words below — the checkable part
+of the direction, beside the framing's own words.
 """
 from __future__ import annotations
 
@@ -218,16 +222,18 @@ def camera_words(row: dict) -> str | None:
 
 
 def panel_words(game, store, panel: str, row: dict, layer: str | None = None) -> str | None:
-    """One panel row's prompt words: its structured camera direction,
-    its framing, its description as the core, the player-character
-    framing in words (or, for a slot panel, the layer's own words),
-    and each cast subject's own description words, so the model draws
-    the people the row names. They take the recipe text's place in a
-    run; the step's style lock still goes in front of them (a caller's
-    prompt never replaces the lock — compose joins the lock first).
-    None when the row says nothing at all. A slot panel whose caller
-    names no layer is composed at the behind layer, the generate
-    default (see the module note)."""
+    """One panel row's prompt words: its framing, its description as
+    the core, the player-character framing in words (or, for a slot
+    panel, the layer's own words), and each cast subject's own
+    description words, so the model draws the people the row names.
+    The row's structured camera direction, when it names any, leads
+    the words (camera_words, issue #2539).
+    They take the recipe text's place in a run; the step's style lock
+    still goes in front of them (a caller's prompt never replaces the
+    lock — compose joins the lock first). None when the row says
+    nothing at all. A slot panel whose caller names no layer is
+    composed at the behind layer, the generate default (see the
+    module note)."""
     if layer and layer not in PANEL_LAYER_WORDS:
         raise PanelError(f"There is no layer called {layer} on a slot panel. "
                          "Its layers are: behind, front and mask.")
