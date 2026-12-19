@@ -2397,35 +2397,41 @@
   ]
  },
  {
-  "path": "tools/fingerprint_records.py",
-  "bytes": 39395,
-  "raises": [
-   {
-    "from": null,
-    "to": 11868,
-    "reason": "the fingerprint-records guard step and its GUARD_INPUTS registration (issue #2212)",
-    "issue": "#2212"
-   },
-   {
-    "from": 11868,
-    "to": 20874,
-    "reason": "the verify verb (issue #2238): the landed read the fingerprint-records carry runs before and after the numbering — the fold and structural checks over the records set, in the tool that already carries check and land",
-    "issue": "#2238"
-   },
-   {
-    "from": 20874,
-    "to": 24160,
-    "reason": "the numbering read (issue #2238): check learns the pure numbering diff — the plan recomputed over the base's standing chain and each added record compared against the record it numbers",
-    "issue": "#2238"
-   },
-   {
-    "from": 24139,
-    "to": 39395,
-    "reason": "the draft verb: the PR-time derivation aid that fills a fingerprint move record's mechanical half — the fold and pin helpers, the per-view drafting, and the here/base derivations (issue #2100)",
-    "issue": "#2100"
-   }
-  ]
- },
+    "path": "tools/fingerprint_records.py",
+    "bytes": 43139,
+    "raises": [
+      {
+        "from": null,
+        "to": 11868,
+        "reason": "the fingerprint-records guard step and its GUARD_INPUTS registration (issue #2212)",
+        "issue": "#2212"
+      },
+      {
+        "from": 11868,
+        "to": 20874,
+        "reason": "the verify verb (issue #2238): the landed read the fingerprint-records carry runs before and after the numbering \u2014 the fold and structural checks over the records set, in the tool that already carries check and land",
+        "issue": "#2238"
+      },
+      {
+        "from": 20874,
+        "to": 24160,
+        "reason": "the numbering read (issue #2238): check learns the pure numbering diff \u2014 the plan recomputed over the base's standing chain and each added record compared against the record it numbers",
+        "issue": "#2238"
+      },
+      {
+        "from": 24139,
+        "to": 39395,
+        "reason": "the draft verb: the PR-time derivation aid that fills a fingerprint move record's mechanical half \u2014 the fold and pin helpers, the per-view drafting, and the here/base derivations (issue #2100)",
+        "issue": "#2100"
+      },
+      {
+        "from": 39395,
+        "to": 43139,
+        "reason": "the numbering route moves into the landing act (issue #2470): check's read generalized to the in-act numbering with the authored-half comparison and the re-record settle, land's base read from the merge-base, and the refusal texts rewritten to prescribe the in-act route",
+        "issue": "#2470"
+      }
+    ]
+  },
  {
   "path": "tools/front_door_check.py",
   "bytes": 21841

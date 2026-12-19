@@ -1,10 +1,10 @@
 {
   "issues": [
-    "#2391"
+    "#2390"
   ],
-  "note": "The territory fingerprints the thirty-four territory cases carried until the run planner gained the voiceless-picture floor (issue #2391), the same move the tracked record states: exactly one unit moved in the run path's source closure \u2014 depthdriver.drivers.run.plan \u2014 which stands in every case's closure, so the territory values moved with it, though no case's ask, fixture or judge did, and no case's run can reach the new leg (the cases' drivers plan with no store and no subject). The old values are owed a re-run under the code as it now stands.",
-  "pin": "PRE_2391_TERRITORY_ACTION_FINGERPRINTS",
-  "seq": null,
+  "note": "The fingerprints the thirty-four territory cases carried until a subject could scope its step's staging (issue #2390). Composition learned the subject's two declarations \u2014 framing, which stands the per-type style layer and the recipe's prompt down, and negative_drop, which removes named whole entries from the composed negative \u2014 and the run's request packet gained the scoped record a declaration leaves behind. A case's fingerprint carries its driver identity \u2014 the source closure of the run path \u2014 and exactly seven units moved in that closure: depthdriver.style.compose's scoping read, its entry-drop and spoken-keys units and compose itself, depthdriver.config.load.Game (the type-less style read composition now takes), and depthdriver.drivers.backends.request_from_plan (the scoped record on the packet), every one of which stands in every case's closure, so every tracked case's driver identity moved. No case's ask, fixture or judge moved with it, and a subject that declares nothing composes byte-for-byte as before. The entries the laptop holds under the old values read stale and are owed a re-run under the code as it now stands.",
+  "pin": "PRE_2390_TERRITORY_ACTION_FINGERPRINTS",
+  "seq": 103,
   "supersedes": {
     "action:animate": "e4a8d3f2c623bce8",
     "action:body@boss/model": "a54056adea6fac84",
