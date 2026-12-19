@@ -4,8 +4,8 @@
   "from": null,
   "issue": "#2367",
   "path": "design/suite-map.md",
-  "reason": "the suite-to-address record (plan step 38): 232 entries, one per suite in the stated population, each naming the row it proves; the record's size is its population, stated whole rather than trimmed to the tier",
-  "to": 18771
+  "reason": "the suite-to-address record (plan step 38): 233 entries, one per suite in the stated population, each naming the row it proves; the record enters the baseline at its landing size (its population read at landing: 204 unit modules, the merge-up carrying test_panel_packets' entry from issue #2512), stated whole rather than trimmed to the tier",
+  "to": 18852
  },
  {
   "baseline": "design/docs-baseline.json",
@@ -14,13 +14,5 @@
   "path": "design/README.md",
   "reason": "the design index gains the suite-map row (plan step 38): the new record's index line in design/README.md",
   "to": 9580
- },
- {
-  "baseline": "design/docs-baseline.json",
-  "from": 18771,
-  "issue": "#2367",
-  "path": "design/suite-map.md",
-  "reason": "the record gains test_panel_packets' entry on the merge-up (issue #2512's module landed on main while this record was in flight); the population read at landing is 204 unit modules, 233 entries",
-  "to": 18852
  }
 ]
