@@ -14,18 +14,28 @@ REPO_DIR = PKG_DIR.parent
 CONFIG_NAME = "depthdriver.toml"
 
 
+def _project_file_version() -> str:
+    import tomllib
+
+    with open(REPO_DIR / "pyproject.toml", "rb") as fh:
+        return str(tomllib.load(fh)["project"]["version"])
+
+
 def _read_version() -> str:
-    """The package version, from its one source: the installed package
-    metadata, which packaging reads from pyproject.toml. A source checkout
-    that was never installed falls back to that same project file — the
-    version is never restated as a literal here, so the two cannot drift."""
+    """The package version, from its one source: pyproject.toml. A source
+    checkout reads the project file standing beside the code — the
+    installed package metadata is a snapshot of whenever the install
+    happened, and after a version bump it reads stale until something
+    reinstalls, so a checkout that leans on it drifts from the file it
+    claims to mirror. A true installed layout, with no checkout around
+    the package, reads the metadata packaging took from that same file.
+    The version is never restated as a literal here."""
+    if (REPO_DIR / "dd.py").is_file():
+        return _project_file_version()
     try:
         return _package_version("depthdriver")
     except PackageNotFoundError:
-        import tomllib
-
-        with open(REPO_DIR / "pyproject.toml", "rb") as fh:
-            return str(tomllib.load(fh)["project"]["version"])
+        return _project_file_version()
 
 
 __version__ = _read_version()
