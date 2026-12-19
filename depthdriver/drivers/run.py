@@ -241,6 +241,15 @@ def _no_workflow_words(kind: str) -> str:
             f"all name no {kind} workflow to run")
 
 
+def video_picture_slots(game, *, recipe_model: str | None = None) -> int:
+    """How many pictures the game's video workflow takes — the route
+    fact a first/last-frame feed is decided by (style/film.py's
+    frames_for): the local route feeds a segment's last frame only
+    when the workflow it would run holds a second picture slot."""
+    w = choose(game, "video", recipe_model=recipe_model)
+    return len(W.picture_slots(W.load(shared("workflows") / w["file"])))
+
+
 def choose(game, kind: str, *, workflow: str | None = None, recipe_model: str | None = None, host: dict | None = None) -> dict:
     wid = workflow or recipe_model
     profile = None
@@ -301,9 +310,16 @@ def plan(game, kind: str, *, type_id: str, step: str, subject: str | None = None
          settings: dict | None = None, host: dict | None = None, names: dict[Path, str] | None = None,
          store=None, solo: bool = False, exclude_streams: list[str] | None = None,
          pick: list[str] | None = None, drop: list[str] | None = None,
-         panel: str | None = None) -> Plan:
+         panel: str | None = None, picture_room: int | None = None) -> Plan:
     """Everything up to the queue. `names` maps local files to ComfyUI input names (after upload); missing
     entries use the file name, which is what a dry run shows.
+
+    `picture_room` is how many pictures this run's route takes, when the
+    route is not the chosen workflow itself: an agent backend executes
+    with its own tools, so the workflow's picture slots are not its
+    limit — the caller's feed is (run() sets it for an agent-route video
+    run, whose first/last frames the capability check then judges).
+    Unset, the workflow's own slots rule, as they always have.
 
     `field_keys` names which of `fields` compose speaks as the subject's own words (default: the
     step's declared prose fields — kind long or text; a step's data fields, a directions choice
@@ -558,8 +574,9 @@ def plan(game, kind: str, *, type_id: str, step: str, subject: str | None = None
                      "slot": None, "subject": cid}
                     for cid, path in fed]
                 pictures = [path for _cid, path in fed] + pictures
-    if len(pictures) > len(slots):
-        raise RunError(f"{w['label']} takes {len(slots)} picture(s), got {len(pictures)}")
+    limit = len(slots) if picture_room is None else picture_room
+    if len(pictures) > limit:
+        raise RunError(f"{w['label']} takes {limit} picture(s), got {len(pictures)}")
     refs_used: list[dict] = []
     refs_dropped: list[dict] = []
     ref_notes: list[str] = []
@@ -581,7 +598,7 @@ def plan(game, kind: str, *, type_id: str, step: str, subject: str | None = None
             try:
                 assembly = assemble_refs(store, type_id, subject, style_paths,
                                          pick=pick, drop=drop,
-                                         room=len(slots) - len(pictures),
+                                         room=limit - len(pictures),
                                          refuse_overflow=not pictures,
                                          situation={"step": step, "kind": w["kind"],
                                                     "workflow": w["id"]},
@@ -596,7 +613,7 @@ def plan(game, kind: str, *, type_id: str, step: str, subject: str | None = None
             ref_notes += assembly["warnings"]
             if assembly["dropped"]:
                 names_out = ", ".join(entry["name"] for entry in assembly["dropped"])
-                ref_notes.append(f"Not fed: {names_out} — {w['label']} has {len(slots)} "
+                ref_notes.append(f"Not fed: {names_out} — {w['label']} has {limit} "
                                  f"picture slot(s) and the pictures ahead of them filled "
                                  f"them. The run record names what was dropped.")
         else:
@@ -631,8 +648,8 @@ def plan(game, kind: str, *, type_id: str, step: str, subject: str | None = None
     elif pick:
         raise RunError(f"{w['label']} takes no reference pictures, so the picked "
                        f"references cannot be fed")
-    if len(pictures) > len(slots):
-        raise RunError(f"{w['label']} takes {len(slots)} picture(s), got {len(pictures)}")
+    if len(pictures) > limit:
+        raise RunError(f"{w['label']} takes {limit} picture(s), got {len(pictures)}")
     names = names or {}
     if seed is None:
         seed = clean.get("seed")
@@ -770,6 +787,14 @@ def run(game, kind: str, *, client=None, backend=None, dest: Path | None = None,
 
     if backend is None:
         backend = backends_mod.ComfyBackend(client=client)
+    if isinstance(backend, backends_mod.AgentBackend) and kind == "video" \
+            and "picture_room" not in kw:
+        # An agent route executes a video run with its own tools: the
+        # local workflow's picture slots are not its limit, so the plan
+        # carries the caller's feed — and the capability check below
+        # judges it (two or more pictures ask first-last-frame of the
+        # declared route, in the backend's own refusal words).
+        kw["picture_room"] = len(kw.get("images") or [])
     first = plan(game, kind, **kw)
     missing = backend.missing(first)
     if missing:
