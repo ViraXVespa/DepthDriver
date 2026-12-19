@@ -1785,11 +1785,11 @@ items:
     status: planned
     group: readiness-programme
     want: >-
-      From the waste audit (~/workspace/coordination/waste-audit/AUDIT.md),
-      Vira's ruling 2026-12-09 20:10: implement all remedies. R4: every
-      long-lived DD process announces its substrate (checkout sha, venv
-      identity, code version) at startup and in its outputs, and refuses a
-      mismatched substrate rather than running stale.…
+      From the waste audit (the audit's report), Vira's ruling 2026-12-09
+      20:10: implement all remedies. R4: every long-lived DD process announces
+      its substrate (checkout sha, venv identity, code version) at startup and
+      in its outputs, and refuses a mismatched substrate rather than running
+      stale.…
   - id: wiring-zimage-turbo-edit-shows-corruption-artifacting-a-sy
     title: "Wiring: zimage-turbo-edit shows corruption artifacting — a symptom #574 does not name"
     milestone: M28
@@ -1867,7 +1867,7 @@ items:
     want: >-
       Flip Phase 0 ingestion — source:
       audits/value-audit-2026-12-09/harness/INGESTION-INDEX.md, F-050. Triage:
-      flip-phase0-dd-ingestion.md row 42, MEDIUM Video B exposure.
+      flip-phase0-dd-ingestion.md row 42, MEDIUM contest-video exposure.
   - id: legacy-web-tree-has-no-type-layer-backend-payload-renames
     title: Legacy web tree has no type layer — backend payload renames fail only at runtime in the browser
     milestone: M17
@@ -1877,7 +1877,7 @@ items:
     want: >-
       Flip Phase 0 ingestion — source:
       audits/value-audit-2026-12-09/harness/INGESTION-INDEX.md, F-055. Triage:
-      flip-phase0-dd-ingestion.md row 46, MEDIUM Video B exposure.
+      flip-phase0-dd-ingestion.md row 46, MEDIUM contest-video exposure.
   - id: meshset-s-machine-local-set-home-is-not-in-the-repo-the-ma
     title: meshset's machine-local set home is not in the repo — the manifest verifies but cannot recreate the set
     milestone: M24
@@ -1887,7 +1887,7 @@ items:
     want: >-
       Flip Phase 0 ingestion — source:
       audits/value-audit-2026-12-09/harness/INGESTION-INDEX.md, F-068. Triage:
-      flip-phase0-dd-ingestion.md row 49, MEDIUM Video B exposure.
+      flip-phase0-dd-ingestion.md row 49, MEDIUM contest-video exposure.
   - id: five-meshset-defect-entries-pending-because-failing-jobs-e
     title: Five meshset defect entries pending because failing jobs end before meshes are kept — evidence lost
     milestone: M24
@@ -1897,7 +1897,7 @@ items:
     want: >-
       Flip Phase 0 ingestion — source:
       audits/value-audit-2026-12-09/harness/INGESTION-INDEX.md, F-069. Triage:
-      flip-phase0-dd-ingestion.md row 50, MEDIUM Video B exposure.
+      flip-phase0-dd-ingestion.md row 50, MEDIUM contest-video exposure.
   - id: 3-of-4-hardware-profiles-are-self-declared-untested
     title: 3 of 4 hardware profiles are self-declared untested
     milestone: M29
@@ -1907,7 +1907,7 @@ items:
     want: >-
       Flip Phase 0 ingestion — source:
       audits/value-audit-2026-12-09/harness/INGESTION-INDEX.md, F-076. Triage:
-      flip-phase0-dd-ingestion.md row 55, MEDIUM Video B exposure.
+      flip-phase0-dd-ingestion.md row 55, MEDIUM contest-video exposure.
   - id: whole-changelog-set-is-unreleased-until-0-3-0-ships-the-re
     title: Whole changelog set is unreleased until 0.3.0 ships — the record describes nothing downloadable
     milestone: M26
@@ -1917,7 +1917,7 @@ items:
     want: >-
       Flip Phase 0 ingestion — source:
       audits/value-audit-2026-12-09/harness/INGESTION-INDEX.md, F-081. Triage:
-      flip-phase0-dd-ingestion.md row 89, LOW Video B exposure.
+      flip-phase0-dd-ingestion.md row 89, LOW contest-video exposure.
   - id: vl-miss-ledger-track-what-the-critic-and-the-man-on-the-st
     title: "VL-miss ledger: track what the Critic and the Man on the Street correctly flag that the machine judges pass"
     milestone: M11
@@ -1949,8 +1949,8 @@ items:
       Added by Vira's direction (2026-12-11 01:16 CST, via main): 'Yeah, add
       it. Only work on it today if it would be helpful for the video work,
       though.' Filed by DepthDriver HQ the same turn. HQ's scheduling call,
-      reported to main with the filing: NO live video use takes it today
-      (Video B's v3 pass is sprite/staging/text…
+      reported to main with the filing: NO live video use takes it today (The
+      contest video's v3 pass is sprite/staging/text…
   - id: klein-base-4b-edit-is-a-full-reference-conditioned-redraw
     title: klein-base-4b-edit is a full reference-conditioned redraw with no strength or mask exposed — prop scale is not inherited across pose edits
     milestone: M28
@@ -1969,7 +1969,7 @@ items:
     status: planned
     group: clip-film-and-media-workflows
     want: >-
-      Filed by HQ from the Isekai desk's production record, delivered
+      Filed by HQ from the contest desk's production record, delivered
       2026-12-11 on Vira's direct order in that chat: the tools that made
       Video A's 86 keyframes are the baseline for a fully functioning keyframe
       system in DD for cinematic planning. The working pipeline (per panel, in
@@ -2830,8 +2830,8 @@ items:
       Filed by HQ from DD #2091's landing record, 2026-12-16. The #2091 build
       utilised the insight pass's ideas, so the Author's Special Thank You
       debt for Chenamel/deterministic-pixel-art is incurred — and the seat
-      searched: no credits/thanks surface exists in this repo (or in
-      WhatDwellsBelow) for the debt to land on. It…
+      searched: no credits/thanks surface exists in this repo (or in the game)
+      for the debt to land on. It…
   - id: key-reg-s-registration-repair-was-rejected-in-production-a
     title: "key-reg's registration repair was rejected in production and never redone: prove the warp on the smith family, or retire the repair claim (successor to #1092's refuted half)"
     milestone: M28
@@ -2958,7 +2958,7 @@ items:
       **The commission (the Author, 2026-12-17 08:07 CST, recorded on #431):**
       prioritize anything in the DepthDriver issues blocking stress tests of
       the wholly agentic workflows — an agent driving DepthDriver end-to-end
-      to build a game, with Muse image/video generation standing in for the
+      to build a game, with generated image/video media standing in for the
       GPU generation backend to cover…
   - id: code-map-tools-carry-guard-py-is-live-and-unmapped-one-row
     title: "Code-map: tools/carry_guard.py is live and unmapped — one row owed"
@@ -2968,9 +2968,8 @@ items:
     group: door-job-and-organization
     want: >-
       From Cutter's door/job alignment audit (2026-12-17, finding F2; full
-      report:
-      ~/workspace/audits/value-audit-2026-12-09/door-job-alignment-audit/REPORT.md
-      — house record, cited here as the evidence's home).
+      report: the door/job alignment audit's report — house record, cited here
+      as the evidence's home).
   - id: the-test-boundary-of-the-door-row-system-no-suite-mapped-a
     title: "The test boundary of the door/row system: no suite mapped as a suite, no result reported by row"
     milestone: M25
@@ -2979,10 +2978,9 @@ items:
     group: door-job-and-organization
     want: >-
       From Cutter's door/job alignment audit (2026-12-17, findings F3 + F4,
-      with F13's DepthDriver share; full report:
-      ~/workspace/audits/value-audit-2026-12-09/door-job-alignment-audit/REPORT.md
-      — house record, cited as the evidence's home). Filed as one issue: the
-      two findings are the same join from two sides.
+      with F13's DepthDriver share; full report: the door/job alignment
+      audit's report — house record, cited as the evidence's home). Filed as
+      one issue: the two findings are the same join from two sides.
   - id: test-selection-tables-are-hand-kept-parallel-to-the-code-m
     title: Test selection tables are hand-kept parallel to the code-map — drift is silent by construction
     milestone: M25
@@ -2991,9 +2989,8 @@ items:
     group: door-job-and-organization
     want: >-
       From Cutter's door/job alignment audit (2026-12-17, finding F6; full
-      report:
-      ~/workspace/audits/value-audit-2026-12-09/door-job-alignment-audit/REPORT.md
-      — house record, cited as the evidence's home).
+      report: the door/job alignment audit's report — house record, cited as
+      the evidence's home).
   - id: claim-check-is-a-required-context-that-can-never-fail
     title: claim-check is a required context that can never fail
     milestone: M26
@@ -3001,8 +2998,8 @@ items:
     status: planned
     group: house-tooling-and-ci
     want: >-
-      From Cutter's CI audit (2026-12-17, finding X4; report:
-      ~/workspace/audits/value-audit-2026-12-09/ci-audit-2/REPORT.md).
+      From Cutter's CI audit (2026-12-17, finding X4; report: the CI audit's
+      report).
   - id: required-checks-satisfied-by-skips-not-passes-7-contexts-c
     title: Required checks satisfied by skips, not passes — 7+ contexts can be green where the check never ran
     milestone: M26
@@ -3010,8 +3007,8 @@ items:
     status: planned
     group: house-tooling-and-ci
     want: >-
-      From Cutter's CI audit (2026-12-17, finding X5; report:
-      ~/workspace/audits/value-audit-2026-12-09/ci-audit-2/REPORT.md).
+      From Cutter's CI audit (2026-12-17, finding X5; report: the CI audit's
+      report).
   - id: carry-workflows-land-commits-on-main-that-no-required-chec
     title: Carry workflows land commits on main that no required check ever runs
     milestone: M26
@@ -3019,8 +3016,8 @@ items:
     status: planned
     group: house-tooling-and-ci
     want: >-
-      From Cutter's CI audit (2026-12-17, finding X11; report:
-      ~/workspace/audits/value-audit-2026-12-09/ci-audit-2/REPORT.md).
+      From Cutter's CI audit (2026-12-17, finding X11; report: the CI audit's
+      report).
   - id: trigger-level-branch-filters-stand-across-this-tree-s-own
     title: Trigger-level branch filters stand across this tree's own workflows
     milestone: M26
@@ -3029,7 +3026,7 @@ items:
     group: house-tooling-and-ci
     want: >-
       From Cutter's CI audit (2026-12-17, finding X10 — DepthDriver's share;
-      report: ~/workspace/audits/value-audit-2026-12-09/ci-audit-2/REPORT.md).
+      report: the CI audit's report).
   - id: build-the-her-flag-verdict-watch-as-a-scripted-hook-on-the
     title: "Build: the her-flag verdict watch as a scripted hook on the verdict field."
     milestone: M27
@@ -3091,10 +3088,10 @@ items:
     group: door-job-and-organization
     want: >-
       Filed from the door/job configuration audit (the Author's commission,
-      2026-12-18; live reads 10:26–10:36 CST; report:
-      ~/workspace/scratch/2026-12-18-door-job-audit/REPORT.md, finding D1).
-      DepthDriver's verdict in that audit: logical with named exceptions — the
-      configuration joins are exact (23 doors ↔ 23 design docs;…
+      2026-12-18; live reads 10:26–10:36 CST; report: the door/job
+      configuration audit's report, finding D1). DepthDriver's verdict in that
+      audit: logical with named exceptions — the configuration joins are exact
+      (23 doors ↔ 23 design docs;…
   - id: tools-carry-guard-py-stands-unmapped-in-design-code-map-md
     title: tools/carry_guard.py stands unmapped in design/code-map.md while a carry CI job runs it (Cutter F2, persisting)
     milestone: M25
@@ -3102,10 +3099,10 @@ items:
     status: planned
     group: door-job-and-organization
     want: >-
-      Filed from the door/job configuration audit (2026-12-18; report:
-      ~/workspace/scratch/2026-12-18-door-job-audit/REPORT.md, finding D2;
-      first found as Cutter F2 in the 2026-12-17 door/job alignment audit and
-      persisting at this pass's live read, 10:36 CST).
+      Filed from the door/job configuration audit (2026-12-18; report: the
+      door/job configuration audit's report, finding D2; first found as Cutter
+      F2 in the 2026-12-17 door/job alignment audit and persisting at this
+      pass's live read, 10:36 CST).
   - id: the-2313-claim-record-and-the-door-map-disagree-claimed-un
     title: "The #2313 claim record and the door map disagree: claimed under doorless row config-host for a seam the output-targets door governs"
     milestone: M25
@@ -3113,8 +3110,8 @@ items:
     status: planned
     group: door-job-and-organization
     want: >-
-      Filed from the door/job configuration audit (2026-12-18; report:
-      ~/workspace/scratch/2026-12-18-door-job-audit/REPORT.md, finding D3).
+      Filed from the door/job configuration audit (2026-12-18; report: the
+      door/job configuration audit's report, finding D3).
   - id: house-records-cite-stale-door-counts-22-against-the-map-s
     title: "House records cite stale door counts: 22 against the map's 23"
     milestone: M25
@@ -3122,14 +3119,14 @@ items:
     status: planned
     group: door-job-and-organization
     want: >-
-      Filed from the door/job configuration audit (2026-12-18; report:
-      ~/workspace/scratch/2026-12-18-door-job-audit/REPORT.md, finding D5;
-      Cutter F14's pattern).
+      Filed from the door/job configuration audit (2026-12-18; report: the
+      door/job configuration audit's report, finding D5; Cutter F14's
+      pattern).
   - id: reassessment-the-organization-machinery-still-constitutes
     title: "Reassessment: the organization machinery still constitutes the substitute address — issue-organization.md, the sorter, and the batch router re-derive under the restored address"
     milestone: M25
     issue: 2471
-    status: planned
+    status: done
     group: door-job-and-organization
     want: >-
       Filed by HQ's ground-up reassessment of DepthDriver's address machinery

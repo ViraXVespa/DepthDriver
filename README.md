@@ -277,7 +277,7 @@ kept in [docs/FUTURE-WORK.md](docs/FUTURE-WORK.md) until someone with that hardw
 ![roadmap](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/ViraXVespa/DepthDriver/main/roadmap-badge.json)
 
 <!-- roadmap:begin -->
-**97 of 295 pieces done (33%), and 2 in the holding pen (5 done).**
+**98 of 295 pieces done (33%), and 2 in the holding pen (5 done).**
 
 ███░░░░░░░ 33%
 
@@ -295,7 +295,7 @@ kept in [docs/FUTURE-WORK.md](docs/FUTURE-WORK.md) until someone with that hardw
 - M22 — The MT test set: the game's own characters in the game's art style, generated through DD and standing in the game: 0 of 3 done (Audited)
 - M23 — The VL tuning line: every judging surface tuned against known-verdict material and passing its stated bar before its verdicts count: 0 of 9 done (Audited)
 - M24 — Mesh judging: the mesh surface’s corpus and bar, and the verdicts held on them re-earned: 0 of 8 done (Audited)
-- M25 — The door/job organization: the ground-up reassessment’s DepthDriver carries — the address restored, the blocked set disposed: 0 of 18 done (Audited)
+- M25 — The door/job organization: the ground-up reassessment’s DepthDriver carries — the address restored, the blocked set disposed: 1 of 18 done (In Progress)
 - M26 — House tooling and CI: the tree’s own machinery, checks and records kept true: 0 of 21 done (Audited)
 - M27 — Queue and watcher machinery: the laptop queue, the self-feeding feeder and the smoke watcher’s standing machinery: 0 of 6 done (Audited)
 - M28 — Drivers, imaging and generation wiring: the generation routes and image machinery the studio drives: 0 of 27 done (Audited)
