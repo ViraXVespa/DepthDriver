@@ -29,6 +29,18 @@ on DD #2526 prices the placement):
   views, citing none, or outrunning its cited view's observation
   is voided as a cross-view sum.
 
+  Fix 3 — the dedicated detachment pass. Alongside the observation
+  ask, the protocol ask takes a separate read over the sheet
+  asking only whether every part is connected to the body. Its
+  reply rides the readings as `detachment_reply`; the judging
+  settles the detachment claims the reply raises through the
+  standing check and merges them into the reading's suspicions
+  under source "vl-detachment" before the state is determined,
+  whatever the general reading's own outcome was — the pass is a
+  reading of its own, not a garnish on the verdict's explanation.
+  The judged record names the pass's verdict line
+  (connected / detached / unreadable).
+
 The protocol ask wraps the live ask the harness builds: every
 synthesis prompt it is handed leaves with the protocol block
 inserted before the closing /no_think (the seam review._retry_prompt
@@ -212,6 +224,50 @@ _COUNT_WORDS = frozenset({
 
 
 # ---------------------------------------------------------------------------
+# Fix 3 — the dedicated detachment pass
+# ---------------------------------------------------------------------------
+
+DETACHMENT_PROMPT = (
+    "The attached sheet shows one body in several panels. Answer one "
+    "question only: is every part of the body connected to the body — one "
+    "piece, nothing broken off, floating beside it, or lying separate? "
+    "Reply in exactly this form. First line: 'Connected: Yes' if every "
+    "part is connected to the body, or 'Connected: No' if any part is "
+    "not. Then, for each piece that is not connected, one sentence naming "
+    "the piece and the word 'detached' — for example: 'A small fragment "
+    "at the figure's left side is detached from the body.' Name nothing "
+    "else: no other judgements, no other defects.\n/no_think")
+
+_VERDICT_LINE = re.compile(r"connected\s*:\s*(yes|no)\b", re.IGNORECASE)
+
+
+def parse_detachment_verdict(reply: str | None) -> str:
+    """The pass reply's verdict: "connected" (Connected: Yes),
+    "detached" (Connected: No), or "unreadable" — no verdict line
+    the pass was prescribed, so the pass contributes nothing and
+    the judged record names it instead of guessing."""
+    match = _VERDICT_LINE.search(reply or "")
+    if not match:
+        return "unreadable"
+    return "connected" if match.group(1).lower() == "yes" else "detached"
+
+
+def detachment_claims(reply: str | None) -> list[dict]:
+    """The detachment claims a pass reply raises, in classify's
+    claim shape, for the judging to settle through the standing
+    check. Only a reply whose verdict line reads detached raises
+    any: a connected verdict names no detached piece, and an
+    unreadable reply's sentences cannot be trusted to answer the
+    pass's question. Sentences the reply carries that classify to
+    other classes are the pass speaking out of turn and are
+    dropped — the pass answers one question."""
+    if parse_detachment_verdict(reply) != "detached":
+        return []
+    return [claim for claim in cor.classify_text(reply or "")
+            if claim.get("class") == "detachment"]
+
+
+# ---------------------------------------------------------------------------
 # The counting rules: which of a reading's settled claims count
 # ---------------------------------------------------------------------------
 
@@ -290,17 +346,18 @@ def synthesis_prompt(prompt: str, observations: str | None) -> str:
 class ProtocolAsk:
     """Wraps the live ask with the fixed protocol, one instance per
     presentation (an entry under one representation). On its first
-    synthesis call it takes the observation ask over the same
-    sheet; every synthesis prompt it is handed then leaves with
-    the observations, the synthesis rule and the grounding
-    instruction, however the ask is retried behind it. The
-    observation record rides the instance as `observations` for
-    the harness to carry onto the readings. The detachment pass
-    (fix 3) extends this wrapper in its own commit."""
+    synthesis call it takes the observation ask and the detachment
+    pass over the same sheet; every synthesis prompt it is handed
+    then leaves with the observations, the synthesis rule and the
+    grounding instruction, however the ask is retried behind it.
+    The observation record and the pass reply ride the instance as
+    `observations` and `detachment_reply` for the harness to carry
+    onto the readings."""
 
     def __init__(self, ask):
         self._ask = ask
         self.observations: str | None = None
+        self.detachment_reply: str | None = None
         self._prepared = False
 
     def _prepare(self, picture: bytes) -> None:
@@ -308,6 +365,7 @@ class ProtocolAsk:
             return
         self._prepared = True
         self.observations = self._ask(picture, OBSERVATION_PROMPT)
+        self.detachment_reply = self._ask(picture, DETACHMENT_PROMPT)
 
     def __call__(self, picture, prompt):
         self._prepare(picture)

@@ -150,10 +150,16 @@ def judge_reading(entry: dict, review: dict, home: Path, ctx=None) -> dict:
     issue #2526) apply to the settled claims before the state is
     determined: a claim the rules void does not count — it stands on
     the record under `voided`, with its settlement kept — and the
-    state and the suspicion counts read only the counted claims."""
+    state and the suspicion counts read only the counted claims.
+    The protocol's detachment pass (fix 3) merges the same way: the
+    claims its reply raises settle through the standing check and
+    stand in the suspicions under source "vl-detachment" whatever
+    the general reading's outcome was, and the record names the
+    pass's verdict under `detachment`."""
     declared = entry.get("declared_parts")
     claim_count = 0
     voided: list[dict] = []
+    detachment: dict | None = None
     try:
         if ctx is None:
             ctx = _entry_context(entry, home)
@@ -178,10 +184,18 @@ def judge_reading(entry: dict, review: dict, home: Path, ctx=None) -> dict:
         for suspicion in cor.structural_suspicions(ctx, declared_parts=declared):
             suspicions.append({"text": "", "side": None, "direction": None,
                                "view": None, **suspicion})
+        if review.get("detachment_reply") is not None:
+            reply = review["detachment_reply"]
+            detachment = {"verdict": protocol.parse_detachment_verdict(reply)}
+            for claim in protocol.detachment_claims(reply):
+                settled = cor.check_claim(claim, ctx, declared_parts=declared,
+                                          gates=entry.get("gates"))
+                claim_count += 1
+                suspicions.append({**settled, "source": "vl-detachment"})
         suspicions, voided = protocol.apply_counting_rules(suspicions, review)
     except Exception as exc:  # a broken measurement must not sink the run
         return {"state": "not_run", "suspicions": [], "claim_count": claim_count,
-                "voided": voided,
+                "voided": voided, "detachment": detachment,
                 "problems": [f"corroboration could not run ({type(exc).__name__}: {exc})"]}
     if any(s["outcome"] == cor.CORROBORATED for s in suspicions):
         state = "flagged"
@@ -195,7 +209,7 @@ def judge_reading(entry: dict, review: dict, home: Path, ctx=None) -> dict:
     # (issue #2321): a count in the hundreds is a signal about the
     # explanation itself, and it was invisible in the record.
     return {"state": state, "suspicions": suspicions, "claim_count": claim_count,
-            "voided": voided,
+            "voided": voided, "detachment": detachment,
             "flag_written": state == "flagged" and entry.get("machine_verdict") != "fail"}
 
 
@@ -809,7 +823,8 @@ def live_readings(entry: dict, home: Path, *, model: str, reps: list[str],
                 review = _ask_loop(pask, picture, prompt_text,
                                    drop_tail=(rep == "old"))
             if pask.observations is not None:
-                review = {**review, "observations": pask.observations}
+                review = {**review, "observations": pask.observations,
+                          "detachment_reply": pask.detachment_reply}
             out.append({"entry": entry["id"], "model": model, "rep": rep,
                         "reading": n, "review": review,
                         "fabrication": fabrication, "fingerprint": fingerprint})

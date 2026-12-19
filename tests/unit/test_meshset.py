@@ -625,6 +625,116 @@ class ProtocolPerViewObservation(unittest.TestCase):
                         synthesis.index("/no_think"))
 
 
+class ProtocolDetachmentPass(unittest.TestCase):
+    """Fix 3 (DD #2526): the dedicated detachment pass — a separate
+    read asking only whether every part is connected. Its claims
+    settle through the standing check and merge into the reading
+    under their own source, whatever the general reading said: the
+    class the general narration caught 0-for under both protocol
+    versions gets asked directly."""
+
+    @classmethod
+    def setUpClass(cls):
+        ProtocolGroundedAbsence.setUpClass.__func__(cls)
+        d = Path(cls.dir.name)
+        points, faces = figure()
+        mesh = glb.write_glb(d / "figure-frag.glb", points, faces)
+        reference = _front_reference(points, faces, d / "reference-frag.png")
+        cls.fragmented_home = d / "home-fragmented"
+        (cls.fragmented_home / "meshes").mkdir(parents=True)
+        (cls.fragmented_home / "refs").mkdir(parents=True)
+        built = construct.build("fragmented", mesh, d / "fragmented.glb")
+        (cls.fragmented_home / "meshes" / "defect-fragmented.glb").write_bytes(
+            Path(built).read_bytes())
+        (cls.fragmented_home / "refs" / "defect-fragmented.png").write_bytes(
+            Path(reference).read_bytes())
+        cls.fragmented = _entry(
+            "defect-fragmented", kind="defect",
+            expected={"verdict": "flagged", "claims": ["detachment"]})
+
+    def test_the_verdict_line_parses(self):
+        self.assertEqual(protocol.parse_detachment_verdict(
+            "Connected: Yes"), "connected")
+        self.assertEqual(protocol.parse_detachment_verdict(
+            "Connected: No\nA fragment is detached."), "detached")
+        self.assertEqual(protocol.parse_detachment_verdict(
+            "The body looks fine to me."), "unreadable")
+        self.assertEqual(protocol.parse_detachment_verdict(None), "unreadable")
+
+    def test_only_a_detached_verdict_raises_claims_and_only_its_own(self):
+        claims = protocol.detachment_claims(
+            "Connected: No\nA small fragment at the figure's left side is "
+            "detached from the body.")
+        self.assertTrue(claims)
+        self.assertTrue(all(c["class"] == "detachment" for c in claims))
+        self.assertEqual(protocol.detachment_claims("Connected: Yes"), [])
+        # The pass speaking out of turn raises nothing: a missing
+        # head is not the pass's question.
+        self.assertEqual(protocol.detachment_claims(
+            "Connected: No\nThe head is missing."), [])
+
+    def test_a_pass_crying_detachment_on_a_whole_body_stands_refuted(self):
+        review = {**_pass_review(),
+                  "detachment_reply": "Connected: No\nA small fragment at "
+                                      "the figure's left side is detached "
+                                      "from the body."}
+        judged = run.judge_reading(self.entry, review, self.home)
+        self.assertEqual(judged["detachment"], {"verdict": "detached"})
+        self.assertEqual(judged["claim_count"], 1)
+        passes = [s for s in judged["suspicions"]
+                  if s["source"] == "vl-detachment"]
+        self.assertEqual(len(passes), 1)
+        self.assertEqual(passes[0]["outcome"], cor.REFUTED)
+        self.assertEqual(judged["state"], "unverified")
+
+    def test_the_pass_corroborates_on_a_fragmented_construction(self):
+        review = {**_pass_review(),
+                  "detachment_reply": "Connected: No\nThe mesh is fragmented "
+                                      "into separate pieces."}
+        judged = run.judge_reading(self.fragmented, review,
+                                   self.fragmented_home)
+        passes = [s for s in judged["suspicions"]
+                  if s["source"] == "vl-detachment"]
+        self.assertTrue(any(s["outcome"] == cor.CORROBORATED for s in passes),
+                        judged["suspicions"])
+        self.assertEqual(judged["state"], "flagged")
+
+    def test_a_connected_verdict_merges_nothing(self):
+        review = {**_pass_review(), "detachment_reply": "Connected: Yes"}
+        judged = run.judge_reading(self.entry, review, self.home)
+        self.assertEqual(judged["detachment"], {"verdict": "connected"})
+        self.assertFalse(any(s["source"] == "vl-detachment"
+                             for s in judged["suspicions"]))
+        self.assertEqual(judged["state"], "clean")
+
+    def test_an_unreadable_pass_is_named_and_contributes_nothing(self):
+        review = {**_pass_review(),
+                  "detachment_reply": "Everything looks fine to me."}
+        judged = run.judge_reading(self.entry, review, self.home)
+        self.assertEqual(judged["detachment"], {"verdict": "unreadable"})
+        self.assertFalse(any(s["source"] == "vl-detachment"
+                             for s in judged["suspicions"]))
+
+    def test_the_protocol_ask_takes_the_pass_once_per_presentation(self):
+        calls = []
+
+        def fake_ask(picture, prompt):
+            calls.append(prompt)
+            if prompt == protocol.OBSERVATION_PROMPT:
+                return _OBSERVATIONS_PLAIN
+            if prompt == protocol.DETACHMENT_PROMPT:
+                return "Connected: Yes"
+            return "a reply"
+
+        pask = protocol.ProtocolAsk(fake_ask)
+        pask(b"sheet", "The charge.\n/no_think")
+        pask(b"sheet", "The charge.\n/no_think")
+        self.assertEqual(calls[:2], [protocol.OBSERVATION_PROMPT,
+                                     protocol.DETACHMENT_PROMPT])
+        self.assertEqual(len(calls), 4)
+        self.assertEqual(pask.detachment_reply, "Connected: Yes")
+
+
 class PartialRun(unittest.TestCase):
     """A live run's ending against its statement (#2324): job
     p8bm exited reporting success on 24 of 78 readings when ComfyUI
