@@ -133,7 +133,7 @@
  },
  {
     "path": "design/code-map.md",
-    "bytes": 13870,
+    "bytes": 13883,
     "raises": [
       {
         "from": 12272,
@@ -290,6 +290,12 @@
         "to": 13870,
         "reason": "Plan step 29: the code-map gains the tools/carry_guard.py row in its Repo tooling system; the baselined doc grows by the row's entry.",
         "issue": "#2366"
+      },
+      {
+        "from": 13870,
+        "to": 13883,
+        "reason": "the panels step's per-panel composition ported onto the shared composer: the new style/panels.py module, and growth in the composer, the MCP server, the CLI and the backends seam that serve it",
+        "issue": "#2512"
       }
     ]
   },
@@ -415,7 +421,7 @@
   },
  {
     "path": "design/mcp-server.md",
-    "bytes": 117685,
+    "bytes": 117816,
     "raises": [
       {
         "from": 99404,
@@ -530,6 +536,12 @@
         "to": 117685,
         "reason": "issue #1013 piece C, the subject LoRA slot: register-lora (CLI + MCP twin + its doc rows), the subject tier in the style merge and composition, the run plan's subject-LoRA read, the verb-registration exemption, and the regenerated MCP/what-it-does inventories the new verb requires",
         "issue": "#1013"
+      },
+      {
+        "from": 117685,
+        "to": 117816,
+        "reason": "the MCP doc inventory and the what-it-does index regenerated for the panel argument and the new style/panels.py module",
+        "issue": "#2512"
       }
     ]
   },
@@ -689,7 +701,7 @@
   },
  {
     "path": "docs/INDEX.md",
-    "bytes": 49751,
+    "bytes": 49882,
     "raises": [
       {
         "from": 44717,
@@ -786,6 +798,12 @@
         "to": 49751,
         "reason": "issue #1013 piece C, the subject LoRA slot: register-lora (CLI + MCP twin + its doc rows), the subject tier in the style merge and composition, the run plan's subject-LoRA read, the verb-registration exemption, and the regenerated MCP/what-it-does inventories the new verb requires",
         "issue": "#1013"
+      },
+      {
+        "from": 49751,
+        "to": 49882,
+        "reason": "the MCP doc inventory and the what-it-does index regenerated for the panel argument and the new style/panels.py module",
+        "issue": "#2512"
       }
     ]
   },

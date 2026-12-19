@@ -139,7 +139,10 @@ def request_from_plan(plan, *, type_id: str, step: str, subject: str | None,
     References are the picture files the run is fed (the plan's
     uploads, in feed order), each enriched with its role record from
     the plan (who chose it, the family and slot it came from) when the
-    plan carries one for its file name."""
+    plan carries one for its file name. A record's further naming
+    rides along when it carries it: a panel run's cast reference
+    (issue #2512) names the cast subject it was lent for under
+    `subject`, and a rule's or association's pick names its `via`."""
     roles: dict[str, dict] = {}
     for entry in plan.refs_used:
         roles.setdefault(Path(str(entry.get("path") or "")).name, entry)
@@ -149,10 +152,14 @@ def request_from_plan(plan, *, type_id: str, step: str, subject: str | None,
         if pic.suffix.lower() not in MAKES_EXTS["pictures"]:
             continue
         role = roles.get(pic.name) or {}
-        references.append({"path": str(pic), "name": pic.name,
-                           "chose": role.get("chose"),
-                           "family": role.get("family"),
-                           "slot": role.get("slot")})
+        reference = {"path": str(pic), "name": pic.name,
+                     "chose": role.get("chose"),
+                     "family": role.get("family"),
+                     "slot": role.get("slot")}
+        for key in ("via", "subject"):
+            if role.get(key):
+                reference[key] = role[key]
+        references.append(reference)
     used = plan.used or {}
     size = None
     if used.get("width") is not None and used.get("height") is not None:

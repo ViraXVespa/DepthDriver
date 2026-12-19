@@ -121,6 +121,10 @@ class Plan:
     provenance: dict = field(default_factory=dict)  # the backend's own account of
     # the run — the tool that made the artifacts, the cost when the route carries
     # one — beside the plan's own record of what was asked.
+    panel: str | None = None  # the panel row a panels step's run is for, when the
+    # run names one (issue #2512): the row its words were composed from and its
+    # cast pictures lent for, carried so the step request and the register-back
+    # can name the same row (issue #2513).
 
 
 def size_warning(w: dict, values: dict) -> str | None:
@@ -296,7 +300,8 @@ def plan(game, kind: str, *, type_id: str, step: str, subject: str | None = None
          passes: tuple[str, ...] | None = None, seconds: float | None = None, size: tuple[int, int] | None = None,
          settings: dict | None = None, host: dict | None = None, names: dict[Path, str] | None = None,
          store=None, solo: bool = False, exclude_streams: list[str] | None = None,
-         pick: list[str] | None = None, drop: list[str] | None = None) -> Plan:
+         pick: list[str] | None = None, drop: list[str] | None = None,
+         panel: str | None = None) -> Plan:
     """Everything up to the queue. `names` maps local files to ComfyUI input names (after upload); missing
     entries use the file name, which is what a dry run shows.
 
@@ -337,7 +342,17 @@ def plan(game, kind: str, *, type_id: str, step: str, subject: str | None = None
     fed and who chose it in `refs_used`, and what was selected but not fed in
     `refs_dropped`. A pick or drop the run cannot honour — no store/subject to pick from,
     a name nothing carries, a workflow that takes no reference pictures — refuses in
-    plain words rather than silently running unpicked."""
+    plain words rather than silently running unpicked.
+
+    `panel` names the panel row a panels step's run is for (issue #2512): the step
+    makes one picture per row, so the plan composes that row's words (style/panels.py —
+    the one composition the studio's panels family also speaks) as the run's prompt
+    when the caller gave none, and feeds the row's cast subjects' lent approved
+    pictures ahead of the run's other references, each with its role record
+    (`chose: cast`, the cast entry as its subject). A panel the step's table does not
+    hold refuses in plain words, and so does a generate-kind plan on a panels step
+    that names no panel — the studio's picture job refuses the same ask the same
+    way, so no route can plan the step as a whole by silence."""
     if subject and game.protected(subject, kind):
         raise RunError(f"{subject} is protected from {kind}")
     settings = dict(settings or {})
@@ -350,6 +365,49 @@ def plan(game, kind: str, *, type_id: str, step: str, subject: str | None = None
         raise RunError("every setting must be a number") from None
     recipe = game.recipe(type_id, step) or {}
     w = choose(game, kind, workflow=workflow, recipe_model=recipe.get("model"), host=host)
+    # The panels step's per-panel planning (issue #2512): a run that names a
+    # panel composes that row's words as its prompt (the caller's own prompt
+    # still wins, the studio's precedence), and a generate-kind run on a
+    # panels step that names no panel refuses — the step makes one picture
+    # per row, and a step-level plan would compose words no row wrote.
+    panel_row_found = None
+    panel_notes: list[str] = []
+    if panel is not None:
+        from depthdriver.style import panels as panel_comp
+
+        panel_row_found = panel_comp.panel_row(fields, panel)
+        if panel_row_found is None:
+            ids = ", ".join(str(r.get("id")) for r in panel_comp.panel_rows(fields)
+                            if r.get("id")) or "none yet"
+            raise RunError(f"There is no panel called {panel} on this step. "
+                           f"Its panels are: {ids}.")
+        if prompt is None:
+            try:
+                prompt = panel_comp.panel_words(game, store, panel, panel_row_found)
+            except panel_comp.PanelError as exc:
+                raise RunError(str(exc)) from None
+        if panel_row_found.get("player") == "slot":
+            # The seam names panel rows, not layers (issue #2512's scope):
+            # a slot panel composes at the behind layer — the studio's
+            # generate default — and the plan says so on its face rather
+            # than letting the default ride in silence.
+            panel_notes.append(
+                f"panel {panel} is a slot panel: this run makes the behind "
+                "layer, the studio's generate default — the other layers "
+                "are picked on the studio surface.")
+    elif kind in ("still", "multi-ref-still") and fields:
+        try:
+            step_needs = game.step_spec(type_id, step).get("needs") or []
+        except (KeyError, TypeError):
+            step_needs = []
+        if "panels" in step_needs:
+            from depthdriver.style import panels as panel_comp
+
+            table = panel_comp.panel_rows(fields)
+            if table:
+                ids = ", ".join(str(r.get("id")) for r in table if r.get("id"))
+                raise RunError(f"Pick a panel first — this step makes one picture per "
+                               f"panel row. Its panels are: {ids}.")
     ui = W.load(shared("workflows") / w["file"])
     # Tag-pool names in the recipe expand from the subject's pool; the caller that knows
     # where the records live (real or practice) passes its store. No store, no subject, or
@@ -443,6 +501,63 @@ def plan(game, kind: str, *, type_id: str, step: str, subject: str | None = None
                         negative=negative if negative is not None else "", refs=[])
     pictures = [Path(p) for p in images or []]
     slots = W.picture_slots(ui)
+    cast_records: list[dict] = []
+    if panel is not None and panel_row_found is not None and store is not None \
+            and kind in ("still", "multi-ref-still") and w["kind"] in PICTURE_KINDS:
+        # A panel's cast lend their approved pictures as references, so a
+        # fixed cast member stays themselves across the scene (issue #229) —
+        # the studio's panel composition, spoken by the composer itself
+        # since issue #2512, so an agent-route plan carries the same lent
+        # pictures the studio's picture jobs feed. They go in ahead of the
+        # style lock's own references, as far as the workflow the run will
+        # use has picture slots for them; the lock's references keep the
+        # slots that are theirs. What cannot be fed is said in the plan's
+        # warnings, never silently dropped: a cast member with no approved
+        # picture yet lends nothing (their words in the prompt still carry
+        # them), a workflow with no picture slots takes no references at
+        # all, and a panel naming more cast than the workflow has room for
+        # feeds the first in cast order and carries the rest by words.
+        from depthdriver.style import panels as panel_comp
+
+        try:
+            lend, silent = panel_comp.cast_lend(store, game.root, panel_row_found)
+        except panel_comp.PanelError as exc:
+            raise RunError(str(exc)) from None
+        for cid in silent:
+            panel_notes.append(f"panel {panel}: {cid} has no approved picture yet, so no "
+                               "reference picture goes in for them — their words in the "
+                               "prompt carry them.")
+        if lend:
+            lock_refs = [r for r in composed["refs"] if Path(r).is_file()]
+            room = max(0, len(slots) - len(lock_refs))
+            fed, unfed = lend[:room], lend[room:]
+            if not fed:
+                if len(slots) == 0:
+                    panel_notes.append(f"panel {panel}: {w['label']} takes no reference "
+                                       "pictures, so the cast is carried by their words "
+                                       "in the prompt alone.")
+                else:
+                    panel_notes.append(f"panel {panel}: the style lock's reference pictures "
+                                       f"fill the {len(slots)} picture slot(s) {w['label']} "
+                                       "has, so the cast is carried by their words in the "
+                                       "prompt alone.")
+            else:
+                for cid, _path in fed:
+                    panel_notes.append(f"panel {panel}: {cid}'s approved picture goes "
+                                       "in as a reference picture.")
+                if unfed:
+                    unfed_names = ", ".join(cid for cid, _path in unfed)
+                    panel_notes.append(f"panel {panel}: {w['label']} has room for {room} "
+                                       f"reference picture(s) here, so {unfed_names} are "
+                                       "carried by their words alone.")
+                root = Path(game.root)
+                cast_records = [
+                    {"path": path.relative_to(root).as_posix()
+                     if path.is_relative_to(root) else str(path),
+                     "name": path.name, "chose": "cast", "family": None,
+                     "slot": None, "subject": cid}
+                    for cid, path in fed]
+                pictures = [path for _cid, path in fed] + pictures
     if len(pictures) > len(slots):
         raise RunError(f"{w['label']} takes {len(slots)} picture(s), got {len(pictures)}")
     refs_used: list[dict] = []
@@ -475,7 +590,8 @@ def plan(game, kind: str, *, type_id: str, step: str, subject: str | None = None
             except ValueError as exc:
                 raise RunError(str(exc)) from None
             pictures += [entry["file"] for entry in assembly["fed"]]
-            refs_used = [_ref_record(entry, game) for entry in assembly["fed"]]
+            refs_used = cast_records + [_ref_record(entry, game)
+                                        for entry in assembly["fed"]]
             refs_dropped = [_ref_record(entry, game) for entry in assembly["dropped"]]
             ref_notes += assembly["warnings"]
             if assembly["dropped"]:
@@ -508,9 +624,10 @@ def plan(game, kind: str, *, type_id: str, step: str, subject: str | None = None
                     names_out = ", ".join(e["name"] for e in refs_dropped)
                     ref_notes.append(f"Not fed: {names_out} — left out of this run on request.")
             pictures += kept
-            refs_used = [_ref_record({"path": str(p), "name": p.name, "chose": "style",
-                                      "family": None, "slot": None, "file": p}, game)
-                         for p in kept]
+            refs_used = cast_records + [_ref_record(
+                {"path": str(p), "name": p.name, "chose": "style",
+                 "family": None, "slot": None, "file": p}, game)
+                for p in kept]
     elif pick:
         raise RunError(f"{w['label']} takes no reference pictures, so the picked "
                        f"references cannot be fed")
@@ -617,10 +734,11 @@ def plan(game, kind: str, *, type_id: str, step: str, subject: str | None = None
                      "says so. The subject itself is unchanged.")
     if warning:
         notes.append(warning)
+    notes += panel_notes
     notes += ref_notes
     return Plan(workflow=w, api=api, composed=composed, uploads=uploads, used=used, sent=sent,
                 warnings=notes, streams_excluded=exclude,
-                refs_used=refs_used, refs_dropped=refs_dropped)
+                refs_used=refs_used, refs_dropped=refs_dropped, panel=panel)
 
 
 def run(game, kind: str, *, client=None, backend=None, dest: Path | None = None, dry: bool = False,

@@ -5235,6 +5235,9 @@ class TerritoryCaseTests(unittest.TestCase):
     PRE_1013C_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1013C_ACTION_FINGERPRINTS"]
     PRE_1013C_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_1013C_WORKFLOW_FINGERPRINTS"]
     PRE_1013C_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1013C_TERRITORY_ACTION_FINGERPRINTS"]
+    PRE_2512_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2512_ACTION_FINGERPRINTS"]
+    PRE_2512_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_2512_WORKFLOW_FINGERPRINTS"]
+    PRE_2512_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2512_TERRITORY_ACTION_FINGERPRINTS"]
     PRE_2391_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2391_ACTION_FINGERPRINTS"]
     PRE_2391_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_2391_WORKFLOW_FINGERPRINTS"]
     PRE_2391_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2391_TERRITORY_ACTION_FINGERPRINTS"]
@@ -6347,6 +6350,59 @@ class TerritoryCaseTests(unittest.TestCase):
         values stand outside the tracked baseline, kept only by the
         standing record chain."""
         old = self.PRE_1013C_TERRITORY_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
+
+    def test_entries_recorded_before_the_2512_panel_composition_read_stale(self):
+        """The twenty-four tracked entries from before the panels
+        step's per-panel composition (issue #2512) read stale: the
+        run planner now composes a named panel row's own packet from
+        the one composition in style/panels.py, and the planner unit
+        stands in every tracked case's driver closure, so the
+        identity of the code those entries were judged under is not
+        the code that runs now — though no tracked case's run plans
+        a panels step, and no case's ask, fixture or judge changed.
+        The old values are owed a re-run under the code as it now
+        stands."""
+        old = self.PRE_2512_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
+
+    def test_workflow_entries_recorded_before_the_2512_panel_composition_read_stale(self):
+        """The workflow entries from before the panels step's
+        per-panel composition read stale, the same read as the
+        tracked set: their driver closures reach the same run
+        planner unit. Their old values stand outside the tracked
+        baseline, kept only by the standing record chain."""
+        old = self.PRE_2512_WORKFLOW_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
+
+    def test_territory_entries_recorded_before_the_2512_panel_composition_read_stale(self):
+        """The territory entries from before the panels step's
+        per-panel composition read stale, the same read as the
+        tracked set: their driver closures reach the same run
+        planner unit — and one of them, the story-scene panels
+        case, travels the new leg itself, its walk naming its
+        panels as it always did. Their old values stand outside
+        the tracked baseline, kept only by the standing record
+        chain."""
+        old = self.PRE_2512_TERRITORY_ACTION_FINGERPRINTS
         doc = {"schema": ledger_mod.SCHEMA, "cases": {
             case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
         self.assertEqual(ledger_mod.validate_doc(doc), [])
