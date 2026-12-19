@@ -1,0 +1,1 @@
+[{"baseline":"design/docs-baseline.json","from":73309,"issue":"#1904","path":"design/studio-rebuild.md","reason":"the design table gains the --fail-deep row so the table and the token file agree","to":73404}]
