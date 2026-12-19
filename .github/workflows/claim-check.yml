@@ -1,10 +1,15 @@
 name: Claim check
 
-# Soft check: warns (never fails) when a pull request is not linked to an issue its author has claimed.
-# Read-only token, so it also works for pull requests from forks. Warnings show on the run and its summary.
+# The claim discipline at the merge boundary (issue #2370): a pull request must
+# name an issue its author has claimed, and this check fails when it does not —
+# no linked issue, an unclaimed issue, or an issue another hand holds. It is a
+# required context, so it runs and can fail; before issue #2370 it stood here as
+# a soft check (warned, never failed) while protection counted its green.
+# Read-only token, so it also works for pull requests from forks. The verdict
+# shows on the run and its summary.
 # No 'edited' trigger (issue #1003): editing a description — fixing a typo, say — used to pay for a whole
 # run each time. A `Closes #N` link added by editing the description is picked up on the next push
-# (synchronize) instead; the check only ever warns, so a stale warning costs nothing but a little patience.
+# (synchronize) instead; the check runs again then, so a cured link re-reads on that push.
 
 on:
   pull_request:
@@ -23,7 +28,6 @@ permissions:
 jobs:
   claim-check:
     runs-on: ubuntu-latest
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
         with:

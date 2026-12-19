@@ -13,7 +13,7 @@ name: Nightly
 # ci.yml are the nightly's own, and they are these, only:
 #   - the triggers are the schedule and a hand dispatch — no push, no
 #     pull_request, so nothing here is event-conditional;
-#   - every job runs the full, unscoped suite: ci.yml's push-to-main
+#   - every job runs the full, unscoped suite: ci.yml's push
 #     shape, on both Pythons, every night;
 #   - the e2e jobs carry no affected-gate — the nightly always runs
 #     both suites, which is what a backstop is for;
@@ -25,6 +25,11 @@ name: Nightly
 #     smoke suite's CPU-only selection, which no PR job can run
 #     because PR CI has no ComfyUI either and the selection only
 #     became runnable without one with that issue's fix;
+#   - ci.yml's test-verdict job (issue #2478) has no nightly
+#     counterpart: it exists to give branch protection one aggregate
+#     context for the shard matrix, and no protection rides on a
+#     scheduled run — the report job below already reads the
+#     matrix's result for the nightly's own act;
 #   - the report job below is nightly-only.
 
 on:

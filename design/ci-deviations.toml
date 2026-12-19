@@ -1,0 +1,9 @@
+# Declared deviations from the generated CI workflows (GameRight
+# issue #846): each entry names one generated job, what this tree
+# does instead, and why. `gameright setup ci --check` judges the
+# installed workflows against the render as deviated here.
+
+[[deviation]]
+job = "affected-tests"
+action = "removed"
+reason = "the generated job runs the tree's affected unit tests but never installs the tree's declared Python requirements (requirements.txt: PyYAML and the rest), so the suite it selects cannot import in its environment — the run dies on the first module that needs them (filed as GameRight #1435 at the adoption, DD issue #2478). This tree's affected-tests judgement already stands in its own ci.yml: the four-way shard matrix runs the same selection with the tree's full environment installed, and its aggregate (the test-verdict job) is a required context. The generated job is removed rather than duplicated in a second, broken environment; the declaration retires when the generator installs the consuming tree's declared requirements and the job can run the suite it selects."
