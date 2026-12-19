@@ -2,8 +2,10 @@
 """Fail when a copy of a fact drifts from the place that owns it.
 
 The copies below are generated from their sources by tools/docs_gen.py
-(issue #2109) and carried onto main by .github/workflows/docs-copies.yml;
-this check adjudicates their agreement on every pull request, and it
+(issue #2109); a change regenerates them in its own commit (the
+commit-time form, issue #2478 — the machine carry that once landed
+them on main retired there), and this check adjudicates their
+agreement on every pull request, and it
 refuses a `docs-gen stub` — the placeholder row the generator writes
 for a source entry whose prose nobody has written yet.
 

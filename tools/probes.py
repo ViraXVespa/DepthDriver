@@ -30,6 +30,17 @@ packet, report, pr-verify), and the feeder-state ssh read the
 gpu-smoke-signal script uses. Divergences file in DepthDriver (the
 programme's filing seat, per GR #963), cross-referencing GR #963
 where the hop is a status-tool surface.
+
+Re-derived at pass 2 (DD #2479, plan step 51; the record stands on
+that issue's face): the hop definitions below name the carried
+forms — H1 reads the claims ledger's latest act (the bot's state
+moved off its notice comments, DD #2532; claims key on the Address,
+DD #2472), H2's claims read stands in the composed report's
+claims-check section (the packet file carries no claims section;
+the ledger is added only for the report's composition), H7 reads
+the map-resolved packet (each repo section carries its doors axis,
+GR #1228), and H10's truth is absence — a finished worker stands
+absent from the activity projection the signaling build reshaped.
 """
 from __future__ import annotations
 
@@ -68,7 +79,7 @@ PROBE_ADDRESS = "none"
 PROBES = [
     {"id": "P-01", "hop": "H1", "title": "issue face -> claims ledger parse (claim, then release)",
      "window_s": 600, "tolerance": "exact"},
-    {"id": "P-02", "hop": "H2", "title": "claims ledger -> the packet's claims read",
+    {"id": "P-02", "hop": "H2", "title": "claims ledger -> the status report's claims section (the packet's claims read, as the tool realizes it)",
      "window_s": 0, "tolerance": "exact on the probe issue's entry"},
     {"id": "P-03", "hop": "H3", "title": "queue/feeder records -> the scripted readers' read",
      "window_s": 300, "tolerance": "exact on id, title, route"},
@@ -78,7 +89,7 @@ PROBES = [
      "window_s": 1800, "tolerance": "exact on ancestry"},
     {"id": "P-06", "hop": "H6", "title": "watcher log/store -> studio payload",
      "window_s": 600, "tolerance": "exact on the stamp"},
-    {"id": "P-07", "hop": "H7", "title": "the three boards -> status packet",
+    {"id": "P-07", "hop": "H7", "title": "the three boards -> status packet (map-resolved; per-repo doors axis)",
      "window_s": 0, "tolerance": "exact on the probe items; counts exact under the re-read rule"},
     {"id": "P-08", "hop": "H8", "title": "status packet -> composed report",
      "window_s": 0, "tolerance": "exact on every packet-sourced figure for the probe items"},
@@ -221,19 +232,6 @@ def claims_check_released(text: str, issue: int, agent_needle: str) -> bool:
         if f"#{issue}:" in line and agent_needle in line and "released" in line:
             return True
     return False
-
-
-def packet_claims_entry(packet: dict, repo: str, issue: int) -> dict | None:
-    for repo_entry in packet.get("claims", {}).get("repos", []):
-        if repo_entry.get("repo") == repo:
-            for item in repo_entry.get("issues", []):
-                if item.get("issue") == issue:
-                    return item
-    return None
-
-
-def claim_is_live(claim: dict) -> bool:
-    return not (claim.get("released") or claim.get("released_at") or claim.get("release"))
 
 
 def packet_repo_section(packet: dict, repo: str) -> dict | None:
@@ -568,9 +566,9 @@ def step_p01_read_a(led: Ledger, args) -> None:
     issue = led.state()["probe_issue"]
     state, labels = _p01_face(led)
     ok_face = state["marker"] == "claim" and "claimed" in labels
-    print(verdict(led, "P-01", "the probe issue's face (bot markers + claimed label)",
-                  ok_face, f"bot marker 'claim' stands and the claimed label is on #{issue}",
-                  f"marker={state['marker']} labels={labels}"))
+    print(verdict(led, "P-01", "the probe issue's face (the ledger's latest act + claimed label)",
+                  ok_face, f"the ledger's latest act is the claim and the claimed label is on #{issue}",
+                  f"latest_act={state['marker']} labels={labels}"))
     text = claims_check_text()
     ok_parse = claims_check_live(text, issue, PROBE_AGENT)
     print(verdict(led, "P-01", "gameright status claims-check (the ledger parse)",
@@ -606,9 +604,9 @@ def step_p01_read_b(led: Ledger, args) -> None:
     issue = led.state()["probe_issue"]
     state, labels = _p01_face(led)
     ok_face = state["marker"] == "release" and "claimed" not in labels
-    print(verdict(led, "P-01", "the probe issue's face (bot markers + claimed label)",
-                  ok_face, f"bot marker 'release' stands and the claimed label is off #{issue}",
-                  f"marker={state['marker']} labels={labels}"))
+    print(verdict(led, "P-01", "the probe issue's face (the ledger's latest act + claimed label)",
+                  ok_face, f"the ledger's latest act is the release and the claimed label is off #{issue}",
+                  f"latest_act={state['marker']} labels={labels}"))
     text = claims_check_text()
     live = claims_check_live(text, issue, PROBE_AGENT)
     released = claims_check_released(text, issue, PROBE_AGENT)
@@ -622,18 +620,10 @@ def step_packet_run2(led: Ledger, args) -> None:
     st = led.state()
     issue, pr = st["probe_issue"], st.get("probe_pr")
     packet = run_packet(led, "run2")
-    # P-02: the packet's claims read of the probe issue
-    entry = packet_claims_entry(packet, REPO, issue)
-    if entry is None:
-        print(verdict(led, "P-02", "the status packet's claims section",
-                      False, f"the packet carries probe issue #{issue} with no live claim",
-                      "the probe issue is absent from the packet's claims read"))
-    else:
-        live = [c for c in entry.get("claims", []) if claim_is_live(c)]
-        print(verdict(led, "P-02", "the status packet's claims section",
-                      not live,
-                      f"the packet carries probe issue #{issue} with no live claim",
-                      f"packet claims entry verdict={entry.get('verdict')} live_claims={len(live)}"))
+    # P-02 is not judged here: the packet file carries no claims
+    # section (the ledger is added only for the report's
+    # composition), so the claims read at H2 stands in the composed
+    # report's claims-check section and is judged at step_p08_report.
     # P-07: the boards -> packet
     has_issue = packet_has_new_issue(packet, REPO, issue)
     print(verdict(led, "P-07", "the status packet's DepthDriver new-issues list",
@@ -835,7 +825,7 @@ def step_p09_read(led: Ledger, args) -> None:
 
 def step_p10_note(led: Ledger, args) -> None:
     led.record("injection", "P-10",
-               act="the P-09 probe worker reached its terminal state",
+               act="a denominated probe worker reached its terminal state",
                known_answer=f"worker {args.worker} is finished at {args.finished_at}",
                worker=args.worker, finished_at=args.finished_at)
     print("P-10 terminal state recorded from the runtime's delivery")
@@ -850,9 +840,10 @@ def step_p10_read(led: Ledger, args) -> None:
     lines = [l for l in proj.splitlines() if worker in l]
     running = [l for l in lines if re.search(r"\brunning\b|\bactive\b", l, re.I)
                and not re.search(r"\bdone\b|\bcompleted\b", l, re.I)]
-    print(verdict(led, "P-10", "the runtime's worker projection (the worker list)",
+    print(verdict(led, "P-10", "the runtime's activity projection (the signal page's feed)",
                   not running,
-                  f"worker {worker} reads done after its terminal state",
+                  f"no line of the projection names worker {worker} with a live standing "
+                  f"after its terminal state — a finished worker stands absent from it",
                   f"projection lines still reading active: {running}"))
 
 
@@ -1043,5 +1034,3 @@ def main(argv=None) -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
-# Note (P-02): H2's claims read stands in the report.
-#----------------------------------------

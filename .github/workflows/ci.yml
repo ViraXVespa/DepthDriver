@@ -2,11 +2,10 @@ name: CI
 
 on:
   push:
-    branches: [main]
   pull_request:
 
 # A new push to a pull request cancels that PR's run still in progress —
-# only the newest code matters. Pushes to main are never cancelled: the
+# only the newest code matters. Pushes are never cancelled: the
 # group is per ref, and cancel-in-progress is off for push events.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -29,7 +28,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # A PR runs Python 3.13 only; a push to main runs both 3.11 and
+        # A PR runs Python 3.13 only; a push runs both 3.11 and
         # 3.13. The second version is still checked — at the merge
         # boundary and in the nightly — just not twice at PR time.
         python: ${{ github.event_name == 'pull_request' && fromJSON('["3.13"]') || fromJSON('["3.11", "3.13"]') }}
@@ -76,14 +75,53 @@ jobs:
       - name: OpenCV extra (the image tools that need it; a test also covers it missing)
         run: pip install "opencv-python-headless>=4.8"
       # A PR runs only the tests its change touches (plus the always-run
-      # cross-cutting set); a push to main runs everything. The guards and
+      # cross-cutting set); a push runs everything. The guards and
       # the wheel smoke are the separate guards job below, in parallel.
       - name: Unit tests, shard ${{ matrix.shard }}/4 (PR, affected)
         if: github.event_name == 'pull_request'
         run: python tools/check_pr.py --base ${{ github.event.pull_request.base.sha }} --only units --shard ${{ matrix.shard }}/4
-      - name: Unit tests, shard ${{ matrix.shard }}/4 (push to main, full suite)
+      - name: Unit tests, shard ${{ matrix.shard }}/4 (push, full suite)
         if: github.event_name == 'push'
         run: python tools/check_pr.py --full --only units --shard ${{ matrix.shard }}/4
+
+  # The unit phase's aggregate verdict (issue #2478, curing #2371's shard
+  # half): branch protection requires THIS context for the unit phase, not
+  # the four shard contexts — a shard holding none of the selection passed
+  # while running nothing, and its bare context certified a run that never
+  # happened. This job needs the whole matrix, runs always, and fails
+  # unless every shard leg succeeded; its summary names the selection each
+  # shard executed, re-derived by tools/ci_shard_verdict.py from the same
+  # partition the shards ran, so the one green the merge reads states what
+  # ran, shard by shard, empty shards included.
+  test-verdict:
+    needs: test
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Name the selection each shard executed
+        run: |
+          {
+            echo "## The unit selection, shard by shard"
+            echo
+            if [ "${{ github.event_name }}" = "push" ]; then
+              python tools/ci_shard_verdict.py --full
+            else
+              python tools/ci_shard_verdict.py --base ${{ github.event.pull_request.base.sha }}
+            fi
+          } | tee "$RUNNER_TEMP/shard-verdict.txt" >> "$GITHUB_STEP_SUMMARY"
+      - name: The shard matrix's verdict
+        run: |
+          if [ "${{ needs.test.result }}" != "success" ]; then
+            echo "The unit shard matrix read ${{ needs.test.result }}; the unit phase did not pass."
+            exit 1
+          fi
+          echo "Every shard leg succeeded; the selection each executed stands named in this job's summary."
 
   # The never-skipped guards + wheel smoke, as their own job in parallel
   # with the unit shards (issue #860): they cost ~45s together, and as a
@@ -173,7 +211,7 @@ jobs:
           BASELINE_GR_REQUIRED: "1"
           GH_TOKEN: ${{ github.token }}
         run: python tools/check_pr.py --base ${{ github.event.pull_request.base.sha }} --only guards
-      - name: Guards + wheel smoke (push to main)
+      - name: Guards + wheel smoke (push)
         if: github.event_name == 'push'
         env:
           ROADMAP_CHECK_REQUIRED: "1"
@@ -190,7 +228,7 @@ jobs:
   # (#1684) — passed every PR gate and surfaced a day later in the
   # nightly's 3.11 matrix, having presented as a local environment
   # quirk on every in-between machine that hit it in the meantime.
-  # Pushes to main already run the full suite on 3.11 (the test matrix
+  # Pushes already run the full suite on 3.11 (the test matrix
   # above), so this leg is PR-only; the nightly is the wider net. The
   # static half of the gate is the floor guard in the guards job
   # (tools/floor_check.py), which names the catalogued calls anywhere
@@ -255,7 +293,7 @@ jobs:
         with:
           python-version: "3.13"
       # Decide before paying for the installs: on a PR the e2e runs only
-      # when the studio or the e2e run itself changed; on a push to main
+      # when the studio or the e2e run itself changed; on a push
       # they always run.
       - id: affected
         name: Is the e2e run needed for this change?
@@ -283,7 +321,7 @@ jobs:
           {
             echo "## SKIPPED — the e2e suite did not run"
             echo
-            echo "This change touches neither the studio nor the e2e run itself (tools/affected_tests.py --e2e-needed, issue #894), so the suite was not run. This job's green check means \"not needed for this change\", not \"passed\". The suite runs in full on pushes to main, in the nightly, and on any change that touches its inputs."
+            echo "This change touches neither the studio nor the e2e run itself (tools/affected_tests.py --e2e-needed, issue #894), so the suite was not run. This job's green check means \"not needed for this change\", not \"passed\". The suite runs in full on pushes, in the nightly, and on any change that touches its inputs."
           } >> "$GITHUB_STEP_SUMMARY"
           echo "::warning title=e2e-minigame SKIPPED::The e2e suite did not run for this change (the #894 gate); this job's green check is a skip, not a pass (issue #1002)."
           head_sha="${{ github.event.pull_request.head.sha }}"
@@ -383,7 +421,7 @@ jobs:
           {
             echo "## SKIPPED — the e2e suite did not run"
             echo
-            echo "This change touches neither the studio nor the e2e run itself (tools/affected_tests.py --e2e-needed, issue #894), so the suite was not run. This job's green check means \"not needed for this change\", not \"passed\". The suite runs in full on pushes to main, in the nightly, and on any change that touches its inputs."
+            echo "This change touches neither the studio nor the e2e run itself (tools/affected_tests.py --e2e-needed, issue #894), so the suite was not run. This job's green check means \"not needed for this change\", not \"passed\". The suite runs in full on pushes, in the nightly, and on any change that touches its inputs."
           } >> "$GITHUB_STEP_SUMMARY"
           echo "::warning title=e2e-starter SKIPPED::The e2e suite did not run for this change (the #894 gate); this job's green check is a skip, not a pass (issue #1002)."
           head_sha="${{ github.event.pull_request.head.sha }}"
