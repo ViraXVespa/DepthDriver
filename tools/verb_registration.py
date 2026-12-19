@@ -115,6 +115,15 @@ EXEMPTIONS: dict[tuple[str, str], str] = {
                             "prepared on the host; the studio serves "
                             "one game's pages, and no studio page "
                             "prepares or submits training",
+    # Studio-absent: registering a LoRA (issue #1013, piece C) is the
+    # training loop's completion half — it installs a queue job's
+    # output into the host's ComfyUI folder and writes the subject
+    # record; the studio serves one game's pages, and no studio page
+    # registers training output.
+    ("register_lora", "studio"): "registering a LoRA installs a training "
+                            "job's output into the host's ComfyUI folder; "
+                            "the studio serves one game's pages, and no "
+                            "studio page registers training output",
     # Studio-absent: a drift check (issue #1017) is a batch image
     # analysis over the pool's files; the studio's /data routes serve
     # record reads and writes, and no studio page runs one.
