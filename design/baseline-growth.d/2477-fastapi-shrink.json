@@ -1,1 +1,0 @@
-[{"baseline": "design/file-cap-baseline.json", "from": 44301, "issue": "#2477", "path": "depthdriver/studio/fastapi_server.py", "reason": "the cutover retires the legacy tree's serving: the directory listing is removed and the shell's fallback serves the app alone, so the file shrinks", "to": 42813}]
