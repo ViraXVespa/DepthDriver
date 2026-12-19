@@ -34,6 +34,15 @@ from depthdriver.smoke import review as review_mod
 from depthdriver.smoke import runner as runner_mod
 from depthdriver.smoke import schedule as schedule_mod
 from depthdriver.smoke import specimens as specimens_mod
+
+# The declaration every test specimen carries (issue #2475): the /2
+# writer refuses a record that states less, so a test naming a
+# specimen states the form's standing declaration.
+_SPECIMEN_DECL = {
+    "decisive": "the property the test's specimen settles",
+    "settles": {"kind": "reads", "names": ["the test's read"]},
+    "material": {"kind": "reproduced"},
+}
 from depthdriver.smoke import verdicts
 from depthdriver.smoke import watch as watch_mod
 from depthdriver.smoke import cli as cli_mod
@@ -12844,7 +12853,7 @@ class WatchTests(TempDirCase):
         test exercising it names its case the way the tuning
         programme names the real ones."""
         specimens_mod.add_specimen(case.id, case.fingerprint, "fail",
-                                   by="test",
+                                   **_SPECIMEN_DECL, by="test",
                                    path=specimens_mod.list_path(self.ledger_file))
 
     def test_the_watch_notes_its_set_asides_through_the_seam(self):
@@ -14501,7 +14510,8 @@ class SpecimenMeterTests(TempDirCase):
 
     def _name(self, case, expected: str = "fail") -> None:
         specimens_mod.add_specimen(case.id, case.fingerprint, expected,
-                                   by="test", path=self.list_file)
+                                   **_SPECIMEN_DECL, by="test",
+                                   path=self.list_file)
 
     def _review_ids(self, watcher) -> list[str]:
         return [c.id for c in watcher.review_owed_cases()]
@@ -14511,7 +14521,8 @@ class SpecimenMeterTests(TempDirCase):
     def test_the_list_round_trips_and_matches_exactly(self):
         case = self._case("workflow:qwen-int8")
         record = specimens_mod.add_specimen(case.id, case.fingerprint, "fail",
-                                            by="test", path=self.list_file)
+                                            **_SPECIMEN_DECL, by="test",
+                                            path=self.list_file)
         self.assertEqual(record["expected"], "fail")
         doc = specimens_mod.load(self.list_file)
         self.assertEqual(specimens_mod.named(doc), {(case.id, case.fingerprint)})
@@ -14522,14 +14533,15 @@ class SpecimenMeterTests(TempDirCase):
                          specimens_mod.named(doc))
         # Re-naming the same standing entry replaces its record.
         specimens_mod.add_specimen(case.id, case.fingerprint, "pass",
-                                   by="test", path=self.list_file)
+                                   **_SPECIMEN_DECL, by="test",
+                                   path=self.list_file)
         doc = specimens_mod.load(self.list_file)
         self.assertEqual(len(doc["specimens"]), 1)
         self.assertEqual(doc["specimens"][0]["expected"], "pass")
         # A known answer is the corpus's word: pass or fail, nothing else.
         with self.assertRaises(ValueError):
             specimens_mod.add_specimen(case.id, case.fingerprint, "maybe",
-                                       path=self.list_file)
+                                       **_SPECIMEN_DECL, path=self.list_file)
 
     def test_a_missing_list_is_empty_and_a_damaged_one_raises(self):
         self.assertEqual(specimens_mod.load(self.list_file),
@@ -14539,6 +14551,123 @@ class SpecimenMeterTests(TempDirCase):
             specimens_mod.load(self.list_file)
         self.list_file.write_text(json.dumps(["not", "a", "list"]),
                                   encoding="utf-8")
+        with self.assertRaises(ValueError):
+            specimens_mod.load(self.list_file)
+
+    # -- the /2 declaration (issue #2475)
+
+    def test_a_record_carries_its_declaration(self):
+        case = self._case("workflow:qwen-int8")
+        record = specimens_mod.add_specimen(
+            case.id, case.fingerprint, "fail", by="test", path=self.list_file,
+            decisive="the card's contents: count, pairing, fill",
+            settles={"kind": "measure", "name": "contents reads (judge_contents)"},
+            material={"kind": "drawn", "pinned_sha256": "a" * 64,
+                      "pinned_name": "the kept artifact"})
+        self.assertEqual(record["decisive"],
+                         "the card's contents: count, pairing, fill")
+        self.assertEqual(record["settles"],
+                         {"kind": "measure",
+                          "name": "contents reads (judge_contents)"})
+        self.assertEqual(record["material"],
+                         {"kind": "drawn", "pinned_sha256": "a" * 64,
+                          "pinned_name": "the kept artifact"})
+        doc = specimens_mod.load(self.list_file)
+        self.assertEqual(doc["schema"], "dd.smoke-specimens/2")
+        stored = doc["specimens"][0]
+        self.assertEqual(specimens_mod.declaration(stored),
+                         {"decisive": record["decisive"],
+                          "settles": record["settles"],
+                          "material": record["material"]})
+        self.assertFalse(specimens_mod.is_residue(stored))
+        self.assertEqual(specimens_mod.residue(doc), [])
+
+    def test_the_writer_refuses_a_declaration_that_states_less(self):
+        case = self._case("workflow:qwen-int8")
+        good = {"decisive": "the property",
+                "settles": {"kind": "measure", "name": "the read"},
+                "material": {"kind": "reproduced"}}
+        refusals = [
+            # No decisive property named.
+            {**good, "decisive": "  "},
+            # A settling route outside the vocabulary.
+            {**good, "settles": {"kind": "guess"}},
+            # A measure route naming no read.
+            {**good, "settles": {"kind": "measure"}},
+            # A reads route naming no reads.
+            {**good, "settles": {"kind": "reads", "names": []}},
+            # No material class stated.
+            {**good, "material": {}},
+            # Drawn material with no pin, and no residue mark to
+            # carry the absence.
+            {**good, "material": {"kind": "drawn"}},
+            # A pin that is not a sha256.
+            {**good, "material": {"kind": "drawn", "pinned_sha256": "nope"}},
+        ]
+        for declaration in refusals:
+            with self.assertRaises(ValueError, msg=str(declaration)):
+                specimens_mod.add_specimen(case.id, case.fingerprint, "fail",
+                                           by="test", path=self.list_file,
+                                           **declaration)
+        # Nothing was recorded through any refusal.
+        self.assertEqual(specimens_mod.load(self.list_file)["specimens"], [])
+
+    def test_a_residue_record_stands_marked_and_out_of_review(self):
+        """The unreached mark does mechanical work: the record stands
+        in the list for the programme's read-back, and the meter
+        holds its case out of review — not reviewed, counted in no
+        denominator (the decoration/art denomination)."""
+        case = self._case("workflow:qwen-int8")
+        record = specimens_mod.add_specimen(
+            case.id, case.fingerprint, "fail", by="test", path=self.list_file,
+            decisive="object identity / material-as-content",
+            settles={"kind": "residue"},
+            material={"kind": "drawn"})
+        doc = specimens_mod.load(self.list_file)
+        self.assertTrue(specimens_mod.is_residue(record))
+        self.assertEqual(specimens_mod.residue(doc), [record])
+        self.assertEqual(specimens_mod.declaration(record)["settles"],
+                         {"kind": "residue"})
+        # Its pair is not named for review, so the pure meter holds
+        # the case exactly as if the list did not name it.
+        self.assertEqual(specimens_mod.named(doc), set())
+        self.assertEqual(specimens_mod.metered([case], doc),
+                         {case.id: case.fingerprint})
+
+    def test_a_v1_list_still_reads_and_carries_no_declaration(self):
+        """The fail-safe's old-form half: a /1 document is a specimen
+        list, not damage — its records name their pairs exactly as
+        /1 read them, carry no declaration, and survive a /2 save
+        with their fields as carried."""
+        case = self._case("workflow:qwen-int8")
+        carried = {"case": case.id, "fingerprint": case.fingerprint,
+                   "expected": "fail", "by": "the /1 writer",
+                   "at": "2026-12-17T00:00:00-06:00"}
+        self.list_file.write_text(
+            json.dumps({"schema": "dd.smoke-specimens/1",
+                        "specimens": [carried]}),
+            encoding="utf-8")
+        doc = specimens_mod.load(self.list_file)
+        self.assertEqual(specimens_mod.named(doc),
+                         {(case.id, case.fingerprint)})
+        self.assertIsNone(specimens_mod.declaration(doc["specimens"][0]))
+        self.assertFalse(specimens_mod.is_residue(doc["specimens"][0]))
+        # A /2 write over the carried file: the document's schema
+        # moves, the carried record's fields stand as carried.
+        other = self._case("workflow:klein-base-4b")
+        specimens_mod.add_specimen(other.id, other.fingerprint, "pass",
+                                   **_SPECIMEN_DECL, by="test",
+                                   path=self.list_file)
+        doc = specimens_mod.load(self.list_file)
+        self.assertEqual(doc["schema"], specimens_mod.SCHEMA)
+        by_case = {r["case"]: r for r in doc["specimens"]}
+        self.assertEqual(by_case[case.id], carried)
+        self.assertIsNotNone(specimens_mod.declaration(by_case[other.id]))
+
+    def test_an_unknown_schema_is_not_a_specimen_list(self):
+        self.list_file.write_text(
+            json.dumps({"schema": "dd.smoke-specimens/99", "specimens": []}),
+            encoding="utf-8")
         with self.assertRaises(ValueError):
             specimens_mod.load(self.list_file)
 
@@ -17195,7 +17324,7 @@ Explanation:
         case = self.cases["workflow:qwen-int8"]
         self._record(case.id)
         specimens_mod.add_specimen(case.id, case.fingerprint, "fail",
-                                   by="test",
+                                   **_SPECIMEN_DECL, by="test",
                                    path=specimens_mod.list_path(self.ledger_file))
         watcher = watch_mod.Watcher(self.fake, ledger_file=self.ledger_file,
                                     scratch_base=self.base / "watchrun",
