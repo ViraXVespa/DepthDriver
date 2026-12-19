@@ -30,6 +30,7 @@
   --ok: #45c87c;
   --warn: #f07f2e;
   --fail: #ef6157;
+  --fail-deep: #3a1716;
   --run: #6ea9ec;
   --unknown: #8d86a6;
   /* The watcher-alive colour: muted magenta, reserved for the
@@ -115,6 +116,7 @@
   --color-ok: var(--ok);
   --color-warn: var(--warn);
   --color-fail: var(--fail);
+  --color-fail-deep: var(--fail-deep);
   --color-run: var(--run);
   --color-unknown: var(--unknown);
   /* shadcn/ui semantic names, same tokens */

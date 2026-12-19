@@ -74,7 +74,7 @@ export function ToastHost({ practice, children }: { practice: boolean; children:
       {toast && (
         <div
           role="status"
-          className={`fixed left-1/2 z-50 flex max-w-[90vw] -translate-x-1/2 items-center gap-2 rounded-ctl border-l-4 bg-panel px-4 py-2.5 text-center text-ink shadow-raised ${edge}`}
+          className={`fixed left-1/2 z-50 flex max-w-[90vw] -translate-x-1/2 items-center gap-2 rounded-ctl border-l-4 bg-panel px-4 py-3 text-center text-ink shadow-raised ${edge}`}
           style={{
             top: `calc(var(--header-h) + ${practice ? "var(--banner-h) + " : ""}10px)`,
             animation: "dd-view-in var(--dur-2) var(--ease-out)",
@@ -86,7 +86,7 @@ export function ToastHost({ practice, children }: { practice: boolean; children:
               type="button"
               aria-label="Dismiss"
               onClick={dismiss}
-              className="-my-2.5 -mr-3 ml-0 flex h-[var(--tap)] w-[var(--tap)] flex-none cursor-pointer items-center justify-center border-0 bg-transparent text-lg text-ink"
+              className="-my-3 -mr-3 ml-0 flex h-[var(--tap)] w-[var(--tap)] flex-none cursor-pointer items-center justify-center border-0 bg-transparent text-lg text-ink"
             >
               ×
             </button>
