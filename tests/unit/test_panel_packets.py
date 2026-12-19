@@ -261,5 +261,163 @@ class McpSurface(PanelCase):
         self.assertIn("offered token", packets[2]["prompt"])
 
 
+class AnswerPath(PanelCase):
+    """The identity back (issue #2513): the agent-route run for a
+    panels step names its panel row in the step request it serves and
+    in the answer it accepts, and register-back files the artifact
+    against that row, so the per-panel count moves as panels land."""
+
+    def setUp(self):
+        super().setUp()
+        self.game.config["generation"] = {
+            "backend": "agent",
+            "agent": {"tool": "test-tools",
+                      "capabilities": ["text-to-image", "multi-reference"]}}
+        self.backend = Backend(self.game)
+
+    def call(self, name, args=None, mid=1, write=False):
+        name, args = mcp_route(name, args)
+        req = {"jsonrpc": "2.0", "id": mid, "method": "tools/call",
+               "params": {"name": name, "arguments": args or {}}}
+        out = io.StringIO()
+        serve(self.backend, write=write, inp=io.StringIO(json.dumps(req) + "\n"),
+              out=out)
+        row = json.loads(out.getvalue().splitlines()[0])
+        if "error" in row:
+            return {"error": row["error"]}
+        content = row["result"]["content"]
+        if row["result"].get("isError"):
+            return {"isError": True, "text": content[0]["text"]}
+        return json.loads(content[0]["text"])
+
+    def _run_answered(self, panel, answer_panel="__same__"):
+        """One agent-route panels run, answered from a thread's watch:
+        returns (job, request) once the job settles."""
+        import threading
+        import time
+
+        from depthdriver.drivers import backends as B
+        from depthdriver.drivers import execute
+
+        box = {}
+
+        def go():
+            box["job"] = execute.run_to_end(
+                self.game, self.store, "still", type_id="story-scene",
+                step="panels", subject="caught-at-the-bins",
+                fields=self.fields, panel=panel, seed=3)
+
+        thread = threading.Thread(target=go, daemon=True)
+        thread.start()
+        # The session folder is named by the job id, which the thread's
+        # run creates; find the request by watching the runs folder.
+        runs = self.game.wip / "agent-runs"
+        request = None
+        deadline = time.time() + 30
+        while time.time() < deadline:
+            if runs.is_dir():
+                for folder in runs.iterdir():
+                    if (folder / B.REQUEST_FILE).is_file():
+                        request = json.loads(
+                            (folder / B.REQUEST_FILE).read_text())
+                        session = folder
+                        break
+            if request is not None:
+                break
+            time.sleep(0.05)
+        self.assertIsNotNone(request, "the agent route never wrote its request")
+        made = _png(self.root / "wip" / f"made-{panel}.png")
+        B.write_answer(session, [made], tool="test-tools",
+                       panel=panel if answer_panel == "__same__" else answer_panel)
+        thread.join(30)
+        self.assertFalse(thread.is_alive(), "the answered run never settled")
+        return box["job"], request
+
+    def test_the_request_names_its_panel_and_the_answer_files_against_it(self):
+        job, request = self._run_answered("caught")
+        self.assertEqual(request["panel"], "caught")
+        self.assertIn("panel caught", request["answer"])
+        self.assertEqual(job.status, "done", job.error)
+        self.assertEqual(job.result["record"]["panel"], "caught")
+        self.assertEqual(job.result["added"][0]["panel"], "caught")
+        doc = self.store.load("caught-at-the-bins")
+        entry = next(e for e in picreg.registry(doc).values()
+                     if e.get("step") == "panels")
+        self.assertEqual(entry["panel"], "caught")
+
+    def test_an_answer_naming_a_different_panel_is_refused(self):
+        job, _request = self._run_answered("caught", answer_panel="offer")
+        self.assertEqual(job.status, "error", job.result)
+        self.assertIn("names panel caught", job.error)
+        self.assertIn("names panel offer", job.error)
+        doc = self.store.load("caught-at-the-bins")
+        self.assertEqual([e for e in picreg.registry(doc).values()
+                          if e.get("step") == "panels"], [])
+
+    def test_an_answer_that_names_no_panel_files_against_the_requests(self):
+        job, _request = self._run_answered("caught", answer_panel=None)
+        self.assertEqual(job.status, "done", job.error)
+        self.assertEqual(job.result["added"][0]["panel"], "caught")
+
+    def test_the_count_moves_as_panels_land(self):
+        job, _request = self._run_answered("caught")
+        self.assertEqual(job.status, "done", job.error)
+        doc = self.store.load("caught-at-the-bins")
+        entry = next(e for e in picreg.registry(doc).values()
+                     if e.get("step") == "panels")
+        picreg.judge(doc, entry, "approved")
+        self.store.save(doc)
+        row = next(r for r in self.backend.step_states(doc) if r["id"] == "panels")
+        self.assertEqual(row["finish_missing"], ["bins", "offer"])
+        needs = self.call("art_needs", {"type": "story-scene",
+                                        "id": "caught-at-the-bins"})
+        step = next(s for s in needs["steps"] if s["id"] == "panels")
+        self.assertEqual(step["missing"], ["bins", "offer"])
+        self.assertEqual([p["panel"] for p in step["packets"]], ["bins", "offer"])
+
+    def test_register_back_refuses_a_panel_the_table_does_not_hold(self):
+        import types
+
+        from depthdriver.drivers import execute
+        from depthdriver.drivers.run import RunError
+
+        made = _png(self.root / "wip" / "loose.png")
+        plan = types.SimpleNamespace(
+            saved=[made], panel="nowhere", provenance={}, sent={},
+            composed={}, used={}, workflow={"id": "klein-base-4b"},
+            refs_used=[], streams_excluded=[])
+        with self.assertRaises(RunError) as caught:
+            execute.register_back(self.game, self.store, "caught-at-the-bins",
+                                  plan, route="agent", job_id="t1", step="panels")
+        self.assertIn("no panel called nowhere", str(caught.exception))
+
+    def test_register_back_refuses_a_panel_on_a_step_with_no_table(self):
+        import types
+
+        from depthdriver.drivers import execute
+        from depthdriver.drivers.run import RunError
+
+        made = _png(self.root / "wip" / "loose2.png")
+        plan = types.SimpleNamespace(
+            saved=[made], panel="caught", provenance={}, sent={},
+            composed={}, used={}, workflow={"id": "klein-base-4b"},
+            refs_used=[], streams_excluded=[])
+        with self.assertRaises(RunError) as caught:
+            execute.register_back(self.game, self.store, "caught-at-the-bins",
+                                  plan, route="agent", job_id="t2", step="details")
+        self.assertIn("holds no panels table", str(caught.exception))
+
+    def test_write_answer_records_the_panel(self):
+        from depthdriver.drivers import backends as B
+
+        session = self.root / "wip" / "agent-runs" / "job-x"
+        session.mkdir(parents=True)
+        (session / B.REQUEST_FILE).write_text("{}")
+        made = _png(self.root / "wip" / "answer.png")
+        path = B.write_answer(session, [made], tool="test-tools", panel="caught")
+        doc = json.loads(path.read_text())
+        self.assertEqual(doc["panel"], "caught")
+
+
 if __name__ == "__main__":
     unittest.main()
