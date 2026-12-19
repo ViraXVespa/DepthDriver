@@ -133,7 +133,7 @@
  },
  {
     "path": "design/code-map.md",
-    "bytes": 13852,
+    "bytes": 13870,
     "raises": [
       {
         "from": 12272,
@@ -284,6 +284,12 @@
         "to": 13852,
         "reason": "issue #1013 piece C, the subject LoRA slot: register-lora (CLI + MCP twin + its doc rows), the subject tier in the style merge and composition, the run plan's subject-LoRA read, the verb-registration exemption, and the regenerated MCP/what-it-does inventories the new verb requires",
         "issue": "#1013"
+      },
+      {
+        "from": 13852,
+        "to": 13870,
+        "reason": "Plan step 29: the code-map gains the tools/carry_guard.py row in its Repo tooling system; the baselined doc grows by the row's entry.",
+        "issue": "#2366"
       }
     ]
   },
