@@ -134,8 +134,9 @@ checks:
       # then, not a route anything still takes. They survive
       # also as namesakes: files of the same name that other
       # surfaces generate or stage for their own purposes (a
-      # dataset fixture's side view, the smoke stager's sound
-      # file, the population build's own hero still), which
+      # dataset fixture's side view, the sheet check's own
+      # drawn figure, the smoke stager's sound file, the
+      # population build's own hero still), which
       # never named the demo's copies. Those surviving
       # namings are confessed here, file by file — this
       # ruleset's own naming of them, in this confession,
@@ -169,6 +170,7 @@ checks:
       - "tests/unit/test_resolve_generated.py|demo/demo-data.json"
       - "tests/unit/test_resolve_generated.py|demo/js/views_smoke.js"
       - "tests/unit/test_dataset.py|hero-side.png"
+      - "tests/unit/test_data_sheetcheck.py|hero-side.png"
       - "tests/unit/test_mcp.py|hero-side.png"
       - "depthdriver/smoke/\u006dedia.py|sound.wav"
       - "tests/unit/test_smoke.py|sound.wav"
