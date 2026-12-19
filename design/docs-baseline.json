@@ -295,7 +295,7 @@
   },
  {
     "path": "design/contributor-protocol.md",
-    "bytes": 29129,
+    "bytes": 30209,
     "raises": [
       {
         "from": 28639,
@@ -308,6 +308,12 @@
         "to": 29129,
         "reason": "the claim key re-derived under the address: the claim convention restated in design/issue-organization.md and the claim form restated in design/contributor-protocol.md (issue #2472)",
         "issue": "#2472"
+      },
+      {
+        "from": 29129,
+        "to": 30209,
+        "reason": "the gather packet prescription in design/contributor-protocol.md \u00a78 step 4 restated to the address form (plan step 36, denominated on issue #431): resolution through the map first, the packet as the map's own assembly for the resolved address \u2014 the job's doc, the door's read_when, and the code-map row of every system the door declares",
+        "issue": "#431"
       }
     ]
   },
