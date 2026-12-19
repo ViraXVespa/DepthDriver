@@ -30,6 +30,21 @@ Three pins, matching the issue's three legs:
     values are the two judged records gaining their claim_count
     (14 on the fail reading, 0 on the pass) — every settled claim,
     profile and state is byte-identical.
+    Refreshed a fourth time, for the mesh protocol batch (#2526:
+    grounded absence, per-view observation, the detachment pass):
+    the diff was audited record by record, and the only moved
+    values are that batch's stated changes — both judged records
+    gain the voided list and the detachment verdict slot (None on
+    these recorded readings, which judge without the live pass),
+    and the fail record's suspicions lose exactly the three
+    ungrounded missing_part claims to voided, each standing there
+    with its measurements and settled fields preserved, its outcome
+    restated ungrounded, its original settlement kept under
+    settled_outcome, and its reason restated as the grounding
+    failure. The eleven surviving settled claims are byte-identical,
+    and every other pin in this battery — profiles, settled claims,
+    structural source, gates verdict, piece labels, both judged
+    states, the claim counts — is unchanged.
   * reuse — the meshset harness builds an entry's context once for
     all its rows, and a context build that fails still reports
     not_run per row in the same words.
