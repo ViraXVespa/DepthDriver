@@ -75,7 +75,7 @@
  },
  {
     "path": "depthdriver/cli/main.py",
-    "bytes": 78648,
+    "bytes": 79263,
     "raises": [
       {
         "from": 51536,
@@ -170,8 +170,15 @@
       {
         "from": 75039,
         "to": 78648,
-        "reason": "the served demo (issue #2456), re-saved on the merged tree at the landing’s merge-up: #2392’s doctor-route growth landed on main first (70721 → 75039), so this raise carries the demo’s growth over it — the demo flag and its public-name declaration on the CLI and the serving shell; the front door, config and decision records of the same change",
-        "issue": "#2456"      }
+        "reason": "the served demo (issue #2456), re-saved on the merged tree at the landing\u2019s merge-up: #2392\u2019s doctor-route growth landed on main first (70721 \u2192 75039), so this raise carries the demo\u2019s growth over it \u2014 the demo flag and its public-name declaration on the CLI and the serving shell; the front door, config and decision records of the same change",
+        "issue": "#2456"
+      },
+      {
+        "from": 78648,
+        "to": 79263,
+        "reason": "the panels step's per-panel composition ported onto the shared composer: the new style/panels.py module, and growth in the composer, the MCP server, the CLI and the backends seam that serve it",
+        "issue": "#2512"
+      }
     ]
   },
  {
@@ -938,7 +945,7 @@
  },
  {
     "path": "depthdriver/drivers/backends.py",
-    "bytes": 22147,
+    "bytes": 22492,
     "raises": [
       {
         "from": null,
@@ -951,6 +958,12 @@
         "to": 22147,
         "reason": "issue #2390: the subject-scoping change's growth, stated against the refreshed base \u2014 the CONFIG.md passage and the scoped-record lines in the run surfaces (the per-file record stands in design/baseline-growth.d/2390-subject-scoping.json)",
         "issue": "#2390"
+      },
+      {
+        "from": 22147,
+        "to": 22492,
+        "reason": "the panels step's per-panel composition ported onto the shared composer: the new style/panels.py module, and growth in the composer, the MCP server, the CLI and the backends seam that serve it",
+        "issue": "#2512"
       }
     ]
   },
@@ -1032,7 +1045,7 @@
   },
  {
     "path": "depthdriver/drivers/run.py",
-    "bytes": 39577,
+    "bytes": 46360,
     "raises": [
       {
         "from": 34375,
@@ -1057,6 +1070,12 @@
         "to": 39577,
         "reason": "issue #1013 piece C, the subject LoRA slot: register-lora (CLI + MCP twin + its doc rows), the subject tier in the style merge and composition, the run plan's subject-LoRA read, the verb-registration exemption, and the regenerated MCP/what-it-does inventories the new verb requires",
         "issue": "#1013"
+      },
+      {
+        "from": 39577,
+        "to": 46360,
+        "reason": "the panels step's per-panel composition ported onto the shared composer: the new style/panels.py module, and growth in the composer, the MCP server, the CLI and the backends seam that serve it",
+        "issue": "#2512"
       }
     ]
   },
@@ -1258,7 +1277,7 @@
  },
  {
     "path": "depthdriver/mcp/server.py",
-    "bytes": 211246,
+    "bytes": 213227,
     "raises": [
       {
         "from": 177543,
@@ -1379,6 +1398,12 @@
         "to": 211246,
         "reason": "issue #1013 piece C, the subject LoRA slot: register-lora (CLI + MCP twin + its doc rows), the subject tier in the style merge and composition, the run plan's subject-LoRA read, the verb-registration exemption, and the regenerated MCP/what-it-does inventories the new verb requires",
         "issue": "#1013"
+      },
+      {
+        "from": 211246,
+        "to": 213227,
+        "reason": "the panels step's per-panel composition ported onto the shared composer: the new style/panels.py module, and growth in the composer, the MCP server, the CLI and the backends seam that serve it",
+        "issue": "#2512"
       }
     ]
   },
@@ -1958,12 +1983,12 @@
   "bytes": 10188
  },
  {
-  "path": "depthdriver/studio/panels.py",
-  "bytes": 29155
- },
+    "path": "depthdriver/studio/panels.py",
+    "bytes": 25752
+  },
  {
     "path": "depthdriver/studio/picchecks.py",
-    "bytes": 92178,
+    "bytes": 91662,
     "raises": [
       {
         "from": 88940,
@@ -2174,6 +2199,18 @@
         "to": 14789,
         "reason": "issue #1905: a pack's second step of a kind stands in the chain \u2014 numbered pack instances, the satisfaction skip removed, the overlap flag where the pack is chosen and in dd check",
         "issue": "#1905"
+      }
+    ]
+  },
+ {
+    "path": "depthdriver/style/panels.py",
+    "bytes": 11725,
+    "raises": [
+      {
+        "from": null,
+        "to": 11725,
+        "reason": "the panels step's per-panel composition ported onto the shared composer: the new style/panels.py module, and growth in the composer, the MCP server, the CLI and the backends seam that serve it",
+        "issue": "#2512"
       }
     ]
   },

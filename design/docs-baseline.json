@@ -133,7 +133,7 @@
  },
  {
     "path": "design/code-map.md",
-    "bytes": 13870,
+    "bytes": 13883,
     "raises": [
       {
         "from": 12272,
@@ -290,6 +290,12 @@
         "to": 13870,
         "reason": "Plan step 29: the code-map gains the tools/carry_guard.py row in its Repo tooling system; the baselined doc grows by the row's entry.",
         "issue": "#2366"
+      },
+      {
+        "from": 13870,
+        "to": 13883,
+        "reason": "the panels step's per-panel composition ported onto the shared composer: the new style/panels.py module, and growth in the composer, the MCP server, the CLI and the backends seam that serve it",
+        "issue": "#2512"
       }
     ]
   },
