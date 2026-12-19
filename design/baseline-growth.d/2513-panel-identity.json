@@ -1,0 +1,21 @@
+{
+  "issue": "#2513",
+  "what": "The panel identity on the answer path (issue #2513): the files its change stands in, banked at the sizes this change leaves them.",
+  "entries": [
+    {
+      "path": "depthdriver/drivers/backends.py",
+      "from": 22492,
+      "to": 24396
+    },
+    {
+      "path": "depthdriver/mcp/server.py",
+      "from": 213227,
+      "to": 213738
+    },
+    {
+      "path": "depthdriver/cli/main.py",
+      "from": 79263,
+      "to": 79505
+    }
+  ]
+}
