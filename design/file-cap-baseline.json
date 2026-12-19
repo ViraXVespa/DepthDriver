@@ -2249,7 +2249,7 @@
   },
  {
     "path": "tools/app_bundle_check.py",
-    "bytes": 11080,
+    "bytes": 10996,
     "raises": [
       {
         "from": null,

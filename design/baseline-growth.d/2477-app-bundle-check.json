@@ -1,1 +1,0 @@
-[{"baseline":"design/file-cap-baseline.json","from":null,"issue":"#2477","path":"tools/app_bundle_check.py","reason":"the carriage exception lands in the bundle judge (DD #2477): the cutover allowance, its byte-exact proof and its refusal for every other change grow the judge past the cap; recorded as standing debt in the landing act that causes it","to":11080}]

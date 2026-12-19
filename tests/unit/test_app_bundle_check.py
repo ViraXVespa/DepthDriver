@@ -89,7 +89,7 @@ class CarriageShapes(unittest.TestCase):
 
 
 CUTOVER = "changelog/unreleased/next-2477-studio-cutover.md"
-WEB = "depthdriver/studio/web/js/app.js"
+WEB = abc.LEGACY_TREE + "js/app.js"
 
 
 class CutoverException(unittest.TestCase):
