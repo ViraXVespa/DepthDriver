@@ -11,11 +11,11 @@ aggregate: ci.yml's test-verdict job needs the whole matrix and prints
 this derivation in its summary, so the one green the merge reads names
 what every shard executed.
 
-The derivation is check_pr.py's own, re-run here so the naming cannot
-disagree with the run it names: the change's files against the base
-(affected_tests.changed_files), the selection (pr_modules, or the whole
-suite under --full), and the deterministic partition
-(check_pr.shard_partition, the always-run set pinned whole to shard 0).
+The derivation re-runs the unit phase's own selection and partition
+functions — imported below, not copied — so the naming cannot disagree
+with the run it names: the change's files against the base, the
+selection (or the whole suite under --full), and the deterministic
+partition, the always-run set pinned whole to shard 0.
 A shard holding no modules is printed as holding none — the partition is
 the verdict's evidence, stated whole, never rounded up to a pass.
 """

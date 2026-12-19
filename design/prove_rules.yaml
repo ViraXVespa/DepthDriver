@@ -74,6 +74,48 @@ checks:
       - "design/baseline-growth.json|tools/workflow_drift.py"
       - "design/docs-baseline.json|tools/workflow_drift.py"
       - "design/prove_rules.yaml|tools/workflow_drift.py"
+      # The verify-only adoption (issue #2478) removed
+      # tools/carry_guard.py, tools/issue_sort.py and
+      # tools/pr_sweep.py — the carry guard and the two
+      # placeholder board actors the carried forms replaced.
+      # Their names survive only where a record names what
+      # was true then: the append-only growth records that
+      # recorded their arrivals and growth, the ledger those
+      # records render, the docs baseline's raise reasons,
+      # the roadmap's checked items whose titles carry the
+      # findings they answered, and this design record's
+      # dated 2026-12-16 revision, which named the sorter
+      # the revision ruled on. One further naming stands in
+      # .github/workflows/triage.yml's header, a pointer in
+      # a file issue #2549's cure owns; the confession for
+      # it retires with that cure. Those surviving namings
+      # are confessed here, file by file — this ruleset's
+      # own naming of them, in this confession, included;
+      # any other naming of the removed tools is drift
+      # and fails.
+      - "design/baseline-growth.d/1901-1901-issue-sort-tool.json|tools/pr_sweep.py"
+      - "design/baseline-growth.d/1901-1901-issue-sort-tool.json|tools/issue_sort.py"
+      - "design/baseline-growth.d/1901-1901-code-map-row.json|tools/issue_sort.py"
+      - "design/baseline-growth.d/2242-2242-sorter-state.json|tools/issue_sort.py"
+      - "design/baseline-growth.d/2404-2404-prose-surfaces-issue-sort.json|tools/issue_sort.py"
+      - "design/roadmap.yaml|tools/carry_guard.py"
+      - "design/baseline-growth.d/0000-ledger.json|tools/pr_sweep.py"
+      - "design/baseline-growth.d/2213-pr-sweep-head-movement.json|tools/pr_sweep.py"
+      - "design/baseline-growth.d/2133-carry-guard.json|tools/carry_guard.py"
+      - "design/baseline-growth.d/2366-carry-guard-code-map.json|tools/carry_guard.py"
+      - "design/baseline-growth.d/2474-carry-guard-limit.json|tools/carry_guard.py"
+      - "design/baseline-growth.d/2471-org-address-restatement.json|tools/issue_sort.py"
+      - "design/baseline-growth.json|tools/pr_sweep.py"
+      - "design/baseline-growth.json|tools/carry_guard.py"
+      - "design/baseline-growth.json|tools/issue_sort.py"
+      - "design/docs-baseline.json|tools/carry_guard.py"
+      - "design/docs-baseline.json|tools/issue_sort.py"
+      - "ROADMAP.md|tools/carry_guard.py"
+      - "design/issue-organization.md|tools/issue_sort.py"
+      - ".github/workflows/triage.yml|tools/carry_guard.py"
+      - "design/prove_rules.yaml|tools/carry_guard.py"
+      - "design/prove_rules.yaml|tools/issue_sort.py"
+      - "design/prove_rules.yaml|tools/pr_sweep.py"
       # The numbering of the substitution seam's fingerprint
       # move (issue #1808, record 092) removed the move's
       # in-flight record, tests/unit/smoke_fingerprints/
@@ -174,9 +216,7 @@ checks:
     # and, since issue #2474, refuses to invent one of
     # its own — the declared limit is the check's mirror
     # source, so it is this tree's configuration, not a
-    # restated default. (The reader was tools/carry_guard.py
-    # until the carries it guarded retired at issue #2478;
-    # the declaration's form is unchanged.)
+    # restated default.
     limit: 8000
     tiers:
       door:

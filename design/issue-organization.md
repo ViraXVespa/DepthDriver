@@ -94,7 +94,7 @@ stopped 13–23 minutes after the filings it covered). What changed:
   sorter — `gameright status issue-sort` / `issue-event`, run by
   .github/workflows/gameright-issue-sort.yml; settings in
   .github/issue-sort.yml — which replaced this tree's local
-  tools/issue_sort.py placeholder at the verify-only adoption
+  sorter placeholder at the verify-only adoption
   (issue #2478), the row-cache reconciliation riding with it.
   The judgment half —
   confirming suggested rows, spotting exceptions, naming gates —
