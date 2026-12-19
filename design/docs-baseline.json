@@ -31,7 +31,7 @@
   },
  {
     "path": "README.md",
-    "bytes": 30456,
+    "bytes": 30461,
     "raises": [
       {
         "from": 28376,
@@ -68,12 +68,18 @@
         "to": 30456,
         "reason": "the roadmap re-cut: the rendered programme's final sizes after the release-check cure and the board's movement during the act",
         "issue": "#2497"
+      },
+      {
+        "from": 30456,
+        "to": 30461,
+        "reason": "the roadmap render carries DD #2517's new item (M17, studio-rebuild) and the code-map declares the GameRight prove row for the routes join (#2517, #2367)",
+        "issue": "#2517"
       }
     ]
   },
  {
     "path": "ROADMAP.md",
-    "bytes": 111330,
+    "bytes": 111971,
     "raises": [
       {
         "from": 45915,
@@ -86,6 +92,12 @@
         "to": 111646,
         "reason": "the roadmap re-cut: the roadmap's lines now hold the board's live programme \u2014 302 items over 24 milestones; ROADMAP.md and the README block render that programme",
         "issue": "#2497"
+      },
+      {
+        "from": 111330,
+        "to": 111971,
+        "reason": "the roadmap render carries DD #2517's new item (M17, studio-rebuild) and the code-map declares the GameRight prove row for the routes join (#2517, #2367)",
+        "issue": "#2517"
       }
     ]
   },
@@ -145,7 +157,7 @@
  },
  {
     "path": "design/code-map.md",
-    "bytes": 13881,
+    "bytes": 14227,
     "raises": [
       {
         "from": 12272,
@@ -308,6 +320,12 @@
         "to": 13883,
         "reason": "the panels step's per-panel composition ported onto the shared composer: the new style/panels.py module, and growth in the composer, the MCP server, the CLI and the backends seam that serve it",
         "issue": "#2512"
+      },
+      {
+        "from": 13881,
+        "to": 14227,
+        "reason": "the roadmap render carries DD #2517's new item (M17, studio-rebuild) and the code-map declares the GameRight prove row for the routes join (#2517, #2367)",
+        "issue": "#2517"
       }
     ]
   },
@@ -589,6 +607,18 @@
   "path": "design/studio-rebuild.md",
   "bytes": 73309
  },
+ {
+    "path": "design/suite-map.md",
+    "bytes": 18852,
+    "raises": [
+      {
+        "from": null,
+        "to": 18852,
+        "reason": "the suite-to-address record (issue #2367, plan step 38): every suite in the stated population naming the row it proves, in the code-map's record shape; the record enters the docs baseline at its landing size (its population read at landing: 204 unit modules, 233 entries), denominated in design/baseline-growth.d/2367-suite-map.json",
+        "issue": "#2367"
+      }
+    ]
+  },
  {
   "path": "docs/ARCHITECTURE.md",
   "bytes": 9088
@@ -1044,18 +1074,6 @@
         "to": 11216,
         "reason": "the VRAM sync (issue #2110): vram_check gains the --write mode and the Fits judgement; VRAM.md's intro and the generated-files inventory row name the write",
         "issue": "#2110"
-      }
-    ]
-  },
-  {
-    "path": "design/suite-map.md",
-    "bytes": 18852,
-    "raises": [
-      {
-        "from": null,
-        "to": 18852,
-        "reason": "the suite-to-address record (issue #2367, plan step 38): every suite in the stated population naming the row it proves, in the code-map's record shape; the record enters the docs baseline at its landing size (its population read at landing: 204 unit modules, 233 entries), denominated in design/baseline-growth.d/2367-suite-map.json",
-        "issue": "#2367"
       }
     ]
   }
