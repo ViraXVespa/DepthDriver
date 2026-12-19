@@ -210,10 +210,8 @@ def main(argv: list[str] | None = None) -> int:
                             or cutover_landing(parts)) \
             and shutil.which("npm") is None:
         # The carry shape (and the one excepted landing) is judged by
-        # running the build (the build's own story stands at the head
-        # of tools/build_app.py). A machine without Node has no
-        # verdict to give on a carry; it says so instead of guessing
-        # one.
+        # running the build. A machine without Node has no verdict to
+        # give on a carry; it says so instead of guessing one.
         print("app_bundle_check: this change is a bundle carry, and "
               "judging it runs the build — and this machine has no "
               "npm. The carry is judged in CI instead.",
