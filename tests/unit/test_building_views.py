@@ -60,6 +60,11 @@ def filled_store(root, backend_doc: bool = True) -> Store:
                                  "view_for": view_id, "args": {}, "simulated": False,
                                  "state": "approved",
                                  "kept": f"depthdriver/subjects/building/guild-hall/{fname}"})
+        # The keep the record names is a copy the studio writes; the
+        # fixture writes it too, so every named file stands.
+        kept_path = root / "depthdriver" / "subjects" / "building" / "guild-hall" / fname
+        kept_path.parent.mkdir(parents=True, exist_ok=True)
+        kept_path.write_bytes(b"kept:" + fname.encode())
     doc["studio"] = {"steps": {}, "history": []}
     store.save(doc)
     return store

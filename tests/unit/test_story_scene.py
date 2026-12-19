@@ -226,6 +226,11 @@ def slot_store(root) -> Store:
         stills.append(row)
         approvals[rel] = {"state": state, "step": "panels",
                           "kept": f"depthdriver/subjects/story-scene/caught-at-the-bins/{fname}"}
+        # The studio's keep writes the copy it records (stills._keep);
+        # the fixture writes it too, so every named file stands.
+        kept_path = root / approvals[rel]["kept"]
+        kept_path.parent.mkdir(parents=True, exist_ok=True)
+        kept_path.write_bytes(b"kept:" + fname.encode())
     doc["studio"] = {"stills": stills, "approvals": approvals, "steps": {}, "history": []}
     store.save(doc)
     return store
@@ -348,6 +353,65 @@ class Export(RootCase):
         scene = next(s for s in doc["subjects"] if s["id"] == "caught-at-the-bins")
         self.assertEqual([(l["rel"], l["id"]) for l in scene["links"]],
                          [("features", "guild-receptionist"), ("features", "warden")])
+
+
+class PanelArtRest(RootCase):
+    """Issue #2531: an approved panel picture comes to rest in the
+    subject's own art folder — approval keeps at save, on any write
+    path, not only through the Studio judge — and an export that
+    would name a picture standing elsewhere or nowhere refuses in
+    plain words instead of naming a file where it does not stand."""
+
+    def setUp(self):
+        self.root = template_game("PanelRest")
+        self.store = filled_store(self.root)
+        self.wip_rel = "depthdriver/wip/gen/caught-at-the-bins-panels/bins.webp"
+        self.folder = (self.root / "depthdriver" / "subjects" / "story-scene"
+                       / "caught-at-the-bins")
+
+    def _approve_panel_picture(self, *, standing: bool) -> None:
+        from depthdriver.core import pictures as picreg
+
+        if standing:
+            path = self.root / self.wip_rel
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b"panel-bins")
+        doc = self.store.load("caught-at-the-bins")
+        entry = picreg.add_picture(doc, {"file": self.wip_rel, "step": "panels",
+                                         "route": "agent", "panel": "bins"})
+        picreg.judge(doc, entry, "approved", by="test")
+        self.store.save(doc)
+
+    def test_approval_keeps_the_panel_picture_beside_the_record(self):
+        from depthdriver.core import pictures as picreg
+
+        self._approve_panel_picture(standing=True)
+        doc = self.store.load("caught-at-the-bins")
+        (entry,) = picreg.approved(doc)
+        kept = self.root / entry["kept"]
+        self.assertEqual(kept.parent, self.folder)
+        self.assertEqual(kept.read_bytes(), b"panel-bins")
+        exported = self.store.export("caught-at-the-bins")
+        row = next(p for p in exported["panels"] if p["id"] == "bins")
+        self.assertEqual(row["picture"], "bins.webp")
+        self.assertTrue((self.folder / row["picture"]).is_file())
+
+    def test_export_refuses_a_panel_picture_standing_only_in_scratch(self):
+        self._approve_panel_picture(standing=False)
+        path = self.root / self.wip_rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b"panel-bins")
+        with self.assertRaises(ValueError) as caught:
+            self.store.export("caught-at-the-bins")
+        self.assertIn("bins", str(caught.exception))
+        self.assertIn(self.wip_rel, str(caught.exception))
+
+    def test_export_refuses_a_panel_picture_that_is_gone(self):
+        self._approve_panel_picture(standing=False)
+        with self.assertRaises(ValueError) as caught:
+            self.store.export("caught-at-the-bins")
+        self.assertIn("bins", str(caught.exception))
+        self.assertIn("gone", str(caught.exception))
 
 
 if __name__ == "__main__":

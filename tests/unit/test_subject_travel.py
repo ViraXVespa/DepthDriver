@@ -207,5 +207,56 @@ class ProvenanceFixedId(GameCase):
         self.assertEqual(prov["source_game"], "Renamed")
 
 
+class BundleNamesPanelPictures(GameCase):
+    """Issue #2531: the travel bundle names an approved panel picture
+    it does not carry — gone under missing, standing in scratch under
+    outside — instead of standing silent over named-but-absent art."""
+
+    def setUp(self):
+        super().setUp()
+        self.store = _store(self.root)
+        self.store.create("hero", "Hero", "hero")
+        self.rel = "depthdriver/wip/gen/hero-panels/p1.webp"
+        self.out = self.root.parent / "hero-pictures.subject"
+
+    def _record_panel_picture(self, *, standing: bool) -> None:
+        from depthdriver.core import pictures as picreg
+
+        if standing:
+            path = self.root / self.rel
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b"panel-one")
+        doc = self.store.load("hero")
+        entry = picreg.add_picture(doc, {"file": self.rel, "step": "art",
+                                         "route": "agent", "panel": "p1"})
+        picreg.judge(doc, entry, "approved", by="test")
+        self.store.save(doc, propagate=False)
+
+    def test_a_panel_picture_standing_in_scratch_is_named_outside(self):
+        self._record_panel_picture(standing=False)
+        path = self.root / self.rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b"panel-one")
+        _out, report = export_subject(self.store, "hero", "hero", self.out)
+        self.assertIn(self.rel, report["outside"])
+        self.assertNotIn(self.rel, report["missing"])
+        self.assertEqual(report["files"], 0)
+
+    def test_a_panel_picture_that_is_gone_is_named_missing(self):
+        self._record_panel_picture(standing=False)
+        _out, report = export_subject(self.store, "hero", "hero", self.out)
+        self.assertIn(self.rel, report["missing"])
+        self.assertEqual(report["files"], 0)
+
+    def test_a_kept_panel_picture_travels_unnamed(self):
+        self._record_panel_picture(standing=True)
+        out, report = export_subject(self.store, "hero", "hero", self.out)
+        self.assertNotIn(self.rel, report["missing"])
+        self.assertNotIn(self.rel, report["outside"])
+        envelope = json.loads((out / "bundle.json").read_text(encoding="utf-8"))
+        self.assertIn("subjects/hero/hero/p1.webp",
+                      [row["path"] for row in envelope["files"]])
+
+
 if __name__ == "__main__":
     unittest.main()

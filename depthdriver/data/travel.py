@@ -77,6 +77,31 @@ def export_subject(store: Store, type_id: str, subject_id: str,
             missing.append(name)
         elif folder not in path.parents:
             outside.append(name)
+    # The approved panel and view pictures the game contract names are
+    # checked the same way (issue #2531): the bundle carries the
+    # subject folder's files, so one of those pictures standing only
+    # in scratch — an approval recorded without its keep — would
+    # otherwise travel unnamed, its name in the record and its bytes
+    # nowhere. The report names it in the standing vocabulary: gone
+    # under missing, standing elsewhere under outside.
+    from depthdriver.core import pictures as picreg
+
+    for entry in picreg.registry(doc).values():
+        if not isinstance(entry, dict) or entry.get("state") != "approved":
+            continue
+        if not (entry.get("panel") or entry.get("view_for")):
+            continue
+        standing = picreg.picture_file(entry)
+        if not standing:
+            continue
+        standing = str(standing)
+        found = store._resolve_picture(standing)
+        if found is None:
+            if standing not in missing and standing not in outside:
+                missing.append(standing)
+        elif folder.resolve() not in found.resolve().parents:
+            if standing not in missing and standing not in outside:
+                outside.append(standing)
     if folder.is_dir():
         for path in sorted(p for p in folder.rglob("*") if p.is_file()):
             data = path.read_bytes()
