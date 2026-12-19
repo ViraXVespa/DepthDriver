@@ -793,7 +793,7 @@
  },
  {
     "path": "docs/TOOLS.md",
-    "bytes": 32987,
+    "bytes": 33341,
     "raises": [
       {
         "from": 25883,
@@ -842,6 +842,12 @@
         "to": 32987,
         "reason": "issue #2074: clip moves take a named easing curve \u2014 edit.py gains the curve machinery (the generalised _ease and _curve_expr, _blend_boundary, join's curve validation and manifest field, verify_join's containment reading for curved boundaries) and cli.py gains the --curve flags and the curve in both tools' results",
         "issue": "#2074"
+      },
+      {
+        "from": 32987,
+        "to": 33341,
+        "reason": "clip caption exports its cue list as .srt/.vtt sidecars (issue #2075)",
+        "issue": "#2075"
       }
     ]
   },

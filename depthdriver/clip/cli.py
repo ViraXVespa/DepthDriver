@@ -141,7 +141,22 @@ def t_caption(a):
         cues.append((float(parts[0]), float(parts[1]), parts[2]))
     if not cues and not a.text:
         raise ValueError("give --text or at least one --cue")
-    return _done(edit.caption(a.clip, _out(a, "caption"), a.text or "", a.start, a.end, a.pos, a.font, cues or None))
+    formats = list(dict.fromkeys(a.sidecar or []))
+    if a.sidecar_only and not formats:
+        raise ValueError("--sidecar-only needs at least one --sidecar FORMAT")
+    out = _out(a, "caption")
+    if a.sidecar_only:
+        written = edit.write_sidecars(cues or [(a.start, a.end, a.text or "")], out, formats,
+                                      edit.info(a.clip)["sec"])
+        sides = [str(p) for p in written]
+        return {"result": edit.info(a.clip), "outputs": sides, "sidecars": sides}
+    res = _done(edit.caption(a.clip, out, a.text or "", a.start, a.end, a.pos, a.font,
+                             cues or None, tuple(formats)))
+    if formats:
+        sides = [str(edit.sidecar_path(out, f)) for f in formats]
+        res["sidecars"] = sides
+        res["outputs"] = [str(out), *sides]
+    return res
 
 
 def t_title(a):
@@ -303,6 +318,9 @@ def _s_caption(p):
     p.add_argument("--start", type=float, default=0.0, help="seconds to show it from (default 0)")
     p.add_argument("--end", type=float, default=0.0, help="seconds to show it until (default: the end)")
     p.add_argument("--cue", action="append", help="a timed caption START,END,TEXT (repeatable)")
+    p.add_argument("--sidecar", action="append", choices=["srt", "vtt"], metavar="FORMAT",
+                   help="also write the cue list as a caption sidecar beside the output (srt or vtt, repeatable): the same cues, in the platform-readable form")
+    p.add_argument("--sidecar-only", action="store_true", help="write only the sidecars, no burned-in video (needs --sidecar)")
     p.add_argument("--pos", default="bottom", choices=["top", "bottom", "top-left", "top-right"], help="where it sits (default bottom)")
     _font_flag(p)
     _out_flag(p)
@@ -410,7 +428,7 @@ TOOLS = [
     ("continuity", "read a clip's internal continuity: the scene cuts, blends and palette shifts inside it, each with its time, and the palette of each scene", t_continuity, _s_continuity),
     ("colourmatch", "bring a clip's scenes onto one colour footing: each scene is matched to a reference clip or frame — or to the clip's own first scene — by a per-channel gain and offset computed from the scenes' measured palettes, and the result carries each scene's palette and its distance to the footing, before and after, read off the delivered file", t_colourmatch, _s_colourmatch),
     ("sigscan", "count a colour signature in every frame of a clip: the per-frame counts, the frames it is present in, the highest count in any frame, and whether the clip is clean of it", t_sigscan, _s_sigscan),
-    ("caption", "write a caption, or timed captions, over a clip", t_caption, _s_caption),
+    ("caption", "write a caption, or timed captions, over a clip; --sidecar exports the same cue list as .srt/.vtt beside it", t_caption, _s_caption),
     ("title", "an animated title card from one line of text: the type reveals letter by letter, opens its tracking, or slides into place, its progress run through a named easing curve, then holds; the content (words, colours, font) is the caller's", t_title, _s_title),
     ("sbs", "two clips side by side (or stacked), with labels", t_sbs, _s_sbs),
     ("wipe", "before/after slider: a line sweeps across and reveals the second clip", t_wipe, _s_wipe),

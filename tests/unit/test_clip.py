@@ -51,6 +51,38 @@ class CheckLimits(unittest.TestCase):
         self.assertFalse(any("fps" in line for line in named))
 
 
+class SidecarText(unittest.TestCase):
+    """Issue #2075: the caption cue list's sidecar forms, read as the documents a
+    platform would read — no ffmpeg: the formatters are pure text over the cue list."""
+
+    CUES = [(0.0, 1.5, "One"), (1.5, 0, "Two & <three>"), (3661.25, 3662.0, "Late")]
+
+    def test_srt_document(self):
+        self.assertEqual(edit.srt_text(self.CUES, dur=4.0),
+                         "1\n00:00:00,000 --> 00:00:01,500\nOne\n\n"
+                         "2\n00:00:01,500 --> 00:00:04,000\nTwo & <three>\n\n"
+                         "3\n01:01:01,250 --> 01:01:02,000\nLate\n")
+
+    def test_vtt_document(self):
+        doc = edit.vtt_text(self.CUES, dur=4.0)
+        self.assertTrue(doc.startswith("WEBVTT\n\n"))
+        self.assertIn("00:00:01.500 --> 00:00:04.000\nTwo &amp; &lt;three&gt;", doc)
+        self.assertIn("01:01:01.250 --> 01:01:02.000\nLate", doc)
+
+    def test_an_end_of_zero_resolves_to_the_clips_length(self):
+        self.assertIn("00:00:01,500 --> 00:00:04,000", edit.srt_text([(1.5, 0, "x")], dur=4.0))
+        with self.assertRaises(ValueError):       # no length known: nothing honest to write
+            edit.srt_text([(1.5, 0, "x")])
+
+    def test_refusals_by_name(self):
+        with self.assertRaises(ValueError):
+            edit.srt_text([(2.0, 1.0, "backwards")], dur=4.0)
+        with self.assertRaises(ValueError):
+            edit.srt_text([(-1.0, 1.0, "early")], dur=4.0)
+        with self.assertRaises(ValueError):
+            edit.sidecar_path("c.mp4", "ass")
+
+
 def make_clip(path: Path, size="160x90", sec=2, rate=12, src="testsrc2") -> Path:
     clip.run(["-f", "lavfi", "-i", f"{src}=size={size}:rate={rate}:duration={sec}", "-pix_fmt", "yuv420p", "-c:v", "libx264", str(path)])
     return path
@@ -300,6 +332,34 @@ class Clips(TempDirCase):
         diff = lambda p, q: sum(abs(x - y) for a, b in zip(p.getdata(), q.getdata()) for x, y in zip(a, b))  # noqa: E731
         self.assertLess(diff(early, ref_early), diff(late, ref_late))
         self.assertGreater(diff(late, ref_late), 1000)
+
+    def test_caption_sidecars_carry_the_same_cues_as_the_burn_in(self):
+        # Issue #2075: the sidecars are written from the call's own cue list, an end
+        # of 0 resolving to the clip's length the way the burn-in reads it.
+        cues = [(0.0, 1.0, "One"), (1.0, 0, "Two")]
+        out = edit.caption(self.a, self.dir / "c.mp4", cues=cues, sidecars=("srt", "vtt"))
+        dur = edit.info(self.a)["sec"]
+        self.assertEqual((self.dir / "c.srt").read_text(encoding="utf-8"), edit.srt_text(cues, dur))
+        self.assertEqual((self.dir / "c.vtt").read_text(encoding="utf-8"), edit.vtt_text(cues, dur))
+        self.assertIn(f"--> {edit._stamp(dur, ',')}", (self.dir / "c.srt").read_text(encoding="utf-8"))
+        self.assertTrue(edit.info(out)["sec"] > 0)   # the burn-in still rendered
+
+    def test_caption_cli_sidecar_and_sidecar_only(self):
+        o, _ = cli("caption", str(self.a), "--cue", "0,1,One", "--cue", "1,2,Two",
+                   "--sidecar", "srt", "--sidecar", "vtt",
+                   "--out", str(self.dir / "c.mp4"), "--json")
+        res = json.loads(o)
+        self.assertEqual(res["sidecars"], [str(self.dir / "c.srt"), str(self.dir / "c.vtt")])
+        self.assertEqual(res["outputs"], [str(self.dir / "c.mp4"), *res["sidecars"]])
+        self.assertTrue((self.dir / "c.srt").is_file() and (self.dir / "c.vtt").is_file())
+        o, _ = cli("caption", str(self.a), "--cue", "0,1,One", "--sidecar", "srt",
+                   "--sidecar-only", "--out", str(self.dir / "only.mp4"), "--json")
+        res = json.loads(o)
+        self.assertEqual(res["outputs"], [str(self.dir / "only.srt")])
+        self.assertTrue((self.dir / "only.srt").is_file())
+        self.assertFalse((self.dir / "only.mp4").exists())   # no video was rendered
+        cli("caption", str(self.a), "--cue", "0,1,One", "--sidecar-only",
+            "--out", str(self.dir / "x.mp4"), expect=2)      # sidecar-only needs a format
 
     def test_side_by_side_wipe_pip(self):
         s = edit.info(edit.sbs(self.a, self.b, self.dir / "s.mp4"))
