@@ -95,7 +95,7 @@ gameright doc changelog check --range origin/main...HEAD --base-ref origin/main 
 A change set fails if it adds no entry, adds more than one, or adds a
 malformed one (missing bump, missing `ship`, empty summary). Under
 the labelled mode the check judges a new entry by its position-to-be:
-a working name is lawful, and a carried label is denominated
+a working name is lawful, and a carried label is stated as
 provisional on the verdict's face and never refused. On a landed tree
 (the local check, with no change set) the same check judges the
 standing labels against the chain the standing entries themselves
