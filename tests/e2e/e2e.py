@@ -1137,7 +1137,10 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         assert pack_fold.count() == 1, "Setups page lacks the style pack row"
         pack_fold.locator("button[aria-expanded]").first.click()
         assert "Pixel art" in pack_fold.inner_text(), "Setups page lacks the shipped pixel-art pack"
-        pack_fold.locator("label:has(input[value='pixel-art']) input[type=radio]").click()
+        # The pack option is named by its label, as the legacy journey
+        # read it: the app's radio value carries id@version, so a
+        # value read finds no such input.
+        pack_fold.locator("label:has-text('Pixel art') input[type=radio]").click()
         pg.wait_for_selector("text=Preview: crisp")
         assert r.api("/info")[1]["registry"]["pack"]["id"] == "pixel-art"
         # The pack's suggested setups say so in the kind's candidate list,
