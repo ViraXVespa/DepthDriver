@@ -1073,15 +1073,19 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
                 assert title in page_text, (wid, title)
         shot("24-build-list", full=True)
         # Marking happens on Verify, the one ritual: mark qwen-bf16 there,
-        # and the mark lands in /status and rewrites BUILD.md.
+        # and the mark lands in /status and rewrites BUILD.md. The wait
+        # rides the row itself, as the legacy journey's did — the port's
+        # first map waited on the header's words in a form that never
+        # stands ("N of M marked" contains no "of marked"), and clicked
+        # the page's first "It works" rather than this row's own.
         go("/verify")
-        pg.wait_for_selector("text=of marked")
         pg.evaluate("""() => document.querySelectorAll('main button[aria-expanded="false"]')
             .forEach(b => b.click())""")
         qlabel = r.api("/info")[1]["registry"]["setups"]["qwen-bf16"]["label"]
         vrow = pg.locator("main div", has_text=qlabel).last
-        pg.wait_for_selector(f"text={qlabel}")
-        pg.locator("main button:has-text('It works')").first.click()
+        vrow.wait_for(state="attached")
+        vrow.evaluate("el => { const d = el.closest('details'); if (d) d.open = true; }")
+        vrow.locator("button:has-text('It works')").click()
         pg.wait_for_timeout(600)
         marks = r.api("/status")[1]["marks"]["workflows"]
         assert any(v.get("state") == "working" for v in marks.values()), marks
