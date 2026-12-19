@@ -12,7 +12,7 @@ from depthdriver.drivers import proportion
 from depthdriver.mesh import corroborate as cor
 from depthdriver.mesh import glb
 from tests.unit.test_mesh_corroborate import figure
-from tools.meshset import construct, harvest, recreate, run, setlib
+from tools.meshset import construct, harvest, protocol, recreate, run, setlib
 
 
 def _front_reference(points, faces, path: Path) -> Path:
@@ -394,6 +394,119 @@ class Harness(unittest.TestCase):
                 ])
         self.assertEqual(code, 1)
         self.assertIn("no readings", out.getvalue())
+
+
+class ProtocolGroundedAbsence(unittest.TestCase):
+    """Fix 1 (DD #2526): an absence claim counts only with its
+    per-panel grounding. The audited specimens are the class's own:
+    the absence claims the pilot's and the bar's companion image
+    audits refuted on their sheets, which must all read ungrounded,
+    and the prescribed grounded form, which must count and settle."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.dir = tempfile.TemporaryDirectory()
+        d = Path(cls.dir.name)
+        points, faces = figure()
+        cls.home = d / "home"
+        (cls.home / "meshes").mkdir(parents=True)
+        (cls.home / "refs").mkdir(parents=True)
+        mesh = glb.write_glb(d / "figure.glb", points, faces)
+        reference = _front_reference(points, faces, d / "reference.png")
+        (cls.home / "meshes" / "good-figure.glb").write_bytes(Path(mesh).read_bytes())
+        (cls.home / "refs" / "good-figure.png").write_bytes(Path(reference).read_bytes())
+        cls.entry = _entry()
+        cls.headless_home = d / "home-headless"
+        (cls.headless_home / "meshes").mkdir(parents=True)
+        (cls.headless_home / "refs").mkdir(parents=True)
+        built = construct.build("headless", mesh, d / "headless.glb")
+        (cls.headless_home / "meshes" / "defect-headless.glb").write_bytes(
+            Path(built).read_bytes())
+        (cls.headless_home / "refs" / "defect-headless.png").write_bytes(
+            Path(reference).read_bytes())
+        cls.defect = _entry("defect-headless", kind="defect",
+                            expected={"verdict": "flagged", "claims": ["missing_part"]})
+
+    def test_the_audited_absence_specimens_read_ungrounded(self):
+        specimens = [
+            # The pilot's good-body-character claim (audit-pilot.json).
+            "The head is missing in the left, right, back, and top panels "
+            "(panels 3, 4, 5, 6)",
+            # The bar's good-hunyuan-2.1 claim (audit-bar.json).
+            "The body is missing a head, which is present in the reference",
+            "The head is missing from all views, including the top-down view "
+            "which should show the head as a round shape",
+            # The bar's good-smooth-npc claim.
+            "The head is missing in all panels (1-6), including the top-down "
+            "view (panel 6)",
+            # A locus alone grounds nothing.
+            "The head is missing in panel 6",
+        ]
+        for text in specimens:
+            claim = {"class": "missing_part", "part": "head", "text": text}
+            self.assertFalse(protocol.absence_grounded(claim), text)
+
+    def test_the_prescribed_grounded_forms_read_grounded(self):
+        forms = [
+            "The head is missing — in panel 6, where the head should appear, "
+            "the shoulders and the top of the torso stand",
+            "The head is missing — in the front view, where the head should "
+            "appear, the neck ends at the shoulders",
+            "The head is missing — in panel 6, where the head should appear, "
+            "nothing stands above the shoulders",
+        ]
+        for text in forms:
+            claim = {"class": "missing_part", "part": "head", "text": text}
+            self.assertTrue(protocol.absence_grounded(claim), text)
+
+    def test_an_ungrounded_absence_claim_does_not_count(self):
+        judged = run.judge_reading(
+            self.entry,
+            _fail_review("The head is missing in the top view (panel 6)."),
+            self.home)
+        # The sentence raises two claims (the absence, and a panel
+        # claim on the word "panel"); only the absence is the rule's.
+        self.assertEqual(judged["claim_count"], 2)
+        self.assertFalse(any(s["class"] == "missing_part"
+                             for s in judged["suspicions"]))
+        self.assertEqual(len(judged["voided"]), 1)
+        self.assertEqual(judged["voided"][0]["class"], "missing_part")
+        self.assertEqual(judged["voided"][0]["outcome"], "ungrounded")
+        self.assertEqual(judged["voided"][0]["settled_outcome"], cor.REFUTED)
+        self.assertEqual(judged["state"], "unverified")
+
+    def test_a_grounded_absence_claim_counts_and_settles(self):
+        judged = run.judge_reading(
+            self.entry,
+            _fail_review("The head is missing — in panel 6, where the head "
+                         "should appear, the shoulders and the top of the "
+                         "torso stand."),
+            self.home)
+        self.assertEqual(judged["voided"], [])
+        absence = [s for s in judged["suspicions"]
+                   if s["class"] == "missing_part"]
+        self.assertEqual(len(absence), 1)
+        self.assertEqual(absence[0]["outcome"], cor.REFUTED)
+        self.assertEqual(judged["state"], "unverified")
+
+    def test_a_grounded_absence_on_a_headless_mesh_still_flags(self):
+        judged = run.judge_reading(
+            self.defect,
+            _fail_review("The head is missing — in the front view, where the "
+                         "head should appear, the neck ends at the shoulders."),
+            self.headless_home)
+        self.assertEqual(judged["voided"], [])
+        self.assertEqual(judged["state"], "flagged")
+        self.assertTrue(any(
+            s["class"] == "missing_part" and s["outcome"] == cor.CORROBORATED
+            for s in judged["suspicions"]), judged["suspicions"])
+
+    def test_the_synthesis_prompt_carries_the_block_once_before_no_think(self):
+        prompt = protocol.synthesis_prompt("The charge.\n/no_think", None)
+        self.assertIn(protocol.GROUNDING_BLOCK, prompt)
+        self.assertLess(prompt.index(protocol.GROUNDING_BLOCK),
+                        prompt.index("/no_think"))
+        self.assertEqual(protocol.synthesis_prompt(prompt, None), prompt)
 
 
 class PartialRun(unittest.TestCase):
