@@ -13,7 +13,7 @@ name: Triage dashboard
 # The page moves no derived surface a later change would pay for:
 # it is rendered from the board's live data, not from repo files,
 # and stands outside the docs-size doc set with no baseline entry.
-# The full denomination of which derived surfaces each carry can
+# The full growth record of which derived surfaces each carry can
 # move stands in tools/carry_guard.py (issue #2133).
 #
 # Machinery source — a named, temporary deviation: the triage surface

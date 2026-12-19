@@ -43,14 +43,15 @@ sweep for misses (the workflow's schedule leg). Per issue it:
   suggestion until someone confirms it). The address comes from the
   issue's own record first (its Predicted address birth field —
   standing records name the Predicted row, and the system they name
-  is read under its door — or its denomination comment, read by
-  tools/route.py's derivation), then from a community template's
-  standing per-template default (benchmark -> Bench, style pack ->
-  Style, ...), then from the files the body names, owned through
-  GameRight's exact code-map parser (gameright.doc.codemap) — never
-  a parser of this tool's own. The system a suggestion names is
-  read as its door's system from the filled map in
-  design/routes.yaml, and the suggestion headlines the address.
+  is read under its door — or its board-finish derivation comment,
+  read by tools/route.py's derivation), then from a community
+  template's standing per-template default (benchmark -> Bench,
+  style pack -> Style, ...), then from the files the body names,
+  owned through GameRight's exact code-map parser
+  (gameright.doc.codemap) — never a parser of this tool's own. The
+  system a suggestion names is read as its door's system from the
+  filled map in design/routes.yaml, and the suggestion headlines
+  the address.
 
 The comment also names, in plain words, what only a person can cure:
 an issue standing `awaiting-verdict` with no gate named in the body

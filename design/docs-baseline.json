@@ -1,28 +1,28 @@
 [
  {
-  "path": "CONTRIBUTING.md",
-  "bytes": 33874,
-  "raises": [
-   {
-    "from": 33345,
-    "to": 33399,
-    "reason": "the [ops] allow wording in CONTRIBUTING.md, docs/TOOLS.md and docs/CONFIG.md now states the pkg:op shape keyed by distribution name, as issue #1926 rules it",
-    "issue": "#1926"
-   },
-   {
-    "from": 33399,
-    "to": 33863,
-    "reason": "CONTRIBUTING.md grew stating the three-command cold-start read (issue #2231)",
-    "issue": "#2231"
-   },
-   {
-    "from": 33863,
-    "to": 33874,
-    "reason": "the [studio] extra (issue #1782): cli/main.py learns the missing-extra refusal and the doctor's studio line, release_check's dependency guard learns the core-plus-studio list, and the README quick start and CONTRIBUTING's dev setup name the extra",
-    "issue": "#1782"
-   }
-  ]
- },
+    "path": "CONTRIBUTING.md",
+    "bytes": 33873,
+    "raises": [
+      {
+        "from": 33345,
+        "to": 33399,
+        "reason": "the [ops] allow wording in CONTRIBUTING.md, docs/TOOLS.md and docs/CONFIG.md now states the pkg:op shape keyed by distribution name, as issue #1926 rules it",
+        "issue": "#1926"
+      },
+      {
+        "from": 33399,
+        "to": 33863,
+        "reason": "CONTRIBUTING.md grew stating the three-command cold-start read (issue #2231)",
+        "issue": "#2231"
+      },
+      {
+        "from": 33863,
+        "to": 33874,
+        "reason": "the [studio] extra (issue #1782): cli/main.py learns the missing-extra refusal and the doctor's studio line, release_check's dependency guard learns the core-plus-studio list, and the README quick start and CONTRIBUTING's dev setup name the extra",
+        "issue": "#1782"
+      }
+    ]
+  },
  {
     "path": "README.md",
     "bytes": 28807,
@@ -337,7 +337,7 @@
  },
  {
     "path": "design/issue-organization.md",
-    "bytes": 25239,
+    "bytes": 25246,
     "raises": [
       {
         "from": 13622,
@@ -353,15 +353,21 @@
       },
       {
         "from": 20627,
-        "to": 25239,
-        "reason": "the organization layer restated on the restored address (issue #2471): route.py gains the filled map's jobs parser, the address derivation and door-first selection; the sorter's suggestion headlines the address; the organization doc's taxonomy, birth field and triage rule are restated from the settlement",
+        "to": 20634,
+        "reason": "the banned-word prose rename: the plain words run longer in tools/issue_sort.py and design/issue-organization.md and shorter in the five files that shrank",
+        "issue": "#2404"
+      },
+      {
+        "from": 20634,
+        "to": 25246,
+        "reason": "the organization layer restated on the restored address (issue #2471), re-banked on the merged tree after merging current main up: route.py gains the filled map's jobs parser, the address derivation and door-first selection; the sorter's suggestion headlines the address; the organization doc's taxonomy, birth field and triage rule are restated from the settlement",
         "issue": "#2471"
       }
     ]
   },
  {
     "path": "design/mcp-server.md",
-    "bytes": 116515,
+    "bytes": 116512,
     "raises": [
       {
         "from": 99404,
@@ -604,29 +610,29 @@
     ]
   },
  {
-  "path": "docs/GAMERIGHT.md",
-  "bytes": 35561,
-  "raises": [
-   {
-    "from": 29126,
-    "to": 29366,
-    "reason": "the roadmap re-render for the current board, the GAMERIGHT.md install block rewritten for both platforms, and the code-map row naming tools/venv_paths.py (issues #1741, #1838, #1851)",
-    "issue": "#1851"
-   },
-   {
-    "from": 29321,
-    "to": 35539,
-    "reason": "the public-surface sweep adoption record (issue #2232): the dated section records the verdict-equivalence proof and the denomination that gameright sweep is the standing tool for GitHub-surface sweeps while the local guards stand",
-    "issue": "#2232"
-   },
-   {
-    "from": 35539,
-    "to": 35561,
-    "reason": "docs/GAMERIGHT.md grows by the coupling cure itself: gameright-signal joins the consumed-toolsets list and the count is corrected to seven (issue #2375)",
-    "issue": "#2375"
-   }
-  ]
- },
+    "path": "docs/GAMERIGHT.md",
+    "bytes": 35558,
+    "raises": [
+      {
+        "from": 29126,
+        "to": 29366,
+        "reason": "the roadmap re-render for the current board, the GAMERIGHT.md install block rewritten for both platforms, and the code-map row naming tools/venv_paths.py (issues #1741, #1838, #1851)",
+        "issue": "#1851"
+      },
+      {
+        "from": 29321,
+        "to": 35539,
+        "reason": "the public-surface sweep adoption record (issue #2232): the dated section records the verdict-equivalence proof and the denomination that gameright sweep is the standing tool for GitHub-surface sweeps while the local guards stand",
+        "issue": "#2232"
+      },
+      {
+        "from": 35539,
+        "to": 35561,
+        "reason": "docs/GAMERIGHT.md grows by the coupling cure itself: gameright-signal joins the consumed-toolsets list and the count is corrected to seven (issue #2375)",
+        "issue": "#2375"
+      }
+    ]
+  },
  {
     "path": "docs/INDEX.md",
     "bytes": 49311,

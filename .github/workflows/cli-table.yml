@@ -35,7 +35,7 @@ name: CLI command table
 # new over-budget doc and fail the next pull request's docs-size
 # prove for a growth this carry caused. The step before the commit
 # runs tools/carry_guard.py, which fails this job closed on that
-# crossing, naming the baseline record owed; the full denomination
+# crossing, naming the baseline record owed; the full growth record
 # of which derived surfaces each carry can move stands in
 # tools/carry_guard.py (issue #2133).
 

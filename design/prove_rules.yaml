@@ -48,7 +48,7 @@
 # shrinks fails as stale until the baseline is re-saved at
 # its smaller size. Entries move down freely; an upward
 # re-save (or a new entry) stands only with its record in
-# a denomination in design/baseline-growth.d/ (the ledger
+# a growth record in design/baseline-growth.d/ (the ledger
 # design/baseline-growth.json renders at landing from them,
 # issue #2179), under the baseline pawl
 # (tools/baseline_pawl.py, issue #1730).
@@ -78,8 +78,8 @@ checks:
       # The coupled-tree regeneration (issue #2199) removed
       # tools/workflow_drift.py, the interim correspondence
       # check of issue #2184. Its name survives only in the
-      # growth records that denominated its arrival — the
-      # append-only denominations and the ledger they render,
+      # growth records that recorded its arrival — the
+      # append-only growth records and the ledger they render,
       # and the docs baseline's raises history — where it names
       # what was true then, not a route anything still takes.
       # Those surviving namings are confessed here, file by
@@ -129,7 +129,7 @@ checks:
       # itself — the superseding decision entry and the entry
       # it supersedes in docs/decisions.md, the mirror sweep's
       # worked example in protocol/cutter.md, and the
-      # append-only baseline growth records that denominated
+      # append-only baseline growth records that recorded
       # the build's arrival — where they name what was true
       # then, not a route anything still takes. They survive
       # also as namesakes: files of the same name that other

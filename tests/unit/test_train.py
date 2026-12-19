@@ -1,7 +1,7 @@
 """The training runner (issue #1013, piece B): a prepared run's record,
 routing and job script, and the submission that carries it.
 
-The trainer itself is stubbed throughout — the GPU run is denominated
+The trainer itself is stubbed throughout — the GPU run is recorded
 separately on the issue — so what stands proven here is the runner's own
 half: the run folder it writes beside a dataset, the record that makes
 the run reproducible, the architecture routing in the Kohya family's
