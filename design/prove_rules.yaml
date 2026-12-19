@@ -170,11 +170,13 @@ checks:
       - "docs/ROADMAP-0.2.0.md|hold"
   docs-size:
     # The sweep limit stands declared here deliberately:
-    # tools/carry_guard.py reads the docs-size limit from
-    # this file and, since issue #2474, refuses to invent
-    # one of its own — the declared limit is the guard's
-    # mirror source, so it is this tree's configuration,
-    # not a restated default.
+    # the docs-size check reads the limit from this file
+    # and, since issue #2474, refuses to invent one of
+    # its own — the declared limit is the check's mirror
+    # source, so it is this tree's configuration, not a
+    # restated default. (The reader was tools/carry_guard.py
+    # until the carries it guarded retired at issue #2478;
+    # the declaration's form is unchanged.)
     limit: 8000
     tiers:
       door:
