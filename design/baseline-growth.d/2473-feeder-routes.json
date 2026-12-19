@@ -1,0 +1,10 @@
+[
+ {
+  "baseline": "design/docs-baseline.json",
+  "from": 9580,
+  "issue": "#2473",
+  "path": "design/README.md",
+  "reason": "the design index gains the feeder-routes row (design-documentation re-homing sweep, unit DD-A, item DD-1(a1)): the route-form question's record enters design/, and its index line grows design/README.md",
+  "to": 9965
+ }
+]
