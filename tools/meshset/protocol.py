@@ -41,6 +41,51 @@ on DD #2526 prices the placement):
   The judged record names the pass's verdict line
   (connected / detached / unreadable).
 
+The second iteration (DD #2555) works from the proof bar's counts
+of these fixes, and its changes stand in the same surface:
+
+  Fix 3, second form — the pass enumerates. The bar's pass
+  answered the bare string "Connected: Yes" in all 54 readings:
+  a single yes/no over the whole sheet never enumerates, so it
+  never looks. The ask now takes fix 1's grounded shape — panel
+  by panel, each panel either "all one piece" or one sentence
+  per detached piece naming it — and the claims raise from the
+  enumeration's sentences whether or not the summary line
+  agrees: the summary is where the failure lived, the
+  enumeration is the evidence. A sentence that denies
+  detachment raises nothing.
+
+  Fix 1, content checked both ways. The bar showed the grounding
+  form is neither necessary nor sufficient evidence of a claim's
+  truth: grounded false manufacture survived unvoided where the
+  reviewer's own observation record contradicted it, and claims
+  measurement had corroborated were voided for their form. A
+  missing_part claim the observation record contradicts — a
+  panel it cites records the claimed part present — does not
+  count (voided as "contradicted"); a missing_part claim
+  measurement settled corroborated is not voided by the
+  grounding rule at all (measurement outranks form). A grounded
+  absence sentence's panel-class twin — the locus word "panel"
+  is the classifier's panel trigger, so the prescribed form
+  manufactures the twin with the claim — shares its sentence's
+  fate when every sibling claim from that sentence stands
+  voided under a content rule (the contradiction rule, the
+  cross-view rule, the degeneration guard): a content judgement
+  judges the sentence, where a form judgement judges only the
+  absence claim it names.
+
+  The degeneration guard (the VL-miss ledger's Class D). A
+  synthesis reply can degenerate into a loop, repeating one
+  assertion hundreds of times; the bar's readings split into
+  two populations under an assertion key (class, part, side,
+  direction) — honest replies at ten claims per key at most,
+  loops at 570 and above. An assertion repeated past the
+  threshold counts once; the rest are voided as degenerate
+  repetition, their settlements kept. The guard is a count of
+  assertions, not a judgement of truth: it rescues nothing and
+  is rescued against by nothing, so a true assertion repeated
+  in a loop still counts — once.
+
 The protocol ask wraps the live ask the harness builds: every
 synthesis prompt it is handed leaves with the protocol block
 inserted before the closing /no_think (the seam review._retry_prompt
@@ -224,21 +269,123 @@ _COUNT_WORDS = frozenset({
 
 
 # ---------------------------------------------------------------------------
-# Fix 3 — the dedicated detachment pass
+# Fix 1, second form (DD #2555) — the observation contradiction
+# ---------------------------------------------------------------------------
+
+# The words with which an observation clause records a part's
+# absence rather than its presence: a clause naming the part
+# under one of these does not record the part standing there.
+_ABSENCE_MARKERS = frozenset({
+    "no", "without", "missing", "absent", "lacks", "lacking", "none",
+    "gone"})
+
+
+def _part_recorded_present(segment_text: str, part: str) -> bool:
+    """Whether one panel's observation segment records the part
+    present: a clause in the segment names the part with no
+    absence marker of its own and no zero count bound to it. The
+    observation record's own grammars are the ones fix 2's rule
+    already reads — a shows-list ("shows: head, torso"), a copies
+    line ("copies: 1 head"), a parenthesised count ("head (1)"),
+    plain prose ("one head") — each is a clause naming the part
+    as standing there."""
+    words = cor.PARTS.get(part, {}).get("words", ())
+    if not words:
+        return False
+    body = _SEGMENT_HEAD.sub("", segment_text or "", count=1)
+    for clause in re.split(r"[,;\n]", body):
+        low = clause.lower()
+        tokens = _tokens(low)
+        if not any(word in tokens for word in words):
+            continue
+        if any(tok in _ABSENCE_MARKERS for tok in tokens):
+            continue
+        if any(re.search(rf"\b0\s+{re.escape(word)}\b", low)
+               or re.search(rf"\b{re.escape(word)}\s*\(\s*0\s*\)", low)
+               for word in words):
+            continue
+        return True
+    return False
+
+
+def absence_contradicted(claim: dict, observations: str | None) -> bool:
+    """Whether the reviewer's own observation record contradicts
+    a missing_part claim: a panel the claim cites — by number,
+    by its classified view or a view the sentence names, or
+    collectively — records the claimed part present. The claim
+    asserts the part absent from the body on the cited panels'
+    evidence; the record the reviewer took from those same
+    panels before judging says the part stands there. A claim
+    citing nothing the record can answer to is not contradicted
+    — the check reads only the panels the claim itself names."""
+    if not observations:
+        return False
+    segments = parse_observations(observations)
+    if not segments:
+        return False
+    part = claim.get("part")
+    if not part:
+        return False
+    text = (claim.get("text") or "").lower()
+    cited = {int(n) for n in re.findall(r"panel\s*(\d+)", text)}
+    if cited:
+        targets = [s for s in segments if s["panel"] in cited]
+    elif any(phrase in text for phrase in
+             ("all panels", "every panel", "each panel",
+              "all views", "every view")):
+        targets = segments
+    else:
+        view = claim.get("view") or next(
+            (v for v in ("front", "back", "side", "top", "left", "right")
+             if f"{v} view" in text), None)
+        if "top-down" in text or "top down" in text or "from above" in text:
+            view = "top"
+        if not view:
+            return False
+        words = {"side": ("left", "right"), "top": ("top", "above")}.get(
+            view, (view,))
+        targets = [s for s in segments
+                   if any(w in s["header"].lower() for w in words)]
+    return any(_part_recorded_present(s["text"], part) for s in targets)
+
+
+# ---------------------------------------------------------------------------
+# Fix 3 — the dedicated detachment pass (second form, DD #2555)
 # ---------------------------------------------------------------------------
 
 DETACHMENT_PROMPT = (
-    "The attached sheet shows one body in several panels. Answer one "
-    "question only: is every part of the body connected to the body — one "
-    "piece, nothing broken off, floating beside it, or lying separate? "
-    "Reply in exactly this form. First line: 'Connected: Yes' if every "
-    "part is connected to the body, or 'Connected: No' if any part is "
-    "not. Then, for each piece that is not connected, one sentence naming "
-    "the piece and the word 'detached' — for example: 'A small fragment "
-    "at the figure's left side is detached from the body.' Name nothing "
-    "else: no other judgements, no other defects.\n/no_think")
+    "The attached sheet shows one body in several panels, each panel "
+    "captioned with the view it shows. Answer one question only: is "
+    "every part of the body connected to the body — one piece, nothing "
+    "broken off, floating beside it, or lying separate? Answer panel "
+    "by panel, in the panels' order. Begin each panel's answer with "
+    "'Panel N — ' and record what that panel shows: if every piece in "
+    "the panel touches the body, write 'Panel N — all one piece.' If "
+    "a piece in the panel does not touch the body, write one sentence "
+    "for that piece naming the piece and the word 'detached' — for "
+    "example: 'Panel 3 — a small fragment at the figure's left side "
+    "is detached from the body.' After the panels, give one final "
+    "line: 'Connected: Yes' if every panel showed all one piece, or "
+    "'Connected: No' if any panel named a detached piece. Name "
+    "nothing else: no other judgements, no other defects.\n/no_think")
 
 _VERDICT_LINE = re.compile(r"connected\s*:\s*(yes|no)\b", re.IGNORECASE)
+
+# A sentence that denies the detachment it names raises no claim:
+# the enumeration's own connected answers and their echoes ("no
+# piece is detached", "nothing floating beside it") carry the
+# vocabulary without the assertion. The screen reads a negation
+# governing a detachment word inside a short window — the shapes
+# a denial takes — and nothing wider: an assertion that reaches
+# its detachment word past the window stands, and every claim
+# the screen passes still settles through the standing check.
+_NEGATED_DETACHMENT = re.compile(
+    r"\b(?:no|not|nothing|never|n't)\b[^.;]{0,16}?\b"
+    r"(?:detached|disconnected|separate|floating)\b")
+
+
+def _negates_detachment(sentence: str) -> bool:
+    return bool(_NEGATED_DETACHMENT.search((sentence or "").lower()))
 
 
 def parse_detachment_verdict(reply: str | None) -> str:
@@ -255,21 +402,126 @@ def parse_detachment_verdict(reply: str | None) -> str:
 def detachment_claims(reply: str | None) -> list[dict]:
     """The detachment claims a pass reply raises, in classify's
     claim shape, for the judging to settle through the standing
-    check. Only a reply whose verdict line reads detached raises
-    any: a connected verdict names no detached piece, and an
-    unreadable reply's sentences cannot be trusted to answer the
-    pass's question. Sentences the reply carries that classify to
-    other classes are the pass speaking out of turn and are
-    dropped — the pass answers one question."""
-    if parse_detachment_verdict(reply) != "detached":
-        return []
-    return [claim for claim in cor.classify_text(reply or "")
-            if claim.get("class") == "detachment"]
+    check. The claims raise from the reply's sentences — the
+    enumeration the second form prescribes — whether or not the
+    summary line agrees with them: the bar's failure lived in
+    the summary (54 bare "Connected: Yes" replies, no enumeration
+    at all), so the enumeration is the evidence and the verdict
+    line is recorded, not obeyed. A sentence that denies its
+    detachment raises nothing. Sentences the reply carries that
+    classify to other classes are the pass speaking out of turn
+    and are dropped — the pass answers one question."""
+    claims: list[dict] = []
+    for sentence in re.split(r"[.!?\n]+", reply or ""):
+        if not sentence.strip() or _negates_detachment(sentence):
+            continue
+        claims.extend(claim for claim in cor.classify(sentence)
+                      if claim.get("class") == "detachment")
+    return claims
+
+
+# ---------------------------------------------------------------------------
+# The degeneration guard (DD #2555, Class D): an assertion repeated
+# past the threshold in one reply counts once
+# ---------------------------------------------------------------------------
+
+# The line between an honest reply and a degenerated one, read off
+# the proof bar's own distribution (DD #2555's Gather): across its
+# 54 readings, claims under one assertion key reach at most 10 in
+# any honest reply — an enumeration over a six-panel sheet — and
+# no reading stands between 10 and 570, where the smallest loop
+# begins. The threshold sits in that empty band, nearer the honest
+# end by design: a reply must repeat one assertion key more than
+# 32 times before the guard speaks.
+DEGENERATION_THRESHOLD = 32
+
+
+def assertion_key(claim: dict) -> tuple:
+    """A claim's assertion identity, as the classifier states it:
+    (class, part, side, direction). A repetition loop's sentences
+    differ in panel number and phrasing while the key stands
+    constant — the loop is a property of the assertion, not of
+    any one sentence's text."""
+    return (claim.get("class"), claim.get("part"), claim.get("side"),
+            claim.get("direction"))
+
+
+# ---------------------------------------------------------------------------
+# The panel locus twin (DD #2555): an absence sentence's shadow claim
+# ---------------------------------------------------------------------------
+
+# The panel vocabulary's substance words: a sentence naming one of
+# these asserts something about a panel. A panel claim whose
+# sentence names none of them rests on the bare locus word
+# ("panel 6") — the shadow the classifier casts from an absence
+# sentence's grounding locus, not an assertion of its own.
+_PANEL_SUBSTANCE = ("plaque", "backdrop", "backing", "slab")
+
+
+def _is_locus_twin(claim: dict) -> bool:
+    if claim.get("class") != "panel":
+        return False
+    text = (claim.get("text") or "").lower()
+    return not any(word in text for word in _PANEL_SUBSTANCE)
+
+
+# The void outcomes that judge a sentence's content rather than
+# one claim's form: a locus twin shares its sentence's fate under
+# these, and only these. The grounding rule's "ungrounded" is a
+# form judgement about the absence claim it names — it says
+# nothing about the sentence's other assertions, and the twin
+# stands through it.
+_CONTENT_VOID_OUTCOMES = frozenset({"contradicted", "voided", "degenerate"})
 
 
 # ---------------------------------------------------------------------------
 # The counting rules: which of a reading's settled claims count
 # ---------------------------------------------------------------------------
+
+def _void(suspicion: dict, outcome: str, reason: str) -> dict:
+    return {**suspicion,
+            "settled_outcome": suspicion.get("outcome"),
+            "outcome": outcome,
+            "reason": reason}
+
+
+def _form_void(suspicion: dict, observations: str | None) -> tuple[str, str] | None:
+    """The per-claim form and content rules over one of the
+    reviewer's own claims: (outcome, reason) when the claim does
+    not count, else None. The grounding rule is fix 1's, with the
+    second iteration's rescue: a missing_part claim measurement
+    settled corroborated is not voided for its form — measurement
+    outranks form. The contradiction rule is the second
+    iteration's: a missing_part claim the reviewer's own
+    observation record contradicts does not count, however well
+    grounded its sentence is. The duplication rule is fix 2's,
+    unchanged."""
+    if suspicion.get("source") != "vl":
+        return None
+    if suspicion.get("class") == "missing_part":
+        if suspicion.get("outcome") == cor.CORROBORATED:
+            return None
+        if not absence_grounded(suspicion):
+            return ("ungrounded",
+                    "the absence claim carries no per-panel "
+                    "grounding: it names no panel or view "
+                    "together with what stands at the part's "
+                    "place (DD #2526, fix 1)")
+        if absence_contradicted(suspicion, observations):
+            return ("contradicted",
+                    "the reviewer's own observation record "
+                    "contradicts the claim: a panel it cites "
+                    "records the part present (DD #2555, count 2)")
+    elif suspicion.get("class") == "duplicated_part" \
+            and observations is not None \
+            and not duplication_grounded(suspicion, observations):
+        return ("voided",
+                "a cross-view sum: the claim cites no "
+                "single view whose recorded observation "
+                "records the multiplicity it asserts "
+                "(DD #2526, fix 2)")
+    return None
+
 
 def apply_counting_rules(suspicions: list[dict], review: dict) -> tuple[list[dict], list[dict]]:
     """Split a reading's settled suspicions into (counted, voided)
@@ -281,36 +533,77 @@ def apply_counting_rules(suspicions: list[dict], review: dict) -> tuple[list[dic
     claims answer a question that is its own grounding. A voided
     claim keeps its settlement on the record (settled_outcome) —
     the rule voids its counting, not its history. The duplication
-    rule binds only readings that carry observations: a recorded
-    reading taken under the incumbent protocol is scored under the
-    incumbent counting, as the Gather statement on DD #2526 states."""
+    and contradiction rules bind only readings that carry
+    observations: a recorded reading taken under the incumbent
+    protocol is scored under the incumbent counting, as the Gather
+    statement on DD #2526 states.
+
+    The rules run in three passes. First the degeneration guard:
+    the reviewer's claims are grouped by assertion key, and a key
+    asserted past DEGENERATION_THRESHOLD in this reading keeps
+    its first assertion and voids the rest as degenerate
+    repetition. Then the per-claim form and content rules
+    (_form_void). Last, the locus twins: a panel claim resting on
+    its sentence's locus word alone, whose sibling claims from
+    that sentence all stand voided under a content rule, is
+    voided with them."""
     counted: list[dict] = []
     voided: list[dict] = []
+    voided_outcomes: dict[int, str] = {}
     observations = review.get("observations")
+
+    key_counts: dict[tuple, int] = {}
     for suspicion in suspicions:
-        if suspicion.get("source") == "vl" \
-                and suspicion.get("class") == "missing_part" \
-                and not absence_grounded(suspicion):
-            voided.append({**suspicion,
-                           "settled_outcome": suspicion.get("outcome"),
-                           "outcome": "ungrounded",
-                           "reason": "the absence claim carries no per-panel "
-                                     "grounding: it names no panel or view "
-                                     "together with what stands at the part's "
-                                     "place (DD #2526, fix 1)"})
-        elif suspicion.get("source") == "vl" \
-                and suspicion.get("class") == "duplicated_part" \
-                and observations is not None \
-                and not duplication_grounded(suspicion, observations):
-            voided.append({**suspicion,
-                           "settled_outcome": suspicion.get("outcome"),
-                           "outcome": "voided",
-                           "reason": "a cross-view sum: the claim cites no "
-                                     "single view whose recorded observation "
-                                     "records the multiplicity it asserts "
-                                     "(DD #2526, fix 2)"})
+        if suspicion.get("source") == "vl":
+            key = assertion_key(suspicion)
+            key_counts[key] = key_counts.get(key, 0) + 1
+    degenerated = {key for key, n in key_counts.items()
+                   if n > DEGENERATION_THRESHOLD}
+    seen: dict[tuple, int] = {}
+    survivors: list[dict] = []
+    for suspicion in suspicions:
+        key = assertion_key(suspicion)
+        if suspicion.get("source") == "vl" and key in degenerated:
+            seen[key] = seen.get(key, 0) + 1
+            if seen[key] > 1:
+                voided.append(_void(
+                    suspicion, "degenerate",
+                    f"a degenerate repetition: this reading asserts "
+                    f"the same assertion key ({key[0]}, part "
+                    f"{key[1]}) {key_counts[key]} times; an assertion "
+                    f"repeated past {DEGENERATION_THRESHOLD} in one "
+                    f"reply counts once (DD #2555, count 3)"))
+                voided_outcomes[id(suspicion)] = "degenerate"
+                continue
+        survivors.append(suspicion)
+
+    kept: list[dict] = []
+    for suspicion in survivors:
+        mark = _form_void(suspicion, observations)
+        if mark is None:
+            kept.append(suspicion)
         else:
-            counted.append(suspicion)
+            voided.append(_void(suspicion, mark[0], mark[1]))
+            voided_outcomes[id(suspicion)] = mark[0]
+
+    for suspicion in kept:
+        if suspicion.get("source") == "vl" and _is_locus_twin(suspicion):
+            siblings = [other for other in suspicions
+                        if other is not suspicion
+                        and other.get("source") == "vl"
+                        and other.get("class") != "panel"
+                        and other.get("text") == suspicion.get("text")]
+            if siblings and all(
+                    voided_outcomes.get(id(other)) in _CONTENT_VOID_OUTCOMES
+                    for other in siblings):
+                voided.append(_void(
+                    suspicion, "voided",
+                    "the claim rests on its sentence's locus word "
+                    "alone, and every claim that sentence raised "
+                    "stands voided on its content; the shadow falls "
+                    "with the sentence (DD #2555, count 2)"))
+                continue
+        counted.append(suspicion)
     return counted, voided
 
 

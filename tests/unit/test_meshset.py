@@ -576,10 +576,18 @@ class ProtocolPerViewObservation(unittest.TestCase):
         judged = run.judge_reading(self.entry, review, self.home)
         self.assertFalse(any(s["class"] == "duplicated_part"
                              for s in judged["suspicions"]))
-        self.assertEqual(len(judged["voided"]), 1)
+        # DD #2555 amendment, stated on the issue's Understand: the
+        # sentence's panel locus twin falls with its cross-view-voided
+        # sibling, so the voided list carries the twin behind the sum
+        # itself. Before this batch the twin stood counted; the sum's
+        # own voiding is unchanged.
+        self.assertEqual(len(judged["voided"]), 2)
         self.assertEqual(judged["voided"][0]["class"], "duplicated_part")
         self.assertEqual(judged["voided"][0]["outcome"], "voided")
         self.assertEqual(judged["voided"][0]["settled_outcome"], cor.REFUTED)
+        self.assertEqual(judged["voided"][1]["class"], "panel")
+        self.assertEqual(judged["voided"][1]["outcome"], "voided")
+        self.assertEqual(judged["voided"][1]["settled_outcome"], cor.REFUTED)
 
     def test_a_within_view_duplication_counts_and_settles(self):
         review = {**_fail_review(
@@ -734,6 +742,164 @@ class ProtocolDetachmentPass(unittest.TestCase):
                                      protocol.DETACHMENT_PROMPT])
         self.assertEqual(len(calls), 4)
         self.assertEqual(pask.detachment_reply, "Connected: Yes")
+
+
+_OBSERVATIONS_NO_HEAD_6 = _OBSERVATIONS_PLAIN.replace(
+    "Panel 6 — the mesh from above: one head, two arms, two legs.",
+    "Panel 6 — the mesh from above: two arms, two legs.")
+
+_GROUNDED_HEAD = ("The head is missing — in panel 6, where the head "
+                  "should appear, the shoulders and the top of the "
+                  "torso stand.")
+
+
+class ProtocolSecondIteration(unittest.TestCase):
+    """DD #2555: the second iteration — fix 1's content checked both
+    ways (the observation contradiction and the corroboration
+    rescue), the locus twin's shared fate, the degeneration guard,
+    and the detachment pass's enumerating second form. The specimens
+    are the proof bar's own: body-character's contradicted absence
+    claims, headless-body's corroborated form voids, hunyuan-2.1's
+    loop, and the bare "Connected: Yes" the old pass answered 54
+    times."""
+
+    @classmethod
+    def setUpClass(cls):
+        ProtocolDetachmentPass.setUpClass.__func__(cls)
+
+    # -- Count 2: the contradiction rule -----------------------------
+
+    def test_the_contradiction_reads_the_cited_panels_observation(self):
+        claim = {"class": "missing_part", "part": "head", "view": None,
+                 "text": _GROUNDED_HEAD}
+        self.assertTrue(
+            protocol.absence_contradicted(claim, _OBSERVATIONS_PLAIN))
+        self.assertFalse(
+            protocol.absence_contradicted(claim, _OBSERVATIONS_NO_HEAD_6))
+        self.assertFalse(protocol.absence_contradicted(claim, None))
+        self.assertFalse(protocol.absence_contradicted(claim, ""))
+
+    def test_a_contradicted_absence_claim_does_not_count(self):
+        review = {**_fail_review(_GROUNDED_HEAD),
+                  "observations": _OBSERVATIONS_PLAIN}
+        judged = run.judge_reading(self.entry, review, self.home)
+        self.assertFalse(any(s["class"] == "missing_part"
+                             for s in judged["suspicions"]))
+        absence = [v for v in judged["voided"]
+                   if v["class"] == "missing_part"]
+        self.assertEqual(len(absence), 1)
+        self.assertEqual(absence[0]["outcome"], "contradicted")
+        self.assertEqual(absence[0]["settled_outcome"], cor.REFUTED)
+
+    def test_the_locus_twin_falls_with_its_contradicted_sentence(self):
+        review = {**_fail_review(_GROUNDED_HEAD),
+                  "observations": _OBSERVATIONS_PLAIN}
+        judged = run.judge_reading(self.entry, review, self.home)
+        self.assertFalse(any(s["class"] == "panel"
+                             for s in judged["suspicions"]))
+        twin = [v for v in judged["voided"] if v["class"] == "panel"]
+        self.assertEqual(len(twin), 1)
+        self.assertEqual(twin[0]["outcome"], "voided")
+        self.assertEqual(judged["state"], "no_suspicions")
+
+    def test_a_substance_panel_claim_is_no_twin(self):
+        review = {**_fail_review(
+            "The head is missing — in panel 6, where the head should "
+            "appear, the shoulders stand against the backing plaque."),
+            "observations": _OBSERVATIONS_PLAIN}
+        judged = run.judge_reading(self.entry, review, self.home)
+        self.assertTrue(any(v["class"] == "missing_part"
+                            and v["outcome"] == "contradicted"
+                            for v in judged["voided"]))
+        self.assertTrue(any(s["class"] == "panel"
+                            for s in judged["suspicions"]))
+
+    def test_the_rescue_keeps_a_corroborated_claim_its_form_would_void(self):
+        judged = run.judge_reading(
+            self.defect, _fail_review("The head is missing."),
+            self.headless_home)
+        self.assertEqual(judged["voided"], [])
+        self.assertTrue(any(
+            s["class"] == "missing_part" and s["outcome"] == cor.CORROBORATED
+            for s in judged["suspicions"]), judged["suspicions"])
+        self.assertEqual(judged["state"], "flagged")
+
+    # -- Count 3: the degeneration guard -----------------------------
+
+    def _claims(self, n, *, outcome=cor.REFUTED, source="vl",
+                cls="missing_part", part="head", text=_GROUNDED_HEAD):
+        return [{"source": source, "class": cls, "part": part,
+                 "side": None, "direction": None, "view": None,
+                 "text": text, "outcome": outcome, "reason": "",
+                 "measurements": {}} for _ in range(n)]
+
+    def test_a_loop_counts_once(self):
+        counted, voided = protocol.apply_counting_rules(
+            self._claims(40), {})
+        self.assertEqual(len(counted), 1)
+        self.assertEqual(len(voided), 39)
+        self.assertTrue(all(v["outcome"] == "degenerate" for v in voided))
+        self.assertTrue(all(v["settled_outcome"] == cor.REFUTED
+                            for v in voided))
+
+    def test_an_honest_enumeration_counts_whole(self):
+        counted, voided = protocol.apply_counting_rules(
+            self._claims(10), {})
+        self.assertEqual(len(counted), 10)
+        self.assertEqual(voided, [])
+
+    def test_the_guard_does_not_rescue_a_true_loop(self):
+        counted, voided = protocol.apply_counting_rules(
+            self._claims(40, outcome=cor.CORROBORATED), {})
+        self.assertEqual(len(counted), 1)
+        self.assertEqual(counted[0]["outcome"], cor.CORROBORATED)
+        self.assertEqual(len(voided), 39)
+
+    def test_the_guard_binds_only_the_reviewers_own_claims(self):
+        counted, voided = protocol.apply_counting_rules(
+            self._claims(40, source="structural"), {})
+        self.assertEqual(len(counted), 40)
+        self.assertEqual(voided, [])
+
+    # -- Count 1: the enumerating pass -------------------------------
+
+    def test_the_enumeration_raises_its_pieces(self):
+        claims = protocol.detachment_claims(
+            "Panel 1 — all one piece.\n"
+            "Panel 2 — a small fragment at the figure's left side is "
+            "detached from the body.\n"
+            "Connected: No")
+        self.assertEqual(len(claims), 1)
+        self.assertEqual(claims[0]["class"], "detachment")
+
+    def test_the_enumeration_raises_against_a_yes_summary(self):
+        claims = protocol.detachment_claims(
+            "Panel 2 — a small fragment is detached from the body.\n"
+            "Connected: Yes")
+        self.assertEqual(len(claims), 1)
+
+    def test_a_denial_raises_nothing(self):
+        self.assertEqual(protocol.detachment_claims(
+            "Panel 1 — no piece is detached.\nConnected: Yes"), [])
+        self.assertEqual(protocol.detachment_claims(
+            "Panel 1 — nothing is floating beside the body.\n"
+            "Connected: Yes"), [])
+        self.assertEqual(protocol.detachment_claims(
+            "Panel 1 — all one piece.\nConnected: Yes"), [])
+
+    def test_the_enumerating_pass_corroborates_on_the_fragmented(self):
+        review = {**_pass_review(),
+                  "detachment_reply":
+                      "Panel 1 — the mesh is fragmented into separate "
+                      "pieces, detached from one another.\n"
+                      "Connected: No"}
+        judged = run.judge_reading(self.fragmented, review,
+                                   self.fragmented_home)
+        passes = [s for s in judged["suspicions"]
+                  if s["source"] == "vl-detachment"]
+        self.assertTrue(any(s["outcome"] == cor.CORROBORATED
+                            for s in passes), judged["suspicions"])
+        self.assertEqual(judged["state"], "flagged")
 
 
 class PartialRun(unittest.TestCase):
