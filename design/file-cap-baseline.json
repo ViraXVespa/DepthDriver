@@ -649,7 +649,7 @@
   },
  {
     "path": "depthdriver/core/store.py",
-    "bytes": 87095,
+    "bytes": 87679,
     "raises": [
       {
         "from": 46812,
@@ -726,6 +726,12 @@
       {
         "from": 80316,
         "to": 87095,
+        "reason": "approval keeps at save and the export's standing check (issue #2531): the keep fold and its picture resolution in core/store.py; the travel bundle's panel/view naming in data/travel.py",
+        "issue": "#2531"
+      },
+      {
+        "from": 87095,
+        "to": 87679,
         "reason": "approval keeps at save and the export's standing check (issue #2531): the keep fold and its picture resolution in core/store.py; the travel bundle's panel/view naming in data/travel.py",
         "issue": "#2531"
       }
