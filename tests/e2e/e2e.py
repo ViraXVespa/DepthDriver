@@ -1144,9 +1144,19 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         pg.wait_for_selector("text=Preview: crisp")
         assert r.api("/info")[1]["registry"]["pack"]["id"] == "pixel-art"
         # The pack's suggested setups say so in the kind's candidate list,
-        # not only on the pack row.
+        # not only on the pack row. The page's folds are an accordion —
+        # opening the pack fold closed this one — so open it again
+        # before reading, as the legacy journey's open_fold did.
+        still_head = still.locator("button[aria-expanded]").first
+        if still_head.get_attribute("aria-expanded") == "false":
+            still_head.click()
         assert "Suggested by" in still.locator("label:has(input[value='qwen-int8'])").inner_text()
         shot("51-pack-card", full=True)
+        # Re-opening the still fold closed this one (the same
+        # accordion), so open it again before the clear.
+        pack_head = pack_fold.locator("button[aria-expanded]").first
+        if pack_head.get_attribute("aria-expanded") == "false":
+            pack_head.click()
         pack_fold.locator("label:has-text('No pack') input[type=radio]").click()
         # The fold's header names the pick, so it is the wait's target:
         # it reads "No pack" only once the clear has landed and redrawn.
