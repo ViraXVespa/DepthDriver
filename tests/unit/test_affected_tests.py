@@ -8,8 +8,6 @@ import unittest
 import unittest.mock
 from pathlib import Path
 
-from gameright.prove.ruleset import prove_ruleset
-
 from tests.helpers import REPO
 
 spec = importlib.util.spec_from_file_location("affected_tests", REPO / "tools" / "affected_tests.py")
@@ -298,19 +296,28 @@ def _unit_problems(record_names: set[str], tree_names: set[str]) -> list[str]:
     return problems
 
 
-def _guard_problems(record_names: set[str], registry: set[str],
-                    prove_checks: set[str]) -> list[str]:
+# The prove umbrella's own checks among the registry's guards, as the
+# suite record's population note states them. The umbrella denominates
+# them (the carried CHECK_SYSTEMS table in gameright-prove, joined to
+# this tree by issue #2367's step), not the guards phase, so the
+# record's guards section does not carry them. The set is stated here
+# rather than read from the carried package for a plain reason:
+# nothing in this tree imports gameright — the coupling is the CLI and
+# the coupled venv, and the CI environments that run this module
+# (the floor job, the test shards) install requirements.txt only. The
+# statement's provenance is the record's note and the carried table,
+# both read at this check's landing (issue #2368); if the umbrella
+# ever drops one of the three, the pin below fails naming it, and if
+# it ever takes a fourth registry guard, the record's next edit is
+# where that shows — the one direction this check cannot make loud,
+# stated rather than hidden.
+PROVE_GUARDS = {"contracts", "file_cap", "load_graph"}
+
+
+def _guard_problems(record_names: set[str], registry: set[str]) -> list[str]:
     """The record's guards section names the guards registry minus the
-    prove umbrella's own checks, plus release. A registry guard whose
-    hyphenated name stands among the prove umbrella's checks — the
-    merged ruleset's twelve, read through the carried reader, so the
-    derivation does not depend on which of them this tree's ruleset
-    happens to declare — is a prove check: the umbrella denominates
-    it (the carried CHECK_SYSTEMS table, joined by issue #2367's
-    step), not the guards phase, so the record's guards section does
-    not carry it."""
-    prove_guards = {g for g in registry if g.replace("_", "-") in prove_checks}
-    expected = (registry - prove_guards) | {"release"}
+    prove umbrella's own checks (PROVE_GUARDS), plus release."""
+    expected = (registry - PROVE_GUARDS) | {"release"}
     problems = [f"guard {name} stands in the registry but the suite "
                 f"record's guards section does not name it"
                 for name in sorted(expected - record_names)]
@@ -342,10 +349,6 @@ class SuiteMapAgreement(unittest.TestCase):
         cls.sections = _suite_map_sections()
         cls.unit_rows = _section(cls.sections, "Unit")
         cls.guard_rows = _section(cls.sections, "Guards")
-        merged, problem = prove_ruleset(REPO)
-        if problem or merged is None:
-            raise AssertionError(f"the prove ruleset did not read: {problem!r}")
-        cls.prove_checks = set(merged)
 
     def test_the_records_unit_section_is_the_trees_unit_modules(self):
         record_names = [row[0] for row in self.unit_rows]
@@ -362,8 +365,7 @@ class SuiteMapAgreement(unittest.TestCase):
 
     def test_the_records_guards_section_is_the_registry_minus_the_prove_checks(self):
         record_names = {row[0] for row in self.guard_rows}
-        problems = _guard_problems(record_names, set(at.GUARD_INPUTS),
-                                   self.prove_checks)
+        problems = _guard_problems(record_names, set(at.GUARD_INPUTS))
         self.assertEqual(problems, [])
 
     def test_the_check_names_a_dropped_or_renamed_line(self):
@@ -377,8 +379,7 @@ class SuiteMapAgreement(unittest.TestCase):
         self.assertIn(sorted(tree_names)[0], problems[0])
         record_names = {row[0] for row in self.guard_rows}
         renamed = (record_names - {"floor"}) | {"floors"}
-        problems = _guard_problems(renamed, set(at.GUARD_INPUTS),
-                                   self.prove_checks)
+        problems = _guard_problems(renamed, set(at.GUARD_INPUTS))
         self.assertTrue(any("floor" in p for p in problems), problems)
 
     def test_the_always_run_set_stands_in_the_record(self):
