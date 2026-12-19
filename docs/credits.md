@@ -99,3 +99,20 @@ first stood:
   Thanked for AI-generated skeletal animation shared
   publicly, read while DepthDriver's rigging and animation
   work took shape.
+
+## A special thank-you
+
+- **H3 Director Kit** — by King Stanky, MIT
+  (© 2026 King Stanky).
+  Thanked in a section of his own, apart from the list
+  above: a working agent film pipeline — a head-director
+  agent running a crew of department skills over tools
+  that board, lint, gate, render, check and mix an
+  episode — given to this house by its author with his
+  permission to use however, and MIT-licensed besides.
+  DepthDriver's film and video direction work is mined
+  against it: its storyboard compiler, its prompt and
+  board rules, its transition vocabulary, its
+  mouth-drift check, and its per-model guides are the
+  prior art the direction set reads before it builds
+  (#2539–#2546, #2550).
