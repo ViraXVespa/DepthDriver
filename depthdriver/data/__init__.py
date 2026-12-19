@@ -56,6 +56,9 @@ from depthdriver.data.bodyroute import (  # noqa: F401  (the sprite body read, #
     build_sprite_read, sprite_read_view,
 )
 from depthdriver.data.drift import ref_drift  # noqa: F401  (the drift check, #1017)
+from depthdriver.data.sheetcheck import (  # noqa: F401  (the pool-sheet pattern check, #2400)
+    candidate_words, sheet_pattern_candidates,
+)
 from depthdriver.data.voice import (  # noqa: F401  (the data layer's voice surface)
     BASIS_FAMILY, FAMILIES as VOICE_FAMILIES, SOURCES as VOICE_SOURCES,
     add_voice_ref_rule, build_subject_profile, citation_of,

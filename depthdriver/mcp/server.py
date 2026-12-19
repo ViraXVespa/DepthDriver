@@ -571,6 +571,8 @@ def _data_tools() -> list[_Tool]:
                     candidates=_opt(_strs("candidate pictures not in the pool, as paths on this machine, to measure against the locked references")),
                     out=_opt(_str("a folder to write each drifting picture's heatmap into (needs --write)"))),
               _h_refs_drift),
+        _Tool("sheet_patterns", "Pattern consistency across subjects' pool sheets: every current pool picture is read, multi-view sheets are split into their panels, and a colour region's pattern (a line colour inside the region, measured line-thin and by the shortness of the region's runs) is compared across the views of a sheet set and, view by view, across a subject's sibling sheets. Returns the candidates — a pattern standing in exactly one view — each with its subject, sheet, file, view, region and the measures in every compared view, plus the pictures that could not be read and why. Candidates only: whether a flagged variation breaks the subject's canon or is a legitimate variant is a person's call, and the tool edits nothing. Optionally one subject's, as type/id. Read-only. Not for the game's own validation, use check; not for measuring a pool against its locked references, use refs_drift.",
+              _args(subject=_opt(_str("only this subject, as type/id"))), _h_sheet_patterns),
         _Tool("art_needs", "Everything one subject still needs, art-wise: each step's state and the artifact kind it is missing (picture, clip, mesh or sound), the prompt packet attached for every gap a generated picture can close, the needs no picture generation can satisfy named plainly as blockers — a step that needs a mesh, pictures waiting for a person's approval, fields that need words — and the reference pool's families and slots with their states (filled, gap, proposed, awaiting), each empty slot's fill words, and the filled slots whose picture predates a design change named stale, with the change's stamp. Read-only. Not for the reference pool alone, use refs; not for one step's packet on its own, use prompt; not for the game's whole build list, use build.",
               _args("type", "id", type=_str("the subject type"), id=_str("the subject id")),
               _h_art_needs),
@@ -2096,6 +2098,18 @@ def _h_check(server: "Server", args: dict) -> dict:
     result = run_check(server.backend.game)
     result.pop("entries", None)
     return result
+
+
+def _h_sheet_patterns(server: "Server", args: dict) -> dict:
+    """The pool-sheet pattern read (depthdriver.data.sheetcheck), over
+    the whole store or one subject. It only looks."""
+    from depthdriver.data.sheetcheck import sheet_pattern_candidates
+
+    subject = args.get("subject")
+    subject_id = subject.partition("/")[2] if subject else None
+    if subject and not subject_id:
+        raise ValueError("say the subject as type/id")
+    return sheet_pattern_candidates(server.backend.store, subject_id)
 
 
 def _h_smoke_coverage(server: "Server", args: dict) -> dict:
