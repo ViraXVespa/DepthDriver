@@ -1,64 +1,49 @@
-# This tree's prove ruleset: the selection the
-# `gameright prove prove` umbrella runs over this repo,
+# This tree's prove ruleset: the configuration the
+# `gameright prove prove` umbrella reads for this repo,
 # declared as data in the same subset shape as
-# design/routes.yaml. Declared 2026-12-12 (issue #914);
-# kept by hand from here.
+# design/routes.yaml.
 #
-# Each entry under `checks:` overrides the built-in default
-# for that check; an absent check (or an empty entry) keeps
-# its default. The settings are:
+# Re-derived 2026-12-19 (issue #2474) from the carried
+# prove system — GameRight's gameright-prove ruleset
+# module carries the defaults for all twelve checks:
+# their triggers, their failure-class mapping, the
+# docs-size sweep limit. This file is configuration in
+# that carried schema, not a second home for the system:
+# an entry stands only where it departs from the carried
+# defaults or carries this tree's own data, and each
+# standing entry states its reason. An entry that
+# restates a carried default retires, and the settings
+# this file does not declare (always, components,
+# baseline-base, change-base) stand undeclared on the
+# dispositions recorded on issue #2474. Upkeep: a change
+# to this file names the departure it makes and the
+# failure that calls for it.
 #
-#   enabled: false   the check never runs under the umbrella
-#   when: [patterns] replaces the check's built-in trigger
-#                    with fnmatch path patterns over the
-#                    changed paths (* spans folders);
-#                    gd-load still also needs the umbrella's
-#                    --gates switch
-#   classes: [...]   the failure classes the check's
-#                    failures carry — drift (a derived
-#                    surface no longer matches its source),
-#                    claim (a doc's claim about itself
-#                    disagrees with its own record), stale
-#                    (a surface names a superseded or
-#                    retired thing); a failing check's
-#                    verdict line carries them
-#   limit: N         docs-size only: its byte limit for
-#                    this tree
-#   tiers:           docs-size only: named budgets by kind
-#                    of doc — each tier a mapping with its
-#                    own limit and the path patterns (when:)
-#                    claiming its docs; a doc is judged
-#                    under the first tier that claims it,
-#                    and the limit above judges the rest
-#                    (the default tier). Declaring tiers
-#                    makes docs-size a budget: it fails
-#                    while a doc stands over its tier
-#
-# This file declares the default selection — every check on
-# its built-in trigger, the default failure-class mapping —
-# with one deliberate extension: docs-size carries tiers, in
-# BOT.md's doc shape (the cutter constitution, protocol/
-# cutter.md). A topic door is held tighter than a sibling;
-# the design record (design/*.md) carries the hard stop
-# above both, because a design doc is a reference a reader
-# ingests whole, not a door they pass through. The standing
-# debt the tiers judge is recorded in
-# design/docs-baseline.json: recorded debt stands, a
-# baselined doc that grows fails, and a baselined doc that
-# shrinks fails as stale until the baseline is re-saved at
-# its smaller size. Entries move down freely; an upward
-# re-save (or a new entry) stands only with its record in
-# a growth record in design/baseline-growth.d/ (the ledger
-# design/baseline-growth.json renders at landing from them,
-# issue #2179), under the baseline pawl
-# (tools/baseline_pawl.py, issue #1730).
+# The docs-size tiers below are this tree's budgets, in
+# BOT.md's doc shape (the cutter constitution,
+# protocol/cutter.md): a topic door is held tighter than
+# a sibling; the design record (design/*.md) carries the
+# hard stop above both, because a design doc is a
+# reference a reader ingests whole, not a door they pass
+# through. The standing debt the tiers judge is recorded
+# in design/docs-baseline.json: recorded debt stands, a
+# baselined doc that grows fails, and a baselined doc
+# that shrinks fails as stale until the baseline is
+# re-saved at its smaller size. Entries move down freely;
+# an upward re-save (or a new entry) stands only with its
+# record in a growth record in design/baseline-growth.d/
+# (the ledger design/baseline-growth.json renders at
+# landing from them, issue #2179), under the baseline
+# pawl (tools/baseline_pawl.py, issue #1730).
 checks:
-  contracts:
-    classes: [drift]
+  # The one departure from the carried failure-class
+  # mapping: a catalog entry naming a workflow or brick
+  # that no longer stands is a stale failure — the
+  # surface names a retired thing — so this tree's
+  # catalog failures carry stale beside the carried
+  # drift.
   catalogs:
     classes: [drift, stale]
-  load-graph:
-    classes: [claim, drift]
   # The coupling build (issue #2112) removed
   # tools/requirements-gameright.txt. Its name survives only in
   # dated historical records — the adoption roadmap item and its
@@ -70,7 +55,6 @@ checks:
   # of the removed file is drift and fails.
   diff-drift:
     allow:
-      - ".github/workflows/gameright.yml|tools/requirements-gameright.txt"
       - "ROADMAP.md|tools/requirements-gameright.txt"
       - "design/roadmap.yaml|tools/requirements-gameright.txt"
       - "docs/GAMERIGHT.md|tools/requirements-gameright.txt"
@@ -158,7 +142,6 @@ checks:
       - "protocol/cutter.md|demo-api.js"
       - "design/baseline-growth.d/0000-ledger.json|tools/build_pages_demo.py"
       - "design/baseline-growth.json|tools/build_pages_demo.py"
-      - "design/file-cap-baseline.json|tools/build_pages_demo.py"
       - "design/prove_rules.yaml|tools/build_pages_demo.py"
       - "design/prove_rules.yaml|demo-api.js"
       - "design/prove_rules.yaml|tools/pages_demo/demo-api.js"
@@ -176,6 +159,12 @@ checks:
       - "tests/unit/test_smoke.py|sound.wav"
       - "tools/build_demo.py|sim-hero-sim-front.png"
   docs-size:
+    # The sweep limit stands declared here deliberately:
+    # tools/carry_guard.py reads the docs-size limit from
+    # this file and, since issue #2474, refuses to invent
+    # one of its own — the declared limit is the guard's
+    # mirror source, so it is this tree's configuration,
+    # not a restated default.
     limit: 8000
     tiers:
       door:
@@ -184,7 +173,3 @@ checks:
       spec:
         limit: 12000
         when: ["design/*.md"]
-  file-cap:
-  script-cap:
-  gd-load:
-  selftests:

@@ -2385,17 +2385,23 @@
   ]
  },
  {
-  "path": "tools/carry_guard.py",
-  "bytes": 16786,
-  "raises": [
-   {
-    "from": null,
-    "to": 16786,
-    "reason": "the carry guard (issue #2133) is one read with its denomination table in its docstring — the table is the issue's owed denomination, written where the carries' operators read it, and the file stands over the cap by that record's size",
-    "issue": "#2133"
-   }
-  ]
- },
+    "path": "tools/carry_guard.py",
+    "bytes": 17097,
+    "raises": [
+      {
+        "from": null,
+        "to": 16786,
+        "reason": "the carry guard (issue #2133) is one read with its denomination table in its docstring \u2014 the table is the issue's owed denomination, written where the carries' operators read it, and the file stands over the cap by that record's size",
+        "issue": "#2133"
+      },
+      {
+        "from": 16786,
+        "to": 17097,
+        "reason": "the FLAT_LIMIT cure (issue #2474): carry_guard refuses a tiered ruleset that declares no docs-size limit, in plain words, instead of falling back to a restated default of its own \u2014 the growth is the refusal's statement and its docstring",
+        "issue": "#2474"
+      }
+    ]
+  },
  {
   "path": "tools/check_pr.py",
   "bytes": 35012,

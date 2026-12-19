@@ -55,6 +55,15 @@ checks:
     limit: 8000
 """
 
+RULESET_NO_LIMIT = """\
+checks:
+  docs-size:
+    tiers:
+      door:
+        limit: 4000
+        when: ["README.md"]
+"""
+
 
 def sized(n: int) -> bytes:
     return b"x" * n
@@ -246,6 +255,20 @@ class UnreadableJudges(unittest.TestCase):
         problems = self.tree.judge("docs/INDEX.md")
         self.assertEqual(len(problems), 1)
         self.assertIn("does not stand", problems[0])
+
+    def test_a_tiered_ruleset_without_a_limit_fails_closed(self):
+        # The guard reads the docs-size limit from the ruleset; it
+        # does not restate the prove's carried default (issue
+        # #2474). Tiers without a declared limit are refused in
+        # plain words, not judged against a number of the guard's
+        # own.
+        self.tree.ruleset(RULESET_NO_LIMIT)
+        self.tree.baseline([])
+        rules, problem = cg.load_ruleset(self.tree.root)
+        self.assertIsNone(rules)
+        self.assertIn("no limit", problem)
+        self.assertIn("declare `limit:`", problem)
+        self.assertEqual(self.tree.run("docs/INDEX.md"), 1)
 
 
 class NoRatchetStands(unittest.TestCase):
