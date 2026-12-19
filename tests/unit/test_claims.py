@@ -732,17 +732,28 @@ class LedgerRead(unittest.TestCase):
         self.assertEqual(c.holder(gh.issue(7), gh.comments(7)), ("ana", None, False))
 
     def test_legacy_marker_comments_are_inert(self):
-        # Specimens of the pre-#2532 form, kept as specimens: the old
-        # notices carried the state in a marker; the new read never
-        # looks at them, in either direction.
+        # Specimens of the pre-#2532 form, kept as specimens: a legacy
+        # claim marker confers nothing — the state it recorded stands
+        # or falls by the /claim comment that preceded it, never by
+        # the marker itself.
         gh, c = make()
         gh.add_issue(7, labels=["claimed"], assignees=["ana"])
         gh.say(7, BOT, f"<!-- dd-claims:claim holder=bo claimed={cl.fmt_time(T0)} expires={cl.fmt_time(at(150))} -->\n**@bo is on it.**", at=at(1))
         self.assertEqual(c.holder(gh.issue(7), gh.comments(7)), ("ana", None, False))   # the hand assignment, not the marker
-        gh.add_issue(8)
-        claim_act(gh, c, 8, "ana")
-        gh.say(8, BOT, f"<!-- dd-claims:release holder=ana -->\n**Claim released.**", at=at(5))
-        self.assertEqual(c.holder(gh.issue(8), gh.comments(8)), ("ana", T0, True))      # a stale release marker clears nothing
+
+    def test_a_legacy_release_marker_ends_the_hold_that_stood_before_it(self):
+        # The migration bridge: the old bot posted its release marker
+        # only in the act of freeing a hold, so the marker is read as
+        # that historical act — a hold the old sweep lapsed does not
+        # resurrect under the new read when its label is re-added, and
+        # a later claimant of the same issue is read as its holder.
+        gh, c = make()
+        gh.add_issue(7, labels=["claimed"], assignees=["ana"])
+        gh.say(7, user("ana"), "/claim", at=T0)
+        gh.say(7, BOT, f"<!-- dd-claims:release holder=ana -->\n**Claim released (claims sweep).**", at=at(160))
+        self.assertEqual(c.holder(gh.issue(7), gh.comments(7)), ("ana", None, False))   # freed; the hand reading remains
+        gh.say(7, user("bo"), "/claim", at=at(170))
+        self.assertEqual(c.holder(gh.issue(7), gh.comments(7)), ("bo", at(170), True))
 
     def test_a_migration_face_reads_claimed_at_from_the_claim_comment(self):
         # A hold stood up under the old bot: the /claim comment and the

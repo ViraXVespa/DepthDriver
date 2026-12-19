@@ -42,6 +42,7 @@ DEFAULTS = {
 }
 CLOSING = re.compile(r"\b(?:close[sd]?|fix(?:es|ed)?|resolve[sd]?)\s*:?\s+(?:[\w.-]+/[\w.-]+)?#(\d+)", re.I)
 SWEEP_MARKER = re.compile(r"<!--\s*" + SWEEP_MARK + r":(\w+)((?:\s+\w+=\S+)*)\s*-->")
+LEGACY_RELEASE = re.compile(r"<!--\s*dd-claims:release\b")
 
 
 # ---------- small helpers ----------
@@ -134,8 +135,14 @@ def latest_act(comments: list[dict], maintainer_associations=()) -> tuple[str | 
     lapse ends the hold it names, and marked comments are never
     themselves claim or release acts. The pre-#2532 marker comments
     (the `dd-claims` family) open with their marker, not a command,
-    so they are inert here — every hold they recorded was preceded
-    by the `/claim` comment that stands as its act."""
+    so a legacy claim marker confers nothing here — every hold it
+    recorded was preceded by the `/claim` comment that stands as
+    its act. One bridge stands for the migration: a legacy release
+    marker was only ever posted by the old bot in the act of freeing
+    a hold, so as a historical fact it ends the hold that stood
+    before it; without it, a hold the old sweep lapsed and a
+    different person later re-claimed would read under its first
+    holder forever."""
     act: tuple[str | None, str | None, dict | None] = (None, None, None)
     candidate: tuple[str, dict] | None = None
     for c in comments:
@@ -144,6 +151,10 @@ def latest_act(comments: list[dict], maintainer_associations=()) -> tuple[str | 
             if mark[0] == "lapsed":
                 act = ("release", mark[1].get("holder") or (candidate[0] if candidate else None), c)
                 candidate = None
+            continue
+        if candidate is not None and LEGACY_RELEASE.search(c.get("body") or ""):
+            act = ("release", candidate[0], c)
+            candidate = None
             continue
         if is_bot(c.get("user")):
             continue
