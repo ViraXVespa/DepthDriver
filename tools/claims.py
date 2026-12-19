@@ -231,12 +231,7 @@ class Claims:
                 return "bad-desk"
         comments = self.gh.comments(number)
         who, since, via = self.holder(issue, comments)
-        if who:
-            if who == user:
-                until = self._expiry(number, who, since, comments) if via else None
-                tail = f" It frees up around {nice(until)} unless something happens first." if until else ""
-                self.gh.comment(number, f"@{user} you already hold this one.{tail}")
-                return "already-yours"
+        if who and who != user:
             if via:
                 until = self._expiry(number, who, since, comments)
                 self.gh.comment(number, f"Thanks for the interest, @{user}! @{who} claimed this on {nice(since)} and is working on it. "
@@ -245,6 +240,23 @@ class Claims:
             else:
                 self.gh.comment(number, f"Thanks for the interest, @{user}! This is assigned to @{who} by a maintainer, so it is not up for claiming. Another open issue may suit you.")
             return "taken"
+        if who and via:
+            # The bot's own claim already stands — label and marker in place —
+            # so there is nothing to stand up; the reply is a true no-op.
+            until = self._expiry(number, who, since, comments)
+            self.gh.comment(number, f"@{user} you already hold this one. It frees up around {nice(until)} unless something happens first.")
+            return "already-yours"
+        # The remaining case is who == user by the hand-assignment fallback
+        # alone (via False): the poster holds the issue by a maintainer's hand,
+        # but no claim stands in the bot's own record — no label, no marker —
+        # while the release of that same hold writes its marker and clears it
+        # (issue #2455, probe P-01 at H1: the fixed form's claim half stood
+        # nothing up, and a reader of the face read a stood claim as
+        # unclaimed). Fall through and stand the claim up like any other: the
+        # claim convention's moves are one act (design/issue-organization.md),
+        # and the holder's own /claim is the act that makes them. A hand
+        # assignment whose holder never posts /claim is untouched — it keeps
+        # its no-expiry reading in holder() and in the sweep.
         mine = self.claims_of(user)
         limit = self.cfg["max_active_claims"]
         if len(mine) >= limit:
