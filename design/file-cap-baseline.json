@@ -649,7 +649,7 @@
   },
  {
     "path": "depthdriver/core/store.py",
-    "bytes": 80316,
+    "bytes": 87095,
     "raises": [
       {
         "from": 46812,
@@ -722,6 +722,12 @@
         "to": 80316,
         "reason": "issue #2313: the delivery-target seam \u2014 the send and its per-subject report in the store, the export-send command in the data CLI, the export_send tool in the MCP server, and the delivery list read in config load",
         "issue": "#2313"
+      },
+      {
+        "from": 80316,
+        "to": 87095,
+        "reason": "approval keeps at save and the export's standing check (issue #2531): the keep fold and its picture resolution in core/store.py; the travel bundle's panel/view naming in data/travel.py",
+        "issue": "#2531"
       }
     ]
   },
@@ -926,17 +932,23 @@
     ]
   },
  {
-  "path": "depthdriver/data/travel.py",
-  "bytes": 10249,
-  "raises": [
-   {
-    "from": null,
-    "to": 10249,
-    "reason": "the cross-process concurrency contract (issue #1947): records carry a revision, saves reconcile against the stored record, and the backends compare the revision inside the write's lock or transaction",
-    "issue": "#1947"
-   }
-  ]
- },
+    "path": "depthdriver/data/travel.py",
+    "bytes": 11476,
+    "raises": [
+      {
+        "from": null,
+        "to": 10249,
+        "reason": "the cross-process concurrency contract (issue #1947): records carry a revision, saves reconcile against the stored record, and the backends compare the revision inside the write's lock or transaction",
+        "issue": "#1947"
+      },
+      {
+        "from": 10249,
+        "to": 11476,
+        "reason": "approval keeps at save and the export's standing check (issue #2531): the keep fold and its picture resolution in core/store.py; the travel bundle's panel/view naming in data/travel.py",
+        "issue": "#2531"
+      }
+    ]
+  },
  {
   "path": "depthdriver/data/voice.py",
   "bytes": 32724
