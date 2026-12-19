@@ -90,9 +90,13 @@ stopped 13–23 minutes after the filings it covered). What changed:
   for misses: the default `state:` and `desk:` labels where no
   form supplied them, the form's answers copied into the
   `state:`/`desk:`/`needs:` labels, and a suggested row and door
-  posted on the issue. The machinery is the issue sorter
-  (tools/issue_sort.py, run by .github/workflows/issue-sort.yml;
-  settings in .github/issue-sort.yml). The judgment half —
+  posted on the issue. The machinery is the carried issue
+  sorter — `gameright status issue-sort` / `issue-event`, run by
+  .github/workflows/gameright-issue-sort.yml; settings in
+  .github/issue-sort.yml — which replaced this tree's local
+  tools/issue_sort.py placeholder at the verify-only adoption
+  (issue #2478), the row-cache reconciliation riding with it.
+  The judgment half —
   confirming suggested rows, spotting exceptions, naming gates —
   runs whenever the Author asks an agent.
 - **A machine-guessed row is a suggestion, never the record.**

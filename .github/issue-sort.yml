@@ -1,4 +1,6 @@
-# The issue sorter's settings (tools/issue_sort.py): the default it
+# The issue sorter's settings (the carried sorter, `gameright status
+# issue-sort` / `issue-event`, run by .github/workflows/gameright-issue-sort.yml;
+# this tree's tools/issue_sort.py placeholder retired at issue #2478): the default it
 # applies when no form supplied the desk axis, and the community
 # templates' standing row defaults.
 #
