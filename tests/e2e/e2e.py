@@ -1082,7 +1082,11 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         pg.evaluate("""() => document.querySelectorAll('main button[aria-expanded="false"]')
             .forEach(b => b.click())""")
         qlabel = r.api("/info")[1]["registry"]["setups"]["qwen-bf16"]["label"]
-        vrow = pg.locator("main div", has_text=qlabel).last
+        # The row is its card (the legacy row carried its key as a
+        # data attribute; the app's card is the rounded panel that
+        # holds both the title and the row's buttons — a bare div
+        # read lands on the title's inner box, which holds no button).
+        vrow = pg.locator("main div.rounded-card", has_text=qlabel).first
         vrow.wait_for(state="attached")
         vrow.evaluate("el => { const d = el.closest('details'); if (d) d.open = true; }")
         vrow.locator("button:has-text('It works')").click()
