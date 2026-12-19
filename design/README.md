@@ -115,4 +115,5 @@ Rules that apply to every doc here:
 | `scenarios.md` | Scenario routing: from a plain-words ask to the combination of subject types, bricks, workflows, nodes and style packs that reaches it. | settled |
 | `signal-chain.md` | The signal chain: a subject's stages and steps from source material to finished art; replaces the first draft's "finish action". Decided and shipped 2026-12-06. | settled |
 | `story-scenes.md` | Custom-art story scenes: authored panels drawn for the moment, in a treatment deliberately different from the game's regular art. Three questions remain open in the doc for Vira, and the end-to-end confirmation is game-side. | settled |
+| `suite-map.md` | The suite-to-address record: every suite naming the code-map row it proves (issue #2367), standing beside the code-map under its #590 exclusion of tests from it. | settled |
 | `style-packs.md` | Art style packs: contributable presets a game's style lock builds on, with their default chains and LoRA connections. Its one in-text PENDING tag (question 34) was decided 2026-12-08. | settled |

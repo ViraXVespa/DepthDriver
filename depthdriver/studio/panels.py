@@ -12,10 +12,13 @@ routes and the practice backend meet exactly where they always
 did. ApiError is imported inside the methods that raise it, the
 way studio/hardware.py does it: backend imports this module at
 its top level, so a module-level import back would be a cycle.
-The family's own panel words — the player framings, the slot
-layers and the words for each layer — which nothing else read,
-moved with it; the rest (the Job record and its Cancelled, the
-Path) come from their true homes.
+The panel composition itself — the player framings, the slot
+layers and the words for each layer, the row's words, the cast
+words and the cast picture pick — lives in style/panels.py, the
+one composition every route speaks (issue #2512); this family
+keeps the job-coupled picks (which panel a run is for, which
+layer it makes) and the job's own record. The rest (the Job
+record and its Cancelled, the Path) come from their true homes.
 """
 
 from __future__ import annotations
@@ -23,32 +26,9 @@ from __future__ import annotations
 from pathlib import Path
 
 from depthdriver.core.jobs import Cancelled, Job
-
-# How a story-scene panel's player-character framing is said in the panel's
-# prompt (docs/design/story-scenes.md): the anonymous framings, in words a
-# picture model can stage. "absent" says nothing; "slot" is not said at all —
-# a slot panel is made in layers, and the layer being made has its own words
-# instead (PANEL_LAYER_WORDS, below).
-PANEL_PLAYER_WORDS = {
-    "from-behind": "the newcomer is seen from behind, face hidden",
-    "silhouette": "the newcomer is a silhouette against the light, features hidden",
-    "hands": "only the newcomer's hands and arms are in frame",
-    "over-shoulder": "the newcomer is seen over a cast member's shoulder, face turned away",
-    "hooded": "the newcomer is a hooded figure, face in shadow",
-}
-# The layers a character-slot panel is made in (docs/design/story-scenes.md):
-# the scene art behind the character, the art in front of them, and the mask
-# that says where in the frame they may show. A slot panel's pictures are
-# full-canvas and tagged with the layer they are; the game stacks behind,
-# the player's character, front, clipped by the mask. The words say each
-# layer's job in terms a picture model can stage — the mask's words ask for
-# the mask itself, not for a scene.
-PANEL_SLOT_LAYERS = ("behind", "front", "mask")
-PANEL_LAYER_WORDS = {
-    "behind": "the scene is drawn behind where the character will stand, and that place is left empty, with no person in it",
-    "front": "only the foreground pieces that stand in front of where the character will stand, the rest of the frame empty",
-    "mask": "a plain black and white mask of the scene: a solid white silhouette of a standing figure where the character will stand, solid black everywhere else",
-}
+from depthdriver.style.panels import (PANEL_LAYER_WORDS, PANEL_PLAYER_WORDS,
+                                      PANEL_SLOT_LAYERS)
+from depthdriver.style import panels as panel_comp
 
 
 class PanelsMixin:
@@ -78,8 +58,7 @@ class PanelsMixin:
             return []
 
     def _panel_row(self, fields: dict, panel: str) -> dict | None:
-        rows = [r for r in (fields or {}).get("panels") or [] if isinstance(r, dict)]
-        return next((r for r in rows if str(r.get("id") or "") == panel), None)
+        return panel_comp.panel_row(fields, panel)
 
     def _panel_for(self, job: Job, doc: dict, step: str, fields: dict, args: dict) -> tuple[str | None, str | None, str | None]:
         """(panel id, prompt words, layer) for a picture run on a panels step.
@@ -117,21 +96,11 @@ class PanelsMixin:
                             if isinstance(r, dict) and r.get("id")) or "none yet"
             raise ApiError(400, f"There is no panel called {panel} on this step. Its panels are: {ids}.")
         layer = self._panel_layer_for(job, doc, panel, row, args)
-        bits: list[str] = []
-        for key in ("framing", "description"):
-            text = str(row.get(key) or "").strip().rstrip(".")
-            if text:
-                bits.append(text)
-        if layer:
-            bits.append(PANEL_LAYER_WORDS[layer])
-        else:
-            phrase = PANEL_PLAYER_WORDS.get(str(row.get("player") or "absent"))
-            if phrase:
-                bits.append(phrase)
-        cast_words = self._panel_cast_words(panel, row)
-        if cast_words:
-            bits.append(cast_words)
-        return panel, (". ".join(bits) + "." if bits else None), layer
+        try:
+            words = panel_comp.panel_words(self.game, self.store, panel, row, layer)
+        except panel_comp.PanelError as exc:
+            raise ApiError(400, str(exc)) from None
+        return panel, words, layer
 
     def _panel_layer_for(self, job: Job, doc: dict, panel: str, row: dict, args: dict) -> str | None:
         """The layer a panel run makes, or None for an ordinary panel.
@@ -158,115 +127,6 @@ class PanelsMixin:
             raise ApiError(400, f"There is no layer called {named} on a slot panel. "
                                 "Its layers are: behind, front and mask.")
         return named
-
-    def _panel_cast_words(self, panel: str, row: dict) -> str:
-        """The identity words of a panel's cast: each cast subject's own
-        description (its details section's words), in cast order — the words
-        a panel's prompt carries for its people, beside the reference
-        pictures their approved art lends the run (_panel_cast_references).
-        A cast id with no subject behind it is refused in plain words:
-        silently dropping a named person would make a panel of the wrong
-        people."""
-        from depthdriver.studio.backend import ApiError
-        from depthdriver.style.compose import spoken_keys, subject_words
-
-        bits = []
-        for cid in row.get("cast") or []:
-            cid = str(cid).strip()
-            if not cid:
-                continue
-            if not self.store.exists(cid):
-                raise ApiError(400, f"Panel {panel} names {cid} in its cast, but there is no subject "
-                                    f"with that id. Fix the panel's cast list, or make the subject first.")
-            cdoc = self.store.load(cid)
-            details = ((cdoc.get("sections") or {}).get("details") or {}).get("data") or {}
-            # Speak the details step's prose only. A choice such as role
-            # ("quest giver") is data, and speaking it puts the pick into
-            # the panel prompt as if the person had written it (issue #1024).
-            keys = spoken_keys(self.game, str(cdoc.get("type") or ""), "details", details)
-            words = subject_words(details, keys)
-            if words:
-                bits.append(words)
-        return ". ".join(bits)
-
-    def _panel_cast_references(self, job: Job, doc: dict, step: str, panel: str,
-                               row: dict, fields: dict) -> tuple[list[Path], str | None]:
-        """(reference pictures, a note for the run's record) for a panel
-        generation: each cast subject's identity picture (their approved
-        portrait when they have one, else their newest approved picture),
-        in cast order — the designed route to a fixed cast member staying
-        themselves across a scene's panels (docs/design/story-scenes.md,
-        issue #229).
-
-        The pictures go in ahead of the style lock's own references, as far
-        as the workflow the run will use has picture slots for them; the
-        lock's references keep the slots that are theirs. What cannot be
-        fed is said — in the job log, and in the note when some were fed —
-        never silently dropped: a cast member with no approved picture yet
-        lends nothing (their words in the prompt still carry them), a
-        workflow with no picture slots takes no references at all, and a
-        panel naming more cast than the workflow has room for feeds the
-        first in cast order and carries the rest by words. A workflow that
-        cannot even be chosen lends nothing: the run below raises that
-        refusal itself."""
-        from depthdriver import shared
-        from depthdriver.comfy import workflows as W
-        from depthdriver.drivers import run as runner
-        from depthdriver.style import compose as compose_mod
-        from depthdriver.style.compose import PICTURE_KINDS
-
-        cast = [str(c).strip() for c in row.get("cast") or [] if str(c).strip()]
-        if not cast:
-            return [], None
-        lend: list[tuple[str, Path]] = []
-        for cid in cast:
-            crow = self._cast_picture(self.store.load(cid))
-            if crow is None:
-                job.emit("log", f"panel {panel}: {cid} has no approved picture yet, so no "
-                                "reference picture goes in for them — their words in the "
-                                "prompt carry them.")
-            else:
-                lend.append((cid, self.resolve_file(crow.get("kept") or crow["path"])))
-        if not lend:
-            return [], None
-        recipe = self.game.recipe(doc["type"], step) or {}
-        try:
-            w = runner.choose(self.game, "still", recipe_model=recipe.get("model"))
-            ui = W.load(shared("workflows") / w["file"])
-            room = len(W.picture_slots(ui))
-        except Exception:
-            return [], None
-        slots = room
-        if w["kind"] in PICTURE_KINDS:
-            try:
-                lock_refs = [r for r in compose_mod.compose(
-                    self.game, doc["type"], step, kind=w["kind"], fields=fields)["refs"]
-                    if Path(r).is_file()]
-            except Exception:
-                lock_refs = []
-            slots = max(0, slots - len(lock_refs))
-        fed, unfed = lend[:slots], lend[slots:]
-        for cid, _path in fed:
-            job.emit("log", f"panel {panel}: {cid}'s approved picture goes in as a "
-                            "reference picture.")
-        if not fed:
-            if room == 0:
-                job.emit("log", f"panel {panel}: {w['label']} takes no reference pictures, "
-                                "so the cast is carried by their words in the prompt alone.")
-            else:
-                job.emit("log", f"panel {panel}: the style lock's reference pictures fill "
-                                f"the {room} picture slot(s) {w['label']} has, so the cast "
-                                "is carried by their words in the prompt alone.")
-            return [], None
-        if unfed:
-            names = ", ".join(cid for cid, _ in unfed)
-            job.emit("log", f"panel {panel}: {w['label']} has room for {slots} reference "
-                            f"picture(s) here, so {names} are carried by their words alone.")
-        who = ", ".join(cid for cid, _ in fed)
-        note = (f"Made with {who}'s approved picture as a reference picture."
-                if len(fed) == 1 else
-                f"Made with the approved pictures of {who} as reference pictures.")
-        return [path for _cid, path in fed], note
 
     def _picture(self, job: Job, subject_id: str, args: dict) -> dict:
         """Queue the step's picture workflow through the driver and keep what comes back.
@@ -316,15 +176,12 @@ class PanelsMixin:
                 images = [self.resolve_file(base.get("kept") or base["path"])]
         # A story-scene panel's cast lend their approved pictures as
         # references, so a fixed cast member stays themselves across the
-        # scene (issue #229). A view run keeps its own single base picture;
-        # a variant starts from its source picture, which already carries
-        # the panel's look.
+        # scene (issue #229): the run composer feeds the lend itself since
+        # issue #2512 (style/panels.py is the one composition), and the
+        # used entry's note below is read off the plan's own cast records.
+        # A view run keeps its own single base picture; a variant starts
+        # from its source picture, which already carries the panel's look.
         cast_note = None
-        if panel is not None and job.cmd == "generate" and view_row is None:
-            refs, cast_note = self._panel_cast_references(
-                job, doc, step, panel, self._panel_row(fields, panel) or {}, fields)
-            if refs:
-                images = refs
         size = None
         if job.cmd == "icon":
             side = int(self.game.export.get("icon_px") or 128)
@@ -359,6 +216,7 @@ class PanelsMixin:
                                   settings=over.get("settings"), store=self.store,
                                   exclude_streams=exclude or None,
                                   pick=pick or None, drop=drop or None,
+                                  panel=panel,
                                   cancelled=lambda: job.cancel_requested)
             except ComfyCancelled:
                 raise Cancelled() from None
@@ -370,6 +228,15 @@ class PanelsMixin:
             for p in new:
                 made.append(p)
                 note = None
+                if panel is not None and job.cmd == "generate" and view_row is None:
+                    fed = [str(r["subject"]) for r in plan.refs_used
+                           if r.get("chose") == "cast" and r.get("subject")]
+                    if fed:
+                        who = ", ".join(fed)
+                        cast_note = (f"Made with {who}'s approved picture as a "
+                                     "reference picture." if len(fed) == 1 else
+                                     f"Made with the approved pictures of {who} "
+                                     "as reference pictures.")
                 if job.cmd == "variant" and images and runner.is_sd_repaint(plan.workflow):
                     # The detection floor: a variant the model repainted
                     # whose described change does not show in its colours
