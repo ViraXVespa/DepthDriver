@@ -2570,7 +2570,7 @@
  },
  {
     "path": "tools/gpu_feeder.py",
-    "bytes": 46207,
+    "bytes": 46200,
     "raises": [
       {
         "from": null,

@@ -69,7 +69,7 @@ Chain precedence (GameRight issue #1326, DepthDriver issue
 #2522): the GPU pipeline's critical path — the chain its owner
 declares, phase by phase — holds a claim on the resources its
 entries declare, ahead of the spill and inspect tenants that fill
-the lanes around it. The claim's denomination is a queue-side
+the lanes around it. The claim's declaration is a queue-side
 record, feeder\\chain-routes.json, written by the chain's owner
 through the queue client's declaration form (laptop-queue.py
 declare-route, or stage --chain, which writes the declaration in
@@ -343,7 +343,7 @@ def condition_state(entry, entries_by_id, job_result, job_standing):
 
 # The chain declaration's default stall window, in minutes, when a
 # declaration does not carry its own: the window DepthDriver HQ
-# denominated on GameRight #1326 from the stall record (every
+# named on GameRight #1326 from the stall record (every
 # recorded stall ran at least ~30 minutes before a person found
 # it; ten minutes is inside every discovery time by 3x and longer
 # than an ordinary feeder cycle's promotion).
