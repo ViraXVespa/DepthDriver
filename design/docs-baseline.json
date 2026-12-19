@@ -1041,14 +1041,8 @@
     "raises": [
       {
         "from": null,
-        "to": 18771,
-        "reason": "the suite-to-address record (issue #2367, plan step 38): every suite in the stated population naming the row it proves, in the code-map's record shape; the record enters the docs baseline at its birth size, denominated in design/baseline-growth.d/2367-suite-map.json",
-        "issue": "#2367"
-      },
-      {
-        "from": 18771,
         "to": 18852,
-        "reason": "the record gains test_panel_packets' entry on the merge-up (issue #2512's module landed on main while this record was in flight); the population read at landing is 204 unit modules, 233 entries",
+        "reason": "the suite-to-address record (issue #2367, plan step 38): every suite in the stated population naming the row it proves, in the code-map's record shape; the record enters the docs baseline at its landing size (its population read at landing: 204 unit modules, 233 entries), denominated in design/baseline-growth.d/2367-suite-map.json",
         "issue": "#2367"
       }
     ]
