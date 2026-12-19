@@ -59,7 +59,6 @@ name: Baseline growth landed reads
 
 on:
   push:
-    branches: [main]
     paths:
       - "design/baseline-growth.d/**"
       - "design/baseline-growth.json"

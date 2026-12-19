@@ -10,7 +10,7 @@ name: Studio app bundle
 # by exactly the landed source change.
 #
 # This job is the landed read that names that debt in the open:
-# on every push to main that moves the app or its generator it
+# on every push that moves the app or its generator it
 # rebuilds the bundle from the landed sources and compares. A
 # stale bundle fails the job, naming the differing files,
 # until the carry lands — the failed run is the owed carry's
@@ -22,7 +22,6 @@ name: Studio app bundle
 
 on:
   push:
-    branches: [main]
     paths:
       - "depthdriver/studio/app/**"
       - "tools/build_app.py"
