@@ -31,7 +31,7 @@ export interface SubjectProps { subjectId: string }
 
 const primaryCls = "flex min-h-[var(--tap)] w-full items-center justify-center rounded-ctl bg-[linear-gradient(180deg,var(--brand),var(--brand-deep))] px-4 font-bold text-[var(--primary-foreground)] no-underline";
 const secondaryCls = "flex min-h-[var(--tap)] w-full items-center rounded-ctl border border-line bg-panel-2 px-3 text-left text-ink no-underline";
-const smallBtnCls = "min-h-[var(--tap)] rounded-ctl border border-line bg-panel-2 px-3 text-ink";
+const smallBtnCls = "min-h-[var(--tap)] min-w-[var(--tap)] rounded-ctl border border-line bg-panel-2 px-3 text-ink";
 const inputCls = "min-h-[var(--tap)] w-full rounded-ctl border border-line bg-panel-2 px-3 py-2 text-ink";
 
 const stepHref = (sid: string, stepId: string) => `/app/subject/${encodeURIComponent(sid)}/step/${encodeURIComponent(stepId)}`;
