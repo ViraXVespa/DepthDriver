@@ -1146,6 +1146,9 @@ def cmd_run(args) -> int:
     if (pick or drop) and not args.subject:
         raise SystemExit(f"{NAME}: --pick and --drop name references from a subject's pool; "
                          "give --subject to name the subject")
+    if getattr(args, "panel", None) and not args.subject:
+        raise SystemExit(f"{NAME}: --panel names a panel row of a subject's panels step; "
+                         "give --subject to name the subject")
     fields: dict = {}
     if args.subject:
         try:
@@ -1206,6 +1209,7 @@ def cmd_run(args) -> int:
               set_widgets=_set_widgets(args.set), passes=tuple(args.passes.split(",")) if args.passes else None,
               seconds=args.seconds, size=size, settings=settings or None, host=load_host(),
               exclude_streams=exclude or None, pick=pick or None, drop=drop or None,
+              panel=getattr(args, "panel", None),
               store=Store(game, Layout.real(game)))
     # The seam (issue #1808): a backend named per run, or the game's own
     # [generation] declaration, routes the run through a registered
@@ -1226,6 +1230,8 @@ def cmd_run(args) -> int:
         out = {"workflow": w["id"], "prompt": plan.sent.get("prompt", plan.composed["prompt"]),
                "negative": plan.sent.get("negative", plan.composed["negative"]),
                "uploads": [str(p) for p in plan.uploads], "api": strip_meta(plan.api)}
+        if plan.panel:
+            out["panel"] = plan.panel
         if plan.streams_excluded:
             out["streams_excluded"] = plan.streams_excluded
         if plan.composed.get("scoped"):
@@ -1510,6 +1516,10 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--drop", action="append",
                    help="a reference to leave out of this run, by its path or file name "
                         "(repeat, or comma-join); the pool itself is untouched")
+    s.add_argument("--panel",
+                   help="the panel row this run makes, on a step that makes one picture per "
+                        "panel row (a story scene's panels step): the run is planned from "
+                        "that row — its words, its cast's lent pictures")
     s.add_argument("--out", help="folder for the outputs (default <wip>/gen/<subject>-<step>)")
     s.add_argument("--backend", help="run on a registered generation backend (issue #1808: comfyui, agent) "
                                      "as a job of record, instead of the plain local route; the game's "
