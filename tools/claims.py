@@ -8,9 +8,12 @@ Run by .github/workflows/claims.yml with the built-in GITHUB_TOKEN only (standar
     python tools/claims.py closeout   list open issues a merged pull request is linked to; change nothing
     python tools/claims.py check-pr   soft check: warn when a PR is not linked to an issue its author claimed
 
-Settings live in .github/claims.yml. State lives on the issue itself: the `claimed` label, the `desk:` label
-a claim moves and its release returns, the assignee and small hidden markers inside the bot's own comments,
-so nothing else needs storing.
+Settings live in .github/claims.yml. State lives on the issue itself, read as a ledger (issue #2532,
+adopting GameRight's claims form): the binding comments — a comment opening `/claim` or `/release`
+is the act and its record — the `claimed` label, the `desk:` label a claim moves and its release
+returns, and the assignee. The bot's own success paths post nothing, so nothing else needs storing.
+Its sweep's two act comments (the warning, the idle release) carry a `dd-claims-sweep` mark and
+stand outside the read, the way GameRight's claims sweep marks its own.
 """
 from __future__ import annotations
 
@@ -28,7 +31,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[1]
 CONFIG_PATH = REPO_ROOT / ".github" / "claims.yml"
 TIME_FMT = "%Y-%m-%dT%H:%M:%SZ"
-MARK = "dd-claims"
+SWEEP_MARK = "dd-claims-sweep"
 DEFAULTS = {
     "label": "claimed",
     "warn_minutes": 90,
@@ -38,7 +41,8 @@ DEFAULTS = {
     "desks": [],
 }
 CLOSING = re.compile(r"\b(?:close[sd]?|fix(?:es|ed)?|resolve[sd]?)\s*:?\s+(?:[\w.-]+/[\w.-]+)?#(\d+)", re.I)
-MARKER = re.compile(r"<!--\s*" + MARK + r":(\w+)((?:\s+\w+=\S+)*)\s*-->")
+SWEEP_MARKER = re.compile(r"<!--\s*" + SWEEP_MARK + r":(\w+)((?:\s+\w+=\S+)*)\s*-->")
+LEGACY_RELEASE = re.compile(r"<!--\s*dd-claims:release\b")
 
 
 # ---------- small helpers ----------
@@ -92,13 +96,13 @@ def load_config(path: Path = CONFIG_PATH) -> dict:
     return parse_config(path.read_text(encoding="utf-8")) if path.is_file() else dict(DEFAULTS)
 
 
-def marker(kind: str, **fields: str) -> str:
+def sweep_mark(kind: str, **fields: str) -> str:
     body = "".join(f" {k}={v}" for k, v in fields.items())
-    return f"<!-- {MARK}:{kind}{body} -->"
+    return f"<!-- {SWEEP_MARK}:{kind}{body} -->"
 
 
-def read_marker(body: str) -> tuple[str, dict] | None:
-    m = MARKER.search(body or "")
+def read_sweep_mark(body: str) -> tuple[str, dict] | None:
+    m = SWEEP_MARKER.search(body or "")
     if not m:
         return None
     return m.group(1), dict(pair.split("=", 1) for pair in m.group(2).split())
@@ -112,6 +116,59 @@ def command_of(body: str) -> str | None:
             m = re.match(r"^/(claim|release|checkin)\b", line, re.I)
             return m.group(1).lower() if m else None
     return None
+
+
+def latest_act(comments: list[dict], maintainer_associations=()) -> tuple[str | None, str | None, dict | None]:
+    """The latest binding act in a comment stream, read as a ledger:
+    (kind, holder, comment) with kind "claim" or "release", or
+    (None, None, None) when no act stands.
+
+    A `/claim` comment becomes the standing hold only when no other
+    hold stands undisplaced — a different author's claim under a
+    standing hold does not displace it (the bot refused that claim;
+    the refusal is why no label moved), and the holder's own
+    re-claim refreshes nothing, so claimed-at stays the first
+    claim's. A `/release` comment ends the hold only when its author
+    is the holder or carries a maintainer association, so a refused
+    release cannot clear a hold in the read either. The sweep's own
+    marked comments are its act records, not the holder's: a marked
+    lapse ends the hold it names, and marked comments are never
+    themselves claim or release acts. The pre-#2532 marker comments
+    (the `dd-claims` family) open with their marker, not a command,
+    so a legacy claim marker confers nothing here — every hold it
+    recorded was preceded by the `/claim` comment that stands as
+    its act. One bridge stands for the migration: a legacy release
+    marker was only ever posted by the old bot in the act of freeing
+    a hold, so as a historical fact it ends the hold that stood
+    before it; without it, a hold the old sweep lapsed and a
+    different person later re-claimed would read under its first
+    holder forever."""
+    act: tuple[str | None, str | None, dict | None] = (None, None, None)
+    candidate: tuple[str, dict] | None = None
+    for c in comments:
+        mark = read_sweep_mark(c.get("body") or "")
+        if mark:
+            if mark[0] == "lapsed":
+                act = ("release", mark[1].get("holder") or (candidate[0] if candidate else None), c)
+                candidate = None
+            continue
+        if candidate is not None and LEGACY_RELEASE.search(c.get("body") or ""):
+            act = ("release", candidate[0], c)
+            candidate = None
+            continue
+        if is_bot(c.get("user")):
+            continue
+        cmd = command_of(c.get("body") or "")
+        login = (c.get("user") or {}).get("login")
+        if cmd == "claim":
+            if candidate is None:
+                candidate = (login, c)
+                act = ("claim", login, c)
+        elif cmd == "release":
+            if candidate and (login == candidate[0] or c.get("author_association") in maintainer_associations):
+                act = ("release", candidate[0], c)
+                candidate = None
+    return act
 
 
 def desk_of(body: str) -> str | None:
@@ -158,28 +215,33 @@ class Claims:
         self.release = timedelta(minutes=cfg["release_minutes"])
 
     # -- reading the state of one issue
-    def holder(self, issue: dict, comments: list[dict]) -> tuple[str | None, datetime | None, bool]:
-        """(login, claimed_at, via_marker). A claimed label plus the latest claim marker wins; otherwise a person a
-        maintainer assigned by hand counts as holding it (no expiry, claimed_at None)."""
-        if self.label in issue["labels"]:
-            holder = since = None
-            for c in comments:
-                kind = read_marker(c["body"])
-                if not kind or not is_bot(c.get("user")):
-                    continue
-                if kind[0] == "claim":
-                    holder, since = kind[1].get("holder"), parse_time(kind[1].get("claimed", c["created_at"]))
-                elif kind[0] == "release":
-                    holder = since = None
-            if holder:
-                return holder, since, True
+    def _record(self, issue: dict, comments: list[dict]) -> tuple[str | None, datetime | None, bool, dict | None]:
+        """(login, claimed_at, via_record, claim_comment) — the ledger read.
+
+        A claim act stands as a hold while the `claimed` label stands
+        (the bot applies the label in the same act it answers the
+        comment, so the label is the act's cache and the comment its
+        substance); claimed_at is the claim comment's own timestamp.
+        With no claim act standing under the label — or no label at
+        all — a person a maintainer assigned by hand counts as
+        holding it (no expiry, claimed_at None, no claim comment)."""
+        kind, holder, comment = latest_act(comments, self.cfg["maintainer_associations"])
+        if kind == "claim" and self.label in issue["labels"]:
+            return holder, parse_time(comment["created_at"]), True, comment
         if issue["assignees"]:
-            return issue["assignees"][0], None, False
-        return None, None, False
+            return issue["assignees"][0], None, False, None
+        return None, None, False, None
+
+    def holder(self, issue: dict, comments: list[dict]) -> tuple[str | None, datetime | None, bool]:
+        """(login, claimed_at, via_record): the ledger read without its claim comment."""
+        login, since, via, _ = self._record(issue, comments)
+        return login, since, via
 
     def last_activity(self, number: int, holder: str, claimed_at: datetime, comments: list[dict]) -> datetime:
         times = [claimed_at]
-        times += [parse_time(c["created_at"]) for c in comments if (c.get("user") or {}).get("login") == holder and not is_bot(c.get("user"))]
+        times += [parse_time(c["created_at"]) for c in comments
+                  if (c.get("user") or {}).get("login") == holder and not is_bot(c.get("user"))
+                  and not read_sweep_mark(c["body"])]
         for pr in self.gh.linked_prs(number):
             if pr["author"] == holder:
                 times.append(parse_time(pr["created_at"]))
@@ -241,17 +303,18 @@ class Claims:
                 self.gh.comment(number, f"Thanks for the interest, @{user}! This is assigned to @{who} by a maintainer, so it is not up for claiming. Another open issue may suit you.")
             return "taken"
         if who and via:
-            # The bot's own claim already stands — label and marker in place —
-            # so there is nothing to stand up; the reply is a true no-op.
+            # The claim already stands in the record — label and claim
+            # comment in place — so there is nothing to stand up; the
+            # reply is a true no-op.
             until = self._expiry(number, who, since, comments)
             self.gh.comment(number, f"@{user} you already hold this one. It frees up around {nice(until)} unless something happens first.")
             return "already-yours"
         # The remaining case is who == user by the hand-assignment fallback
         # alone (via False): the poster holds the issue by a maintainer's hand,
-        # but no claim stands in the bot's own record — no label, no marker —
-        # while the release of that same hold writes its marker and clears it
-        # (issue #2455, probe P-01 at H1: the fixed form's claim half stood
-        # nothing up, and a reader of the face read a stood claim as
+        # but no claim stands in the record — no label, no claim act —
+        # while the release of that same hold takes effect from its own
+        # comment (issue #2455, probe P-01 at H1: the fixed form's claim half
+        # stood nothing up, and a reader of the face read a stood claim as
         # unclaimed). Fall through and stand the claim up like any other: the
         # claim convention's moves are one act (design/issue-organization.md),
         # and the holder's own /claim is the act that makes them. A hand
@@ -263,7 +326,10 @@ class Claims:
             listing = ", ".join(f"#{n}" for n in mine) if len(mine) <= 3 else f"#{mine[0]}, ..., #{mine[-1]}"
             self.gh.comment(number, f"@{user} you already hold {len(mine)} claims ({listing}), which is the limit of {limit}. Finish or `/release` one first and then claim this again.")
             return "limit"
-        # one claimant at a time (the workflow also serializes per issue)
+        # One claimant at a time (the workflow also serializes per issue).
+        # The acts are the writes themselves — the label, the desk move,
+        # the assignment; the /claim comment already on the issue is the
+        # claim's record, so the bot posts nothing here (issue #2532).
         self.gh.add_label(number, self.label)
         prior_desk = next((l.removeprefix("desk:") for l in issue["labels"] if l.startswith("desk:")), None)
         if desk and desk != prior_desk:
@@ -271,37 +337,9 @@ class Claims:
                 self.gh.remove_label(number, f"desk:{prior_desk}")
             self.gh.add_label(number, f"desk:{desk}")
         try:
-            assigned = self.gh.add_assignees(number, [user])
+            self.gh.add_assignees(number, [user])
         except RuntimeError:
-            assigned = []
-        until = self.now + self.release
-        note = "" if user in assigned else "\n\n(GitHub would not assign you, so this claim is tracked by the label and this comment.)"
-        desk_note = ""
-        if desk:
-            if prior_desk and prior_desk != desk:
-                desk_note = f" The claim moves the board's desk label from `desk:{prior_desk}` to `desk:{desk}`; releasing returns it."
-            elif prior_desk == desk:
-                desk_note = f" The board already reads `desk:{desk}`; the claim stands under it."
-            else:
-                desk_note = f" The claim puts the board's desk label at `desk:{desk}`; releasing returns it to `desk:pool`."
-        fields = {"holder": user, "claimed": fmt_time(self.now), "expires": fmt_time(until)}
-        if desk:
-            fields["desk"] = desk
-            if prior_desk and prior_desk != desk:
-                fields["desk_was"] = prior_desk
-        earlier = self._pr_links(number, user, others=True)
-        before = ("\n\n**Earlier work to continue from:** " + ", ".join(f"#{pr['number']} (by @{pr['author']})" for pr in earlier)
-                  + ". Run `gh pr checkout N`, push it to your branch or fork, and open your draft PR from there instead of starting over.") if earlier else ""
-        self.gh.comment(number, (
-            f"{marker('claim', **fields)}\n"
-            f"@{user} is on it. Claimed {nice(self.now)}.{desk_note}\n\n"
-            f"**Right now:** open a **draft pull request** with `Closes #{number}` in its description (from your branch or fork), and keep pushing your work in progress to it. "
-            f"That PR is the handoff point if you have to stop.\n\n"
-            f"- **Before the draft PR:** run the pre-PR landing gate — `python tools/pre_pr_gate.py` — and let it pass on the branch (protocol/worker-discipline.md). A `/checkin` comment here keeps the claim alive while you work.\n"
-            f"- **Check in at least every {self.cfg['warn_minutes']} minutes.** A push to the PR, a comment from you here or on the PR, or a `/checkin` comment all count.\n"
-            f"- With no activity you get a reminder at {self.cfg['warn_minutes']} minutes, and the claim is released at {span(self.cfg['release_minutes'])} "
-            f"(about **{nice(until)}**; GitHub's scheduler can run a little late). The next person then continues from your draft PR.\n"
-            f"- Finished? Mark the PR ready for review. Stopping? Comment `/release`.{before}{note}"))
+            pass
         return "claimed"
 
     def _expiry(self, number: int, holder: str, since: datetime, comments: list[dict]) -> datetime:
@@ -309,7 +347,8 @@ class Claims:
 
     # -- /checkin
     def checkin(self, number: int, user: str) -> str:
-        """The comment itself is the activity; this only answers it. `number` is the claimed issue."""
+        """The comment itself is the activity; a successful checkin is
+        answered by silence — the record already stands (issue #2532)."""
         issue = self.gh.issue(number)
         comments = self.gh.comments(number)
         who, since, via = self.holder(issue, comments)
@@ -318,14 +357,13 @@ class Claims:
             return "not-holder"
         if not via:
             return "ok"
-        self.gh.comment(number, f"Checked in, thanks @{user}. The claim now frees up around **{nice(self.now + self.release)}** unless there is more activity.")
         return "checked-in"
 
     # -- /release
     def release_by(self, number: int, user: str, association: str) -> str:
         issue = self.gh.issue(number)
         comments = self.gh.comments(number)
-        who, _, via = self.holder(issue, comments)
+        who, _, via, claim_comment = self._record(issue, comments)
         if not who:
             self.gh.comment(number, f"@{user} nobody holds this issue, so there is nothing to release.")
             return "nothing"
@@ -333,44 +371,54 @@ class Claims:
         if user != who and not maintainer:
             self.gh.comment(number, f"@{user} only @{who} or a maintainer can release this claim.")
             return "denied"
-        self._free(number, issue, who, f"released by @{user}" if user != who else "released by the holder")
-        self.gh.comment(number, f"{marker('release', holder=who)}\n@{who}'s claim is released ({'by @' + user if user != who else 'by them'}). This issue is free again: comment `/claim` to take it.\n\n{self._handoff(number, who)}")
+        self._free(number, issue, who, f"released by @{user}" if user != who else "released by the holder", claim_comment)
         return "released"
 
-    def _free(self, number: int, issue: dict, who: str, why: str) -> None:
+    def _free(self, number: int, issue: dict, who: str, why: str, claim_comment: dict | None = None) -> None:
         self.gh.remove_assignees(number, [who])
         if self.label in issue["labels"]:
             self.gh.remove_label(number, self.label)
-        self._return_desk(number, issue)
+        self._return_desk(number, issue, who, claim_comment)
 
-    def _return_desk(self, number: int, issue: dict) -> None:
+    def _return_desk(self, number: int, issue: dict, who: str, claim_comment: dict | None) -> None:
         """Undo the claim's desk move, reversing the claim convention's third act.
 
-        The claim marker is the record: it names the desk the claim took
-        (`desk`) and the desk that stood before it (`desk_was`, defaulting
-        to the pool a claim is normally taken from). A claim that moved no
-        desk — none was named or mapped — leaves the labels alone, and so
-        does a hand assignment, which carries no marker at all. The idle
-        sweep frees through here too, so its releases return the desk by
-        the same read."""
-        fields: dict = {}
-        for c in self.gh.comments(number):
-            kind = read_marker(c["body"]) if is_bot(c.get("user")) else None
-            if not kind:
-                continue
-            if kind[0] == "claim":
-                fields = kind[1]
-            elif kind[0] == "release":
-                fields = {}
-        if "desk" not in fields:
+        The return target is read from GitHub's own timeline, not from
+        any comment: the `desk:` label in effect just before the bot
+        applied the `claimed` label for this hold — the claim act's
+        first write, so the desk events after it are the move itself.
+        No desk standing before the claim returns the issue to
+        `desk:pool` (the convention's usual case); a claim that named
+        the desk it already stood at returns to that same desk, its
+        own standing. A claim that moved no desk — none named or
+        mapped, or no claim act to read — leaves the labels alone,
+        and so does a hand assignment, which carries no claim act."""
+        if claim_comment is None:
             return
-        back = fields.get("desk_was", "pool")
+        desk = desk_of(claim_comment["body"]) or self.desks.get(who)
+        if not desk:
+            return
+        events = self.gh.label_events(number)
+        anchor = None
+        for i, e in enumerate(events):
+            if e["event"] == "labeled" and e["label"] == self.label:
+                anchor = i
+        if anchor is None:
+            return
+        standing = None
+        for e in events[:anchor]:
+            if e["label"].startswith("desk:"):
+                if e["event"] == "labeled":
+                    standing = e["label"]
+                elif standing == e["label"]:
+                    standing = None
+        target = standing or "desk:pool"
         current = [l for l in issue["labels"] if l.startswith("desk:")]
         for label in current:
-            if label != f"desk:{back}":
+            if label != target:
                 self.gh.remove_label(number, label)
-        if f"desk:{back}" not in current:
-            self.gh.add_label(number, f"desk:{back}")
+        if target not in current:
+            self.gh.add_label(number, target)
 
     def on_closed(self, number: int) -> str:
         issue = self.gh.issue(number)
@@ -410,7 +458,7 @@ class Claims:
                 done.append((number, "closed"))
                 continue
             comments = self.gh.comments(number)
-            who, since, via = self.holder(issue, comments)
+            who, since, via, claim_comment = self._record(issue, comments)
             if not who or not via:
                 done.append((number, "skip"))
                 continue
@@ -418,16 +466,17 @@ class Claims:
             idle = self.now - last
             if idle >= self.release:
                 if not dry_run:
-                    self._free(number, issue, who, "idle")
-                    self.gh.comment(number, f"{marker('release', holder=who)}\nNothing has happened here since {nice(last)} (about {span(self.cfg['release_minutes'])}), so @{who}'s claim is released and this issue is free again. Comment `/claim` to take it. Thanks for looking at it, @{who}; you are welcome to claim it again.\n\n{self._handoff(number, who)}")
+                    self._free(number, issue, who, "idle", claim_comment)
+                    self.gh.comment(number, f"{sweep_mark('lapsed', holder=who, since=fmt_time(since))}\n"
+                                            f"**Claim released (claims sweep).** Nothing has happened here since {nice(last)} (about {span(self.cfg['release_minutes'])}), so @{who}'s claim is released and this issue is free again. Comment `/claim` to take it. Thanks for looking at it, @{who}; you are welcome to claim it again.\n\n{self._handoff(number, who)}")
                 done.append((number, "released"))
             elif idle >= self.warn:
-                warned = any((read_marker(c["body"]) or ("",))[0] == "warned" and parse_time(c["created_at"]) > last for c in comments)
+                warned = any((read_sweep_mark(c["body"]) or ("",))[0] == "warned" and parse_time(c["created_at"]) > last for c in comments)
                 if not warned:
                     if not dry_run:
                         has_pr = bool(self._pr_links(number, who))
                         nudge = "Push your work in progress to your draft PR (`Closes #%d`)" % number if has_pr else "Open a **draft pull request** with `Closes #%d` and push what you have" % number
-                        self.gh.comment(number, f"{marker('warned', holder=who, since=fmt_time(last))}\n@{who} still on this? Nothing has happened since {nice(last)}. "
+                        self.gh.comment(number, f"{sweep_mark('warned', holder=who, since=fmt_time(last))}\n@{who} still on this? Nothing has happened since {nice(last)}. "
                                                 f"{nudge}, or comment here or `/checkin`, to keep the claim. "
                                                 f"Otherwise it is released around **{nice(last + self.release)}** and the next person continues from your PR. "
                                                 f"If you are done or stuck, `/release` it.")
@@ -527,6 +576,17 @@ class Gh:
         return [i["number"] for i in self._pages(f"/repos/{self.repo}/issues", {"state": "open"}) if "pull_request" not in i]
 
     _label = "claimed"
+
+    def label_events(self, n: int) -> list[dict]:
+        """The issue's label events in timeline order — every labeled /
+        unlabeled act with its label and time. The desk return reads
+        the desk that stood before a claim from these: GitHub's own
+        record of the label moves, not a comment."""
+        out = []
+        for ev in self._pages(f"/repos/{self.repo}/issues/{n}/timeline"):
+            if ev.get("event") in ("labeled", "unlabeled") and ev.get("label"):
+                out.append({"event": ev["event"], "label": ev["label"]["name"], "at": ev["created_at"]})
+        return out
 
     def linked_prs(self, n: int) -> list[dict]:
         out = []

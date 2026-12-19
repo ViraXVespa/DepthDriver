@@ -38,15 +38,20 @@ class LedgerTests(unittest.TestCase):
 
 
 class ClaimsParseTests(unittest.TestCase):
-    def test_bot_state_reads_the_latest_marker(self):
+    def test_bot_state_reads_the_latest_act(self):
+        # The bot's state is its ledger now (#2532): the binding
+        # comments themselves, read through the bot's own latest_act.
         claims = pr.load_claims_module()
+        vira = {"login": "ViraXVespa", "type": "User"}
         comments = [
-            {"body": claims.marker("claim", holder="ViraXVespa") + "\nheld"},
-            {"body": claims.marker("release", holder="ViraXVespa") + "\nfreed"},
+            {"body": "/claim\nAgent: probe\nAddress: claims\nDate: 2026-12-18", "user": vira},
+            {"body": "/release\nAgent: probe", "user": vira},
         ]
         state = pr.bot_state(comments, claims)
         self.assertEqual(state["marker"], "release")
         self.assertEqual(state["holder"], "ViraXVespa")
+        self.assertEqual(pr.bot_state(comments[:1], claims), {"marker": "claim", "holder": "ViraXVespa"})
+        self.assertEqual(pr.bot_state([], claims), {"marker": None, "holder": None})
 
     def test_claims_check_live_and_released_lines(self):
         text = ("DepthDriver #999: held by probe (DD #2354 P-01 claims probe) "
