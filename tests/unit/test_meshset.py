@@ -12,7 +12,7 @@ from depthdriver.drivers import proportion
 from depthdriver.mesh import corroborate as cor
 from depthdriver.mesh import glb
 from tests.unit.test_mesh_corroborate import figure
-from tools.meshset import construct, harvest, recreate, run, setlib
+from tools.meshset import construct, harvest, protocol, recreate, run, setlib
 
 
 def _front_reference(points, faces, path: Path) -> Path:
@@ -394,6 +394,346 @@ class Harness(unittest.TestCase):
                 ])
         self.assertEqual(code, 1)
         self.assertIn("no readings", out.getvalue())
+
+
+class ProtocolGroundedAbsence(unittest.TestCase):
+    """Fix 1 (DD #2526): an absence claim counts only with its
+    per-panel grounding. The audited specimens are the class's own:
+    the absence claims the pilot's and the bar's companion image
+    audits refuted on their sheets, which must all read ungrounded,
+    and the prescribed grounded form, which must count and settle."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.dir = tempfile.TemporaryDirectory()
+        d = Path(cls.dir.name)
+        points, faces = figure()
+        cls.home = d / "home"
+        (cls.home / "meshes").mkdir(parents=True)
+        (cls.home / "refs").mkdir(parents=True)
+        mesh = glb.write_glb(d / "figure.glb", points, faces)
+        reference = _front_reference(points, faces, d / "reference.png")
+        (cls.home / "meshes" / "good-figure.glb").write_bytes(Path(mesh).read_bytes())
+        (cls.home / "refs" / "good-figure.png").write_bytes(Path(reference).read_bytes())
+        cls.entry = _entry()
+        cls.headless_home = d / "home-headless"
+        (cls.headless_home / "meshes").mkdir(parents=True)
+        (cls.headless_home / "refs").mkdir(parents=True)
+        built = construct.build("headless", mesh, d / "headless.glb")
+        (cls.headless_home / "meshes" / "defect-headless.glb").write_bytes(
+            Path(built).read_bytes())
+        (cls.headless_home / "refs" / "defect-headless.png").write_bytes(
+            Path(reference).read_bytes())
+        cls.defect = _entry("defect-headless", kind="defect",
+                            expected={"verdict": "flagged", "claims": ["missing_part"]})
+
+    def test_the_audited_absence_specimens_read_ungrounded(self):
+        specimens = [
+            # The pilot's good-body-character claim (audit-pilot.json).
+            "The head is missing in the left, right, back, and top panels "
+            "(panels 3, 4, 5, 6)",
+            # The bar's good-hunyuan-2.1 claim (audit-bar.json).
+            "The body is missing a head, which is present in the reference",
+            "The head is missing from all views, including the top-down view "
+            "which should show the head as a round shape",
+            # The bar's good-smooth-npc claim.
+            "The head is missing in all panels (1-6), including the top-down "
+            "view (panel 6)",
+            # A locus alone grounds nothing.
+            "The head is missing in panel 6",
+        ]
+        for text in specimens:
+            claim = {"class": "missing_part", "part": "head", "text": text}
+            self.assertFalse(protocol.absence_grounded(claim), text)
+
+    def test_the_prescribed_grounded_forms_read_grounded(self):
+        forms = [
+            "The head is missing — in panel 6, where the head should appear, "
+            "the shoulders and the top of the torso stand",
+            "The head is missing — in the front view, where the head should "
+            "appear, the neck ends at the shoulders",
+            "The head is missing — in panel 6, where the head should appear, "
+            "nothing stands above the shoulders",
+        ]
+        for text in forms:
+            claim = {"class": "missing_part", "part": "head", "text": text}
+            self.assertTrue(protocol.absence_grounded(claim), text)
+
+    def test_an_ungrounded_absence_claim_does_not_count(self):
+        judged = run.judge_reading(
+            self.entry,
+            _fail_review("The head is missing in the top view (panel 6)."),
+            self.home)
+        # The sentence raises two claims (the absence, and a panel
+        # claim on the word "panel"); only the absence is the rule's.
+        self.assertEqual(judged["claim_count"], 2)
+        self.assertFalse(any(s["class"] == "missing_part"
+                             for s in judged["suspicions"]))
+        self.assertEqual(len(judged["voided"]), 1)
+        self.assertEqual(judged["voided"][0]["class"], "missing_part")
+        self.assertEqual(judged["voided"][0]["outcome"], "ungrounded")
+        self.assertEqual(judged["voided"][0]["settled_outcome"], cor.REFUTED)
+        self.assertEqual(judged["state"], "unverified")
+
+    def test_a_grounded_absence_claim_counts_and_settles(self):
+        judged = run.judge_reading(
+            self.entry,
+            _fail_review("The head is missing — in panel 6, where the head "
+                         "should appear, the shoulders and the top of the "
+                         "torso stand."),
+            self.home)
+        self.assertEqual(judged["voided"], [])
+        absence = [s for s in judged["suspicions"]
+                   if s["class"] == "missing_part"]
+        self.assertEqual(len(absence), 1)
+        self.assertEqual(absence[0]["outcome"], cor.REFUTED)
+        self.assertEqual(judged["state"], "unverified")
+
+    def test_a_grounded_absence_on_a_headless_mesh_still_flags(self):
+        judged = run.judge_reading(
+            self.defect,
+            _fail_review("The head is missing — in the front view, where the "
+                         "head should appear, the neck ends at the shoulders."),
+            self.headless_home)
+        self.assertEqual(judged["voided"], [])
+        self.assertEqual(judged["state"], "flagged")
+        self.assertTrue(any(
+            s["class"] == "missing_part" and s["outcome"] == cor.CORROBORATED
+            for s in judged["suspicions"]), judged["suspicions"])
+
+    def test_the_synthesis_prompt_carries_the_block_once_before_no_think(self):
+        prompt = protocol.synthesis_prompt("The charge.\n/no_think", None)
+        self.assertIn(protocol.GROUNDING_BLOCK, prompt)
+        self.assertLess(prompt.index(protocol.GROUNDING_BLOCK),
+                        prompt.index("/no_think"))
+        self.assertEqual(protocol.synthesis_prompt(prompt, None), prompt)
+
+
+_OBSERVATIONS_PLAIN = (
+    "Panel 1 — the mesh from the front three-quarter: one head, two arms, "
+    "two legs.\n"
+    "Panel 2 — the mesh from the front: one head, two arms, two legs.\n"
+    "Panel 3 — the mesh from the left: one head, one arm, two legs.\n"
+    "Panel 4 — the mesh from the right: one head, one arm, two legs.\n"
+    "Panel 5 — the mesh from the back: one head, two arms, two legs.\n"
+    "Panel 6 — the mesh from above: one head, two arms, two legs.")
+
+_OBSERVATIONS_TWO_HEADS = _OBSERVATIONS_PLAIN.replace(
+    "Panel 2 — the mesh from the front: one head, two arms, two legs.",
+    "Panel 2 — the mesh from the front: two heads, two arms, two legs.")
+
+
+class ProtocolPerViewObservation(unittest.TestCase):
+    """Fix 2 (DD #2526): observations are recorded per view, and the
+    synthesis may not sum a part's appearances across views into a
+    duplication claim. The audited specimens are the class's own:
+    the bar's view-pair duplication claims, and a claim outrunning
+    its cited view's plain observation."""
+
+    @classmethod
+    def setUpClass(cls):
+        ProtocolGroundedAbsence.setUpClass.__func__(cls)
+
+    def test_observations_parse_into_panel_segments(self):
+        segments = protocol.parse_observations(_OBSERVATIONS_PLAIN)
+        self.assertEqual([s["panel"] for s in segments], [1, 2, 3, 4, 5, 6])
+        self.assertIn("two arms", segments[1]["text"])
+        self.assertEqual(protocol.parse_observations("no panels here"), [])
+        self.assertEqual(protocol.parse_observations(None), [])
+
+    def test_the_audited_duplication_specimens_read_as_cross_view_sums(self):
+        specimens = [
+            # The bar's good-hunyuan-2.0-mv form: a view PAIR cited.
+            {"class": "duplicated_part", "part": "arm", "view": "front",
+             "text": "The body has a duplicated arm in the front view "
+                     "(panel 2) and the back view (panel 5)"},
+            # The bar's good-smooth-npc form: panel 6 records one head.
+            {"class": "duplicated_part", "part": "head", "view": "top",
+             "text": "The head is duplicated in the top-down view (panel 6)"},
+            # No view cited at all: no observation to rest on.
+            {"class": "duplicated_part", "part": "arm", "view": None,
+             "text": "The body has a duplicated arm"},
+        ]
+        for claim in specimens:
+            self.assertFalse(
+                protocol.duplication_grounded(claim, _OBSERVATIONS_PLAIN),
+                claim["text"])
+
+    def test_a_within_view_multiplicity_grounds_a_duplication_claim(self):
+        claim = {"class": "duplicated_part", "part": "head", "view": "front",
+                 "text": "The body has a duplicated head in the front view "
+                         "(panel 2)"}
+        self.assertTrue(
+            protocol.duplication_grounded(claim, _OBSERVATIONS_TWO_HEADS))
+        self.assertFalse(
+            protocol.duplication_grounded(claim, _OBSERVATIONS_PLAIN))
+
+    def test_a_cross_view_sum_does_not_count(self):
+        review = {**_fail_review(
+            "The body has a duplicated arm in the front view (panel 2) "
+            "and the back view (panel 5)."),
+            "observations": _OBSERVATIONS_PLAIN}
+        judged = run.judge_reading(self.entry, review, self.home)
+        self.assertFalse(any(s["class"] == "duplicated_part"
+                             for s in judged["suspicions"]))
+        self.assertEqual(len(judged["voided"]), 1)
+        self.assertEqual(judged["voided"][0]["class"], "duplicated_part")
+        self.assertEqual(judged["voided"][0]["outcome"], "voided")
+        self.assertEqual(judged["voided"][0]["settled_outcome"], cor.REFUTED)
+
+    def test_a_within_view_duplication_counts_and_settles(self):
+        review = {**_fail_review(
+            "The body has a duplicated head in the front view (panel 2)."),
+            "observations": _OBSERVATIONS_TWO_HEADS}
+        judged = run.judge_reading(self.entry, review, self.home)
+        self.assertEqual(judged["voided"], [])
+        duplication = [s for s in judged["suspicions"]
+                       if s["class"] == "duplicated_part"]
+        self.assertEqual(len(duplication), 1)
+        self.assertEqual(duplication[0]["outcome"], cor.REFUTED)
+
+    def test_a_recorded_reading_without_observations_scores_as_incumbent(self):
+        judged = run.judge_reading(
+            self.entry,
+            _fail_review("The body has a duplicated arm in the front view "
+                         "(panel 2) and the back view (panel 5)."),
+            self.home)
+        self.assertEqual(judged["voided"], [])
+        self.assertTrue(any(s["class"] == "duplicated_part"
+                            for s in judged["suspicions"]))
+
+    def test_the_protocol_ask_observes_once_then_synthesises(self):
+        calls = []
+
+        def fake_ask(picture, prompt):
+            calls.append(prompt)
+            if prompt == protocol.OBSERVATION_PROMPT:
+                return _OBSERVATIONS_PLAIN
+            return "a reply"
+
+        pask = protocol.ProtocolAsk(fake_ask)
+        pask(b"sheet", "The charge.\n/no_think")
+        pask(b"sheet", "The charge.\n/no_think")
+        self.assertEqual(calls[0], protocol.OBSERVATION_PROMPT)
+        self.assertEqual(calls[1], protocol.DETACHMENT_PROMPT)
+        self.assertEqual(len(calls), 4)
+        self.assertEqual(pask.observations, _OBSERVATIONS_PLAIN)
+        synthesis = calls[2]
+        self.assertIn("Per-view observations", synthesis)
+        self.assertIn(protocol.SYNTHESIS_RULE, synthesis)
+        self.assertIn(protocol.GROUNDING_BLOCK, synthesis)
+        self.assertLess(synthesis.index(protocol.GROUNDING_BLOCK),
+                        synthesis.index("/no_think"))
+
+
+class ProtocolDetachmentPass(unittest.TestCase):
+    """Fix 3 (DD #2526): the dedicated detachment pass — a separate
+    read asking only whether every part is connected. Its claims
+    settle through the standing check and merge into the reading
+    under their own source, whatever the general reading said: the
+    class the general narration caught 0-for under both protocol
+    versions gets asked directly."""
+
+    @classmethod
+    def setUpClass(cls):
+        ProtocolGroundedAbsence.setUpClass.__func__(cls)
+        d = Path(cls.dir.name)
+        points, faces = figure()
+        mesh = glb.write_glb(d / "figure-frag.glb", points, faces)
+        reference = _front_reference(points, faces, d / "reference-frag.png")
+        cls.fragmented_home = d / "home-fragmented"
+        (cls.fragmented_home / "meshes").mkdir(parents=True)
+        (cls.fragmented_home / "refs").mkdir(parents=True)
+        built = construct.build("fragmented", mesh, d / "fragmented.glb")
+        (cls.fragmented_home / "meshes" / "defect-fragmented.glb").write_bytes(
+            Path(built).read_bytes())
+        (cls.fragmented_home / "refs" / "defect-fragmented.png").write_bytes(
+            Path(reference).read_bytes())
+        cls.fragmented = _entry(
+            "defect-fragmented", kind="defect",
+            expected={"verdict": "flagged", "claims": ["detachment"]})
+
+    def test_the_verdict_line_parses(self):
+        self.assertEqual(protocol.parse_detachment_verdict(
+            "Connected: Yes"), "connected")
+        self.assertEqual(protocol.parse_detachment_verdict(
+            "Connected: No\nA fragment is detached."), "detached")
+        self.assertEqual(protocol.parse_detachment_verdict(
+            "The body looks fine to me."), "unreadable")
+        self.assertEqual(protocol.parse_detachment_verdict(None), "unreadable")
+
+    def test_only_a_detached_verdict_raises_claims_and_only_its_own(self):
+        claims = protocol.detachment_claims(
+            "Connected: No\nA small fragment at the figure's left side is "
+            "detached from the body.")
+        self.assertTrue(claims)
+        self.assertTrue(all(c["class"] == "detachment" for c in claims))
+        self.assertEqual(protocol.detachment_claims("Connected: Yes"), [])
+        # The pass speaking out of turn raises nothing: a missing
+        # head is not the pass's question.
+        self.assertEqual(protocol.detachment_claims(
+            "Connected: No\nThe head is missing."), [])
+
+    def test_a_pass_crying_detachment_on_a_whole_body_stands_refuted(self):
+        review = {**_pass_review(),
+                  "detachment_reply": "Connected: No\nA small fragment at "
+                                      "the figure's left side is detached "
+                                      "from the body."}
+        judged = run.judge_reading(self.entry, review, self.home)
+        self.assertEqual(judged["detachment"], {"verdict": "detached"})
+        self.assertEqual(judged["claim_count"], 1)
+        passes = [s for s in judged["suspicions"]
+                  if s["source"] == "vl-detachment"]
+        self.assertEqual(len(passes), 1)
+        self.assertEqual(passes[0]["outcome"], cor.REFUTED)
+        self.assertEqual(judged["state"], "unverified")
+
+    def test_the_pass_corroborates_on_a_fragmented_construction(self):
+        review = {**_pass_review(),
+                  "detachment_reply": "Connected: No\nThe mesh is fragmented "
+                                      "into separate pieces."}
+        judged = run.judge_reading(self.fragmented, review,
+                                   self.fragmented_home)
+        passes = [s for s in judged["suspicions"]
+                  if s["source"] == "vl-detachment"]
+        self.assertTrue(any(s["outcome"] == cor.CORROBORATED for s in passes),
+                        judged["suspicions"])
+        self.assertEqual(judged["state"], "flagged")
+
+    def test_a_connected_verdict_merges_nothing(self):
+        review = {**_pass_review(), "detachment_reply": "Connected: Yes"}
+        judged = run.judge_reading(self.entry, review, self.home)
+        self.assertEqual(judged["detachment"], {"verdict": "connected"})
+        self.assertFalse(any(s["source"] == "vl-detachment"
+                             for s in judged["suspicions"]))
+        self.assertEqual(judged["state"], "clean")
+
+    def test_an_unreadable_pass_is_named_and_contributes_nothing(self):
+        review = {**_pass_review(),
+                  "detachment_reply": "Everything looks fine to me."}
+        judged = run.judge_reading(self.entry, review, self.home)
+        self.assertEqual(judged["detachment"], {"verdict": "unreadable"})
+        self.assertFalse(any(s["source"] == "vl-detachment"
+                             for s in judged["suspicions"]))
+
+    def test_the_protocol_ask_takes_the_pass_once_per_presentation(self):
+        calls = []
+
+        def fake_ask(picture, prompt):
+            calls.append(prompt)
+            if prompt == protocol.OBSERVATION_PROMPT:
+                return _OBSERVATIONS_PLAIN
+            if prompt == protocol.DETACHMENT_PROMPT:
+                return "Connected: Yes"
+            return "a reply"
+
+        pask = protocol.ProtocolAsk(fake_ask)
+        pask(b"sheet", "The charge.\n/no_think")
+        pask(b"sheet", "The charge.\n/no_think")
+        self.assertEqual(calls[:2], [protocol.OBSERVATION_PROMPT,
+                                     protocol.DETACHMENT_PROMPT])
+        self.assertEqual(len(calls), 4)
+        self.assertEqual(pask.detachment_reply, "Connected: Yes")
 
 
 class PartialRun(unittest.TestCase):

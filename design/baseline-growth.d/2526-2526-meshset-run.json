@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":55953,"issue":"#2526","path":"tools/meshset/run.py","reason":"DD #2526: the fixed mesh reviewer protocol \u2014 protocol.py is the new protocol module, run.py grows by the protocol wiring in judge_reading and live_readings, and the code-map's Repo tooling row names protocol.py","to":58393}]

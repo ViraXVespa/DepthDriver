@@ -12,6 +12,9 @@ live in a set home beside the smoke ledger, never in the repo.
     harvest.py   propose / enrol entries from a ledger + artifacts store
     run.py       the evaluation harness: suspicion -> corroboration -> flag,
                  scored per entry and per defect class against the bar
+    protocol.py  the fixed review protocol (issue #2526): the protocol
+                 ask around the production construction, and the
+                 counting rules the judging applies to settled claims
     recreate.py  the recreation path (issue #945): plan states, per entry,
                  whether the repo's records state its recreation;
                  build rebuilds the constructions into a clean home and

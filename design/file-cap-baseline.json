@@ -2699,8 +2699,20 @@
     ]
   },
  {
+    "path": "tools/meshset/protocol.py",
+    "bytes": 17925,
+    "raises": [
+      {
+        "from": null,
+        "to": 17925,
+        "reason": "DD #2526: the fixed mesh reviewer protocol \u2014 protocol.py is the new protocol module, run.py grows by the protocol wiring in judge_reading and live_readings, and the code-map's Repo tooling row names protocol.py",
+        "issue": "#2526"
+      }
+    ]
+  },
+ {
     "path": "tools/meshset/run.py",
-    "bytes": 55953,
+    "bytes": 58393,
     "raises": [
       {
         "from": 31963,
@@ -2737,6 +2749,12 @@
         "to": 55998,
         "reason": "tools/meshset/run.py",
         "issue": "#2324"
+      },
+      {
+        "from": 55953,
+        "to": 58393,
+        "reason": "DD #2526: the fixed mesh reviewer protocol \u2014 protocol.py is the new protocol module, run.py grows by the protocol wiring in judge_reading and live_readings, and the code-map's Repo tooling row names protocol.py",
+        "issue": "#2526"
       }
     ]
   },

@@ -70,6 +70,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from depthdriver.mesh import corroborate as cor  # noqa: E402
 from depthdriver.smoke import review as review_mod  # noqa: E402
+from tools.meshset import protocol  # noqa: E402
 from tools.meshset import setlib  # noqa: E402
 
 # The candidate reviewers, as the #718 evaluation named them: the
@@ -143,9 +144,22 @@ def judge_reading(entry: dict, review: dict, home: Path, ctx=None) -> dict:
     multiplied an entry's judging cost by its reading count, geometry
     included. The caller may instead pass the exception the build
     raised, so a broken entry still reports not_run per row in the
-    same words a fresh build would have produced."""
+    same words a fresh build would have produced.
+
+    The fixed protocol's counting rules (tools/meshset/protocol.py,
+    issue #2526) apply to the settled claims before the state is
+    determined: a claim the rules void does not count — it stands on
+    the record under `voided`, with its settlement kept — and the
+    state and the suspicion counts read only the counted claims.
+    The protocol's detachment pass (fix 3) merges the same way: the
+    claims its reply raises settle through the standing check and
+    stand in the suspicions under source "vl-detachment" whatever
+    the general reading's outcome was, and the record names the
+    pass's verdict under `detachment`."""
     declared = entry.get("declared_parts")
     claim_count = 0
+    voided: list[dict] = []
+    detachment: dict | None = None
     try:
         if ctx is None:
             ctx = _entry_context(entry, home)
@@ -170,8 +184,18 @@ def judge_reading(entry: dict, review: dict, home: Path, ctx=None) -> dict:
         for suspicion in cor.structural_suspicions(ctx, declared_parts=declared):
             suspicions.append({"text": "", "side": None, "direction": None,
                                "view": None, **suspicion})
+        if review.get("detachment_reply") is not None:
+            reply = review["detachment_reply"]
+            detachment = {"verdict": protocol.parse_detachment_verdict(reply)}
+            for claim in protocol.detachment_claims(reply):
+                settled = cor.check_claim(claim, ctx, declared_parts=declared,
+                                          gates=entry.get("gates"))
+                claim_count += 1
+                suspicions.append({**settled, "source": "vl-detachment"})
+        suspicions, voided = protocol.apply_counting_rules(suspicions, review)
     except Exception as exc:  # a broken measurement must not sink the run
         return {"state": "not_run", "suspicions": [], "claim_count": claim_count,
+                "voided": voided, "detachment": detachment,
                 "problems": [f"corroboration could not run ({type(exc).__name__}: {exc})"]}
     if any(s["outcome"] == cor.CORROBORATED for s in suspicions):
         state = "flagged"
@@ -185,6 +209,7 @@ def judge_reading(entry: dict, review: dict, home: Path, ctx=None) -> dict:
     # (issue #2321): a count in the hundreds is a signal about the
     # explanation itself, and it was invisible in the record.
     return {"state": state, "suspicions": suspicions, "claim_count": claim_count,
+            "voided": voided, "detachment": detachment,
             "flag_written": state == "flagged" and entry.get("machine_verdict") != "fail"}
 
 
@@ -192,7 +217,12 @@ def review_from_recorded(row: dict) -> dict:
     """A review record from a recorded row: the stored parse when the
     row carries one (the #718 rows were parsed under the production
     contract when they were taken), else the production parser over
-    the row's final reply."""
+    the row's final reply. A row carrying a whole stored review
+    record (a fixed-protocol run's per-entry record, issue #2526)
+    carries it through whole, protocol fields and all."""
+    stored = row.get("review")
+    if isinstance(stored, dict) and stored.get("outcome"):
+        return dict(stored)
     if row.get("answers") is not None or row.get("outcome"):
         return {"outcome": row.get("outcome"), "answers": row.get("answers"),
                 "explanation": row.get("explanation") or ""}
@@ -696,6 +726,15 @@ def live_readings(entry: dict, home: Path, *, model: str, reps: list[str],
     out: list[dict] = []
     ask = make_live_ask(model, template, comfy, output_dir)
     for rep in reps:
+        # The fixed protocol (issue #2526) wraps the live ask, one
+        # wrapper per presentation: every synthesis prompt leaves
+        # carrying the protocol block, and the wrapper's
+        # observation record rides each reading of the
+        # presentation. The degenerate uncached branch below keeps
+        # the raw ask — it is not a shape the real path takes, and
+        # its readings carry no protocol fields, so the counting
+        # rules read them as the incumbent's.
+        pask = protocol.ProtocolAsk(ask)
         fingerprint = fabrication_fingerprint(entry, home, rep, prompt)
         cached = _read_cached_presentation(home, fingerprint)
         first_review: dict | None = None
@@ -715,7 +754,7 @@ def live_readings(entry: dict, home: Path, *, model: str, reps: list[str],
                       "declared_bands": bool(entry.get("gates")),
                       "reference_present": bool(presented)}
             if rep == "old":
-                recorder = _RecordingAsk(ask)
+                recorder = _RecordingAsk(pask)
                 review = review_mod.review_entry(
                     _scoped_case(case, len(presented)), entry_dict, ask=recorder,
                     sheet_dir=scratch / "sheet",
@@ -781,8 +820,11 @@ def live_readings(entry: dict, home: Path, *, model: str, reps: list[str],
             if n == 1 and first_review is not None:
                 review = first_review
             else:
-                review = _ask_loop(ask, picture, prompt_text,
+                review = _ask_loop(pask, picture, prompt_text,
                                    drop_tail=(rep == "old"))
+            if pask.observations is not None:
+                review = {**review, "observations": pask.observations,
+                          "detachment_reply": pask.detachment_reply}
             out.append({"entry": entry["id"], "model": model, "rep": rep,
                         "reading": n, "review": review,
                         "fabrication": fabrication, "fingerprint": fingerprint})
