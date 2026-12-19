@@ -9,6 +9,7 @@
 // repo's api.ts: it only adds the judging loop's payload types on
 // top of it.
 import { get, post } from "../api";
+import { recordPost } from "../shell/me";
 
 // ---------------------------------------------------------------------------
 // Files
@@ -321,7 +322,7 @@ export interface SetMarkResult {
   marks: MarksMap;
 }
 
-export const postMark = (body: SetMarkBody) => post<SetMarkResult>("/status", body);
+export const postMark = (body: SetMarkBody) => recordPost<SetMarkResult, SetMarkBody>("/status", body);
 
 // ---------------------------------------------------------------------------
 // Feedback (the reports line, the checker-miss sheet, marking seen)
@@ -377,10 +378,11 @@ export interface FeedbackPayload {
 export const fetchFeedback = () => get<FeedbackPayload>("/feedback");
 
 export const fileFeedback = (body: FileFeedbackBody) =>
-  post<{ report: FeedbackReport }>("/feedback", body);
+  recordPost<{ report: FeedbackReport }, FileFeedbackBody>("/feedback", body);
 
 /** POST /feedback/{id}/seen — Verify's reports line does not call
  * this (reading reports is the Feedback surface's act); it is typed
  * here because the checker-miss flow's reports share the family. */
 export const feedbackSeen = (id: string) =>
-  post<{ report: FeedbackReport }>(`/feedback/${encodeURIComponent(id)}/seen`, {});
+  recordPost<{ report: FeedbackReport }, Record<string, never>>(
+    `/feedback/${encodeURIComponent(id)}/seen`, {});

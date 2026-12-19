@@ -10,6 +10,7 @@
 // "../shell/toast" resolve exactly as they do there.
 
 import { get, post, ApiFailure } from "../api";
+import { recordPost } from "../shell/me";
 import type { JobRow } from "../api";
 
 export { ApiFailure };
@@ -561,11 +562,12 @@ export const linkSubject = (sid: string, body: { rel: string; to: string }) =>
 
 /** POST /data/{type}/{id}/links — the typed connect, with props/about/phase/kind fields. */
 export const linkTyped = (type: string, sid: string, body: Record<string, unknown>) =>
-  post<{ subject: SubjectDoc }>(`/data/${type}/${sid}/links`, body);
+  recordPost<{ subject: SubjectDoc }, Record<string, unknown>>(`/data/${type}/${sid}/links`, body);
 
 /** POST /data/{type}/{id} — one facet value {path, value}. */
 export const setFacetValue = (type: string, sid: string, path: string, value: unknown) =>
-  post<{ subject: SubjectDoc; flagged: { id: string; name?: string }[] }>(`/data/${type}/${sid}`, { path, value });
+  recordPost<{ subject: SubjectDoc; flagged: { id: string; name?: string }[] }, Record<string, unknown>>(
+    `/data/${type}/${sid}`, { path, value });
 
 /** POST /subjects/{id}/clear — dismiss a redo / look flag {kind, reason} or all soft {kind:"soft", all:true}. */
 export const clearFlag = (sid: string, body: { kind: "hard" | "soft"; reason?: string; all?: boolean }) =>
@@ -644,7 +646,7 @@ export const ingestPreview = (sid: string, body: { source: string; cols: number;
 // --- marks / step notes (GET+POST /status, POST /status/notes/delete) ---
 
 export const setMark = (body: Record<string, unknown>) =>
-  post<{ marks: Marks }>("/status", body);
+  recordPost<{ marks: Marks }, Record<string, unknown>>("/status", body);
 export const deleteMarkNote = (scope: string, key: string, index: number) =>
   post<{ marks: Marks }>("/status/notes/delete", { scope, key, index });
 

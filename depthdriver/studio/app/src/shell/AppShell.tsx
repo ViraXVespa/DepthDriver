@@ -1,9 +1,11 @@
-import { useCallback, useState, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, Outlet, useMatches, useRouter, useRouterState } from "@tanstack/react-router";
 import { fetchInfo, PinRequired } from "../api";
 import { Header, type HeaderInfo } from "./Header";
 import { Menu } from "./Menu";
+import { NameSheet } from "./NameSheet";
+import { seedMe } from "./me";
 import { PinGate } from "./PinGate";
 import { ToastHost } from "./toast";
 import { PRIMARY, REST } from "./destinations";
@@ -70,6 +72,13 @@ export function AppShell() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const matches = useMatches();
   const infoQuery = useQuery({ queryKey: ["info"], queryFn: fetchInfo, retry: false });
+
+  // The reader's name rides /info; the name ask (shell/me.ts) keeps
+  // its session state seeded from it, so the first record of a
+  // session knows whether a name stands before it asks (issue #577).
+  useEffect(() => {
+    if (infoQuery.data) seedMe(infoQuery.data.me ?? null);
+  }, [infoQuery.data]);
 
   if (infoQuery.error instanceof PinRequired) return <PinGate />;
   if (infoQuery.isPending) {
@@ -186,6 +195,8 @@ export function AppShell() {
         </div>
 
         {menuOpen && <Menu practice={info.simulated} onClose={closeMenu} />}
+
+        <NameSheet />
 
         <main
           className="mx-auto max-w-[1180px] p-3 pb-[calc(var(--tabbar-h)+env(safe-area-inset-bottom)+12px)] min-[1000px]:p-6 min-[1000px]:pb-6"

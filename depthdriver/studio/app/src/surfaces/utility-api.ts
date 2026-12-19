@@ -7,6 +7,7 @@
 // that way, and nothing here invents a field the wire does not carry.
 
 import { get, post, type StudioInfo } from "../api";
+import { recordPost } from "../shell/me";
 
 // ---- shared small words -------------------------------------------------
 
@@ -454,7 +455,7 @@ export interface FileFeedbackBody {
 }
 
 export const fileFeedback = (body: FileFeedbackBody) =>
-  post<{ report: FeedbackReport }>("/feedback", body);
+  recordPost<{ report: FeedbackReport }, FileFeedbackBody>("/feedback", body);
 
 export const markFeedbackSeen = (id: string) =>
-  post<{ report: FeedbackReport }>(`/feedback/${id}/seen`, {});
+  recordPost<{ report: FeedbackReport }, Record<string, never>>(`/feedback/${id}/seen`, {});

@@ -12,6 +12,7 @@
 // larger payload), the full shapes live here under their own names.
 
 import { get, post } from "../api";
+import { recordPost } from "../shell/me";
 
 // ---- shared words -------------------------------------------------------------
 
@@ -356,7 +357,7 @@ export interface WorkedBody {
 }
 
 export const answerWorked = (id: string, body: WorkedBody) =>
-  post<JobFull>(`/jobs/${id}/worked`, body);
+  recordPost<JobFull, WorkedBody>(`/jobs/${id}/worked`, body);
 
 // ---- the live websocket -----------------------------------------------------------
 
