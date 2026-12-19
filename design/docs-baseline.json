@@ -25,7 +25,7 @@
   },
  {
     "path": "README.md",
-    "bytes": 28807,
+    "bytes": 30456,
     "raises": [
       {
         "from": 28376,
@@ -50,21 +50,39 @@
         "to": 28807,
         "reason": "the served demo (issue #2456), re-saved on the merged tree: the demo flag and its public-name declaration on the CLI and the serving shell; the front door, config and decision records of the same change",
         "issue": "#2456"
+      },
+      {
+        "from": 28807,
+        "to": 30452,
+        "reason": "the roadmap re-cut: the roadmap's lines now hold the board's live programme \u2014 302 items over 24 milestones; ROADMAP.md and the README block render that programme",
+        "issue": "#2497"
+      },
+      {
+        "from": 30452,
+        "to": 30456,
+        "reason": "the roadmap re-cut: the rendered programme's final sizes after the release-check cure and the board's movement during the act",
+        "issue": "#2497"
       }
     ]
   },
  {
-  "path": "ROADMAP.md",
-  "bytes": 46029,
-  "raises": [
-   {
-    "from": 45915,
-    "to": 46029,
-    "reason": "ROADMAP.md,README.md,design/code-map.md",
-    "issue": "#1956"
-   }
-  ]
- },
+    "path": "ROADMAP.md",
+    "bytes": 111330,
+    "raises": [
+      {
+        "from": 45915,
+        "to": 46029,
+        "reason": "ROADMAP.md,README.md,design/code-map.md",
+        "issue": "#1956"
+      },
+      {
+        "from": 46029,
+        "to": 111646,
+        "reason": "the roadmap re-cut: the roadmap's lines now hold the board's live programme \u2014 302 items over 24 milestones; ROADMAP.md and the README block render that programme",
+        "issue": "#2497"
+      }
+    ]
+  },
  {
   "path": "design/README.md",
   "bytes": 9387,

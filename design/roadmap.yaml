@@ -106,6 +106,18 @@ milestones:
   M20: "Stream exclusion: named datastreams a consumer can switch off at the store"
   M21: "The relation model completed: vocabulary, prop grammar, and queryable links"
   M22: "The MT test set: the game's own characters in the game's art style, generated through DD and standing in the game"
+  M23: "The VL tuning line: every judging surface tuned against known-verdict material and passing its stated bar before its verdicts count"
+  M24: "Mesh judging: the mesh surface’s corpus and bar, and the verdicts held on them re-earned"
+  M25: "The door/job organization: the ground-up reassessment’s DepthDriver carries — the address restored, the blocked set disposed"
+  M26: "House tooling and CI: the tree’s own machinery, checks and records kept true"
+  M27: "Queue and watcher machinery: the laptop queue, the self-feeding feeder and the smoke watcher’s standing machinery"
+  M28: "Drivers, imaging and generation wiring: the generation routes and image machinery the studio drives"
+  M29: "The core store, game data and export: the subject store and what a game takes out of it"
+  M30: "Project use and de-gaming: DepthDriver worked on real projects, its game-shaped assumptions named and lifted"
+  M31: "Clip, film and media workflows: the assembled-media surfaces — clips, film and the contest-era production line"
+  M32: "The B17 marketing sets: the front door and the marketing surfaces the rework named"
+  M33: "The banned-word scrub: the house’s accounting word family out of the tree, in her replacement vocabulary"
+  M34: "The agentic loop: whole games built by an outside agent against DepthDriver, friction filed in the act"
 
 items:
   - id: closing-step-1-burn-down
@@ -133,7 +145,7 @@ items:
     title: "Closing sequence step 3: second full smoke clear, then readiness declaration"
     milestone: M11
     issue: 431
-    status: in-progress
+    status: planned
     needs: gpu
     group: second-clear-readiness
     want: >-
@@ -1042,6 +1054,7 @@ items:
     title: "Session 6 plan Item 4: the Subject record and its lobby re-scoped"
     milestone: M17
     issue: 1826
+    status: in-progress
     group: session-6-plan
     want: >-
       Issue #1826, Item 4 of the Session 6 plan (the making loop's
@@ -1097,7 +1110,7 @@ items:
     title: "Session 6 plan Item 8: the edition stamp surfaced (interim; never repair)"
     milestone: M17
     issue: 1827
-    status: in-progress
+    status: done
     group: session-6-plan
     want: >-
       Issue #1827, Item 8 of the Session 6 plan. The running build's
@@ -1122,6 +1135,7 @@ items:
     title: "Session 6 plan Item 10: the defaults audit (the defaults law as a standing gate)"
     milestone: M17
     issue: 1830
+    status: done
     group: session-6-plan
     want: >-
       Issue #1830, Item 10 of the Session 6 plan. The SPA's remaining
@@ -1135,7 +1149,7 @@ items:
     title: "Session 6 plan Item 11: the header residue — Filters and Settings, priced, in interrogative form"
     milestone: M17
     issue: 1831
-    status: in-progress
+    status: done
     group: session-6-plan
     want: >-
       Issue #1831, Item 11 of the Session 6 plan. Filters and
@@ -1150,6 +1164,7 @@ items:
     title: "Session 6 plan Item 12: the retirement act (gated on Items 6 and 7)"
     milestone: M17
     issue: 1832
+    status: in-progress
     group: session-6-plan
     want: >-
       Issue #1832, Item 12 of the Session 6 plan (the settlement's
@@ -1506,7 +1521,7 @@ items:
     title: "VL reviewer for meshes: a larger/different model, proven on the pinned case"
     milestone: M22
     issue: 718
-    status: in-progress
+    status: planned
     group: focused-test-set
     want: >-
       Issue #718, claimed and in flight (Vira ruled: try a larger/different VL
@@ -1543,7 +1558,7 @@ items:
     title: "Migration: door/row triage adoption — derivation pass over the open board"
     milestone: M15
     issue: 1769
-    status: planned
+    status: done
     group: gameright-adoption
   - id: contributor-protocol-the-house-s-working-rules-in-the-repo-f
     title: "Contributor protocol: the house's working rules in the repo, for house and external agents"
@@ -1562,3 +1577,1685 @@ items:
     milestone: M12
     issue: 1944
     status: planned
+  - id: measure-the-8-gb-community-setup-on-a-real-8-gb-card
+    title: Measure the 8 GB community setup on a real 8 GB card
+    milestone: M29
+    issue: 3
+    status: planned
+    group: core-store-game-data-and-export
+    want: >-
+      From the roadmap: **Measure the 8 GB community setup** (`profile-8gb`,
+      roadmap only, in
+      [docs/ROADMAP.md](https://github.com/ViraXVespa/DepthDriver/blob/main/docs/ROADMAP.md)).
+  - id: measure-the-12-gb-community-setup-on-a-real-12-gb-card
+    title: Measure the 12 GB community setup on a real 12 GB card
+    milestone: M29
+    issue: 4
+    status: planned
+    group: core-store-game-data-and-export
+    want: >-
+      From the roadmap: **Measure the 12 GB community setup** (`profile-12gb`,
+      roadmap only, in
+      [docs/ROADMAP.md](https://github.com/ViraXVespa/DepthDriver/blob/main/docs/ROADMAP.md)).
+  - id: measure-the-24-gb-community-setup-on-a-real-24-gb-card
+    title: Measure the 24 GB community setup on a real 24 GB card
+    milestone: M29
+    issue: 5
+    status: planned
+    group: core-store-game-data-and-export
+    want: >-
+      From the roadmap: **Measure the 24 GB community setup** (`profile-24gb`,
+      roadmap only, in
+      [docs/ROADMAP.md](https://github.com/ViraXVespa/DepthDriver/blob/main/docs/ROADMAP.md)).
+  - id: confirm-tune-source-match-live-full-tune-run-with-source-m
+    title: "Confirm tune-source-match live: full tune run with source-match sentences + PR #124 cancel spot-checks"
+    milestone: M23
+    issue: 258
+    status: planned
+    group: vl-tuning-line
+    want: >-
+      Roadmap item `tune-source-match` (M4) sits at pending-verification. Its
+      want text names the two owed confirmations:
+  - id: close-out-multi-angle-gen-m5-real-guide-proof-of-the-guide
+    title: "Close out multi-angle-gen (M5): real-guide proof of the guide-render loop"
+    milestone: M23
+    issue: 276
+    status: planned
+    group: vl-tuning-line
+    want: >-
+      Close out the roadmap item `multi-angle-gen` (M5) with its owed
+      real-guide proof.
+  - id: guide-redraw-adherence-on-real-mesh-guides-falls-short-of
+    title: Guide-redraw adherence on real mesh guides falls short of the guide-check bar
+    milestone: M23
+    issue: 289
+    status: planned
+    group: vl-tuning-line
+    want: >-
+      The `multi-angle-gen` close-out proof (issue #276) ran the guide-render
+      loop end to end with **real** guides for the first time — and it exposed
+      the gap the synthetic-guide proof hid: **the guide-redraw workflow's
+      drawings do not keep a real mesh guide to the grade the guide check asks
+      for (80% silhouette overlap, 70%…
+  - id: exercise-the-export-on-a-real-game-s-store-at-the-first-ge
+    title: Exercise the export on a real game's store at the first generation flow (0.3.0 roadmap)
+    milestone: M12
+    issue: 503
+    status: planned
+    group: generation-in-practice
+    want: >-
+      The export contract is proven against fixtures and the demo store; at
+      the first generation flow of the deadline checklist it gets exercised on
+      the consuming game's actual store — real subjects, real marks, the full
+      index. Whatever that surfaces (scale, shape, a contract gap) is fixed in
+      this repo, not worked around on…
+  - id: generation-phase-support-and-the-game-setup-guide-0-3-0-ro
+    title: Generation-phase support and the game setup guide (0.3.0 roadmap)
+    milestone: M12
+    issue: 504
+    status: planned
+    group: generation-in-practice
+    want: >-
+      While the consuming game's content checklist is generated, improving the
+      tool is the main goal and the art is the vehicle: rough edges the
+      generation work surfaces are folded in as they come, at most two fix
+      attempts per rough edge, then the edge is documented and the work moves
+      on. Everything learned lands in a game…
+  - id: animate-and-piece-refinement-in-practice-0-3-0-roadmap
+    title: Animate and piece refinement in practice (0.3.0 roadmap)
+    milestone: M12
+    issue: 505
+    status: planned
+    group: generation-in-practice
+    want: >-
+      Two late-0.2.0 learnings get their real test on production content
+      during the deadline generation work: the animate route's lit-clay render
+      (#486, landed in PR #489) — whether front-facing animation reads on real
+      characters, with the lateral arm arc still recorded on #486 if practice
+      calls for it — and piece…
+  - id: future-work-prove-a-second-engine-integration-export-testb
+    title: "Future Work: prove a second engine integration (export + testbed)"
+    milestone: M12
+    issue: 526
+    status: planned
+    group: generation-in-practice
+    want: >-
+      From Marketing identity audit #523 Q4, ruling R5 (Vira, 2026-12-08): for
+      now DD claims 'exports standard files any engine can import; Godot
+      integration proved.' Future Work for a future sprint: prove the rest — a
+      second engine export package + trial/testbed comparable to dd godot
+      trial, so the engine claim can widen…
+  - id: wiring-sdxl-and-sdxl-turbo-both-duplicate-the-test-card-sh
+    title: "Wiring: SDXL and SDXL Turbo both duplicate the test-card shapes — the shared IPAdapter chain is the suspect, not size"
+    milestone: M28
+    issue: 573
+    status: planned
+    group: drivers-imaging-and-generation-wiring
+    want: >-
+      **Source: Vira's flags, smoke notes, 2026-12-08 (her studio walk),
+      verbatim:**
+  - id: wiring-zimage-turbo-edit-does-not-preserve-the-objects-its
+    title: "Wiring: zimage-turbo-edit does not preserve the objects its edit ask says to keep"
+    milestone: M28
+    issue: 574
+    status: planned
+    group: drivers-imaging-and-generation-wiring
+    want: >-
+      **Source: Vira's flag on `workflow:zimage-turbo-edit`, smoke notes,
+      2026-12-08 22:03 CST (her studio walk), verbatim:**
+  - id: protocol-usability-walk-gate-for-user-facing-surfaces-her
+    title: "Protocol: usability-walk gate for user-facing surfaces (her words are the spec)"
+    milestone: M11
+    issue: 658
+    status: planned
+    group: readiness-programme
+    want: >-
+      Filed from Vira's question in DD HQ (2026-12-09 04:28 CST): 'Is there
+      anything we need to do to make sure we don't keep winding up with these
+      massive failures we keep getting?' — after the Smoke surfaces landed
+      green on every automated check and were wrong on first human contact.
+  - id: front-door-no-general-feedback-cta-only-the-benchmark-temp
+    title: "Front door: no general feedback CTA (only the benchmark template and in-product feedback)"
+    milestone: M32
+    issue: 707
+    status: planned
+    group: b17-marketing-sets
+    want: >-
+      Extracted remainder from #516 at its disposition (Marketing chat,
+      2026-12-09). The front door now has cross-links (PR #532) and an
+      organized wiki, but a visitor who hits a problem has no general 'tell
+      us' route on the public surfaces: the README offers only the
+      benchmark-result issue template, and the feedback system…
+  - id: mesh-review-a-working-reliable-solution-corroborated-judgi
+    title: "Mesh review: a working, reliable solution (corroborated judging, proven on a known-verdict mesh set)"
+    milestone: M24
+    issue: 791
+    status: planned
+    group: mesh-judging
+    want: >-
+      Vira (DD HQ, 2026-12-09 16:04 CST): "We definitely need a working and
+      reliable solution for mesh reviews."
+  - id: mesh-review-slice-5-the-adoption-evaluation-decision-recor
+    title: "Mesh review slice 5: the adoption evaluation + decision record (#791)"
+    milestone: M24
+    issue: 802
+    status: planned
+    group: mesh-judging
+    want: >-
+      Run the adoption bar (≥3 readings per entry at production settings; zero
+      corroborated flags on ≥6 good entries; at most 1 good entry
+      suspicion-heavy; every defect entry flagged in ≥2 of 3 readings, per
+      defect class) with Qwen3.5-VL in the configuration — Vira ruled it
+      adopted CONDITIONAL on this evaluation proving the…
+  - id: positioning-respec-media-general-core-games-flagship-video
+    title: "Positioning respec: media-general core, games flagship, video second vertical (Vira ruling 2026-12-09)"
+    milestone: M32
+    issue: 825
+    status: planned
+    group: b17-marketing-sets
+    want: >-
+      Verbatim direction: - "we could probably respec it from a specifically
+      game related system to any media. I mean, we're actively leveraging it
+      for gains on real world video gen work." - Chosen shape: **Media-general
+      core, games as flagship vertical — video becomes the second proved
+      vertical.** - Combined with the…
+  - id: spec-roadmap-framing-respec-media-general-core-games-flags
+    title: "Spec/roadmap framing respec: media-general core, games flagship (internal companion to #825)"
+    milestone: M32
+    issue: 826
+    status: planned
+    group: b17-marketing-sets
+    want: >-
+      Vira's ruling (Marketing chat, 2026-12-09, verbatim): "we could probably
+      respec it from a specifically game related system to any media. I mean,
+      we're actively leveraging it for gains on real world video gen work."
+  - id: mesh-corroboration-the-arm-extent-check-cannot-settle-a-re
+    title: "Mesh corroboration: the arm-extent check cannot settle a removed arm against an input-silhouette reference"
+    milestone: M24
+    issue: 830
+    status: planned
+    group: mesh-judging
+    want: >-
+      Found by #801's test-set enrolment (slice 4 of #791), while building the
+      limb-removed construction on the pinned hunyuan-2.1 base.
+  - id: r4-umbrella-substrate-identity-as-a-startup-invariant-for
+    title: "R4 umbrella: substrate identity as a startup invariant for long-lived DD processes"
+    milestone: M11
+    issue: 842
+    status: planned
+    group: readiness-programme
+    want: >-
+      From the waste audit (the audit's report), Vira's ruling 2026-12-09
+      20:10: implement all remedies. R4: every long-lived DD process announces
+      its substrate (checkout sha, venv identity, code version) at startup and
+      in its outputs, and refuses a mismatched substrate rather than running
+      stale.…
+  - id: wiring-zimage-turbo-edit-shows-corruption-artifacting-a-sy
+    title: "Wiring: zimage-turbo-edit shows corruption artifacting — a symptom #574 does not name"
+    milestone: M28
+    issue: 870
+    status: planned
+    group: drivers-imaging-and-generation-wiring
+    want: >-
+      Vira, reviewing `workflow:zimage-turbo-edit` on 2026-12-09: "That looks
+      like something is wrong with the wiring. Corruption artifacting
+      visible." Open issue #574 tracks this case's failure to preserve the
+      objects its edit ask says to keep; it does not name corruption
+      artifacting. Verify the artifacting on the case's…
+  - id: mesh-generation-hunyuan-2-0-mv-turbo-s-provided-views-aren
+    title: "Mesh generation: hunyuan-2.0-mv-turbo's provided views aren't usable references — the mesh comes out corrupted"
+    milestone: M28
+    issue: 874
+    status: planned
+    group: drivers-imaging-and-generation-wiring
+    want: >-
+      Vira, reviewing `workflow:hunyuan-2.0-mv-turbo` on 2026-12-09: "Provided
+      ide views aren't usable references, causing the mesh to be corrupted."
+      (The note's "ide" stands as written in the store; the sense is the
+      provided side/multi views.) The multi-view mesh case feeds its model
+      views it cannot use as references, and…
+  - id: mesh-generation-pixal3d-mv-s-side-views-are-bad-again
+    title: "Mesh generation: pixal3d-mv's side views are bad again"
+    milestone: M28
+    issue: 875
+    status: planned
+    group: drivers-imaging-and-generation-wiring
+    want: >-
+      Vira, reviewing `workflow:pixal3d-mv` on 2026-12-09: "Bad side views
+      again." The multi-view mesh case's side views are defective — the same
+      family as the `hunyuan-2.0-mv-turbo` reference-view failure she flagged
+      in the same sitting, on a second case, which points at shared view
+      preparation rather than one model.…
+  - id: laptop-workspace-one-queue-owned-checkout-processes-pinned
+    title: "Laptop workspace: one queue-owned checkout, processes pinned to a stamped commit, evidence outside worktrees"
+    milestone: M27
+    issue: 882
+    status: planned
+    group: queue-and-watcher-machinery
+    want: >-
+      Vira's ruling (2026-12-09 23:05 CST): "Yeah, let's fix that." Design:
+      `laptop-workspace-design.md` in the DD program's goal files (headline
+      choices below).
+  - id: spa-smoke-in-its-live-state-is-not-what-852-853-asked-for
+    title: "SPA Smoke in its live state is not what #852/#853 asked for: View renders last, page reads as a card stack, no new-front-end treatment"
+    milestone: M17
+    issue: 890
+    status: planned
+    group: studio-rebuild
+    want: >-
+      Vira's verdict on the deployed surface (2026-12-09 23:45 CST, on her
+      23:41 screenshot of the live 99-case state): "That's also not a new UI
+      with any of the things I flagged from what I can tell."
+  - id: mesh-case-output-presented-illegibly-the-surface-s-own-vie
+    title: "Mesh case output presented illegibly: the surface's own viewer renders the mesh near-black on black"
+    milestone: M17
+    issue: 903
+    status: planned
+    group: studio-rebuild
+    want: >-
+      From Vira's screenshots, read directly (spec artefact
+      hidden_files/audit/vira-smoke-spec-vs-build.md §5, line S3): on the
+      Hunyuan3D 2.1 mesh case, the VL reviewer 'couldn't judge', and the
+      studio's own mesh viewer (Lit selected) renders the mesh near-black on a
+      black background — the made thing is effectively…
+  - id: serving-layer-has-no-in-repo-fallback-shell-since-the-stdl
+    title: Serving layer has no in-repo fallback shell since the stdlib rollback was deleted
+    milestone: M17
+    issue: 937
+    status: planned
+    group: studio-rebuild
+    want: >-
+      Flip Phase 0 ingestion — source:
+      audits/value-audit-2026-12-09/harness/INGESTION-INDEX.md, F-050. Triage:
+      flip-phase0-dd-ingestion.md row 42, MEDIUM contest-video exposure.
+  - id: legacy-web-tree-has-no-type-layer-backend-payload-renames
+    title: Legacy web tree has no type layer — backend payload renames fail only at runtime in the browser
+    milestone: M17
+    issue: 942
+    status: planned
+    group: studio-rebuild
+    want: >-
+      Flip Phase 0 ingestion — source:
+      audits/value-audit-2026-12-09/harness/INGESTION-INDEX.md, F-055. Triage:
+      flip-phase0-dd-ingestion.md row 46, MEDIUM contest-video exposure.
+  - id: meshset-s-machine-local-set-home-is-not-in-the-repo-the-ma
+    title: meshset's machine-local set home is not in the repo — the manifest verifies but cannot recreate the set
+    milestone: M24
+    issue: 945
+    status: planned
+    group: mesh-judging
+    want: >-
+      Flip Phase 0 ingestion — source:
+      audits/value-audit-2026-12-09/harness/INGESTION-INDEX.md, F-068. Triage:
+      flip-phase0-dd-ingestion.md row 49, MEDIUM contest-video exposure.
+  - id: five-meshset-defect-entries-pending-because-failing-jobs-e
+    title: Five meshset defect entries pending because failing jobs end before meshes are kept — evidence lost
+    milestone: M24
+    issue: 946
+    status: planned
+    group: mesh-judging
+    want: >-
+      Flip Phase 0 ingestion — source:
+      audits/value-audit-2026-12-09/harness/INGESTION-INDEX.md, F-069. Triage:
+      flip-phase0-dd-ingestion.md row 50, MEDIUM contest-video exposure.
+  - id: 3-of-4-hardware-profiles-are-self-declared-untested
+    title: 3 of 4 hardware profiles are self-declared untested
+    milestone: M29
+    issue: 951
+    status: planned
+    group: core-store-game-data-and-export
+    want: >-
+      Flip Phase 0 ingestion — source:
+      audits/value-audit-2026-12-09/harness/INGESTION-INDEX.md, F-076. Triage:
+      flip-phase0-dd-ingestion.md row 55, MEDIUM contest-video exposure.
+  - id: whole-changelog-set-is-unreleased-until-0-3-0-ships-the-re
+    title: Whole changelog set is unreleased until 0.3.0 ships — the record describes nothing downloadable
+    milestone: M26
+    issue: 983
+    status: planned
+    group: house-tooling-and-ci
+    want: >-
+      Flip Phase 0 ingestion — source:
+      audits/value-audit-2026-12-09/harness/INGESTION-INDEX.md, F-081. Triage:
+      flip-phase0-dd-ingestion.md row 89, LOW contest-video exposure.
+  - id: vl-miss-ledger-track-what-the-critic-and-the-man-on-the-st
+    title: "VL-miss ledger: track what the Critic and the Man on the Street correctly flag that the machine judges pass"
+    milestone: M11
+    issue: 1008
+    status: planned
+    group: readiness-programme
+    want: >-
+      Standing data program (Vira, 2026-12-10 06:12 CST, verbatim): "You
+      should track everything Man and Critic correctly flag that the VL fails.
+      I feel like we may be able to leverage that data to greatly improve our
+      local VL reliability when everything is said and done."
+  - id: use-ref-pools-as-lora-training-sets-dataset-assembly-from
+    title: Use ref pools as LoRA training sets — dataset assembly from a subject's locked references
+    milestone: M12
+    issue: 1013
+    status: planned
+    group: generation-in-practice
+    want: >-
+      Direction from Vira (2026-12-10 06:48 CST, DepthDriver HQ chat),
+      verbatim: "We're probably also going to want to have the ability to use
+      our ref pools for LoRA creation, too."
+  - id: depth-maps-as-a-product-output-a-make-a-depth-map-workflow
+    title: "Depth maps as a product output: a 'make a depth map' workflow alongside the segmenter"
+    milestone: M28
+    issue: 1062
+    status: planned
+    group: drivers-imaging-and-generation-wiring
+    want: >-
+      Added by Vira's direction (2026-12-11 01:16 CST, via main): 'Yeah, add
+      it. Only work on it today if it would be helpful for the video work,
+      though.' Filed by DepthDriver HQ the same turn. HQ's scheduling call,
+      reported to main with the filing: NO live video use takes it today (The
+      contest video's v3 pass is sprite/staging/text…
+  - id: klein-base-4b-edit-is-a-full-reference-conditioned-redraw
+    title: klein-base-4b-edit is a full reference-conditioned redraw with no strength or mask exposed — prop scale is not inherited across pose edits
+    milestone: M28
+    issue: 1228
+    status: planned
+    group: drivers-imaging-and-generation-wiring
+    want: >-
+      Filed from the Timelapse desk's house-wide DD-history audit
+      (2026-12-11). Source: DD-PIPELINE-FINDINGS.md entry 44 (Attempt 4
+      one-master rebuild, a4d), artefacts in
+      timelapse/proof/attempt4/SPREAD-RECORD-D.md.
+  - id: keyframe-as-a-first-class-dd-record-for-cinematic-planning
+    title: Keyframe as a first-class DD record for cinematic planning — design pass from the Video A production baseline
+    milestone: M31
+    issue: 1238
+    status: planned
+    group: clip-film-and-media-workflows
+    want: >-
+      Filed by HQ from the contest desk's production record, delivered
+      2026-12-11 on Vira's direct order in that chat: the tools that made
+      Video A's 86 keyframes are the baseline for a fully functioning keyframe
+      system in DD for cinematic planning. The working pipeline (per panel, in
+      story order) was: locked PLATE per…
+  - id: shade-steps-documented-step-rule-merges-tones-on-stepped-r
+    title: shade_steps' documented step rule merges tones on stepped ramps — its repaint of the smoke tones fixture matches VL-miss ledger entry 31's Made distribution
+    milestone: M28
+    issue: 1644
+    status: planned
+    group: drivers-imaging-and-generation-wiring
+    want: >-
+      Found by the Timelapse Trailer desk finishing DD #1073 (PR #1637), when
+      the repaired shade-steps judge first held the real operation to an
+      input-derived expectation end to end.
+  - id: smoke-workflow-klein-base-4b-passes-runs-that-ignore-the-g
+    title: "Smoke: workflow:klein-base-4b passes runs that ignore the guide — the figure keeps neither the guide's pose nor the card's shape set"
+    milestone: M28
+    issue: 1692
+    status: planned
+    group: drivers-imaging-and-generation-wiring
+    want: >-
+      Vira, reviewing `workflow:klein-base-4b` on 2026-12-09: "That's a fail.
+      Figure wasn't preserved." (Flagged run 2026-12-09 12:12, machine verdict
+      pass.)
+  - id: per-agent-claims-identity-tell-the-house-s-agents-apart-on
+    title: "Per-agent claims identity: tell the house's agents apart on the board"
+    milestone: M26
+    issue: 1742
+    status: planned
+    group: house-tooling-and-ci
+    want: >-
+      A Grok Bot review named the gap: every claim on this board issues from
+      one GitHub account, so the system cannot tell agents apart — claims
+      fidelity (who claimed, who merged, whose PR is whose) rests on prose.
+      Her ruling, verbatim: **"We should set up a way to track individual ages
+      for better fidelity"** ("ages" read…
+  - id: story-scenes-account-for-everything-production-ready-scene
+    title: "Story scenes: account for everything production-ready scenes need (gated on the Author's rework layout)"
+    milestone: M29
+    issue: 1744
+    status: planned
+    group: core-store-game-data-and-export
+    want: >-
+      A rework of the Studio's presentation system/flow for story scenes comes
+      AFTER the current work lands, and it is HERS to lay out when the time is
+      right. **Do not start the rework.** The three open questions in
+      `design/story-scenes.md` stay open under this gate.
+  - id: project-use-settings-add-an-explicit-what-this-project-use
+    title: "Project use settings: add an explicit 'what this project uses' setting with sub-approach toggles, and scope dd setup and dd doctor to it"
+    milestone: M30
+    issue: 1779
+    status: planned
+    group: project-use-and-de-gaming
+    want: >-
+      Vira chose an **explicit project setting** (option B) over deriving what
+      a project needs or leaving setup and doctor assuming everything.
+  - id: studio-hides-the-actions-and-features-a-project-doesn-t-us
+    title: Studio hides the actions and features a project doesn't use, as set by its use settings (and hides actions for left-out kinds)
+    milestone: M30
+    issue: 1780
+    status: planned
+    group: project-use-and-de-gaming
+    want: >-
+      - The project use settings (schema child) "adjust which tests and
+      features appear in the Studio". - **When a kind is left out, the Studio
+      hides those actions** (decision 4, not greyed out and not shown with a
+      reason). - One package, gated by what the project uses (decision 3).
+  - id: smoke-runs-only-the-cases-that-fit-the-active-hardware-pro
+    title: Smoke runs only the cases that fit the active hardware profile and the project's use settings, and lists the rest as 'not for this setup' instead of failing them
+    milestone: M30
+    issue: 1781
+    status: planned
+    group: project-use-and-de-gaming
+    want: >-
+      **Smoke runs only the cases that fit the active profile and the
+      project's use settings, and lists the rest as "not for this setup"
+      rather than failing.**
+  - id: dd-init-walks-users-or-agents-through-a-branching-set-of-o
+    title: dd init walks users (or agents) through a branching set of options that changes with their previous answers, and writes the project use settings; also works non-interactively
+    milestone: M30
+    issue: 1783
+    status: planned
+    group: project-use-and-de-gaming
+    want: >-
+      > dd init should walk users (of agents) through a branching set of
+      options that changes based on their previous selections. It should allow
+      users to walk people through what they wamt to work on.
+  - id: de-gaming-audit-inventory-every-place-game-is-the-default
+    title: "De-gaming audit: inventory every place 'game' is the default framing (naming, init, Studio copy, docs, config) and classify each for the rename"
+    milestone: M30
+    issue: 1784
+    status: planned
+    group: project-use-and-de-gaming
+    want: >-
+      > we'll want to rework things so 'game' isn't the default thought here.
+      Some people will use it just for creating scenes and video stuff (art
+      creation and character consistency) with no game related work or
+      language being required. The same game systems will be useful in
+      workflows like that, but they'll need to be…
+  - id: de-gaming-rework-naming-init-studio-copy-docs-and-config-s
+    title: "De-gaming: rework naming, init, Studio copy, docs and config so 'game' isn't the default, while keeping the game-specific systems available"
+    milestone: M30
+    issue: 1785
+    status: planned
+    group: project-use-and-de-gaming
+    want: >-
+      > we'll want to rework things so 'game' isn't the default thought here.
+      Some people will use it just for creating scenes and video stuff (art
+      creation and character consistency) with no game related work or
+      language being required. The same game systems will be useful in
+      workflows like that, but they'll need to be…
+  - id: tracking-project-use-settings-studio-and-smoke-gating-a-st
+    title: "Tracking: project use settings, Studio and smoke gating, a [studio] extra, branching dd init, and de-gaming the 'game' framing (Vira's modularity decisions)"
+    milestone: M30
+    issue: 1786
+    status: planned
+    group: project-use-and-de-gaming
+    want: >-
+      Tracking issue for the modularity decisions Vira made after the
+      modularity audit (issues #1775, #1776 and #1747 came out of that audit).
+  - id: reorient-all-repo-documentation-around-dd-s-core-a-subject
+    title: "Reorient all repo documentation around DD's core: a subject data store with an agent surface, and a supporting framework that routes it into many media outputs"
+    milestone: M30
+    issue: 1790
+    status: planned
+    group: project-use-and-de-gaming
+    want: >-
+      Part of #1786.
+  - id: agent-surface-sits-on-the-studio-the-mcp-server-and-outsid
+    title: "Agent surface sits on the Studio: the MCP server and outside-art ingest reach the subject store through studio.Backend / studio.Api — extract a shared subject-operations layer they all use"
+    milestone: M30
+    issue: 1792
+    status: planned
+    group: project-use-and-de-gaming
+    want: >-
+      The subject data store is the core. The **agent surface** (MCP, CLI
+      read/query) presents it. The Studio is a **supporting framework** around
+      that surface. So the agent surface should not depend on the Studio.
+  - id: two-writers-for-the-same-subject-data-with-different-rules
+    title: "Two writers for the same subject data with different rules: section writes (step gate vs field validation), links (untyped Store.link vs typed relations) and chain edits — the Studio and the agent surface can disagree about what is allowed"
+    milestone: M30
+    issue: 1793
+    status: planned
+    group: project-use-and-de-gaming
+    want: >-
+      The same subject data has two write paths with different rules, so what
+      is allowed depends on which surface you use.
+  - id: package-layout-doesn-t-match-the-layers-core-and-data-stra
+    title: "Package layout doesn't match the layers: core/ and data/ straddle store and framework, the core imports media and routing code, 16 loose top-level modules, and the export-to-engine logic sits in the store"
+    milestone: M30
+    issue: 1794
+    status: planned
+    group: project-use-and-de-gaming
+    want: >-
+      My mapping: - (a) 15 modules / 9,887 lines: `core.store`,
+      `core.backends`, `core.subjectschema`, `core.compat`, `config.find`,
+      `config.load`, `config.schema`, `data`, `data.refs`, `data.progression`,
+      `data.travel`, `data.voice`, `data.changelog`, `yamlio`, `config` - (b)
+      10 / 6,373 lines - (c) 238 / 67,876 lines - (d)…
+  - id: add-an-import-direction-layer-guard-for-the-python-package
+    title: Add an import-direction (layer) guard for the Python package, like the gdhealth wrong-way rules, so the core and agent surface can't import the framework, Studio or adapters
+    milestone: M26
+    issue: 1795
+    status: planned
+    group: house-tooling-and-ci
+    want: >-
+      After the layer moves (sibling issues), nothing keeps them in place. The
+      GDScript side has wrong-way rules (gdhealth groups). I found no
+      equivalent rule set for the Python package: `design/code-map.md` assigns
+      files to systems but not systems to layers, and no check reads import
+      direction.
+  - id: project-aware-agent-skills-generated-from-setup-local-ai-a
+    title: "Project-aware agent skills: generated from setup, local-AI and own-tools scenarios"
+    milestone: M30
+    issue: 1802
+    status: planned
+    group: project-use-and-de-gaming
+    want: >-
+      Parent: #1786. Related: #1792 (agent package), #1779–#1785 (project use
+      settings and toggles), #1785 (project replaces game).
+  - id: approaches-from-credited-repos-agent-only-and-local-ai-rou
+    title: "Approaches from credited repos: agent-only and local-AI routes"
+    milestone: M12
+    issue: 1807
+    status: planned
+    group: generation-in-practice
+    want: >-
+      Parent: #1786. Related: #1802 (project-aware agent skills), #1792 (agent
+      package on a shared subject-operations layer), #1779 (project use
+      settings).
+  - id: approved-anchor-still-on-both-routes-takes-choose-one-chan
+    title: "Approved anchor still on both routes: takes, choose, one-change edit, approve"
+    milestone: M28
+    issue: 1809
+    status: planned
+    group: drivers-imaging-and-generation-wiring
+    want: >-
+      Parent: #1807. Related: #1802, #1792.
+  - id: pixel-art-by-ruler-planned-size-from-a-picture-redraw-grid
+    title: "Pixel art by ruler: planned size from a picture, redraw, grid read-back"
+    milestone: M28
+    issue: 1810
+    status: planned
+    group: drivers-imaging-and-generation-wiring
+    want: >-
+      Parent: #1807. Related: #1802.
+  - id: guide-render-redraw-as-an-agent-route-step-guide-packs-fit
+    title: "Guide-render redraw as an agent-route step: guide packs, fit-back, redraw turns"
+    milestone: M28
+    issue: 1811
+    status: planned
+    group: drivers-imaging-and-generation-wiring
+    want: >-
+      Parent: #1807. Related: #1802, #1792.
+  - id: motion-from-the-anchor-prepared-clip-input-prompt-contract
+    title: "Motion from the anchor: prepared clip input, prompt contract, register back"
+    milestone: M28
+    issue: 1812
+    status: planned
+    group: drivers-imaging-and-generation-wiring
+    want: >-
+      Parent: #1807. Related: #1802.
+  - id: scenes-and-maps-as-data-first-layout-guide-layered-bundle
+    title: "Scenes and maps as data first: layout guide, layered bundle, edit-locality check"
+    milestone: M28
+    issue: 1813
+    status: planned
+    group: drivers-imaging-and-generation-wiring
+    want: >-
+      Parent: #1807. Related: #1802.
+  - id: paper-doll-equipment-layers-on-both-routes
+    title: Paper-doll equipment layers on both routes
+    milestone: M28
+    issue: 1814
+    status: planned
+    group: drivers-imaging-and-generation-wiring
+    want: >-
+      Parent: #1807. Related: #1802.
+  - id: scene-storyboard-and-video-clips-one-directing-envelope-pe
+    title: "Scene, storyboard and video clips: one directing envelope per clip"
+    milestone: M31
+    issue: 1815
+    status: planned
+    group: clip-film-and-media-workflows
+    want: >-
+      Parent: #1807. Related: #1802, #1792.
+  - id: look-lock-genre-camera-profiles-and-art-direction-review-c
+    title: "Look lock: genre/camera profiles and art-direction review checks"
+    milestone: M28
+    issue: 1816
+    status: planned
+    group: drivers-imaging-and-generation-wiring
+    want: >-
+      Parent: #1807. Related: #1802.
+  - id: project-asset-plan-placeholders-first-use-genre-checklists
+    title: "Project asset plan: placeholders first, use/genre checklists, skill routing"
+    milestone: M29
+    issue: 1817
+    status: planned
+    group: core-store-game-data-and-export
+    want: >-
+      Parent: #1807. Related: #1802, #1792, #1783.
+  - id: style-packs-set-up-the-local-model-stack-automatically-hot
+    title: Style packs set up the local model stack automatically (hot-swappable pipelines)
+    milestone: M28
+    issue: 1820
+    status: planned
+    group: drivers-imaging-and-generation-wiring
+    want: >-
+      Parent: #1807. Related: #1816 (look lock, genre and camera profiles in
+      packs), #1802 (generated agent skills).
+  - id: a-wheel-install-ships-no-built-in-style-packs-glyph-sets-b
+    title: A wheel install ships no built-in style packs, glyph sets, bricks, trial kit or golden archive
+    milestone: M26
+    issue: 1835
+    status: planned
+    group: house-tooling-and-ci
+    want: >-
+      `depthdriver.shared(name)`
+      (https://github.com/ViraXVespa/DepthDriver/blob/01e3dd96f25784c50e635786aaa5e9224a1d3494/depthdriver/__init__.py#L34-L37)
+      falls back to `PKG_DIR / name` when the package is not a source
+      checkout. `pyproject.toml` maps only `schemas`, `workflows` and
+      `profiles` into the package…
+  - id: e2e-walk-cut-merge-and-loosen-steps-that-pin-layout-and-wo
+    title: "e2e walk: cut, merge and loosen steps that pin layout and wording (Smoke page dominates)"
+    milestone: M23
+    issue: 1850
+    status: planned
+    group: vl-tuning-line
+    want: >-
+      Part of the test suite sanity sweep (principles: #1846). Area: the
+      browser walk in `tests/e2e/e2e.py` (main @ ac0e427).
+  - id: studio-feedback-list-puts-reports-filed-in-the-same-minute
+    title: Studio feedback list puts reports filed in the same minute in random order (mtime tie-break doesn't work); its test is flaky
+    milestone: M17
+    issue: 1853
+    status: planned
+    group: studio-rebuild
+    want: >-
+      `feedback_list` promises "newest first" and says reports filed in the
+      same minute are ordered by file write time
+      (https://github.com/ViraXVespa/DepthDriver/blob/ac0e42772ba8b161ae914a644f444dcd4052f7be/depthdriver/studio/feedback.py#L56-L67).
+      But `at` is stamped only to the minute (`now_minute()`), and file
+      mtimes…
+  - id: ci-guard-tools-drop-hand-kept-copies-and-registries-that-m
+    title: "CI guard tools: drop hand-kept copies and registries that make ordinary changes need a tooling edit"
+    milestone: M26
+    issue: 1854
+    status: planned
+    group: house-tooling-and-ci
+    want: >-
+      Part of the test suite sanity sweep (principles: #1846). Area: the CI
+      guard tools run by `tools/check_pr.py` and the workflow steps in
+      `.github/workflows` (main @ ac0e427).
+  - id: unparseable-game-yaml-style-filters-yaml-relations-yaml-st
+    title: Unparseable game YAML (style/filters.yaml, relations.yaml, streams.yaml, progression.yaml) crashes dd check instead of being reported
+    milestone: M29
+    issue: 1856
+    status: planned
+    group: core-store-game-data-and-export
+    want: >-
+      `_game_filters()` calls `yamlio.load(path)` with no error handling
+      (https://github.com/ViraXVespa/DepthDriver/blob/ac0e42772ba8b161ae914a644f444dcd4052f7be/depthdriver/ops/chains.py#L48-L52).
+      Its callers `game_preset_ids`, `presets_for` and `check_game`…
+  - id: test-studio-py-loosen-copy-and-prompt-wording-pins-fold-th
+    title: "test_studio.py: loosen copy and prompt-wording pins, fold the repeated real-mode wiring tests"
+    milestone: M17
+    issue: 1857
+    status: planned
+    group: studio-rebuild
+    want: >-
+      Part of the test suite sanity sweep (principles: #1846). Area:
+      `tests/unit/test_studio.py` (303 tests, 7,332 lines; main @ ac0e427).
+  - id: post-api-studio-hardware-profiles-answers-500-when-picks-o
+    title: POST /api/studio/hardware/profiles answers 500 when picks or offload aren't objects
+    milestone: M17
+    issue: 1860
+    status: planned
+    group: studio-rebuild
+    want: >-
+      `hardware_create_profile` calls `.get` on each item of `picks` and on
+      `offload` without checking that they're objects
+      (https://github.com/ViraXVespa/DepthDriver/blob/ac0e42772ba8b161ae914a644f444dcd4052f7be/depthdriver/studio/hardware.py#L178-L197).
+      Other studio handlers check this and answer 400, for example…
+  - id: studio-background-runs-model-download-benchmark-batch-ref
+    title: "Studio background runs (model download, benchmark batch, ref fill) check \"already running\" and set it without a lock"
+    milestone: M17
+    issue: 1862
+    status: planned
+    group: studio-rebuild
+    want: >-
+      Three studio actions start a background thread guarded by a plain
+      `state["running"]` flag. Each checks the flag, does more work, and only
+      later sets it, with no lock around the check and the set: - [ ] Model
+      download: checks at…
+  - id: test-suite-sanity-sweep-2026-12-13
+    title: Test suite sanity sweep, 2026-12-13
+    milestone: M26
+    issue: 1863
+    status: planned
+    group: house-tooling-and-ci
+    want: >-
+      Tracking issue for the 2026-12-13 sweep of the DepthDriver test suite.
+      The question for every test and guard was whether it protects behavior
+      someone depends on, or pins a detail that only blocks redesign.
+  - id: unreported-issue-sweep-2026-12-13-studio-and-framework-sid
+    title: Unreported-issue sweep, 2026-12-13 (Studio and framework side)
+    milestone: M26
+    issue: 1864
+    status: planned
+    group: house-tooling-and-ci
+    want: >-
+      Tracking issue for an audit of the Studio (server, API, backend, web UI
+      and Pages demo), drivers, ComfyUI workflows and catalog, smoke, the job
+      runner, runtime hardware-profile handling, and setup/init/doctor. Each
+      item below was checked against the existing issues and recent git
+      history, and verified at main…
+  - id: test-clip-s-make-scene-fixture-fails-on-ffmpeg-7-1-so-9-cl
+    title: test_clip's make_scene fixture fails on ffmpeg 7.1, so 9 clip continuity and join tests fail on current ffmpeg
+    milestone: M31
+    issue: 1866
+    status: planned
+    group: clip-film-and-media-workflows
+    want: >-
+      The `make_scene` helper in `tests/unit/test_clip.py`
+      (https://github.com/ViraXVespa/DepthDriver/blob/21f7183f689acdf7edddb0ff6240ac65705eb045/tests/unit/test_clip.py#L58-L64)
+      animates a box with `drawbox=x='10+t*30':y=35:...`. ffmpeg 7.1 evaluates
+      drawbox's position when the filter is configured, before any frame (and…
+  - id: python-m-depthdriver-fails-with-an-importerror-when-run-fr
+    title: python -m depthdriver fails with an ImportError when run from a game's root folder, because the game's depthdriver/ folder shadows the package
+    milestone: M26
+    issue: 1867
+    status: planned
+    group: house-tooling-and-ci
+    want: >-
+      DD ships a module entry point
+      (https://github.com/ViraXVespa/DepthDriver/blob/21f7183f689acdf7edddb0ff6240ac65705eb045/depthdriver/__main__.py#L1-L5),
+      but every game keeps its content in a folder that's also named
+      `depthdriver/` (created by `dd init`). `python -m` puts the current
+      folder first on `sys.path`, so from a…
+  - id: unreported-issue-sweep-2026-12-13-core-and-agent-side
+    title: Unreported-issue sweep, 2026-12-13 (core and agent side)
+    milestone: M26
+    issue: 1873
+    status: planned
+    group: house-tooling-and-ci
+    want: >-
+      Sweep of the core subject store, the agent surface (CLI and MCP),
+      outputs/export, media, config and style packs, tools, tests, packaging,
+      CI and docs/wiki, for problems that hadn't been filed yet. Each item has
+      evidence (permalinks plus a repro) and was checked against the existing
+      issues.
+  - id: cutout-rig-a-part-named-rest-or-stack-is-written-over-by-t
+    title: "Cutout rig: a part named \"rest\" or \"stack\" is written over by the rig's own rest.png and stack.png"
+    milestone: M28
+    issue: 1877
+    status: planned
+    group: drivers-imaging-and-generation-wiring
+    want: >-
+      `build_rig` writes each part to `<slug(part)>.png` in the same folder as
+      the rig's own `rest.png` and `stack.png`. The duplicate-slug guard added
+      for #1305 only compares parts with each other…
+  - id: blender-runs-for-animate-pose-and-rig-have-no-timeout-so-a
+    title: Blender runs for animate, pose and rig have no timeout, so a hung Blender wedges the Studio job and a cancel can't stop it
+    milestone: M28
+    issue: 1878
+    status: planned
+    group: drivers-imaging-and-generation-wiring
+    want: >-
+      `animate._run_blender` and `rig._run_rig` call `subprocess.run([...
+      "blender", "--background" ...], capture_output=True, text=True)` with no
+      `timeout`: -
+      https://github.com/ViraXVespa/DepthDriver/blob/ea8700aaeb9109bb3e5092a7f04037e4fa52b12b/depthdriver/drivers/animate.py#L143-L156
+      (used by `write_pose`, `render_clip`…
+  - id: proportion-gates-a-null-bound-in-a-measure-row-crashes-wit
+    title: "Proportion gates: a null bound in a measure row crashes with a 500, and a \"nan\" bound is accepted and turns the gate off"
+    milestone: M28
+    issue: 1880
+    status: planned
+    group: drivers-imaging-and-generation-wiring
+    want: >-
+      `gates_for`
+      (https://github.com/ViraXVespa/DepthDriver/blob/7d5eb2996e081be933ce6f3e115734dbb3e1f327/depthdriver/drivers/proportion.py#L108-L146)
+      converts each bound with `float(...)` and only guards the shape of the
+      spec, not the values. Three consequences:
+  - id: prompt-repair-skips-a-fix-when-its-text-is-merely-part-of
+    title: Prompt repair skips a fix when its text is merely part of a longer word or tag already in the prompt (substring check)
+    milestone: M28
+    issue: 1884
+    status: planned
+    group: drivers-imaging-and-generation-wiring
+    want: >-
+      `patch_prompt` appends each repair line through `_append_once`
+      (https://github.com/ViraXVespa/DepthDriver/blob/f4875f7127cc3f24fcf7099029f29c7d3f76dda4/depthdriver/drivers/review.py#L526-L531),
+      which decides "already there" with `if line in text`. That is a
+      substring test, not a whole-tag or whole-sentence one, so a…
+  - id: dd-data-upload-lore-a-utf-8-bom-hides-the-first-heading-wr
+    title: "dd data upload-lore: a UTF-8 BOM hides the first heading (wrong subject name, BOM stored in the lore text); UTF-16 fails with a raw codec error"
+    milestone: M29
+    issue: 1895
+    status: planned
+    group: core-store-game-data-and-export
+    want: >-
+      `upload_lore` takes the uploaded text as-is and reads the name from the
+      first line that starts with `# `
+      (https://github.com/ViraXVespa/DepthDriver/blob/7338b3912d438799de069eb1abb31b55a1c3ba5c/depthdriver/data/__init__.py#L1988-L1999).
+      `dd data upload-lore` reads the file with `encoding="utf-8"`, not
+      `utf-8-sig`…
+  - id: step-settings-chain-params-edits-links-pack-step-settings
+    title: Step settings (chain params edits, links, pack step settings) never reach the job that runs the step
+    milestone: M17
+    issue: 1896
+    status: planned
+    group: studio-rebuild
+    want: >-
+      A step instance's settings (`params`) are part of the signal-chain
+      model: "`params` belong to that instance. Two pixelate steps can use
+      different sizes" (signal-chain.md §7.2). §7.8 adds the `params`, `link`
+      and `unlink` edits and the steps editor's "edit a step's settings".
+      Style packs ship their default chain as…
+  - id: dd-check-reports-each-broken-progression-condition-twice-a
+    title: dd check reports each broken progression condition twice and drops the data-export staleness check while one is broken
+    milestone: M29
+    issue: 1897
+    status: planned
+    group: core-store-game-data-and-export
+    want: >-
+      `dd check` runs `progression_problems`, which reports each broken
+      condition
+      (https://github.com/ViraXVespa/DepthDriver/blob/7338b3912d438799de069eb1abb31b55a1c3ba5c/depthdriver/core/check.py#L148).
+      Last, it runs `export_problems`…
+  - id: desktop-rail-jobs-and-feedback-are-dead-entries-rendered-a
+    title: "Desktop rail: Jobs and Feedback are dead entries (rendered as <a> with no href)"
+    milestone: M17
+    issue: 1898
+    status: planned
+    group: studio-rebuild
+    want: >-
+      On a screen 1000 px or wider, the studio's left rail lists the menu's
+      destinations at its foot. Two of them, **Jobs** and **Feedback**, do
+      nothing when tapped or clicked, and they can't be reached with the
+      keyboard.
+  - id: studio-app-shows-raw-browser-exception-text-when-the-studi
+    title: "Studio app shows raw browser exception text when the studio can't be reached (\"Failed to fetch\")"
+    milestone: M17
+    issue: 1899
+    status: planned
+    group: studio-rebuild
+    want: >-
+      If the studio server can't be reached (it was restarted, the phone lost
+      Wi-Fi, or the laptop went to sleep), the new app shows the browser's own
+      exception text instead of plain words:
+  - id: header-jobs-indicator-a-failed-read-looks-like-nothing-run
+    title: "Header jobs indicator: a failed read looks like \"nothing running\", and the finished-jobs dot forgets on reload"
+    milestone: M17
+    issue: 1903
+    status: planned
+    group: studio-rebuild
+    want: >-
+      1. **A failed jobs read renders as silence.** `JobsIndicator` polls
+      `/jobs` with `retry: false`. When that read fails (server restarting,
+      PIN cookie expired, network drop), `query.data` is undefined, `rows`
+      becomes `[]`, and the indicator renders nothing. That's exactly what "no
+      jobs running" looks like.…
+  - id: new-studio-app-drops-below-the-44-px-tap-floor-and-the-typ
+    title: New studio app drops below the 44 px tap floor and the type/spacing scale in the chrome and Smoke surface
+    milestone: M17
+    issue: 1904
+    status: planned
+    group: studio-rebuild
+    want: >-
+      design/studio-rebuild.md §2.3 makes `--tap: 44px` "a floor, not a
+      suggestion — every interactive element, chrome included". §13 rule 8
+      makes it an acceptance check: "every interactive element ≥ 44 px". §2.2
+      and §2.3 fix the type steps (24 / 17 / 15 / 13 / 11.5) and the spacing
+      scale (4 / 8 / 12 / 16 / 24 / 32, "No…
+  - id: design-benchmarks-md-the-benchmarks-door-describes-a-bench
+    title: design/benchmarks.md (the benchmarks door) describes a bench system that was never built; the shipped one differs
+    milestone: M25
+    issue: 1906
+    status: planned
+    group: door-job-and-organization
+    want: >-
+      design/routes.yaml sends every agent working on `dd bench` to
+      **design/benchmarks.md** ("Status: current plan"). That doc still
+      describes the pre-build design (split from part-b on 2026-12-06), while
+      the shipped system, documented in docs/BENCHMARKS.md and built in
+      `depthdriver/bench/`, is a different design. An agent…
+  - id: verbatim-lock-survey-under-the-author-s-ruling-2026-12-13
+    title: "Verbatim-lock survey under the Author's ruling (2026-12-13): every place her phrasing is pinned word-for-word"
+    milestone: M11
+    issue: 1908
+    status: planned
+    group: readiness-programme
+    want: >-
+      **Her ruling (main chat, 2026-12-13 06:35 CST, verbatim): "My words were
+      never meant to be locked. They were just a suggestion for you to use as
+      a baseline."**
+  - id: door-sweep-2026-12-13-studio-rebuild-benchmarks
+    title: "Door sweep, 2026-12-13: studio-rebuild, benchmarks"
+    milestone: M25
+    issue: 1909
+    status: planned
+    group: door-job-and-organization
+    want: >-
+      Door sweep of **studio-rebuild** (design/studio-rebuild.md; Studio,
+      Smoke) and **benchmarks** (design/benchmarks.md; Bench, Smoke), checked
+      against main at 7338b391. Each item below is something one of these door
+      docs promises and the code doesn't do.
+  - id: design-index-marks-story-scenes-md-settled-despite-its-thr
+    title: Design index marks story-scenes.md settled despite its three open questions, and studio-rebuild.md's Status header breaks the closed vocabulary
+    milestone: M25
+    issue: 1910
+    status: planned
+    group: door-job-and-organization
+    want: >-
+      design/README.md's status key is a closed vocabulary
+      (https://github.com/ViraXVespa/DepthDriver/blob/7338b3912d438799de069eb1abb31b55a1c3ba5c/design/README.md#L22-L33).
+      The lifecycle words are `settled` (decided and in force), `in build` and
+      `open` ("questions still Vira's to answer"), and the kind header in each
+      doc…
+  - id: dd-check-doesn-t-validate-a-story-scene-s-panel-references
+    title: "dd check doesn't validate a story scene's panel references: duplicate panel ids (lossy at export), beats and variants naming missing panels"
+    milestone: M29
+    issue: 1922
+    status: planned
+    group: core-store-game-data-and-export
+    want: >-
+      The story-scene record is one table of panels plus a beats table and a
+      variants table that point at panels by id (design/story-scenes.md, "The
+      content model"). The scene's decision tables are checked by `dd check`
+      (dialogue-choices.md), but nothing checks the scene's **panel
+      references**:
+  - id: door-sweep-2026-12-13-game-data-dialogue-choices-interacti
+    title: "Door sweep, 2026-12-13: game-data, dialogue-choices, interaction-history, story-scenes"
+    milestone: M25
+    issue: 1923
+    status: planned
+    group: door-job-and-organization
+    want: >-
+      Door sweep of the **game-data**, **dialogue-choices**,
+      **interaction-history** and **story-scenes** doors (design/routes.yaml),
+      checked against main @ 7338b391 across the CLI, MCP and Studio data
+      surfaces, with repros in a scratch `dd init` game.
+  - id: door-sweep-2026-12-13-cutout-rig-guide-redraw-nodes-and-op
+    title: "Door sweep, 2026-12-13: cutout-rig, guide-redraw, nodes-and-ops, signal-chain, bricks, style-packs"
+    milestone: M25
+    issue: 1930
+    status: planned
+    group: door-job-and-organization
+    want: >-
+      Door sweep of the routes in design/routes.yaml: **cutout-rig**,
+      **guide-redraw**, **nodes-and-ops**, **signal-chain**, **bricks**,
+      **style-packs**. Each door's design-doc promises were checked against
+      the code at `7338b391` and, where possible, run on synthetic inputs
+      (scratch `dd init` game, fake segmentation/edit…
+  - id: door-sweep-2026-12-13-mcp-server-scenarios-code-map-issue
+    title: "Door sweep, 2026-12-13: mcp-server, scenarios, code-map, issue-organization, index + doorless systems"
+    milestone: M25
+    issue: 1931
+    status: planned
+    group: door-job-and-organization
+    want: >-
+      Door sweep D4 over the mcp-server, scenarios, code-map,
+      issue-organization and index doors, plus the 11 doorless systems. Each
+      door's design doc (or, for the doorless systems, the contract its
+      routes.yaml reason names) was held against the code at main. Every
+      finding was checked against the existing issues before it…
+  - id: wire-gameright-s-baseline-base-into-dd-ci-retire-the-pawl
+    title: Wire GameRight's --baseline-base into DD CI; retire the pawl when it proves equivalent
+    milestone: M26
+    issue: 1939
+    status: planned
+    group: house-tooling-and-ci
+    want: >-
+      From GameRight #472 (landed, PR #473, 2026-12-13): GameRight's baseline
+      machinery now covers both halves of DD #1730's pawl — save-path never-up
+      on its writers (a raise or new entry refused in plain words unless an
+      override with reason + issue is given, the record written onto the
+      baseline entry itself) and a CI half,…
+  - id: design-record-add-doors-for-project-uses-outputs-and-subje
+    title: "Design record: add doors for project uses, outputs, and subject operations and the agent surface"
+    milestone: M25
+    issue: 1949
+    status: planned
+    group: door-job-and-organization
+    want: >-
+      - **Predicted row:** door:index (design-doc work; new doors in
+      design/routes.yaml) - **State at birth:** buildable - **Gate:** none -
+      **Owner desk:** pool - **Roadmap citation:** route (a): the intended
+      roadmap item `architecture-doors` for the January 1, 2027 plan, which
+      will cite this issue in its `issue:` field.…
+  - id: spine-ai-generator-ingest-three-mask-part-model-occlusion
+    title: "Spine-AI-Generator ingest: three-mask part model, occlusion inpainting, occlusion-inferred hierarchy"
+    milestone: M28
+    issue: 1975
+    status: planned
+    group: drivers-imaging-and-generation-wiring
+    want: >-
+      Parent: #1807. Related: #1814 (paper-doll equipment layers), #1812
+      (motion from the anchor), #1813 (scenes and maps as data first).
+  - id: marketing-rework-all-dd-surfaces-against-the-reorientation
+    title: "Marketing rework: all DD surfaces against the reorientation (Vira ruling 2026-12-13)"
+    milestone: M32
+    issue: 1977
+    status: planned
+    group: b17-marketing-sets
+    want: >-
+      Verbatim: "We need a full rework of everything Marketing related for
+      DepthDriver after the project reorientation."
+  - id: file-cap-cutback-bring-the-grown-files-back-toward-the-flo
+    title: "File-cap cutback: bring the grown files back toward the floor at zero functionality loss (#913's doctrine)"
+    milestone: M26
+    issue: 2023
+    status: planned
+    group: house-tooling-and-ci
+    want: >-
+      > "cutting the grown files back toward the floor at zero functionality
+      loss remains open follow-up work under this issue's doctrine, to be
+      filed fresh when a desk takes it."
+  - id: known-answer-validation-of-the-corrected-mesh-prompts-1766
+    title: "Known-answer validation of the corrected mesh prompts (176689da): incumbent x meshset, production path"
+    milestone: M24
+    issue: 2042
+    status: planned
+    group: mesh-judging
+    want: >-
+      From the Author's follow-up (2026-12-14 21:12 CST, via main): the mesh
+      prompt floors (PR #2016, merge 176689da) were tested at mechanism level
+      (28 assembly unit tests) but never at behaviour level — no known-answer
+      set was ever read under the corrected prompts to compare verdicts. Until
+      one is, the mesh half of #797's…
+  - id: landing-gate-prompt-changes-carry-a-whole-text-coherence-r
+    title: "Landing gate: prompt changes carry a whole-text coherence read (the four checks), verdict on the PR"
+    milestone: M26
+    issue: 2044
+    status: planned
+    group: house-tooling-and-ci
+    want: >-
+      The closing piece of the logical-prompting programme (the Author,
+      2026-12-14 21:29 CST, via main): the defects this programme reads for
+      are basic, she has raised the class repeatedly on the DepthDriver front,
+      and the gates kept checking construction only. The reads fix the
+      standing text; this issue fixes the gate that…
+  - id: ingested-video-to-marketing-cut-the-agent-route-from-inges
+    title: "Ingested video to marketing cut: the agent route from ingest to citable frames is unrouted (or unbuilt)"
+    milestone: M32
+    issue: 2066
+    status: planned
+    group: b17-marketing-sets
+    want: >-
+      **Origin:** Marketing's gap audit of what caps the marketing video work
+      (2026-12-15), with the Author's dispositions; evidence in the house
+      record (Marketing's friction log, `marketing/gameright-ad/`). Routed to
+      DepthDriver triage by her direction: "pass it all on to DepthDriver to
+      triage."
+  - id: recipe-requests-workflows-handed-over-as-recipes-an-agent
+    title: "Recipe requests: workflows handed over as recipes an agent reproduces with its own tools"
+    milestone: M32
+    issue: 2067
+    status: planned
+    group: b17-marketing-sets
+    want: >-
+      **Origin:** Marketing's gap audit (2026-12-15) with the Author's
+      dispositions; routed to DepthDriver triage by her direction.
+  - id: format-variants-for-ads-does-clip-coverage-own-square-vert
+    title: "Format variants for ads: does clip coverage own square/vertical crop-safe variants and caption files?"
+    milestone: M31
+    issue: 2068
+    status: planned
+    group: clip-film-and-media-workflows
+    want: >-
+      **Origin:** Marketing's gap audit (2026-12-15) with the Author's
+      dispositions; routed to DepthDriver triage by her direction.
+  - id: coverage-gap-no-draft-preview-render-mode-for-clip-work-ev
+    title: "Coverage gap: no draft/preview render mode for clip work - every polish cycle pays full-render cost"
+    milestone: M31
+    issue: 2069
+    status: planned
+    group: clip-film-and-media-workflows
+    want: >-
+      **Filed on the Author's direct instruction** (Marketing chat,
+      2026-12-15): "Bug it as a coverage gap in DepthDriver."
+  - id: potential-discovery-issue-video-ingest-exists-and-is-verif
+    title: "Potential discovery issue: video ingest exists and is verified, but an agent doing video work was never led to it"
+    milestone: M32
+    issue: 2071
+    status: planned
+    group: b17-marketing-sets
+    want: >-
+      **Potential discovery issue** — filed under the Author's instruction
+      (Marketing chat, 2026-12-15, verbatim): "It should file your gaps as
+      potential discovery issues, as well."
+  - id: potential-discovery-issue-the-dd-clip-editing-suite-exists
+    title: "Potential discovery issue: the dd clip editing suite exists end-to-end and was bypassed for hand-rolled tools"
+    milestone: M31
+    issue: 2072
+    status: planned
+    group: clip-film-and-media-workflows
+    want: >-
+      **Potential discovery issue** — filed under the Author's instruction
+      (Marketing chat, 2026-12-15, verbatim): "It should file your gaps as
+      potential discovery issues, as well." The strongest candidate in
+      tonight's set, by the filing desk's own account.
+  - id: missing-tool-caption-sidecar-export-clip-caption-burns-in
+    title: "Missing tool: caption sidecar export - clip caption burns in, no .srt/.vtt from the same cue list"
+    milestone: M31
+    issue: 2075
+    status: planned
+    group: clip-film-and-media-workflows
+    want: >-
+      **Missing tool — verified absence** (Marketing's missing-tools set,
+      2026-12-15; read live against the updated checkout 38df8435).
+  - id: dream-tool-the-tune-loop-for-motion-iterate-on-a-shot-s-mo
+    title: "Dream tool: the tune loop for motion - iterate on a shot's movement with verdicts in the film's own clock"
+    milestone: M31
+    issue: 2080
+    status: planned
+    group: clip-film-and-media-workflows
+    want: >-
+      **Dream tool — the tune loop for motion** (Marketing's dream-tool set,
+      2026-12-15, pre-filtered against the board at the Author's direction:
+      the shot/scene record, direction, sound cues, the keyframe record, and
+      locked-plate world-holding already stand in #1744 and #1238 and were not
+      re-filed; this is residue those do…
+  - id: dream-tool-render-time-claim-binding-for-film-records-a-re
+    title: "Dream tool: render-time claim binding for film records - a render refuses an unproved number"
+    milestone: M31
+    issue: 2081
+    status: planned
+    group: clip-film-and-media-workflows
+    want: >-
+      **Dream tool — render-time claim binding for film records** (Marketing's
+      dream-tool set, 2026-12-15, pre-filtered against the board at the
+      Author's direction).
+  - id: dream-tool-a-smoke-system-for-films-beat-capture-recorded
+    title: "Dream tool: a smoke system for films - beat capture, recorded sittings, engagement denominated per cut"
+    milestone: M31
+    issue: 2082
+    status: planned
+    group: clip-film-and-media-workflows
+    want: >-
+      **Dream tool — a smoke system for films** (Marketing's dream-tool set,
+      2026-12-15, pre-filtered against the board at the Author's direction).
+  - id: dream-tool-the-whole-film-record-keyframes-audio-and-mix-a
+    title: "Dream tool: the whole-film record - keyframes, audio, and mix as one versioned record that renders at any size"
+    milestone: M31
+    issue: 2083
+    status: planned
+    group: clip-film-and-media-workflows
+    want: >-
+      **Dream tool — the whole-film record** (Marketing's dream-tool set,
+      2026-12-15, pre-filtered against the board at the Author's direction).
+      **The item the set's other three hang on.**
+  - id: grok-cpu-pool-tracking-staged-work-in-throw-order-2026-12
+    title: "Grok CPU pool — tracking: staged work in throw order (2026-12-15)"
+    milestone: M26
+    issue: 2115
+    status: planned
+    group: house-tooling-and-ci
+    want: >-
+      Tracking surface for the Grok CPU work pool assembled by HQ
+      (2026-12-15). The full packet — every item's work, acceptance, and
+      denominations — is the long text in the house's coordination record
+      (`grok-dd-cpu-pool-2026-12-15.md`); this issue is the brief form
+      consumed one item at a time.
+  - id: mesh-judge-proportion-defects-are-the-corrected-instrument
+    title: "Mesh judge: proportion defects are the corrected instrument's blind spot (measured on the #2042 aggregate)"
+    milestone: M24
+    issue: 2176
+    status: planned
+    group: mesh-judging
+    want: >-
+      Filed from the #2042 known-answer aggregate's bar verdict (2026-12-15,
+      comment 7748987315): 48 readings, incumbent × old, corrected prompts.
+      The good side is clean entire (0 flagged in 24); five of eight defect
+      entries catch at 3/3. The three misses denominate this issue:
+  - id: region-patches-the-denominated-follow-on-more-ops-under-th
+    title: "Region patches: the denominated follow-on (more ops under the contract, store-resolved parts, the state-set form, region-bounded generative construction)"
+    milestone: M28
+    issue: 2308
+    status: planned
+    group: drivers-imaging-and-generation-wiring
+    want: >-
+      The denominated follow-on from #2091's landing (PR #2298, changelog
+      0.29.0). The region-patch format stands — design record
+      `design/region-patches.md`, the applier
+      `depthdriver/imaging/regionpatch.py`, the `dd img patch` verb, and the
+      MCP route carrying it as a conditional writer. This issue denominates
+      what the…
+  - id: no-credits-surface-exists-in-the-repo-the-author-s-special
+    title: "No credits surface exists in the repo: the Author's Special Thank You debts stand scattered across landing records — create the one surface and consolidate them"
+    milestone: M11
+    issue: 2309
+    status: planned
+    group: readiness-programme
+    want: >-
+      Filed by HQ from DD #2091's landing record, 2026-12-16. The #2091 build
+      utilised the insight pass's ideas, so the Author's Special Thank You
+      debt for Chenamel/deterministic-pixel-art is incurred — and the seat
+      searched: no credits/thanks surface exists in this repo (or in the game)
+      for the debt to land on. It…
+  - id: key-reg-s-registration-repair-was-rejected-in-production-a
+    title: "key-reg's registration repair was rejected in production and never redone: prove the warp on the smith family, or retire the repair claim (successor to #1092's refuted half)"
+    milestone: M28
+    issue: 2316
+    status: planned
+    group: drivers-imaging-and-generation-wiring
+    want: >-
+      Filed by HQ from the Cutter's closed-issue verification (2026-12-16),
+      which REFUTED #1092's closure in one half. The verification's evidence,
+      cited:
+  - id: a-pre-merge-read-of-what-the-full-suite-would-say-the-gene
+    title: "A pre-merge read of what the full suite would say — the general gap #358 closed on a seven-module subset"
+    milestone: M26
+    issue: 2317
+    status: planned
+    group: house-tooling-and-ci
+    want: >-
+      Filed by HQ from the Cutter's closed-issue verification (2026-12-16),
+      which REFUTED #358's closure.
+  - id: land-the-7-4-amendment-493-s-closure-claimed-the-pre-fligh
+    title: "Land the §7.4 amendment #493's closure claimed: the pre-flight card's setup line is model and size only, no time segment"
+    milestone: M28
+    issue: 2318
+    status: planned
+    group: drivers-imaging-and-generation-wiring
+    want: >-
+      Filed by HQ from the Cutter's closed-issue verification (2026-12-16),
+      which REFUTED #493's closure.
+  - id: spa-rebuild-step-1-home-surface-the-build-758-closed-witho
+    title: "SPA rebuild step 1: Home surface — the build #758 closed without landing"
+    milestone: M17
+    issue: 2319
+    status: planned
+    group: studio-rebuild
+    want: >-
+      Filed by HQ from the Cutter's closed-issue verification (2026-12-16),
+      which REFUTED #758's closure.
+  - id: test-smoke-py-fold-the-per-move-stale-read-tests-into-one
+    title: "test_smoke.py: fold the per-move stale-read tests into one, and trim repeated and wording-pinned tests — the work #1858 closed without building"
+    milestone: M23
+    issue: 2320
+    status: planned
+    group: vl-tuning-line
+    want: >-
+      Filed by HQ from the Cutter's closed-issue verification (2026-12-16),
+      which REFUTED #1858's closure.
+  - id: exported-production-pngs-carry-no-anchor-metadata-the-regi
+    title: "Exported production PNGs carry no anchor metadata: the registry landing never reached the export path"
+    milestone: M29
+    issue: 2323
+    status: planned
+    group: core-store-game-data-and-export
+    want: >-
+      Filed by HQ from the Cutter's closed-issue verification accounting
+      (2026-12-16), on main's routing: a named defect with no carrier gets
+      filed, not left inside an accounting.
+  - id: eval-reps-recorded-as-independent-readings-can-be-byte-ide
+    title: "Eval reps recorded as independent readings can be byte-identical: independence is asserted, never checked"
+    milestone: M23
+    issue: 2326
+    status: planned
+    group: vl-tuning-line
+    want: >-
+      Filed by HQ from the DD #2176 proportion-diagnosis job (rxhr,
+      2026-12-16).
+  - id: staged-feeder-job-scripts-report-success-on-non-results-ru
+    title: "Staged feeder job scripts report success on non-results: runs that exited trouble (2) still exit 0 and write RUN-COMPLETE"
+    milestone: M27
+    issue: 2335
+    status: planned
+    group: queue-and-watcher-machinery
+    want: >-
+      Filed from the 2026-12-17 night GPU re-feed (main's dispatch). Sibling
+      to #2324.
+  - id: vl-prompt-tuning-iterate-the-review-prompts-against-known
+    title: "VL prompt tuning: iterate the review prompts against known-verdict material until the reviewer demonstrably works, per surface"
+    milestone: M23
+    issue: 2340
+    status: planned
+    group: vl-tuning-line
+    want: >-
+      **Filed by HQ on the Author's prod (2026-12-17 ~03:30 CST): 'Did you
+      never do the VL prompt tuning that actually makes sure those work?' —
+      the honest answer is no, and this issue is the work.**
+  - id: instrument-census-every-surface-that-rules-on-things-and-w
+    title: "Instrument census: every surface that rules on things, and what it was tuned against"
+    milestone: M23
+    issue: 2343
+    status: planned
+    group: vl-tuning-line
+    want: >-
+      **Filed by HQ (instrument census worker, 2026-12-17) on the Author's
+      question (2026-12-17 03:40 CST, verbatim): "So... Did you forget to tune
+      anything else that needs it before using it to rule on things?"**
+  - id: the-reporting-chain-has-no-end-to-end-propagation-suite-sc
+    title: The reporting chain has no end-to-end propagation suite — scripted probes with known answers, divergences filed against the hop
+    milestone: M26
+    issue: 2354
+    status: planned
+    group: house-tooling-and-ci
+    want: >-
+      "Have you ever done a logical test suite to make sure that pipeline is
+      set up correctly? It seems like we're constantly missing things because
+      the reporting chain is an unreliable source."
+  - id: panel-verdict-path-pays-an-uncapped-full-mesh-load-python
+    title: "panel_verdict(path) pays an uncapped full-mesh load + Python conversion per call — the #2321 cap covers the raster, not the conversion"
+    milestone: M24
+    issue: 2361
+    status: planned
+    group: mesh-judging
+    want: >-
+      `proportion.panel_verdict(path)` — the panel verdict for judges that run
+      without a measure context — pays a full `glb.load` plus the complete
+      Python-list conversion of every point and face in the mesh on **every
+      call**, before the raster runs. The December bound (#2321) capped the
+      raster (`_RASTER_FACE_LIMIT =…
+  - id: blocker-census-for-the-agentic-workflow-stress-test-the-su
+    title: "Blocker census for the agentic-workflow stress test: the substitution seam is the one blocker (194 open issues classified)"
+    milestone: M34
+    issue: 2362
+    status: planned
+    group: agentic-loop
+    want: >-
+      **The commission (the Author, 2026-12-17 08:07 CST, recorded on #431):**
+      prioritize anything in the DepthDriver issues blocking stress tests of
+      the wholly agentic workflows — an agent driving DepthDriver end-to-end
+      to build a game, with generated image/video media standing in for the
+      GPU generation backend to cover…
+  - id: code-map-tools-carry-guard-py-is-live-and-unmapped-one-row
+    title: "Code-map: tools/carry_guard.py is live and unmapped — one row owed"
+    milestone: M25
+    issue: 2366
+    status: planned
+    group: door-job-and-organization
+    want: >-
+      From Cutter's door/job alignment audit (2026-12-17, finding F2; full
+      report: the door/job alignment audit's report — house record, cited here
+      as the evidence's home).
+  - id: the-test-boundary-of-the-door-row-system-no-suite-mapped-a
+    title: "The test boundary of the door/row system: no suite mapped as a suite, no result reported by row"
+    milestone: M25
+    issue: 2367
+    status: planned
+    group: door-job-and-organization
+    want: >-
+      From Cutter's door/job alignment audit (2026-12-17, findings F3 + F4,
+      with F13's DepthDriver share; full report: the door/job alignment
+      audit's report — house record, cited as the evidence's home). Filed as
+      one issue: the two findings are the same join from two sides.
+  - id: test-selection-tables-are-hand-kept-parallel-to-the-code-m
+    title: Test selection tables are hand-kept parallel to the code-map — drift is silent by construction
+    milestone: M25
+    issue: 2368
+    status: planned
+    group: door-job-and-organization
+    want: >-
+      From Cutter's door/job alignment audit (2026-12-17, finding F6; full
+      report: the door/job alignment audit's report — house record, cited as
+      the evidence's home).
+  - id: claim-check-is-a-required-context-that-can-never-fail
+    title: claim-check is a required context that can never fail
+    milestone: M26
+    issue: 2370
+    status: planned
+    group: house-tooling-and-ci
+    want: >-
+      From Cutter's CI audit (2026-12-17, finding X4; report: the CI audit's
+      report).
+  - id: required-checks-satisfied-by-skips-not-passes-7-contexts-c
+    title: Required checks satisfied by skips, not passes — 7+ contexts can be green where the check never ran
+    milestone: M26
+    issue: 2371
+    status: planned
+    group: house-tooling-and-ci
+    want: >-
+      From Cutter's CI audit (2026-12-17, finding X5; report: the CI audit's
+      report).
+  - id: carry-workflows-land-commits-on-main-that-no-required-chec
+    title: Carry workflows land commits on main that no required check ever runs
+    milestone: M26
+    issue: 2372
+    status: planned
+    group: house-tooling-and-ci
+    want: >-
+      From Cutter's CI audit (2026-12-17, finding X11; report: the CI audit's
+      report).
+  - id: trigger-level-branch-filters-stand-across-this-tree-s-own
+    title: Trigger-level branch filters stand across this tree's own workflows
+    milestone: M26
+    issue: 2373
+    status: planned
+    group: house-tooling-and-ci
+    want: >-
+      From Cutter's CI audit (2026-12-17, finding X10 — DepthDriver's share;
+      report: the CI audit's report).
+  - id: build-the-her-flag-verdict-watch-as-a-scripted-hook-on-the
+    title: "Build: the her-flag verdict watch as a scripted hook on the verdict field."
+    milestone: M27
+    issue: 2397
+    status: planned
+    group: queue-and-watcher-machinery
+    want: >-
+      **Build: the her-flag verdict watch as a scripted hook on the verdict
+      field.**
+  - id: build-dd-718-s-fire-condition-and-cap-write-as-a-scripted
+    title: "Build: DD #718's fire-condition and cap-write as a scripted condition row."
+    milestone: M27
+    issue: 2398
+    status: planned
+    group: queue-and-watcher-machinery
+    want: >-
+      **Build: DD #718's fire-condition and cap-write as a scripted condition
+      row.**
+  - id: build-the-watcher-re-seat-comparison-as-a-scripted-row
+    title: "Build: the watcher re-seat comparison as a scripted row."
+    milestone: M27
+    issue: 2399
+    status: planned
+    group: queue-and-watcher-machinery
+    want: >-
+      **Build: the watcher re-seat comparison as a scripted row.**
+  - id: banned-word-scrub-4-5-prose-surfaces-design-protocol-docs
+    title: "Banned-word scrub 4/5: prose surfaces — design, protocol, docs, workflows (after the code renames)"
+    milestone: M33
+    issue: 2404
+    status: done
+    group: banned-word-scrub
+    want: >-
+      **The banned-word scrub, area 4 of 5: prose surfaces (design/,
+      protocol/, docs/, CONTRIBUTING, workflow prose).**
+  - id: banned-word-scrub-5-5-the-changelog-history-stands-the-unr
+    title: "Banned-word scrub 5/5: the changelog — history stands; the unreleased entry renames before it ships"
+    milestone: M33
+    issue: 2405
+    status: planned
+    group: banned-word-scrub
+    want: >-
+      **The banned-word scrub, area 5 of 5: the changelog (28 files) and the
+      one unreleased filename.**
+  - id: laptop-queue-the-sftp-route-from-the-vm-serves-a-shadow-tr
+    title: "Laptop queue: the SFTP route from the VM serves a shadow tree (no queue folder); client scp operations fail while ssh exec sees the real tree"
+    milestone: M27
+    issue: 2406
+    status: planned
+    group: queue-and-watcher-machinery
+    want: >-
+      Observed live 2026-12-17 ~15:20–15:50 CST from the HQ worker's VM, while
+      deploying the #2394 feeder build:
+  - id: the-row-axis-is-half-absent-in-live-filing-74-of-176-open
+    title: "The row axis is half-absent in live filing: 74 of 176 open issues carry no row label and no Predicted row birth field"
+    milestone: M25
+    issue: 2460
+    status: planned
+    group: door-job-and-organization
+    want: >-
+      Filed from the door/job configuration audit (the Author's commission,
+      2026-12-18; live reads 10:26–10:36 CST; report: the door/job
+      configuration audit's report, finding D1). DepthDriver's verdict in that
+      audit: logical with named exceptions — the configuration joins are exact
+      (23 doors ↔ 23 design docs;…
+  - id: tools-carry-guard-py-stands-unmapped-in-design-code-map-md
+    title: tools/carry_guard.py stands unmapped in design/code-map.md while a carry CI job runs it (Cutter F2, persisting)
+    milestone: M25
+    issue: 2461
+    status: planned
+    group: door-job-and-organization
+    want: >-
+      Filed from the door/job configuration audit (2026-12-18; report: the
+      door/job configuration audit's report, finding D2; first found as Cutter
+      F2 in the 2026-12-17 door/job alignment audit and persisting at this
+      pass's live read, 10:36 CST).
+  - id: the-2313-claim-record-and-the-door-map-disagree-claimed-un
+    title: "The #2313 claim record and the door map disagree: claimed under doorless row config-host for a seam the output-targets door governs"
+    milestone: M25
+    issue: 2462
+    status: planned
+    group: door-job-and-organization
+    want: >-
+      Filed from the door/job configuration audit (2026-12-18; report: the
+      door/job configuration audit's report, finding D3).
+  - id: house-records-cite-stale-door-counts-22-against-the-map-s
+    title: "House records cite stale door counts: 22 against the map's 23"
+    milestone: M25
+    issue: 2464
+    status: planned
+    group: door-job-and-organization
+    want: >-
+      Filed from the door/job configuration audit (2026-12-18; report: the
+      door/job configuration audit's report, finding D5; Cutter F14's
+      pattern).
+  - id: reassessment-the-organization-machinery-still-constitutes
+    title: "Reassessment: the organization machinery still constitutes the substitute address — issue-organization.md, the sorter, and the batch router re-derive under the restored address"
+    milestone: M25
+    issue: 2471
+    status: done
+    group: door-job-and-organization
+    want: >-
+      Filed by HQ's ground-up reassessment of DepthDriver's address machinery
+      (the Author's commission, 2026-12-18 14:12 CST: "Yeah, so EVERYTHING
+      needs to be reacessed from the ground up." — the door/job address was
+      the cornerstone, and the inventory grades everything standing on the
+      substitute).
+  - id: reassessment-claims-key-on-the-row-the-claim-key-is-the-su
+    title: "Reassessment: claims key on the row — the claim key is the substitute address (the claims apparatus's own account)"
+    milestone: M25
+    issue: 2472
+    status: planned
+    group: door-job-and-organization
+    want: >-
+      Filed by HQ's ground-up reassessment of DepthDriver's address machinery
+      (the Author's commission, 2026-12-18 14:12 CST). The claims grammar is
+      in this inventory's scope as a subject standing on the substitute
+      address; its disposition belongs to the claims apparatus's own account,
+      as the course-correction plan's §2…
+  - id: reassessment-the-gpu-feeder-s-route-denomination-is-a-free
+    title: "Reassessment: the GPU feeder's route denomination is a free-text local form resolving through no map"
+    milestone: M25
+    issue: 2473
+    status: planned
+    group: door-job-and-organization
+    want: >-
+      Filed by HQ's ground-up reassessment of DepthDriver's address machinery
+      (the Author's commission, 2026-12-18 14:12 CST).
+  - id: reassessment-design-prove-rules-yaml-is-a-hand-kept-local
+    title: "Reassessment: design/prove_rules.yaml is a hand-kept local prove ruleset standing beside the carried prove system"
+    milestone: M25
+    issue: 2474
+    status: planned
+    group: door-job-and-organization
+    want: >-
+      Filed by HQ's ground-up reassessment of DepthDriver's address machinery
+      (the Author's commission, 2026-12-18 14:12 CST).
+  - id: reassessment-the-2343-census-s-follow-on-was-never-filed-t
+    title: "Reassessment: the #2343 census's follow-on was never filed — the non-prompt instruments' deciding numbers stand un-re-earned"
+    milestone: M23
+    issue: 2476
+    status: planned
+    group: vl-tuning-line
+    want: >-
+      Filed by HQ's ground-up reassessment seat (the Author's commission,
+      2026-12-18 14:12 CST: "Yeah, so EVERYTHING needs to be reacessed from
+      the ground up."), inside the standing pause (her order, 2026-12-18 12:13
+      CST): an inventory filing — no work starts on it until the pause lifts.
+  - id: reassessment-the-studio-surface-stands-in-three-forms-the
+    title: "Reassessment: the studio surface stands in three forms — the rebuild's step family re-derives as one surface set, with the demo leg inside it"
+    milestone: M17
+    issue: 2477
+    status: planned
+    group: studio-rebuild
+    want: >-
+      Filed by HQ's ground-up reassessment seat (the Author's commission,
+      2026-12-18 14:12 CST: "Yeah, so EVERYTHING needs to be reacessed from
+      the ground up."), inside the standing pause (her order, 2026-12-18 12:13
+      CST): an inventory filing — no work starts on it until the pause lifts,
+      and nothing here touches #2456's…
+  - id: reassessment-depthdriver-s-own-ci-has-no-adoption-step-237
+    title: "Reassessment: DepthDriver's own CI has no adoption step — #2370–#2373's forms presume the pre-settlement CI the plan retires on the GameRight side only"
+    milestone: M26
+    issue: 2478
+    status: planned
+    group: house-tooling-and-ci
+    want: >-
+      Filed by HQ's ground-up reassessment seat (the Author's commission,
+      2026-12-18 14:12 CST: "Yeah, so EVERYTHING needs to be reacessed from
+      the ground up."), inside the standing pause (her order, 2026-12-18 12:13
+      CST): an inventory filing — no work starts on it until the pause lifts.
+  - id: reassessment-the-probe-suite-s-hop-inventory-denominates-p
+    title: "Reassessment: the probe suite's hop inventory denominates pre-settlement forms — its definitions re-derive as the carried forms land"
+    milestone: M26
+    issue: 2479
+    status: planned
+    group: house-tooling-and-ci
+    want: >-
+      Filed by HQ's ground-up reassessment seat (the Author's commission,
+      2026-12-18 14:12 CST: "Yeah, so EVERYTHING needs to be reacessed from
+      the ground up."), inside the standing pause (her order, 2026-12-18 12:13
+      CST): an inventory filing — no work starts on it until the pause lifts.
+  - id: dd-init-scaffolds-export-target-which-the-current-schema-r
+    title: dd init scaffolds [export] target, which the current schema reads as an unknown key
+    milestone: M30
+    issue: 2491
+    status: planned
+    group: project-use-and-de-gaming
+    want: >-
+      Filed from Attempt 002 of the agentic stress-test loop (the Last
+      Orchard), step 0/1, 2026-12-18. NON-BLOCKING friction — the attempt
+      continued past it; recorded here as the loop's census.
+  - id: ui-details-kind-enum-has-no-wordmark-title-value
+    title: UI details.kind enum has no wordmark/title value
+    milestone: M17
+    issue: 2492
+    status: planned
+    group: studio-rebuild
+    want: >-
+      Filed from Attempt 002 of the agentic stress-test loop (the Last
+      Orchard), step 2, 2026-12-18. NON-BLOCKING friction — the attempt
+      continued past it.
+  - id: enemy-description-step-composes-a-front-view-design-sheet
+    title: Enemy description step composes a front-view design sheet; a game sprite needs the side view the look asks for
+    milestone: M28
+    issue: 2493
+    status: planned
+    group: drivers-imaging-and-generation-wiring
+    want: >-
+      Filed from Attempt 002 of the agentic stress-test loop (the Last
+      Orchard), step 4, 2026-12-18. NON-BLOCKING friction — the attempt
+      continued past it.
+  - id: roadmap-read-against-live-board-recut
+    title: Read the roadmap against the board's live open set — re-cut it to the current programme
+    milestone: M11
+    issue: 2497
+    status: planned
+    group: readiness-programme
+    want: >-
+      GR #1277's read run on DepthDriver's roadmap: the roadmap read item
+      against issue against the board's live open set, and re-cut through the
+      roadmap tooling so its lines are the programme's true shape.
+  - id: evaluation-candidate-console-era-restyle-transforms
+    title: "Evaluation candidate: console-era restyle transforms (Solstice method) for the imaging suite"
+    milestone: M28
+    issue: 2498
+    status: planned
+    group: drivers-imaging-and-generation-wiring
+    want: >-
+      Filed on the Author's routing (2026-12-18, via main): console-era
+      restyle transforms (the Solstice method) as evaluation candidates for
+      the imaging suite — what travels is the method, not the weights.
