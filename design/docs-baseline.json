@@ -85,7 +85,7 @@
   },
  {
   "path": "design/README.md",
-  "bytes": 9387,
+  "bytes": 9580,
   "raises": [
    {
     "from": 8201,
@@ -116,6 +116,12 @@
     "to": 9387,
     "reason": "the substitution seam (issue #1808): the registered generation backends, the execute layer's CLI/MCP surfaces, the [generation] declaration, and the docs they carry",
     "issue": "#1808"
+   },
+   {
+    "from": 9387,
+    "to": 9580,
+    "reason": "the design index gains the suite-map row (issue #2367, plan step 38)",
+    "issue": "#2367"
    }
   ]
  },
@@ -1026,6 +1032,18 @@
         "to": 11216,
         "reason": "the VRAM sync (issue #2110): vram_check gains the --write mode and the Fits judgement; VRAM.md's intro and the generated-files inventory row name the write",
         "issue": "#2110"
+      }
+    ]
+  },
+  {
+    "path": "design/suite-map.md",
+    "bytes": 18852,
+    "raises": [
+      {
+        "from": null,
+        "to": 18852,
+        "reason": "the suite-to-address record (issue #2367, plan step 38): every suite in the stated population naming the row it proves, in the code-map's record shape; the record enters the docs baseline at its landing size (its population read at landing: 204 unit modules, 233 entries), denominated in design/baseline-growth.d/2367-suite-map.json",
+        "issue": "#2367"
       }
     ]
   }
