@@ -72,6 +72,7 @@ prompts:
 - {prompt: "Build a LoRA training dataset from this game's approved pictures only, with a caption for each picture taken from its subject's record", type: should, expect: [export_dataset]}
 - {prompt: "Send these subjects to the game: write their export documents and the index, and their plain-files delivery folders, to every delivery target this project names", type: should, expect: [export_send]}
 - {prompt: "Train a LoRA for this subject from its reference pictures: prepare the training run and submit it as a job to the training queue", type: should, expect: [train_lora]}
+- {prompt: "The training run finished — register its trained LoRA onto the subject: install the output file into ComfyUI's loras and write the registration on the subject's record so its generations use it", type: should, expect: [register_lora]}
 - {prompt: "Export one single subject as a portable bundle folder so it can travel to another project, whole record and files together", type: should, expect: [export_subject]}
 - {prompt: "Import a subject bundle into this game from another project's export, landing its files here", type: should, expect: [import_subject]}
 - {prompt: "What progression flags does this game define, the plain marks and the stage flags in their order", type: should, expect: [flags]}

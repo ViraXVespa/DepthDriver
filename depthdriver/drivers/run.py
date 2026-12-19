@@ -373,6 +373,25 @@ def plan(game, kind: str, *, type_id: str, step: str, subject: str | None = None
             if exclude:
                 raise RunError(str(exc)) from None
             pool, known_rels = None, None
+    # The subject's record, read once through the same projected `get`
+    # the tag pool uses, so an exclusion in force governs the read
+    # identically. Two consumers below: the voiceless-picture floor's
+    # lore description, and the subject's own LoRA (issue #1013,
+    # piece C) — the record's `lora` entry, which composition heads
+    # the composed LoRA list with, so a run for a subject with a
+    # registered LoRA sends that LoRA. A subject the store does not
+    # hold reads as no record: both consumers compose without it,
+    # exactly as they do today.
+    record = None
+    if store is not None and subject:
+        from depthdriver.data import get as get_record
+
+        try:
+            record = get_record(store, type_id, subject, exclude=exclude or None)
+        except ValueError:
+            record = None
+    lora_entry = record.get("lora") if isinstance(record, dict) else None
+    subject_lora = lora_entry if isinstance(lora_entry, dict) else None
     # The voiceless-picture floor (issue #2391): a picture step whose own
     # words stand empty leaves the subject out of its own picture. The
     # area overview step declares no field for the place itself — its
@@ -391,12 +410,7 @@ def plan(game, kind: str, *, type_id: str, step: str, subject: str | None = None
     if store is not None and subject and w["kind"] in PICTURE_KINDS:
         keys = field_keys if field_keys is not None else spoken_keys(game, type_id, step, fields)
         if not subject_words(fields, keys):
-            from depthdriver.data import get as get_record
-
-            try:
-                doc = get_record(store, type_id, subject, exclude=exclude or None)
-            except ValueError:
-                doc = None
+            doc = record
             lore = (doc or {}).get("facets", {}).get("lore")
             description = lore.get("description") if isinstance(lore, dict) else None
             if isinstance(description, str) and description.strip():
@@ -404,7 +418,7 @@ def plan(game, kind: str, *, type_id: str, step: str, subject: str | None = None
     try:
         composed = compose(game, type_id, step, kind=w["kind"], fields=fields, field_keys=field_keys,
                            adjust=adjust, prompt=prompt, negative=negative, tags_pool=pool,
-                           known_rels=known_rels)
+                           known_rels=known_rels, subject_lora=subject_lora)
     except ValueError as exc:
         raise RunError(str(exc)) from None
     if w["kind"] == "review":  # the ask is the checklist text alone: no style lock, no references

@@ -133,7 +133,7 @@
  },
  {
     "path": "design/code-map.md",
-    "bytes": 13841,
+    "bytes": 13852,
     "raises": [
       {
         "from": 12272,
@@ -278,6 +278,12 @@
         "to": 13847,
         "reason": "issue #2313: the delivery-target seam \u2014 the code-map row for the target module and the verb-registration exemption for export_send",
         "issue": "#2313"
+      },
+      {
+        "from": 13841,
+        "to": 13852,
+        "reason": "issue #1013 piece C, the subject LoRA slot: register-lora (CLI + MCP twin + its doc rows), the subject tier in the style merge and composition, the run plan's subject-LoRA read, the verb-registration exemption, and the regenerated MCP/what-it-does inventories the new verb requires",
+        "issue": "#1013"
       }
     ]
   },
@@ -397,7 +403,7 @@
   },
  {
     "path": "design/mcp-server.md",
-    "bytes": 116512,
+    "bytes": 117685,
     "raises": [
       {
         "from": 99404,
@@ -506,6 +512,12 @@
         "to": 116515,
         "reason": "the sheet_patterns check (issue #2400): the new read's module, its CLI and MCP wiring and verb-registration exemption, and the operation's rows in the MCP inventory, its detail row and its what-it-does index entry",
         "issue": "#2400"
+      },
+      {
+        "from": 116512,
+        "to": 117685,
+        "reason": "issue #1013 piece C, the subject LoRA slot: register-lora (CLI + MCP twin + its doc rows), the subject tier in the style merge and composition, the run plan's subject-LoRA read, the verb-registration exemption, and the regenerated MCP/what-it-does inventories the new verb requires",
+        "issue": "#1013"
       }
     ]
   },
@@ -665,7 +677,7 @@
   },
  {
     "path": "docs/INDEX.md",
-    "bytes": 49311,
+    "bytes": 49751,
     "raises": [
       {
         "from": 44717,
@@ -756,6 +768,12 @@
         "to": 49311,
         "reason": "the sheet_patterns check (issue #2400): the new read's module, its CLI and MCP wiring and verb-registration exemption, and the operation's rows in the MCP inventory, its detail row and its what-it-does index entry",
         "issue": "#2400"
+      },
+      {
+        "from": 49311,
+        "to": 49751,
+        "reason": "issue #1013 piece C, the subject LoRA slot: register-lora (CLI + MCP twin + its doc rows), the subject tier in the style merge and composition, the run plan's subject-LoRA read, the verb-registration exemption, and the regenerated MCP/what-it-does inventories the new verb requires",
+        "issue": "#1013"
       }
     ]
   },

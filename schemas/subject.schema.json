@@ -758,6 +758,45 @@
         }
       }
     },
+    "lora": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "description": "The subject's own trained LoRA (issue #1013, piece C): the file name it stands installed under in ComfyUI's models/loras, the strength composition applies it at, the trigger it was trained with, and its provenance — the dataset manifest and the run folder that produced it, both content-relative citations, so the LoRA stays citable to its pool, its dataset and its run the way the dataset manifest keeps training images citable. Written by `dd data register-lora` from a training run's record (dd.train-run/1); composition reads it as the subject tier of the style merge, heading the composed LoRA list. A record written before the slot existed carries none, and composition reads none as no subject LoRA.",
+      "required": [
+        "name",
+        "strength",
+        "dataset",
+        "run"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "The LoRA's file name as installed in ComfyUI's models/loras — a name, never a path."
+        },
+        "strength": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "trigger": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The trigger the LoRA was trained with, from its dataset's record; nothing when the dataset carried none."
+        },
+        "dataset": {
+          "type": "string",
+          "description": "The dataset manifest the LoRA trained from, as a content-relative citation (for example datasets/<name>/manifest.json)."
+        },
+        "run": {
+          "type": "string",
+          "description": "The training run folder that produced the LoRA, as a content-relative citation (for example datasets/<name>.runs/<stamp>)."
+        }
+      }
+    },
     "review": {
       "type": "object",
       "description": "The record's review block: Store.blank writes it empty, and the store legislates no interior shape for it — what a review leaves here is the review surface's own record, carried with the subject the way the studio block is."

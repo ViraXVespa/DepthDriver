@@ -1763,6 +1763,26 @@ def cmd_train_lora(args) -> int:
     return 0
 
 
+def cmd_register_lora(args) -> int:
+    from pathlib import Path as _Path
+
+    from depthdriver.data.lora import register_lora
+    try:
+        type_id, subject_id = _split(args.subject)
+        report = register_lora(_store(args), type_id, subject_id, _Path(args.run),
+                               strength=args.strength, by=args.by)
+    except ValueError as exc:
+        print(f"{NAME}: {exc}")
+        return 1
+    if args.json:
+        print(json.dumps(report, indent=1))
+    else:
+        entry = report["entry"]
+        print(f"registered {entry['name']} on {report['subject']} "
+              f"(strength {entry['strength']}, trigger {entry['trigger']!r})")
+        print(f"installed {report['installed']}")
+        print(f"provenance: dataset {entry['dataset']}, run {entry['run']}")
+    return 0
 
 
 def cmd_export_subject(args) -> int:
@@ -2229,6 +2249,14 @@ def add_parser(sub) -> None:
     tl.add_argument("--game", default=argparse.SUPPRESS)
     tl.add_argument("--json", action="store_true", help="print the run record")
     tl.set_defaults(fn=cmd_train_lora)
+    rl = d.add_parser("register-lora", help="register a training run's trained LoRA onto its subject: install the run folder's .safetensors into ComfyUI's models/loras under its recorded name and write the registration (name, strength, trigger, dataset and run citations) onto the subject record, so the subject's runs compose with its own LoRA heading the list")
+    rl.add_argument("subject", help="the subject, as type/id")
+    rl.add_argument("--run", required=True, help="the training run folder (from dd data train-lora) whose output is registered")
+    rl.add_argument("--strength", type=float, default=None, help="the strength composition applies the LoRA at (default 1.0); the record's value is what composition reads thereafter")
+    rl.add_argument("--by", help="who registered it (default: [me] name in the host file)")
+    rl.add_argument("--game", default=argparse.SUPPRESS)
+    rl.add_argument("--json", action="store_true", help="print the registration report")
+    rl.set_defaults(fn=cmd_register_lora)
     xs = d.add_parser("export-subject", help="export one subject as a portable bundle folder, for import into another project (its whole record and the files in its folder)")
     xs.add_argument("subject", help="the subject, as type/id")
     xs.add_argument("--out", help="the bundle folder (default: <subject>.subject in the export folder)")

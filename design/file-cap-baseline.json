@@ -318,7 +318,7 @@
   },
  {
     "path": "depthdriver/config/load.py",
-    "bytes": 45167,
+    "bytes": 45875,
     "raises": [
       {
         "from": 35228,
@@ -379,6 +379,12 @@
         "to": 45167,
         "reason": "issue #2390: the subject-scoping change's growth, stated against the refreshed base \u2014 the CONFIG.md passage and the scoped-record lines in the run surfaces (the per-file record stands in design/baseline-growth.d/2390-subject-scoping.json)",
         "issue": "#2390"
+      },
+      {
+        "from": 45167,
+        "to": 45875,
+        "reason": "issue #1013 piece C, the subject LoRA slot: register-lora (CLI + MCP twin + its doc rows), the subject tier in the style merge and composition, the run plan's subject-LoRA read, the verb-registration exemption, and the regenerated MCP/what-it-does inventories the new verb requires",
+        "issue": "#1013"
       }
     ]
   },
@@ -786,7 +792,7 @@
   },
  {
     "path": "depthdriver/data/cli.py",
-    "bytes": 115534,
+    "bytes": 117361,
     "raises": [
       {
         "from": 103812,
@@ -841,6 +847,12 @@
         "to": 115534,
         "reason": "the sheet_patterns check (issue #2400): the new read's module, its CLI and MCP wiring and verb-registration exemption, and the operation's rows in the MCP inventory, its detail row and its what-it-does index entry",
         "issue": "#2400"
+      },
+      {
+        "from": 115534,
+        "to": 117361,
+        "reason": "issue #1013 piece C, the subject LoRA slot: register-lora (CLI + MCP twin + its doc rows), the subject tier in the style merge and composition, the run plan's subject-LoRA read, the verb-registration exemption, and the regenerated MCP/what-it-does inventories the new verb requires",
+        "issue": "#1013"
       }
     ]
   },
@@ -1020,7 +1032,7 @@
   },
  {
     "path": "depthdriver/drivers/run.py",
-    "bytes": 38763,
+    "bytes": 39577,
     "raises": [
       {
         "from": 34375,
@@ -1039,6 +1051,12 @@
         "to": 38763,
         "reason": "issue #2391 (the voiceless-picture floor): the run planner gains the lore-description read \u2014 when a picture run's spoken words stand empty, the subject's lore description rides as its own words; the growth stands as recorded debt",
         "issue": "#2391"
+      },
+      {
+        "from": 38763,
+        "to": 39577,
+        "reason": "issue #1013 piece C, the subject LoRA slot: register-lora (CLI + MCP twin + its doc rows), the subject tier in the style merge and composition, the run plan's subject-LoRA read, the verb-registration exemption, and the regenerated MCP/what-it-does inventories the new verb requires",
+        "issue": "#1013"
       }
     ]
   },
@@ -1240,7 +1258,7 @@
  },
  {
     "path": "depthdriver/mcp/server.py",
-    "bytes": 209930,
+    "bytes": 211246,
     "raises": [
       {
         "from": 177543,
@@ -1355,6 +1373,12 @@
         "to": 209930,
         "reason": "the sheet_patterns check (issue #2400): the new read's module, its CLI and MCP wiring and verb-registration exemption, and the operation's rows in the MCP inventory, its detail row and its what-it-does index entry",
         "issue": "#2400"
+      },
+      {
+        "from": 209930,
+        "to": 211246,
+        "reason": "issue #1013 piece C, the subject LoRA slot: register-lora (CLI + MCP twin + its doc rows), the subject tier in the style merge and composition, the run plan's subject-LoRA read, the verb-registration exemption, and the regenerated MCP/what-it-does inventories the new verb requires",
+        "issue": "#1013"
       }
     ]
   },
@@ -2119,13 +2143,19 @@
   },
  {
     "path": "depthdriver/style/compose.py",
-    "bytes": 14279,
+    "bytes": 14621,
     "raises": [
       {
         "from": null,
         "to": 14279,
         "reason": "issue #2390: the subject-scoping change's growth, stated against the refreshed base \u2014 the CONFIG.md passage and the scoped-record lines in the run surfaces (the per-file record stands in design/baseline-growth.d/2390-subject-scoping.json)",
         "issue": "#2390"
+      },
+      {
+        "from": 14279,
+        "to": 14621,
+        "reason": "issue #1013 piece C, the subject LoRA slot: register-lora (CLI + MCP twin + its doc rows), the subject tier in the style merge and composition, the run plan's subject-LoRA read, the verb-registration exemption, and the regenerated MCP/what-it-does inventories the new verb requires",
+        "issue": "#1013"
       }
     ]
   },
@@ -2805,7 +2835,7 @@
  },
  {
     "path": "tools/verb_registration.py",
-    "bytes": 31695,
+    "bytes": 32296,
     "raises": [
       {
         "from": 30432,
@@ -2830,6 +2860,12 @@
         "to": 31695,
         "reason": "the sheet_patterns check (issue #2400): the new read's module, its CLI and MCP wiring and verb-registration exemption, and the operation's rows in the MCP inventory, its detail row and its what-it-does index entry",
         "issue": "#2400"
+      },
+      {
+        "from": 31695,
+        "to": 32296,
+        "reason": "issue #1013 piece C, the subject LoRA slot: register-lora (CLI + MCP twin + its doc rows), the subject tier in the style merge and composition, the run plan's subject-LoRA read, the verb-registration exemption, and the regenerated MCP/what-it-does inventories the new verb requires",
+        "issue": "#1013"
       }
     ]
   },
