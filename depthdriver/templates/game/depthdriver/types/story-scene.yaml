@@ -80,6 +80,11 @@ steps:
       label: Framing
       kind: text
       help: The shot, in your own words — a wide establishing shot, a close two-shot, a detail.
+    - key: clip
+      label: Make a clip
+      kind: bool
+      default: false
+      help: Tick when this panel is to be filmed as well as drawn — the panels step's Make the panel clips act makes a short video of it, starting from the panel's approved picture, and the step is not finished until an approved clip stands against the panel too. Leave it unticked for a panel that only ever stands still.
     - key: slot
       label: Slot name
       kind: text
@@ -102,6 +107,7 @@ steps:
   - variant
   - tune
   - review
+  - film
   needs:
   - panels
 - id: script

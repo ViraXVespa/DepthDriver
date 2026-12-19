@@ -257,6 +257,190 @@ class PanelsMixin:
                                                 **({"words": u["words"]} if u.get("words") else {})} for u in used]),
                 "used": used}
 
+    def _film(self, job: Job, subject_id: str, args: dict) -> dict:
+        """Film the panels that ask for a clip: compile the scene's clip
+        plan (style/film.py — the one compile), then run its takes in
+        order through the route-neutral seam, registering each take
+        against its panel.
+
+        The chain's gates are the record's own standings, not judgement
+        calls: the compile refuses in plain words when an asking panel
+        holds no approved picture to start from; only an approved
+        picture is a take's first frame; and the seam's planning-time
+        capability refusal stands before anything executes — a route
+        that cannot make a video (an agent backend without the
+        image-to-video capability, a game with no video workflow set
+        up) refuses with its own words, never mid-run. The take queue
+        is the compiled plan itself: segments in panel-table order,
+        takes in order, each take rendered only from the compiled
+        segment — its prompt and frames as compiled when the job
+        started — and the plan record stands in the step's gen folder
+        beside the takes. A take's route and cost ride its registry
+        entry the way a seam run's step record carries them, so a
+        panel's clip says how it was made.
+
+        The route is the game's declared one, resolved the standing way
+        (drivers/backends.py for_game): the local route runs through
+        the studio's ComfyUI client, as the picture jobs do; an agent
+        route waits inside the job on the take's own session — one
+        session folder per take under the job's name, named in the
+        request the run emits, so two takes never share an answer —
+        and the answer files the take against its panel, as a seam
+        run's does. Where the route takes two pictures the next
+        panel's approved picture rides as the segment's last frame;
+        where it takes one, the compile's note says the frame stands
+        unfed, in the job's log — never silently dropped."""
+        from depthdriver.studio.backend import ApiError
+
+        import json
+
+        from depthdriver.comfy.client import ComfyCancelled
+        from depthdriver.drivers import backends as backends_mod
+        from depthdriver.drivers import run as runner
+        from depthdriver.style import film as film_comp
+
+        exclude = self._exclude_streams(args)
+        doc = self._load_for_run(subject_id, exclude)
+        step = job.step or ""
+        fields = ((doc.get("sections") or {}).get(step) or {}).get("data") or {}
+        over = self.overrides_for(subject_id, step)
+        run_prompt, run_negative, for_this_run = self.run_words(subject_id, step, args)
+        try:
+            takes = int(args.get("takes") or 1)
+        except (TypeError, ValueError):
+            raise ApiError(400, "Takes per panel must be a whole number") from None
+        if takes < 1 or takes > 4:
+            raise ApiError(400, "Takes per panel is between 1 and 4 — a take is a "
+                                "whole video run, and a panel that needs more looks "
+                                "is a panel to re-look at, not to out-roll")
+        seconds = args.get("seconds")
+        if seconds in (None, ""):
+            seconds = None
+        else:
+            try:
+                seconds = float(seconds)
+            except (TypeError, ValueError):
+                raise ApiError(400, "Length in seconds must be a number") from None
+            if seconds <= 0:
+                raise ApiError(400, "Length in seconds must be more than none")
+        adjust = str(args.get("text") or "")
+        named = str(args.get("panel") or "").strip() or None
+        try:
+            if named:
+                plan = film_comp.compile_panel(self.game, self.store, doc, step, named,
+                                               seconds=seconds, takes=takes, adjust=adjust)
+            else:
+                plan = film_comp.compile_scene(self.game, self.store, doc, step,
+                                               seconds=seconds, takes=takes, adjust=adjust)
+        except film_comp.FilmError as exc:
+            raise ApiError(400, str(exc)) from None
+        if not plan["segments"]:
+            raise ApiError(409, "No panel on this step asks for a clip. Tick "
+                                "'Make a clip' on a panel row first — or name the "
+                                "panel to film.", gate="fields", missing=["clip"],
+                           cmd="film")
+        try:
+            backend = backends_mod.for_game(self.game, str(args.get("backend") or "") or None)
+        except backends_mod.BackendError as exc:
+            raise ApiError(400, str(exc)) from None
+        slots: int | None = None
+        capabilities = None
+        if backend.id == "comfyui":
+            recipe = self.game.recipe(doc["type"], step) or {}
+            try:
+                slots = runner.video_picture_slots(self.game, recipe_model=recipe.get("model"))
+            except (runner.RunError, ValueError, OSError) as exc:
+                raise ApiError(400, str(exc)) from None
+        else:
+            capabilities = tuple(getattr(backend, "capabilities", ()) or ())
+        folder = self.wip() / "gen" / f"{subject_id}-{step}"
+        folder.mkdir(parents=True, exist_ok=True)
+        plan_path = folder / f"{subject_id}-{step}-film-plan.json"
+        plan_path.write_text(json.dumps(plan, indent=1) + "\n", encoding="utf-8")
+        total = sum(seg["takes"] for seg in plan["segments"])
+        made: list[Path] = []
+        used: list[dict] = []
+        done = 0
+        for seg in plan["segments"]:
+            frames, note = film_comp.frames_for(seg, self.game.root, slots=slots,
+                                                capabilities=capabilities)
+            if note:
+                job.emit("log", f"film: {note}")
+            for take in range(1, seg["takes"] + 1):
+                job.check_cancel()
+                done += 1
+                job.emit("stage", f"Filming panel {seg['panel']}"
+                                  + (f" — take {take} of {seg['takes']}" if seg["takes"] > 1 else ""),
+                         10 + 80 * (done - 1) // max(1, total))
+                before = {p.name for p in folder.iterdir()} if folder.is_dir() else set()
+                try:
+                    if backend.id == "comfyui":
+                        rplan = runner.run(self.game, "video", client=self.comfy_client,
+                                           dest=folder, type_id=doc["type"], step=step,
+                                           subject=subject_id, fields=fields, images=frames,
+                                           prompt=run_prompt or seg["prompt"],
+                                           negative=run_negative, seconds=seg["seconds"],
+                                           settings=over.get("settings"), store=self.store,
+                                           exclude_streams=exclude or None,
+                                           panel=seg["panel"],
+                                           cancelled=lambda: job.cancel_requested)
+                    else:
+                        from depthdriver.drivers import execute as execute_mod
+
+                        rplan = runner.run(self.game, "video", backend=backend,
+                                           dest=folder, type_id=doc["type"], step=step,
+                                           subject=subject_id, fields=fields, images=frames,
+                                           prompt=run_prompt or seg["prompt"],
+                                           negative=run_negative, seconds=seg["seconds"],
+                                           settings=over.get("settings"), store=self.store,
+                                           exclude_streams=exclude or None,
+                                           panel=seg["panel"],
+                                           emit=job.emit,
+                                           session_dir=execute_mod.session_dir(
+                                               self.game, f"{job.id}-{seg['panel']}-{take}"),
+                                           cancelled=lambda: job.cancel_requested)
+                except ComfyCancelled:
+                    raise Cancelled() from None
+                except runner.RunError as exc:
+                    raise ApiError(400, str(exc)) from None
+                for warning in rplan.warnings:
+                    job.emit("log", warning)
+                new = [p for p in rplan.saved if p.is_file()]
+                if not new:
+                    new = sorted(p for p in folder.iterdir()
+                                 if p.is_file() and p.name not in before)
+                if rplan.dest is not None and rplan.dest.is_file() and rplan.dest not in new:
+                    new.append(rplan.dest)
+                for p in new:
+                    made.append(p)
+                    used.append(self._used_entry(rplan, p,
+                                                 words="run" if for_this_run else None))
+                    used[-1].update({"panel": seg["panel"], "take": take,
+                                     "route": backend.id,
+                                     **({"tool": rplan.provenance["tool"]}
+                                        if rplan.provenance.get("tool") else {}),
+                                     **({"cost": rplan.provenance["cost"]}
+                                        if rplan.provenance.get("cost") not in (None, "") else {})})
+                job.emit("log", f"film: panel {seg['panel']} take {take} — "
+                                f"{len(new)} clip file(s) by the {backend.id} route")
+        job.check_cancel()
+        job.emit("log", f"film: saved {len(made)} clip file(s) to {self.rel(folder)}; "
+                        f"the plan stands at {self.rel(plan_path)}")
+        return {"ok": True, "outs": [self.rel(p) for p in made],
+                "plan": self.rel(plan_path),
+                "segments": [{**seg, "frames_fed": len(film_comp.frames_for(
+                    seg, self.game.root, slots=slots, capabilities=capabilities)[0])}
+                    for seg in plan["segments"]],
+                "added": self.register(subject_id, made, job,
+                                       extras=[{"seed": u["seed"], "settings": u["settings"],
+                                                "panel": u["panel"], "take": u["take"],
+                                                "route": u["route"],
+                                                **({"tool": u["tool"]} if u.get("tool") else {}),
+                                                **({"cost": u["cost"]} if u.get("cost") else {}),
+                                                **({"words": u["words"]} if u.get("words") else {})}
+                                               for u in used]),
+                "used": used}
+
     def _variant_colour_change(self, job: Job, subject_id: str, doc: dict, step: str,
                                start: Path, text: str, folder: Path) -> tuple[Path, dict] | None:
         """A variant whose words ask for one pure colour change, on a run
