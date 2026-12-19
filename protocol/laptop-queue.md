@@ -120,6 +120,53 @@ variable; the runner-level set that covers the other kinds is the
 #1146 runner update, made in `run-laptop-queue.ps1` in the agent
 workspace and installed on the laptop from there.
 
+## The queue root has one host (#2589)
+
+The queue root (`C:\Users\Vira\Muse\queue`) is a path on the
+GPU host's filesystem, and the family reaches it in two different
+ways — the difference is the whole of this section:
+
+- **Over SSH, as remote path text — the queue client
+  (`laptop-queue.py`), the heavy queue (`heavy-queue.py`) and the
+  smoke signal (`gpu-smoke-signal.py`).** Every use of the root
+  in these tools stands inside an ssh/scp command or a PowerShell
+  string the laptop executes. They never resolve the root as a
+  local path, on any host; no guard stands on them, because a
+  guard there would guard nothing.
+- **Locally, as this process's own filesystem — the feeder
+  (`tools/gpu_feeder.py`).** The feeder is the laptop-resident
+  half: the `Muse\GpuFeeder` cadence task runs it on the GPU
+  host, and its cycle reads and rewrites the registry, the
+  chain-routes record and the lane folders as local files under
+  the root.
+
+A Windows-shaped root on a non-Windows host resolves as a local
+relative path, silently — so a feeder run off its host reads and
+rewrites a phantom queue beside the caller and reports its state
+as the queue's. The specimen stands on #2589's face: a feeder
+staging record for #797, written 2026-12-14 into a phantom tree
+under the caller's working directory and never read by the real
+queue, in the middle of the #797/#802 unfed dispute; a stale
+`done:40` status read the same day is the same shape on the read
+side. The feeder's guard is a refusal, priced on the face: at the
+head of the cycle, before its first filesystem act (the feeder
+folder's mkdir is itself a phantom write), a Windows-shaped root
+(drive-letter or UNC) on a non-Windows host refuses in plain
+words — naming the root refused and the GPU host it belongs to —
+and writes nothing. A `--dry-run` refuses on the same terms: it
+would read the phantom tree and report it as the queue.
+Redirection through SSH is not the guard's form: the feeder is a
+stateful cycle over the registry, and an SSH rendering of its
+filesystem surface would be a second tool, not a guard. A local
+queue tree named by a this-host path (the unit tests' temp roots,
+a registry copy read deliberately) and any run on a Windows host
+stand unaffected.
+
+DD #2560's dispatch-identity field — the job identity a staged
+entry gains at dispatch, written by the dispatch act itself —
+belongs beside this section when that cure lands; it is not
+recorded here ahead of its own landing.
+
 ## The GPU feeder (#2025)
 
 The queue moves what it is handed; until #2025 nothing handed it
@@ -694,3 +741,11 @@ hidden consoles and were verified windowless by the same sampling.
   the running folder's contents: the status-text parse that
   read a finished job's orphan `.tmp` pair as a productive
   tenant for six polls over an empty lane is retired.
+- 2026-12-19 (#2589): the queue root has one host. The feeder
+  resolves its root locally and refuses a Windows-shaped root on
+  a non-Windows host before its first filesystem act, naming the
+  root and the GPU host it belongs to; the client, the heavy
+  queue and the smoke signal reach the root only over SSH and
+  carry no guard. The specimen is the 2026-12-14 phantom staging
+  record for #797; the per-member read and the refusal's pricing
+  stand on #2589's face and in the section above.
