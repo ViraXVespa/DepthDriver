@@ -26,7 +26,8 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { fetchInfo, get, post, PinRequired } from "../api";
+import { fetchInfo, get, post as apiPost, PinRequired } from "../api";
+import { ensureName } from "../shell/me";
 import { useToast } from "../shell/toast";
 import "../smoke/smoke.css";
 import {
@@ -46,6 +47,16 @@ import {
 import { watcherLine } from "../smoke/watcher";
 
 const ITEM_VIEW_KEY = "dd.studio.smoke.itemView";
+
+// Every post this surface makes leaves a record in the person's name
+// (a note, a verdict, a skip, a known-issue link), so the name ask
+// guards them all, in the legacy page's shape: the session's first
+// record asks before it posts, and the backend's own read of the
+// host file stamps the byline the answer set (issue #577; shell/me.ts).
+const post = async <T,>(path: string, body: unknown): Promise<T> => {
+  await ensureName();
+  return apiPost<T>(path, body);
+};
 
 // The bar's colour key, one clause per segment (issues #1048,
 // #1050, #1052 — the key the verdict line used to carry in its

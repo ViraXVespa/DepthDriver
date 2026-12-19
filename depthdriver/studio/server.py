@@ -6,8 +6,8 @@ retired the hand-rolled stdlib handler that used to serve from this
 module. What lives here now is what the shell, the CLI, the MCP server
 and the smoke/golden runners all build on:
 
-- WEB_DIR / APP_DIST_DIR: the phone page's files and the SPA's
-  committed bundle.
+- APP_DIST_DIR: the SPA's committed bundle — since the cutover
+  (#2477) the only frontend tree the shell serves.
 - MAX_BODY and COOKIE: the request body cap and the PIN cookie's name.
   With a PIN set (host file [studio].pin, DD_STUDIO_PIN or --pin),
   every /api/studio/ call needs the cookie that
@@ -36,7 +36,6 @@ from .backend import Backend
 from .demo import DemoBackend
 from .sim import SimBackend
 
-WEB_DIR = Path(__file__).resolve().parent / "web"
 # The SPA's committed build output (issue #714; step 0 is #757), served
 # by the FastAPI shell under /app/.
 APP_DIST_DIR = Path(__file__).resolve().parent / "app" / "dist"

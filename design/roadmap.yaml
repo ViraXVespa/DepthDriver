@@ -3259,3 +3259,18 @@ items:
       Filed on the Author's routing (2026-12-18, via main): console-era
       restyle transforms (the Solstice method) as evaluation candidates for
       the imaging suite — what travels is the method, not the weights.
+  - id: retire-the-bundle-carriage-rule-2517
+    title: "Retire the bundle carriage rule (#2107): the bundle rides as a generated file, rebuild-diff is the standing verify"
+    milestone: M17
+    issue: 2517
+    status: in-progress
+    group: studio-rebuild
+    want: >-
+      Filed by HQ on the Author's question (2026-12-19: "Is this more pinning
+      we don't need?"): the carriage rule retires — the bundle rides in the
+      same change as its sources, a generated file under the registry, with
+      build_app.py --check standing as CI's verify on app-touching changes;
+      #1209's decision (the bundle stays committed) is preserved entire. Built
+      inside the #2477 Studio cutover landing act as a commit-series in PR
+      #2509's batch, on the Author's word (2026-12-19 06:33 CST) that
+      dissolved the fold question by the batch form.

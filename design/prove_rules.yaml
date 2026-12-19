@@ -158,6 +158,16 @@ checks:
       - "depthdriver/smoke/\u006dedia.py|sound.wav"
       - "tests/unit/test_smoke.py|sound.wav"
       - "tools/build_demo.py|sim-hero-sim-front.png"
+      # The studio cutover's e2e port (issue #2477) removed the
+      # retired suite's hold helper — the long-press driver the
+      # legacy page's hold-to-edit needed; the app reaches the
+      # same places by tap. Its name survives in the 0.2.0
+      # roadmap's checked item for the feature it served, a dated
+      # historical record naming what was true then, not a route
+      # anything still takes. That surviving naming is confessed
+      # here; any other naming of the removed helper is drift
+      # and fails.
+      - "docs/ROADMAP-0.2.0.md|hold"
   docs-size:
     # The sweep limit stands declared here deliberately:
     # tools/carry_guard.py reads the docs-size limit from

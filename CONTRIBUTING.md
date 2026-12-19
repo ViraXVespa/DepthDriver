@@ -414,7 +414,7 @@ Every workflow and every action on a step is **Working**, **Broken** or **Untest
 
 ## Studio code
 
-`depthdriver/studio/web/` is plain ES modules and one stylesheet: no framework, no bundler. Keep it that way.
+`depthdriver/studio/app/` is the studio: a React + TypeScript app whose committed bundle (`app/dist/`) is what the shell serves. The old hand-rolled `web/` tree was retired at the cutover (issue #2477); the app is the only frontend.
 
 - Phone first: 412 px wide, tap targets of at least 36 px, no sideways scrolling.
 - Plain words on screen. File names, ids and JSON stay in the hidden *Details* panels.

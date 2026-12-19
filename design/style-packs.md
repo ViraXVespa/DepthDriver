@@ -60,7 +60,7 @@ Not fixed (bigger than a config default; questions 32 to 34):
   renaming it to a generic `finish` action. **Withdrawn after Vira's answer:** finishing is a *stage* of a
   subject's chain and pixelating is a *step* that can sit at several places in it. See signal-chain.md §7.3 for what
   `pixel` becomes and what happens to mark keys.
-- **Studio previews use `image-rendering: pixelated`** (thumbnails, the big picture, compare; `studio.css`):
+- **Studio previews use `image-rendering: pixelated`** (thumbnails, the big picture, compare; the studio stylesheet):
   right for pixel art, blocky for painted art. **Fixed in PR #62:** previews follow the pack's `preview`
   (crisp packs draw pixels hard, everything else smooth; smooth when no pack), set from the registry on every
   info load.

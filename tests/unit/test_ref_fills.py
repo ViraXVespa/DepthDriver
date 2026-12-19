@@ -478,14 +478,19 @@ class Studio(FillsBase):
         missing, _err = api.handle("GET", "/api/studio/subjects/nope/refs/fill", {})
         self.assertEqual(missing, 404)
 
+        # The page's poll discipline, on the app's RefsDoor since the
+        # cutover (#2477): while a fill run runs, the door polls the
+        # fill endpoint itself — never the whole subject — and the
+        # subject refresh rides the run's settling.
         page = (Path(__file__).resolve().parents[2]
-                / "depthdriver" / "studio" / "web" / "js" / "views_subject.js")
+                / "depthdriver" / "studio" / "app" / "src" / "surfaces" / "Subject.tsx")
         text = page.read_text(encoding="utf-8")
-        body = text[text.index("async function pollFillRun"):text.index("async function startFillRun")]
-        self.assertIn("get(`/subjects/${sid}/refs/fill`)", body)
-        self.assertNotIn("get(`/subjects/${sid}`)", body)
-        self.assertLess(body.index("!run.running"), body.index("refresh()"))
-        self.assertLess(body.index("refresh()"), body.index("paintFillLog"))
+        door = text.index("function RefsDoor")
+        body = text[door:text.index("\nfunction ", door + 10)]
+        self.assertIn("refsFillStatus(sid)", body)
+        self.assertIn("q.state.data?.run?.running ? 1500 : false", body)
+        self.assertLess(body.index("wasRunning.current && !running"),
+                        body.index('invalidateQueries({ queryKey: ["subject", sid] })'))
 
 
 class StudioPractice(TemplateBase):
