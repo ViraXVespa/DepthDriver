@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":null,"issue":"#2475","path":"depthdriver/smoke/specimens.py","reason":"the specimen record form gains the declaration (schema dd.smoke-specimens/2): specimens.py carries the /2 writer, its legs and readers","to":14986}]
