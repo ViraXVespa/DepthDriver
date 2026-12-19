@@ -1745,6 +1745,18 @@
     ]
   },
  {
+    "path": "depthdriver/smoke/specimens.py",
+    "bytes": 14986,
+    "raises": [
+      {
+        "from": null,
+        "to": 14986,
+        "reason": "the specimen record form gains the declaration (schema dd.smoke-specimens/2): specimens.py carries the /2 writer, its legs and readers",
+        "issue": "#2475"
+      }
+    ]
+  },
+ {
     "path": "depthdriver/smoke/verdicts.py",
     "bytes": 137052,
     "raises": [
@@ -2329,23 +2341,29 @@
   ]
  },
  {
-  "path": "tools/claims.py",
-  "bytes": 31618,
-  "raises": [
-   {
-    "from": 26914,
-    "to": 27280,
-    "reason": "the claimed-issue read asks for every state so the sweep's closed-issue backstop can see its issues, with the comment saying why (issue #2147)",
-    "issue": "#2147"
-   },
-   {
-    "from": 27280,
-    "to": 31618,
-    "reason": "claims move the desk: label with the claim: the desk: argument and login mapping, the label swap in claim(), and the marker-recorded return in _free() (issue #1900)",
-    "issue": "#1900"
-   }
-  ]
- },
+    "path": "tools/claims.py",
+    "bytes": 32540,
+    "raises": [
+      {
+        "from": 26914,
+        "to": 27280,
+        "reason": "the claimed-issue read asks for every state so the sweep's closed-issue backstop can see its issues, with the comment saying why (issue #2147)",
+        "issue": "#2147"
+      },
+      {
+        "from": 27280,
+        "to": 31618,
+        "reason": "claims move the desk: label with the claim: the desk: argument and login mapping, the label swap in claim(), and the marker-recorded return in _free() (issue #1900)",
+        "issue": "#1900"
+      },
+      {
+        "from": 31618,
+        "to": 32540,
+        "reason": "the hand-hold conversion in claim(): the already-yours reply now stands only when the bot's own claim stands, and a hold held by the hand-assignment fallback alone falls through to the standing sequence so the claim's label and marker stand in the same act (issue #2455)",
+        "issue": "#2455"
+      }
+    ]
+  },
  {
   "path": "tools/coupling.py",
   "bytes": 14772,
@@ -2413,35 +2431,41 @@
   ]
  },
  {
-  "path": "tools/fingerprint_records.py",
-  "bytes": 39395,
-  "raises": [
-   {
-    "from": null,
-    "to": 11868,
-    "reason": "the fingerprint-records guard step and its GUARD_INPUTS registration (issue #2212)",
-    "issue": "#2212"
-   },
-   {
-    "from": 11868,
-    "to": 20874,
-    "reason": "the verify verb (issue #2238): the landed read the fingerprint-records carry runs before and after the numbering — the fold and structural checks over the records set, in the tool that already carries check and land",
-    "issue": "#2238"
-   },
-   {
-    "from": 20874,
-    "to": 24160,
-    "reason": "the numbering read (issue #2238): check learns the pure numbering diff — the plan recomputed over the base's standing chain and each added record compared against the record it numbers",
-    "issue": "#2238"
-   },
-   {
-    "from": 24139,
-    "to": 39395,
-    "reason": "the draft verb: the PR-time derivation aid that fills a fingerprint move record's mechanical half — the fold and pin helpers, the per-view drafting, and the here/base derivations (issue #2100)",
-    "issue": "#2100"
-   }
-  ]
- },
+    "path": "tools/fingerprint_records.py",
+    "bytes": 43139,
+    "raises": [
+      {
+        "from": null,
+        "to": 11868,
+        "reason": "the fingerprint-records guard step and its GUARD_INPUTS registration (issue #2212)",
+        "issue": "#2212"
+      },
+      {
+        "from": 11868,
+        "to": 20874,
+        "reason": "the verify verb (issue #2238): the landed read the fingerprint-records carry runs before and after the numbering \u2014 the fold and structural checks over the records set, in the tool that already carries check and land",
+        "issue": "#2238"
+      },
+      {
+        "from": 20874,
+        "to": 24160,
+        "reason": "the numbering read (issue #2238): check learns the pure numbering diff \u2014 the plan recomputed over the base's standing chain and each added record compared against the record it numbers",
+        "issue": "#2238"
+      },
+      {
+        "from": 24139,
+        "to": 39395,
+        "reason": "the draft verb: the PR-time derivation aid that fills a fingerprint move record's mechanical half \u2014 the fold and pin helpers, the per-view drafting, and the here/base derivations (issue #2100)",
+        "issue": "#2100"
+      },
+      {
+        "from": 39395,
+        "to": 43139,
+        "reason": "the numbering route moves into the landing act (issue #2470): check's read generalized to the in-act numbering with the authored-half comparison and the re-record settle, land's base read from the merge-base, and the refusal texts rewritten to prescribe the in-act route",
+        "issue": "#2470"
+      }
+    ]
+  },
  {
   "path": "tools/front_door_check.py",
   "bytes": 21841

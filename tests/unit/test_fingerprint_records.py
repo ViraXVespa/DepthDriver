@@ -2,18 +2,23 @@
 issue #2212).
 
 Records are authored in flight unnumbered (next-<slug>.json, seq
-null) and the landing assigns the standing number, so these tests
-plant the change shapes in those terms: a record added with its
-number already assigned is named by the check, a standing record
-edited or removed is named, an unnumbered record passes, and the
-assignment plan numbers moves in landing order — a move's
-companion views sharing its number, distinct moves consecutive.
-The numbering lands as its own pull request (issue #2238), and
-the check's read of it is planted here too: a pure numbering —
-the assignment the plan computes over the base's chain, contents
-identical apart from seq — passes, while a numbering with altered
-contents, a number the plan does not assign over the base, or
-another change riding along is named per file. And verify, the
+null) and the landing assigns the standing number inside its own
+change, so these tests plant the change shapes in those terms: a
+record added with a number the landing does not assign is named
+by the check, a standing record edited or removed is named, an
+unnumbered record passes, and the assignment plan numbers moves
+in landing order — a move's companion views sharing its number,
+distinct moves consecutive. The numbering rides the landing act
+(issue #2470, generalizing the pure numbering of issue #2238),
+and the check's read of it is planted here too: a pure numbering
+— the assignment the plan computes over the base's chain,
+contents identical apart from seq — passes; a change numbering
+its own authored record in the same act passes; a numbering of a
+record standing at the base whose mechanical half stands
+re-recorded passes, while one whose authored half moved is
+named; a number the plan does not assign over the base, or an
+in-flight record riding alongside a numbering, is named per
+file. And verify, the
 landed read, is planted here: a chain that folds whole passes, a
 record standing in flight form is named on the strict read and
 permitted on the in-flight one, a seq that disagrees with its
@@ -119,11 +124,85 @@ class CheckTests(unittest.TestCase):
         head = {"071-1963.json": record(71), "072-9001.json": record(72)}
         self.assertEqual(fr.check(base, head), [])
 
-    def test_a_numbering_with_altered_contents_is_named(self):
+    def test_a_numbering_with_an_altered_authored_half_is_named(self):
+        """The re-record vehicle (issue #2470) carries the
+        mechanical half only: a numbering whose added record
+        rewrites the standing record's note — an authored field —
+        is not the record's numbering, and is named."""
         base = {"071-1963.json": record(71), "next-9001.json": record(None)}
-        altered = record(72).replace("bbbb0000bbbb0000",
-                                     "cccc0000cccc0000")
+        altered = record(72).replace("a synthetic move",
+                                     "a rewritten move")
         head = {"071-1963.json": record(71), "072-9001.json": altered}
+        problems = fr.check(base, head)
+        self.assertTrue(any("072-9001.json" in p for p in problems))
+
+    def test_a_numbering_with_a_rerecorded_mechanical_half_passes(self):
+        """The cure's own shape (issue #2470): the record standing
+        in flight at the base was written against a moved base, so
+        its supersedes and values stand re-derived on the merged
+        tree in the same act as its numbering — authored half
+        identical, seq the plan's — and the change passes."""
+        base = {"071-1963.json": record(71), "next-9001.json": record(None)}
+        rerecorded = record(72).replace("aaaa0000aaaa0000",
+                                        "ffff0000ffff0000").replace(
+                                            "bbbb0000bbbb0000",
+                                            "9999000099990000")
+        head = {"071-1963.json": record(71), "072-9001.json": rerecorded}
+        self.assertEqual(fr.check(base, head), [])
+
+    def test_a_rerecord_without_its_numbering_is_named(self):
+        """An in-place edit of a record standing in flight at the
+        base — the re-record attempted without the numbering act
+        that carries it — is named as any standing edit."""
+        base = {"071-1963.json": record(71), "next-9001.json": record(None)}
+        edited = record(None).replace("bbbb0000bbbb0000",
+                                      "cccc0000cccc0000")
+        head = {"071-1963.json": record(71), "next-9001.json": edited}
+        problems = fr.check(base, head)
+        self.assertTrue(any("next-9001.json" in p for p in problems))
+
+    def test_a_change_numbering_its_own_record_in_act_passes(self):
+        """The landing act itself (issue #2470): the change
+        authors the move and numbers its record in the same diff —
+        no in-flight record stands at the base for it, the number
+        is the plan's over the base's chain, and the change
+        passes."""
+        base = {"071-1963.json": record(71)}
+        head = {"071-1963.json": record(71), "072-9001.json": record(72)}
+        self.assertEqual(fr.check(base, head), [])
+
+    def test_a_change_numbering_its_own_record_off_plan_is_named(self):
+        base = {"071-1963.json": record(71)}
+        head = {"071-1963.json": record(71), "073-9001.json": record(73)}
+        problems = fr.check(base, head)
+        self.assertTrue(any("073-9001.json" in p for p in problems))
+
+    def test_a_numbering_and_a_base_record_numbered_together_pass(self):
+        """One landing act numbering two moves: the record
+        standing in flight at the base and the change's own, in
+        plan order over the base's chain."""
+        base = {"071-1963.json": record(71), "next-9001.json": record(None)}
+        own = move(73, "PRE_9002_ACTION_FINGERPRINTS",
+                   {"action:tile": "bbbb0000bbbb0000"},
+                   {"action:tile": "eeee0000eeee0000"})
+        head = {"071-1963.json": record(71), "072-9001.json": record(72),
+                "073-9002.json": own}
+        self.assertEqual(fr.check(base, head), [])
+
+    def test_a_numbering_leaving_a_companion_in_flight_is_named(self):
+        """A move is numbered whole or not at all: the action view
+        numbered while its territory companion stands in flight
+        at the head is not the plan's assignment for the move."""
+        companion = json.dumps(
+            {"seq": None, "pin": "PRE_9001_TERRITORY_ACTION_FINGERPRINTS",
+             "issues": ["#9001"], "note": "a synthetic move",
+             "supersedes": {"action:tile": "aaaa0000aaaa0000"},
+             "values": {}, "values_unrecorded": True},
+            indent=2, sort_keys=True) + "\n"
+        base = {"071-1963.json": record(71), "next-9001.json": record(None),
+                "next-9001-territory.json": companion}
+        head = {"071-1963.json": record(71), "072-9001.json": record(72),
+                "next-9001-territory.json": companion}
         problems = fr.check(base, head)
         self.assertTrue(any("072-9001.json" in p for p in problems))
 
