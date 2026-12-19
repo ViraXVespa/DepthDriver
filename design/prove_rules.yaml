@@ -118,6 +118,7 @@ checks:
       - "design/prove_rules.yaml|tools/carry_guard.py"
       - "design/prove_rules.yaml|tools/issue_sort.py"
       - "design/prove_rules.yaml|tools/pr_sweep.py"
+      - "design/prove_rules.yaml|pr_sweep.py"
       # The numbering of the substitution seam's fingerprint
       # move (issue #1808, record 092) removed the move's
       # in-flight record, tests/unit/smoke_fingerprints/
