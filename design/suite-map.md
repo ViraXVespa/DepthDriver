@@ -25,13 +25,13 @@ product row is named as such, with what it does prove
 stated — never silently rowed.
 
 The population, counted from the runners (2026-12-19): the
-unit suite's 203 modules; the guards phase's 22 guards
+unit suite's 204 modules; the guards phase's 22 guards
 (GUARD_INPUTS' registry, minus the three prove checks
 that stand addressed by the carried CHECK_SYSTEMS table
 and step 37's join, plus the release check the registry
 deliberately stands outside itself); the two e2e suites;
 and the five standalone suites (smoke, bench, golden,
-sizes, probe). 232 entries. The prove umbrella's checks
+sizes, probe). 233 entries. The prove umbrella's checks
 stand outside this record by design: their rows are the
 carried system's own table, and a second copy here would
 be the drift the agreement check (issue #2368, plan step
@@ -162,6 +162,7 @@ line.
 | test_ocr | Imaging | `tests/unit/test_ocr.py` |
 | test_ops | Ops | `tests/unit/test_ops.py` |
 | test_packs | Style | `tests/unit/test_packs.py` |
+| test_panel_packets | Style + MCP server | `tests/unit/test_panel_packets.py` |
 | test_pictures_registry | Core store & flow | `tests/unit/test_pictures_registry.py` |
 | test_pose_variants | Drivers | `tests/unit/test_pose_variants.py` |
 | test_posevar | Imaging | `tests/unit/test_posevar.py` |
