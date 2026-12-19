@@ -59,9 +59,9 @@ it up as a side quest.
   changelog check is never cured by renaming the file.
 - **The growth ledger is rendered at landing, never carried**
   (issues #2211/#2256): a PR carries its size-baseline records as
-  denominations in `design/baseline-growth.d/` and leaves
+  growth records in `design/baseline-growth.d/` and leaves
   `design/baseline-growth.json` as it stood at its base. When a
-  merge leaves denominations standing unrendered on main, the
+  merge leaves growth records standing unrendered on main, the
   landing desk opens the render PR as the last step of the same
   landing sequence: on a clean branch off current main, first
   `python tools/baseline_pawl.py --landed --allow-unrendered`
@@ -69,11 +69,11 @@ it up as a side quest.
   being rendered away), then `python tools/baseline_growth.py
   --write`, and a PR carrying the rendered ledger — plus its one
   changelog entry, like any PR. The pawl accepts exactly that
-  shape (the baselines and denominations standing as they stood
+  shape (the baselines and growth records standing as they stood
   at the base; the ledger the byte-exact render of them) and
   refuses every other ledger diff, so a render bundled with any
   other move in the pawl's surface, or rendered from a moved
-  base, comes back: if main moves denominations under the render
+  base, comes back: if main moves growth records under the render
   PR, merge main in and re-render. After it merges,
   `python tools/baseline_pawl.py --landed` on main reads the
   landed ledger whole. Until issue #2256 a workflow carried the

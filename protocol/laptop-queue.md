@@ -171,7 +171,7 @@ not a check.
   what the job's own prep will read; `--prep-timeout` bounds it
   (default 300 s). The registered entry carries the declaration
   (`prep_check`), and the feeder carries it onto the job file —
-  the denomination stands on the entry, so the check that runs
+  the declaration stands on the entry, so the check that runs
   is the one the job itself declares. The feeder judges only the
   declaration's shape (a present `prep_check` that is not a
   command string is skipped and named); it never re-runs the
@@ -197,11 +197,11 @@ not a check.
   the terminal state, and release is an agent act (unstage,
   re-stage) — the feeder never guesses past a failure. The
   condition rides onto the dispatched job file as provenance.
-- **An entry denominates its route, and failure is route-scoped
+- **An entry declares its route, and failure is route-scoped
   (#2394, as amended by the Author 2026-12-17: "Shouldn't it flag
   that route as broken and move on to the next queued job that
   uses different routes?").** `stage --route <name>` declares the
-  driver / workflow identity the entry runs; the denomination is
+  driver / workflow identity the entry runs; the declaration is
   a requirement for a promotable entry, like a complete payload —
   stage refuses without it, and the feeder holds a route-less
   entry, named. When a feeder job lands failed / refused, its
@@ -216,15 +216,15 @@ not a check.
   where its evidence stands). The broken route's diagnosis
   proceeds off the channel; moving on never re-runs the broken
   route. The discipline that makes moving on possible is the
-  staging desks': denominated successors are staged as they are
-  denominated, so a failure leaves the queue somewhere to go.
+  staging desks': declared successors are staged as they are
+  declared, so a failure leaves the queue somewhere to go.
 - **The feeder number derives from the issue's `priority:*`
   label.** Two priority scales exist — this numeric one and the
   issues' `priority:critical/high/medium/low` labels — and the
   number is a translation of the label, declared once, here:
   `priority:critical` stages at feeder 4, `priority:high` at 3,
   `priority:medium` at 2, `priority:low` at 1. An issue carrying
-  no priority label stages at 2 until triage denominates it.
+  no priority label stages at 2 until triage declares it.
   Within a band, the feeder's standing order governs — priority
   first, then age. The staging desk reads the label and writes
   the number the mapping gives; the number is never set by hand.
@@ -330,11 +330,11 @@ beside it.
   beneficial). The caps are named settings in `queue\settings.json`
   on the laptop, read by the runners and the feeder each cycle (a
   change lands without a restart) and surfaced by
-  `laptop-queue.py status`. The starting denomination, from the
+  `laptop-queue.py status`. The starting values, from the
   host's shape (i9-11980HK, 8 physical / 16 logical cores — the
   other half of the machine is the GPU tenant's orchestration and
   the resident substrate): `cpu_lane_cores: 8`, `cpu_lane_cap: 2`.
-  They are starting denominations, not verdicts: the
+  They are starting values, not verdicts: the
   alongside-measurement below is the evidence that redraws them.
   The lane is FIFO within itself (priority, then age), its
   recovery is lane-scoped (a dead CPU runner's `running-cpu\` jobs
@@ -347,7 +347,7 @@ beside it.
   job before any file is written (GR #1170).
 - **First tenants, and the measurement that matters.** GR #946's
   Windows witness batches are the lane's first tenants. The
-  acceptance measurement is denominated on #2353: a tuning
+  acceptance measurement is recorded on #2353: a tuning
   iteration's wall time with a witness batch alongside versus
   without. If the CPU lane taxes the GPU tenant, the boundary is
   redrawn with that evidence on the record. No measurement exists
@@ -486,11 +486,11 @@ the job's life, and they leave when it does.
   the job file's mtime (the move-in: the start) and its output
   streams' mtimes (a batch job's `<id>-stepN` streams included).
   A standing job silent past the stall window — 1800 seconds,
-  denominated on #2353 from the channel's own record (the r7
+  recorded on #2353 from the channel's own record (the r7
   re-standing job's 21 legitimate silent minutes against the
   GR #1091 wedge's 69) — is no tenant: the signal names it
   stalled and the smoke-only accounting proceeds. `.tmp` files
-  with no standing job file denominate nothing.
+  with no standing job file state nothing.
 
 ## Every laptop task starts windowless (issue #1564)
 
@@ -580,7 +580,7 @@ hidden consoles and were verified windowless by the same sampling.
   shared-state touch from its own shape — runs in a CPU lane
   alongside the serial GPU line, under the named caps in
   `queue\settings.json` (`cpu_lane_cores: 8`, `cpu_lane_cap: 2`
-  at the first denomination). Everything undeclared or touching
+  when first stated). Everything undeclared or touching
   is GPU-class in effect and serializes exactly as before; the
   client stamps the outcome once (`class_effective` /
   `class_reason`) and every reader reads the stamp.
@@ -589,11 +589,11 @@ hidden consoles and were verified windowless by the same sampling.
   failure stops a route, not the channel. An entry may carry one
   release condition (`--after-entry` / `--after-job`), held
   visibly until the predecessor's job succeeds and dead-held,
-  named, when it cannot; and every entry denominates its route
+  named, when it cannot; and every entry declares its route
   (`--route`, required at stage), so a failed job flags its
   route broken on the queue's record and the promoter moves on
   to the next promotable job on a different route. The design
-  denomination, with the Author's amendment of the same day,
+  statement, with the Author's amendment of the same day,
   stands on issue #431.
 - 2026-12-18 (#2353 cure): the classifier's absent-list promotion
   is removed. A job declaring `class: "cpu"` with `touches`
