@@ -210,6 +210,11 @@ doors:
       story-scenes: design/dialogue-choices.md
       delivery: design/dialogue-choices.md
       validation: design/dialogue-choices.md
+  feeder-routes:
+    file: design/feeder-routes.md
+    read_when: "what a feeder route is: the route-form question (issue #2473), its collected substance, and the decision's standing record when it lands"
+    # jobs: none — one question record, taken whole — its parts are the question's, and they stand or fall together until the decision divides them.
+    jobs: {}
   game-data:
     file: design/game-data.md
     read_when: "the game data store: where a game's things, lore, dialogue and assets live"

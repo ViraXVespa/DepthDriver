@@ -1,5 +1,7 @@
+import fnmatch
 import importlib.util
 import os
+import re
 import subprocess
 import tempfile
 import unittest
@@ -259,6 +261,166 @@ class Selector(unittest.TestCase):
                 self.assertEqual(got, ["a.py", "b.py"])
         except (OSError, subprocess.CalledProcessError) as exc:
             self.skipTest(f"git not available: {exc}")
+
+
+def _suite_map_sections() -> dict[str, list[list[str]]]:
+    """design/suite-map.md's sections, each a list of table rows
+    (a row is its cells, the suite's name first)."""
+    text = (REPO / "design" / "suite-map.md").read_text(encoding="utf-8")
+    sections: dict[str, list[list[str]]] = {}
+    current = None
+    for line in text.splitlines():
+        if line.startswith("## "):
+            current = line[3:].strip()
+            sections[current] = []
+        elif (current is not None and line.startswith("| ")
+              and not line.startswith("| ---")
+              and not line.startswith("| Suite")):
+            sections[current].append(
+                [cell.strip() for cell in line.strip().strip("|").split("|")])
+    return sections
+
+
+def _section(sections: dict[str, list[list[str]]], head: str) -> list[list[str]]:
+    for name, rows in sections.items():
+        if name.startswith(head):
+            return rows
+    raise AssertionError(f"design/suite-map.md has no {head!r} section")
+
+
+def _unit_problems(record_names: set[str], tree_names: set[str]) -> list[str]:
+    problems = [f"unit module {name} stands in tests/unit but the suite "
+                f"record does not name it" for name in sorted(tree_names - record_names)]
+    problems += [f"the suite record names unit module {name}, which does "
+                 f"not stand in tests/unit" for name in sorted(record_names - tree_names)]
+    return problems
+
+
+# The prove umbrella's own checks among the registry's guards, as the
+# suite record's population note states them. The umbrella denominates
+# them (the carried CHECK_SYSTEMS table in gameright-prove, joined to
+# this tree by issue #2367's step), not the guards phase, so the
+# record's guards section does not carry them. The set is stated here
+# rather than read from the carried package for a plain reason:
+# nothing in this tree imports gameright — the coupling is the CLI and
+# the coupled venv, and the CI environments that run this module
+# (the floor job, the test shards) install requirements.txt only. The
+# statement's provenance is the record's note and the carried table,
+# both read at this check's landing (issue #2368); if the umbrella
+# ever drops one of the three, the pin below fails naming it, and if
+# it ever takes a fourth registry guard, the record's next edit is
+# where that shows — the one direction this check cannot make loud,
+# stated rather than hidden.
+PROVE_GUARDS = {"contracts", "file_cap", "load_graph"}
+
+
+def _guard_problems(record_names: set[str], registry: set[str]) -> list[str]:
+    """The record's guards section names the guards registry minus the
+    prove umbrella's own checks (PROVE_GUARDS), plus release."""
+    expected = (registry - PROVE_GUARDS) | {"release"}
+    problems = [f"guard {name} stands in the registry but the suite "
+                f"record's guards section does not name it"
+                for name in sorted(expected - record_names)]
+    problems += [f"the suite record's guards section names {name}, which "
+                 f"is not a guards-phase guard (a prove check is "
+                 f"denominated by the prove ruleset, not this section)"
+                 for name in sorted(record_names - expected)]
+    return problems
+
+
+class SuiteMapAgreement(unittest.TestCase):
+    """The suite record and the selection tables agree (issue #2368).
+
+    design/suite-map.md is the suite record (issue #2367);
+    tools/affected_tests.py's tables — ALWAYS_RUN, GUARD_INPUTS,
+    FULL_TRIGGERS — are the selection machinery's hand-kept parallel.
+    These pins convert the drift between them from silent to loud: a
+    suite added without its record line, a guard renamed on one side
+    only, a table entry naming a path that does not stand — each
+    fails here, on the change that makes it. The check verifies
+    agreement, not judgement: which suites join ALWAYS_RUN and which
+    inputs join a guard stay human calls, recorded in the tables'
+    own comments. This module is itself in ALWAYS_RUN, so the pins
+    run on every PR and in the full suite on main.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        cls.sections = _suite_map_sections()
+        cls.unit_rows = _section(cls.sections, "Unit")
+        cls.guard_rows = _section(cls.sections, "Guards")
+
+    def test_the_records_unit_section_is_the_trees_unit_modules(self):
+        record_names = [row[0] for row in self.unit_rows]
+        self.assertEqual(len(record_names), len(set(record_names)),
+                         "the record names a unit module twice")
+        tree_names = {p.stem for p in (REPO / "tests" / "unit").glob("test_*.py")}
+        self.assertEqual(_unit_problems(set(record_names), tree_names), [])
+
+    def test_the_records_unit_rows_name_their_own_files(self):
+        for row in self.unit_rows:
+            named = f"tests/unit/{row[0]}.py"
+            self.assertIn(f"`{named}`", row[2], row[0])
+            self.assertTrue((REPO / named).is_file(), named)
+
+    def test_the_records_guards_section_is_the_registry_minus_the_prove_checks(self):
+        record_names = {row[0] for row in self.guard_rows}
+        problems = _guard_problems(record_names, set(at.GUARD_INPUTS))
+        self.assertEqual(problems, [])
+
+    def test_the_check_names_a_dropped_or_renamed_line(self):
+        # The pins above are not vacuous: feed the comparisons a
+        # record with a unit line dropped and a guard renamed, and
+        # the problems name both.
+        tree_names = {p.stem for p in (REPO / "tests" / "unit").glob("test_*.py")}
+        dropped = set(tree_names) - {sorted(tree_names)[0]}
+        problems = _unit_problems(dropped, tree_names)
+        self.assertEqual(len(problems), 1)
+        self.assertIn(sorted(tree_names)[0], problems[0])
+        record_names = {row[0] for row in self.guard_rows}
+        renamed = (record_names - {"floor"}) | {"floors"}
+        problems = _guard_problems(renamed, set(at.GUARD_INPUTS))
+        self.assertTrue(any("floor" in p for p in problems), problems)
+
+    def test_the_always_run_set_stands_in_the_record(self):
+        record_names = {row[0] for row in self.unit_rows}
+        always = {module.rsplit(".", 1)[1] for module in at.ALWAYS_RUN}
+        self.assertLessEqual(always, record_names)
+
+    def test_the_tables_named_paths_stand(self):
+        files = [p.relative_to(REPO).as_posix() for p in REPO.rglob("*")
+                 if p.is_file() and ".git" not in p.parts]
+
+        def stands(pattern: str) -> bool:
+            if pattern.endswith("/"):
+                return (REPO / pattern).is_dir()
+            if "*" in pattern:
+                return any(fnmatch.fnmatch(name, pattern) for name in files)
+            return (REPO / pattern).is_file()
+
+        for pattern in list(at.FULL_TRIGGERS) + list(at.GUARD_MACHINERY):
+            self.assertTrue(stands(pattern),
+                            f"the tables name {pattern}, which does not stand")
+        for guard, patterns in at.GUARD_INPUTS.items():
+            for pattern in patterns:
+                self.assertTrue(
+                    stands(pattern),
+                    f"GUARD_INPUTS[{guard}] names {pattern}, which does not stand")
+
+    def test_the_records_e2e_files_are_the_runners_files(self):
+        runner_text = (REPO / "tools" / "check_pr.py").read_text(encoding="utf-8")
+        runner_files = set(re.findall(r"(tests/e2e/[\w.]+)", runner_text))
+        record_files = set()
+        for row in _section(self.sections, "E2E"):
+            record_files |= set(re.findall(r"`(tests/e2e/[\w.]+)`", row[2]))
+        self.assertEqual(record_files, runner_files)
+
+    def test_the_records_standalone_files_stand(self):
+        for row in _section(self.sections, "Standalone"):
+            for token in re.findall(r"`([^`]+)`", row[2]):
+                if "/" in token and (token.endswith(".py") or token.endswith("/")):
+                    self.assertTrue((REPO / token).exists(),
+                                    f"{row[0]} names {token}, which does not stand")
 
 
 if __name__ == "__main__":

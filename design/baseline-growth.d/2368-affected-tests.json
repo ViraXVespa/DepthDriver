@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":27642,"issue":"#2368","path":"tools/affected_tests.py","reason":"the suite-record agreement pin's registry note (issue #2368): GUARD_INPUTS' header now states the agreement the SuiteMapAgreement pins check, and the dead scenarios/ pattern retires — the growth is the note","to":27967}]
