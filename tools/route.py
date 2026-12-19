@@ -1,22 +1,29 @@
 #!/usr/bin/env python3
 """Route the board in one command: select a batch on the adopted organization's axes, route it to a desk.
 
-    python tools/route.py --row smoke --state buildable --desk pool --to-desk hq
-    python tools/route.py --row smoke --state buildable --desk pool --to-desk hq --execute
+    python tools/route.py --door smoke --state buildable --desk pool --to-desk hq
+    python tools/route.py --door studio-rebuild --job screens --state buildable --desk pool --to-desk hq --execute
 
-The organization (design/issue-organization.md) derives every issue's row from
-its record — the Predicted row birth field in its body, measured later against
-its pull request — and caches the derivation in the `row:` label for filtering.
-This tool routes on that derivation, never on a hand-passed label it cannot
-verify: an issue's row is read from its birth field first, then from its
+The organization (design/issue-organization.md, the 2026-12-18 revision)
+derives every issue's address from its record — its door, and the job
+under it where the record names one; the issue's system is read as the
+door's system from the filled map in design/routes.yaml. This tool
+routes on that derivation, never on a hand-passed label it cannot
+verify: an issue's address is read from its birth field first (the
+Predicted address field; standing records name the Predicted row, and
+the system they name is read under its door), then from its
 board-finish derivation comment (the comment whose head line is the
 `Board finish` marker, which records the exceptions the board finish
-stamped — issue #2118), and only then from the `row:` label, which is
-used only when it names a system design/code-map.md defines; a label that
-disagrees with the derivation is named as a stale cache, with the derivation
-winning. Issues whose record carries an exception instead of a row
-(`programme`, `door:<name>`, or no derivable row at all) are excluded from a
-row selection and named, never silently routed.
+stamped — issue #2118), and only then from the `row:` label, which
+caches the derivation's system and is used only when it names a system
+design/code-map.md defines; a label that disagrees with the derivation
+is named as a stale cache, with the derivation winning. Issues whose
+record carries an exception instead of an address (`programme`, or no
+derivable address at all) are excluded from a door selection and
+named, never silently routed. Selection is by the address: `--door`
+is the primary key, `--job` narrows it to the job under the door a
+record names; `--row` as a primary key is retired — a system is
+selected as its door's system, inside the address.
 
 The routing act is the claims grammar's act (tools/claims.py): for each issue,
 in the same breath, a comment whose first line is `/route`, naming the
@@ -39,6 +46,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
+from typing import NamedTuple
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 CODE_MAP_PATH = REPO_ROOT / "design" / "code-map.md"
@@ -123,7 +131,60 @@ def door_systems(path: Path = ROUTES_PATH) -> dict[str, list[str]]:
     return doors
 
 
-PREDICTED_ROW = re.compile(r"predicted row:?\s*\*{0,2}\s*:?\s*\*{0,2}\s*([^\n]+)", re.I)
+def door_jobs(path: Path = ROUTES_PATH) -> dict[str, list[str]]:
+    """{door: [job names]} from design/routes.yaml's filled `jobs:` keys.
+
+    Every door carries the key under the carried schema (step 27): a
+    mapping of job names to the door's doc, or `{}` — stated empty,
+    with its reason in the comment above it. A door the fill has not
+    reached carries no key and reads as no jobs, never as an empty
+    statement.
+    """
+    jobs: dict[str, list[str]] = {}
+    current = None
+    in_jobs = False
+    for line in path.read_text(encoding="utf-8").splitlines():
+        m = re.match(r"^  ([a-z0-9-]+):\s*$", line)
+        if m:
+            current, in_jobs = m.group(1), False
+            jobs.setdefault(current, [])
+            continue
+        if not current:
+            continue
+        if re.match(r"^    jobs:\s*\{\}\s*$", line):
+            jobs[current] = []
+            in_jobs = False
+            continue
+        if re.match(r"^    jobs:\s*$", line):
+            in_jobs = True
+            continue
+        if in_jobs:
+            m = re.match(r"^      ([a-z0-9-]+):", line)
+            if m:
+                jobs[current].append(m.group(1))
+            else:
+                in_jobs = False
+    return jobs
+
+
+class Derivation(NamedTuple):
+    """An issue's address, derived from its own record.
+
+    kind is "address" (door names the address's first half where the
+    record names one; job the job under it where the record names
+    one; system the row slug of the system the record names, read
+    under its door), "programme" (the spine exception:
+    citation-organized, no area key) or "underived". note names a
+    stale cache or an underived record, in the standing words.
+    """
+    kind: str
+    door: str | None
+    job: str | None
+    system: str | None
+    note: str | None
+
+
+PREDICTED_FIELD = re.compile(r"predicted (?:row|address):?\s*\*{0,2}\s*:?\s*\*{0,2}\s*([^\n]+)", re.I)
 
 
 DERIVATION_HEAD = "board finish"
@@ -149,65 +210,129 @@ def derivation_comment(issue: dict) -> str | None:
 
 
 def _derive_from_field(text: str, rows: dict[str, str], label_row: str | None,
-                       source: str) -> tuple[str, str | None, str | None]:
-    """Parse one Predicted row field's text (from `source`) into a derivation."""
+                       source: str, doors: dict[str, list[str]],
+                       jobs: dict[str, list[str]]) -> Derivation:
+    """Parse one Predicted address/row field's text (from `source`)."""
     text = text.strip().strip("*").strip()
     low = text.lower()
     if low.startswith("programme"):
-        return "programme", None, None
-    dm = re.match(r"door:([a-z0-9-]+)", low)
+        return Derivation("programme", None, None, None, None)
+    dm = re.match(r"door:([a-z0-9-]+)(?:\.([a-z0-9-]+))?", low)
     if dm:
-        return "door", dm.group(1), None
+        return Derivation("address", dm.group(1), dm.group(2), None, None)
     if low.startswith("none"):
         if "programme" in low:
-            return "programme", None, None
-        return "underived", None, f"{source} records no row"
+            return Derivation("programme", None, None, None, None)
+        return Derivation("underived", None, None, None, f"{source} records no row")
     if low.startswith("underdetermined"):
-        return "underived", None, f"{source} records the row as underdetermined"
+        return Derivation("underived", None, None, None,
+                          f"{source} records the row as underdetermined")
+    # The address in its own form: a door the filled map names, with the
+    # job under it where the record names one (`door.job`), or the door
+    # alone. A word the map does not name settles nothing here and
+    # falls through to the system read, exactly as an unknown word did.
+    dm = re.match(r"([a-z0-9-]+)\.([a-z0-9-]+)\b", low)
+    if dm and dm.group(1) in doors:
+        if dm.group(2) in jobs.get(dm.group(1), []):
+            return Derivation("address", dm.group(1), dm.group(2), None, None)
+        return Derivation("underived", None, None, None,
+                          f"{source} names no job under door {dm.group(1)}: "
+                          f"{dm.group(2)!r}")
+    # A door named exactly, as the field's first word: the address in
+    # its door-only form. Read before the system match because that
+    # match is a prefix match — `studio-rebuild` would otherwise read
+    # as the Studio system with trailing text. A word that is itself
+    # a system slug (game-data, mcp-server) is not read here: the
+    # system match below takes it, as the standing records name it.
+    first = low.split()[0].strip("`'\"()[],;:") if low.split() else ""
+    if first in doors and first not in rows:
+        return Derivation("address", first, None, None, None)
     for slug in sorted(rows, key=len, reverse=True):
         if low.startswith(slug) or low.startswith(rows[slug].lower()):
             note = None
             if label_row and label_row != slug:
                 note = f"stale cache: label row:{label_row}, derivation row:{slug}"
-            return "row", slug, note
+            return Derivation("address", None, None, slug, note)
     for alias, slug in ROW_ALIASES.items():
         if low.startswith(alias):
             note = None
             if label_row and label_row != slug:
                 note = f"stale cache: label row:{label_row}, derivation row:{slug}"
-            return "row", slug, note
-    return "underived", None, f"{source} names no code-map row: {text[:60]!r}"
+            return Derivation("address", None, None, slug, note)
+    # The door alone, named as the address. Read last: a name that is
+    # both a door and a system (game-data, mcp-server) reads as the
+    # system the standing records name; the `door:` form above is the
+    # disambiguation where a filer means the door itself.
+    first = low.split()[0].strip("`'\"()[],;:") if low.split() else ""
+    if first in doors:
+        return Derivation("address", first, None, None, None)
+    return Derivation("underived", None, None, None,
+                      f"{source} names no code-map row: {text[:60]!r}")
 
 
-def derive(issue: dict, rows: dict[str, str]) -> tuple[str, str | None, str | None]:
-    """(kind, value, note): an issue's derivation from its own record.
+def derive(issue: dict, rows: dict[str, str],
+           doors: dict[str, list[str]] | None = None,
+           jobs: dict[str, list[str]] | None = None) -> Derivation:
+    """An issue's address, derived from its own record.
 
-    kind is "row" (value = row slug), "programme", "door" (value = door name)
-    or "underived". The derivation is read wherever it stands, in order:
-    the birth field in the body first, then the board-finish derivation
-    comment, then the `row:` label — a cache of the derivation, used only
-    when neither record stands. Where the cache disagrees with the
-    derivation the derivation wins and the disagreement is returned as the
-    note (a stale cache, fixed on sight). A recorded exception (a
-    programme, a door, a recorded no-row or underdetermined) is returned as
-    that record, so a selection names it by its record rather than by the
-    absence of a birth field.
+    The derivation is read wherever it stands, in order: the birth
+    field in the body first, then the board-finish derivation
+    comment, then the `row:` label — a cache of the derivation's
+    system, used only when neither record stands. Where the cache
+    disagrees with the derivation the derivation wins and the
+    disagreement is returned as the note (a stale cache, fixed on
+    sight). A recorded exception (a programme, a recorded no-row or
+    underdetermined) is returned as that record, so a selection names
+    it by its record rather than by the absence of a birth field.
+    `doors` and `jobs` are the filled map's joins; a caller that
+    passes neither derives the standing records' forms (a `door:`
+    record, a system, the cache) and no door.job address.
     """
+    doors = doors if doors is not None else {}
+    jobs = jobs if jobs is not None else {}
     label_row = next((l[4:] for l in issue["labels"] if l.startswith("row:")), None)
-    m = PREDICTED_ROW.search(issue.get("body") or "")
+    m = PREDICTED_FIELD.search(issue.get("body") or "")
     if m:
-        return _derive_from_field(m.group(1), rows, label_row, "birth field")
+        return _derive_from_field(m.group(1), rows, label_row, "birth field",
+                                  doors, jobs)
     comment = derivation_comment(issue)
     if comment:
-        m = PREDICTED_ROW.search(comment)
+        m = PREDICTED_FIELD.search(comment)
         if m:
             return _derive_from_field(m.group(1), rows, label_row,
-                                      "derivation comment")
+                                      "derivation comment", doors, jobs)
     if label_row:
         if label_row in rows:
-            return "row", label_row, None
-        return "underived", None, f"cache label row:{label_row} names no code-map row"
-    return "underived", None, "no birth field, no derivation comment and no cache label"
+            return Derivation("address", None, None, label_row, None)
+        return Derivation("underived", None, None, None,
+                          f"cache label row:{label_row} names no code-map row")
+    return Derivation("underived", None, None, None,
+                      "no birth field, no derivation comment and no cache label")
+
+
+def doors_of(derivation: Derivation, doors: dict[str, list[str]],
+             rows: dict[str, str] | None = None) -> list[str]:
+    """The doors an address stands under: its own door where the record
+    names one, else every door the map joins to its system. A doorless
+    system stands under no door."""
+    if derivation.door:
+        return [derivation.door]
+    if derivation.system:
+        system = (rows or {}).get(derivation.system, derivation.system)
+        return sorted(d for d, systems in doors.items() if system in systems)
+    return []
+
+
+def address_text(derivation: Derivation, doors: dict[str, list[str]],
+                 rows: dict[str, str] | None = None) -> str:
+    """The address as a headline: `door` or `door.job`; for a record that
+    names only its system, the doors the map names for that system."""
+    if derivation.door:
+        return derivation.door + (f".{derivation.job}" if derivation.job else "")
+    named = doors_of(derivation, doors, rows)
+    if named:
+        return ", ".join(named)
+    return derivation.system or derivation.kind
 
 
 def marker(kind: str, **fields: str) -> str:
@@ -224,10 +349,10 @@ def read_marker(body: str) -> tuple[str, dict] | None:
 
 def selection_text(sel: dict) -> str:
     parts = []
-    if sel.get("row"):
-        parts.append(f"row:{sel['row']}")
     if sel.get("door"):
         parts.append(f"door:{sel['door']}")
+    if sel.get("job"):
+        parts.append(f"job:{sel['job']}")
     if sel.get("state"):
         parts.append(f"state:{sel['state']}")
     if sel.get("desk"):
@@ -244,47 +369,49 @@ def route_comment(number: int, dest: str, via: str, sel: dict) -> str:
         f"Routed to desk:{dest} as part of the {via} batch — selection: "
         f"{selection_text(sel)}. The `desk:` label moves to desk:{dest} in "
         f"the same act (tools/route.py).\n"
-        f"{marker('route', desk=dest, via=via.replace(':', '-'), selection=selection_text(sel).replace(' ', ''))}"
+        f"{marker('route', desk=dest, via=via.replace(':', '-').replace('.', '-'), selection=selection_text(sel).replace(' ', ''))}"
     )
 
 
 class Router:
     """Talks to GitHub only through `gh` (the claims.py client shape), so tests can fake it."""
 
-    def __init__(self, gh, rows: dict[str, str], doors: dict[str, list[str]], emit=print):
-        self.gh, self.rows, self.doors, self.emit = gh, rows, doors, emit
+    def __init__(self, gh, rows: dict[str, str], doors: dict[str, list[str]],
+                 jobs: dict[str, list[str]] | None = None, emit=print):
+        self.gh, self.rows, self.doors = gh, rows, doors
+        self.jobs = jobs if jobs is not None else {}
+        self.emit = emit
 
     def select(self, sel: dict) -> tuple[list[dict], list[str]]:
         """(members, named): the selection's membership, derived per issue.
 
         Every open issue is derived from its record; a member matches on
         every dimension the selection names. Non-members whose derivation
-        the selection had to pass over — exceptions under a row selection,
-        stale caches, underived records — are named, not dropped silently.
+        the selection had to pass over — exceptions under a door
+        selection, stale caches, underived records — are named, not
+        dropped silently.
         """
         members, named = [], []
         for n in self.gh.open_issues():
             issue = self.gh.issue(n)
-            kind, value, note = derive(issue, self.rows)
-            if note:
-                named.append(f"#{n}: {note}")
+            d = derive(issue, self.rows, self.doors, self.jobs)
+            if d.note:
+                named.append(f"#{n}: {d.note}")
             labels = issue["labels"]
             state = derive_state(labels)
             desk = next((l[5:] for l in labels if l.startswith("desk:")), None)
-            if sel.get("row"):
-                if kind == "programme":
-                    named.append(f"#{n}: programme exception — no row to select on")
-                    continue
-                if kind == "door":
-                    named.append(f"#{n}: door:{value} exception — routes by its door, not a row")
-                    continue
-                if kind == "underived":
-                    continue  # already named by its note, or carries no derivation at all
-                if value != sel["row"]:
-                    continue
             if sel.get("door"):
-                door_rows = {slugify(s) for s in self.doors.get(sel["door"], [])}
-                if not ((kind == "door" and value == sel["door"]) or (kind == "row" and value in door_rows)):
+                if d.kind == "programme":
+                    named.append(f"#{n}: programme exception — no address to select on")
+                    continue
+                if d.kind == "underived":
+                    continue  # already named by its note, or carries no derivation at all
+                if sel["door"] not in doors_of(d, self.doors, self.rows):
+                    continue
+                if sel.get("job") and d.job != sel["job"]:
+                    named.append(f"#{n}: at door:{sel['door']} with "
+                                 f"{('job ' + d.job) if d.job else 'no job named'} — "
+                                 f"not selected on job:{sel['job']}")
                     continue
             if sel.get("state") and state != sel["state"]:
                 continue
@@ -292,9 +419,11 @@ class Router:
                 continue
             if sel.get("needs") and f"needs:{sel['needs']}" not in labels:
                 continue
-            via = f"row:{value}" if kind == "row" else (f"door:{value}" if kind == "door" else kind)
-            members.append({"number": n, "title": issue.get("title", ""), "kind": kind,
-                            "value": value, "via": via, "state": state, "desk": desk})
+            via = ("door:" + d.door + (f".{d.job}" if d.job else "")) if d.door else \
+                (f"door:{sel['door']}" if sel.get("door") else d.kind)
+            members.append({"number": n, "title": issue.get("title", ""), "kind": d.kind,
+                            "door": d.door, "job": d.job, "system": d.system,
+                            "via": via, "state": state, "desk": desk})
         members.sort(key=lambda m: m["number"])
         return members, named
 
@@ -358,7 +487,7 @@ class Gh:
         d, _ = self._req("GET", f"/repos/{self.repo}/issues/{n}")
         # The derivation comment is read only when the body carries no
         # birth field (derive's precedence), so fetch comments only then.
-        comments = [] if PREDICTED_ROW.search(d.get("body") or "") else \
+        comments = [] if PREDICTED_FIELD.search(d.get("body") or "") else \
             self._pages(f"/repos/{self.repo}/issues/{n}/comments")
         return {"number": n, "state": d["state"], "title": d.get("title", ""),
                 "labels": [l["name"] for l in d["labels"]],
@@ -378,8 +507,8 @@ class Gh:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--row", help="select on the derived row (a code-map system slug, e.g. smoke)")
-    ap.add_argument("--door", help="select on a door (design/routes.yaml), by its exception or its systems join")
+    ap.add_argument("--door", help="select on a door (design/routes.yaml's filled map), the primary key")
+    ap.add_argument("--job", help="narrow the door selection to the job under it a record names")
     ap.add_argument("--state", choices=STATES,
                     help="select on the derived state (the consolidated vocabulary; "
                          "buildable is derived from the labels, never a label itself)")
@@ -390,19 +519,24 @@ def main(argv: list[str] | None = None) -> int:
                     help="perform the route (default: dry run — membership printed, nothing posted)")
     ap.add_argument("--repo", default=os.environ.get("GITHUB_REPOSITORY", "ViraXVespa/DepthDriver"))
     args = ap.parse_args(argv)
-    sel = {"row": args.row, "door": args.door, "state": args.state,
+    sel = {"door": args.door, "job": args.job, "state": args.state,
            "desk": args.desk, "needs": args.needs}
+    if args.job and not args.door:
+        ap.error("--job narrows a door selection: name --door with it")
     if not any(sel.values()):
-        ap.error("name at least one selection dimension (--row, --door, --state, --desk, --needs)")
-    rows = code_map_rows()
-    if args.row and args.row not in rows:
-        ap.error(f"--row {args.row} names no system in design/code-map.md")
+        ap.error("name at least one selection dimension (--door, --state, --desk, --needs)")
+    doors = door_systems()
+    jobs = door_jobs()
+    if args.door and args.door not in doors:
+        ap.error(f"--door {args.door} names no door in design/routes.yaml")
+    if args.job and args.job not in jobs.get(args.door, []):
+        ap.error(f"--job {args.job} names no job under door {args.door} in design/routes.yaml")
     token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
     if not token:
         print("route: no GH_TOKEN/GITHUB_TOKEN in the environment", file=sys.stderr)
         return 2
     gh = Gh(args.repo, token, os.environ.get("GITHUB_API_URL", "https://api.github.com"))
-    Router(gh, rows, door_systems()).route(sel, args.to_desk, execute=args.execute)
+    Router(gh, code_map_rows(), doors, jobs).route(sel, args.to_desk, execute=args.execute)
     return 0
 
 

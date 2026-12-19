@@ -1,0 +1,5 @@
+bump: minor
+ship: yes
+kind: changed
+
+The organization layer is restated on the restored address (issue #2471): design/issue-organization.md's birth field 1 is the predicted address — the door, and the job under it where the work names one — with the row read as the door's system from the filled map in design/routes.yaml, and `door:<name>` retired as an exception word (the doorless case stands in routes.yaml's `doorless_systems`). The issue sorter derives door-first: its suggestion headlines the address, the system named as the door's, and its marker carries the address. tools/route.py routes by the address: `--door` is the primary selection and `--job` narrows it to the job a record names; `--row` as a primary key is retired. The derivation's outputs are unchanged issue for issue — the same system, the same exception kind, the same stale-cache and underived notes over the whole open board, proved against the standing tools' read — with the address as the headline. Standing records naming the Predicted row are read as before, their systems read under their doors. The claim convention's mechanics are untouched; its key's restatement belongs to issue #2472.
