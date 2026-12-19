@@ -23,8 +23,8 @@ itself invalid and files nothing. The suite's exit is the divergence
 ledger (`divergences`), never a pass claim.
 
 Prior art, adopted rather than re-implemented: tools/claims.py's
-marker grammar (loaded from this directory and read through its own
-read_marker), the laptop queue client's verbs, the studio-smoke-read
+ledger read (loaded from this directory and read through its own
+latest_act), the laptop queue client's verbs, the studio-smoke-read
 tool's payload route, the hub gameright status reads (claims-check,
 packet, report, pr-verify), and the feeder-state ssh read the
 gpu-smoke-signal script uses. Divergences file in DepthDriver (the
@@ -198,16 +198,13 @@ def load_claims_module():
 
 
 def bot_state(comments: list[dict], claims_mod) -> dict:
-    """The claims bot's standing state on an issue, read through its
-    own markers: the latest claim/release marker and its holder."""
-    state = {"marker": None, "holder": None}
-    for comment in comments:
-        found = claims_mod.read_marker(comment.get("body") or "")
-        if found:
-            kind, fields = found
-            if kind in ("claim", "release"):
-                state = {"marker": kind, "holder": fields.get("holder")}
-    return state
+    """The claims bot's standing state on an issue, read through the
+    bot's own ledger read (issue #2532): the latest binding act — a
+    `/claim` or `/release` comment, or the sweep's lapse — and the
+    holder it names. The "marker" key keeps its name for the faces
+    that read it; it carries the act's kind now, not a marker's."""
+    kind, holder, _ = claims_mod.latest_act(comments)
+    return {"marker": kind, "holder": holder}
 
 
 def claims_check_live(text: str, issue: int, agent_needle: str) -> bool:

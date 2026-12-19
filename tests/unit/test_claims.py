@@ -24,6 +24,7 @@ class FakeGh:
     """The same methods as tools/claims.Gh, kept in memory."""
     def __init__(self, label="claimed"):
         self.issues, self.prs, self.next_id, self.clock = {}, {}, 1, T0
+        self.events = {}
         self.assignable = True
         self.label = label
         self.repo_label_set = ["claimed", "blocked", "desk:pool", "desk:hq", "desk:cutter", "desk:hub", "desk:marketing"]
@@ -31,10 +32,11 @@ class FakeGh:
     def add_issue(self, n, state="open", labels=(), assignees=()):
         self.issues[n] = {"number": n, "state": state, "labels": list(labels), "assignees": list(assignees),
                           "comments": [], "prs": []}
+        self.events[n] = [{"event": "labeled", "label": l, "at": cl.fmt_time(self.clock)} for l in labels]
 
-    def say(self, n, who, body, at=None):
+    def say(self, n, who, body, at=None, association="NONE"):
         at = at or self.clock
-        self.issues[n]["comments"].append({"id": self.next_id, "user": who, "body": body, "created_at": cl.fmt_time(at), "author_association": "NONE"})
+        self.issues[n]["comments"].append({"id": self.next_id, "user": who, "body": body, "created_at": cl.fmt_time(at), "author_association": association})
         self.next_id += 1
 
     # the client interface
@@ -51,9 +53,14 @@ class FakeGh:
     def add_label(self, n, label):
         if label not in self.issues[n]["labels"]:
             self.issues[n]["labels"].append(label)
+            self.events[n].append({"event": "labeled", "label": label, "at": cl.fmt_time(self.clock)})
 
     def remove_label(self, n, label):
         self.issues[n]["labels"].remove(label)
+        self.events[n].append({"event": "unlabeled", "label": label, "at": cl.fmt_time(self.clock)})
+
+    def label_events(self, n):
+        return list(self.events[n])
 
     def add_assignees(self, n, logins):
         if self.assignable:
@@ -93,6 +100,16 @@ def make(now=T0, **cfg):
     return gh, cl.Claims(gh, config, now=now)
 
 
+def claim_act(gh, c, n, who, desk=None):
+    """The production shape (issue #2532): the claimant's /claim comment
+    stands on the issue first — it is the act and its record — and the
+    bot answers it. Tests that read the hold back must go through here,
+    not call claim() on a bare face."""
+    body = "/claim" + (f" desk:{desk}" if desk else "")
+    gh.say(n, user(who), body, at=c.now)
+    return c.claim(n, who, desk)
+
+
 def at(minutes):
     return T0 + timedelta(minutes=minutes)
 
@@ -116,43 +133,48 @@ class Commands(unittest.TestCase):
         self.assertIn("ignored", cl.run_event(c, "issue_comment", pr))      # /claim means nothing on a PR
         bot = ev("/claim"); bot["comment"]["user"] = BOT
         self.assertIn("ignored", cl.run_event(c, "issue_comment", bot))
+        # The comment stands on the issue before the bot answers it — it
+        # is the act and its record (#2532), so the fake says it first.
+        gh.say(1, user("ana"), "/claim")
         self.assertEqual(cl.run_event(c, "issue_comment", ev("/claim")), "claimed")
+        gh.say(1, user("ana"), "/checkin")
         self.assertEqual(cl.run_event(c, "issue_comment", ev("/checkin")), "checked-in")
+        gh.say(1, user("ana"), "/release")
         self.assertEqual(cl.run_event(c, "issue_comment", ev("/release", author_association="NONE")), "released")
+        # The whole cycle posted nothing of the bot's: the three comments
+        # on the face are the claimant's own binding acts.
+        self.assertEqual([cm["user"]["login"] for cm in gh.issues[1]["comments"]], ["ana", "ana", "ana"])
 
     def test_checkin_from_the_pull_request(self):
         gh, c = make()
         gh.add_issue(1); gh.add_issue(30)          # 30 is the pull request's own conversation
-        c.claim(1, "ana")
+        claim_act(gh, c, 1, "ana")
         pr_event = lambda who, body: {"action": "created", "issue": {"number": 30, "pull_request": {}, "body": "Closes #1"},  # noqa: E731
                                       "comment": {"body": body, "user": user(who)}}
         self.assertEqual(cl.run_event(c, "issue_comment", pr_event("ana", "/checkin")), "checked-in")
-        self.assertIn("Checked in", gh.issues[1]["comments"][-1]["body"])
+        self.assertEqual(len(gh.issues[1]["comments"]), 1)                 # a checkin is answered by silence (#2532)
         self.assertEqual(cl.run_event(c, "issue_comment", pr_event("bo", "/checkin")), "pr-checkin-unlinked")
         self.assertEqual(cl.run_event(c, "issue_comment", pr_event("ana", "looks good")), "ignored (pull request)")
 
 
 class Claim(unittest.TestCase):
-    def test_claim_assigns_labels_and_explains_the_draft_pr_and_checkins(self):
+    def test_claim_assigns_labels_and_posts_nothing(self):
+        # The claim's record is the claimant's own /claim comment (#2532):
+        # the bot's acts are its writes — label, assignment — and its
+        # success path posts no notice of its own.
         gh, c = make()
         gh.add_issue(7)
-        self.assertEqual(c.claim(7, "ana"), "claimed")
+        gh.add_pr(20, 7, "cy", at(-200))                     # earlier work by someone else: still no pointer comment
+        self.assertEqual(claim_act(gh, c, 7, "ana"), "claimed")
         self.assertEqual(gh.issues[7]["assignees"], ["ana"])
         self.assertEqual(gh.issues[7]["labels"], ["claimed"])
-        body = gh.issues[7]["comments"][-1]["body"]
-        self.assertIn("@ana is on it", body)
-        self.assertIn("draft pull request", body)
-        self.assertIn("Closes #7", body)
-        self.assertIn("every 90 minutes", body)
-        self.assertIn("released at 2½ hours", body)
-        self.assertIn("14:30 UTC", body)                    # claimed 12:00 + 2½ hours
-        self.assertIn("/checkin", body)
-        self.assertEqual(cl.read_marker(body)[0], "claim")
+        self.assertEqual([cm["body"] for cm in gh.issues[7]["comments"]], ["/claim"])
+        self.assertEqual(c.holder(gh.issue(7), gh.comments(7)), ("ana", T0, True))
 
     def test_already_claimed_names_the_holder_and_expiry(self):
         gh, c = make()
         gh.add_issue(7)
-        c.claim(7, "ana")
+        claim_act(gh, c, 7, "ana")
         c2 = cl.Claims(gh, c.cfg, now=at(30))
         self.assertEqual(c2.claim(7, "bo"), "taken")
         self.assertEqual(gh.issues[7]["assignees"], ["ana"])              # one claimant only
@@ -164,7 +186,7 @@ class Claim(unittest.TestCase):
     def test_expiry_shown_moves_with_activity(self):
         gh, c = make()
         gh.add_issue(7)
-        c.claim(7, "ana")
+        claim_act(gh, c, 7, "ana")
         gh.say(7, user("ana"), "still here", at=at(60))
         c.claim(7, "bo")
         self.assertIn("15:30 UTC", gh.issues[7]["comments"][-1]["body"])
@@ -172,7 +194,7 @@ class Claim(unittest.TestCase):
     def test_holder_claiming_again_is_told_so(self):
         gh, c = make()
         gh.add_issue(7)
-        c.claim(7, "ana")
+        claim_act(gh, c, 7, "ana")
         self.assertEqual(c.claim(7, "ana"), "already-yours")
         self.assertEqual(gh.issues[7]["assignees"], ["ana"])
 
@@ -186,32 +208,29 @@ class Claim(unittest.TestCase):
     def test_hand_assignee_claiming_stands_the_claim_up(self):
         # Issue #2455 (probe P-01 at H1): the fixed form — a hand-set assignee
         # plus the holder's own /claim — drew "you already hold this one" and
-        # stood nothing up: no `claimed` label, no claim marker, while the
-        # release of the same hold wrote its marker. The claim convention's
+        # stood nothing up: no `claimed` label, no claim record, while the
+        # release of the same hold took effect. The claim convention's
         # moves are one act, so the holder's /claim converts the hand hold
-        # into the bot's claim in the same act, desk move included.
+        # into the bot's claim in the same act, desk move included; the
+        # /claim comment itself is the record the ledger read answers from.
         gh, c = make()
         gh.add_issue(7, labels=["desk:pool"], assignees=["ana"])
-        self.assertEqual(c.claim(7, "ana", desk="hq"), "claimed")
+        self.assertEqual(claim_act(gh, c, 7, "ana", desk="hq"), "claimed")
         self.assertEqual(sorted(gh.issues[7]["labels"]), ["claimed", "desk:hq"])
-        kind, fields = cl.read_marker(gh.issues[7]["comments"][-1]["body"])
-        self.assertEqual(kind, "claim")
-        self.assertEqual(fields["holder"], "ana")
         self.assertEqual(c.holder(gh.issue(7), gh.comments(7)), ("ana", T0, True))
-        # The release half of the same two-phase shape frees it, marker and all.
+        # The release half of the same two-phase shape frees it, silently.
         self.assertEqual(c.release_by(7, "ana", "NONE"), "released")
         self.assertEqual(gh.issues[7]["assignees"], [])
         self.assertEqual(gh.issues[7]["labels"], ["desk:pool"])
-        self.assertEqual(cl.read_marker(gh.issues[7]["comments"][-1]["body"])[0], "release")
+        self.assertEqual([cm["user"]["login"] for cm in gh.issues[7]["comments"]], ["ana"])
 
     def test_hand_assignee_claiming_without_a_desk_keeps_the_standing_labels(self):
         # The probe issue's own shape (#2450): desk:pool standing, no desk
-        # named — the claim stands its label and marker up and moves nothing else.
+        # named — the claim stands its label up and moves nothing else.
         gh, c = make()
         gh.add_issue(7, labels=["desk:pool", "probe"], assignees=["ana"])
-        self.assertEqual(c.claim(7, "ana"), "claimed")
+        self.assertEqual(claim_act(gh, c, 7, "ana"), "claimed")
         self.assertEqual(sorted(gh.issues[7]["labels"]), ["claimed", "desk:pool", "probe"])
-        self.assertEqual(cl.read_marker(gh.issues[7]["comments"][-1]["body"])[0], "claim")
 
     def test_closed_issue_cannot_be_claimed(self):
         gh, c = make()
@@ -219,23 +238,14 @@ class Claim(unittest.TestCase):
         self.assertEqual(c.claim(7, "ana"), "closed")
         self.assertEqual(gh.issues[7]["labels"], [])
 
-    def test_new_claimant_is_pointed_at_earlier_open_work(self):
-        gh, c = make()
-        gh.add_issue(7)
-        gh.add_pr(20, 7, "ana", at(-300))
-        gh.add_pr(21, 7, "cy", at(-200), state="closed")
-        c.claim(7, "bo")
-        body = gh.issues[7]["comments"][-1]["body"]
-        self.assertIn("#20 (by @ana)", body)
-        self.assertNotIn("#21", body)
-        self.assertIn("instead of starting over", body)
-
     def test_claim_still_works_when_github_will_not_assign(self):
+        # The claim is tracked by the label and the claim comment itself;
+        # the ledger read needs no assignee for a hold in the record.
         gh, c = make()
         gh.assignable = False
         gh.add_issue(7)
-        self.assertEqual(c.claim(7, "ana"), "claimed")
-        self.assertIn("tracked by the label", gh.issues[7]["comments"][-1]["body"])
+        self.assertEqual(claim_act(gh, c, 7, "ana"), "claimed")
+        self.assertEqual(gh.issues[7]["assignees"], [])
         self.assertEqual(c.holder(gh.issue(7), gh.comments(7))[0], "ana")
         self.assertEqual(c.claim(7, "bo"), "taken")
 
@@ -244,13 +254,13 @@ class Claim(unittest.TestCase):
         for n in range(1, 13):
             gh.add_issue(n)
         for n in range(1, 11):
-            self.assertEqual(c.claim(n, "ana"), "claimed")
+            self.assertEqual(claim_act(gh, c, n, "ana"), "claimed")
         self.assertEqual(c.claim(11, "ana"), "limit")
         self.assertEqual(gh.issues[11]["labels"], [])
         self.assertIn("#1, ..., #10", gh.issues[11]["comments"][-1]["body"])
-        self.assertEqual(c.claim(11, "bo"), "claimed")                      # others are not affected
+        self.assertEqual(claim_act(gh, c, 11, "bo"), "claimed")             # others are not affected
         c.release_by(1, "ana", "NONE")
-        self.assertEqual(c.claim(12, "ana"), "claimed")                     # a free slot again
+        self.assertEqual(claim_act(gh, c, 12, "ana"), "claimed")             # a free slot again
 
     def test_limit_is_configurable(self):
         gh, c = make(max_active_claims=1)
@@ -260,25 +270,30 @@ class Claim(unittest.TestCase):
 
 
 class Checkin(unittest.TestCase):
-    def test_holder_checks_in_and_sees_the_new_deadline(self):
+    def test_checkin_counts_and_posts_nothing(self):
+        # The /checkin comment itself is the activity the expiry reads;
+        # a successful checkin is answered by silence (#2532).
         gh, c = make()
         gh.add_issue(7)
-        c.claim(7, "ana")
+        claim_act(gh, c, 7, "ana")
+        gh.say(7, user("ana"), "/checkin", at=at(80))
         c2 = cl.Claims(gh, c.cfg, now=at(80))
         self.assertEqual(c2.checkin(7, "ana"), "checked-in")
-        self.assertIn("15:50 UTC", gh.issues[7]["comments"][-1]["body"])    # now + 2½ hours
+        self.assertEqual(len(gh.issues[7]["comments"]), 2)                 # the /claim and the /checkin, both hers
+        self.assertEqual(c2.claim(7, "bo"), "taken")
+        self.assertIn("15:50 UTC", gh.issues[7]["comments"][-1]["body"])    # checkin at 13:20 + 2½ hours
 
     def test_others_cannot_check_in(self):
         gh, c = make()
         gh.add_issue(7)
-        c.claim(7, "ana")
+        claim_act(gh, c, 7, "ana")
         self.assertEqual(c.checkin(7, "bo"), "not-holder")
         self.assertIn("@ana", gh.issues[7]["comments"][-1]["body"])
 
     def test_checkin_counts_as_activity(self):
         gh, c = make()
         gh.add_issue(7)
-        c.claim(7, "ana")
+        claim_act(gh, c, 7, "ana")
         gh.say(7, user("ana"), "/checkin", at=at(100))      # the comment is what counts
         self.assertEqual(cl.Claims(gh, c.cfg, now=at(130)).sweep(), [(7, "active")])
 
@@ -287,23 +302,18 @@ class Release(unittest.TestCase):
     def setUp(self):
         self.gh, self.c = make()
         self.gh.add_issue(7)
-        self.c.claim(7, "ana")
+        claim_act(self.gh, self.c, 7, "ana")
 
     def test_holder_releases(self):
         self.assertEqual(self.c.release_by(7, "ana", "NONE"), "released")
         self.assertEqual(self.gh.issues[7]["assignees"], [])
         self.assertEqual(self.gh.issues[7]["labels"], [])
-        body = self.gh.issues[7]["comments"][-1]["body"]
-        self.assertIn("free again", body)
-        self.assertIn("had not opened a pull request", body)
-        self.assertEqual(self.c.claim(7, "bo"), "claimed")                 # and someone else can take it
-
-    def test_release_points_at_the_draft_pr(self):
-        self.gh.add_pr(20, 7, "ana", at(5))
-        self.c.release_by(7, "ana", "NONE")
-        body = self.gh.issues[7]["comments"][-1]["body"]
-        self.assertIn("#20", body)
-        self.assertIn("gh pr checkout 20", body)
+        # A release posts nothing (#2532): the only comment on the face
+        # is the claimant's own /claim. The handoff pointer that the old
+        # release notice carried now rides the sweep's lapse note alone
+        # (see Sweep's release tests).
+        self.assertEqual([cm["body"] for cm in self.gh.issues[7]["comments"]], ["/claim"])
+        self.assertEqual(claim_act(self.gh, self.c, 7, "bo"), "claimed")   # and someone else can take it
 
     def test_maintainer_releases_anyones_claim(self):
         self.assertEqual(self.c.release_by(7, "maint", "OWNER"), "released")
@@ -328,7 +338,7 @@ class Sweep(unittest.TestCase):
     def claimed(self):
         gh, c = make(now=T0)
         gh.add_issue(7)
-        c.claim(7, "ana")
+        claim_act(gh, c, 7, "ana")
         return gh
 
     def sweep(self, gh, now, **cfg):
@@ -350,6 +360,9 @@ class Sweep(unittest.TestCase):
         self.assertIn("@ana", warn)
         self.assertIn("14:30 UTC", warn)
         self.assertIn("Open a **draft pull request**", warn)             # none opened yet
+        kind, fields = cl.read_sweep_mark(warn)                          # the sweep's own act record (#2532)
+        self.assertEqual(kind, "warned")
+        self.assertEqual(fields["holder"], "ana")
         self.assertEqual(gh.issues[7]["assignees"], ["ana"])               # still held
         self.assertEqual(self.sweep(gh, at(105)), [(7, "already-warned")])  # no second warning
         self.assertEqual(len(gh.issues[7]["comments"]), 2)
@@ -367,6 +380,9 @@ class Sweep(unittest.TestCase):
         self.assertEqual(gh.issues[7]["assignees"], [])
         self.assertEqual(gh.issues[7]["labels"], [])
         body = gh.issues[7]["comments"][-1]["body"]
+        kind, fields = cl.read_sweep_mark(body)                          # the lapse note is the sweep's act record
+        self.assertEqual(kind, "lapsed")
+        self.assertEqual(fields["holder"], "ana")
         self.assertIn("free again", body)
         self.assertIn("#20", body)
         self.assertEqual(self.sweep(gh, at(170)), [])                      # nothing left to look at
@@ -384,9 +400,12 @@ class Sweep(unittest.TestCase):
         gh = self.claimed()
         gh.add_pr(20, 7, "ana", at(10))
         self.sweep(gh, at(200))
+        # The continuation pointer rides the sweep's lapse note now —
+        # the one bot comment the cycle leaves behind (#2532).
+        self.assertIn("#20", gh.issues[7]["comments"][-1]["body"])
+        self.assertIn("gh pr checkout 20", gh.issues[7]["comments"][-1]["body"])
         c = cl.Claims(gh, dict(cl.DEFAULTS), now=at(205))
-        self.assertEqual(c.claim(7, "bo"), "claimed")
-        self.assertIn("#20 (by @ana)", gh.issues[7]["comments"][-1]["body"])
+        self.assertEqual(claim_act(gh, c, 7, "bo"), "claimed")
 
     def test_holder_comment_resets_the_clock(self):
         gh = self.claimed()
@@ -450,10 +469,10 @@ class Sweep(unittest.TestCase):
         self.assertEqual(self.sweep(gh, at(1)), [(7, "closed")])
         self.assertEqual(gh.issues[7]["labels"], [])
 
-    def test_released_claim_does_not_come_back_from_old_markers(self):
+    def test_released_claim_does_not_come_back_from_a_stray_label(self):
         gh = self.claimed()
         self.sweep(gh, at(160))
-        gh.add_label(7, "claimed")            # a stray label with no claim marker after the release
+        gh.add_label(7, "claimed")            # a stray label with no claim act after the release
         self.assertEqual(self.sweep(gh, at(170)), [(7, "skip")])
 
 
@@ -475,20 +494,18 @@ class ClaimDesk(unittest.TestCase):
         self.assertEqual(cl.desk_map(cfg), {"ana": "cutter", "bo": "hub"})
         self.assertEqual(cl.desk_map(cl.parse_config("")), {})
 
-    def test_claim_with_a_desk_argument_moves_the_label_and_records_the_prior(self):
+    def test_claim_with_a_desk_argument_moves_the_label(self):
         gh, c = make()
         gh.add_issue(7, labels=["desk:pool"])
-        self.assertEqual(c.claim(7, "ana", desk="cutter"), "claimed")
+        self.assertEqual(claim_act(gh, c, 7, "ana", desk="cutter"), "claimed")
         self.assertEqual(sorted(gh.issues[7]["labels"]), ["claimed", "desk:cutter"])
-        body = gh.issues[7]["comments"][-1]["body"]
-        fields = cl.read_marker(body)[1]
-        self.assertEqual(fields["desk"], "cutter")
-        self.assertEqual(fields["desk_was"], "pool")
-        self.assertIn("moves the board's desk label from `desk:pool` to `desk:cutter`", body)
+        # The prior desk is not recorded in any comment (#2532): the
+        # release re-derives it from the label timeline (see below).
 
     def test_the_event_route_carries_the_argument(self):
         gh, c = make()
         gh.add_issue(7, labels=["desk:pool"])
+        gh.say(7, user("ana"), "/claim desk:hub")
         ev = {"action": "created", "issue": {"number": 7}, "comment": {"body": "/claim desk:hub", "user": user("ana")}}
         self.assertEqual(cl.run_event(c, "issue_comment", ev), "claimed")
         self.assertIn("desk:hub", gh.issues[7]["labels"])
@@ -498,18 +515,17 @@ class ClaimDesk(unittest.TestCase):
         gh, c = make(desks=["ana=hub"])
         gh.add_issue(7, labels=["desk:pool"])
         gh.add_issue(8, labels=["desk:pool"])
-        self.assertEqual(c.claim(7, "ana"), "claimed")
+        self.assertEqual(claim_act(gh, c, 7, "ana"), "claimed")
         self.assertIn("desk:hub", gh.issues[7]["labels"])
-        self.assertEqual(c.claim(8, "ana", desk="cutter"), "claimed")
+        self.assertEqual(claim_act(gh, c, 8, "ana", desk="cutter"), "claimed")
         self.assertIn("desk:cutter", gh.issues[8]["labels"])
         self.assertNotIn("desk:hub", gh.issues[8]["labels"])
 
     def test_no_desk_known_moves_nothing(self):
         gh, c = make()
         gh.add_issue(7, labels=["desk:pool"])
-        self.assertEqual(c.claim(7, "ana"), "claimed")
+        self.assertEqual(claim_act(gh, c, 7, "ana"), "claimed")
         self.assertEqual(sorted(gh.issues[7]["labels"]), ["claimed", "desk:pool"])
-        self.assertNotIn("desk", cl.read_marker(gh.issues[7]["comments"][-1]["body"])[1])
 
     def test_a_desk_the_repo_does_not_carry_refuses_the_claim(self):
         gh, c = make()
@@ -521,28 +537,38 @@ class ClaimDesk(unittest.TestCase):
     def test_claim_under_the_standing_desk_does_not_churn_it(self):
         gh, c = make()
         gh.add_issue(7, labels=["desk:hq"])
-        self.assertEqual(c.claim(7, "ana", desk="hq"), "claimed")
+        self.assertEqual(claim_act(gh, c, 7, "ana", desk="hq"), "claimed")
         self.assertEqual(sorted(gh.issues[7]["labels"]), ["claimed", "desk:hq"])
-        self.assertNotIn("desk_was", cl.read_marker(gh.issues[7]["comments"][-1]["body"])[1])
+
+    def test_release_after_a_claim_under_the_standing_desk_keeps_that_desk(self):
+        # The timeline replay cures the marker form's edge: a claim that
+        # named the desk it already stood at recorded no prior desk, so
+        # its release returned the issue to the pool. The desk that stood
+        # before the claim is the desk itself, and the release keeps it.
+        gh, c = make()
+        gh.add_issue(7, labels=["desk:hq"])
+        claim_act(gh, c, 7, "ana", desk="hq")
+        self.assertEqual(c.release_by(7, "ana", "NONE"), "released")
+        self.assertEqual(gh.issues[7]["labels"], ["desk:hq"])
 
     def test_release_returns_the_desk_that_stood_before_the_claim(self):
         gh, c = make()
         gh.add_issue(7, labels=["desk:pool"])
-        c.claim(7, "ana", desk="cutter")
+        claim_act(gh, c, 7, "ana", desk="cutter")
         self.assertEqual(c.release_by(7, "ana", "NONE"), "released")
         self.assertEqual(gh.issues[7]["labels"], ["desk:pool"])
 
     def test_release_of_a_claim_taken_from_no_desk_returns_to_the_pool(self):
         gh, c = make()
         gh.add_issue(7)
-        c.claim(7, "ana", desk="hq")
+        claim_act(gh, c, 7, "ana", desk="hq")
         c.release_by(7, "ana", "NONE")
         self.assertEqual(gh.issues[7]["labels"], ["desk:pool"])
 
     def test_the_idle_sweeps_release_returns_the_desk_too(self):
         gh, c = make()
         gh.add_issue(7, labels=["desk:pool"])
-        c.claim(7, "ana", desk="cutter")
+        claim_act(gh, c, 7, "ana", desk="cutter")
         later = cl.Claims(gh, c.cfg, now=at(200))
         self.assertEqual(later.sweep(), [(7, "released")])
         self.assertEqual(gh.issues[7]["labels"], ["desk:pool"])
@@ -557,7 +583,7 @@ class ClaimDesk(unittest.TestCase):
         gh, c = make()
         gh.add_issue(7, labels=["desk:pool"])
         self.assertEqual(route.derive_state(gh.issues[7]["labels"]), "buildable")
-        c.claim(7, "ana", desk="cutter")
+        claim_act(gh, c, 7, "ana", desk="cutter")
         self.assertEqual(route.derive_state(gh.issues[7]["labels"]), "claimed")
         c.release_by(7, "ana", "NONE")
         self.assertEqual(route.derive_state(gh.issues[7]["labels"]), "buildable")
@@ -591,7 +617,7 @@ class PullRequests(unittest.TestCase):
     def test_check(self):
         gh, c = make()
         gh.add_issue(7); gh.add_issue(8)
-        c.claim(7, "ana")
+        claim_act(gh, c, 7, "ana")
         self.assertEqual(c.check_pr({"author": "ana", "body": "Closes #7"}), [])
         self.assertIn("claimed by @ana", c.check_pr({"author": "bo", "body": "Closes #7"})[0])
         self.assertIn("not claimed", c.check_pr({"author": "bo", "body": "Closes #8"})[0])
@@ -639,7 +665,10 @@ class HttpClient(unittest.TestCase):
                         found.append({"number": 6})
                     return self.reply(200, found)
                 if path.endswith("/timeline"):
-                    return self.reply(200, [{"event": "labeled"}, {"event": "cross-referenced", "source": {"issue": {"number": 9, "pull_request": {}, "user": {"login": "ana"}, "created_at": "2026-12-02T10:00:00Z"}}}])
+                    return self.reply(200, [{"event": "labeled"},
+                                            {"event": "labeled", "label": {"name": "desk:pool"}, "created_at": "2026-12-01T09:00:00Z"},
+                                            {"event": "unlabeled", "label": {"name": "desk:pool"}, "created_at": "2026-12-01T10:00:00Z"},
+                                            {"event": "cross-referenced", "source": {"issue": {"number": 9, "pull_request": {}, "user": {"login": "ana"}, "created_at": "2026-12-02T10:00:00Z"}}}])
                 if path.endswith("/commits"):
                     return self.reply(200, [{"commit": {"committer": {"date": "2026-12-03T10:00:00Z"}, "author": {"date": "2026-12-03T09:00:00Z"}}, "author": {"login": "ana"}}])
                 if self.command == "DELETE" and "/labels/" in path:
@@ -657,12 +686,75 @@ class HttpClient(unittest.TestCase):
             gh.remove_label(5, "claimed")                     # a 404 on delete is fine
             self.assertEqual(gh.claimed_issues(), [3, 6])     # pull requests are not issues to claim; #6 is closed and still listed (#2147)
             self.assertEqual(gh.linked_prs(5), [{"number": 9, "author": "ana", "created_at": "2026-12-02T10:00:00Z", "state": "open", "merged_at": None}])
+            # Label events keep their labels and order; the label-less
+            # labeled event and the cross-reference are not label events.
+            self.assertEqual(gh.label_events(5), [{"event": "labeled", "label": "desk:pool", "at": "2026-12-01T09:00:00Z"},
+                                                  {"event": "unlabeled", "label": "desk:pool", "at": "2026-12-01T10:00:00Z"}])
             self.assertEqual(gh.open_issues(), [3])
             self.assertEqual(gh.pr_events(9), [{"at": "2026-12-03T10:00:00Z", "who": "ana", "kind": "commit"}])
         finally:
             server.shutdown(); server.server_close()
         self.assertTrue(all(auth == "Bearer tok" for *_, auth in seen))
         self.assertIn(("DELETE", "/repos/o/r/issues/5/assignees", {"assignees": ["ana"]}, "Bearer tok"), seen)
+
+
+class LedgerRead(unittest.TestCase):
+    """The read the redesign stands on (#2532): the issue's own record —
+    the binding comments, the label, the assignee — and nothing else."""
+
+    def test_a_refused_claim_does_not_displace_the_hold(self):
+        # Bo's /claim comment stands on the face (it is how he asked), but
+        # the bot refused it, so the ledger keeps Ana's hold: a later
+        # claim comment under a standing hold is not an act.
+        gh, c = make()
+        gh.add_issue(7)
+        claim_act(gh, c, 7, "ana")
+        gh.say(7, user("bo"), "/claim", at=at(10))
+        self.assertEqual(c.claim(7, "bo"), "taken")
+        self.assertEqual(c.holder(gh.issue(7), gh.comments(7)), ("ana", T0, True))
+
+    def test_a_strangers_release_comment_does_not_clear_the_hold(self):
+        gh, c = make()
+        gh.add_issue(7)
+        claim_act(gh, c, 7, "ana")
+        gh.say(7, user("bo"), "/release", at=at(10))
+        self.assertEqual(c.release_by(7, "bo", "NONE"), "denied")
+        self.assertEqual(c.holder(gh.issue(7), gh.comments(7)), ("ana", T0, True))
+
+    def test_the_holders_own_release_comment_ends_the_hold_in_the_read(self):
+        # The release comment is itself the act: the read answers from it
+        # before the bot's freeing writes land, so what remains is the
+        # hand-assignment reading (assignee standing, no record hold).
+        gh, c = make()
+        gh.add_issue(7)
+        claim_act(gh, c, 7, "ana")
+        gh.say(7, user("ana"), "/release", at=at(10))
+        self.assertEqual(c.holder(gh.issue(7), gh.comments(7)), ("ana", None, False))
+
+    def test_legacy_marker_comments_are_inert(self):
+        # Specimens of the pre-#2532 form, kept as specimens: the old
+        # notices carried the state in a marker; the new read never
+        # looks at them, in either direction.
+        gh, c = make()
+        gh.add_issue(7, labels=["claimed"], assignees=["ana"])
+        gh.say(7, BOT, f"<!-- dd-claims:claim holder=bo claimed={cl.fmt_time(T0)} expires={cl.fmt_time(at(150))} -->\n**@bo is on it.**", at=at(1))
+        self.assertEqual(c.holder(gh.issue(7), gh.comments(7)), ("ana", None, False))   # the hand assignment, not the marker
+        gh.add_issue(8)
+        claim_act(gh, c, 8, "ana")
+        gh.say(8, BOT, f"<!-- dd-claims:release holder=ana -->\n**Claim released.**", at=at(5))
+        self.assertEqual(c.holder(gh.issue(8), gh.comments(8)), ("ana", T0, True))      # a stale release marker clears nothing
+
+    def test_a_migration_face_reads_claimed_at_from_the_claim_comment(self):
+        # A hold stood up under the old bot: the /claim comment and the
+        # bot's notice both stand. The read takes the comment — its
+        # author is the holder, its timestamp the claimed-at — and the
+        # notice's marker (here stamped later, the bot's posting lag)
+        # plays no part.
+        gh, c = make()
+        gh.add_issue(7, labels=["claimed", "desk:pool"], assignees=["ana"])
+        gh.say(7, user("ana"), "/claim", at=T0)
+        gh.say(7, BOT, f"<!-- dd-claims:claim holder=ana claimed={cl.fmt_time(at(5))} expires={cl.fmt_time(at(155))} -->\n**@ana is on it.**", at=at(5))
+        self.assertEqual(c.holder(gh.issue(7), gh.comments(7)), ("ana", T0, True))
 
 
 if __name__ == "__main__":
