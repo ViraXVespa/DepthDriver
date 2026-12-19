@@ -81,7 +81,14 @@ file_types:
 # top-level `doorless_systems:` list below. `gameright
 # doc roadmap check` judges a declared join like the
 # code map itself — an undecided row fails it, and a
-# batch packet on an undecided row refuses outright. A
+# batch packet on an undecided row refuses outright. One
+# entry names no code-map row of this tree:
+# contributor-protocol's `gameright-prove` — the coupled
+# prove tooling's own row, which stands in GameRight's
+# code map, governed here so the prove umbrella's
+# verdicts carry that door's address (plan step 37,
+# issue #2367); no packet row is read from it in this
+# tree. A
 # row may be governed by several doors (the batch packet
 # ingests them all); a door may govern several rows, or
 # none: the index and code-map
@@ -168,6 +175,16 @@ doors:
   contributor-protocol:
     file: design/contributor-protocol.md
     read_when: "contributing to this repo as an agent: identity and the registry, claims and the claimable scope, filing, verification, and how external work is gated"
+    # The prove row's join (plan step 37, issue #2367): the prove
+    # umbrella's checks answer to the gameright-prove package, a row
+    # of the coupled tooling's map, not of this tree's code map.
+    # This door governs it — its doc carries verification and merge
+    # gating — so the umbrella's verdict lines carry this door's
+    # address and its selection keys on it. The door divides its
+    # work under its own job names, none of them prove's division
+    # names, so verdicts carry the door alone: the carried form's
+    # stated outcome for such a door, never a guessed job.
+    systems: [gameright-prove]
     jobs:
       identity: design/contributor-protocol.md
       claims: design/contributor-protocol.md
