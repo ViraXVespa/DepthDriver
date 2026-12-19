@@ -206,14 +206,18 @@ class PlainFilesCheckAndAtomicity(unittest.TestCase):
                   for p in folder.rglob("*") if p.is_file()}
         # A second send whose writer must fail: two approved art
         # pictures outside the subject folder sharing one file name,
-        # with different bytes.
-        put_file(self.root, "depthdriver/wip/a/dup.png", b"one")
-        put_file(self.root, "depthdriver/wip/b/dup.png", b"two")
+        # with different bytes. The files are put down after the save:
+        # approval keeps at save (issue #2531) would copy standing
+        # files into the subject folder under distinct names, so the
+        # collision is built from files that appear once the record
+        # already stands — the delivery still refuses them.
         doc = self.store.load("gold")
         for rel in ("depthdriver/wip/a/dup.png", "depthdriver/wip/b/dup.png"):
             picreg.add_picture(doc, {"file": rel, "cmd": "generate",
                                      "step": "art", "state": "approved"})
         self.store.save(doc, propagate=False)
+        put_file(self.root, "depthdriver/wip/a/dup.png", b"one")
+        put_file(self.root, "depthdriver/wip/b/dup.png", b"two")
         (report,) = self.store.send(["gold"])
         self.assertEqual(report["sent"], [])
         self.assertEqual([f["target"] for f in report["failed"]], ["plain-files"])
