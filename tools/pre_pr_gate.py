@@ -50,6 +50,26 @@ that it is waiting, and keeps printing it on a heartbeat —
 silence is what made contention read as a hang. The slot
 changes only WHEN the checks may run concurrently on this
 host, never what they check.
+
+Re-gating is delta-scoped (issue #2602). A green run writes a
+marker — a state file in the worktree's git directory, keyed
+by branch, carrying the run's head and tree — and only a green
+run writes it. The next run reads the marker: a tree
+byte-identical to the marker's owes no tree-bound check a run
+at all (the verdict carries; the claim, whose input is the
+board rather than the tree, is still read live), and any other
+advance is judged over the union range since the marker's
+head — the branch's own advance plus everything the base
+brought in — instead of the whole set from the top. The
+discipline is adopted from GameRight's re-gate (GR #1480):
+the marker advances only on green, an unreadable marker is
+named and answered with a full run, never silently reset.
+What the scoping changes is the question's width, never its
+standard: the range-scoped checks keep their own selection,
+and the one whole-tree reader in the set (code-map) still
+runs whole on any non-empty delta. The queue side of the
+same issue — the gate's own class in the heavy queue, admitted
+at seat speed — lives in the queue, not here.
 """
 from __future__ import annotations
 
@@ -62,6 +82,7 @@ import sys
 import tempfile
 import time
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
@@ -198,6 +219,132 @@ class GateSlot:
     def __exit__(self, *exc) -> bool:
         self.release()
         return False
+
+
+MARKER_NAME = "dd-pre-pr-gate.json"
+
+
+@dataclass
+class Plan:
+    """How a run is scoped (issue #2602): "full" over the named
+    base; "delta" over the union range since the last green
+    verdict's head; "carried", when the tree is byte-identical
+    to the last green run's and no tree-bound check is owed a
+    run at all. `reason` is the sentence the run prints about
+    its own scoping — every road back to a full run is named,
+    never silent."""
+    mode: str
+    base: str
+    reason: str = ""
+    marker_head: str | None = None
+    marker_tree: str | None = None
+    marker_path: Path | None = None
+
+
+def marker_path() -> Path | None:
+    """The green-verdict marker's home: the worktree's own git
+    directory, so the marker belongs to this tree, is never
+    committed, and dies with the worktree. None when git cannot
+    name it — the run then scopes as if no marker stood."""
+    proc = subprocess.run(["git", "rev-parse", "--git-path", MARKER_NAME],
+                          cwd=REPO, capture_output=True, text=True)
+    if proc.returncode:
+        return None
+    path = Path(proc.stdout.strip())
+    return path if path.is_absolute() else REPO / path
+
+
+def load_marker(path: Path | None) -> tuple[dict | None, str | None]:
+    """(marker, problem): an absent marker is (None, None); a
+    present one that cannot be read as its written shape is a
+    problem in plain words — never a silent reset, which would
+    quietly widen the next run's question (the re-gate
+    discipline, GR #1480)."""
+    if path is None or not path.is_file():
+        return None, None
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, ValueError):
+        return None, (f"the gate marker at {path} cannot be read as its "
+                      "written shape (a JSON object carrying branch, head "
+                      "and tree)")
+    if not isinstance(data, dict) or not all(
+            str(data.get(k) or "") for k in ("branch", "head", "tree")):
+        return None, (f"the gate marker at {path} carries no branch, "
+                      "head and tree")
+    return data, None
+
+
+def plan_run(marker: dict | None, problem: str | None, branch: str,
+             head: str, tree: str, ancestor: bool, clean: bool,
+             base_ref: str, path: Path | None) -> Plan:
+    """The scoping decision, from the marker and the tree's
+    facts alone (the caller reads the facts from git). Every
+    road that is not a sound delta ends at a full run with its
+    reason, and a green full run rewrites the marker."""
+    if problem:
+        return Plan("full", base_ref, f"full run — {problem}; a green "
+                    "verdict rewrites it.", marker_path=path)
+    if marker is None:
+        return Plan("full", base_ref, "full run — no green marker stands "
+                    "for this branch; a green verdict writes one "
+                    "(issue #2602).", marker_path=path)
+    if marker["branch"] != branch:
+        return Plan("full", base_ref, f"full run — the standing marker "
+                    f"names branch {marker['branch']}, not {branch}.",
+                    marker_path=path)
+    if not clean:
+        return Plan("full", base_ref, "full run — the working tree "
+                    "carries uncommitted or untracked changes, whose "
+                    "verdict no marker may carry.", marker_path=path)
+    if not ancestor:
+        return Plan("full", base_ref, "full run — the marker's head is "
+                    "not an ancestor of HEAD (a rebase or a reset moved "
+                    "the branch under it).", marker_path=path)
+    if tree == marker["tree"]:
+        return Plan("carried", base_ref,
+                    "byte-identical tree — the green verdict at "
+                    f"{marker['head'][:12]} carries; no tree-bound check "
+                    "is owed a run (issue #2602).",
+                    marker["head"], marker["tree"], path)
+    return Plan("delta", marker["head"],
+                "delta re-gate — the last green verdict stands at "
+                f"{marker['head'][:12]}; this run judges the union range "
+                "since it, the branch's own advance plus everything the "
+                "base brought in (issue #2602).",
+                marker["head"], marker["tree"], path)
+
+
+def store_marker(path: Path | None, branch: str, head: str, tree: str,
+                 base_sha: str) -> bool:
+    """Advance the marker to a green verdict's head. Called only
+    on a fully green run; a failed write returns False and the
+    caller says so — the verdict stands, the next run simply
+    re-earns the scoping."""
+    if path is None:
+        return False
+    try:
+        path.write_text(json.dumps(
+            {"branch": branch, "head": head, "tree": tree,
+             "base": base_sha,
+             "at": datetime.now(timezone.utc).isoformat(timespec="seconds")},
+            indent=2) + "\n", encoding="utf-8")
+    except OSError:
+        return False
+    return True
+
+
+def _is_ancestor(ancestor: str, head: str) -> bool:
+    proc = subprocess.run(["git", "merge-base", "--is-ancestor",
+                           ancestor, head],
+                          cwd=REPO, capture_output=True, text=True)
+    return proc.returncode == 0
+
+
+def _working_tree_clean() -> bool:
+    proc = subprocess.run(["git", "status", "--porcelain"], cwd=REPO,
+                          capture_output=True, text=True)
+    return proc.returncode == 0 and not proc.stdout.strip()
 
 
 @dataclass
@@ -444,17 +591,82 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
     base_ref = args.base or "origin/main"
     try:
-        files = affected_tests.changed_files(base_ref)
         branch = git("branch", "--show-current").strip()
+        head = git("rev-parse", "HEAD").strip()
+        tree = git("rev-parse", "HEAD^{tree}").strip()
+        base_sha = git("rev-parse", base_ref).strip()
     except RuntimeError as exc:
         print(f"pre_pr_gate: {exc}", file=sys.stderr)
         return 2
+    if args.base is not None:
+        # A caller-named base governs the whole run; the marker
+        # neither scopes it nor advances on it (issue #2602).
+        plan = Plan("full", base_ref)
+    else:
+        path = marker_path()
+        marker, problem = load_marker(path)
+        ancestor = bool(marker) and _is_ancestor(marker["head"], head)
+        plan = plan_run(marker, problem, branch, head, tree, ancestor,
+                        _working_tree_clean(), base_ref, path)
+    try:
+        files = affected_tests.changed_files(plan.base)
+    except RuntimeError as exc:
+        print(f"pre_pr_gate: {exc}", file=sys.stderr)
+        return 2
+    if plan.mode == "carried":
+        return _run_carried(plan, branch, head, tree, base_sha, args)
     with GateSlot.acquire():
-        return _run_gate(base_ref, files, branch, args)
+        rc = _run_gate(plan.base, files, branch, args, plan)
+    if args.base is not None:
+        return rc
+    if rc == 0:
+        if store_marker(plan.marker_path, branch, head, tree, base_sha):
+            print(f"pre_pr_gate: green marker advanced to {head[:12]} — "
+                  "the next run re-gates from here.")
+        else:
+            print("pre_pr_gate: the verdict is green but the marker "
+                  "could not be written; the next run re-earns the "
+                  "full set.")
+    elif plan.mode == "delta":
+        print("pre_pr_gate: the marker does not advance on a red "
+              f"verdict — the next run re-gates from "
+              f"{plan.marker_head[:12]}.")
+    return rc
+
+
+def _run_carried(plan: Plan, branch: str, head: str, tree: str,
+                 base_sha: str, args: argparse.Namespace) -> int:
+    """The empty delta (issue #2602): HEAD's tree is byte-identical
+    to the last green run's, so every tree-bound check's inputs are
+    unchanged and its verdict carries — no slot is taken and no
+    check re-runs. The claim's input is the board, not the tree,
+    so it is read live: a claim released since the green run
+    still fails here."""
+    issue = args.issue or issue_from_branch(branch)
+    print("pre_pr_gate: the preventable set for this branch, run locally "
+          "before it becomes a PR.\n"
+          f"pre_pr_gate: {plan.reason}\n"
+          "pre_pr_gate: the claim is read live — its input is the "
+          "board, not the tree.")
+    r = check_claim(issue)
+    report(r)
+    if r.verdict == PASS:
+        if store_marker(plan.marker_path, branch, head, tree, base_sha):
+            print(f"pre_pr_gate: OK — the preventable set passes "
+                  f"(carried from {plan.marker_head[:12]}; marker "
+                  f"advanced to {head[:12]}).")
+        else:
+            print(f"pre_pr_gate: OK — the preventable set passes "
+                  f"(carried from {plan.marker_head[:12]}).")
+        return 0
+    print("pre_pr_gate: FAILED — the claim does not stand; the "
+          "tree-bound verdict still carries, and this run re-reads "
+          "the claim once it is restored.")
+    return tally([r])
 
 
 def _run_gate(base_ref: str, files: list[str], branch: str,
-              args: argparse.Namespace) -> int:
+              args: argparse.Namespace, plan: Plan | None = None) -> int:
     gr = roadmap_check.find_gameright()
     version = roadmap_check.tooling_version(gr) if gr else None
     issue = args.issue or issue_from_branch(branch)
@@ -465,7 +677,9 @@ def _run_gate(base_ref: str, files: list[str], branch: str,
           f"pre_pr_gate: base {base_ref} · {len(files)} changed file(s) · "
           + (f"GameRight {version} at {gr}" if gr else "no GameRight install found")
           + ((f" · {stamp}" if (stamp := roadmap_check.coupling_stamp(gr))
-              else "") if gr else ""))
+              else "") if gr else "")
+          + (f"\npre_pr_gate: {plan.reason}" if plan is not None and plan.reason
+             else ""))
     results: list[Result] = []
 
     def collect(r: Result) -> None:

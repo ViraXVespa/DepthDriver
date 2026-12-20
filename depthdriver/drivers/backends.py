@@ -129,6 +129,19 @@ def required_capabilities(plan) -> list[str]:
     return [c for c in CAPABILITIES if c in needed]
 
 
+def panel_identity(plan) -> str | None:
+    """A plan's panel identity, as the step request carries it: a
+    panels step's run names its panel row on the request itself
+    (issue #2513), so the answer can name it back and register-back
+    can file the artifact against that row. A plan naming no panel
+    carries none. The identity is consumed only on the agent route —
+    the local route's execution reads the request's subject and type,
+    never its panel — so it stands as its own function, the
+    fingerprint's agent-request leg (issue #2601)."""
+    panel = getattr(plan, "panel", None)
+    return panel if panel else None
+
+
 def request_from_plan(plan, *, type_id: str, step: str, subject: str | None,
                       mesh: Path | None = None, mask: Path | None = None) -> dict:
     """One planned run as the step request every backend receives: the
@@ -178,11 +191,9 @@ def request_from_plan(plan, *, type_id: str, step: str, subject: str | None,
                "warnings": list(plan.warnings)}
     if plan.composed.get("scoped"):
         request["scoped"] = plan.composed["scoped"]
-    if getattr(plan, "panel", None):
-        # A panels step's run names its panel row on the request itself
-        # (issue #2513), so the answer can name it back and register-back
-        # can file the artifact against that row.
-        request["panel"] = plan.panel
+    panel = panel_identity(plan)
+    if panel is not None:
+        request["panel"] = panel
     if mesh is not None:
         request["mesh"] = str(mesh)
     if mask is not None:

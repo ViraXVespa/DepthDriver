@@ -45,7 +45,16 @@ it up as a side quest.
   bottom-up.
 - Verification is **CI-first**: push, and PR CI is the gate. A local
   `tools/check_pr.py` run is an optional pre-push read, never a
-  substitute verdict. The one required local run is the pre-PR
+  substitute verdict. Suite-scale verification is not run locally
+  at all (issue #2603): the suites CI carries as board jobs — the
+  e2e suites, the full unit suite — are verified by opening the PR
+  and reading the board's result through the watcher
+  (`gameright status pr-verify`), and the heavy queue refuses a
+  suite-class submission that asks for anything else. A suite run
+  against a live failure — diagnosis, not verification — is a
+  different act: it declares itself at submit, `--class suite
+  --diagnostic`, and the declaration is stamped on the job's
+  record. The one required local run is the pre-PR
   landing gate (next section): discipline before opening, not a
   verdict. Never merge without all checks green; if CI shows no
   runs at all, see `ci-diagnosis.md` before anything else.
@@ -134,6 +143,31 @@ held prints that it is waiting, and repeats the word every
 hung**; read the slot directory (`~/.cache/dd-pre-pr-gate/`)
 to see which pids hold the host. Do not kill a waiting gate,
 and do not read its silence between heartbeats as a stall.
+
+Re-gating is delta-scoped (issue #2602). A green run writes a
+marker in the worktree's git directory, keyed by branch and
+carrying the run's head and tree; only a green run writes it.
+The next run reads the marker: a tree byte-identical to the
+marker's owes no tree-bound check a run — the verdict carries,
+and only the claim is read live, because its input is the
+board, not the tree — and any other advance is judged over the
+union range since the marker's head, the branch's own advance
+plus everything the base brought in, instead of the whole set
+from the top. A marker that cannot be read, names another
+branch, or was left behind by a rebase is answered with a full
+run and its reason printed — never a silent reset. This is
+also the claim-check trap's cure: a PR-body cure still needs
+its empty push to re-fire the board's claim check, but the
+gate run that push obliges is now a carried verdict plus one
+live claim read, not a full run on an unchanged tree.
+
+Run through the heavy queue, the gate travels under its own
+class (issue #2602): submit with `--class gate`, never under a
+borrowed suite or release-check class. A gate-class job is
+admitted the moment the queue's runner sees it and is never
+counted against the queue's cap — the gate starts when the
+seat asks, and its concurrency bound is the two host slots
+above, not the queue.
 
 The gate pins nothing and installs nothing: it judges with the
 GameRight tooling the repo's finder resolves at run time —

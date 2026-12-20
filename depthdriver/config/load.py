@@ -222,7 +222,7 @@ class Game:
 
     # ---- style lock ----------------------------------------------------------------
     def style_for(self, type_id: str, pack: dict | None = _USE_GAME_PACK, *,
-                  include_type: bool = True, subject_lora: dict | None = None) -> dict:
+                  include_type: bool = True) -> dict:
         """Game-wide style plus the per-type override (extend by default, or replace).
 
         The pack's defaults sit underneath both: its prompt and avoid-list come first, then
@@ -239,13 +239,10 @@ class Game:
         the game only. Composition reads it that way when a subject's framing declaration
         stands the type layer down (style/compose.py, issue #2390).
 
-        `subject_lora` is the subject tier (issue #1013, piece C): the subject record's
-        own `lora` entry, when a caller composes for a subject that carries one. It heads
-        the composed list, ahead of game, type and pack as they compose — only the first
-        composed LoRA reaches a workflow that takes DD:lora (drivers/run.py), so a subject
-        LoRA appended at the tail would be silently dropped. The standing first-wins rule
-        gives the subject's entry a repeated name. No entry, and the composed list is
-        exactly what it is without one."""
+        The subject tier (issue #1013, piece C) is not read here: the run path heads
+        the composed list with the subject record's own `lora` entry itself
+        (data/lora.py's `head_subject_lora`, applied in drivers/run.py), so this read
+        is the lock's tiers alone — game, type and pack as they compose."""
         if pack is _USE_GAME_PACK:
             pack = self.pack
         style = self.config.get("style") or {}
@@ -270,8 +267,6 @@ class Game:
         loras = normalize_loras(([] if replace and over.get("loras") else list(style.get("loras") or []))
                                 + list(over.get("loras") or [])
                                 + ([] if replace and over.get("loras") else list((pack or {}).get("loras") or [])))
-        if subject_lora is not None:
-            loras = normalize_loras([subject_lora] + loras)
         pack_info = ({"id": pack.get("id"), "version": pack.get("version"), "label": pack.get("label", ""),
                       "preview": pack.get("preview", "smooth"), "path": pack.get("_path") or ""} if pack else None)
         palette = over.get("palette") or style.get("palette") or ""
