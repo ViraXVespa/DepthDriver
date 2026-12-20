@@ -7,6 +7,7 @@
 Modules
     core      Op, Param, OpResult, Context; how settings are read; the registry
     builtin   the built-in ops (every ``dd img`` tool, the review filters, tile-set masks, the .glb check)
+    post      the post-processing operators over finished clips (freeze, shake, flash — issue #2585)
     chains    chains and filter presets, recipe ``ops`` and ``prepare``, validation
     plugins   a game's own ops and package ops; off by default (see its docstring for what that means)
     cli       ``dd ops``
