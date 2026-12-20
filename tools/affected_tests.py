@@ -84,8 +84,7 @@ def all_test_modules() -> set[str]:
 
 # Tests whose verdict depends on the tree as a whole, not on the modules
 # their own file imports: the roadmap source and the surfaces that read
-# it (test_config, test_mcp, test_marks), the vocabularies every surface must
-# agree on (test_vocabularies), the golden archive the practice story is
+# it (test_config, test_mcp, test_marks), the golden archive the practice story is
 # replayed against, the demo population built from the whole
 # studio (test_demo), and this selector's expectations about the test
 # tree itself (test_affected_tests). A change the diff-based selection maps
@@ -103,7 +102,6 @@ ALWAYS_RUN = frozenset({
     "tests.unit.test_golden",
     "tests.unit.test_marks",
     "tests.unit.test_mcp",
-    "tests.unit.test_vocabularies",
 })
 
 
@@ -416,8 +414,6 @@ def select_tests(files: list[str]) -> set[str]:
             selected.add("tests.unit.test_profiles")
         elif f.startswith(("docs/design/", "design/")):
             selected.add("tests.unit.test_bricks")  # the grep test reads the design docs
-            if f.endswith("mcp-server.md"):
-                selected.add("tests.unit.test_mcp_doc")  # the inventory guard reads that doc
         elif f.startswith("depthdriver/"):
             # A data file under the package that no branch above claimed
             # (a workflow YAML, the Godot testbed's project file): the

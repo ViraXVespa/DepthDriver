@@ -431,7 +431,7 @@ class RunnerTests(unittest.TestCase):
 class SizesStoreSchema(unittest.TestCase):
     """#1410: the sizes store document, through the real validate()
     entry. The shared batch/run/task definitions are the benchmarks
-    store's twins (parity pinned in test_schema_parity.py); sizes'
+    store's twins; sizes'
     own divergences — task records under results beside pairs, and
     setups a name map that is not required — are pinned here."""
 

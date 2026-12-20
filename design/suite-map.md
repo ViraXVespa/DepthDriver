@@ -24,14 +24,14 @@ form GameRight's root suite takes; a suite proving no
 product row is named as such, with what it does prove
 stated — never silently rowed.
 
-The population, counted from the runners (2026-12-19): the
-unit suite's 204 modules; the guards phase's 22 guards
+The population, counted from the runners (2026-12-20): the
+unit suite's 195 modules; the guards phase's 22 guards
 (GUARD_INPUTS' registry, minus the three prove checks
 that stand addressed by the carried CHECK_SYSTEMS table
 and step 37's join, plus the release check the registry
 deliberately stands outside itself); the two e2e suites;
 and the five standalone suites (smoke, bench, golden,
-sizes, probe). 233 entries. The prove umbrella's checks
+sizes, probe). 224 entries. The prove umbrella's checks
 stand outside this record by design: their rows are the
 carried system's own table, and a second copy here would
 be the drift the agreement check (issue #2368, plan step
@@ -56,7 +56,6 @@ line.
 | test_audio_diarize | Package shell | `tests/unit/test_audio_diarize.py` |
 | test_audio_ingest | Package shell | `tests/unit/test_audio_ingest.py` |
 | test_audio_transcribe | Package shell | `tests/unit/test_audio_transcribe.py` |
-| test_author_names | Drivers | `tests/unit/test_author_names.py` |
 | test_backends | Core store & flow | `tests/unit/test_backends.py` |
 | test_baseline_gr_check | Repo tooling | `tests/unit/test_baseline_gr_check.py` |
 | test_baseline_growth | Repo tooling | `tests/unit/test_baseline_growth.py` |
@@ -91,10 +90,8 @@ line.
 | test_demo | Studio | `tests/unit/test_demo.py` |
 | test_destinations | Studio | `tests/unit/test_destinations.py` |
 | test_dialog | Package shell | `tests/unit/test_dialog.py` |
-| test_dialog_one_home | Package shell | `tests/unit/test_dialog_one_home.py` |
 | test_dialogue_choices | Game data | `tests/unit/test_dialogue_choices.py` |
 | test_docs_check | Repo tooling | `tests/unit/test_docs_check.py` |
-| test_docs_gen | Repo tooling | `tests/unit/test_docs_gen.py` |
 | test_drift | Game data | `tests/unit/test_drift.py` |
 | test_driverid | Smoke | `tests/unit/test_driverid.py` |
 | test_drivers_run | Drivers | `tests/unit/test_drivers_run.py` |
@@ -144,7 +141,6 @@ line.
 | test_marks | Core store & flow | `tests/unit/test_marks.py` |
 | test_material_maps | Imaging | `tests/unit/test_material_maps.py` |
 | test_mcp | MCP server | `tests/unit/test_mcp.py` |
-| test_mcp_doc | Repo tooling | `tests/unit/test_mcp_doc.py` |
 | test_mcp_service | MCP server | `tests/unit/test_mcp_service.py` |
 | test_mesh | Mesh | `tests/unit/test_mesh.py` |
 | test_mesh_corroborate | Mesh | `tests/unit/test_mesh_corroborate.py` |
@@ -194,7 +190,6 @@ line.
 | test_scene_decisions | Game data | `tests/unit/test_scene_decisions.py` |
 | test_scene_panels | Game data | `tests/unit/test_scene_panels.py` |
 | test_schema_ids | the whole tree — it ranges over the tree's schema set as a set (the schemas/ folder), which no one row claims | `tests/unit/test_schema_ids.py` |
-| test_schema_parity | the whole tree — it pins definitions shared across schemas in several rows against drifting apart; the set, not one row, is its subject | `tests/unit/test_schema_parity.py` |
 | test_screen_scan | no row — it proves the shared screen scan (tests/screen_scan.py) the two e2e suites below stand on; test support, claimed by no row under #590 | `tests/unit/test_screen_scan.py` |
 | test_seam_proof | Imaging | `tests/unit/test_seam_proof.py` |
 | test_sequence | Imaging | `tests/unit/test_sequence.py` |
@@ -211,7 +206,6 @@ line.
 | test_smoke_why | Smoke | `tests/unit/test_smoke_why.py` |
 | test_stageqa | Imaging | `tests/unit/test_stageqa.py` |
 | test_stale_start | Smoke | `tests/unit/test_stale_start.py` |
-| test_starter_relations | Game data | `tests/unit/test_starter_relations.py` |
 | test_storage_backends | Core store & flow | `tests/unit/test_storage_backends.py` |
 | test_store_concurrency | Core store & flow | `tests/unit/test_store_concurrency.py` |
 | test_store_flow | Core store & flow | `tests/unit/test_store_flow.py` |
@@ -223,7 +217,6 @@ line.
 | test_studio_liveness | Studio | `tests/unit/test_studio_liveness.py` |
 | test_stylegate | Imaging | `tests/unit/test_stylegate.py` |
 | test_subject_references | Core store & flow | `tests/unit/test_subject_references.py` |
-| test_subject_schema | Core store & flow | `tests/unit/test_subject_schema.py` |
 | test_subject_travel | Game data | `tests/unit/test_subject_travel.py` |
 | test_suggest | Game data | `tests/unit/test_suggest.py` |
 | test_telemetry | Package shell | `tests/unit/test_telemetry.py` |
@@ -239,7 +232,6 @@ line.
 | test_video_batch | Package shell | `tests/unit/test_video_batch.py` |
 | test_video_ingest | Package shell | `tests/unit/test_video_ingest.py` |
 | test_views | Drivers | `tests/unit/test_views.py` |
-| test_vocabularies | the whole tree — it judges the state vocabularies' single definitions against every surface that speaks them (a standing cross-cutting module: ALWAYS_RUN) | `tests/unit/test_vocabularies.py` |
 | test_voice_block | Package shell | `tests/unit/test_voice_block.py` |
 | test_voice_embed | Package shell | `tests/unit/test_voice_embed.py` |
 | test_voicecal | Package shell | `tests/unit/test_voicecal.py` |

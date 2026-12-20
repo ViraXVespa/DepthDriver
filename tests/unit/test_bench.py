@@ -654,7 +654,7 @@ class ExitTests(unittest.TestCase):
 class BenchmarksStoreSchema(unittest.TestCase):
     """#1410: the benchmarks store document, through the real
     validate() entry. The shared batch/run/task definitions are the
-    sizes store's twins (parity pinned in test_schema_parity.py);
+    sizes store's twins;
     benchmarks' own divergence — setups is required and holds task
     records — is pinned here."""
 

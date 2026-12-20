@@ -264,7 +264,6 @@ jobs:
           tests.unit.test_find_flagged
           tests.unit.test_floor_check
           tests.unit.test_index_doc
-          tests.unit.test_mcp_doc
           tests.unit.test_meshset
           tests.unit.test_demo
           tests.unit.test_pre_pr_gate

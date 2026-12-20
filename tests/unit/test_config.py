@@ -1133,7 +1133,7 @@ class Catalogs(unittest.TestCase):
 class RefRulesTypeSchema(unittest.TestCase):
     """#1408: a type declaration's ref_rules, through the real
     validate() entry. The item shape is the twin of the subject
-    record's refs.ref_rules (parity pinned in test_schema_parity.py).
+    record's refs.ref_rules.
     A `when: {}` rule was accepted while the validator never enforced
     minProperties; #1268's fix landed that enforcement, and the case
     below pins the refused behaviour now."""
@@ -1165,7 +1165,7 @@ class RefRulesTypeSchema(unittest.TestCase):
 
 class FieldFloorsSchema(unittest.TestCase):
     """#1414: the same field, the same definition, in every schema
-    that declares it (parity pinned in test_schema_parity.py).
+    that declares it.
     draw_scale is an integer with minimum 1 — or "exempt", the
     per-subject scale exemption (#1247) — in type as in subject and
     export; canvas_px/source_px floor at 8 in style's sizes as in

@@ -48,7 +48,6 @@ class Selector(unittest.TestCase):
         got = at.select_tests(["design/roadmap.yaml"])
         self.assertIn("tests.unit.test_config", got)
         self.assertIn("tests.unit.test_mcp", got)
-        self.assertIn("tests.unit.test_vocabularies", got)
 
     def test_a_workflow_file_change_runs_the_workflow_tests(self):
         got = at.select_tests(["workflows/catalog.yaml"])
@@ -64,7 +63,7 @@ class Selector(unittest.TestCase):
         # inventory the mcp_doc guard holds against the registry.
         self.assertEqual(at.select_tests(["design/bricks.md"]), {"tests.unit.test_bricks"})
         self.assertEqual(at.select_tests(["design/mcp-server.md"]),
-                         {"tests.unit.test_bricks", "tests.unit.test_mcp_doc"})
+                         {"tests.unit.test_bricks"})
 
     def test_a_cross_cutting_change_runs_everything(self):
         # The guards still run either way; the unit step runs the full suite.

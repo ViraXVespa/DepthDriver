@@ -153,8 +153,7 @@ class NormalizeTests(unittest.TestCase):
 
 class GlyphsVersionSchema(unittest.TestCase):
     """#1414: a glyph pack's version carries the same pattern as
-    scenario's and style's version (parity pinned in
-    test_schema_parity.py); the glyphs copy was a bare string, so
+    scenario's and style's version; the glyphs copy was a bare string, so
     version: "v2" validated against it."""
 
     def doc(self, version):
