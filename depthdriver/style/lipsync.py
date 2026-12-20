@@ -404,6 +404,7 @@ def _shape_phrase(track: dict) -> str | None:
         return None
     if len(shapes) > 5:
         shapes = shapes[:4] + [shapes[-1]]
+        shapes = [s for i, s in enumerate(shapes) if i == 0 or s != shapes[i - 1]]
     if len(shapes) == 1:
         return shapes[0]
     return ", ".join(shapes[:-1]) + f" and {shapes[-1]}"
