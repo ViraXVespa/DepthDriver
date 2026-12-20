@@ -195,6 +195,23 @@ def t_chain(a):
     problems = chains.validate_chain(chain, presets, ops, ctx)
     if problems:
         raise ValueError("; ".join(problems))
+    flat = chains.expand(chain, presets, ops)
+    takes = {op.takes for op, _given in flat}
+    if takes == {"file"}:
+        # A chain of file ops (the clip post operators, issue #2585):
+        # the inputs are files and stay files — each op writes its
+        # own output and hands its path to the next, so there is
+        # nothing for the picture saver to save.
+        r = chains.run_chain(chain, paths, ctx, presets, ops)
+        res = {"steps": r.steps, "files": len(r.items),
+               "outputs": [str(p) for p in r.items]}
+        if not r.ok:
+            res["fail"] = True
+        return res
+    if "file" in takes:
+        raise ValueError("this chain mixes file ops with picture ops — a "
+                         "chain runs over pictures or over files, not both; "
+                         "split it at the boundary")
     r = chains.run_chain(chain, [imgio.load(p) for p in paths], ctx, presets, ops)
     res = {"steps": r.steps, "pictures": len(r.items)}
     res["outputs"] = _save(r.items, Path(a.out_dir or OUT_DIR), f"{paths[0].stem}-chain")

@@ -378,5 +378,70 @@ class AgentRouteJob(FilmCase):
         self.assertIn("No panel on this step asks for a clip", str(caught_exc.exception))
 
 
+class LipSyncCompile(FilmCase):
+    """Issue #2545: the compile resolves a filmed panel's spoken
+    lines and carries their mouth tracks in the segment — the
+    speaker's dialog lines by key, the tracks keyed to their beats,
+    fitted to the segment's seconds when the compile carries any —
+    and names every line it cannot resolve in the plan's notes."""
+
+    def setUp(self):
+        super().setUp()
+        doc = self.store.load("guild-receptionist")
+        doc["sections"]["dialog"]["data"] = {"lines": [
+            {"key": "warning", "text": "Put that back, right now."},
+            {"key": "claim", "text": "The bins are mine, keeper."},
+        ]}
+        self.store.save(doc)
+        doc = self.store.load("caught-at-the-bins")
+        doc["sections"]["script"]["data"] = {"beats": [
+            {"panel": "caught", "speaker": "guild-receptionist", "lines": ["warning"]},
+            {"panel": "", "speaker": "guild-receptionist", "lines": ["claim"]},
+            {"panel": "bins", "player": True, "lines": ["player-plea"]},
+            {"panel": "bins", "speaker": "guild-receptionist", "lines": ["not-a-line"]},
+        ]}
+        self.store.save(doc)
+        self.doc = self.store.load("caught-at-the-bins")
+        self.approve_picture("bins")
+        self.approve_picture("caught")
+
+    def test_segments_carry_their_lines_tracks(self):
+        plan = film_comp.compile_scene(self.game, self.store, self.doc, "panels")
+        by_panel = {s["panel"]: s for s in plan["segments"]}
+        caught = by_panel["caught"]
+        self.assertEqual([l["track"]["key"] for l in caught["lines"]],
+                         ["warning", "claim"])
+        self.assertEqual([l["track"]["beat"] for l in caught["lines"]], [1, 2])
+        self.assertTrue(all(l["track"]["fit"] == "estimate" for l in caught["lines"]))
+        self.assertTrue(all(l["track"]["spans"] for l in caught["lines"]))
+        self.assertEqual(by_panel["bins"]["lines"], [])
+
+    def test_segment_prompt_speaks_the_mouth_direction(self):
+        plan = film_comp.compile_scene(self.game, self.store, self.doc, "panels")
+        caught = next(s for s in plan["segments"] if s["panel"] == "caught")
+        self.assertIn("Guild Receptionist speaks the line", caught["prompt"])
+        self.assertIn("mouths stay closed", caught["prompt"])
+        bins = next(s for s in plan["segments"] if s["panel"] == "bins")
+        self.assertNotIn("speaks the line", bins["prompt"])
+
+    def test_unresolvable_lines_are_named_in_the_plan_notes(self):
+        plan = film_comp.compile_scene(self.game, self.store, self.doc, "panels")
+        notes = " ".join(plan["notes"])
+        self.assertIn("player character", notes)
+        self.assertIn("not-a-line", notes)
+
+    def test_tracks_fit_the_segments_seconds_in_beat_order(self):
+        plan = film_comp.compile_scene(self.game, self.store, self.doc, "panels",
+                                       seconds=6.0)
+        caught = next(s for s in plan["segments"] if s["panel"] == "caught")
+        lines = caught["lines"]
+        self.assertTrue(all(l["track"]["fit"] == "segment" for l in lines))
+        self.assertAlmostEqual(sum(l["track"]["seconds"] for l in lines), 6.0, places=2)
+        self.assertEqual(lines[0]["at"], 0.0)
+        self.assertAlmostEqual(lines[1]["at"], lines[0]["track"]["seconds"], places=2)
+        for line in lines:
+            self.assertEqual(line["track"]["spans"][-1]["end"], line["track"]["seconds"])
+
+
 if __name__ == "__main__":
     unittest.main()

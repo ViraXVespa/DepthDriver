@@ -92,3 +92,8 @@ subprocess with a scratch-only working directory and no network (Linux namespace
 check's size cap), run by `python -m unittest`. `dd ops test <id>` runs one op's fixtures. Ops show in the Build
 list as rows like actions ("Ops not set up" when an included brick needs one that is missing), and they get
 Working / Broken marks under a new `ops` scope only if Vira wants them marked separately (design-questions.md, question 12).
+
+**Clip post operators:** the registry also carries ops over finished *clips* — file-taking, file-making
+members (`depthdriver/ops/post.py`: freeze, shake, flash), invoked by name through the same chains, which
+`dd ops chain` runs over files when every op in the chain takes them. Their design record is
+`design/detail-tooling.md` (issue #2585).

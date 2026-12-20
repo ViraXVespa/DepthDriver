@@ -124,6 +124,30 @@ dialogue route above stands unchanged, and a scene's spoken lines
 still bind by key exactly as this section describes — what the
 amendment adds is the decision point, not a second home for lines.
 
+**Lip sync (issue #2545).** A spoken line's mouth movement is
+*derived data*, never authored and never stored on the scene: the
+film compile resolves each beat's dialogue keys against the
+speaker's dialog lines and derives the line's **viseme track**
+(`dd.lipsync/1`, `depthdriver/style/lipsync.py`) — a run of
+mouth-shape spans over the line's seconds, keyed to the beat's
+place in the script and the line's key. The track is a compact
+letter-to-sound read of the line's text, sized to mouth shapes
+rather than phonetic transcription; its bilabial closures stand as
+first-class spans, and a line of hum alone derives a closed-mouth
+track. The compile carries each filmed panel's tracks in its
+segment (`lines`) and speaks their direction in the segment's
+prompt — the speaker named, the shapes in order, only the
+speakers' mouths moving where other faces stand, and mouths closed
+before and after the lines. Where a segment's seconds stand (the
+timing data issue #2540 will author), the tracks fit to them; a
+measured duration for a line, where one stands, enters through the
+same fit. The sprite route reads the same track: a talk clip
+rendered with a line's track drives the blend's jaw from it and
+stills at the line's end. A line the record cannot resolve — a key
+the speaker's dialog does not hold, a player-character beat, whose
+lines have no dialog home — derives no track and is named in the
+plan's notes, never silently dropped.
+
 **Variants.** Alternate versions of a scene (the stretch goal) live
 on the same record: a variant is a named alternate set of panel rows
 plus the beats that differ, sharing the beats and panels that don't.

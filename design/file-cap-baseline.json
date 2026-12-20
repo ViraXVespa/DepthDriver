@@ -751,7 +751,7 @@
   },
  {
     "path": "depthdriver/data/__init__.py",
-    "bytes": 202214,
+    "bytes": 203229,
     "raises": [
       {
         "from": 161972,
@@ -830,6 +830,12 @@
         "to": 202214,
         "reason": "the structured camera vocabulary lands (issue #2539): style/panels.py gains the camera word maps and camera_words, data/__init__.py the scene check's camera line, studio/panels.py its docstring's word, and design/story-scenes.md the Panels paragraph that records the vocabulary",
         "issue": "#2539"
+      },
+      {
+        "from": 202214,
+        "to": 203229,
+        "reason": "the design index gains the detail-tooling row (issue #2585)",
+        "issue": "#2585"
       }
     ]
   },
@@ -982,9 +988,17 @@
   "bytes": 35281
  },
  {
-  "path": "depthdriver/drivers/animate.py",
-  "bytes": 18439
- },
+    "path": "depthdriver/drivers/animate.py",
+    "bytes": 22753,
+    "raises": [
+      {
+        "from": 18439,
+        "to": 22753,
+        "reason": "the lip-sync path lands (issue #2545): style/film.py's docstring gains the mouth-direction paragraph and the compile grows; the recorded excerpts and sizes are re-saved at size",
+        "issue": "#2545"
+      }
+    ]
+  },
  {
     "path": "depthdriver/drivers/backends.py",
     "bytes": 24858,
@@ -1592,9 +1606,17 @@
   ]
  },
  {
-  "path": "depthdriver/ops/cli.py",
-  "bytes": 15690
- },
+    "path": "depthdriver/ops/cli.py",
+    "bytes": 16535,
+    "raises": [
+      {
+        "from": 15690,
+        "to": 16535,
+        "reason": "the design index gains the detail-tooling row (issue #2585)",
+        "issue": "#2585"
+      }
+    ]
+  },
  {
   "path": "depthdriver/setup/cli.py",
   "bytes": 16554,
@@ -2144,7 +2166,7 @@
   },
  {
     "path": "depthdriver/studio/picchecks.py",
-    "bytes": 91237,
+    "bytes": 91952,
     "raises": [
       {
         "from": 88940,
@@ -2175,6 +2197,12 @@
         "to": 92183,
         "reason": "the overlay seat read (issue #2357, slice 3): the overlay action records its placements in picchecks.py, verdicts.py gains the seat read, the runner folds it into the overlay entry, and arbitrate settles the placement claim class",
         "issue": "#2357"
+      },
+      {
+        "from": 91237,
+        "to": 91952,
+        "reason": "the lip-sync path lands (issue #2545): style/film.py's docstring gains the mouth-direction paragraph and the compile grows; the recorded excerpts and sizes are re-saved at size",
+        "issue": "#2545"
       }
     ]
   },
@@ -2354,13 +2382,43 @@
   },
  {
     "path": "depthdriver/style/film.py",
-    "bytes": 13042,
+    "bytes": 20312,
     "raises": [
       {
         "from": null,
         "to": 13042,
         "reason": "the panels step executes video (issue #2542): the storyboard compiler (style/film.py) and the film job family (studio/film.py) land new, and the build's growth in the seam's picture room (drivers/run.py), the film counting (core/flow.py, studio/steps.py), the practice film body (studio/sim.py), the art-needs film packets (mcp/server.py) and the design record's filming-a-panel section (design/story-scenes.md) is banked with it",
         "issue": "#2542"
+      },
+      {
+        "from": 13042,
+        "to": 20312,
+        "reason": "the lip-sync path lands (issue #2545): style/film.py's docstring gains the mouth-direction paragraph and the compile grows; the recorded excerpts and sizes are re-saved at size",
+        "issue": "#2545"
+      }
+    ]
+  },
+ {
+    "path": "depthdriver/style/lipsync.py",
+    "bytes": 19547,
+    "raises": [
+      {
+        "from": null,
+        "to": 19547,
+        "reason": "the lip-sync path lands (issue #2545): style/film.py's docstring gains the mouth-direction paragraph and the compile grows; the recorded excerpts and sizes are re-saved at size",
+        "issue": "#2545"
+      }
+    ]
+  },
+ {
+    "path": "depthdriver/style/notation.py",
+    "bytes": 17225,
+    "raises": [
+      {
+        "from": null,
+        "to": 17225,
+        "reason": "the design index gains the detail-tooling row (issue #2585)",
+        "issue": "#2585"
       }
     ]
   },

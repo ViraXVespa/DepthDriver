@@ -195,6 +195,7 @@ def register(op: Op, into: dict[str, Op] | None = None) -> Op:
 def builtin_ops() -> dict[str, Op]:
     import importlib
     importlib.import_module("depthdriver.ops.builtin")  # registers the ops on first use
+    importlib.import_module("depthdriver.ops.post")     # the clip post operators (issue #2585)
     return dict(_BUILTIN)
 
 
