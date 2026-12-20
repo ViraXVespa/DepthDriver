@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":83836,"issue":"#2626","path":"depthdriver/mesh/corroborate.py","reason":"the structural leg's corroboration standard (issue #2626): the panel object rule in check_missing_part and the structural channel's side-named settlement grow the corroboration layer","to":86323}]

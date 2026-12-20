@@ -868,6 +868,24 @@ def check_missing_part(claim: dict, ctx: dict, *, declared_parts=None) -> dict:
     if declared_parts is not None and part not in declared_parts:
         return _result(INDETERMINATE,
                        f"the subject declares no {part}; absence is only read against declared structure")
+    # The object rule of the corroboration standard (issue #2626):
+    # every read below is taken on the front silhouette, and a
+    # silhouette the run itself determines to be a panel's outline
+    # is not the figure the claim is about — its head step is the
+    # rectangle's top, its occupancy the plaque's mass. Where the
+    # panel verdict stands on the mesh, no silhouette read on it
+    # settles a part's absence; the panel claim is the verdict this
+    # mesh carries. (On defect-panel-hunyuan the head step read 1.0
+    # over the plaque and corroborated a standing head as missing,
+    # in both the claim's forms, at two consecutive bars.)
+    if ctx.get("front_mask") is not None or ctx.get("path"):
+        verdict = _panel_verdict(ctx)
+        if verdict is not None:
+            return _result(INDETERMINATE,
+                           "the mesh's front silhouette is its panel's outline, not the "
+                           "figure's: the panel verdict stands on this mesh, so no "
+                           "silhouette read on it settles a part's absence",
+                           fill=verdict["fill"], cover=verdict["cover"])
     ref = (ctx.get("reference") or {}).get("profile")
     if not ref or not ref.get("bands"):
         return _result(INDETERMINATE, "no reference silhouette to read the part against")
@@ -1636,6 +1654,27 @@ def structural_suspicions(ctx: dict, *, declared_parts=None) -> list[dict]:
         settled = check_duplicated_part(dup, ctx, declared_parts=declared_parts)
         if settled["outcome"] == CORROBORATED:
             out.append({"source": "structural", "class": "duplicated_part", "part": part, **settled})
+        elif PARTS[part]["count"] == 2:
+            # The channel raises its finding in the form its
+            # evidence supports (issue #2626): the un-sided count
+            # read answers the total, and a bilateral part's
+            # duplication can stand in the distribution — both
+            # masses on one side, the other empty — under a sound
+            # total (defect-fragmented-hunyuan's arm band: two
+            # masses on the right against a total at the declared
+            # count, the floored total read refuting what the
+            # audits corroborated at two bars). A claim's own form
+            # still governs a claim (issue #2140: an un-sided
+            # sentence refutes on the total); the channel is not a
+            # sentence, and where its evidence is a side it names
+            # the side and settles the side's claim.
+            for side_name in ("left", "right"):
+                side_claim = {**dup, "side": side_name}
+                settled = check_duplicated_part(side_claim, ctx,
+                                                declared_parts=declared_parts)
+                if settled["outcome"] == CORROBORATED:
+                    out.append({"source": "structural", "class": "duplicated_part",
+                                "part": part, "side": side_name, **settled})
     for b in range(BANDS):
         ref_mass = ref["bands"][b]["mass_share"]
         mesh_mass = ctx["front"]["bands"][b]["mass_share"]
