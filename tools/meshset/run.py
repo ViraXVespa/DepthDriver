@@ -170,12 +170,22 @@ def judge_reading(entry: dict, review: dict, home: Path, ctx=None,
     the class it missed; the determination is the class's verdict.
     `entries`, when given, is the set the entry stands in, read
     whole (never a filtered slice): a construction entry's
-    declaration resolves against its base entry's record."""
+    declaration resolves against its base entry's record.
+
+    The proportion determination (issue #2607) runs beside the
+    detachment determination in the same form: once per entry,
+    from the context alone — the head step, the head occupancy
+    and the band mass shares read against the reference's own
+    values — merging into every reading of the entry the same
+    way: corroborated, it stands as one suspicion under source
+    "proportion-check", and the determination whole rides every
+    judged record under `proportion_check`, flagged or not."""
     declared = entry.get("declared_parts")
     claim_count = 0
     voided: list[dict] = []
     detachment: dict | None = None
     detachment_check: dict | None = None
+    proportion_check: dict | None = None
     try:
         if ctx is None:
             ctx = _entry_context(entry, home)
@@ -207,6 +217,13 @@ def judge_reading(entry: dict, review: dict, home: Path, ctx=None,
                 "text": "", "side": None, "direction": None, "view": None,
                 "source": "detachment-check", "class": "detachment",
                 "part": None, **determination})
+        prop = cor.proportion_determination(ctx)
+        proportion_check = prop
+        if prop["outcome"] == cor.CORROBORATED:
+            suspicions.append({
+                "text": "", "side": None, "direction": None, "view": None,
+                "source": "proportion-check", "class": "proportion",
+                "part": prop["measurements"].get("part"), **prop})
         if review.get("detachment_reply") is not None:
             reply = review["detachment_reply"]
             detachment = {
@@ -218,6 +235,7 @@ def judge_reading(entry: dict, review: dict, home: Path, ctx=None,
         return {"state": "not_run", "suspicions": [], "claim_count": claim_count,
                 "voided": voided, "detachment": detachment,
                 "detachment_check": detachment_check,
+                "proportion_check": proportion_check,
                 "problems": [f"corroboration could not run ({type(exc).__name__}: {exc})"]}
     if any(s["outcome"] == cor.CORROBORATED for s in suspicions):
         state = "flagged"
@@ -233,6 +251,7 @@ def judge_reading(entry: dict, review: dict, home: Path, ctx=None,
     return {"state": state, "suspicions": suspicions, "claim_count": claim_count,
             "voided": voided, "detachment": detachment,
             "detachment_check": detachment_check,
+            "proportion_check": proportion_check,
             "flag_written": state == "flagged" and entry.get("machine_verdict") != "fail"}
 
 

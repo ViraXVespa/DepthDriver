@@ -1065,6 +1065,108 @@ class DetachmentDetermination(unittest.TestCase):
             setlib.validate_manifest(_doc(_entry(declared_pieces=2))), [])
 
 
+class ProportionDetermination(unittest.TestCase):
+    """DD #2607: the proportion determination — the head step, the
+    head occupancy and the band mass shares read against the
+    reference's own values, owed on every judged entry whether or
+    not a reviewer speaks; and the extra-part claim class, settled
+    by the same read. The specimens are the chain's own: the
+    proportion_break construction (the disc head's synthetic kin)
+    flags on a clean pass with no VL input at all, a good entry
+    reads refuted and stays clean, and the hatted construction's
+    claim — the packet's sentence, refuted by the run's panel
+    check on the v2 set — settles corroborated by measurement."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.dir = tempfile.TemporaryDirectory()
+        d = Path(cls.dir.name)
+        points, faces = figure()
+        base = glb.write_glb(d / "figure.glb", points, faces)
+        reference = _front_reference(points, faces, d / "reference.png")
+        cls.home = d / "home-good"
+        (cls.home / "meshes").mkdir(parents=True)
+        (cls.home / "refs").mkdir(parents=True)
+        (cls.home / "meshes" / "good-figure.glb").write_bytes(
+            Path(base).read_bytes())
+        (cls.home / "refs" / "good-figure.png").write_bytes(
+            Path(reference).read_bytes())
+        cls.entry = _entry()
+        gates = proportion.gates_for(
+            {"measures": [{"id": "head", "view": "front", "min": 0.2, "max": 0.6}]})
+        built = construct.build("proportion_break", base, d / "prop-broken.glb",
+                                gates=gates)
+        cls.broken_home = d / "home-proportion"
+        (cls.broken_home / "meshes").mkdir(parents=True)
+        (cls.broken_home / "refs").mkdir(parents=True)
+        (cls.broken_home / "meshes" / "defect-proportion.glb").write_bytes(
+            Path(built).read_bytes())
+        (cls.broken_home / "refs" / "defect-proportion.png").write_bytes(
+            Path(reference).read_bytes())
+        cls.broken = _entry(
+            "defect-proportion", kind="defect",
+            expected={"verdict": "flagged", "claims": ["proportion"]},
+            gates=gates)
+
+    _HAT = ("The hat is an extra part not in the reference — it appears "
+            "in panels 1-5 and is missing in panel 6, where only the hat "
+            "is shown, but the reference has no hat")
+
+    def test_the_determination_flags_a_proportion_broken_mesh_with_no_reviewer_input(self):
+        judged = run.judge_reading(self.broken, _pass_review(), self.broken_home)
+        self.assertEqual(judged["state"], "flagged")
+        checks = [s for s in judged["suspicions"]
+                  if s["source"] == "proportion-check"]
+        self.assertEqual(len(checks), 1)
+        self.assertEqual(checks[0]["class"], "proportion")
+        self.assertEqual(checks[0]["outcome"], cor.CORROBORATED)
+        self.assertEqual(checks[0]["part"], "head")
+        self.assertGreaterEqual(
+            checks[0]["measurements"]["head_step_ratio"], 1.25)
+        self.assertGreaterEqual(
+            checks[0]["measurements"]["head_occupancy_ratio"], 1.20)
+
+    def test_a_good_entry_reads_refuted_and_stays_clean(self):
+        judged = run.judge_reading(self.entry, _pass_review(), self.home)
+        self.assertEqual(judged["state"], "clean")
+        check = judged["proportion_check"]
+        self.assertEqual(check["outcome"], cor.REFUTED)
+        self.assertFalse(any(s["source"] == "proportion-check"
+                             for s in judged["suspicions"]))
+
+    def test_the_hat_claim_settles_corroborated_by_measurement(self):
+        # The packet's specimen (DD #2555 proof bar): the run's
+        # panel check refuted this sentence on whether the figure
+        # is a plaque. The claim now raises as extra_part, raises
+        # no panel claim from its locus word, and settles on the
+        # mass the construction's head carries over the reference.
+        judged = run.judge_reading(self.broken, _fail_review(self._HAT),
+                                   self.broken_home)
+        extra = [s for s in judged["suspicions"] if s["class"] == "extra_part"]
+        self.assertEqual(len(extra), 1)
+        self.assertEqual(extra[0]["outcome"], cor.CORROBORATED)
+        self.assertEqual(extra[0]["extra"], "hat")
+        self.assertFalse(any(s["class"] == "panel"
+                             for s in judged["suspicions"]))
+
+    def test_the_hat_claim_on_a_sound_mesh_settles_refuted(self):
+        judged = run.judge_reading(self.entry, _fail_review(self._HAT),
+                                   self.home)
+        extra = [s for s in judged["suspicions"] if s["class"] == "extra_part"]
+        self.assertEqual(len(extra), 1)
+        self.assertEqual(extra[0]["outcome"], cor.REFUTED)
+        self.assertEqual(judged["state"], "unverified")
+
+    def test_no_reference_reads_indeterminate_and_names_it(self):
+        bare = _entry(reference=None)
+        judged = run.judge_reading(bare, _pass_review(), self.home)
+        check = judged["proportion_check"]
+        self.assertEqual(check["outcome"], cor.INDETERMINATE)
+        self.assertIn("no reference", check["reason"])
+        self.assertFalse(any(s["source"] == "proportion-check"
+                             for s in judged["suspicions"]))
+
+
 class PartialRun(unittest.TestCase):
     """A live run's ending against its statement (#2324): job
     p8bm exited reporting success on 24 of 78 readings when ComfyUI
