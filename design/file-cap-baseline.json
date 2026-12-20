@@ -988,9 +988,17 @@
   "bytes": 35281
  },
  {
-  "path": "depthdriver/drivers/animate.py",
-  "bytes": 18439
- },
+    "path": "depthdriver/drivers/animate.py",
+    "bytes": 22753,
+    "raises": [
+      {
+        "from": 18439,
+        "to": 22753,
+        "reason": "the lip-sync path lands (issue #2545): style/film.py's docstring gains the mouth-direction paragraph and the compile grows; the recorded excerpts and sizes are re-saved at size",
+        "issue": "#2545"
+      }
+    ]
+  },
  {
     "path": "depthdriver/drivers/backends.py",
     "bytes": 24858,
@@ -2186,7 +2194,7 @@
   },
  {
     "path": "depthdriver/studio/picchecks.py",
-    "bytes": 91237,
+    "bytes": 91952,
     "raises": [
       {
         "from": 88940,
@@ -2217,6 +2225,12 @@
         "to": 92183,
         "reason": "the overlay seat read (issue #2357, slice 3): the overlay action records its placements in picchecks.py, verdicts.py gains the seat read, the runner folds it into the overlay entry, and arbitrate settles the placement claim class",
         "issue": "#2357"
+      },
+      {
+        "from": 91237,
+        "to": 91952,
+        "reason": "the lip-sync path lands (issue #2545): style/film.py's docstring gains the mouth-direction paragraph and the compile grows; the recorded excerpts and sizes are re-saved at size",
+        "issue": "#2545"
       }
     ]
   },
@@ -2396,7 +2410,7 @@
   },
  {
     "path": "depthdriver/style/film.py",
-    "bytes": 14552,
+    "bytes": 22248,
     "raises": [
       {
         "from": null,
@@ -2406,9 +2420,27 @@
       },
       {
         "from": 13042,
-        "to": 14552,
+        "to": 20312,
+        "reason": "the lip-sync path lands (issue #2545): style/film.py's docstring gains the mouth-direction paragraph and the compile grows; the recorded excerpts and sizes are re-saved at size",
+        "issue": "#2545"
+      },
+      {
+        "from": 20312,
+        "to": 22248,
         "reason": "the treatments system grows the files it extends: the scene check, the imaging CLI op table, the panel composition call sites, the film compile and job; design/story-scenes.md gains the treatments section",
         "issue": "#2550"
+      }
+    ]
+  },
+ {
+    "path": "depthdriver/style/lipsync.py",
+    "bytes": 19547,
+    "raises": [
+      {
+        "from": null,
+        "to": 19547,
+        "reason": "the lip-sync path lands (issue #2545): style/film.py's docstring gains the mouth-direction paragraph and the compile grows; the recorded excerpts and sizes are re-saved at size",
+        "issue": "#2545"
       }
     ]
   },

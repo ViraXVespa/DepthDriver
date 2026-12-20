@@ -88,7 +88,7 @@ class BuildBlend(GameCase):
         # The spec the script received names the kept GLB and carries a walk cycle to prove motion with.
         self.assertEqual(self.calls[0]["glb"], str(source))
         self.assertEqual(len(self.calls[0]["cycle"]), 8)
-        self.assertEqual(self.calls[0]["bones"], list(A.WALK_BONES))
+        self.assertEqual(self.calls[0]["bones"], list(A.WALK_BONES) + ["jaw"])
 
     def test_automatic_weights_success(self):
         verdict = proximity_verdict()

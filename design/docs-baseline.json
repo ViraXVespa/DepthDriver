@@ -169,7 +169,7 @@
  },
  {
     "path": "design/code-map.md",
-    "bytes": 14490,
+    "bytes": 14643,
     "raises": [
       {
         "from": 12272,
@@ -359,7 +359,13 @@
       },
       {
         "from": 14461,
-        "to": 14490,
+        "to": 14570,
+        "reason": "the lip-sync path lands (issue #2545): the code map's style row names the new module and the compile's mouth direction",
+        "issue": "#2545"
+      },
+      {
+        "from": 14570,
+        "to": 14643,
         "reason": "the code map's sync ticks the treatments system's two new modules (design/code-map.md)",
         "issue": "#2550"
       }
@@ -647,7 +653,7 @@
  },
  {
     "path": "design/story-scenes.md",
-    "bytes": 28205,
+    "bytes": 29653,
     "raises": [
       {
         "from": 20357,
@@ -669,7 +675,13 @@
       },
       {
         "from": 25227,
-        "to": 28205,
+        "to": 26675,
+        "reason": "the lip-sync path lands (issue #2545): style/film.py's docstring gains the mouth-direction paragraph and the compile grows; the recorded excerpts and sizes are re-saved at size",
+        "issue": "#2545"
+      },
+      {
+        "from": 26675,
+        "to": 29653,
         "reason": "the treatments system grows the files it extends: the scene check, the imaging CLI op table, the panel composition call sites, the film compile and job; design/story-scenes.md gains the treatments section",
         "issue": "#2550"
       }
@@ -689,7 +701,7 @@
   },
  {
     "path": "design/suite-map.md",
-    "bytes": 18893,
+    "bytes": 18959,
     "raises": [
       {
         "from": null,
@@ -705,7 +717,13 @@
       },
       {
         "from": 18812,
-        "to": 18893,
+        "to": 18878,
+        "reason": "the lip-sync path lands (issue #2545): the suite record names the new unit module",
+        "issue": "#2545"
+      },
+      {
+        "from": 18878,
+        "to": 18959,
         "reason": "the treatments suite joins the suite record (design/suite-map.md names tests/unit/test_treatments.py)",
         "issue": "#2550"
       }

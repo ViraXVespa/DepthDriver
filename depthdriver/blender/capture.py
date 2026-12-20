@@ -44,6 +44,13 @@ base = {}
 if arm is not None and not missing:
     for name in needed:
         base[name] = arm.pose.bones[name].rotation_quaternion.copy()
+# The jaw is an optional channel, not one of the needed bones: a talk
+# clip's rows carry a `mouth` openness the jaw bone follows (issue
+# #2545), and a blend with no jaw simply leaves the channel unfed —
+# the result line says which, so the caller names it in its report.
+jaw = arm.pose.bones.get("jaw") if arm is not None else None
+jaw_base = jaw.rotation_quaternion.copy() if jaw is not None else None
+jaw_drop = float(spec.get("jaw_drop") or 0.5)
 scene = bpy.context.scene
 scene.render.film_transparent = True
 scene.render.image_settings.file_format = "PNG"
@@ -124,7 +131,11 @@ def place(yaw_deg):
     cam.rotation_quaternion = (Vector((0.0, 0.0, target_z)) - loc).to_track_quat("-Z", "Y")
 
 def apply(row):
+    if jaw is not None and "mouth" in row:
+        jaw.rotation_mode = "QUATERNION"
+        jaw.rotation_quaternion = jaw_base.copy() @ Quaternion((1.0, 0.0, 0.0), float(row["mouth"]) * jaw_drop)
     if not base:
+        bpy.context.view_layer.update()
         return
     for name, quat in base.items():
         arm.pose.bones[name].rotation_mode = "QUATERNION"
@@ -151,4 +162,4 @@ for facing in spec["cameras"]:
         scene.render.filepath = str(dest)
         bpy.ops.render.render(write_still=True)
         written.append(dest.name)
-print("WALK_RESULT " + json.dumps({"frames": written}))
+print("WALK_RESULT " + json.dumps({"frames": written, "jaw": jaw is not None}))

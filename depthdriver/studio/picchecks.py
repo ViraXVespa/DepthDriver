@@ -1102,7 +1102,10 @@ class PictureChecksMixin:
     def _animate(self, job: Job, subject_id: str, args: dict) -> dict:
         """Render one clip from the subject's posed blend through the animate driver (Blender).
 
-        The step's directions choice (8, 4 or 1) sets how many facings are rendered. A subject
+        A talk clip whose caller passes a line's viseme track (the
+        `track` arg, a dd.lipsync/1 record — issue #2545) is driven
+        by that track: the jaw follows the line and stills at its
+        end, and the answer names the jaw's standing. The step's directions choice (8, 4 or 1) sets how many facings are rendered. A subject
         with no posed blend is refused with a gate naming the missing blend and the step that
         provides it (rig the kept body, or make the body first) — the block mannequin is never
         substituted in silence. It renders only when the caller names it on purpose (the
@@ -1149,9 +1152,15 @@ class PictureChecksMixin:
             except animate_driver.AnimateError as exc:
                 raise ApiError(400, str(exc)) from None
         job.emit("stage", f"Rendering {clip} in Blender", 30)
+        # A talk clip may carry a line's viseme track (issue #2545,
+        # style/lipsync.py): the caller's `track` arg is the line's
+        # dd.lipsync/1 record, and the render drives the jaw from it
+        # — the report says whether the blend's jaw carried it.
+        track = args.get("track") if clip == "talk" else None
         try:
             report = animate_driver.render_clip(self.game, subject_id, clip=clip, dirs=dirs,
-                                                stance=data.get("stance") or None, host=self.host)
+                                                stance=data.get("stance") or None, host=self.host,
+                                                track=track)
         except animate_driver.AnimateError as exc:
             raise ApiError(400, str(exc)) from None
         folder = self.wip() / "review" / f"{subject_id}-{clip}"
@@ -1163,6 +1172,7 @@ class PictureChecksMixin:
         job.check_cancel()  # a cancel asked during the render keeps the clip unregistered
         return {"ok": True, "clip": clip, "model": model, "frames": report.get("frames"),
                 "facings": sorted((report.get("facings") or {}).keys()),
+                "jaw": report.get("jaw"), "track": report.get("track"),
                 "added": self.register(subject_id, sheets, job, {"clip": clip, "model": model})}
 
     def _flatanim(self, job: Job, subject_id: str, args: dict) -> dict:
