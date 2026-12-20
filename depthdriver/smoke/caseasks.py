@@ -158,4 +158,8 @@ _ACTION_JUDGE = {"tile": "tile", "wang": "wang", "body": "mesh", "smooth": "mesh
              # to the VL review. The default picture judge cannot
              # decode a film at all, so a successful filming would
              # have verdicted fail (issue #1988).
-             "preview-run": "video"}
+             "preview-run": "video",
+             # Film's kept product is the panel's clip itself — an MP4
+             # registered against its panel — so the video judge reads
+             # it too, for the same reason (issue #2542).
+             "film": "video"}

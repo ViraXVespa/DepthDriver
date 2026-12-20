@@ -118,6 +118,16 @@ class Walk:
         if "panels" in row["needs"]:
             for prow in data.get("panels") or []:
                 self.run(sid, "generate", step, {"panel": prow["id"], "count": 1})
+            if any(prow.get("clip") for prow in data.get("panels") or []):
+                # A panel whose row asks for a clip is filmed too, and the
+                # step is not finished until an approved clip stands against
+                # it (issue #2542): the pictures are approved first — a clip
+                # starts from its panel's approved picture — then the film
+                # act runs; the approve-all loop below approves the takes.
+                for s in self.pics(sid, step):
+                    if s["state"] == "pending":
+                        self.judge(sid, s["path"], "approved")
+                self.run(sid, "film", step, {})
         if "views" in row["needs"]:
             for view in data.get("views") or []:
                 self.run(sid, "generate", step, {"view": view["id"]})

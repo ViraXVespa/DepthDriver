@@ -327,7 +327,10 @@ class DerivationTests(unittest.TestCase):
         retired the suite's one declared skip: action:preview-run
         needs the server, and the skip held it out of the runnable
         set without changing that need, so its retirement adds
-        exactly it."""
+        exactly it. It counts 82 since issue #2542 added the film
+        action's own case: action:film needs the server (its catalog
+        row is gpu with the video workflow kind), so the derivation
+        itself measures it into the server set, exactly one case."""
         cpu = [c for c in self.cases if not cases_mod.needs_server(c)]
         self.assertEqual(len([c for c in cpu if c.kind == "op"]), 26)
         self.assertEqual([c.id for c in cpu if c.kind == "command"],
@@ -341,8 +344,9 @@ class DerivationTests(unittest.TestCase):
              "action:shade-steps", "action:unfake"])
         runnable_server = [c for c in self.cases
                            if cases_mod.needs_server(c) and not c.skip]
-        self.assertEqual(len(runnable_server), 81)
+        self.assertEqual(len(runnable_server), 82)
         self.assertIn("action:preview-run", [c.id for c in runnable_server])
+        self.assertIn("action:film", [c.id for c in runnable_server])
         self.assertEqual([c.id for c in self.cases if c.skip], [])
 
     def test_a_shared_bare_name_resolves_to_neither_case(self):
