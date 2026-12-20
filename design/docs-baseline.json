@@ -487,7 +487,7 @@
   },
  {
     "path": "design/mcp-server.md",
-    "bytes": 118004,
+    "bytes": 118319,
     "raises": [
       {
         "from": 99404,
@@ -614,6 +614,12 @@
         "to": 118004,
         "reason": "the merge of main (issue #2539's camera direction) into the film build (issue #2542): the regenerated inventories and the suite record re-derived on the merged tree",
         "issue": "#2542"
+      },
+      {
+        "from": 118004,
+        "to": 118319,
+        "reason": "the treatments system grows the files it extends: the scene check, the imaging CLI op table, the panel composition call sites, the film compile and job; design/story-scenes.md gains the treatments section",
+        "issue": "#2550"
       }
     ]
   },
@@ -635,7 +641,7 @@
  },
  {
     "path": "design/story-scenes.md",
-    "bytes": 25227,
+    "bytes": 28205,
     "raises": [
       {
         "from": 20357,
@@ -654,6 +660,12 @@
         "to": 25227,
         "reason": "the merge of main (issue #2539's camera direction) into the film build (issue #2542): the regenerated inventories and the suite record re-derived on the merged tree",
         "issue": "#2542"
+      },
+      {
+        "from": 25227,
+        "to": 28205,
+        "reason": "the treatments system grows the files it extends: the scene check, the imaging CLI op table, the panel composition call sites, the film compile and job; design/story-scenes.md gains the treatments section",
+        "issue": "#2550"
       }
     ]
   },
@@ -811,7 +823,7 @@
  },
  {
     "path": "docs/INDEX.md",
-    "bytes": 50070,
+    "bytes": 50385,
     "raises": [
       {
         "from": 44717,
@@ -920,6 +932,12 @@
         "to": 50070,
         "reason": "the merge of main (issue #2539's camera direction) into the film build (issue #2542): the regenerated inventories and the suite record re-derived on the merged tree",
         "issue": "#2542"
+      },
+      {
+        "from": 50070,
+        "to": 50385,
+        "reason": "the treatments system grows the files it extends: the scene check, the imaging CLI op table, the panel composition call sites, the film compile and job; design/story-scenes.md gains the treatments section",
+        "issue": "#2550"
       }
     ]
   },
