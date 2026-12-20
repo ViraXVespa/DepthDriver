@@ -636,11 +636,13 @@ class ProtocolPerViewObservation(unittest.TestCase):
 
 class ProtocolDetachmentPass(unittest.TestCase):
     """Fix 3 (DD #2526): the dedicated detachment pass — a separate
-    read asking only whether every part is connected. Its claims
-    settle through the standing check and merge into the reading
-    under their own source, whatever the general reading said: the
-    class the general narration caught 0-for under both protocol
-    versions gets asked directly."""
+    read asking only whether every part is connected. As built it
+    settled its claims through the standing check and merged them
+    under source "vl-detachment"; since the re-homing (DD #2599)
+    the pass stands advisory — its verdict and the count of claims
+    its enumeration raised stand on the record, and its claims
+    settle nothing. The determination's own tests are
+    DetachmentDetermination below."""
 
     @classmethod
     def setUpClass(cls):
@@ -682,36 +684,47 @@ class ProtocolDetachmentPass(unittest.TestCase):
         self.assertEqual(protocol.detachment_claims(
             "Connected: No\nThe head is missing."), [])
 
-    def test_a_pass_crying_detachment_on_a_whole_body_stands_refuted(self):
+    def test_a_pass_crying_detachment_settles_nothing_and_stands_advisory(self):
+        # DD #2599: the pass's claims no longer settle and no longer
+        # merge — on a whole body its cry stands on the record as
+        # the advisory specimen it is, and the reading stays clean
+        # on the determination's refutation.
         review = {**_pass_review(),
                   "detachment_reply": "Connected: No\nA small fragment at "
                                       "the figure's left side is detached "
                                       "from the body."}
         judged = run.judge_reading(self.entry, review, self.home)
-        self.assertEqual(judged["detachment"], {"verdict": "detached"})
-        self.assertEqual(judged["claim_count"], 1)
-        passes = [s for s in judged["suspicions"]
-                  if s["source"] == "vl-detachment"]
-        self.assertEqual(len(passes), 1)
-        self.assertEqual(passes[0]["outcome"], cor.REFUTED)
-        self.assertEqual(judged["state"], "unverified")
+        self.assertEqual(judged["detachment"],
+                         {"verdict": "detached", "standing": "advisory",
+                          "claims_raised": 1})
+        self.assertEqual(judged["claim_count"], 0)
+        self.assertFalse(any(s["source"] == "vl-detachment"
+                             for s in judged["suspicions"]))
+        self.assertEqual(judged["detachment_check"]["outcome"], cor.REFUTED)
+        self.assertEqual(judged["state"], "clean")
 
-    def test_the_pass_corroborates_on_a_fragmented_construction(self):
+    def test_the_determination_corroborates_on_a_fragmented_construction(self):
+        # DD #2599: the flag on the fragmented construction comes
+        # from the determination, not the pass — here the pass even
+        # agrees with the geometry, and its agreement settles
+        # nothing either way.
         review = {**_pass_review(),
                   "detachment_reply": "Connected: No\nThe mesh is fragmented "
                                       "into separate pieces."}
         judged = run.judge_reading(self.fragmented, review,
                                    self.fragmented_home)
-        passes = [s for s in judged["suspicions"]
-                  if s["source"] == "vl-detachment"]
-        self.assertTrue(any(s["outcome"] == cor.CORROBORATED for s in passes),
-                        judged["suspicions"])
+        checks = [s for s in judged["suspicions"]
+                  if s["source"] == "detachment-check"]
+        self.assertEqual(len(checks), 1)
+        self.assertEqual(checks[0]["outcome"], cor.CORROBORATED)
         self.assertEqual(judged["state"], "flagged")
 
     def test_a_connected_verdict_merges_nothing(self):
         review = {**_pass_review(), "detachment_reply": "Connected: Yes"}
         judged = run.judge_reading(self.entry, review, self.home)
-        self.assertEqual(judged["detachment"], {"verdict": "connected"})
+        self.assertEqual(judged["detachment"],
+                         {"verdict": "connected", "standing": "advisory",
+                          "claims_raised": 0})
         self.assertFalse(any(s["source"] == "vl-detachment"
                              for s in judged["suspicions"]))
         self.assertEqual(judged["state"], "clean")
@@ -720,7 +733,9 @@ class ProtocolDetachmentPass(unittest.TestCase):
         review = {**_pass_review(),
                   "detachment_reply": "Everything looks fine to me."}
         judged = run.judge_reading(self.entry, review, self.home)
-        self.assertEqual(judged["detachment"], {"verdict": "unreadable"})
+        self.assertEqual(judged["detachment"],
+                         {"verdict": "unreadable", "standing": "advisory",
+                          "claims_raised": 0})
         self.assertFalse(any(s["source"] == "vl-detachment"
                              for s in judged["suspicions"]))
 
@@ -887,7 +902,11 @@ class ProtocolSecondIteration(unittest.TestCase):
         self.assertEqual(protocol.detachment_claims(
             "Panel 1 — all one piece.\nConnected: Yes"), [])
 
-    def test_the_enumerating_pass_corroborates_on_the_fragmented(self):
+    def test_the_enumerating_pass_raises_claims_that_settle_nothing(self):
+        # DD #2599: the enumeration's claims stand counted on the
+        # advisory record; the fragmented entry's flag is the
+        # determination's, raised from the mesh with the pass's
+        # agreement neither needed nor used.
         review = {**_pass_review(),
                   "detachment_reply":
                       "Panel 1 — the mesh is fragmented into separate "
@@ -895,11 +914,155 @@ class ProtocolSecondIteration(unittest.TestCase):
                       "Connected: No"}
         judged = run.judge_reading(self.fragmented, review,
                                    self.fragmented_home)
-        passes = [s for s in judged["suspicions"]
-                  if s["source"] == "vl-detachment"]
+        self.assertEqual(judged["detachment"]["verdict"], "detached")
+        self.assertEqual(judged["detachment"]["standing"], "advisory")
+        self.assertGreaterEqual(judged["detachment"]["claims_raised"], 1)
+        self.assertFalse(any(s["source"] == "vl-detachment"
+                             for s in judged["suspicions"]))
+        checks = [s for s in judged["suspicions"]
+                  if s["source"] == "detachment-check"]
         self.assertTrue(any(s["outcome"] == cor.CORROBORATED
-                            for s in passes), judged["suspicions"])
+                            for s in checks), judged["suspicions"])
         self.assertEqual(judged["state"], "flagged")
+
+
+class DetachmentDetermination(unittest.TestCase):
+    """DD #2599: the detachment determination — the measured piece
+    count read against the subject's declared count, owed on every
+    judged entry whether or not a reviewer speaks. The specimens
+    are the chain's own: the fragmented construction flags on a
+    clean pass with no VL input at all (the pilot's specimen — its
+    readings were passes the pass called connected), a good entry
+    at its declaration stays clean, and below the declaration
+    reads indeterminate as fusion, not detachment."""
+
+    @classmethod
+    def setUpClass(cls):
+        ProtocolDetachmentPass.setUpClass.__func__(cls)
+
+    def test_the_determination_flags_a_two_piece_mesh_with_no_reviewer_input(self):
+        judged = run.judge_reading(self.fragmented, _pass_review(),
+                                   self.fragmented_home)
+        self.assertEqual(judged["state"], "flagged")
+        checks = [s for s in judged["suspicions"]
+                  if s["source"] == "detachment-check"]
+        self.assertEqual(len(checks), 1)
+        self.assertEqual(checks[0]["class"], "detachment")
+        self.assertEqual(checks[0]["outcome"], cor.CORROBORATED)
+        self.assertEqual(checks[0]["measurements"]["pieces"], 2)
+        self.assertEqual(checks[0]["measurements"]["declared_pieces"], 1)
+        self.assertEqual(checks[0]["measurements"]["declaration_source"],
+                         "enrolment")
+
+    def test_the_determination_flags_it_with_the_pass_calling_it_connected(self):
+        # The pilot's specimen exactly: the pass answered
+        # "Connected: Yes" over the fragmented entry at the proof
+        # pilot; the determination flags the entry from the mesh.
+        review = {**_pass_review(), "detachment_reply": "Connected: Yes"}
+        judged = run.judge_reading(self.fragmented, review,
+                                   self.fragmented_home)
+        self.assertEqual(judged["detachment"]["verdict"], "connected")
+        self.assertEqual(judged["state"], "flagged")
+        self.assertTrue(any(s["source"] == "detachment-check"
+                            and s["outcome"] == cor.CORROBORATED
+                            for s in judged["suspicions"]))
+
+    def test_a_good_entry_at_its_declaration_stays_clean_and_carries_the_check(self):
+        judged = run.judge_reading(self.entry, _pass_review(), self.home)
+        self.assertEqual(judged["state"], "clean")
+        check = judged["detachment_check"]
+        self.assertEqual(check["outcome"], cor.REFUTED)
+        self.assertEqual(check["measurements"]["pieces"], 1)
+        self.assertEqual(check["measurements"]["declared_pieces"], 1)
+        self.assertEqual(check["measurements"]["declaration_source"],
+                         "enrolment")
+        self.assertEqual(check["measurements"]["view_components"],
+                         {"front": 1, "side": 1})
+
+    def test_the_declared_field_wins_over_the_enrolment_read(self):
+        at = _entry("defect-fragmented", kind="defect",
+                    expected={"verdict": "flagged", "claims": ["detachment"]},
+                    declared_pieces=2)
+        judged = run.judge_reading(at, _pass_review(), self.fragmented_home)
+        self.assertEqual(judged["detachment_check"]["outcome"], cor.REFUTED)
+        self.assertEqual(
+            judged["detachment_check"]["measurements"]["declaration_source"],
+            "declared")
+        self.assertFalse(any(s["source"] == "detachment-check"
+                             for s in judged["suspicions"]))
+        over = _entry("defect-fragmented", kind="defect",
+                      expected={"verdict": "flagged", "claims": ["detachment"]},
+                      declared_pieces=1)
+        judged = run.judge_reading(over, _pass_review(), self.fragmented_home)
+        self.assertEqual(judged["detachment_check"]["outcome"],
+                         cor.CORROBORATED)
+
+    def test_below_the_declaration_reads_indeterminate_and_names_fusion(self):
+        fused = _entry(declared_pieces=3)
+        judged = run.judge_reading(fused, _pass_review(), self.home)
+        check = judged["detachment_check"]
+        self.assertEqual(check["outcome"], cor.INDETERMINATE)
+        self.assertIn("fusion", check["reason"])
+        self.assertFalse(any(s["source"] == "detachment-check"
+                             for s in judged["suspicions"]))
+        self.assertEqual(judged["state"], "clean")
+
+    def test_a_construction_resolves_its_base_count_from_the_set(self):
+        construction = _entry(
+            "defect-fragmented", kind="defect",
+            source={"case": "workflow:figure", "recipe": "fragmented",
+                    "base": "good-figure"},
+            expected={"verdict": "flagged", "claims": ["detachment"]},
+            enrolment={"verts": 8, "faces": 12, "pieces": 2,
+                       "largest_share": 0.55})
+        judged = run.judge_reading(construction, _pass_review(),
+                                   self.fragmented_home,
+                                   entries=[self.entry, construction])
+        check = judged["detachment_check"]
+        self.assertEqual(check["outcome"], cor.CORROBORATED)
+        self.assertEqual(check["measurements"]["declared_pieces"], 1)
+        self.assertEqual(check["measurements"]["declaration_source"],
+                         "enrolment")
+        # Judged without the set, the base stands outside the read:
+        # no declaration resolves, and the record says so instead
+        # of falling back to the construction's own count.
+        judged = run.judge_reading(construction, _pass_review(),
+                                   self.fragmented_home)
+        check = judged["detachment_check"]
+        self.assertEqual(check["outcome"], cor.INDETERMINATE)
+        self.assertIsNone(check["measurements"]["declared_pieces"])
+        self.assertIn("no piece-count declaration resolves",
+                      check["reason"])
+
+    def test_no_declaration_anywhere_reads_indeterminate_named(self):
+        bare = _entry(enrolment={"verts": 8, "faces": 12})
+        judged = run.judge_reading(bare, _pass_review(), self.home)
+        self.assertEqual(judged["detachment_check"]["outcome"],
+                         cor.INDETERMINATE)
+        self.assertIsNone(
+            judged["detachment_check"]["measurements"]["declared_pieces"])
+
+    def test_the_resolution_forms(self):
+        self.assertEqual(cor.resolve_declared_pieces(_entry()), (1, "enrolment"))
+        self.assertEqual(
+            cor.resolve_declared_pieces(_entry(declared_pieces=4)),
+            (4, "declared"))
+        # A boolean is not a count: it falls through to the
+        # enrolment read rather than declaring one piece.
+        self.assertEqual(
+            cor.resolve_declared_pieces(_entry(declared_pieces=True)),
+            (1, "enrolment"))
+        self.assertEqual(
+            cor.resolve_declared_pieces(_entry(enrolment={"verts": 8})),
+            (None, None))
+
+    def test_the_manifest_validates_the_declared_pieces_field(self):
+        for bad in (0, -1, "two", True, 1.5):
+            problems = setlib.validate_manifest(_doc(_entry(declared_pieces=bad)))
+            self.assertTrue(any("declared_pieces" in p for p in problems),
+                            (bad, problems))
+        self.assertEqual(
+            setlib.validate_manifest(_doc(_entry(declared_pieces=2))), [])
 
 
 class PartialRun(unittest.TestCase):
@@ -1470,6 +1633,22 @@ class Harvest(unittest.TestCase):
             for ref in entry["references"]:
                 self.assertTrue((home / ref["path"]).is_file(), ref)
             self.assertEqual(setlib.verify_entry(entry, home), [])
+
+    def test_enrolment_declares_the_piece_count(self):
+        # Issue #2599: a case enrolment declares its own enrolled
+        # piece count; a construction declares its base's resolved
+        # count — the declarations the detachment determination
+        # reads the measured count against.
+        with tempfile.TemporaryDirectory() as tmp:
+            harvest, home, manifest, entry = self._enrol(tmp)
+            self.assertEqual(entry["declared_pieces"],
+                             entry["enrolment"]["pieces"])
+            built = harvest.enrol_construction(
+                home, manifest, base_id="good-body-test", recipe="headless",
+                entry_id="defect-headless-test", side="right",
+                note="test construction")
+            self.assertEqual(built["declared_pieces"],
+                             entry["declared_pieces"])
 
     def test_a_construction_inherits_the_bases_pictures_and_prompt(self):
         with tempfile.TemporaryDirectory() as tmp:

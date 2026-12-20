@@ -1469,7 +1469,7 @@
   },
  {
     "path": "depthdriver/mesh/corroborate.py",
-    "bytes": 60252,
+    "bytes": 67869,
     "raises": [
       {
         "from": 38074,
@@ -1506,6 +1506,12 @@
         "to": 60273,
         "reason": "issue #2340 iteration 4: the settle leg's direction cure \u2014 the direction_contradiction outcome in the proportion gates leg (corroborate.py) and its own bucket in the reviewer-reliability counting (coverage.py)",
         "issue": "#2340"
+      },
+      {
+        "from": 60252,
+        "to": 67869,
+        "reason": "the detachment determination re-homed to the measurement layer and its wiring (issue #2599): five baselined files grow by the build's own steps, each raise recorded per entry in design/baseline-growth.d/2599-detachment-determination.json",
+        "issue": "#2599"
       }
     ]
   },
@@ -2736,7 +2742,7 @@
  },
  {
     "path": "tools/meshset/harvest.py",
-    "bytes": 25673,
+    "bytes": 26467,
     "raises": [
       {
         "from": 15523,
@@ -2749,12 +2755,18 @@
         "to": 25676,
         "reason": "the meshset recreation path: the recreation record and record-recreation in harvest.py, the recreation contract in setlib.py, recreate.py named on the code map (issue #945)",
         "issue": "#945"
+      },
+      {
+        "from": 25673,
+        "to": 26467,
+        "reason": "the detachment determination re-homed to the measurement layer and its wiring (issue #2599): five baselined files grow by the build's own steps, each raise recorded per entry in design/baseline-growth.d/2599-detachment-determination.json",
+        "issue": "#2599"
       }
     ]
   },
  {
     "path": "tools/meshset/protocol.py",
-    "bytes": 31459,
+    "bytes": 32993,
     "raises": [
       {
         "from": null,
@@ -2765,14 +2777,20 @@
       {
         "from": 17925,
         "to": 31459,
-        "reason": "DD #2555: the mesh reviewer protocol's second iteration — the detachment pass's enumerating form, the observation contradiction rule and the corroboration rescue in fix 1's counting, the panel locus twin's shared fate, and the degeneration guard, all in protocol.py",
+        "reason": "DD #2555: the mesh reviewer protocol's second iteration \u2014 the detachment pass's enumerating form, the observation contradiction rule and the corroboration rescue in fix 1's counting, the panel locus twin's shared fate, and the degeneration guard, all in protocol.py",
         "issue": "#2555"
+      },
+      {
+        "from": 31459,
+        "to": 32993,
+        "reason": "the detachment determination re-homed to the measurement layer and its wiring (issue #2599): five baselined files grow by the build's own steps, each raise recorded per entry in design/baseline-growth.d/2599-detachment-determination.json",
+        "issue": "#2599"
       }
     ]
   },
  {
     "path": "tools/meshset/run.py",
-    "bytes": 58393,
+    "bytes": 59702,
     "raises": [
       {
         "from": 31963,
@@ -2815,12 +2833,18 @@
         "to": 58393,
         "reason": "DD #2526: the fixed mesh reviewer protocol \u2014 protocol.py is the new protocol module, run.py grows by the protocol wiring in judge_reading and live_readings, and the code-map's Repo tooling row names protocol.py",
         "issue": "#2526"
+      },
+      {
+        "from": 58393,
+        "to": 59702,
+        "reason": "the detachment determination re-homed to the measurement layer and its wiring (issue #2599): five baselined files grow by the build's own steps, each raise recorded per entry in design/baseline-growth.d/2599-detachment-determination.json",
+        "issue": "#2599"
       }
     ]
   },
  {
     "path": "tools/meshset/setlib.py",
-    "bytes": 14322,
+    "bytes": 14936,
     "raises": [
       {
         "from": null,
@@ -2833,6 +2857,12 @@
         "to": 14328,
         "reason": "the meshset recreation path: the recreation record and record-recreation in harvest.py, the recreation contract in setlib.py, recreate.py named on the code map (issue #945)",
         "issue": "#945"
+      },
+      {
+        "from": 14322,
+        "to": 14936,
+        "reason": "the detachment determination re-homed to the measurement layer and its wiring (issue #2599): five baselined files grow by the build's own steps, each raise recorded per entry in design/baseline-growth.d/2599-detachment-determination.json",
+        "issue": "#2599"
       }
     ]
   },
