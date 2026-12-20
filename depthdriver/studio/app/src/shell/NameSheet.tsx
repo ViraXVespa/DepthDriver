@@ -1,6 +1,6 @@
 import { useState, useSyncExternalStore } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import type { StudioInfo } from "../api";
+import { errorWords, type StudioInfo } from "../api";
 import { dismissNameSheet, meSnapshot, saveName, subscribeMe } from "./me";
 
 // The name sheet (issue #577, restored by #2516): the app's first
@@ -40,7 +40,7 @@ export function NameSheet() {
         old ? { ...old, me: name } : old,
       );
     } catch (e) {
-      setError(e instanceof Error ? e.message : "That didn't go through.");
+      setError(errorWords(e));
       setBusy(false);
     }
   };

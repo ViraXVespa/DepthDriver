@@ -33,7 +33,7 @@ export function Menu({
 
   const row = (d: Destination) => {
     const here = d.appPath !== undefined && pathname === d.appPath;
-    const cls = `relative flex min-h-[48px] flex-col justify-center gap-px rounded-ctl px-3 py-1.5 no-underline ${
+    const cls = `relative flex min-h-[48px] flex-col justify-center gap-1 rounded-ctl px-3 py-2 no-underline ${
       here ? "bg-panel-2 text-brand" : "text-ink"
     }`;
     const marker = here && (
@@ -65,7 +65,7 @@ export function Menu({
       />
       <nav
         aria-label="All sections"
-        className="fixed left-2 z-[35] flex max-w-[calc(100vw-16px)] min-w-[248px] flex-col gap-0.5 rounded-card border border-line bg-panel p-1.5 shadow-raised"
+        className="fixed left-2 z-[35] flex max-w-[calc(100vw-16px)] min-w-[248px] flex-col gap-1 rounded-card border border-line bg-panel p-2 shadow-raised"
         style={{
           top: `calc(var(--header-h) + ${practice ? "var(--banner-h) + " : ""}8px)`,
           animation: "dd-view-in var(--dur-2) var(--ease-out)",

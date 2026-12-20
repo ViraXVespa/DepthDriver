@@ -36,7 +36,7 @@ export function PinGate() {
         onSubmit={submit}
         className="rounded-card border border-line bg-[linear-gradient(180deg,var(--panel-top),var(--panel))] p-3 shadow-card"
       >
-        <h2 className="t-display my-1.5 mb-3">Enter the studio PIN</h2>
+        <h2 className="t-display my-2 mb-3">Enter the studio PIN</h2>
         <p className="text-ink-2">
           This studio asks for a PIN. It is in the host file on the PC that runs it.
         </p>
@@ -54,14 +54,14 @@ export function PinGate() {
           />
         </label>
         {error && (
-          <div className="mt-2 rounded-ctl border border-fail bg-[#3a1716] px-3 py-2.5">
+          <div className="mt-2 rounded-ctl border border-fail bg-fail-deep px-3 py-3">
             {error}
           </div>
         )}
         <button
           type="submit"
           disabled={busy}
-          className="mt-3 min-h-[var(--tap)] w-full cursor-pointer rounded-ctl border-0 bg-[linear-gradient(180deg,var(--brand),var(--brand-deep))] font-bold text-[#241a00] shadow-[0_2px_14px_rgba(238,192,79,0.30)] disabled:opacity-45"
+          className="mt-3 min-h-[var(--tap)] w-full cursor-pointer rounded-ctl border-0 bg-[linear-gradient(180deg,var(--brand),var(--brand-deep))] font-bold text-primary-foreground shadow-[0_2px_14px_color-mix(in_srgb,var(--brand)_30%,transparent)] disabled:opacity-45"
         >
           Open the studio
         </button>

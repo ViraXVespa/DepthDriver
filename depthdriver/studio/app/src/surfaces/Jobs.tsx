@@ -31,7 +31,7 @@ import { useToast } from "../shell/toast";
 import {
   JOB_STATE, actionLabel, answerWorked, badgeClasses, cancelJob, fetchJob,
   fetchJobsFull, fetchStudioInfo, fetchSubjects, fileUrl, humanKey, isJobActive,
-  openLiveSocket, setStillState, startJob, whenWords,
+  isUnseenFinished, markJobSeen, openLiveSocket, setStillState, startJob, whenWords,
   type JobCheck, type JobFull, type JobPicture, type JobStatus,
 } from "./home-jobs-api";
 
@@ -135,9 +135,27 @@ function JobRowItem({ job, subjectName }: { job: JobFull; subjectName: string | 
 
 export function Jobs() {
   useLiveJobs();
+  const queryClient = useQueryClient();
   const subjectNameOf = useSubjectNames();
   const jobsQuery = useQuery({ queryKey: ["jobs"], queryFn: fetchJobsFull });
   const jobs = jobsQuery.data ?? [];
+
+  // Looking is the acknowledgement (issue #1903): the list renders
+  // every finished job's outcome badge, so the finished jobs it
+  // renders are marked seen on the server's records — the header's
+  // dot derives from those stamps and survives reloads, instead
+  // of living in one tab's memory. A failed mark is unremembered
+  // here, so a later render tries again.
+  const markedRef = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    for (const j of jobs) {
+      if (!isUnseenFinished(j) || markedRef.current.has(j.id)) continue;
+      markedRef.current.add(j.id);
+      markJobSeen(j.id)
+        .then(() => void queryClient.invalidateQueries({ queryKey: ["jobs"] }))
+        .catch(() => markedRef.current.delete(j.id));
+    }
+  }, [jobs, queryClient]);
 
   if (jobsQuery.isError) {
     return (
@@ -304,6 +322,18 @@ export function JobDetail({ jobId }: { jobId: string }) {
     await queryClient.invalidateQueries({ queryKey: ["job", jobId] });
     await queryClient.invalidateQueries({ queryKey: ["jobs"] });
   };
+
+  // Opening a finished job's screen is looking at it (issue
+  // #1903): mark it seen on the server's record, as the list does
+  // for the jobs it renders.
+  const markedRef = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    if (!job || !isUnseenFinished(job) || markedRef.current.has(job.id)) return;
+    markedRef.current.add(job.id);
+    markJobSeen(job.id)
+      .then(() => void refreshJob())
+      .catch(() => markedRef.current.delete(job.id));
+  }, [job]);
 
   const judge = useMutation({
     mutationFn: (v: { path: string; state: "approved" | "rejected" | "pending" }) => {

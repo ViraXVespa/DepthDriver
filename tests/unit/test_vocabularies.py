@@ -134,3 +134,44 @@ class Jobs(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DesignTokens(unittest.TestCase):
+    """The design's colour and type law (studio-rebuild §2.1/§2.2,
+    issue #1904): colour literals live only in the token files —
+    theme.css whole, and smoke.css's .smoke-surface token block —
+    and the Smoke surface's font sizes are the type scale's steps.
+    A literal anywhere else is a colour the design table does not
+    carry, invisible to a re-theme; this test is its only guard."""
+
+    def _sources(self):
+        for path in sorted(APP_SRC.rglob("*")):
+            if path.suffix in (".ts", ".tsx", ".css") and path.name != "theme.css":
+                yield path
+
+    def test_no_colour_literals_outside_the_token_files(self):
+        hex_lit = re.compile(r"(?<![&\w#])#[0-9a-fA-F]{6}\b")
+        fn_lit = re.compile(r"\b(?:rgba|hsla|hsl)\(")
+        for path in self._sources():
+            text = path.read_text(encoding="utf-8")
+            if path.suffix in (".ts", ".tsx"):
+                # In code, the law governs the dress — the class
+                # strings. A hex standing as data (a colour input's
+                # fallback value) is the subject's colour, not the
+                # app's, and is not the table's business.
+                text = "\n".join(
+                    re.findall(r'className=\{`"([^`]*)"`\}', text)
+                    + re.findall(r'className="([^"]*)"', text)
+                    + re.findall(r"className='([^']*)'", text))
+            if path.name == "smoke.css":
+                # The .smoke-surface token block is a token file;
+                # what follows it is dress and carries no literals.
+                start = text.index(".smoke-surface {")
+                text = text[text.index("\n}", start):]
+            self.assertEqual(hex_lit.findall(text), [], f"{path.name}: hex colour literal")
+            self.assertEqual(fn_lit.findall(text), [], f"{path.name}: rgba/hsl colour literal")
+
+    def test_smoke_font_sizes_are_type_scale_steps(self):
+        text = (APP_SRC / "smoke" / "smoke.css").read_text(encoding="utf-8")
+        sizes = {float(v) for v in re.findall(r"font-size:\s*([0-9.]+)px", text)}
+        self.assertTrue(sizes <= {24.0, 17.0, 15.0, 13.0, 11.5}, sizes)
