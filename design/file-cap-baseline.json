@@ -2738,7 +2738,7 @@
  },
  {
     "path": "tools/gpu_feeder.py",
-    "bytes": 46200,
+    "bytes": 48830,
     "raises": [
       {
         "from": null,
@@ -2775,6 +2775,12 @@
         "to": 46200,
         "reason": "chain precedence (GameRight #1326): the feeder reads the chain-route declaration record and honors candidacy, reservation and gap-naming; its tests grow with the claim's cases",
         "issue": "#2522"
+      },
+      {
+        "from": 46200,
+        "to": 48830,
+        "reason": "tools/gpu_feeder.py",
+        "issue": "#2589"
       }
     ]
   },
