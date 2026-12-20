@@ -45,6 +45,24 @@ on every judged entry whether any reviewer speaks or not. The
 reviewer's own detachment verdict survives only as an advisory
 record beside it; its claims settle nothing. See
 detachment_determination below.
+
+A second determination stands beside it (issue #2607): proportion
+is settled by comparing, not by asking. The head step, the head
+region's occupancy and the band mass shares this layer already
+computes, read against the reference's own values of the same
+quantities, are the determination — owed on every judged entry
+whether any reviewer speaks. It reads gross excess only: a part
+standing far larger against the reference than the reference
+stands against itself. Shortfall at the head is the missing-part
+check's country and mass shortfall the occupancy-break leg's; the
+goods' own low spread refutes any undersize line this layer could
+state, so the determination states none. See
+proportion_determination below. The same read settles the
+extra-part claim class: a part present in the subject and absent
+in the reference is a proportion-layer fact (mass standing where
+the reference holds proportionally less), settled by
+check_extra_part on the determination's quantities and its shared
+excess line — never by a check that reads no extra-part evidence.
 """
 from __future__ import annotations
 
@@ -117,6 +135,23 @@ _SOLIDITY = ("2d", "2-d", "two-dimensional", "two dimensional", "not solid", "no
 _THIN = ("paper-thin", "paper thin", "thin", "flat", "collapsed", "collapse", "melted",
          "crushed", "caved")
 _PANEL = ("panel", "plaque", "backdrop", "backing plate", "background plate", "slab")
+# The panel vocabulary's substance words (the protocol's locus-twin
+# set, DD #2555): a sentence naming one of these asserts something
+# about a panel; the bare locus word alone does not.
+_PANEL_SUBSTANCE = ("plaque", "backdrop", "backing", "slab")
+# A reference-absence marker (issue #2607): the sentence names the
+# reference as the absence's home — the part stands in the subject
+# and not in the reference. That assertion is the extra-part claim
+# class; before it was named, the same sentence fell to the panel
+# check on its locus word and was refuted on a question it never
+# asked.
+_REFERENCE_ABSENCE = (
+    "not in the reference", "not present in the reference",
+    "does not appear in the reference", "doesn't appear in the reference",
+    "not appear in the reference", "not shown in the reference",
+    "reference has no", "reference does not have", "reference doesn't have",
+    "reference lacks", "absent in the reference", "absent from the reference",
+    "no such part in the reference")
 _SIZE_HIGH = ("wide", "thick", "big", "large", "oversized", "huge", "long", "broad")
 _SIZE_LOW = ("narrow", "small", "undersized", "tiny", "short", "slim", "skinny")
 _SIDE_WORDS = ("left", "right")
@@ -136,6 +171,23 @@ _THIN_DEPTH_GONE = 0.15    # side/front width ratio under this, reference-free: 
 _THIN_DEPTH_HELD = 0.3
 _PROP_REF_WIDE = 1.3       # reference-relative proportion lines (no declared measure)
 _PROP_REF_HELD = 1.15
+
+# The proportion determination's lines (issue #2607), stated once
+# here. The head leg is a conjunction: the head step and the head
+# region's occupancy, mesh against reference, both over their
+# lines — either quantity alone reads over its line on sound
+# entries (the slab goods' steps, the big-headed goods'
+# occupancies), and the conjunction reads over both on none of
+# them. The mass leg is a single gross line: a band's mass share
+# against the reference's own share of the same band, over a
+# floor of reference share under which a band is a sliver whose
+# ratio swings on raster noise. The goods' highest band ratio on
+# the v2 set reads 1.406; the line stands at 1.6.
+_PROP_STEP_RATIO_WIDE = 1.25
+_PROP_HEAD_OCC_WIDE = 1.20
+_PROP_MASS_EXCESS = 1.6
+_PROP_MASS_FLOOR = 0.04
+_PROP_EXCESS_HELD = 1.3    # a region reading under this throughout reads in line
 
 
 def _tokens(sentence: str) -> list[str]:
@@ -180,6 +232,23 @@ def _part_in(tokens: list[str]) -> tuple[str | None, str | None]:
     return None, None
 
 
+def _extra_noun(tokens: list[str]) -> str | None:
+    """The noun an extra-part sentence names for the part the
+    reference lacks: the word after "has no" in its reference
+    clause, else the word after "extra" when that word names a
+    thing rather than the class itself ("an extra part" names
+    none), else None."""
+    for i, tok in enumerate(tokens):
+        if tok == "no" and i >= 1 and tokens[i - 1] == "has" \
+                and i + 1 < len(tokens):
+            return tokens[i + 1]
+    for i, tok in enumerate(tokens):
+        if tok == "extra" and i + 1 < len(tokens) \
+                and tokens[i + 1] not in ("part", "parts"):
+            return tokens[i + 1]
+    return None
+
+
 def classify(sentence: str) -> list[dict]:
     """The claims one sentence raises. A claim is {class, part, side, direction, view, text}.
 
@@ -200,20 +269,40 @@ def classify(sentence: str) -> list[dict]:
             claims.append(claim)
 
     lack = any(tok in _LACK for tok in tokens) or "not there" in low
-    if part and any(tok in _DUPLICATE for tok in tokens):
+    # The extra-part claim (issue #2607): a reference-absence marker
+    # names the class. The claim carries the part word as its anchor
+    # when one stands, and the named noun as `extra` — from the
+    # reference clause first ("the reference has no hat"), then the
+    # word after "extra" when that word names a thing and not the
+    # class itself. Where the marker stands, the "extra" wording
+    # routes here rather than to duplicated_part, and the sentence
+    # raises no panel claim from the bare locus word: its panel
+    # content is the shadow of its own assertion, as an absence
+    # sentence's is (DD #2555's locus twin, at raise time). The
+    # marker also governs the lack reading of the same words:
+    # "the reference has no tail" names the reference's absence,
+    # and a missing_part claim raised on it would settle the
+    # reference's absence as the subject's — so where the marker
+    # stands, the sentence's lack is the extra-part claim's to
+    # carry, and missing_part does not raise on it.
+    extra_part = _has(low, _REFERENCE_ABSENCE)
+    if extra_part:
+        add("extra_part", part=part, extra=_extra_noun(tokens))
+    if part and not extra_part and any(tok in _DUPLICATE for tok in tokens):
         add("duplicated_part", part=part, side=side)
     panel = _has(low, _PANEL)
     if _has(low, _SOLIDITY):
         add("solidity")
     elif not panel and _has(low, _THIN):
         add("thinness", part=part, side=side)
-    if panel:
+    if panel and not (extra_part and not _has(low, _PANEL_SUBSTANCE)):
         add("panel")
     if part and _has(low, _DETACH):
         add("detachment", part=part, side=side)
     elif _has(low, _DETACH):
         add("detachment")
-    if part and lack and not any(c["class"] == "duplicated_part" for c in claims):
+    if part and lack and not extra_part and not any(
+            c["class"] == "duplicated_part" for c in claims):
         add("missing_part", part=part, side=side)
     feature = _feature_in(tokens)
     if feature and (lack or feature in ("facial features", "facial feature")):
@@ -584,6 +673,194 @@ def detachment_determination(ctx: dict, entry: dict,
         **base)
 
 
+def _band_mass_excess(ref: dict, mesh: dict, bands=None) -> list[dict]:
+    """The bands whose mesh mass share reads over the excess line
+    against the reference's own share of the same band — the mass
+    leg's raw read, shared by the proportion determination and the
+    extra-part check (one line, stated once, at _PROP_MASS_EXCESS).
+    A band under the reference-share floor is a sliver whose ratio
+    swings on raster noise and is not read. Each standing band
+    names the parts whose regions cover it."""
+    out: list[dict] = []
+    for b in (range(BANDS) if bands is None else bands):
+        ref_share = ref["bands"][b]["mass_share"]
+        if ref_share < _PROP_MASS_FLOOR:
+            continue
+        mesh_share = mesh["bands"][b]["mass_share"]
+        ratio = round(mesh_share / ref_share, 4)
+        if ratio >= _PROP_MASS_EXCESS:
+            out.append({"band": b, "reference_mass_share": ref_share,
+                        "mesh_mass_share": mesh_share, "ratio": ratio,
+                        "parts": [p for p in PARTS
+                                  if _band_range(p)[0] <= b < _band_range(p)[1]]})
+    return out
+
+
+def _largest_band_ratio(ref: dict, mesh: dict, bands=None) -> tuple[float, int] | None:
+    """(ratio, band) of the largest band mass ratio over the
+    floored bands — the nearest the mass leg came to firing, for
+    the reasons that must quote the numbers they rest on."""
+    best: tuple[float, int] | None = None
+    for b in (range(BANDS) if bands is None else bands):
+        ref_share = ref["bands"][b]["mass_share"]
+        if ref_share < _PROP_MASS_FLOOR:
+            continue
+        ratio = round(mesh["bands"][b]["mass_share"] / ref_share, 4)
+        if best is None or ratio > best[0]:
+            best = (ratio, b)
+    return best
+
+
+def proportion_determination(ctx: dict) -> dict:
+    """Whether the entry's proportions stand grossly over the
+    reference's own — the proportion determination, a measurement
+    owed on every judged entry whether or not a reviewer raises
+    the class (issue #2607).
+
+    Two legs, both read against the reference's own measurements
+    of the same quantities. The head leg is a conjunction: the
+    head step (head width over shoulder width, inside each
+    silhouette) and the head region's occupancy, mesh against
+    reference, both over their lines — the disc-headed
+    construction reads 1.34 and 1.25, and no sound entry on the
+    v2 set reads over both (the slab goods fail the occupancy
+    side, the big-headed goods the step side, the declared
+    variant heads under 1 on both). The mass leg reads the band
+    mass distribution: a band holding _PROP_MASS_EXCESS times
+    the reference's own share of that band is mass standing
+    where the reference's body does not put it — the hatted
+    construction's top bands read at twice their reference
+    shares, and no sound entry's band reads over 1.406.
+
+    Corroborated when either leg fires. Refuted when neither
+    fires and the quantities stood readable — the reason quotes
+    the readings, never a bare "in line". Indeterminate only
+    when the quantities cannot be read: no reference profile,
+    or no floored band and no head step between the silhouettes.
+    The determination has no low side, by the record stated at
+    the module head: gross shortfall is other checks' country."""
+    ref = (ctx.get("reference") or {}).get("profile")
+    if not ref or not ref.get("bands"):
+        return _result(INDETERMINATE,
+                       "no reference silhouette to read proportions against")
+    mesh = ctx["front"]
+    ref_step, mesh_step = _head_step(ref), _head_step(mesh)
+    step_ratio = round(mesh_step / ref_step, 4) if ref_step and mesh_step else None
+    ref_occ = _region_occupancy(ref, "head")
+    mesh_occ = _region_occupancy(mesh, "head")
+    occ_ratio = round(mesh_occ / ref_occ, 4) \
+        if ref_occ and mesh_occ is not None else None
+    excess = _band_mass_excess(ref, mesh)
+    largest = _largest_band_ratio(ref, mesh)
+    base = {"reference_head_step": ref_step, "mesh_head_step": mesh_step,
+            "head_step_ratio": step_ratio,
+            "reference_head_occupancy": ref_occ, "mesh_head_occupancy": mesh_occ,
+            "head_occupancy_ratio": occ_ratio,
+            "excess_bands": excess,
+            "largest_band_ratio": largest[0] if largest else None,
+            "largest_band": largest[1] if largest else None}
+    head_leg = step_ratio is not None and occ_ratio is not None \
+        and step_ratio >= _PROP_STEP_RATIO_WIDE \
+        and occ_ratio >= _PROP_HEAD_OCC_WIDE
+    if head_leg or excess:
+        reasons = []
+        if head_leg:
+            reasons.append(
+                f"the head reads oversized against the reference: its step "
+                f"reads {step_ratio} of the reference's with head occupancy "
+                f"at {occ_ratio} of the reference's")
+        for e in excess:
+            reasons.append(
+                f"band {e['band']} holds {e['ratio']} of the reference's "
+                f"mass share ({e['mesh_mass_share']} against "
+                f"{e['reference_mass_share']})")
+        part = "head" if head_leg or any("head" in e["parts"] for e in excess) \
+            else (excess[0]["parts"][0] if excess and excess[0]["parts"] else None)
+        return _result(CORROBORATED, "; ".join(reasons), **base, part=part)
+    if step_ratio is None and largest is None:
+        return _result(INDETERMINATE,
+                       "the silhouettes read too short to take a head step "
+                       "and no band clears the share floor", **base)
+    reasons = ["no proportion leg fires"]
+    if step_ratio is not None and occ_ratio is not None:
+        reasons.append(
+            f"the head step reads {step_ratio} of the reference's with head "
+            f"occupancy at {occ_ratio} (the head leg wants both over "
+            f"{_PROP_STEP_RATIO_WIDE} and {_PROP_HEAD_OCC_WIDE})")
+    if largest is not None:
+        reasons.append(
+            f"the largest band mass ratio reads {largest[0]} on band "
+            f"{largest[1]} against the excess line {_PROP_MASS_EXCESS}")
+    return _result(REFUTED, "; ".join(reasons), **base, part=None)
+
+
+def check_extra_part(claim: dict, ctx: dict) -> dict:
+    """Settle an extra-part claim (issue #2607): a part present in
+    the subject and absent in the reference, read as a
+    proportion-layer fact — mass standing where the reference
+    holds proportionally less, in the region the claim anchors
+    (the named part's bands; the whole silhouette when the claim
+    names a thing outside the part vocabulary, as the hatted
+    construction's claim names a hat). The read is the proportion
+    determination's: the shared band mass excess line, and the
+    anchored region's occupancy at the same line. Before this
+    class was named, the claim fell to the panel check on its
+    locus word and was refuted on whether the figure is a plaque
+    — a question it never asked."""
+    ref = (ctx.get("reference") or {}).get("profile")
+    if not ref or not ref.get("bands"):
+        return _result(INDETERMINATE,
+                       "an extra part is read against the reference, and there is none")
+    mesh = ctx["front"]
+    part = claim.get("part")
+    noun = claim.get("extra") or part or "part"
+    if part in PARTS:
+        lo_b, hi_b = _band_range(part)
+        bands = range(lo_b, min(hi_b, BANDS))
+        region = f"the {part}'s bands"
+    else:
+        bands = range(BANDS)
+        region = "the silhouette"
+    excess = _band_mass_excess(ref, mesh, bands)
+    largest = _largest_band_ratio(ref, mesh, bands)
+    m: dict = {"region": region, "excess_bands": excess,
+               "largest_band_ratio": largest[0] if largest else None,
+               "largest_band": largest[1] if largest else None}
+    occ_ratio = None
+    if part in PARTS:
+        ref_occ = _region_occupancy(ref, part)
+        mesh_occ = _region_occupancy(mesh, part)
+        occ_ratio = round(mesh_occ / ref_occ, 4) \
+            if ref_occ and mesh_occ is not None else None
+        m.update(reference_occupancy=ref_occ, mesh_occupancy=mesh_occ,
+                 occupancy_ratio=occ_ratio)
+        if occ_ratio is not None and occ_ratio >= _PROP_MASS_EXCESS \
+                and mesh_occ >= 0.1:
+            return _result(CORROBORATED,
+                           f"the {part}'s region holds {occ_ratio} of the "
+                           f"reference's occupancy — mass stands there the "
+                           f"reference's {part} does not account for", **m)
+    if excess:
+        e = excess[0]
+        return _result(CORROBORATED,
+                       f"band {e['band']} in {region} holds {e['ratio']} of "
+                       f"the reference's mass share — the claimed extra "
+                       f"{noun} stands as mass the reference does not carry",
+                       **m)
+    if (largest is None or largest[0] <= _PROP_EXCESS_HELD) \
+            and (occ_ratio is None or occ_ratio <= _PROP_EXCESS_HELD):
+        return _result(REFUTED,
+                       f"{region} reads in line with the reference (largest "
+                       f"band mass ratio "
+                       f"{largest[0] if largest else 'unreadable'} against "
+                       f"the held line {_PROP_EXCESS_HELD}); no extra mass "
+                       f"stands where the claimed {noun} would stand", **m)
+    return _result(INDETERMINATE,
+                   f"{region}'s mass reads between the lines (largest band "
+                   f"mass ratio {largest[0] if largest else 'unreadable'})",
+                   **m)
+
+
 def check_missing_part(claim: dict, ctx: dict, *, declared_parts=None) -> dict:
     part = claim.get("part")
     if not part:
@@ -710,8 +987,17 @@ def check_duplicated_part(claim: dict, ctx: dict, *, declared_parts=None) -> dic
     side = claim.get("side")
     if side and declared == 2:
         mesh_n = side_masses[side]
-        exp_n = ref_side_masses[side] if ref_side_masses is not None else declared // 2
+        # The expectation's floor (issue #2607): a bilateral part
+        # expects one mass on each side, and the reference's raster
+        # cannot lower that — its two legs can merge into one mass
+        # straddling the centre and read zero on a side they stand
+        # on. The reference's count raises the expectation where it
+        # reads higher; it never lowers it under the declared plan.
+        exp_n = max(ref_side_masses[side], 1) if ref_side_masses is not None \
+            else declared // 2
         m["expected_side_masses"] = exp_n
+        if ref_side_masses is not None and ref_side_masses[side] < exp_n:
+            m["expectation_floored"] = True
         if mesh_n > exp_n:
             return _result(CORROBORATED,
                            f"the {part}'s band holds {mesh_n} separated {_mass_word(mesh_n)} "
@@ -722,8 +1008,22 @@ def check_duplicated_part(claim: dict, ctx: dict, *, declared_parts=None) -> dic
         return _result(REFUTED,
                        f"the {part} holds {mesh_n} separated {_mass_word(mesh_n)} on the "
                        f"{side}, under the expected {exp_n}; a shortfall is not a duplication", **m)
-    expected = ref_masses if ref_masses is not None else declared
-    source = "the reference's count" if ref_masses is not None else "the count the part declares"
+    # The expectation's floor (issue #2607), as on the side path:
+    # the reference's total count for a part can read under the
+    # declared count when its masses merge in the raster — two
+    # legs standing together read as one mass — and a sound mesh
+    # carrying the declared count was corroborated as duplicated
+    # against that read on both headless entries of the v2 set.
+    # The expectation stands at the declared count there; the
+    # reference's count governs only where it reads higher.
+    expected = max(ref_masses, declared) if ref_masses is not None else declared
+    if ref_masses is not None and ref_masses < declared:
+        m["expectation_floored"] = True
+        source = ("the count the part declares (the reference's count reads "
+                  "lower; a merged mass in the reference's raster does not "
+                  "lower the expectation)")
+    else:
+        source = "the reference's count" if ref_masses is not None else "the count the part declares"
     if masses > expected:
         return _result(CORROBORATED,
                        f"the {part}'s band holds {masses} separated {_mass_word(masses)} against "
@@ -1233,6 +1533,7 @@ _CHECKS = {
     "detachment": check_detachment,
     "missing_part": check_missing_part,
     "duplicated_part": check_duplicated_part,
+    "extra_part": check_extra_part,
     "proportion": check_proportion,
     "thinness": check_thinness,
     "solidity": check_solidity,
