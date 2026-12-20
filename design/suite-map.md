@@ -159,12 +159,14 @@ line.
 | test_nodes | ComfyUI client | `tests/unit/test_nodes.py` |
 | test_normal_map | Imaging | `tests/unit/test_normal_map.py` |
 | test_notproven | Core store & flow | `tests/unit/test_notproven.py` |
+| test_notation | Style + Game data | `tests/unit/test_notation.py` |
 | test_ocr | Imaging | `tests/unit/test_ocr.py` |
 | test_ops | Ops | `tests/unit/test_ops.py` |
 | test_packs | Style | `tests/unit/test_packs.py` |
 | test_panel_film | Style + Studio + MCP server | `tests/unit/test_panel_film.py` |
 | test_panel_packets | Style + MCP server | `tests/unit/test_panel_packets.py` |
 | test_pictures_registry | Core store & flow | `tests/unit/test_pictures_registry.py` |
+| test_post_ops | Ops + Clip | `tests/unit/test_post_ops.py` |
 | test_pose_variants | Drivers | `tests/unit/test_pose_variants.py` |
 | test_posevar | Imaging | `tests/unit/test_posevar.py` |
 | test_practice_actions | Studio | `tests/unit/test_practice_actions.py` |

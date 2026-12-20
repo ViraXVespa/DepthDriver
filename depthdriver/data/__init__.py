@@ -3332,6 +3332,18 @@ def _panel_camera_fields() -> dict:
     return PANEL_CAMERA_FIELDS
 
 
+def _action_notation_problems(text: str) -> list[str]:
+    """The problems in a panel row's action notation (issue #2585):
+    the notation is the structured form an action is written in
+    (style/notation.py), and it is judged here the way the row's
+    camera values are judged against their vocabulary — a broken
+    step is caught by `dd check` rather than silently carried by
+    the leg that animates the panel."""
+    from depthdriver.style.notation import notation_problems
+
+    return notation_problems(text)
+
+
 def _scene_panel_problems(doc: dict) -> list[tuple[str, str]]:
     """The panel graph of one record, as (section, plain-words problem)
     pairs (issue #2120).
@@ -3349,7 +3361,10 @@ def _scene_panel_problems(doc: dict) -> list[tuple[str, str]]:
     way (issue #2539): a shot_size, angle, camera_move or
     camera_speed standing outside the vocabulary the type declares
     is a problem, so a mistyped value is caught here rather than
-    silently dropped by the composer. The write path is not changed:
+    silently dropped by the composer. A panel row's action notation
+    is judged the same way again (issue #2585): the row's `action`
+    text is read as the notation (style/notation.py), and each of
+    its problems is reported here. The write path is not changed:
     like duplicate decision ids, a broken panel graph is `dd check`'s
     to report, not the table machinery's to refuse at save time.
     """
@@ -3381,6 +3396,11 @@ def _scene_panel_problems(doc: dict) -> list[tuple[str, str]]:
                                           f"{value.strip()!r}, which the camera "
                                           f"vocabulary does not hold — its values "
                                           f"are: {', '.join(values)}"))
+            action = row.get("action")
+            if isinstance(action, str) and action.strip():
+                for problem in _action_notation_problems(action):
+                    out.append((sec_name, f"{label}'s action notation: "
+                                          f"{problem}"))
             if not isinstance(pid, str) or not pid.strip():
                 out.append((sec_name, "a panel has no id"))
                 continue

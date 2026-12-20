@@ -1,11 +1,11 @@
 [
  {
   "baseline": "design/file-cap-baseline.json",
-  "from": 202214,
+  "from": 203229,
   "issue": "#2550",
   "path": "depthdriver/data/__init__.py",
   "reason": "the treatments system (issue #2550): the authored vocabulary and its execution legs grow the files they extend, and design/story-scenes.md gains the treatments section",
-  "to": 208578
+  "to": 209593
  },
  {
   "baseline": "design/file-cap-baseline.json",
@@ -97,18 +97,18 @@
  },
  {
   "baseline": "design/docs-baseline.json",
-  "from": 18878,
+  "from": 19011,
   "issue": "#2550",
   "path": "design/suite-map.md",
   "reason": "the treatments suite joins the suite record: design/suite-map.md names tests/unit/test_treatments.py in its unit section (issue #2550)",
-  "to": 18959
+  "to": 19092
  },
  {
   "baseline": "design/docs-baseline.json",
-  "from": 14570,
+  "from": 14501,
   "issue": "#2550",
   "path": "design/code-map.md",
   "reason": "the code map's sync ticks the treatments system's two new modules: depthdriver/imaging/treat.py (Imaging) and depthdriver/style/treatments.py (Style) (issue #2550)",
-  "to": 14643
+  "to": 14698
  }
 ]

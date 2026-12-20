@@ -275,7 +275,7 @@ class DeriveTests(unittest.TestCase):
         self.assertEqual(set(jobs), set(doors))
         self.assertIn("screens", jobs["studio-rebuild"])
         self.assertEqual(jobs["index"], [])
-        self.assertEqual(sum(len(v) for v in jobs.values()), 91)
+        self.assertEqual(sum(len(v) for v in jobs.values()), 93)
 
     def test_code_map_rows_parse_the_real_map(self):
         rows = rt.code_map_rows()

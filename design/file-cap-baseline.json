@@ -751,7 +751,7 @@
   },
  {
     "path": "depthdriver/data/__init__.py",
-    "bytes": 208578,
+    "bytes": 209593,
     "raises": [
       {
         "from": 161972,
@@ -833,7 +833,13 @@
       },
       {
         "from": 202214,
-        "to": 208578,
+        "to": 203229,
+        "reason": "the design index gains the detail-tooling row (issue #2585)",
+        "issue": "#2585"
+      },
+      {
+        "from": 203229,
+        "to": 209593,
         "reason": "the treatments system grows the files it extends: the scene check, the imaging CLI op table, the panel composition call sites, the film compile and job; design/story-scenes.md gains the treatments section",
         "issue": "#2550"
       }
@@ -1630,9 +1636,17 @@
   ]
  },
  {
-  "path": "depthdriver/ops/cli.py",
-  "bytes": 15690
- },
+    "path": "depthdriver/ops/cli.py",
+    "bytes": 16535,
+    "raises": [
+      {
+        "from": 15690,
+        "to": 16535,
+        "reason": "the design index gains the detail-tooling row (issue #2585)",
+        "issue": "#2585"
+      }
+    ]
+  },
  {
   "path": "depthdriver/setup/cli.py",
   "bytes": 16554,
@@ -2441,6 +2455,18 @@
         "to": 19547,
         "reason": "the lip-sync path lands (issue #2545): style/film.py's docstring gains the mouth-direction paragraph and the compile grows; the recorded excerpts and sizes are re-saved at size",
         "issue": "#2545"
+      }
+    ]
+  },
+ {
+    "path": "depthdriver/style/notation.py",
+    "bytes": 17225,
+    "raises": [
+      {
+        "from": null,
+        "to": 17225,
+        "reason": "the design index gains the detail-tooling row (issue #2585)",
+        "issue": "#2585"
       }
     ]
   },
