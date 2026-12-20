@@ -80,6 +80,76 @@ steps:
       label: Framing
       kind: text
       help: The shot, in your own words — a wide establishing shot, a close two-shot, a detail.
+    - key: shot_size
+      label: Shot size
+      kind: choice
+      options:
+      - wide
+      - full
+      - medium
+      - medium-close
+      - close
+      - detail
+      labels:
+        wide: Wide shot
+        full: Full shot
+        medium: Medium shot
+        medium-close: Medium close-up
+        close: Close-up
+        detail: Detail (extreme close-up)
+      help: The shot's size as a named value. It rides the panel's packet as words beside the framing, in a form a checker can read and a video leg can execute — the portable part of the direction. Leave blank to say nothing; the framing words still carry the shot.
+    - key: angle
+      label: Camera angle
+      kind: choice
+      options:
+      - eye-level
+      - low
+      - high
+      - overhead
+      - front
+      - three-quarter
+      - profile
+      - from-behind
+      labels:
+        eye-level: Eye level
+        low: Low angle
+        high: High angle
+        overhead: Overhead
+        front: From the front
+        three-quarter: Front three-quarter
+        profile: Profile
+        from-behind: From behind
+      help: Where the camera stands for the shot, as a named value, carried into the packet the same way as the shot size. Leave blank to say nothing.
+    - key: camera_move
+      label: Camera movement
+      kind: choice
+      options:
+      - locked
+      - push-in
+      - pull-back
+      - pan
+      - tilt
+      - track
+      labels:
+        locked: Locked off (no movement)
+        push-in: Push in
+        pull-back: Pull back
+        pan: Pan
+        tilt: Tilt
+        track: Track
+      help: The one move the camera makes in this shot — one move per shot. It is written for the video leg and for any leg that animates the panel; locked says the camera does not move at all. The move's direction (a pan left, a track alongside) belongs in the framing words. Leave blank to say nothing.
+    - key: camera_speed
+      label: Camera speed
+      kind: choice
+      options:
+      - slow
+      - steady
+      - fast
+      labels:
+        slow: Slow
+        steady: Steady
+        fast: Fast
+      help: How fast the camera movement goes. Only spoken when a camera movement is named — a speed with no movement named stands as data the packet does not carry.
     - key: clip
       label: Make a clip
       kind: bool

@@ -84,6 +84,18 @@ The record a scene carries:
   links and/or the player-character role, and how the character is
   framed — see below), and its framing (a wide establishing shot, a
   close two-shot, a detail — as authored words the prompt carries).
+  The row also carries its camera direction as named values — a
+  shot size, an angle, and the one move the camera makes, with its
+  speed (issue #2539) — which the panel composition renders into
+  the packet's words beside the framing. The framing stays the
+  author's own words; the named values are the checkable, portable
+  part of the direction: `dd check` judges them against the
+  vocabulary, and a leg that animates the panel — the video step,
+  an assembly tween — executes the move from the same words, so a
+  push-in is authored in the scene rather than invented by the
+  tooling at assembly time. One move per shot, and a move's
+  direction (a pan left, a track alongside) belongs in the framing
+  words, not in another field.
   The panel's picture itself is made on the panels step, one picture
   per row (see the pipeline section for what that needs).
 
