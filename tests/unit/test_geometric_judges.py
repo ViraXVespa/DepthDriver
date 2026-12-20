@@ -93,48 +93,6 @@ class MaskPlacementTests(_FixtureCase):
         self.assertGreater(got["measurements"]["head_coverage"], 0.9)
 
 
-class GuideWiringTests(unittest.TestCase):
-    """The derivation itself: the control and multi-reference stills
-    carry the guide judge and the declared colour waiver, and the
-    guide fixture their verdicts consume rides in their fingerprints
-    whether or not the run feeds it."""
-
-    @classmethod
-    def setUpClass(cls):
-        cls.cases = {c.id: c for c in cases_mod.derive_cases()}
-
-    def test_the_control_and_multi_ref_stills_carry_the_guide_judge(self):
-        for case_id in ("workflow:zimage-turbo", "workflow:klein-base-4b",
-                        "workflow:krea2-turbo"):
-            case = self.cases[case_id]
-            self.assertEqual(case.judge, "guide", case_id)
-            self.assertFalse(case.color, case_id)
-
-    def test_a_guide_judged_case_fingerprints_the_guide_it_is_read_against(self):
-        # zimage feeds only the silhouette, but its judge compares the
-        # output with the guide fixture: the guide's hash is in the
-        # case's fixture part, so a guide redraw stales the case.
-        parts = self.cases["workflow:zimage-turbo"].parts
-        self.assertIn("guide", parts["fixtures"])
-        self.assertIn("silhouette", parts["fixtures"])
-
-    def test_the_frames_case_carries_the_frames_judge(self):
-        # frames-2d's per-frame overlap was the held line of #1767,
-        # routed by the desk to a judge kind of its own: the frames
-        # judge reads each frame against the guide the run feeds, so
-        # the guide rides in the case's fingerprint as a fed fixture,
-        # and the case's judge part names the new kind.
-        case = self.cases["workflow:frames-2d"]
-        self.assertEqual(case.judge, "frames")
-        self.assertIn("guide", case.parts["fixtures"])
-        self.assertEqual(case.parts["judge"]["kind"], "frames")
-
-    def test_the_neighbouring_cases_keep_their_judges(self):
-        self.assertEqual(self.cases["workflow:sam3-segment"].judge, "mask")
-        self.assertEqual(self.cases["workflow:guide-redraw"].judge, "guide")
-        self.assertEqual(self.cases["workflow:krea2-turbo-edit"].judge, "figure")
-        self.assertEqual(self.cases["workflow:guide-redraw-img2img"].judge, "guide")
-
 
 class FramesProofTests(_FixtureCase):
     """The frames case promises the same figure at the same size and

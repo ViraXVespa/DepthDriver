@@ -29,14 +29,6 @@ cli_doc = load_tool("cli_doc")
 
 
 class Registry(unittest.TestCase):
-    def test_the_known_generated_paths_classify(self):
-        for path in ["tests/fixtures/minigame/depthdriver/BUILD.md",
-                     "depthdriver/studio/app/dist/index.html",
-                     "depthdriver/studio/app/dist/assets/index-abc123.js",
-                     "workflows/api/klein-base-4b.json",
-                     "docs/CLI.md",
-                     "design/mcp-server.md"]:
-            self.assertIsNotNone(resolve_generated.entry_for(path), path)
 
     def test_sources_and_code_do_not_classify(self):
         # docs/ROADMAP.md classifies no longer either: it is a

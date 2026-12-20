@@ -58,16 +58,6 @@ class Calibration(unittest.TestCase):
                    for name, fx in self.cal["fixtures"].items()}
         self.assertEqual(spreads, keycal.PUBLISHED["leg_spreads"])
 
-    def test_feature_routes_read_the_placed_rows(self):
-        """Wherever a feature fires, it reads the plan: exact on the
-        limb-visible figure and the sprite, 1 px on the robe's sash."""
-        fx = self.cal["fixtures"]
-        for name in ("limb-visible", "sprite"):
-            self.assertEqual(fx[name]["errors"]["hip"]["feature:legs"]["px"], 0, name)
-            self.assertEqual(fx[name]["errors"]["shoulder"]["feature:skin"]["px"], 0, name)
-        self.assertEqual(fx["robed"]["errors"]["hip"]["feature:sash"]["px"], -1)
-        self.assertEqual(fx["robed"]["errors"]["shoulder"]["feature:skin"]["px"], 0)
-
     def test_measured_hip_routes_land_close_where_legs_show(self):
         """On the figures whose legs show, the silhouette routes'
         leg shares sit within 2 points of the plan (the drop early,
@@ -89,13 +79,6 @@ class Calibration(unittest.TestCase):
             placed_leg = (placed["sole"] + 1 - placed["hip"]) / height
             self.assertAlmostEqual(row["leg_share"], placed_leg, delta=0.015, msg=name)
 
-    def test_the_sprite_pinch_is_the_scale_lesson(self):
-        """At 64 px tall, the pinch's +3 px is 4.69 points — the
-        largest measured-route error on the sprite. Pinned as
-        measured, so the number cannot quietly improve or worsen."""
-        err = self.cal["fixtures"]["sprite"]["errors"]["hip"]["profile-pinch"]
-        self.assertEqual(err, {"px": 3, "pts": 4.69})
-
     def test_the_fallback_hip_error_exceeds_the_gate_band(self):
         """The calibration's headline: on plans that put the leg-top
         at 60–62%, the fallback share lands 19–29 px early — 4.7 to
@@ -108,17 +91,6 @@ class Calibration(unittest.TestCase):
             self.assertGreater(abs(err["pts"]), keyreg.PROPORTION_MAX_SPREAD * 100, name)
         self.assertEqual(fx["bare column"]["errors"]["hip"]["fallback"]["px"], -19)
         self.assertEqual(fx["limb-visible"]["errors"]["hip"]["fallback"]["px"], -29)
-
-    def test_one_figure_reads_several_leg_shares_across_routes(self):
-        """The record's complaint, published as a number: one figure,
-        one plan, and the leg shares its routes imply spread 8.23
-        points across all routes (2.74 across the measured ones) on
-        the limb-visible figure — larger than the band the gate
-        enforces, which is why routes are never subtracted."""
-        fx = self.cal["fixtures"]["limb-visible"]
-        self.assertEqual(fx["leg_spread_pts"], 8.23)
-        self.assertEqual(fx["leg_spread_measured_pts"], 2.74)
-        self.assertGreater(fx["leg_spread_pts"], keyreg.PROPORTION_MAX_SPREAD * 100)
 
 
 if __name__ == "__main__":

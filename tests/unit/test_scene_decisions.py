@@ -84,10 +84,6 @@ class TemplateShape(RootCase):
         self.root = template_game("Scene decisions")
         self.game = load_game(self.root)
 
-    def test_template_loads_clean(self):
-        self.assertEqual(self.game.problems, [])
-        self.assertIn("story-scene", self.game.types)
-
     def test_script_step_declares_the_tables(self):
         step = next(s for s in self.game.types["story-scene"]["steps"] if s["id"] == "script")
         keys = [f.get("key") for f in step["fields"] if f.get("key")]

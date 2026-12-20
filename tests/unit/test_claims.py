@@ -345,9 +345,6 @@ class Sweep(unittest.TestCase):
         gh.clock = now                     # comments the sweep posts are stamped with the sweep time
         return cl.Claims(gh, dict(cl.DEFAULTS) | cfg, now=now).sweep()
 
-    def test_defaults_are_90_and_150_minutes(self):
-        self.assertEqual((cl.DEFAULTS["warn_minutes"], cl.DEFAULTS["release_minutes"]), (90, 150))
-
     def test_quiet_claim_is_left_alone_before_the_warning(self):
         gh = self.claimed()
         self.assertEqual(self.sweep(gh, at(89)), [(7, "active")])

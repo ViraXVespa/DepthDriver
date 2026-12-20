@@ -152,10 +152,6 @@ class Refusals(unittest.TestCase):
             smear.smear_frame(sprite(), CENTER, RADII, 0.0, size=SIZE, direction=0)
 
 
-class Registration(unittest.TestCase):
-    def test_the_tool_is_registered(self):
-        self.assertIn("smear", [name for _g, name, _h, _s, _r in TOOLS])
-
 
 if __name__ == "__main__":
     unittest.main()

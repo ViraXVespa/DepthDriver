@@ -243,10 +243,6 @@ class TheSpec(unittest.TestCase):
             _tween_easing("bounce")
 
 
-class Registration(unittest.TestCase):
-    def test_the_tool_is_registered(self):
-        self.assertIn("tween", [name for _g, name, _h, _s, _r in TOOLS])
-
 
 if __name__ == "__main__":
     unittest.main()

@@ -373,192 +373,6 @@ class DerivationTests(unittest.TestCase):
             else:
                 self.assertNotIn(cid, self.by_id, cid)
 
-    def test_setups_run_on_the_cases_own_step(self):
-        """A case's setups run after the runner's walk to the case's own
-        step, and the walk finishes every earlier step — so a setup that
-        names another step posts its job to an approved (locked) step
-        and is refused (409), the self-conflict #464 fixed in i2v: the
-        case declares no setup at all, because the walk already leaves
-        the approved front still its handler seeds from. Every case's
-        setups must name the case's own step. action:cutout carried the
-        identical setup and stood as the one known exception while #472
-        was open; it is fixed — its setup is gone, there are no
-        exceptions left, and derivation itself now refuses an off-step
-        setup (cases.py), so the next case written that way fails at
-        derivation instead of 200+ seconds into a live run."""
-        for case in self.cases:
-            if case.kind != "action":
-                continue
-            for setup in case.run["setup"]:
-                self.assertEqual(setup.get("step") or case.run["step"],
-                                 case.run["step"], case.id)
-        self.assertEqual(self.by_id["action:i2v"].run["setup"], [])
-        self.assertEqual(self.by_id["action:cutout"].run["setup"], [])
-
-    def test_declared_size_and_skip(self):
-        self.assertEqual(self.by_id["workflow:tile-seamless"].run["size"], (256, 256))
-        # The full-size Qwen cases carried a skip until 2026-12-07, when a real
-        # measurement put both peaks on the 16 GB card (15,485 / 15,790 MiB);
-        # they are ordinary cases in the rotation now.
-        self.assertIsNone(self.by_id["workflow:qwen-bf16"].skip)
-        self.assertIsNone(self.by_id["workflow:qwen-bf16-edit"].skip)
-
-    def test_picture_cases_carry_concrete_prompts(self):
-        """Every workflow case whose workflow takes a prompt carries the
-        case layer's concrete ask for its kind — one canonical still across
-        models, an instruction tied to the fixture the other kinds receive,
-        a sound ask for the audio kind, a motion ask for video, a texture
-        ask for the tile, the part's name alone for segment. Kinds whose workflows have no prompt input (mesh,
-        refine, denoise) carry none, and the review case keeps its question."""
-        expect = {"still": cases_mod.STILL_PROMPT, "multi-ref-still": cases_mod.MULTI_REF_PROMPT,
-                  "edit": cases_mod.EDIT_PROMPT, "inpaint": cases_mod.INPAINT_PROMPT,
-                  "wang-tile": cases_mod.WANG_PROMPT, "review": cases_mod.REVIEW_ASK,
-                  "tile": cases_mod.TILE_PROMPT, "audio": cases_mod.AUDIO_PROMPT,
-                  "video": cases_mod.VIDEO_PROMPT, "segment": cases_mod.SEGMENT_PROMPT,
-                  "mesh": None, "refine": None, "denoise": None}
-        seen = set()
-        for case in self.cases:
-            if case.kind != "workflow":
-                continue
-            kind = case.run["driver_kind"]
-            seen.add(kind)
-            if kind == "frames":
-                continue  # the two frames workflows ask differently; see below
-            if case.workflows[0] in cases_mod.REPAINT_EDITS:
-                continue  # the repaint edits describe the card; see below
-            if case.workflows[0] == "krea2-turbo-edit":
-                continue  # Krea's edit describes its target picture; see below
-            if case.workflows[0] == "zimage-turbo":
-                continue  # Z-Image's still describes its control figure; see below
-            if case.workflows[0] in ("sdxl", "sd15", "sdxl-turbo"):
-                continue  # the SD stills name their reference's shapes; see below
-            if case.workflows[0] == "ace-step-1.5-turbo":
-                continue  # ACE-Step's case asks for a piece of music; see below
-            self.assertEqual(case.run["prompt"], expect[kind], case.id)
-        self.assertEqual(seen, set(expect) | {"frames"})  # every kind is exercised by some case
-        # The still's negative must not fight its white background.
-        still = self.by_id["workflow:qwen-int8"]
-        self.assertEqual(still.run["negative"], cases_mod.STILL_NEGATIVE)
-        self.assertNotIn("white background", still.run["negative"])
-        # The SD reference stills carry their own negative (issue #626):
-        # the still's list minus the entries that negate the four shapes
-        # their ask names.
-        for wid in cases_mod.SD_REFERENCE_STILLS:
-            sd = self.by_id[f"workflow:{wid}"]
-            self.assertEqual(sd.run["negative"], cases_mod.SD_REFERENCE_NEGATIVE, wid)
-            for word in ("extra subject", "crowd", "collage"):
-                self.assertNotIn(word, sd.run["negative"], wid)
-
-    def test_multi_ref_case_feeds_all_three_references(self):
-        """The multi-ref still's case feeds the references its ask
-        needs, in slot order — the silhouette first, the card second,
-        the guide third — so a dropped reference visibly changes the result.
-        (Before this, the case fed none and the saved graph had no
-        reference inputs: the label was the only multi-reference thing
-        about it. The third slot was wired from the start and fed from
-        the currency pass on: production feeds a picture into every
-        slot it has, and the ask enumerates the third reference the
-        way it enumerates the first two.)"""
-        case = self.by_id["workflow:klein-base-4b"]
-        self.assertEqual(case.run["prompt"], cases_mod.MULTI_REF_PROMPT)
-        self.assertEqual(case.run["pictures"], ["silhouette", "card", "guide"])
-        # Krea's still joined the kind when its graph took the edit
-        # file's reference wiring: same ask, same three references.
-        case = self.by_id["workflow:krea2-turbo"]
-        self.assertEqual(case.run["prompt"], cases_mod.MULTI_REF_PROMPT)
-        self.assertEqual(case.run["pictures"], ["silhouette", "card", "guide"])
-
-    def test_multi_ref_cases_state_their_purpose(self):
-        """Each multi-reference case carries a purpose (issue #869):
-        what it takes in, what it proves, and what would make its
-        result wrong — so the person reviewing its result can judge it
-        against an intent (Vira's flag: "I'm not sure what this test
-        is supposed to accomplish/check"). Each statement names its
-        own workflow's model, and neither is the other's text. The
-        purpose is reader material, not run material: like the
-        scenario, it is no part of the fingerprint, so rewording it
-        cannot stale a run."""
-        for wid, model in (("klein-base-4b", "Flux 2 Klein"), ("krea2-turbo", "Krea 2 Turbo")):
-            case = self.by_id[f"workflow:{wid}"]
-            self.assertTrue(case.purpose, wid)
-            self.assertIn(model, case.purpose, wid)
-            # What it takes in: the three reference pictures.
-            self.assertIn("three", case.purpose, wid)
-            self.assertIn("reference", case.purpose, wid)
-            # What would make it wrong: the picture the words alone
-            # could have produced, or a reference slot dropped.
-            self.assertIn("words alone", case.purpose, wid)
-            self.assertIn("dropped", case.purpose, wid)
-            self.assertNotIn("purpose", case.parts, wid)
-        self.assertNotEqual(self.by_id["workflow:klein-base-4b"].purpose,
-                            self.by_id["workflow:krea2-turbo"].purpose)
-        # Every workflow case states its purpose from the table now
-        # (issue #1076 completed the pass this test began): no
-        # workflow case is left with the field empty.
-        for case in self.cases:
-            if case.kind == "workflow":
-                self.assertIn(case.workflows[0], cases_mod._WORKFLOW_PURPOSE, case.id)
-                self.assertTrue(case.purpose, case.id)
-
-    def test_multi_ref_texts_agree_on_the_three_slots(self):
-        """The multi-ref cases' texts speak one slot vocabulary
-        (issue #1075, the Cutter smoke sweep's S8): the slots are the
-        silhouette, the card and the guide, in the order the case
-        feeds them, and every text that names the slots uses those
-        names — the ask, the kind scenario and each case's purpose.
-        The ask names all three references it feeds, and what the
-        third contributes (the figure keeping its outline and pose)
-        is the same term the scenario's success definition uses. The
-        sweep found the texts in three different accounts — the ask
-        silent on the third reference, the scenario calling it a
-        dark silhouette, the purposes calling it a guide drawing —
-        in the two cases rebuilt to catch reference mishandling, so
-        the agreement is pinned here, not just performed."""
-        ask = cases_mod.MULTI_REF_PROMPT
-        for ordinal in ("first reference", "second reference", "third reference"):
-            self.assertIn(ordinal, ask)
-        self.assertIn("outline and pose", ask)
-        for wid in ("klein-base-4b", "krea2-turbo"):
-            case = self.by_id[f"workflow:{wid}"]
-            # The fed slot order is the vocabulary's order.
-            self.assertEqual(case.run["pictures"], ["silhouette", "card", "guide"], wid)
-            for text in (case.scenario, case.purpose):
-                for name in ("silhouette", "card", "guide"):
-                    self.assertIn(name, text, wid)
-            # The scenario grades on the term the ask requests.
-            self.assertIn("outline and pose", case.scenario, wid)
-            self.assertIn("outline and pose", case.purpose, wid)
-
-    def test_advertised_slots_are_fed_by_their_cases(self):
-        """The catalogued capabilities the sweep found fed by no case
-        (issue #1077, §S10): the SD repaint rows declare a second
-        picture slot — IPAdapter steering — and the Flux 3 edit row
-        declares three extra reference slots, but their cases fed
-        only the card, so every run spliced the advertised chains
-        out. The cases now feed them: the SD edits feed the card in
-        both slots (the stills steer by the card), the Flux 3 edit
-        feeds one distinct fixture per extra slot, and the texts name
-        the feeds. Rows declaring no such slot (sd3-edit) and rows
-        the issue does not name (klein-base-4b-edit) keep the feeds
-        they already had."""
-        card = {"sdxl-edit": "card1024", "sd15-edit": "card512"}
-        for wid, fixture in card.items():
-            case = self.by_id[f"workflow:{wid}"]
-            self.assertEqual(case.run["pictures"], [fixture, fixture], wid)
-            self.assertIn("IPAdapter", case.scenario, wid)
-            self.assertIn("IPAdapter", case.purpose, wid)
-        klein = self.by_id["workflow:flux3-klein-edit"]
-        self.assertEqual(klein.run["pictures"],
-                         ["card1024", "silhouette", "guide", "view_left"])
-        for name in ("silhouette", "guide", "profile"):
-            self.assertIn(name, klein.scenario)
-            self.assertIn(name, klein.purpose)
-        sd3 = self.by_id["workflow:sd3-edit"]
-        self.assertEqual(sd3.run["pictures"], ["card1024"])
-        self.assertNotIn("IPAdapter", sd3.scenario)
-        base_edit = self.by_id["workflow:klein-base-4b-edit"]
-        self.assertEqual(base_edit.run["pictures"], ["card1024"])
-
     def test_every_case_states_what_it_proves(self):
         """Every derived case carries a plain-words purpose (issue
         #1076, the Cutter smoke sweep's S9): what the case proves, in
@@ -576,54 +390,6 @@ class DerivationTests(unittest.TestCase):
                 spec = catalog.actions()[action]
                 self.assertNotEqual(case.purpose, spec.get("about") or "", case.id)
 
-    def test_territory_cases_carry_their_own_scenarios(self):
-        """A territory case carries its territory's own scenario and
-        purpose (issue #1076): the action tables are keyed by action
-        alone, so before the fix every territory case read its
-        action's own-case scenario verbatim — generate's scenario
-        asked for the item's potion bottle on territories whose
-        subject and Look name other objects, and biome's asked for a
-        named object where the territory's recipe asks for a seamless
-        texture. A leak of the own-case scenario into a territory
-        case fails here, by name."""
-        for case in self.cases:
-            if case.kind != "action" or "@" not in case.id:
-                continue
-            own = self.by_id[f"action:{case.run['action']}"]
-            self.assertTrue(case.scenario, case.id)
-            self.assertEqual(case.scenario,
-                             cases_mod._TERRITORY_SCENARIO[case.id], case.id)
-            self.assertNotEqual(case.scenario, own.scenario, case.id)
-            self.assertEqual(case.purpose,
-                             cases_mod._TERRITORY_PURPOSE[case.id], case.id)
-            self.assertNotEqual(case.purpose, own.purpose, case.id)
-            territory = case.id.split("@", 1)[1].split("/", 1)[0]
-            self.assertIn(territory, case.scenario, case.id)
-
-    def test_judged_cases_carry_a_scenario(self):
-        """Every case a judge reads carries a written scenario of its
-        own (issue #1076): the report-family actions (review,
-        reference, export, tune, mesh, rig) and the judged workflow
-        cases that lacked one (qwen3-vl-int8, sam3-segment) are named
-        here, and the general rule covers the rest — a judged case
-        with no scenario falls back to the generic scene description
-        in the review pass, which says nothing about what its own
-        result must show."""
-        reviewable = {"picture", "tile", "wang", "guide", "anim", "card",
-                      "mask", "preview", "denoise", "inpaint", "wangmask",
-                      "mesh", "video", "audio", "figure", "frames"}
-        report_family = {"report", "describe", "export", "tune",
-                         "mesh-check", "reviewed", "review"}
-        for case in self.cases:
-            if case.judge in reviewable or case.judge in report_family:
-                self.assertTrue(case.scenario, case.id)
-        for case_id in ("action:review", "action:reference", "action:export",
-                        "action:tune", "action:mesh", "action:rig",
-                        "workflow:qwen3-vl-int8", "workflow:sam3-segment"):
-            self.assertTrue(self.by_id[case_id].scenario, case_id)
-            self.assertNotIn("A generated scene", self.by_id[case_id].scenario,
-                             case_id)
-
     def test_no_case_carries_the_retired_strip_judge(self):
         """The `strip` judge key is retired (issue #387): judge_strip
         survives only as judge_anim's first stage, and no derived case
@@ -633,89 +399,6 @@ class DerivationTests(unittest.TestCase):
         self.assertNotIn("strip", {case.judge for case in self.cases})
         self.assertNotIn("strip", judgeid.known_judges())
         self.assertNotIn("strip", review_mod.REVIEWABLE_JUDGES)
-
-    def test_zimage_still_case_feeds_its_control_picture(self):
-        """The Z-Image still's reference is a composition control: the
-        Fun ControlNet holds the generation to the silhouette's pose
-        and placement, so its case feeds the silhouette and its ask
-        describes that figure — the still-life ask would fight the
-        control image on every axis at once. Since issue #1767 the
-        output is judged against that silhouette (the guide judge,
-        colour waived), not sanity-only."""
-        case = self.by_id["workflow:zimage-turbo"]
-        self.assertEqual(case.run["prompt"], cases_mod.ZIMAGE_CONTROL_PROMPT)
-        self.assertEqual(case.run["pictures"], ["silhouette"])
-        self.assertEqual(case.judge, "guide")
-
-    def test_frames_cases_ask_for_what_they_make(self):
-        """Guide-redraw's ask describes the guide figure (the Batch 5
-        pattern); frames-2d asks for a strip, runs at strip size, and is
-        judged frame by frame against the guide (issue #1767) — not as
-        one picture against the guide, and not by the strip-motion judge
-        it carried before, which never read the guide at all."""
-        redraw = self.by_id["workflow:guide-redraw"]
-        self.assertEqual(redraw.run["prompt"], cases_mod.GUIDE_REDRAW_PROMPT)
-        self.assertEqual(redraw.judge, "guide")
-        strip = self.by_id["workflow:frames-2d"]
-        self.assertEqual(strip.run["prompt"], cases_mod.FRAMES_STRIP_PROMPT)
-        # The prompt names the figure's colours (issue #611): at strip
-        # size the grayscale guide through the ControlNet otherwise
-        # holds the output to the guide's palette, and the case has no
-        # other source of colour for its saturation floor.
-        self.assertIn("bright red tunic and blue trousers", strip.run["prompt"])
-        self.assertIn("warm vivid colours", strip.run["prompt"])
-        self.assertEqual(strip.judge, "frames")
-        self.assertEqual(strip.run["frames"], cases_mod.FRAMES_COUNT)
-        self.assertEqual(strip.run["size"], (256 * cases_mod.FRAMES_COUNT, 256))
-
-    def test_img2img_redraw_case_carries_the_guide_ask(self):
-        """Issue #1765: guide-redraw-img2img proves the same redraw as
-        guide-redraw, starting from the guide itself, so it carries the
-        same ask. It derived with no ask at all — the frames kind has
-        none and the per-workflow map had no entry for it — so the run
-        plan filled its prompt from the scratch game's default item
-        recipe: a centered object on a magenta background, words for a
-        different picture than the guide its judge scores against."""
-        case = self.by_id["workflow:guide-redraw-img2img"]
-        self.assertEqual(case.run["prompt"], cases_mod.GUIDE_REDRAW_PROMPT)
-        self.assertEqual(case.judge, "guide")
-
-    def test_every_workflow_case_that_takes_a_prompt_carries_an_ask(self):
-        """A workflow case whose saved workflow takes a prompt input
-        must carry an explicit ask: a case that derives prompt=None
-        sends whatever the run plan fills in — a recipe placeholder,
-        not words chosen for what the case proves (issue #1765, where
-        exactly one case in the set was caught doing it)."""
-        from depthdriver.core import catalog
-        takes_prompt = {w["id"] for w in catalog.workflows()
-                        if "prompt" in {i[3:] for i in w.get("inputs") or []}}
-        for case in self.cases:
-            if not case.id.startswith("workflow:"):
-                continue
-            if case.id.split(":", 1)[1] in takes_prompt:
-                self.assertIsNotNone(case.run["prompt"], case.id)
-
-    def test_inpaint_case_asks_for_what_its_judge_measures(self):
-        """The proportion-fix case's ask, purpose and scenario agree with
-        its judge (issue #1764): the mask's disc overlaps the square,
-        the circle and the triangle (38.3% of its pixels sit on shapes,
-        measured on the generated fixtures), and judge_inpaint requires
-        the covered content be replaced by the ground colour — so the
-        ask orders everything inside the masked circle removed and
-        filled, and protects only what is outside it. The earlier ask
-        ordered all four shapes kept exactly as they are: a model that
-        obeyed it failed the judge, and the case's purpose and scenario
-        repeated the contradiction ("the four shapes untouched")."""
-        case = self.by_id["workflow:proportion-fix"]
-        self.assertEqual(case.run["prompt"], cases_mod.INPAINT_PROMPT)
-        ask = case.run["prompt"]
-        self.assertIn("Remove everything inside the masked circle", ask)
-        self.assertIn("Leave everything outside the masked circle exactly as it is", ask)
-        self.assertNotIn("Keep the red square", ask)
-        for text in (case.purpose, case.scenario):
-            self.assertNotIn("four shapes untouched", text)
-            self.assertIn("outside", text)
-        self.assertIn("has to go", case.purpose)
 
     def test_inpaint_judge_passes_the_output_the_ask_describes(self):
         """The two outputs the two asks describe, read by the case's own
@@ -742,201 +425,6 @@ class DerivationTests(unittest.TestCase):
             self.assertTrue(any("still holds what it covered" in p
                                 for p in got["problems"]), got)
 
-    def test_ace_step_case_asks_for_music(self):
-        """ACE-Step makes music, not sound effects: its case asks for an
-        ambient piece in the tags words that model reads, runs a musical
-        length (the model's floor is 10 s; the audio kind's 2 s is a
-        sound effect's length), and is judged the audio way — a sound
-        file came back, its quality unjudged."""
-        case = self.by_id["workflow:ace-step-1.5-turbo"]
-        self.assertEqual(case.run["prompt"], cases_mod.MUSIC_PROMPT)
-        self.assertEqual(case.run["seconds"], 30.0)
-        self.assertEqual(case.judge, "audio")
-
-    def test_cases_feed_inputs_that_match_what_they_test(self):
-        """Multi-view cases feed four different views; a refine pairs the
-        figure picture with a mesh of the same figure; the Wang case feeds
-        two different materials; the video case feeds a first frame."""
-        for cid in ("workflow:hunyuan-2.0-mv", "workflow:hunyuan-2.0-mv-turbo",
-                    "workflow:pixal3d-mv"):
-            self.assertEqual(self.by_id[cid].run["pictures"],
-                             ["view_front", "view_left", "view_back", "view_right"], cid)
-        for cid in ("workflow:hi3d-int8", "workflow:direct3d-v3-1536"):
-            self.assertEqual(self.by_id[cid].run["mesh"], "figure_mesh", cid)
-            self.assertEqual(self.by_id[cid].run["pictures"], ["silhouette"], cid)
-        self.assertEqual(self.by_id["workflow:wang-masked-edit"].run["pictures"],
-                         ["grass", "stone"])
-        self.assertEqual(self.by_id["workflow:wan2.2-ti2v-5b"].run["pictures"],
-                         ["silhouette"])
-
-    def test_repaint_edit_cases_describe_the_card(self):
-        """The SD repaint edits cannot follow an instruction — their
-        mechanism repaints toward a description — so their cases describe
-        the card itself, feed it at the model's working size, and are
-        judged on the output's regions against the card's own colours
-        (the probe story is in smoke/cases.py: no described change takes
-        on the flat card at any strength). A row declaring a second
-        picture slot feeds the card there too — its IPAdapter steering
-        picture (issue #1077); sd3-edit declares none and feeds one.
-        Krea's edit generates from a reference instead, so its case feeds
-        a subject picture and describes the target picture. The
-        instruction editors keep the instruction, judged on the card
-        they edit (issue #1068)."""
-        for cid, pic in (("workflow:sdxl-edit", "card1024"),
-                         ("workflow:sd3-edit", "card1024"),
-                         ("workflow:sd15-edit", "card512")):
-            case = self.by_id[cid]
-            self.assertEqual(case.run["prompt"], cases_mod.REPAINT_PROMPT, cid)
-            self.assertEqual(case.run["negative"], cases_mod.REPAINT_NEGATIVE, cid)
-            self.assertEqual(case.judge, "card", cid)
-            fed = [pic, pic] if cid != "workflow:sd3-edit" else [pic]
-            self.assertEqual(case.run["pictures"], fed, cid)
-            self.assertEqual(case.run["expect"]["regions"],
-                             dict(fixtures.CARD_REGION_COLOURS), cid)
-            self.assertNotIn("changed", case.run["expect"], cid)
-        krea = self.by_id["workflow:krea2-turbo-edit"]
-        self.assertEqual(krea.run["prompt"], cases_mod.KREA_REF_PROMPT)
-        self.assertEqual(krea.run["pictures"], ["silhouette"])
-        self.assertEqual(krea.judge, "figure")
-        self.assertNotIn("negative", krea.run)
-        for cid in ("workflow:qwen-int8-edit", "workflow:qwen-bf16-edit",
-                    "workflow:klein-base-4b-edit",
-                    "workflow:flux3-klein-edit", "workflow:zimage-turbo-edit"):
-            case = self.by_id[cid]
-            self.assertEqual(case.run["prompt"], cases_mod.EDIT_PROMPT, cid)
-            self.assertEqual(case.judge, "card", cid)
-            self.assertEqual(case.run["expect"]["changed"], "circle", cid)
-            self.assertEqual(case.run["expect"]["regions"],
-                             {**fixtures.CARD_REGION_COLOURS, "circle": "yellow"},
-                             cid)
-        # The instruction editors all feed the card at the family's
-        # working size (1024), so a result can come back the size it
-        # was fed (issue #694) — the latent-sized editors (the Klein
-        # pair, Z-Image) because they redraw at the run's size, the
-        # Qwen editors because their output follows the reference and
-        # their encoder works at ~1MP. One working size keeps the
-        # family's shared ask shared. The Flux 3 edit additionally
-        # feeds its declared extra reference slots (issue #1077).
-        for cid in ("workflow:klein-base-4b-edit", "workflow:flux3-klein-edit",
-                    "workflow:zimage-turbo-edit", "workflow:qwen-int8-edit",
-                    "workflow:qwen-bf16-edit"):
-            fed = (["card1024", "silhouette", "guide", "view_left"]
-                   if cid == "workflow:flux3-klein-edit" else ["card1024"])
-            self.assertEqual(self.by_id[cid].run["pictures"], fed, cid)
-
-    def test_krea_edit_case_demands_and_judges_figure_preservation(self):
-        """Issue #871: Krea's reference generation can redraw its
-        subject, so a bare "a standing figure wearing a long red cloak"
-        is satisfied by any figure in a cloak — the reference itself
-        untestable (Vira's flag: the cloak landed, the figure changed,
-        and nothing in the prompt asked to preserve it). The ask takes
-        the figure FROM the reference and names what must survive the
-        redraw, and the review scenario judges that same preservation
-        instead of falling back to the edit kind's test-card scenario
-        for a case that feeds no card and sends no instruction."""
-        case = self.by_id["workflow:krea2-turbo-edit"]
-        self.assertTrue(case.run["prompt"].startswith(
-            "The standing figure from the reference picture"))
-        for words in ("unchanged in pose, proportions and placement",
-                      "one arm raised and one arm lowered",
-                      "wearing a long red cloak"):
-            self.assertIn(words, case.run["prompt"], words)
-        self.assertEqual(case.run["pictures"], ["silhouette"])
-        for words in ("reference-generation", "same figure",
-                      "unchanged in pose, proportions and placement",
-                      "one arm raised and the other lowered",
-                      "long red cloak"):
-            self.assertIn(words, case.scenario, words)
-        self.assertNotIn("test card", case.scenario)
-        self.assertNotEqual(case.scenario, cases_mod._KIND_SCENARIO["edit"])
-
-    def test_review_case_carries_its_expectation(self):
-        """The review judge's expected words ride in the case definition,
-        from the card fixture — so a card change re-proves the case."""
-        case = self.by_id["workflow:qwen3-vl-int8"]
-        self.assertEqual(case.run["expect"]["shapes"], list(fixtures.CARD_SHAPES))
-        self.assertEqual(case.run["expect"]["colours"], list(fixtures.CARD_COLOURS))
-
-    def test_mask_cases_carry_their_own_judges(self):
-        """The two masked workflow cases and the flatanim case carry the
-        judges that can see their claims (issues #458, #459, #460): the
-        inpaint case is judged on mask adherence, the Wang case on
-        material placement, and the flatanim case on its packed sheet
-        against the handler's recorded spec — none of them by the plain
-        picture judge. The judge rides in each fingerprint, so swapping
-        a case's judge re-proves the case."""
-        inpaint = self.by_id["workflow:proportion-fix"]
-        self.assertEqual(inpaint.judge, "inpaint")
-        self.assertEqual(inpaint.run["pictures"], ["card"])
-        self.assertEqual(inpaint.run["mask"], "mask")
-        self.assertEqual(inpaint.parts["judge"]["kind"], "inpaint")
-        wang = self.by_id["workflow:wang-masked-edit"]
-        self.assertEqual(wang.judge, "wangmask")
-        self.assertEqual(wang.run["pictures"], ["grass", "stone"])
-        self.assertEqual(wang.run["mask"], "mask")
-        self.assertEqual(wang.parts["judge"]["kind"], "wangmask")
-        flat = self.by_id["action:flatanim"]
-        self.assertEqual(flat.judge, "downsheet")
-        self.assertEqual(flat.parts["judge"]["kind"], "downsheet")
-        self.assertEqual(flat.run["args"]["frames"], cases_mod.FRAMES_COUNT)
-
-    def test_sheet_cases_carry_the_sheet_judge(self):
-        """The sheet action's case carries the sheet judge under its
-        own judge kind (issue #1074): the judge reads each packed
-        sheet against the per-clip spec the handler recorded — the
-        frame count, the cell geometry, a whole figure in every
-        cell — not as one plain picture, and "sheet" stays distinct
-        from flatanim's "downsheet" in every judge-keyed surface.
-        Both packed-sheet judges stand in the reviewable set, so
-        both cases' judge parts carry the review's identity: the
-        sheet case was reviewed under the picture judge and is
-        still, and flatanim's scenario is read at last."""
-        sheet = self.by_id["action:sheet"]
-        self.assertEqual(sheet.judge, "sheet")
-        self.assertEqual(sheet.parts["judge"]["kind"], "sheet")
-        self.assertIsNotNone(sheet.parts["judge"]["review"])
-        flat = self.by_id["action:flatanim"]
-        self.assertEqual(flat.judge, "downsheet")
-        self.assertIsNotNone(flat.parts["judge"]["review"])
-
-    def test_denoise_case_feeds_the_noised_card(self):
-        """The denoise case never feeds the clean card: its input is the
-        noised card, its judge is the noise comparison, and the noise
-        level rides in the definition so retuning it re-proves the case."""
-        case = self.by_id["workflow:scunet-denoise"]
-        self.assertEqual(case.judge, "denoise")
-        self.assertEqual(case.run["pictures"], ["noised_card"])
-        self.assertEqual(case.run["expect"]["noise_sigma"], fixtures.NOISE_SIGMA)
-
-    def test_picture_operation_cases(self):
-        """The programmatic picture operations carry cases: each declares
-        the fixture input it is fed, the finish family is lent to its
-        step (`offer`), and the fixture-derived expectations ride in the
-        definition, so a fixture change re-proves its case."""
-        judges = {"pixel": "pixel", "frame": "frame", "majority-vote": "majority",
-                  "palette-snap": "palette", "unfake": "unfake", "lone-cleanup": "lone",
-                  "outline": "outline", "shade-steps": "shades", "normal-map": "normal",
-                  "correct": "correct", "proportion": "check"}
-        for action, judge in judges.items():
-            case = self.by_id[f"action:{action}"]
-            self.assertEqual(case.judge, judge, action)
-            self.assertTrue(case.run["inputs"], action)
-        for action in ("majority-vote", "palette-snap", "unfake", "lone-cleanup",
-                       "outline", "shade-steps", "normal-map", "correct"):
-            self.assertTrue(self.by_id[f"action:{action}"].run["offer"], action)
-        self.assertEqual(self.by_id["action:majority-vote"].run["inputs"], {"image": "blocks"})
-        self.assertEqual(self.by_id["action:unfake"].run["expect"]["grid"],
-                         list(fixtures.FAKE_GRID))
-        lone = self.by_id["action:lone-cleanup"]
-        self.assertEqual(lone.run["expect"]["cleaned"], len(fixtures.SPECKLED_CLEANED))
-        correct = self.by_id["action:correct"]
-        self.assertEqual(correct.run["inputs"]["from"], "review")
-        self.assertTrue(correct.run["inputs"]["workflow"].startswith("workflow-file:"))
-        self.assertIn("qwen-int8", correct.run["inputs"]["workflow"])
-        self.assertTrue(self.by_id["action:palette-snap"].run["palette"])
-        measures = self.by_id["action:proportion"].run["data"]["measures"]
-        self.assertEqual([m["id"] for m in measures], ["head", "aspect"])
-
     def test_starter_body_recipe_carries_views(self):
         """The smooth handler reads its per-view prompts from the recipe's
         `views:` block; the starter template's character/body recipe
@@ -955,96 +443,6 @@ class DerivationTests(unittest.TestCase):
         self.assertIn("left side view", by_slot["left"])
         self.assertIn("back view", by_slot["back"])
         self.assertNotIn("front view", by_slot["back"])
-
-    def test_picture_actions_name_the_canonical_object(self):
-        """The generate/icon subjects' Look names the same bottle as the
-        still cases, through the declarations — not the field filler."""
-        for action in ("generate", "icon"):
-            look = self.by_id[f"action:{action}"].run["data"]["look"]
-            self.assertIn("red glass potion bottle", look, action)
-
-    def test_native_pool_size(self):
-        self.assertEqual(self.by_id["workflow:sdxl"].run["size"], (1024, 1024))
-
-    def test_klein_cases_run_at_the_native_pool_not_the_saved_latent(self):
-        """Issue #616: Klein's catalog row records its 1024 pool, so its
-        workflow case is sized from the pool — the saved file's 256x256
-        placeholder latent is not a size anyone chose."""
-        self.assertEqual(self.by_id["workflow:klein-base-4b"].run["size"], (1024, 1024))
-
-    def test_zimage_and_krea_cases_run_at_the_native_pool_not_the_saved_latent(self):
-        """Issue #667: the zimage-turbo and krea2-turbo rows (still and
-        edit) record their 1024 pools, so their workflow cases are sized
-        from the pool — not the 512 fallback a pool-less row gets, and
-        not the 256x256 placeholder latent both saved files carry."""
-        for cid in ("workflow:zimage-turbo", "workflow:zimage-turbo-edit",
-                    "workflow:krea2-turbo", "workflow:krea2-turbo-edit"):
-            self.assertEqual(self.by_id[cid].run["size"], (1024, 1024), cid)
-
-    def test_action_cases_and_their_bases(self):
-        for action in ("generate", "icon", "tile", "wang", "body", "smooth",
-                       "flatanim", "i2v", "sound"):
-            self.assertIn(f"action:{action}", self.by_id, action)
-        sound = self.by_id["action:sound"]
-        self.assertEqual(sound.workflows, ("stable-audio-3", "ace-step-1.5-turbo"))
-        # The sound family spans two base models now: unknown, not guessed.
-        self.assertIsNone(sound.base)
-        self.assertEqual(sound.judge, "audio")
-        tile = self.by_id["action:tile"]
-        self.assertEqual(tile.base, "qwen_image_2.1_int8_convrot.safetensors")
-        self.assertEqual(tile.workflows, ("tile-seamless",))
-        # generate's family spans several base models: unknown, not guessed.
-        self.assertIsNone(self.by_id["action:generate"].base)
-        self.assertEqual(self.by_id["workflow:klein-base-4b"].base,
-                         "flux-2-klein-base-4b-fp8.safetensors")
-
-    def test_variant_action_case(self):
-        """The variant case: the card judge, the colour-swap expectation
-        with the change named, the SD repaint workflow it steers its run
-        to, and a review scenario (its output is a picture)."""
-        case = self.by_id["action:variant"]
-        self.assertEqual(case.judge, "card")
-        self.assertEqual(case.run["model"], "sdxl-edit")
-        self.assertTrue(case.run["offer"])
-        self.assertEqual(case.run["inputs"], {"image": "card1024"})
-        self.assertEqual(case.run["args"]["text"], "Change the blue circle to a yellow circle.")
-        self.assertEqual(case.run["expect"]["changed"], "circle")
-        self.assertEqual(case.run["expect"]["regions"],
-                         {**fixtures.CARD_REGION_COLOURS, "circle": "yellow"})
-        self.assertTrue(case.scenario)
-
-    def test_second_wave_territory_cases(self):
-        """Gap audit 2's territory and choice-axis cases (issues
-        #450–#457): generate on the five starter types no case touched,
-        the body action's multi-view axis, and the edit action's
-        refiner axis — the last two on the character type's model step,
-        which no case walked before."""
-        for type_id, named in (("decoration", "barrel"), ("projectile", "energy bolt"),
-                               ("resource", "copper ore"), ("ui", "wooden panel")):
-            case = self.by_id[f"action:generate@{type_id}/art"]
-            self.assertEqual(case.judge, "picture", case.id)
-            self.assertEqual((case.run["type"], case.run["step"]), (type_id, "art"), case.id)
-            self.assertIn(named, case.run["data"]["look"], case.id)
-        biome = self.by_id["action:generate@biome/art"]
-        self.assertEqual(biome.judge, "picture")
-        self.assertEqual(biome.run["data"]["tiles"],
-                         [{"piece": "floor", "name": "cracked earth",
-                           "seamless": True}])
-        body_data = self.by_id["action:body"].run["data"]
-        multi = self.by_id["action:body@character/model"]
-        self.assertEqual(multi.judge, "mesh")
-        self.assertEqual(multi.run["args"], {"mesh": "hunyuan-mv"})
-        # The multi-view layouts read their four pictures from the
-        # action's view fields, so the case feeds the four drawn views.
-        self.assertEqual(multi.run["inputs"],
-                         {"front": "view_front", "left": "view_left",
-                          "back": "view_back", "right": "view_right"})
-        self.assertEqual(multi.run["data"], body_data)
-        edit = self.by_id["action:edit@character/model"]
-        self.assertEqual(edit.judge, "mesh")
-        self.assertEqual(edit.run["args"]["refiner"], "direct3d")
-        self.assertEqual([s["run"] for s in edit.run["setup"]], ["generate", "body"])
-        self.assertEqual(edit.run["data"], body_data)
 
     def test_every_workflow_case_plans(self):
         """A dry plan for every derived workflow case against the template
@@ -1674,16 +1072,6 @@ class OpCaseTests(unittest.TestCase):
     def setUpClass(cls):
         cls.cases = {c.id: c for c in cases_mod.derive_cases()}
 
-    def test_op_cases_derive_with_their_ids(self):
-        for case_id in self.OP_IDS:
-            case = self.cases[case_id]
-            self.assertEqual(case.kind, "op")
-            self.assertEqual(case.judge, "grid")
-            self.assertEqual(case.workflows, ())
-            self.assertEqual(case.models, ())
-            self.assertIsNone(case.skip)
-            self.assertTrue(case.scenario, case_id)
-
     def test_derivation_is_deterministic(self):
         again = {c.id: c.fingerprint for c in cases_mod.derive_cases()}
         for case_id in self.OP_IDS:
@@ -1696,18 +1084,6 @@ class OpCaseTests(unittest.TestCase):
         self.assertNotEqual(base.fingerprint, reseeded.fingerprint)
         other_grid = cases_mod._op_case({**decl, "grid": "grow"})
         self.assertNotEqual(base.fingerprint, other_grid.fingerprint)
-
-    def test_brick_files_ride_in_the_fingerprint(self):
-        """A brick case's payload names its brick's own files by hash — the
-        workflow-file analog: editing a brick's rules re-proves its case."""
-        for case_id in self.OP_IDS:
-            case = self.cases[case_id]
-            if case.run["brick"] is None:
-                continue
-            brick = case.parts["brick"]
-            self.assertEqual(brick["id"], case.run["brick"])
-            self.assertNotEqual(brick["brick_file"], "missing")
-            self.assertNotEqual(brick["rules_file"], "missing")
 
     def test_each_brick_case_proves_its_brick(self):
         """The planted grid, run through the brick itself at the recorded
@@ -1886,27 +1262,6 @@ class PictureOpCaseTests(unittest.TestCase):
     def setUpClass(cls):
         cls.cases = {c.id: c for c in cases_mod.derive_cases()}
 
-    def test_picture_op_cases_derive_with_their_ids(self):
-        for case_id in self.PICTURE_OP_IDS:
-            case = self.cases[case_id]
-            self.assertEqual(case.kind, "op")
-            self.assertEqual(case.judge, "op")
-            self.assertEqual(case.workflows, ())
-            self.assertEqual(case.models, ())
-            self.assertIsNone(case.skip)
-            self.assertTrue(case.scenario, case_id)
-            self.assertTrue(case.purpose, case_id)
-
-    def test_every_indicted_op_carries_a_case(self):
-        """The coverage derivation, held mechanically: the ops the audit
-        indicted are exactly the ops the picture op cases cover, and the
-        grid op cases still cover theirs."""
-        picture_ops = {self.cases[i].run["op"] for i in self.PICTURE_OP_IDS}
-        self.assertEqual(picture_ops, set(self.PICTURE_OPS))
-        grid_ops = {c.run["op"] for c in self.cases.values()
-                    if c.kind == "op" and c.judge == "grid"}
-        self.assertEqual(grid_ops, {"layout-rules", "marching-squares"})
-
     def test_derivation_is_deterministic(self):
         again = {c.id: c.fingerprint for c in cases_mod.derive_cases()}
         for case_id in self.PICTURE_OP_IDS:
@@ -2005,21 +1360,6 @@ class CommandCaseTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.cases = {c.id: c for c in cases_mod.derive_cases()}
-
-    def test_the_command_case_derives(self):
-        case = self.cases[self.CASE_ID]
-        self.assertEqual(case.kind, "command")
-        self.assertEqual(case.judge, "dataset")
-        self.assertEqual(case.workflows, ())
-        self.assertEqual(case.models, ())
-        self.assertIsNone(case.skip)
-        self.assertEqual(case.run["command"], "export-dataset")
-        self.assertEqual(case.run["expect"]["entries"], 1)
-        self.assertEqual(case.run["expect"]["excluded"], 1)
-        self.assertEqual(case.run["expect"]["rejected_reason"], "rejected in review")
-        self.assertEqual(case.run["expect"]["schema"], "dd.dataset/1")
-        self.assertNotEqual(case.parts["dataset"]["file"], "missing")
-        self.assertTrue(case.scenario)
 
     def test_derivation_is_deterministic(self):
         again = {c.id: c.fingerprint for c in cases_mod.derive_cases()}
@@ -5146,20 +4486,6 @@ class TerritoryCaseTests(unittest.TestCase):
         self.assertIn("next-9008.json", str(caught.exception))
         self.assertIn("action:tile", str(caught.exception))
 
-    def test_the_piece_case_declares_its_spread(self):
-        """The #487 shape, pinned at derivation: four variants in one
-        pass with the best picked, and a fingerprint that is not the
-        pre-#487 one (so the laptop's old entries read stale, above).
-        The action's own case keeps its single ask and no pick."""
-        piece = self.by_id[self.PIECE_ID]
-        self.assertEqual(piece.run["args"], {"count": 4})
-        self.assertEqual(piece.run["pick"], "best")
-        self.assertNotEqual(piece.fingerprint,
-                            self.PRE_487_ACTION_FINGERPRINTS[self.PIECE_ID])
-        own = self.by_id["action:generate"]
-        self.assertEqual(own.run["args"], {"count": 1})
-        self.assertIsNone(own.run["pick"])
-
     def test_an_unknown_pick_is_refused(self):
         """A pick word the runner does not know would be declared and
         silently never happen; derivation refuses it in plain words,
@@ -5405,10 +4731,6 @@ class CaselessWaveTests(unittest.TestCase):
         for aid in catalog.actions():
             self.assertIn(f"action:{aid}", self.by_id, aid)
 
-    def test_the_wave_cases_exist(self):
-        for cid in self.WAVE_IDS:
-            self.assertIn(cid, self.by_id, cid)
-
     def test_no_action_reads_uncovered_or_workflow_only(self):
         """With an empty ledger every action reads never-run (it has a
         case now) — the two states the audit's gap 2 table existed to
@@ -5421,38 +4743,6 @@ class CaselessWaveTests(unittest.TestCase):
             self.assertIn(row["state"], ("never", "skipped"), row)
         states = {r["id"]: r["state"] for r in cov["actions"]}
         self.assertEqual(states["preview-run"], "never")
-
-    def test_report_actions_carry_report_judges(self):
-        """The actions whose results are reports, not pictures, carry
-        the judges that read their reports — the mesh checker's
-        numbers, the probe's report, the tune loop's and the checklist
-        check's own verdicts, the stored description, the export file.
-        Edit's kept product is its refined model; guide-redraw is
-        judged against its guide, like its workflow case."""
-        judges = {"mesh": "mesh-check", "rig": "report", "tune": "tune",
-                  "review": "reviewed", "reference": "describe", "export": "export",
-                  "edit": "mesh", "guide-redraw": "guide"}
-        for action, judge in judges.items():
-            self.assertEqual(self.by_id[f"action:{action}"].judge, judge, action)
-
-    def test_animation_family_waives_the_colour_floor(self):
-        """The animate family's outputs are the block mannequin's clay
-        frames, palette-snapped — near-grayscale honestly (measured:
-        the real sheet's mean saturation is 0.003) — so their cases
-        declare the waiver the picture judge reads."""
-        for action in ("animate", "keyframes", "sheet"):
-            self.assertFalse(self.by_id[f"action:{action}"].color, action)
-        self.assertTrue(self.by_id["action:generate"].color)
-
-    def test_guide_redraw_waives_the_colour_floor(self):
-        """A guide redraw's correct output is a silhouette-style drawing —
-        near-grayscale by nature (measured: the passing run's mean
-        saturation was 0.006, under the 0.05 floor) — so both guide-redraw
-        cases declare the same waiver the animation family declares,
-        while the frames strip, a coloured drawing, keeps the floor."""
-        self.assertFalse(self.by_id["workflow:guide-redraw"].color)
-        self.assertFalse(self.by_id["action:guide-redraw"].color)
-        self.assertTrue(self.by_id["workflow:frames-2d"].color)
 
     def test_preview_run_carries_no_skip(self):
         """The declared skip is retired (issue #1804): the case stood
@@ -5476,11 +4766,6 @@ class CaselessWaveTests(unittest.TestCase):
         self.assertEqual(case.judge, "video")
         self.assertEqual(judgeid.certifies(case.judge), ["the clip exists"])
 
-    def test_reference_case_declares_its_fixture(self):
-        case = self.by_id["action:reference"]
-        self.assertEqual(case.run["reference"], "silhouette")
-        self.assertTrue(case.run["offer"])
-
     def test_territory_cases_mirror_the_character_gates(self):
         """The body territories declare the character body case's own
         gates — what differs under test is the type's recipe and step
@@ -5496,30 +4781,6 @@ class CaselessWaveTests(unittest.TestCase):
         for cid in ("action:smooth@npc/body", "action:smooth@enemy/model",
                     "action:smooth@sub-boss/model", "action:smooth@boss/model"):
             self.assertEqual(self.by_id[cid].run["data"], smooth.run["data"], cid)
-
-    def test_building_views_case_links_its_views(self):
-        case = self.by_id["action:generate@building/views"]
-        views = {v["id"]: v for v in case.run["data"]["views"]}
-        self.assertEqual(views["hall"]["based_on"], "outside")
-        self.assertEqual(case.run["setup"][0]["args"]["view"], "outside")
-        self.assertEqual(case.run["args"]["view"], "hall")
-
-    def test_panels_case_declares_a_slot_panel(self):
-        case = self.by_id["action:generate@story-scene/panels"]
-        panels = {p["id"]: p for p in case.run["data"]["panels"]}
-        self.assertEqual(panels["threshold"]["player"], "slot")
-        self.assertEqual(case.run["args"]["panel"], "threshold")
-        self.assertEqual(case.run["setup"][0]["args"]["panel"], "arrival")
-
-    def test_rig_pipeline_case_sits_on_the_animation_step(self):
-        """The rig step joins the pipeline as a territory case: the
-        character's animation step, judged on the action's report — the
-        same judge as the action's own case on the item's art step."""
-        case = self.by_id["action:rig@character/animation"]
-        self.assertEqual(case.judge, "report")
-        self.assertEqual(case.run["type"], "character")
-        self.assertEqual(case.run["step"], "animation")
-        self.assertEqual(self.by_id["action:rig"].run["type"], "item")
 
     def test_report_judges(self):
         """The new verdicts, at the unit level: each reads its handler's

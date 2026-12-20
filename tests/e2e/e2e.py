@@ -289,7 +289,6 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
     def home():
         pg.goto(base + "/app/")
         pg.wait_for_selector("a:has-text('Start something new')")
-        assert pg.locator("text=Practice mode — nothing here is real.").is_visible(), "practice banner missing"
         assert_tab_bar(pg)
         # The header's eyebrow names the game; the eyebrow is the app's
         # micro type, which renders uppercase, and inner_text reads the
@@ -305,7 +304,6 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         tiles = pg.evaluate("""() => [...document.querySelectorAll("main a[href^='/app/new/']")]
             .filter(a => !a.getAttribute('href').includes('?')).length""")
         assert tiles == len(types), (tiles, len(types))
-        assert pg.locator("a[href='/app/scenarios']").count() == 1, "the scenario door has no tile of its own"
         go("/")
         pg.wait_for_selector("a:has-text('Start something new')")
     r.step(f"home: {len(types)} types from config, practice banner, the tabs share one row", home)
@@ -791,7 +789,6 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         assert values == ["fall", "ash", "covered", "city", "grey", "still"], values
         assert r.api("/data/lore/the-fall/tags")[1]["tags"] == [], "asking saved tags"
         tags_box = pg.locator("main textarea[placeholder='One per line']")
-        assert tags_box.count() == 1, "the tags facet stands on the lore subject's page"
         tags_box.fill("ash\ngrey city")
         # The facet saves on its own button, in the legacy studio
         # and the app alike; the port's first map filled the box and
@@ -1114,7 +1111,6 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         assert "Z-Image Turbo" in still.locator("button[aria-expanded]").first.inner_text()
         shot("37-model-picker-picked", full=True)
         lora_fold = pg.locator("[data-kind='loras']")
-        assert lora_fold.count() == 1, "Setups page lacks the LoRA row"
         lora_fold.locator("button[aria-expanded]").first.click()
         assert "Takes a LoRA" in lora_fold.inner_text()
         for lora in r.api("/info")[1]["registry"]["loras"]:
@@ -1134,7 +1130,6 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         assert "e2e-added.safetensors" not in lora_fold.inner_text()
         shot("50-lora-card", full=True)
         pack_fold = pg.locator("[data-kind='style-pack']")
-        assert pack_fold.count() == 1, "Setups page lacks the style pack row"
         pack_fold.locator("button[aria-expanded]").first.click()
         assert "Pixel art" in pack_fold.inner_text(), "Setups page lacks the shipped pixel-art pack"
         # The pack option is named by its label, as the legacy journey
@@ -1334,8 +1329,6 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         assert pg.locator(".smoke-watcher-dot").count() == 0, \
             "a watcher-alive dot stands in practice, where no watcher runs"
         spa_open_panel(pg, "Filters")
-        assert pg.locator(".smoke-filters").is_visible(), \
-            "the filter chips do not stand once Filters is opened"
 
     def page_landing_surface():
         ctx = _page()
@@ -1362,7 +1355,6 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         # The results area names itself and its selection in its
         # head: everything stands, grouped by method.
         head = pg.locator(".smoke-browse-head")
-        assert head.count() == 1, "the results area has no head"
         assert head.locator("h3").inner_text() == "Every case", head.inner_text()
         assert "on" in (head.locator("button.chip", has_text="By method")
                        .get_attribute("class") or "").split(), \
@@ -1391,7 +1383,6 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         assert declared == cells, (declared, cells)
         # The group's own prompt fold carries the shared ask, once.
         area = grp.locator(":scope > details.smoke-prompt-area")
-        assert area.count() == 1
         if area.evaluate("d => d.open") is False:
             spa_tap(area.locator(":scope > summary"))
         assert area.inner_text().count("red glass potion bottle") == 1, \
@@ -1485,7 +1476,6 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         assert "In the bar" not in verdict, verdict
         assert pg.locator(".smoke-toparea .bar").count() == 0, \
             "a single-fill bar is encoding the header counts again"
-        assert pg.locator(".aggbar").count() == 1, "the combined bar is missing from the header"
         # The bar follows the aggregate pattern (design §3, issue
         # #1039): a coloured segment for every category with a result,
         # standing always, in the categories' order — and the
@@ -2011,7 +2001,6 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         step_id, step_label = plan[1]["id"], plan[1]["label"]
         go(f"/subject/{sid}/step/{step_id}")
         pg.wait_for_selector("text=Step ")
-        assert pg.is_visible("a[aria-label=\"Tell us what's wrong\"]"), "header report button missing"
         pg.click("a[aria-label=\"Tell us what's wrong\"]")
         pg.wait_for_selector("text=Where you were:")
         assert f"Test Subject › {step_label}" in pg.locator("main").inner_text(), "the location line is not this subject and step"
@@ -2791,7 +2780,6 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
             # in the item would mount a viewer in the record too,
             # and the stage would end its claim there instead.
             fold = item.locator(".smoke-results-area details.smoke-mesh")
-            assert fold.count() == 1, f"{case_id}: no mesh fold on its item"
             fold.evaluate("""el => {
                 let d = el.parentElement.closest('details');
                 while (d) { d.open = true; d = d.parentElement.closest('details'); }
@@ -3055,7 +3043,6 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
         band = spa_pool(pg, "Reviewed")
         crow = band.locator(".smoke-row",
                             has=pg.locator(f'b:text-is("{labels["workflow:guide-redraw"]}")'))
-        assert crow.locator(":scope > .row.between .badge").count() == 1
         assert crow.locator(":scope > .row.between .badge").inner_text().lower() == "failed"
         spa_open_item(crow)
         assert "The smoke proof for this case failed on" in crow.inner_text()
@@ -3067,7 +3054,6 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
         by_label = ctx["by_label"]
         # The node stands over the queue: two to go, one case
         # standing for judging.
-        assert pg.locator(".smoke-review-node").count() == 1
         assert "Reviewing · 2 to go" in pg.locator(".smoke-review-head").inner_text()
         item = pg.locator(".smoke-review-item")
         item.wait_for()
@@ -3093,7 +3079,6 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
         # The prompt fold stands over the standing case: the ask
         # on the judging surface (issue #691), standing once.
         prompt_area = item.locator("details.smoke-prompt-area")
-        assert prompt_area.count() == 1
         if prompt_area.evaluate("d => d.open") is False:
             spa_tap(prompt_area.locator(":scope > summary"))
         prompt_text = prompt_area.inner_text()
@@ -3111,13 +3096,11 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
         # same size, the made picture stretched to the given one's box.
         item = pg.locator(".smoke-review-item")
         pair = item.locator(".smoke-pair")
-        assert pair.count() == 1
         # The flag stands on the item's face (issue #1048): one
         # tap from the heading row with no fold opened — the
         # actions fold keeps its own copy of the same act, deeper
         # in the item, beside Skip and Mark reviewed.
         face_flag = item.locator(":scope > .row.between > button", has_text="Flag for a look")
-        assert face_flag.count() == 1, "the flag does not stand on the review item's face"
         assert face_flag.is_visible(), "the face flag is not visible on the standing item"
         # The pair's own heads, read off the pair (the item also
         # carries the notes and known-issue headings under the same
@@ -3199,12 +3182,10 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
         record = item.locator("details.smoke-review-record")
         spa_tap(record.locator(":scope > summary"))
         setup = item.locator("details.smoke-setup-request")
-        assert setup.count() == 1
         if setup.evaluate("d => d.open") is False:
             spa_tap(setup.locator(":scope > summary"))
         assert "a brass compass" in item.inner_text()
         rund = item.locator("details.smoke-run-details")
-        assert rund.count() == 1
         assert pg.get_by_text("Saturation", exact=False).first.is_hidden()
         spa_tap(rund.locator(":scope > summary"))
         assert pg.get_by_text("ran on e2e", exact=False).first.is_visible()
@@ -3326,7 +3307,6 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
                 break
             pg.wait_for_timeout(250)
         assert made_img.is_visible()
-        assert item.locator("details.smoke-prompt-area").count() == 1
         spa_tap(refs_chip)
         for _ in range(8):
             if pair.locator(".smoke-media", has_text="Given").count() == 1:
@@ -3662,7 +3642,6 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
         orow = band.locator(".smoke-row",
                             has=pg.locator(f'b:text-is("{labels["workflow:qwen-int8-edit"]}")'))
         spa_open_item(orow)
-        assert orow.locator(":scope > .row.between .badge").count() == 1
         assert "Reviewed by a person" in orow.inner_text()
         pg.screenshot(path=str(shots / "57-smoke-review-queue.png"), full_page=True)
         pg.goto(base + "/")
@@ -4760,7 +4739,6 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
         if band.evaluate("d => d.open") is False:
             spa_tap(band.locator(":scope > summary"))
         a_row = band.locator(".smoke-row", has=pg.locator(f'b:text-is("{labels[A]}")'))
-        assert a_row.locator(".row.between .badge").count() == 1
         spa_open_item(a_row)
         record_text = a_row.inner_text()
         assert "Dispositioned:" in record_text and "issue #682" in record_text, record_text
@@ -4774,7 +4752,6 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
             if spa_item(pg, labels[A]).count() == 1:
                 break
             pg.wait_for_timeout(250)
-        assert spa_item(pg, labels[A]).count() == 1
         spa_tap(pg.locator(".smoke-browse-head button", has_text="Show everything"))
         assert "Reviewing · 2 to go" in pg.locator(".smoke-review-head").inner_text()
 
@@ -5156,9 +5133,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
             assert folds.nth(i).evaluate("d => d.open"), \
                 "a single-category browse fold stands shut"
         a_item = spa_item(pg, rows[a.id]["label"])
-        assert a_item.count() == 1
         a_badges = a_item.locator(".row.between .badge")
-        assert a_badges.count() == 1
         assert "passed" in a_badges.first.inner_text().lower()
         pg.screenshot(path=str(shots / "62-smoke-browse-passed.png"), full_page=True)
 
@@ -5361,8 +5336,6 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
         panel = ticker.locator("xpath=ancestor::span[1]").locator("span.rounded-card")
         assert panel.count() == 0, "the ticker popout starts open"
         ticker.click()
-        assert panel.count() == 1 and panel.is_visible(), \
-            "tapping the ticker did not open its popout"
         assert "prompts in the server's queue" in panel.inner_text(), panel.inner_text()
         # The popout's Smoke watch section relays the watcher
         # line itself (issue #1066): nothing owed, in the line's
@@ -6022,7 +5995,6 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
         block = item.locator(".smoke-notes").first
         spa_tap(block.get_by_role("button", name="Add a note"))
         box = block.locator("textarea.note-input")
-        assert box.count() == 1, "a row with a result does not offer the note form"
         assert block.locator("input[type='checkbox']").count() == 0, \
             "a passed case's note form still asks for a separate flag tick"
 

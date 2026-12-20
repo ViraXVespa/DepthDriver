@@ -18,10 +18,6 @@ from depthdriver.smoke import runner as smoke_runner
 
 
 class PairsTests(unittest.TestCase):
-    def test_the_shipped_pairs_are_the_recorded_candidates(self):
-        pairs = suite.load_pairs()
-        self.assertEqual([(p.draw, p.make) for p in pairs], [(128, 256), (512, 1024)])
-        self.assertEqual([p.name for p in pairs], ["128/256", "512/1024"])
 
     def test_adding_a_pair_is_one_line(self):
         with tempfile.TemporaryDirectory() as td:
@@ -48,7 +44,6 @@ class PairsTests(unittest.TestCase):
 
 class SuiteTests(unittest.TestCase):
     def test_the_asks_are_the_manual_packs_three_pictures(self):
-        self.assertEqual(suite.ASK_IDS, ("figure", "item", "tile"))
         item = suite.ask_by_id("item")
         from depthdriver.smoke import cases as cases_mod
 

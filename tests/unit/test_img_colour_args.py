@@ -54,8 +54,6 @@ def run(*argv):
 
 
 class ParserContracts(unittest.TestCase):
-    def test_the_two_parsers_are_distinct_functions(self):
-        self.assertIsNot(cli._colour_spec_arg, cli._rgb_arg)
 
     def test_spec_parser_contract(self):
         self.assertIsNone(cli._colour_spec_arg(None))

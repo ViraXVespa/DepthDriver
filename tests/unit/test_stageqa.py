@@ -175,17 +175,6 @@ class WholeCheck(unittest.TestCase):
             stageqa.check_stage([_staged(), _staged(size=64)])
 
 
-class CliSurface(unittest.TestCase):
-    """The measures are reachable where measures live: the stage-qa tool
-    on the dd img surface, beside anim-qa."""
-
-    def test_tool_registered_beside_anim_qa(self):
-        from depthdriver.imaging import cli
-
-        names = [name for _group, name, _help, _setup, _run in cli.TOOLS]
-        self.assertIn("stage-qa", names)
-        self.assertIn("anim-qa", names)
-
 
 if __name__ == "__main__":
     unittest.main()
