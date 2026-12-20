@@ -635,7 +635,7 @@
  },
  {
     "path": "design/story-scenes.md",
-    "bytes": 25227,
+    "bytes": 26675,
     "raises": [
       {
         "from": 20357,
@@ -654,6 +654,12 @@
         "to": 25227,
         "reason": "the merge of main (issue #2539's camera direction) into the film build (issue #2542): the regenerated inventories and the suite record re-derived on the merged tree",
         "issue": "#2542"
+      },
+      {
+        "from": 25227,
+        "to": 26675,
+        "reason": "the lip-sync path lands (issue #2545): style/film.py's docstring gains the mouth-direction paragraph and the compile grows; the recorded excerpts and sizes are re-saved at size",
+        "issue": "#2545"
       }
     ]
   },
