@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/ViraXVespa/DepthDriver/schemas/subject.schema.json",
-  "$comment": "Unknown top-level keys are not refused here: additionalProperties stays unset until #1948's versioned migration path exists to carry records written carrying keys this schema predates (#1958). The drift guard until then is the key test in tests/unit/test_subject_schema.py — every key Store.blank writes must be declared below.",
+  "$comment": "Unknown top-level keys are not refused here: additionalProperties stays unset until #1948's versioned migration path exists to carry records written carrying keys this schema predates (#1958).",
   "title": "Subject record (depthdriver/subjects/<type>/<id>.json)",
   "type": "object",
   "required": [
@@ -311,7 +311,7 @@
         },
         "ref_rules": {
           "type": "array",
-          "description": "The subject's own selection rules (Situations): when a run matches (a step, a kind of run, and/or a workflow), the run is fed the named families or slots of its pool, in order. The item shape is identical to a type declaration's ref_rules; the twin is pinned by the parity test in tests/unit/test_schema_parity.py.",
+          "description": "The subject's own selection rules (Situations): when a run matches (a step, a kind of run, and/or a workflow), the run is fed the named families or slots of its pool, in order. The item shape is identical to a type declaration's ref_rules.",
           "items": {
             "type": "object",
             "required": [

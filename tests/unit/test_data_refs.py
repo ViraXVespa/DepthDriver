@@ -2348,7 +2348,7 @@ class DesignChanges(RefsBase):
 class RefRulesSubjectSchema(unittest.TestCase):
     """#1408: a subject record's refs.ref_rules, through the real
     validate() entry. The item shape is the twin of a type
-    declaration's ref_rules (parity pinned in test_schema_parity.py).
+    declaration's, field for field.
     A `when: {}` rule was accepted while the validator never enforced
     minProperties; #1268's fix landed that enforcement, and the case
     below pins the refused behaviour now."""
@@ -2383,8 +2383,7 @@ class RefRulesSubjectSchema(unittest.TestCase):
 
 class SubjectDrawScaleSchema(unittest.TestCase):
     """#1414: draw_scale is an integer with minimum 1 in the type
-    schema, the subject schema, and the export schema (parity
-    pinned in test_schema_parity.py). The subject copy carried no
+    schema, the subject schema, and the export schema. The subject copy carried no
     floor, so draw_scale: 0 validated against the record's own
     schema. #1247 adds the one other value the field may hold in
     all three: "exempt", the per-subject scale exemption."""

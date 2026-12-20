@@ -144,8 +144,8 @@ class ExportDrawScaleSchema(GameCase):
     the type and subject schemas declare an integer with minimum 1 —
     and the writer behind it (core/store.py) builds the value with
     int(...), so no fraction ever legitimately reaches an export
-    document. The export copy is now the same definition (parity
-    pinned in test_schema_parity.py), including #1247's one other
+    document. The export copy is now the same definition,
+    including #1247's one other
     value: "exempt", the per-subject scale exemption, which the
     exporter emits verbatim from the record."""
 
@@ -307,8 +307,7 @@ class LiftedKeyTests(unittest.TestCase):
 class ExportRelationsSchema(unittest.TestCase):
     """#1412: relations in a data-export document, through the real
     validate() entry. The export's items definition is now the
-    relations schema's strict definition verbatim (parity pinned in
-    test_schema_parity.py); each refusal below validated under
+    relations schema's strict definition verbatim; each refusal below validated under
     data-export before the alignment and is refused by relations."""
 
     REL = {"id": "knows", "from": ["hero"], "to": ["hero"],
