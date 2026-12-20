@@ -2410,7 +2410,7 @@
   },
  {
     "path": "depthdriver/style/film.py",
-    "bytes": 22248,
+    "bytes": 21868,
     "raises": [
       {
         "from": null,
@@ -2426,7 +2426,7 @@
       },
       {
         "from": 20312,
-        "to": 22248,
+        "to": 21868,
         "reason": "the treatments system grows the files it extends: the scene check, the imaging CLI op table, the panel composition call sites, the film compile and job; design/story-scenes.md gains the treatments section",
         "issue": "#2550"
       }
