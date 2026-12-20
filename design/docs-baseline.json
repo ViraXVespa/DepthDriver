@@ -103,7 +103,7 @@
  },
  {
     "path": "design/README.md",
-    "bytes": 10324,
+    "bytes": 10625,
     "raises": [
       {
         "from": 8201,
@@ -149,8 +149,14 @@
       },
       {
         "from": 9965,
-        "to": 10324,
-        "reason": "the session-form adoption's index row (issue #2596)",
+        "to": 10266,
+        "reason": "the design index gains the detail-tooling row (issue #2585)",
+        "issue": "#2585"
+      },
+      {
+        "from": 10266,
+        "to": 10625,
+        "reason": "the session-form adoption's index row (issue #2596), recomposed over this merge at its composed size",
         "issue": "#2596"
       }
     ]
@@ -169,7 +175,7 @@
  },
  {
     "path": "design/code-map.md",
-    "bytes": 14570,
+    "bytes": 14501,
     "raises": [
       {
         "from": 12272,
@@ -359,8 +365,14 @@
       },
       {
         "from": 14461,
-        "to": 14570,
-        "reason": "the lip-sync path lands (issue #2545): the code map's style row names the new module and the compile's mouth direction",
+        "to": 14487,
+        "reason": "the code map and suite map gain the detail tooling rows (issue #2585)",
+        "issue": "#2585"
+      },
+      {
+        "from": 14487,
+        "to": 14501,
+        "reason": "the lip-sync path lands (issue #2545): the code map's style row names the new module and the compile's mouth direction, recomposed over this merge at its composed size",
         "issue": "#2545"
       }
     ]
@@ -683,7 +695,7 @@
   },
  {
     "path": "design/suite-map.md",
-    "bytes": 18878,
+    "bytes": 19011,
     "raises": [
       {
         "from": null,
@@ -699,8 +711,14 @@
       },
       {
         "from": 18812,
-        "to": 18878,
-        "reason": "the lip-sync path lands (issue #2545): the suite record names the new unit module",
+        "to": 18945,
+        "reason": "the code map and suite map gain the detail tooling rows (issue #2585)",
+        "issue": "#2585"
+      },
+      {
+        "from": 18945,
+        "to": 19011,
+        "reason": "the lip-sync path lands (issue #2545): the suite record names the new unit module, recomposed over this merge at its composed size",
         "issue": "#2545"
       }
     ]
