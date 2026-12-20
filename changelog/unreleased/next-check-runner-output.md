@@ -1,5 +1,6 @@
 bump: patch
 ship: no
+kind: changed
 
 The check runner's unit phase speaks in its new output form
 (issue #2619). A module's captured output is no longer streamed
