@@ -5247,6 +5247,9 @@ class TerritoryCaseTests(unittest.TestCase):
     PRE_2539_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2539_ACTION_FINGERPRINTS"]
     PRE_2539_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_2539_WORKFLOW_FINGERPRINTS"]
     PRE_2539_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2539_TERRITORY_ACTION_FINGERPRINTS"]
+    PRE_2601_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2601_ACTION_FINGERPRINTS"]
+    PRE_2601_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_2601_WORKFLOW_FINGERPRINTS"]
+    PRE_2601_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2601_TERRITORY_ACTION_FINGERPRINTS"]
     PRE_2391_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2391_ACTION_FINGERPRINTS"]
     PRE_2391_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_2391_WORKFLOW_FINGERPRINTS"]
     PRE_2391_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2391_TERRITORY_ACTION_FINGERPRINTS"]
@@ -6559,6 +6562,56 @@ class TerritoryCaseTests(unittest.TestCase):
         old values stand outside the tracked baseline, kept only
         by the standing record chain."""
         old = self.PRE_2539_TERRITORY_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
+
+    def test_entries_recorded_before_the_2601_reach_scoping_read_stale(self):
+        """The twenty-four tracked entries from before the driver
+        identity was scoped by exercised reach (issue #2601) read
+        stale: the driver part's shape changed — one hash over the
+        run path's whole closure became one hash per leg a case's
+        run exercises — so the identity of the code those entries
+        were judged under is not the identity the derivation now
+        states, though no case's ask, fixture or judge changed.
+        The old values are owed one re-run under the derivation as
+        it now stands; behind this move, a leg's change owes only
+        its carriers."""
+        old = self.PRE_2601_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
+
+    def test_workflow_entries_recorded_before_the_2601_reach_scoping_read_stale(self):
+        """The workflow entries from before the reach scoping read
+        stale, the same read as the tracked set: their driver
+        parts changed shape the same way. Their old values stand
+        outside the tracked baseline, kept only by the standing
+        record chain."""
+        old = self.PRE_2601_WORKFLOW_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
+
+    def test_territory_entries_recorded_before_the_2601_reach_scoping_read_stale(self):
+        """The territory entries from before the reach scoping
+        read stale, the same read as the tracked set: their
+        driver parts changed shape the same way. Their old values
+        stand outside the tracked baseline, kept only by the
+        standing record chain."""
+        old = self.PRE_2601_TERRITORY_ACTION_FINGERPRINTS
         doc = {"schema": ledger_mod.SCHEMA, "cases": {
             case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
         self.assertEqual(ledger_mod.validate_doc(doc), [])

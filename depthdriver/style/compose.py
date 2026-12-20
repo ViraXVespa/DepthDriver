@@ -167,17 +167,16 @@ def spoken_keys(game, type_id: str, step: str, fields: dict | None) -> list[str]
 def compose(game, type_id: str, step: str, *, kind: str = "still", fields: dict | None = None,
             field_keys: list[str] | None = None, adjust: str = "", prompt: str | None = None,
             negative: str | None = None, use_refs: bool | None = None,
-            tags_pool: list[dict] | None = None, known_rels: set[str] | None = None,
-            subject_lora: dict | None = None) -> dict:
+            tags_pool: list[dict] | None = None, known_rels: set[str] | None = None) -> dict:
     """{prompt, negative, refs, palette, model, role, loras} for one run.
 
     `prompt` / `negative` replace the recipe text (the adjust panel's "write my own"), never the style lock.
     Reference pictures from the style lock attach only to kinds listed in ``[style].apply_refs_to`` unless
     `use_refs` says otherwise (More settings). `loras` is the style lock's LoRA list, in order: the first
-    one reaches a workflow that takes DD:lora, the rest are dropped, never faked. `subject_lora` — the
-    subject record's own `lora` entry (issue #1013, piece C), when the caller composes for a subject
-    that carries one — heads that list, ahead of the lock's tiers; without one the list is the lock's
-    alone, exactly as it composes today.
+    one reaches a workflow that takes DD:lora, the rest are dropped, never faked. The subject tier
+    (issue #1013, piece C) is not composed here: the run path heads the composed list with the
+    subject record's own `lora` entry itself (data/lora.py's `head_subject_lora`, applied in
+    drivers/run.py), so this list is the lock's alone.
 
     `field_keys` names which of `fields` are spoken as the subject's own words; the default
     (None) speaks the step's declared prose fields and any caller-added words, never its
@@ -198,7 +197,7 @@ def compose(game, type_id: str, step: str, *, kind: str = "still", fields: dict 
     `negative` written in its place — are filled in from `tags_pool` (the subject's pool, as
     `data.tag_pool` returns it); the style lock's prompt and the subject's own words are not
     recipes and are never expanded."""
-    style = game.style_for(type_id, subject_lora=subject_lora)
+    style = game.style_for(type_id)
     recipe = game.recipe(type_id, step) or {}
     if field_keys is None:
         field_keys = spoken_keys(game, type_id, step, fields)
