@@ -19,4 +19,8 @@ in silence. A talk clip rendered with a line's track drives the
 blend's jaw from it and stills at the line's end — the block
 mannequin's pose spec grows a jaw bone and jaw part to carry it —
 and where a blend has no jaw the clip's report names the channel
-unfed instead of letting the track pass for movement.
+unfed instead of letting the track pass for movement. The
+standing records move with it: the suite record names the new
+unit module, the code map's style row names the new module, the
+rig driver's pin carries the mannequin's jaw, and the grown
+baselines stand banked under this issue's raises.
