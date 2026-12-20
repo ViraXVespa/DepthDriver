@@ -114,6 +114,7 @@ Rules that apply to every doc here:
 | `nodes-and-ops.md` | Nodes and pipeline ops: the two different things called "node", and how each is declared and checked. | settled |
 | `output-targets.md` | The output-target seam: what a delivery target declares, who one send calls, and what the build must prove. The bundle's contents, its name, and the home of generation sizes stay open. | open |
 | `scenarios.md` | Scenario routing: from a plain-words ask to the combination of subject types, bricks, workflows, nodes and style packs that reaches it. | settled |
+| `session-form.md` | The session form (plan step 56, issue #2596): how a work session in this tree carries its own state — the maintained index with its delta log, the card as the index's session surface, the packet built from the index — adopted from GameRight's carried worker protocol, with its boundary against the survey handoff stated. | settled |
 | `signal-chain.md` | The signal chain: a subject's stages and steps from source material to finished art; replaces the first draft's "finish action". Decided and shipped 2026-12-06. | settled |
 | `story-scenes.md` | Custom-art story scenes: authored panels drawn for the moment, in a treatment deliberately different from the game's regular art. Three questions remain open in the doc for Vira, and the end-to-end confirmation is game-side. | settled |
 | `suite-map.md` | The suite-to-address record: every suite naming the code-map row it proves (issue #2367), standing beside the code-map under its #590 exclusion of tests from it. | settled |

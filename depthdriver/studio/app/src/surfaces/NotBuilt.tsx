@@ -15,7 +15,7 @@ export function NotBuilt() {
       <div className="mt-3 grid grid-cols-[repeat(auto-fit,minmax(96px,1fr))] gap-2">
         <Link
           to="/"
-          className="flex min-h-[var(--tap)] items-center justify-center rounded-ctl bg-[linear-gradient(180deg,var(--brand),var(--brand-deep))] font-bold text-[#241a00] no-underline"
+          className="flex min-h-[var(--tap)] items-center justify-center rounded-ctl bg-[linear-gradient(180deg,var(--brand),var(--brand-deep))] font-bold text-primary-foreground no-underline"
         >
           Back to Home
         </Link>
