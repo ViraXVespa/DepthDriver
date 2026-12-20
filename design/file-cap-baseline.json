@@ -1493,7 +1493,7 @@
   },
  {
     "path": "depthdriver/mesh/corroborate.py",
-    "bytes": 83430,
+    "bytes": 83836,
     "raises": [
       {
         "from": 38074,
@@ -1541,6 +1541,12 @@
         "from": 67869,
         "to": 83430,
         "reason": "the proportion determination, the extra-part claim class and its check land in the measurement layer (issue #2607): proportion_determination and check_extra_part in corroborate.py, the proportion-check wiring in run.py",
+        "issue": "#2607"
+      },
+      {
+        "from": 83430,
+        "to": 83836,
+        "reason": "the board cure in the same build (issue #2607): the reference-absence marker governing the lack reading in classify, with its prose",
         "issue": "#2607"
       }
     ]
