@@ -623,6 +623,117 @@ class Corroborate(unittest.TestCase):
         self.assertEqual(r["measurements"]["mesh_masses"], 3)
         self.assertEqual(r["measurements"]["reference_masses"], 2)
 
+    def test_a_merged_reference_does_not_lower_the_duplication_expectation(self):
+        # DD #2607: both headless entries of the v2 set carried a
+        # structural duplication corroboration — "2 separated
+        # masses against 1, the reference's count" — because the
+        # reference's two legs merge into one raster mass. The
+        # expectation now floors at the declared count: the
+        # reference's count raises it, never lowers it.
+        mp, mf = figure(leg_l=(-0.30, 0.0, 0.0, 0.90, -0.10, 0.10),
+                        leg_r=(0.0, 0.30, 0.0, 0.90, -0.10, 0.10))
+        mask = proportion._raster([tuple(p) for p in mp.tolist()],
+                                  [tuple(f) for f in mf.tolist()], 0, 180)
+        img = Image.new("L", (180, 180), 255)
+        px = img.load()
+        for y in range(180):
+            for x in range(180):
+                if mask[y * 180 + x]:
+                    px[x, y] = 0
+        merged_ref = Path(self.dir.name) / "reference-merged.png"
+        img.resize((360, 360), Image.NEAREST).save(merged_ref)
+        ctx = cor.load_context(self.whole, merged_ref)
+        r = self.one("The figure has two legs.", ctx, "duplicated_part")
+        self.assertEqual(r["measurements"]["reference_masses"], 1, r)
+        self.assertEqual(r["outcome"], cor.REFUTED, r)
+        self.assertTrue(r["measurements"]["expectation_floored"], r)
+        # The floor is a floor, not a blindfold: a third leg still
+        # corroborates against the same merged reference.
+        b = _Builder()
+        for box in PARTS.values():
+            b.box(*box)
+        b.box(-0.55, -0.35, 0.0, 0.90, -0.10, 0.10)
+        pos, faces = b.build()
+        ctx3 = cor.load_context(
+            glb.write_glb(Path(self.dir.name) / "threelegs-merged.glb",
+                          pos, faces), merged_ref)
+        r = self.one("The figure has two legs.", ctx3, "duplicated_part")
+        self.assertEqual(r["outcome"], cor.CORROBORATED, r)
+        self.assertEqual(r["measurements"]["mesh_masses"], 3)
+
+    def test_the_extra_part_class_is_named_and_carries_its_noun(self):
+        # DD #2607: the #2555 proof bar's hat sentence classified
+        # as panel alone and was refuted by the panel check. It now
+        # raises extra_part, carries the noun it names, and raises
+        # no panel claim from its locus word.
+        claims = cor.classify(
+            "The hat is an extra part not in the reference — it appears "
+            "in panels 1-5 and is missing in panel 6, where only the hat "
+            "is shown, but the reference has no hat")
+        self.assertEqual([c["class"] for c in claims], ["extra_part"])
+        self.assertEqual(claims[0]["extra"], "hat")
+        self.assertIsNone(claims[0]["part"])
+        # A part word anchors the claim, and the marker — not the
+        # "extra" wording alone — routes it: without a reference
+        # marker the same wording stays duplicated_part's.
+        claims = cor.classify("The mesh carries an extra tail; the reference has no tail")
+        self.assertEqual([c["class"] for c in claims], ["extra_part"])
+        self.assertEqual(claims[0]["part"], "tail")
+        claims = cor.classify("The figure has an extra leg.")
+        self.assertEqual([c["class"] for c in claims], ["duplicated_part"])
+        # A panel claim with substance of its own still raises
+        # beside an extra-part claim in the same sentence.
+        claims = cor.classify(
+            "A plaque stands behind the figure, an extra panel not in the reference")
+        self.assertEqual({c["class"] for c in claims}, {"extra_part", "panel"})
+
+    def test_an_extra_part_claim_settles_on_the_mass_read(self):
+        # On the wide-headed figure the top bands carry the mass
+        # excess; on the sound figure the same sentence refutes.
+        r = self.one("The hat is an extra part not in the reference, "
+                     "but the reference has no hat", self.ctx_wide, "extra_part")
+        self.assertEqual(r["outcome"], cor.CORROBORATED, r)
+        r = self.one("The hat is an extra part not in the reference, "
+                     "but the reference has no hat", self.ctx, "extra_part")
+        self.assertEqual(r["outcome"], cor.REFUTED, r)
+
+    def test_the_determination_head_leg_is_a_conjunction(self):
+        # DD #2607: either quantity alone reads over its line on
+        # sound entries — the slab goods' head steps, the
+        # big-headed goods' occupancies — so the head leg wants
+        # both. Synthetic profiles in the v2 read's own numbers.
+        def profile(widths, masses, centre):
+            return {"bands": [
+                {"band": b, "width_share": widths[b], "mass_share": masses[b],
+                 "width_units": widths[b], "left": centre[b], "centre": centre[b],
+                 "right": centre[b], "left_reach": 0.0, "right_reach": 0.0}
+                for b in range(10)],
+                "height": 100, "width": 100, "bbox": [0, 0, 100, 100]}
+
+        ref = profile([0.3832, 0.4579, 1.0] + [0.59] * 7,
+                      [0.0679, 0.0727, 0.1933] + [0.095] * 7,
+                      [0.5381, 0.5381] + [0.5] * 8)
+        disc = profile([0.5, 0.6136, 1.0] + [0.59] * 7,
+                       [0.0816, 0.0888, 0.1897] + [0.095] * 7,
+                       [0.6744, 0.6744] + [0.5] * 8)
+        slab = profile([0.71, 0.85, 1.0] + [0.59] * 7,
+                       [0.0679, 0.0727, 0.1933] + [0.095] * 7,
+                       [0.5381, 0.5381] + [0.5] * 8)
+        ctx = {"front": disc, "reference": {"profile": ref}}
+        det = cor.proportion_determination(ctx)
+        self.assertEqual(det["outcome"], cor.CORROBORATED, det)
+        self.assertEqual(det["measurements"]["part"], "head")
+        ctx = {"front": slab, "reference": {"profile": ref}}
+        det = cor.proportion_determination(ctx)
+        self.assertEqual(det["outcome"], cor.REFUTED, det)
+        self.assertGreater(det["measurements"]["head_step_ratio"], 1.25)
+        self.assertLess(det["measurements"]["head_occupancy_ratio"], 1.20)
+        ctx = {"front": ref, "reference": {"profile": ref}}
+        det = cor.proportion_determination(ctx)
+        self.assertEqual(det["outcome"], cor.REFUTED, det)
+        det = cor.proportion_determination({"front": ref, "reference": None})
+        self.assertEqual(det["outcome"], cor.INDETERMINATE, det)
+
     def test_a_side_claim_settles_on_its_own_side(self):
         # #2140: the claim's recorded side is read. Two legs both on
         # the left: the side claim corroborates per-side while the

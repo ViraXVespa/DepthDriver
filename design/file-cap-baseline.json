@@ -1493,7 +1493,7 @@
   },
  {
     "path": "depthdriver/mesh/corroborate.py",
-    "bytes": 67869,
+    "bytes": 83836,
     "raises": [
       {
         "from": 38074,
@@ -1536,6 +1536,18 @@
         "to": 67869,
         "reason": "the detachment determination re-homed to the measurement layer and its wiring (issue #2599): five baselined files grow by the build's own steps, each raise recorded per entry in design/baseline-growth.d/2599-detachment-determination.json",
         "issue": "#2599"
+      },
+      {
+        "from": 67869,
+        "to": 83430,
+        "reason": "the proportion determination, the extra-part claim class and its check land in the measurement layer (issue #2607): proportion_determination and check_extra_part in corroborate.py, the proportion-check wiring in run.py",
+        "issue": "#2607"
+      },
+      {
+        "from": 83430,
+        "to": 83836,
+        "reason": "the board cure in the same build (issue #2607): the reference-absence marker governing the lack reading in classify, with its prose",
+        "issue": "#2607"
       }
     ]
   },
@@ -2856,7 +2868,7 @@
   },
  {
     "path": "tools/meshset/run.py",
-    "bytes": 59702,
+    "bytes": 60724,
     "raises": [
       {
         "from": 31963,
@@ -2905,6 +2917,12 @@
         "to": 59702,
         "reason": "the detachment determination re-homed to the measurement layer and its wiring (issue #2599): five baselined files grow by the build's own steps, each raise recorded per entry in design/baseline-growth.d/2599-detachment-determination.json",
         "issue": "#2599"
+      },
+      {
+        "from": 59702,
+        "to": 60724,
+        "reason": "the proportion determination, the extra-part claim class and its check land in the measurement layer (issue #2607): proportion_determination and check_extra_part in corroborate.py, the proportion-check wiring in run.py",
+        "issue": "#2607"
       }
     ]
   },
