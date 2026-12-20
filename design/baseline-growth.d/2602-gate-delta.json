@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":21759,"issue":"#2602","path":"tools/pre_pr_gate.py","reason":"the gate gains the delta-scoped re-gate (issue #2602): the green-verdict marker, its scoping decision, and the carried-verdict run stand in the gate beside the checks they scope","to":31572}]
