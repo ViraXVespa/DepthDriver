@@ -17,8 +17,8 @@ import unittest
 from depthdriver.data import _scene_panel_problems
 from depthdriver.style import notation as n
 
-# The "caught" panel of the receptionist scene (tests/unit/
-# test_panel_film.py's scene), its action written in the notation:
+# The "caught" panel of the receptionist scene from the film
+# tests, its action written in the notation:
 # the receptionist hands the newcomer a token and a loaf — a
 # handoff, spelled out the kit's way: where the objects are, which
 # hand takes them, where they end.

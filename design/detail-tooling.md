@@ -53,7 +53,7 @@ A short text, one step per line. Four step kinds:
 
 ```
 prop shawl: a cream wool shawl with a fringed edge
-ikael: reaches across and takes @shawl's edge [with: left hand] [ends: the shawl hanging from her right elbow]
+keeper: reaches across and takes @shawl's edge [with: left hand] [ends: the shawl hanging from her right elbow]
 camera: push-in slow
 hold: 6f
 ```

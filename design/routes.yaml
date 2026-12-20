@@ -199,6 +199,13 @@ doors:
     systems: [Drivers]
     # jobs: none — one recipe, taken whole — its steps are one mechanism, not parts.
     jobs: {}
+  detail-tooling:
+    file: design/detail-tooling.md
+    read_when: "the action notation a panel's action is written in, and the post operators over finished clips"
+    systems: [Ops]
+    jobs:
+      notation: design/detail-tooling.md
+      post-ops: design/detail-tooling.md
   dialogue-choices:
     file: design/dialogue-choices.md
     read_when: "authored dialogue: decision points, options, and the identity a picked option carries"
