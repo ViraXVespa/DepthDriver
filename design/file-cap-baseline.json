@@ -2832,7 +2832,7 @@
   },
  {
     "path": "tools/pre_pr_gate.py",
-    "bytes": 21759,
+    "bytes": 31572,
     "raises": [
       {
         "from": 14734,
@@ -2863,6 +2863,12 @@
         "to": 22265,
         "reason": "the gate gains the host gate-slot semaphore (issue #2349): at most two gates run their checks on this host at once, held as an flock slot for the whole run, with printed waiting lines \u2014 the cap as mechanism, not convention",
         "issue": "#2349"
+      },
+      {
+        "from": 21759,
+        "to": 31572,
+        "reason": "the gate gains the delta-scoped re-gate (issue #2602): the green-verdict marker, its scoping decision, and the carried-verdict run stand in the gate beside the checks they scope",
+        "issue": "#2602"
       }
     ]
   },
