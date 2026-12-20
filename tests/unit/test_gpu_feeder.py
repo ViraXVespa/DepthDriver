@@ -945,3 +945,130 @@ class HostGuardTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class StagingPickupTests(FeederCase):
+    """Staging pickup (issue #2638): a job that declared a keep
+    kept its staging past its terminal state, because its records
+    are harvested from it afterwards. The feeder removes the
+    staging when the harvest is confirmed landed, keeps it —
+    named — when the harvest failed, and names the wait while no
+    harvest record stands."""
+
+    KEEP = "the bar's records are harvested by its packet seat"
+
+    def kept_job(self, route="vl-tune-test"):
+        """Dispatch an entry carrying a keep, plant its staging
+        set under the staging root (the queue root's parent), and
+        finish its job with the runner's kept record standing."""
+        self.stage([entry("bar", route=route, staging_keep=self.KEEP)])
+        self.cycle()
+        job = self.pending_jobs()[0]
+        self.assertEqual(job["staging_keep"], self.KEEP)
+        root = self.root.parent
+        planted = []
+        for suffix in ("", "-dd", "-out"):
+            d = root / f"{route}{suffix}"
+            d.mkdir(exist_ok=True)
+            (d / "record.txt").write_text("x", encoding="utf-8")
+            planted.append(d)
+        (self.root / "pending" / f"{job['id']}.json").unlink()
+        (self.root / "done" / f"{job['id']}.job.json").write_text(
+            json.dumps(job), encoding="utf-8")
+        (self.root / "done" / f"{job['id']}.result.json").write_text(
+            json.dumps({
+                "id": job["id"], "status": "succeeded",
+                "finished_at": "2026-12-20T12:00:00-06:00",
+                "staging": {"action": "kept", "reason": self.KEEP,
+                            "kept": [str(root / route)],
+                            "removed": [], "refused": [],
+                            "left_standing": []}}),
+            encoding="utf-8")
+        return job, planted
+
+    def harvest(self, job_id, outcome, note=None):
+        hd = self.feeder / "harvested"
+        hd.mkdir(exist_ok=True)
+        rec = {"job": job_id, "outcome": outcome, "by": "test-seat",
+               "at": "2026-12-20T12:30:00-06:00"}
+        if note:
+            rec["note"] = note
+        (hd / f"{job_id}.json").write_text(json.dumps(rec),
+                                           encoding="utf-8")
+
+    def test_landed_harvest_removes_the_kept_staging(self):
+        job, planted = self.kept_job()
+        self.harvest(job["id"], "landed")
+        state = self.cycle()
+        for d in planted:
+            self.assertFalse(d.exists(), d)
+        by_id = {e["id"]: e for e in self.registry()}
+        pickup = by_id["bar"]["staging_pickup"]
+        self.assertEqual(pickup["action"], "removed")
+        self.assertEqual(pickup["job"], job["id"])
+        self.assertEqual(sorted(pickup["removed"]),
+                         sorted(str(d) for d in planted))
+        self.assertEqual(state["staging_holds"], [])
+        self.assertEqual(state["staging_awaiting_harvest"], [])
+
+    def test_failed_harvest_keeps_the_staging_and_names_the_hold(self):
+        job, planted = self.kept_job()
+        self.harvest(job["id"], "failed", note="the pull died at 40%")
+        state = self.cycle()
+        for d in planted:
+            self.assertTrue(d.exists(), d)
+        by_id = {e["id"]: e for e in self.registry()}
+        pickup = by_id["bar"]["staging_pickup"]
+        self.assertEqual(pickup["action"], "kept-harvest-failed")
+        self.assertIn("the pull died at 40%", pickup["reason"])
+        self.assertEqual([h["entry"] for h in state["staging_holds"]],
+                         ["bar"])
+
+    def test_no_harvest_record_names_the_wait(self):
+        job, planted = self.kept_job()
+        state = self.cycle()
+        for d in planted:
+            self.assertTrue(d.exists(), d)
+        self.assertEqual(
+            [a["entry"] for a in state["staging_awaiting_harvest"]],
+            ["bar"])
+        by_id = {e["id"]: e for e in self.registry()}
+        self.assertNotIn("staging_pickup", by_id["bar"])
+
+    def test_exclusion_named_stem_is_refused_in_the_record(self):
+        # The stem is the queue root itself: 'queue' stands on
+        # the exclusion list, so the pickup refuses it, named,
+        # and the queue root stands untouched.
+        self.stage([entry("q", route="queue", staging_keep=self.KEEP)])
+        self.cycle()
+        job = self.pending_jobs()[0]
+        (self.root / "pending" / f"{job['id']}.json").unlink()
+        (self.root / "done" / f"{job['id']}.job.json").write_text(
+            json.dumps(job), encoding="utf-8")
+        (self.root / "done" / f"{job['id']}.result.json").write_text(
+            json.dumps({"id": job["id"], "status": "succeeded",
+                        "finished_at": "2026-12-20T12:00:00-06:00",
+                        "staging": {"action": "kept",
+                                    "reason": self.KEEP,
+                                    "kept": [str(self.root)],
+                                    "removed": [], "refused": [],
+                                    "left_standing": []}}),
+            encoding="utf-8")
+        self.harvest(job["id"], "landed")
+        self.cycle()
+        self.assertTrue(self.root.exists())
+        by_id = {e["id"]: e for e in self.registry()}
+        pickup = by_id["q"]["staging_pickup"]
+        self.assertEqual(pickup["action"], "refused")
+        self.assertEqual(pickup["removed"], [])
+        self.assertIn("queue", pickup["refused"][0])
+        self.assertIn("standing name", pickup["refused"][0])
+
+    def test_dry_run_removes_nothing_and_records_nothing(self):
+        job, planted = self.kept_job()
+        self.harvest(job["id"], "landed")
+        self.cycle(dry_run=True)
+        for d in planted:
+            self.assertTrue(d.exists(), d)
+        by_id = {e["id"]: e for e in self.registry()}
+        self.assertNotIn("staging_pickup", by_id["bar"])
