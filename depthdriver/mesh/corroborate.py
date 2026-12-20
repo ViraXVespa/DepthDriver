@@ -278,7 +278,13 @@ def classify(sentence: str) -> list[dict]:
     # routes here rather than to duplicated_part, and the sentence
     # raises no panel claim from the bare locus word: its panel
     # content is the shadow of its own assertion, as an absence
-    # sentence's is (DD #2555's locus twin, at raise time).
+    # sentence's is (DD #2555's locus twin, at raise time). The
+    # marker also governs the lack reading of the same words:
+    # "the reference has no tail" names the reference's absence,
+    # and a missing_part claim raised on it would settle the
+    # reference's absence as the subject's — so where the marker
+    # stands, the sentence's lack is the extra-part claim's to
+    # carry, and missing_part does not raise on it.
     extra_part = _has(low, _REFERENCE_ABSENCE)
     if extra_part:
         add("extra_part", part=part, extra=_extra_noun(tokens))
@@ -295,7 +301,8 @@ def classify(sentence: str) -> list[dict]:
         add("detachment", part=part, side=side)
     elif _has(low, _DETACH):
         add("detachment")
-    if part and lack and not any(c["class"] == "duplicated_part" for c in claims):
+    if part and lack and not extra_part and not any(
+            c["class"] == "duplicated_part" for c in claims):
         add("missing_part", part=part, side=side)
     feature = _feature_in(tokens)
     if feature and (lack or feature in ("facial features", "facial feature")):
