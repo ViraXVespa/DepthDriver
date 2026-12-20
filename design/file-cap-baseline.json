@@ -1537,7 +1537,7 @@
   },
  {
     "path": "depthdriver/mesh/corroborate.py",
-    "bytes": 86323,
+    "bytes": 90423,
     "raises": [
       {
         "from": 38074,
@@ -1598,6 +1598,12 @@
         "to": 86323,
         "reason": "the structural leg's corroboration standard (issue #2626): the panel object rule in check_missing_part and the structural channel's side-named settlement grow the corroboration layer",
         "issue": "#2626"
+      },
+      {
+        "from": 86323,
+        "to": 90423,
+        "reason": "the proportion determination's head-premise gates (issue #2627): the panel gate and the head-absent gate inside proportion_determination grow the corroboration layer",
+        "issue": "#2627"
       }
     ]
   },

@@ -63,6 +63,14 @@ in the reference is a proportion-layer fact (mass standing where
 the reference holds proportionally less), settled by
 check_extra_part on the determination's quantities and its shared
 excess line — never by a check that reads no extra-part evidence.
+The determination reads its head quantities only where the head
+premise stands (issue #2627): where the panel verdict stands on
+the mesh its silhouette is the panel's outline and settles no
+proportion at all, and where the missing-part check's own head
+test settles the head absent, the shoulders the span promoted
+into the top bands are not a head to pronounce oversized — the
+head leg and the head's bands stand aside, and the determination
+settles on the bands that remain.
 """
 from __future__ import annotations
 
@@ -738,7 +746,42 @@ def proportion_determination(ctx: dict) -> dict:
     when the quantities cannot be read: no reference profile,
     or no floored band and no head step between the silhouettes.
     The determination has no low side, by the record stated at
-    the module head: gross shortfall is other checks' country."""
+    the module head: gross shortfall is other checks' country.
+
+    Both legs read the head only where the head premise stands
+    (issue #2627). Where the run's own panel verdict stands on
+    the mesh, the silhouette is the panel's outline and no read
+    on it settles the entry's proportions at all — the object
+    rule (issue #2626) at the determination: it reads
+    indeterminate, naming the verdict. Where the mesh's head
+    step reads at or over the missing-part check's gone line
+    against a reference that shows a distinct head, the head's
+    absence stands settled by that check, and what the top
+    bands hold is the shoulders the mesh's own span promoted
+    into them: the head leg does not fire, and the head's
+    bands' excess is set aside — recorded in the measurements,
+    not counted — while the determination settles on the bands
+    that remain. The gate's edge is the gone line, not the held
+    line: a step between the lines leaves the head's presence
+    unsettled (the duplicated construction reads 0.8624 there,
+    its second head standing as top-band excess), and its band
+    excess is a head's, read as one."""
+    # The object rule (issue #2626), at the determination: every
+    # quantity below is read on the front silhouette, and a
+    # silhouette the run itself determines to be a panel's
+    # outline is not the figure — its head step is the
+    # rectangle's top, its occupancy and band shares the
+    # plaque's mass. (On defect-panel-hunyuan the determination
+    # read step 2.1839 and occupancy 1.8773 over the plaque and
+    # corroborated an oversized head on it, issue #2627.)
+    if ctx.get("front_mask") is not None or ctx.get("path"):
+        verdict = _panel_verdict(ctx)
+        if verdict is not None:
+            return _result(INDETERMINATE,
+                           "the mesh's front silhouette is its panel's outline, not the "
+                           "figure's: the panel verdict stands on this mesh, so no "
+                           "silhouette read on it settles the entry's proportions",
+                           fill=verdict["fill"], cover=verdict["cover"])
     ref = (ctx.get("reference") or {}).get("profile")
     if not ref or not ref.get("bands"):
         return _result(INDETERMINATE,
@@ -750,8 +793,25 @@ def proportion_determination(ctx: dict) -> dict:
     mesh_occ = _region_occupancy(mesh, "head")
     occ_ratio = round(mesh_occ / ref_occ, 4) \
         if ref_occ and mesh_occ is not None else None
-    excess = _band_mass_excess(ref, mesh)
-    largest = _largest_band_ratio(ref, mesh)
+    # The head premise (issue #2627): the missing-part check's
+    # own head test — a reference showing a distinct head mass
+    # (its step at or under _HEAD_STEP_REF) and a mesh whose top
+    # reads shoulder-wide (its step at or over _HEAD_STEP_GONE)
+    # — settles the head absent. On such a mesh the head leg's
+    # quantities measure the shoulders, and the head's bands'
+    # excess is the same shoulder mass; neither is a proportion
+    # read. The excess outside the head's bands still reads.
+    head_absent = ref_step is not None and mesh_step is not None \
+        and ref_step <= _HEAD_STEP_REF and mesh_step >= _HEAD_STEP_GONE
+    head_lo, head_hi = _band_range("head")
+    if head_absent:
+        read_bands = [b for b in range(BANDS) if not head_lo <= b < head_hi]
+        set_aside = _band_mass_excess(ref, mesh, bands=range(head_lo, head_hi))
+    else:
+        read_bands = None
+        set_aside = []
+    excess = _band_mass_excess(ref, mesh, bands=read_bands)
+    largest = _largest_band_ratio(ref, mesh, bands=read_bands)
     base = {"reference_head_step": ref_step, "mesh_head_step": mesh_step,
             "head_step_ratio": step_ratio,
             "reference_head_occupancy": ref_occ, "mesh_head_occupancy": mesh_occ,
@@ -759,7 +819,11 @@ def proportion_determination(ctx: dict) -> dict:
             "excess_bands": excess,
             "largest_band_ratio": largest[0] if largest else None,
             "largest_band": largest[1] if largest else None}
-    head_leg = step_ratio is not None and occ_ratio is not None \
+    if head_absent:
+        base["head_premise"] = "absent"
+        base["head_bands_set_aside"] = set_aside
+    head_leg = not head_absent and step_ratio is not None \
+        and occ_ratio is not None \
         and step_ratio >= _PROP_STEP_RATIO_WIDE \
         and occ_ratio >= _PROP_HEAD_OCC_WIDE
     if head_leg or excess:
@@ -781,8 +845,16 @@ def proportion_determination(ctx: dict) -> dict:
         return _result(INDETERMINATE,
                        "the silhouettes read too short to take a head step "
                        "and no band clears the share floor", **base)
-    reasons = ["no proportion leg fires"]
-    if step_ratio is not None and occ_ratio is not None:
+    reasons = []
+    if head_absent:
+        reasons.append(
+            f"the head read stands set aside: the mesh's top is shoulder-wide "
+            f"where the reference narrows to a head (its head step reads "
+            f"{mesh_step} against the reference's {ref_step}) — the head's "
+            f"absence is the missing-part check's settlement, and no "
+            f"proportion sentence stands on it")
+    reasons.append("no proportion leg fires")
+    if step_ratio is not None and occ_ratio is not None and not head_absent:
         reasons.append(
             f"the head step reads {step_ratio} of the reference's with head "
             f"occupancy at {occ_ratio} (the head leg wants both over "
