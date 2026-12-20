@@ -98,7 +98,8 @@ class PanelsMixin:
             raise ApiError(400, f"There is no panel called {panel} on this step. Its panels are: {ids}.")
         layer = self._panel_layer_for(job, doc, panel, row, args)
         try:
-            words = panel_comp.panel_words(self.game, self.store, panel, row, layer)
+            words = panel_comp.panel_words(self.game, self.store, panel, row, layer,
+                                           fields=fields)
         except panel_comp.PanelError as exc:
             raise ApiError(400, str(exc)) from None
         return panel, words, layer

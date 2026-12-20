@@ -1,0 +1,114 @@
+[
+ {
+  "baseline": "design/file-cap-baseline.json",
+  "from": 203229,
+  "issue": "#2550",
+  "path": "depthdriver/data/__init__.py",
+  "reason": "the treatments system (issue #2550): the authored vocabulary and its execution legs grow the files they extend, and design/story-scenes.md gains the treatments section",
+  "to": 209593
+ },
+ {
+  "baseline": "design/file-cap-baseline.json",
+  "from": 49459,
+  "issue": "#2550",
+  "path": "depthdriver/drivers/run.py",
+  "reason": "the treatments system (issue #2550): the authored vocabulary and its execution legs grow the files they extend, and design/story-scenes.md gains the treatments section",
+  "to": 49522
+ },
+ {
+  "baseline": "design/file-cap-baseline.json",
+  "from": 122307,
+  "issue": "#2550",
+  "path": "depthdriver/imaging/cli.py",
+  "reason": "the treatments system (issue #2550): the authored vocabulary and its execution legs grow the files they extend, and design/story-scenes.md gains the treatments section",
+  "to": 123788
+ },
+ {
+  "baseline": "design/file-cap-baseline.json",
+  "from": null,
+  "issue": "#2550",
+  "path": "depthdriver/imaging/treat.py",
+  "reason": "the treatments system (issue #2550): the authored vocabulary and its execution legs grow the files they extend, and design/story-scenes.md gains the treatments section",
+  "to": 10234
+ },
+ {
+  "baseline": "design/file-cap-baseline.json",
+  "from": 12014,
+  "issue": "#2550",
+  "path": "depthdriver/studio/film.py",
+  "reason": "the treatments system (issue #2550): the authored vocabulary and its execution legs grow the files they extend, and design/story-scenes.md gains the treatments section",
+  "to": 14017
+ },
+ {
+  "baseline": "design/file-cap-baseline.json",
+  "from": 22041,
+  "issue": "#2550",
+  "path": "depthdriver/studio/panels.py",
+  "reason": "the treatments system (issue #2550): the authored vocabulary and its execution legs grow the files they extend, and design/story-scenes.md gains the treatments section",
+  "to": 22099
+ },
+ {
+  "baseline": "design/file-cap-baseline.json",
+  "from": 20312,
+  "issue": "#2550",
+  "path": "depthdriver/style/film.py",
+  "reason": "the treatments system (issue #2550): the film compile grows by the treatments carry, stated against the merged base \u2014 main's lip-sync landing (issue #2545) grew style/film.py to 20312 first, and the merged file stands at 22248",
+  "to": 21868
+ },
+ {
+  "baseline": "design/file-cap-baseline.json",
+  "from": 15705,
+  "issue": "#2550",
+  "path": "depthdriver/style/panels.py",
+  "reason": "the treatments system (issue #2550): the authored vocabulary and its execution legs grow the files they extend, and design/story-scenes.md gains the treatments section",
+  "to": 16393
+ },
+ {
+  "baseline": "design/file-cap-baseline.json",
+  "from": null,
+  "issue": "#2550",
+  "path": "depthdriver/style/treatments.py",
+  "reason": "the treatments system (issue #2550): the authored vocabulary and its execution legs grow the files they extend, and design/story-scenes.md gains the treatments section",
+  "to": 11910
+ },
+ {
+  "baseline": "design/docs-baseline.json",
+  "from": 118004,
+  "issue": "#2550",
+  "path": "design/mcp-server.md",
+  "reason": "the treatments system (issue #2550): the authored vocabulary and its execution legs grow the files they extend, and design/story-scenes.md gains the treatments section",
+  "to": 118319
+ },
+ {
+  "baseline": "design/docs-baseline.json",
+  "from": 26675,
+  "issue": "#2550",
+  "path": "design/story-scenes.md",
+  "reason": "the treatments system (issue #2550): the authored vocabulary and its execution legs grow the files they extend, and design/story-scenes.md gains the treatments section",
+  "to": 29653
+ },
+ {
+  "baseline": "design/docs-baseline.json",
+  "from": 50070,
+  "issue": "#2550",
+  "path": "docs/INDEX.md",
+  "reason": "the treatments system (issue #2550): the authored vocabulary and its execution legs grow the files they extend, and design/story-scenes.md gains the treatments section",
+  "to": 50385
+ },
+ {
+  "baseline": "design/docs-baseline.json",
+  "from": 19011,
+  "issue": "#2550",
+  "path": "design/suite-map.md",
+  "reason": "the treatments suite joins the suite record: design/suite-map.md names tests/unit/test_treatments.py in its unit section (issue #2550)",
+  "to": 19092
+ },
+ {
+  "baseline": "design/docs-baseline.json",
+  "from": 14501,
+  "issue": "#2550",
+  "path": "design/code-map.md",
+  "reason": "the code map's sync ticks the treatments system's two new modules: depthdriver/imaging/treat.py (Imaging) and depthdriver/style/treatments.py (Style) (issue #2550)",
+  "to": 14698
+ }
+]

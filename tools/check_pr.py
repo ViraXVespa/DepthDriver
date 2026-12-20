@@ -23,7 +23,13 @@ The unit phase runs one module at a time and prints, for every module,
 its test count and duration, next to the run's selected-vs-full module
 counts — the measurement log issue #859's finding 3 (and the pricing
 requirement on it) asks for, so the affected selection's price, and the
-full suite's on main, are read off the log instead of estimated.
+full suite's on main, are read off the log instead of estimated. The
+phase's output form is issue #2619's: a module's captured output is
+never streamed — the per-test passing narration is not the record —
+and a red phase prints its bounded failure account (each failing
+test's header and deciding lines) before the per-module lines, with
+the closing summary naming the failing tests and their assertions,
+so a red log read from its head yields what failed.
 
 Runs the affected unit tests plus the always-run cross-cutting set
 (tools/affected_tests.py ALWAYS_RUN: the tests whose verdict depends on the
@@ -100,6 +106,7 @@ import sys
 import tempfile
 import time
 from pathlib import Path
+from typing import NamedTuple
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "tools"))
@@ -191,9 +198,80 @@ E2E_NOTICE = ("check_pr: e2e: needed for this change but not run — "
               "pass --e2e to run it locally, or CI will run it")
 
 
-def run_units(modules: list[str]) -> list[str]:
+class UnitFailure(NamedTuple):
+    """One failing unit module's account (issue #2619): the module,
+    its failing tests as (test id, deciding line) pairs — what the
+    closing summary names — and the bounded account lines the phase
+    prints at its head."""
+    module: str
+    tests: list[tuple[str, str]]
+    account: list[str]
+
+
+# A failure block whose body fits this many lines stands whole in the
+# account; a longer block keeps its head and its deciding tail (the
+# last frame and the exception line) with the elided count named —
+# issue #2619's stated bound, per failing test.
+ACCOUNT_BODY_WHOLE = 12
+
+
+def _failure_blocks(text: str) -> list[list[str]]:
+    """Split a unittest run's stderr into its failure blocks: each
+    begins with a `FAIL: `/`ERROR: ` header and runs to the next block
+    or the run's trailer. The per-test narration lines unittest -v
+    interleaves (`test_x (module.Class) ... FAIL`) do not start with
+    the header prefix and never open a block."""
+    blocks: list[list[str]] = []
+    current: list[str] | None = None
+    for line in text.splitlines():
+        if line.startswith(("FAIL: ", "ERROR: ")):
+            if current:
+                blocks.append(current)
+            current = [line]
+        elif current is not None:
+            if line.startswith("=====") or line.startswith("Ran "):
+                blocks.append(current)
+                current = None
+            else:
+                current.append(line)
+    if current:
+        blocks.append(current)
+    return blocks
+
+
+def _account_block(block: list[str]) -> tuple[str, str, list[str]]:
+    """One failure block in the account's bounded form: returns the
+    test id, its deciding line (the block's last line — the exception
+    and its assertion), and the account lines: the header, then the
+    body whole when it fits the bound, else the body's head and
+    deciding tail with the elision named between them."""
+    header = block[0]
+    test_id = header.split(": ", 1)[1] if ": " in header else header
+    body = [ln for ln in block[1:] if set(ln) != {"-"}]
+    while body and not body[-1].strip():
+        body.pop()
+    deciding = body[-1].strip() if body else ""
+    if len(body) <= ACCOUNT_BODY_WHOLE:
+        return test_id, deciding, [header, *body]
+    frame_at = max(i for i, ln in enumerate(body)
+                   if ln.startswith("  File "))
+    tail = body[frame_at:]
+    elided = frame_at - 1
+    if len(tail) > 10:
+        # A long deciding tail (a multi-line assertion diff): keep the
+        # frame and the exception's own tail, elide its middle too, so
+        # the block's cap holds in every shape.
+        elided += len(tail) - 5
+        tail = [*tail[:2], *tail[-3:]]
+    lines = [header, body[0], *tail,
+             f"    (\u2026 {elided} lines of this traceback elided \u2014 "
+             f"the deciding lines stand above)"]
+    return test_id, deciding, lines
+
+
+def run_units(modules: list[str]) -> list[UnitFailure]:
     """Run the unit phase one module at a time, timing each, and return
-    the failing modules' names.
+    the failing modules' accounts.
 
     Per-module runs are the measurement instrument issue #859's
     finding 3 (and Vira's pricing requirement on it) asked for: the
@@ -202,25 +280,56 @@ def run_units(modules: list[str]) -> list[str]:
     selection — and of the full suite on main — is read off the log
     instead of estimated. A module's failure does not stop the phase
     (the #997 tally rule): the remaining modules still run, and the
-    caller reports every failing module together at the end."""
-    failures: list[str] = []
+    caller reports every failing module together at the end.
+
+    The phase's output form is issue #2619's: a module's own output
+    is captured, never streamed — unittest -v's per-test passing
+    narration (and anything a passing test prints) is not the record.
+    When the phase completes, a red phase prints its bounded failure
+    account first — every failing test's header and deciding lines,
+    parsed from the captured output — before the per-module
+    measurement lines, so a red log read from its head yields what
+    failed within its opening lines; the measurement lines follow,
+    one per module, and the closing summary names the failing tests
+    and their assertions (see _run_checks). A module that exits
+    non-zero with no parseable failure block (an interpreter crash)
+    contributes its output's tail to the account under its own
+    header — the account never names nothing."""
+    results: list[tuple[str, str, float, int]] = []
+    failures: list[UnitFailure] = []
     for module in modules:
-        print(f"== unit module {module}", flush=True)
         started = time.monotonic()
         proc = subprocess.run([VENV, "-m", "unittest", module, "-v"],
                               cwd=REPO, capture_output=True, text=True)
         elapsed = time.monotonic() - started
-        if proc.stdout:
-            print(proc.stdout, end="", flush=True)
-        if proc.stderr:
-            print(proc.stderr, end="", flush=True)
         ran = re.search(r"Ran (\d+) tests?", proc.stderr or "")
         count = f"{ran.group(1)} tests, " if ran else ""
-        verdict = "ok" if proc.returncode == 0 else "FAILED"
-        print(f"check_pr: module {module} — {count}{elapsed:.2f}s — {verdict}",
-              flush=True)
+        results.append((module, count, elapsed, proc.returncode))
         if proc.returncode != 0:
-            failures.append(module)
+            tests: list[tuple[str, str]] = []
+            account: list[str] = []
+            for block in _failure_blocks(proc.stderr or ""):
+                test_id, deciding, lines = _account_block(block)
+                tests.append((test_id, deciding))
+                account.extend(lines)
+            if not account:
+                tail = (proc.stderr or proc.stdout or "").splitlines()[-10:]
+                account = [f"== {module}: exited {proc.returncode} without "
+                           f"a failure block \u2014 its output's tail:", *tail]
+                tests.append((module, tail[-1].strip() if tail
+                              else f"exit {proc.returncode}"))
+            failures.append(UnitFailure(module, tests, account))
+    if failures:
+        print("check_pr: unit failure account \u2014 the failing tests and "
+              "their deciding lines, before the phase's measurement lines "
+              "(issue #2619):", flush=True)
+        for failure in failures:
+            for line in failure.account:
+                print(line, flush=True)
+    for module, count, elapsed, rc in results:
+        verdict = "ok" if rc == 0 else "FAILED"
+        print(f"check_pr: module {module} \u2014 {count}{elapsed:.2f}s \u2014 {verdict}",
+              flush=True)
     return failures
 
 
@@ -592,6 +701,7 @@ def _run_checks(args: argparse.Namespace) -> int:
     else:
         print("check_pr: no unit tests touch this change; skipping the unit step")
     failures: list[str] = []
+    unit_detail: dict[str, list[tuple[str, str]]] = {}
     chain_skipped: list[str] = []
     e2e_notice = None
     # The scratch lives under the user's home by default (issue #1741):
@@ -643,10 +753,11 @@ def _run_checks(args: argparse.Namespace) -> int:
                           flush=True)
         if args.only in ("all", "units") and unit_modules is not None:
             print(f"== unit tests ({label})", flush=True)
-            for module in run_units(unit_modules):
-                failures.append(f"unit tests ({label}): {module}")
-                print(f"check_pr: FAILED at: unit tests ({label}): {module}",
-                      flush=True)
+            for failure in run_units(unit_modules):
+                step = f"unit tests ({label}): {failure.module}"
+                failures.append(step)
+                unit_detail[step] = failure.tests
+                print(f"check_pr: FAILED at: {step}", flush=True)
         if args.only == "all":
             e2e_chains, e2e_notice = plan_e2e(files, args.e2e,
                                               tmp_path / "starter", tmp_path / "starter-host.toml")
@@ -661,6 +772,10 @@ def _run_checks(args: argparse.Namespace) -> int:
         print(f"check_pr: FAILED — {len(failures)} step(s) failed:")
         for name in failures:
             print(f"  - {name}")
+            # A unit step's summary line names its failing tests and
+            # their assertions, not only the module (issue #2619).
+            for test_id, deciding in unit_detail.get(name, []):
+                print(f"      {test_id} \u2014 {deciding}")
         if chain_skipped:
             print("check_pr: skipped because an earlier step in their chain "
                   f"failed: {', '.join(chain_skipped)}")

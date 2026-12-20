@@ -464,7 +464,8 @@ def plan(game, kind: str, *, type_id: str, step: str, subject: str | None = None
                            f"Its panels are: {ids}.")
         if prompt is None:
             try:
-                prompt = panel_comp.panel_words(game, store, panel, panel_row_found)
+                prompt = panel_comp.panel_words(game, store, panel, panel_row_found,
+                                                fields=fields)
             except panel_comp.PanelError as exc:
                 raise RunError(str(exc)) from None
         if panel_row_found.get("player") == "slot":

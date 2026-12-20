@@ -3453,6 +3453,122 @@ def _scene_panel_problems(doc: dict) -> list[tuple[str, str]]:
                 if ref not in declared_set:
                     out.append((sec_name, f"{label} names panel {ref!r}, "
                                           f"which this scene does not declare"))
+    out.extend(_scene_treatment_problems(doc, declared_set))
+    return out
+
+
+def _scene_treatment_problems(doc: dict, declared: set[str]) -> list[tuple[str, str]]:
+    """The authored treatments of one record, judged against the
+    treatment vocabulary (issue #2550): the rows of any section data
+    carrying a `treatments` table (the story-scene type's panels
+    step). The vocabulary is style/treatments.py's, read the way the
+    panel camera vocabulary is read (issue #2539) — the type's
+    declared options, the composer's words and this check are one
+    list read three ways. A row is judged whole: its kind, layer and
+    span against the vocabulary; its strengths as numbers in range,
+    a ramp's far end only on a span a ramp can cross; its span's
+    panels against the scene's declared panels; its `look` present
+    exactly where the kind reads one, and a grade's tint a named one.
+    Like the panel graph, a broken treatment is `dd check`'s to
+    report, not the table machinery's to refuse at save time."""
+    from depthdriver.style.treatments import (
+        GRADE_TINTS, LOOK_KINDS, TREATMENT_KINDS, TREATMENT_LAYERS, TREATMENT_SPANS)
+
+    out: list[tuple[str, str]] = []
+    sections = doc.get("sections")
+    if not isinstance(sections, dict):
+        return out
+
+    def strength_of(row: dict, key: str, label: str, sec_name: str) -> float | None:
+        value = row.get(key)
+        if isinstance(value, bool) or value is None:
+            return None
+        try:
+            number = float(str(value).strip())
+        except (TypeError, ValueError):
+            out.append((sec_name, f"{label} names {key} {value!r}, which is "
+                                  f"not a number — a strength is a number from 0 to 1"))
+            return None
+        if not 0.0 <= number <= 1.0:
+            out.append((sec_name, f"{label} names {key} {value!r}, outside the "
+                                  f"strength range — a strength is a number from 0 to 1"))
+            return None
+        return number
+
+    seen: set[str] = set()
+    for sec_name, section in sections.items():
+        if not isinstance(section, dict):
+            continue
+        data = section.get("data")
+        if not isinstance(data, dict):
+            continue
+        rows = data.get("treatments")
+        if not isinstance(rows, list):
+            continue
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            tid = row.get("id")
+            label = (f"treatment {tid.strip()!r}"
+                     if isinstance(tid, str) and tid.strip() else "a treatment")
+            if not isinstance(tid, str) or not tid.strip():
+                out.append((sec_name, "a treatment has no id"))
+            elif tid.strip() in seen:
+                out.append((sec_name, f"treatment {tid.strip()!r} is listed twice"))
+            else:
+                seen.add(tid.strip())
+            kind = str(row.get("kind") or "").strip()
+            if kind not in TREATMENT_KINDS:
+                out.append((sec_name, f"{label} names kind {kind!r}, which the "
+                                      f"treatment vocabulary does not hold — its kinds "
+                                      f"are: {', '.join(TREATMENT_KINDS)}"))
+            layer = str(row.get("layer") or "frame").strip()
+            if layer not in TREATMENT_LAYERS:
+                out.append((sec_name, f"{label} names layer {layer!r}, which is not "
+                                      f"one of: {', '.join(TREATMENT_LAYERS)}"))
+            span = str(row.get("span") or "panel").strip()
+            if span not in TREATMENT_SPANS:
+                out.append((sec_name, f"{label} names span {span!r}, which is not "
+                                      f"one of: {', '.join(TREATMENT_SPANS)}"))
+            if row.get("strength") is None:
+                out.append((sec_name, f"{label} names no strength — a treatment "
+                                      f"carries a strength from 0 to 1"))
+            else:
+                strength_of(row, "strength", label, sec_name)
+            if row.get("strength_to") is not None:
+                strength_of(row, "strength_to", label, sec_name)
+                if span == "panel":
+                    out.append((sec_name, f"{label} ramps (it names strength_to) over "
+                                          f"a single-panel span — a ramp needs a run "
+                                          f"or scene span to cross"))
+            named = row.get("panels")
+            if isinstance(named, str):
+                named = named.splitlines()
+            refs = [str(p).strip() for p in named or [] if str(p).strip()] \
+                if isinstance(named, list) else []
+            if span in ("panel", "run") and not refs:
+                out.append((sec_name, f"{label} names no panels for its {span} span — "
+                                      f"a {span} span names the panels it covers"))
+            if span == "panel" and len(refs) > 1:
+                out.append((sec_name, f"{label} names {len(refs)} panels for a "
+                                      f"single-panel span — name one panel, or make "
+                                      f"the span a run"))
+            for ref in refs:
+                if ref not in declared:
+                    out.append((sec_name, f"{label} names panel {ref!r}, which "
+                                          f"this scene does not declare"))
+            look = str(row.get("look") or "").strip()
+            if kind in LOOK_KINDS and not look:
+                out.append((sec_name, f"{label} is a {kind}, which reads its look "
+                                      f"from the row — name the look in the row's "
+                                      f"look column"))
+            if kind in TREATMENT_KINDS and kind not in LOOK_KINDS and look:
+                out.append((sec_name, f"{label} names a look ({look!r}), which a "
+                                      f"{kind} does not read — only "
+                                      f"{', '.join(LOOK_KINDS)} read a look"))
+            if kind in ("color-grade", "monochrome") and look and look not in GRADE_TINTS:
+                out.append((sec_name, f"{label} names the tint {look!r}, which is "
+                                      f"not one of: {', '.join(GRADE_TINTS)}"))
     return out
 
 
