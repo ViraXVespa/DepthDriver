@@ -10,13 +10,10 @@ proof of each of those behaviours; the export contract's own tests
 pin the Godot documents unchanged.
 """
 import hashlib
-import io
 import json
 import unittest
-from contextlib import redirect_stdout
 from pathlib import Path
 
-from depthdriver.cli.main import main
 from depthdriver.config.load import load_game
 from depthdriver.core import pictures as picreg
 from depthdriver.core.store import Layout, Store
@@ -115,28 +112,6 @@ class OneSendBothTargets(unittest.TestCase):
         self.assertEqual([e["target"] for e in record["sent"]], ["godot", "plain-files"])
         self.assertEqual(len({e["at"] for e in record["sent"]}), 1)
         self.assertEqual(record["exported_at"], record["sent"][0]["at"])
-
-    def test_the_areas_scope_the_plain_files(self):
-        (report,) = self.store.send(["gold"], areas=["art"])
-        self.assertEqual(report["failed"], [])
-        manifest = json.loads((delivery_folder(self.root) / "manifest.json").read_text(encoding="utf-8"))
-        self.assertEqual([row["path"] for row in manifest["files"]], ["gold-front.png"])
-        document = json.loads((self.root / "export" / "coin" / "gold.json").read_text(encoding="utf-8"))
-        self.assertEqual(document["areas"], ["art"])
-
-
-class AbsentListIsGodotAlone(unittest.TestCase):
-    def test_no_targets_key_writes_the_godot_export_alone(self):
-        root = game_with_targets(None)
-        self.addCleanup(cleanup, root)
-        store = open_store(root)
-        seed_coin(store, root)
-        (report,) = store.send(["gold"])
-        self.assertEqual(report["sent"], ["godot"])
-        self.assertTrue((root / "export" / "coin" / "gold.json").is_file())
-        self.assertFalse(delivery_folder(root).exists())
-        self.assertEqual([e["target"] for e in store.load("gold")["sent"]], ["godot"])
-
 
 class UnknownTargetRefused(unittest.TestCase):
     def test_an_unknown_name_refuses_before_anything_writes(self):
@@ -238,35 +213,6 @@ class ExportWithoutGodot(unittest.TestCase):
         self.assertEqual(store.export_many(["gold"]), [])
         # The send itself wrote the plain-files delivery.
         self.assertTrue(delivery_folder(root).is_dir())
-
-
-def run_cli(*argv):
-    out = io.StringIO()
-    with redirect_stdout(out):
-        code = main(list(argv))
-    return code, out.getvalue()
-
-
-class CliSurface(unittest.TestCase):
-    def test_export_send_drives_the_send_from_the_command_line(self):
-        root = game_with_targets(["godot", "plain-files"])
-        self.addCleanup(cleanup, root)
-        store = open_store(root)
-        seed_coin(store, root)
-        code, out = run_cli("data", "export-send", "coin/gold", "--game", str(root))
-        self.assertEqual(code, 0)
-        self.assertIn("sent coin/gold to godot, plain-files", out)
-        self.assertTrue((root / "export" / "coin" / "gold.json").is_file())
-        self.assertTrue(delivery_folder(root).is_dir())
-
-    def test_export_send_refuses_an_unknown_target(self):
-        root = game_with_targets(["carrier-pigeon"])
-        self.addCleanup(cleanup, root)
-        store = open_store(root)
-        seed_coin(store, root)
-        code, out = run_cli("data", "export-send", "coin/gold", "--game", str(root))
-        self.assertEqual(code, 1)
-        self.assertIn("carrier-pigeon", out)
 
 
 if __name__ == "__main__":

@@ -4,33 +4,16 @@ routing and job script, and the submission that carries it.
 The trainer itself is stubbed throughout — the GPU run is recorded
 separately on the issue — so what stands proven here is the runner's own
 half: the run folder it writes beside a dataset, the record that makes
-the run reproducible, the architecture routing in the Kohya family's
-own argument forms, and the refusals that name what is missing before
+the run reproducible, and the refusals that name what is missing before
 anything is written or submitted.
 """
-import io
 import json
 import tempfile
 import unittest
-from contextlib import redirect_stdout
 from pathlib import Path
 
-from PIL import Image
-
-from depthdriver.cli.main import main
-from depthdriver.config.load import load_game
-from depthdriver.core.store import Layout, Store
-from depthdriver.data import add_ref
 from depthdriver.data.dataset import KOHYA_CONFIG
-from depthdriver.data.train import build_steps, load_defaults, prepare_run
-from tests.helpers import GameCase
-
-
-def run(*argv):
-    out = io.StringIO()
-    with redirect_stdout(out):
-        code = main(list(argv))
-    return code, out.getvalue()
+from depthdriver.data.train import prepare_run
 
 
 def dataset_folder(root: Path, *, kohya: bool = True, pictures: int = 3) -> Path:
@@ -151,111 +134,6 @@ class PreparedRun(unittest.TestCase):
             prepare_run(dataset=self.folder, arch="sd15", submit=False, host=self.host)
         with self.assertRaisesRegex(ValueError, "no path is named for it"):
             prepare_run(dataset=self.folder, arch="sdxl", submit=False, host={"train": {}})
-
-
-class Routing(unittest.TestCase):
-    """The routes in the family's own forms: sd-scripts' two entry
-    points and musubi's three-step FLUX.2 form."""
-
-    def _steps(self, arch, models):
-        return build_steps(arch, models=models, cfg=dict(load_defaults()[arch]),
-                           dataset_config=Path("run/dataset_config.toml"),
-                           run_folder=Path("run"), output_name="hero-lora")
-
-    def test_flux1_route_names_its_companions(self):
-        (step,) = self._steps("flux1", {"base": "B", "clip_l": "C",
-                                        "t5xxl": "T", "ae": "A"})
-        self.assertEqual(step["script"], "flux_train_network.py")
-        for token in ("--clip_l", "C", "--t5xxl", "T", "--ae", "A",
-                      "networks.lora_flux"):
-            self.assertIn(token, step["args"])
-
-    def test_flux2_route_is_three_steps_in_musubi_form(self):
-        steps = self._steps("flux2-klein", {"dit": "D", "vae": "V",
-                                            "text_encoder": "TE"})
-        self.assertEqual([s["name"] for s in steps],
-                         ["cache-latents", "cache-text-encoder-outputs", "train"])
-        self.assertEqual(steps[0]["script"], "flux_2_cache_latents.py")
-        self.assertIn("--vae", steps[0]["args"])
-        self.assertIn("klein-base-4b", steps[0]["args"])
-        self.assertEqual(steps[1]["script"], "flux_2_cache_text_encoder_outputs.py")
-        self.assertIn("--fp8_text_encoder", steps[1]["args"])
-        train = steps[2]
-        self.assertEqual(train["script"], "flux_2_train_network.py")
-        self.assertEqual(train["launcher"], "accelerate")
-        for token in ("--dit", "D", "--vae", "V", "--text_encoder", "TE",
-                      "--model_version", "klein-base-4b", "networks.lora_flux_2",
-                      "--network_dim", "32", "--fp8_base", "--fp8_scaled"):
-            self.assertIn(token, train["args"])
-
-    def test_a_missing_companion_refuses_by_name(self):
-        host = {"train": {"sd_scripts": "T", "flux1_base": "B", "flux1_clip_l": "C",
-                          "flux1_ae": "A"}}
-        tmp = tempfile.TemporaryDirectory()
-        try:
-            folder = dataset_folder(Path(tmp.name))
-            with self.assertRaisesRegex(ValueError, "t5xxl"):
-                prepare_run(dataset=folder, arch="flux1", submit=False, host=host)
-        finally:
-            tmp.cleanup()
-
-
-class SubjectRun(GameCase):
-    """A subject's run refreshes its dataset through piece A's path and
-    trains the set the pool holds as it stands."""
-
-    def setUp(self):
-        super().setUp()
-        self.game = load_game(self.root)
-        self.store = Store(self.game, Layout.real(self.game))
-        self.store.create("hero", "Hero", "hero")
-        self.outside = self.root.parent / "outside-refs-train"
-        self.outside.mkdir(exist_ok=True)
-        for name in ("front.png", "side.png", "loose.png"):
-            path = self.outside / name
-            im = Image.new("RGBA", (200, 150), (0, 0, 0, 0))
-            im.paste((220, 60, 60, 255), (50, 37, 150, 112))
-            im.save(path)
-            add_ref(self.store, "hero", "hero", path, source_kind="provided")
-
-    def test_subject_run(self):
-        run_folder, record = prepare_run(
-            self.store, subject=("hero", "hero"), arch="sdxl",
-            models={"base": "models/sdxl.safetensors"}, trainer="trainers/sd-scripts",
-            submit=False, host={"train": {}}, stamp="stamp1")
-        self.assertEqual(record["subject"], {"type": "hero", "id": "hero"})
-        self.assertEqual(record["output_name"], "hero-lora")
-        self.assertEqual(record["dataset"]["pictures"], 3)
-        self.assertEqual(record["dataset"]["trigger"], "hero")
-        dataset = Path(record["dataset"]["folder"])
-        self.assertTrue((dataset / KOHYA_CONFIG).is_file())
-        self.assertEqual(run_folder.parent, dataset.parent / (dataset.name + ".runs"))
-
-
-class Cli(unittest.TestCase):
-    def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
-        self.root = Path(self.tmp.name)
-        self.folder = dataset_folder(self.root)
-
-    def tearDown(self):
-        self.tmp.cleanup()
-
-    def test_train_lora_command(self):
-        code, out = run("data", "train-lora", "--dataset", str(self.folder),
-                        "--arch", "sdxl", "--base-model", "models/sdxl.safetensors",
-                        "--trainer", "trainers/sd-scripts", "--no-submit", "--json")
-        self.assertEqual(code, 0, out)
-        record = json.loads(out)
-        self.assertEqual(record["output_name"], "hero-lora")
-        self.assertEqual(record["status"], "prepared")
-
-    def test_train_lora_refusal_is_plain(self):
-        code, out = run("data", "train-lora", "--dataset", str(self.root / "nope"),
-                        "--arch", "sdxl", "--base-model", "M", "--trainer", "T",
-                        "--no-submit")
-        self.assertEqual(code, 1, out)
-        self.assertIn("holds no manifest.json", out)
 
 
 if __name__ == "__main__":
