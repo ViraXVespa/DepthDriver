@@ -1,0 +1,1 @@
+[{"baseline":"design/docs-baseline.json","from":9965,"issue":"#2596","path":"design/README.md","reason":"the design index gains the session-form row: the session form's adoption record (plan step 56) enters design/ as design/session-form.md, and its index line grows design/README.md (issue #2596)","to":10324}]

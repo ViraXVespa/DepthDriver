@@ -103,7 +103,7 @@
  },
  {
     "path": "design/README.md",
-    "bytes": 10266,
+    "bytes": 10625,
     "raises": [
       {
         "from": 8201,
@@ -152,6 +152,12 @@
         "to": 10266,
         "reason": "the design index gains the detail-tooling row (issue #2585)",
         "issue": "#2585"
+      },
+      {
+        "from": 10266,
+        "to": 10625,
+        "reason": "the session-form adoption's index row (issue #2596), recomposed over this merge at its composed size",
+        "issue": "#2596"
       }
     ]
   },

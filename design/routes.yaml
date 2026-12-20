@@ -310,6 +310,11 @@ doors:
       apply: design/scenarios.md
       agent-surface: design/scenarios.md
       quality: design/scenarios.md
+  session-form:
+    file: design/session-form.md
+    read_when: "how a work session in this tree carries its own state: the adopted session form — the maintained index with its delta log, the card, the packet — and its boundary against the survey handoff"
+    # jobs: none — one adoption record, taken whole — its parts are the form's, and they stand or fall together.
+    jobs: {}
   signal-chain:
     file: design/signal-chain.md
     read_when: "the signal chain: a subject's stages and steps from source to finished art"
