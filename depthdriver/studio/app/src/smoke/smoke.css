@@ -86,15 +86,8 @@
 /* Every fold's summary row is a tap target at the floor (design
    §6): the whole row, not only its words. The clamp and open
    rules below carry higher specificity where a summary's own
-   dress differs. The review node's summaries are the named
-   exception, counter-ruled below: the stand's advance is a
-   measured behaviour that reads the group summary's standing
-   geometry (the e2e's group-advance scenario), and the shared
-   rule's flex row stopped the next group presenting — measured
-   on PR #2583's first head, where both e2e suites failed that
-   one scenario and passed with the rule lifted. */
+   dress differs. */
 .smoke-surface summary { min-height: var(--tap); display: flex; align-items: center; }
-.smoke-surface .smoke-review-node summary { min-height: 0; display: list-item; align-items: normal; }
 .smoke-surface .details > summary { cursor: pointer; font-weight: 600; color: var(--ink-2); }
 .smoke-surface .note-input { width: 100%; min-height: 72px; resize: vertical; }
 .smoke-surface .note-resolution { color: var(--ok); }
@@ -490,3 +483,29 @@
   .smoke-surface .btn:hover { filter: brightness(1.13); }
   .smoke-surface .chip:hover { filter: brightness(1.15); }
 }
+
+/* The review node's standing geometry (issue #1904, the named
+   exception): the stand's group advance is a measured behaviour
+   whose presented-group read rests on the node's internal
+   geometry as it stood — the leg's spacing snaps inside the
+   node moved that resting geometry past the e2e's tolerance
+   (PR #2583: both e2e suites failed the one advance scenario
+   with the snaps in, and passed with the node's geometry
+   restored). The node's internal spacing therefore keeps its
+   standing values, counter-ruled here; the leg's scales apply
+   everywhere else on the surface, and the node's controls keep
+   the tap floor. The summary counter-rule stands with them:
+   the group summary keeps its standing dress for the same
+   reason. */
+.smoke-surface .smoke-review-node summary { min-height: 0; display: list-item; align-items: normal; }
+.smoke-surface .smoke-review-node { padding: 12px 14px 10px; margin-bottom: 18px; }
+.smoke-surface .smoke-review-node .smoke-review-working { margin-top: 10px; }
+.smoke-surface .smoke-review-node .smoke-review-acts { margin-top: 10px; }
+.smoke-surface .smoke-review-node .smoke-review-browser { padding-top: 10px; }
+.smoke-surface .smoke-review-node .smoke-review-jumps { gap: 6px; margin-top: 10px; }
+.smoke-surface .smoke-review-node .smoke-review-group { margin-top: 10px; }
+.smoke-surface .smoke-review-node .smoke-review-group-actions { margin-top: 10px; padding-top: 10px; }
+.smoke-surface .smoke-review-node .smoke-group-member { margin-top: 10px; }
+.smoke-surface .smoke-review-node .smoke-review-group-known { margin-top: 10px; padding-top: 10px; }
+.smoke-surface .smoke-review-node .smoke-review-grid { gap: 10px; margin-top: 10px; }
+.smoke-surface .smoke-review-node .smoke-review-shot-name { margin: 4px 0 2px; }
