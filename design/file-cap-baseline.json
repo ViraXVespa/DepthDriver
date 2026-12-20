@@ -2604,7 +2604,7 @@
  },
  {
     "path": "tools/check_pr.py",
-    "bytes": 34956,
+    "bytes": 40518,
     "raises": [
       {
         "from": 29729,

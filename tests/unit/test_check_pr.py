@@ -1,4 +1,6 @@
+import contextlib
 import importlib.util
+import io
 import os
 import subprocess
 import sys
@@ -241,10 +243,33 @@ class RunSteps(unittest.TestCase):
         self.assertEqual(skipped, [check, build])
 
 
+OK_MODULE = (
+    "test_one (tests.unit.test_ok.OkTests) ... ok\n"
+    "test_two (tests.unit.test_ok.OkTests) ... ok\n"
+    "\n----------------------------------------------------------------------\n"
+    "Ran 2 tests in 0.01s\n\nOK\n")
+
+FAIL_MODULE = (
+    "test_fine (tests.unit.test_bad.BadTests) ... ok\n"
+    "test_broken (tests.unit.test_bad.BadTests) ... FAIL\n"
+    "\n======================================================================\n"
+    "FAIL: test_broken (tests.unit.test_bad.BadTests)\n"
+    "----------------------------------------------------------------------\n"
+    "Traceback (most recent call last):\n"
+    '  File "tests/unit/test_bad.py", line 9, in test_broken\n'
+    "    self.assertEqual(93, 91)\n"
+    "AssertionError: 93 != 91\n"
+    "\n----------------------------------------------------------------------\n"
+    "Ran 2 tests in 0.02s\n\nFAILED (failures=1)\n")
+
+
 class RunUnits(unittest.TestCase):
     """The per-module unit phase (issue #859, finding 3): every module
     runs, every module is timed in the log, and a failure names its
-    module without stopping the modules after it."""
+    module without stopping the modules after it. Its output form is
+    issue #2619's: the passing narration is not printed, and a red
+    phase's bounded failure account stands before the measurement
+    lines."""
 
     def _fake_run(self, outcomes):
         def fake(cmd, **kwargs):
@@ -253,20 +278,98 @@ class RunUnits(unittest.TestCase):
             return subprocess.CompletedProcess(cmd, rc, stdout="", stderr=stderr)
         return fake
 
+    def _run(self, outcomes):
+        out = io.StringIO()
+        with unittest.mock.patch.object(cp.subprocess, "run", self._fake_run(outcomes)):
+            with contextlib.redirect_stdout(out):
+                failures = cp.run_units(list(outcomes))
+        return failures, out.getvalue()
+
     def test_a_failing_module_is_named_and_the_rest_still_run(self):
         outcomes = {
-            "tests.unit.test_ok": (0, "Ran 3 tests in 0.01s\n\nOK\n"),
-            "tests.unit.test_bad": (1, "Ran 5 tests in 0.02s\n\nFAILED (failures=1)\n"),
-            "tests.unit.test_after": (0, "Ran 1 test in 0.01s\n\nOK\n"),
+            "tests.unit.test_ok": (0, OK_MODULE),
+            "tests.unit.test_bad": (1, FAIL_MODULE),
+            "tests.unit.test_after": (0, OK_MODULE),
         }
-        with unittest.mock.patch.object(cp.subprocess, "run", self._fake_run(outcomes)):
-            failures = cp.run_units(list(outcomes))
-        self.assertEqual(failures, ["tests.unit.test_bad"])
+        failures, _printed = self._run(outcomes)
+        self.assertEqual([f.module for f in failures], ["tests.unit.test_bad"])
+        self.assertEqual(failures[0].tests,
+                         [("test_broken (tests.unit.test_bad.BadTests)",
+                           "AssertionError: 93 != 91")])
 
     def test_all_passing_returns_no_failures(self):
-        outcomes = {"tests.unit.test_ok": (0, "Ran 3 tests in 0.01s\n\nOK\n")}
-        with unittest.mock.patch.object(cp.subprocess, "run", self._fake_run(outcomes)):
-            self.assertEqual(cp.run_units(list(outcomes)), [])
+        outcomes = {"tests.unit.test_ok": (0, OK_MODULE)}
+        failures, _printed = self._run(outcomes)
+        self.assertEqual(failures, [])
+
+    def test_a_green_run_prints_counts_and_no_per_test_narration(self):
+        outcomes = {"tests.unit.test_ok": (0, OK_MODULE)}
+        _failures, printed = self._run(outcomes)
+        self.assertIn("check_pr: module tests.unit.test_ok", printed)
+        self.assertIn("2 tests, ", printed)
+        self.assertNotIn("test_one (tests.unit.test_ok.OkTests) ... ok", printed)
+        self.assertNotIn("unit failure account", printed)
+
+    def test_the_failure_account_stands_before_the_measurement_lines(self):
+        outcomes = {
+            "tests.unit.test_ok": (0, OK_MODULE),
+            "tests.unit.test_bad": (1, FAIL_MODULE),
+        }
+        _failures, printed = self._run(outcomes)
+        account_at = printed.index("FAIL: test_broken")
+        measured_at = printed.index("check_pr: module tests.unit.test_ok")
+        self.assertLess(account_at, measured_at)
+        self.assertIn("AssertionError: 93 != 91", printed)
+        # The failing module's own passing narration is not the record either.
+        self.assertNotIn("test_fine (tests.unit.test_bad.BadTests) ... ok", printed)
+
+    def test_a_long_traceback_elides_its_middle_and_names_the_count(self):
+        frames = "".join(
+            f'  File "tests/unit/test_bad.py", line {n}, in helper_{n}\n'
+            f"    helper_{n}()\n" for n in range(20, 40))
+        long_module = (
+            "test_deep (tests.unit.test_bad.BadTests) ... FAIL\n"
+            "\n======================================================================\n"
+            "FAIL: test_deep (tests.unit.test_bad.BadTests)\n"
+            "----------------------------------------------------------------------\n"
+            "Traceback (most recent call last):\n"
+            f"{frames}"
+            "ValueError: deep\n"
+            "\n----------------------------------------------------------------------\n"
+            "Ran 1 test in 0.02s\n\nFAILED (failures=1)\n")
+        failures, printed = self._run({"tests.unit.test_bad": (1, long_module)})
+        account = "\n".join(failures[0].account)
+        self.assertLessEqual(len(failures[0].account),
+                             cp.ACCOUNT_BODY_WHOLE + 2)
+        self.assertIn("lines of this traceback elided", account)
+        self.assertIn("ValueError: deep", account)
+        self.assertIn('line 39, in helper_39', account)
+        self.assertNotIn('line 25, in helper_25', account)
+        self.assertIn("ValueError: deep", printed)
+
+    def test_an_error_block_is_accounted_the_same_way(self):
+        error_module = (
+            "tests.unit.test_gone (unittest.loader._FailedTest) ... ERROR\n"
+            "\n======================================================================\n"
+            "ERROR: tests.unit.test_gone (unittest.loader._FailedTest)\n"
+            "----------------------------------------------------------------------\n"
+            "ImportError: Failed to import test module: tests.unit.test_gone\n"
+            "ModuleNotFoundError: No module named 'gone'\n"
+            "\n----------------------------------------------------------------------\n"
+            "Ran 1 test in 0.01s\n\nFAILED (errors=1)\n")
+        failures, _printed = self._run({"tests.unit.test_gone": (1, error_module)})
+        self.assertEqual(failures[0].tests[0][0],
+                         "tests.unit.test_gone (unittest.loader._FailedTest)")
+        self.assertEqual(failures[0].tests[0][1],
+                         "ModuleNotFoundError: No module named 'gone'")
+
+    def test_a_module_that_crashes_without_a_block_contributes_its_tail(self):
+        outcomes = {"tests.unit.test_crash": (2, "some noise\nfatal: the interpreter died\n")}
+        failures, printed = self._run(outcomes)
+        self.assertEqual(failures[0].module, "tests.unit.test_crash")
+        self.assertIn("without a failure block", printed)
+        self.assertIn("fatal: the interpreter died", printed)
+        self.assertEqual(failures[0].tests[0][1], "fatal: the interpreter died")
 
 
 class ShardPartition(unittest.TestCase):
