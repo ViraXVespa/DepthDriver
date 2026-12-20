@@ -2904,7 +2904,7 @@
  },
  {
     "path": "tools/gpu_feeder.py",
-    "bytes": 48830,
+    "bytes": 57608,
     "raises": [
       {
         "from": null,
@@ -2947,6 +2947,12 @@
         "to": 48830,
         "reason": "tools/gpu_feeder.py",
         "issue": "#2589"
+      },
+      {
+        "from": 48830,
+        "to": 57608,
+        "reason": "the feeder's staging pickup (issue #2638): the harvest-confirmed removal, its derivation and guard helpers, and the cycle state that names its holds",
+        "issue": "#2638"
       }
     ]
   },

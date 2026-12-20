@@ -328,7 +328,8 @@ stem its job file declares (its `workdir`, or its `route` for a
 feeder-dispatched job) plus the sibling convention (`<stem>`,
 `<stem>-dd`, `<stem>-out`, `<stem>-payload`) — never from a scan
 of the tree. Every candidate is guarded the same way in every
-pathway: a direct child of `C:\Users\Vira\Muse` only; never a
+pathway: a direct child of the queue root's parent folder (the
+Muse folder itself) only; never a
 standing name (the 2026-12-20 sweep's exclusion list — `queue`,
 `signal`, `spill`, the studio and demo checkouts, the three
 venvs, `edge-capture-profile*`, `task-backups`, `ecapa-model` —
