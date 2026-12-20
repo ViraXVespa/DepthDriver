@@ -496,8 +496,18 @@
    everywhere else on the surface, and the node's controls keep
    the tap floor. The summary counter-rule stands with them:
    the group summary keeps its standing dress for the same
-   reason. */
+   reason. The same count caught two more of the leg's snaps on
+   the cure's second board read (the presented group resting at
+   -10.75 against the check's -10.125 allowance): the badge's
+   padding and the field padding inside the node are dress, not
+   controls — the badge is a label and a field's size is its
+   min-height and width — so they keep their standing values
+   here too. The small buttons inside the node are controls and
+   keep the tap floor; nothing in this block lifts a control
+   below it. */
 .smoke-surface .smoke-review-node summary { min-height: 0; display: list-item; align-items: normal; }
+.smoke-surface .smoke-review-node .badge { padding: 2px 7px; }
+.smoke-surface .smoke-review-node input[type="text"], .smoke-surface .smoke-review-node input[type="number"], .smoke-surface .smoke-review-node textarea, .smoke-surface .smoke-review-node select { padding: 10px 12px; }
 .smoke-surface .smoke-review-node { padding: 12px 14px 10px; margin-bottom: 18px; }
 .smoke-surface .smoke-review-node .smoke-review-working { margin-top: 10px; }
 .smoke-surface .smoke-review-node .smoke-review-acts { margin-top: 10px; }
