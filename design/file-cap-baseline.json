@@ -2742,13 +2742,19 @@
   },
  {
     "path": "tools/meshset/protocol.py",
-    "bytes": 17925,
+    "bytes": 31459,
     "raises": [
       {
         "from": null,
         "to": 17925,
         "reason": "DD #2526: the fixed mesh reviewer protocol \u2014 protocol.py is the new protocol module, run.py grows by the protocol wiring in judge_reading and live_readings, and the code-map's Repo tooling row names protocol.py",
         "issue": "#2526"
+      },
+      {
+        "from": 17925,
+        "to": 31459,
+        "reason": "DD #2555: the mesh reviewer protocol's second iteration — the detachment pass's enumerating form, the observation contradiction rule and the corroboration rescue in fix 1's counting, the panel locus twin's shared fate, and the degeneration guard, all in protocol.py",
+        "issue": "#2555"
       }
     ]
   },
