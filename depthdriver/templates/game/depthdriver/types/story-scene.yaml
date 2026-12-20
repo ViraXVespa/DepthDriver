@@ -172,6 +172,83 @@ steps:
       kind: number
       step: 0.05
       help: Only for a character-slot panel — the size the game draws the character at, next to the panel's own art. Left blank, the character is drawn at 1.
+  - key: treatments
+    label: Treatments
+    kind: table
+    help: The scene's authored treatments (issue #2550) — one row per treatment: a kind, the layer it acts on, a strength, and the span it covers. A treatment composes with the scene's style locks and never replaces one — the lock is the standing look, a treatment is what the film does to it over its span. Post kinds (grain, grades, aberration and the rest) are applied by the tooling exactly and are never spoken to a model; a style shift is drawn, so it rides the panel's packet as its look's words, held constant across its span. A row is a preset — never edit a row into a different treatment; a variant is a new row.
+    columns:
+    - key: id
+      label: Treatment id
+      kind: text
+      help: A short name the plan and the take records cite, like dread-grain. Unique inside the scene.
+    - key: kind
+      label: Kind
+      kind: choice
+      options:
+      - style-shift
+      - chromatic-aberration
+      - color-grade
+      - grain
+      - glitch
+      - monochrome
+      - blur
+      - vignette
+      labels:
+        style-shift: Style shift (drawn)
+        chromatic-aberration: Chromatic aberration (post)
+        color-grade: Colour grade (post)
+        grain: Grain (post)
+        glitch: Glitch / decay (post)
+        monochrome: Monochrome (post)
+        blur: Blur (post)
+        vignette: Vignette (post)
+      help: What the treatment is. A style shift has to be drawn differently, so it rides the packet as direction; every other kind is deterministic post work the tooling applies exactly — stills through the img treat op, a film take's frames inside the film job.
+    - key: layer
+      label: Layer
+      kind: choice
+      options:
+      - frame
+      - environment
+      - subject
+      - detail
+      labels:
+        frame: The frame (whole composite)
+        environment: Environment layer
+        subject: Subject layer
+        detail: Detail layer
+      default: frame
+      help: The layer the treatment acts on — treatments are per-layer, the way locks are. The frame is the whole composite picture. A post treatment naming one layer applies to that layer's picture on the stills leg; a film take is a composite, so the film leg states it in the plan and does not apply it.
+    - key: strength
+      label: Strength
+      kind: number
+      step: 0.05
+      help: How strong the treatment stands, from 0 (nothing) to 1 (full).
+    - key: strength_to
+      label: Ramps to (optional)
+      kind: number
+      step: 0.05
+      help: The strength the treatment ramps to across its span — the first panel of the span carries Strength, the last carries this, the ones between their share of the line. Only on a run or scene span; leave blank for a treatment that holds one strength.
+    - key: span
+      label: Span
+      kind: choice
+      options:
+      - panel
+      - run
+      - scene
+      labels:
+        panel: One panel
+        run: A run of panels
+        scene: The whole scene
+      default: panel
+      help: What the treatment covers — one panel, a run of panels, or every panel in the scene.
+    - key: panels
+      label: Panels in the span
+      kind: list
+      help: The panel ids the span covers, one per line — for a panel or run span. A scene span covers every panel and names none.
+    - key: look
+      label: Look
+      kind: text
+      help: What a kind reads its words or tint from. A style shift names its target look in your own words (a watercolor wash, black-and-pink neon line art) — those words ride every panel of the span unchanged. A colour grade or monochrome names a tint instead — cool, warm, sepia or faded (cool when blank). Other kinds read no look.
   actions:
   - generate
   - variant

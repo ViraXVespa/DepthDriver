@@ -44,6 +44,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from depthdriver.core import pictures as picreg
+from depthdriver.style import treatments as treat_mod
 from depthdriver.style.compose import spoken_keys, subject_words
 
 # How a story-scene panel's player-character framing is said in the panel's
@@ -221,7 +222,8 @@ def camera_words(row: dict) -> str | None:
     return "; ".join(bits) if bits else None
 
 
-def panel_words(game, store, panel: str, row: dict, layer: str | None = None) -> str | None:
+def panel_words(game, store, panel: str, row: dict, layer: str | None = None,
+                fields: dict | None = None) -> str | None:
     """One panel row's prompt words: its framing, its description as
     the core, the player-character framing in words (or, for a slot
     panel, the layer's own words), and each cast subject's own
@@ -233,7 +235,16 @@ def panel_words(game, store, panel: str, row: dict, layer: str | None = None) ->
     lock — compose joins the lock first). None when the row says
     nothing at all. A slot panel whose caller names no layer is
     composed at the behind layer, the generate default (see the
-    module note)."""
+    module note).
+
+    When the caller passes the step's `fields`, the scene's authored
+    treatments ride too (issue #2550): the generative treatments
+    covering this panel speak as the words' closing sentences, read
+    for the layer being composed (style/treatments.py) — the same
+    sentences on every panel of a span, so a treatment reads as one
+    treatment. Post treatments never speak; the execution legs apply
+    them. A caller without the step's data composes the panel alone,
+    as before."""
     if layer and layer not in PANEL_LAYER_WORDS:
         raise PanelError(f"There is no layer called {layer} on a slot panel. "
                          "Its layers are: behind, front and mask.")
@@ -256,6 +267,8 @@ def panel_words(game, store, panel: str, row: dict, layer: str | None = None) ->
     words = cast_words(game, store, panel, row)
     if words:
         bits.append(words)
+    if fields is not None:
+        bits.extend(treat_mod.spoken_treatments(fields, panel, layer))
     return ". ".join(bits) + "." if bits else None
 
 

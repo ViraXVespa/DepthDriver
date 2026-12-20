@@ -10,10 +10,12 @@ spoken by this job and the MCP art-needs surface alike. What the job
 adds is the chain: the route resolved the standing way, the plan
 record written beside the takes, the takes run in order through the
 route-neutral seam, and each take registered against its panel with
-its route and cost. ApiError is imported inside the method that
-raises it, the way the panels family does it: backend imports this
-module at its top level, so a module-level import back would be a
-cycle."""
+its route and cost. A segment's frame post treatments (issue #2550)
+are applied to the take's frames by the tooling after the render,
+before registration, and recorded on the take's entry. ApiError is
+imported inside the method that raises it, the way the panels family
+does it: backend imports this module at its top level, so a
+module-level import back would be a cycle."""
 
 from __future__ import annotations
 
@@ -134,6 +136,8 @@ class FilmMixin:
                                                 capabilities=capabilities)
             if note:
                 job.emit("log", f"film: {note}")
+            for treatment_note in seg.get("treatment_notes") or []:
+                job.emit("log", f"film: {treatment_note}")
             for take in range(1, seg["takes"] + 1):
                 job.check_cancel()
                 done += 1
@@ -179,12 +183,36 @@ class FilmMixin:
                                  if p.is_file() and p.name not in before)
                 if rplan.dest is not None and rplan.dest.is_file() and rplan.dest not in new:
                     new.append(rplan.dest)
+                # The segment's frame post treatments (issue #2550) are
+                # applied to the take's frames now, by the tooling, in
+                # the compile's fixed order — a take that cannot be
+                # treated refuses in plain words rather than registering
+                # untreated under a treated name.
+                treated_ids: list[str] = []
+                if seg.get("treatments"):
+                    from depthdriver.clip import ClipError, NeedsFFmpeg
+                    from depthdriver.imaging import treat as treat_mod
+
+                    for p in new:
+                        if p.suffix.lower() not in (".mp4", ".webm", ".mov"):
+                            continue
+                        try:
+                            treat_mod.treat_clip(p, seg["treatments"])
+                        except (ClipError, NeedsFFmpeg, ValueError, OSError) as exc:
+                            raise ApiError(400, f"panel {seg['panel']} take {take} "
+                                                f"could not be treated as the scene "
+                                                f"authors it: {exc}") from None
+                    treated_ids = [str(t.get("id") or t["kind"])
+                                   for t in seg["treatments"]]
+                    job.emit("log", f"film: panel {seg['panel']} take {take} — "
+                                    f"treatments applied: {', '.join(treated_ids)}")
                 for p in new:
                     made.append(p)
                     used.append(self._used_entry(rplan, p,
                                                  words="run" if for_this_run else None))
                     used[-1].update({"panel": seg["panel"], "take": take,
                                      "route": backend.id,
+                                     **({"treatments": treated_ids} if treated_ids else {}),
                                      **({"tool": rplan.provenance["tool"]}
                                         if rplan.provenance.get("tool") else {}),
                                      **({"cost": rplan.provenance["cost"]}
@@ -203,6 +231,8 @@ class FilmMixin:
                                        extras=[{"seed": u["seed"], "settings": u["settings"],
                                                 "panel": u["panel"], "take": u["take"],
                                                 "route": u["route"],
+                                                **({"treatments": u["treatments"]}
+                                                   if u.get("treatments") else {}),
                                                 **({"tool": u["tool"]} if u.get("tool") else {}),
                                                 **({"cost": u["cost"]} if u.get("cost") else {}),
                                                 **({"words": u["words"]} if u.get("words") else {})}
