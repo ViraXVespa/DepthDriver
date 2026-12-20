@@ -1,0 +1,427 @@
+"""Authored treatments (issue #2550): the vocabulary's resolution,
+the words the generative kinds speak, the post kinds' exact
+application, the scene check's judging, and the film leg's carry.
+
+The split the tests pin is the system's: a generative treatment is
+*spoken* — the same sentence on every panel of its span — and a post
+treatment is *applied* — a pure function of the picture, the kind,
+the strength and the seed, so the same frame treated twice is
+byte-identical and a strength of zero changes nothing.
+"""
+from __future__ import annotations
+
+import io
+import unittest
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+
+from depthdriver.data import _scene_panel_problems
+from depthdriver.imaging import treat as treat_mod
+from depthdriver.style import panels as panel_comp
+from depthdriver.style import treatments as tm
+
+PANELS = [{"id": "p1"}, {"id": "p2"}, {"id": "p3"}, {"id": "p4"}]
+
+
+def fields(*treatments):
+    return {"panels": PANELS, "treatments": list(treatments)}
+
+
+class Resolution(unittest.TestCase):
+    def test_a_scene_span_covers_every_panel_and_a_run_only_its_own(self):
+        f = fields({"id": "a", "kind": "grain", "strength": 0.5, "span": "scene"},
+                   {"id": "b", "kind": "blur", "strength": 0.5, "span": "run",
+                    "panels": ["p2", "p3"]})
+        self.assertEqual([t["id"] for t in tm.panel_treatments(f, "p1")], ["a"])
+        self.assertEqual([t["id"] for t in tm.panel_treatments(f, "p2")], ["a", "b"])
+        self.assertEqual([t["id"] for t in tm.panel_treatments(f, "p4")], ["a"])
+
+    def test_a_ramp_interpolates_across_its_span_in_table_order(self):
+        f = fields({"id": "dread", "kind": "grain", "strength": 0.1,
+                    "strength_to": 0.9, "span": "scene"})
+        got = [tm.panel_treatments(f, p)[0]["strength"] for p in ("p1", "p2", "p3", "p4")]
+        self.assertEqual([round(s, 3) for s in got], [0.1, 0.367, 0.633, 0.9])
+
+    def test_a_row_the_vocabulary_cannot_read_resolves_to_nothing(self):
+        f = fields({"id": "x", "kind": "sparkle", "strength": 0.5, "span": "scene"},
+                   {"id": "y", "kind": "grain", "strength": "lots", "span": "scene"})
+        self.assertEqual(tm.panel_treatments(f, "p1"), [])
+
+    def test_post_treatments_stand_in_the_fixed_application_order(self):
+        f = fields({"id": "g", "kind": "grain", "strength": 0.5, "span": "scene"},
+                   {"id": "v", "kind": "vignette", "strength": 0.5, "span": "scene"},
+                   {"id": "b", "kind": "blur", "strength": 0.5, "span": "scene"})
+        self.assertEqual([t["kind"] for t in tm.post_treatments(f, "p1")],
+                         ["blur", "vignette", "grain"])
+
+    def test_one_treatments_seed_differs_by_panel_and_holds_by_id(self):
+        f = fields({"id": "g", "kind": "grain", "strength": 0.5, "span": "scene"})
+        self.assertNotEqual(tm.post_treatments(f, "p1")[0]["seed"],
+                            tm.post_treatments(f, "p2")[0]["seed"])
+        self.assertEqual(tm.post_treatments(f, "p1")[0]["seed"],
+                         tm.post_treatments(f, "p1")[0]["seed"])
+
+
+class Words(unittest.TestCase):
+    def test_a_generative_treatments_words_hold_constant_across_a_flat_span(self):
+        f = fields({"id": "wash", "kind": "style-shift", "strength": 0.8,
+                    "span": "run", "panels": ["p1", "p2", "p3"],
+                    "look": "a watercolor wash"})
+        said = [tm.spoken_treatments(f, p, None) for p in ("p1", "p2", "p3")]
+        self.assertEqual(said, [["the whole picture rendered as a watercolor wash, fully"]] * 3)
+
+    def test_a_ramp_moves_only_the_strength_phrase(self):
+        f = fields({"id": "wash", "kind": "style-shift", "strength": 0.1,
+                    "strength_to": 0.9, "span": "run", "panels": ["p1", "p2"],
+                    "look": "a watercolor wash"})
+        self.assertEqual(tm.spoken_treatments(f, "p1", None),
+                         ["the whole picture rendered as a watercolor wash, lightly"])
+        self.assertEqual(tm.spoken_treatments(f, "p2", None),
+                         ["the whole picture rendered as a watercolor wash, fully"])
+
+    def test_post_kinds_are_never_spoken(self):
+        f = fields({"id": "g", "kind": "grain", "strength": 0.9, "span": "scene"})
+        self.assertEqual(tm.spoken_treatments(f, "p1", None), [])
+        self.assertIsNone(tm.treatment_words(tm.panel_treatments(f, "p1")[0]))
+
+    def test_slot_layers_hear_only_their_own_treatments(self):
+        f = fields({"id": "s", "kind": "style-shift", "layer": "subject",
+                    "strength": 0.8, "span": "scene", "look": "chibi proportions"},
+                   {"id": "d", "kind": "style-shift", "layer": "detail",
+                    "strength": 0.8, "span": "scene", "look": "neon caption lettering"})
+        self.assertEqual(len(tm.spoken_treatments(f, "p1", None)), 2)
+        self.assertEqual(tm.spoken_treatments(f, "p1", "mask"), [])
+        front = tm.spoken_treatments(f, "p1", "front")
+        self.assertEqual(len(front), 1)
+        self.assertIn("neon caption lettering", front[0])
+        behind = tm.spoken_treatments(f, "p1", "behind")
+        self.assertEqual(len(behind), 1)
+        self.assertIn("neon caption lettering", behind[0])
+
+    def test_panel_words_close_with_the_treatment_sentence(self):
+        row = {"id": "p1", "description": "A figure by the bins.",
+               "cast": [], "player": "absent", "framing": "wide shot"}
+        f = fields({"id": "wash", "kind": "style-shift", "strength": 0.8,
+                    "span": "panel", "panels": ["p1"], "look": "a watercolor wash"})
+        plain = panel_comp.panel_words(None, None, "p1", row)
+        treated = panel_comp.panel_words(None, None, "p1", row, fields=f)
+        self.assertNotIn("watercolor", plain)
+        self.assertTrue(treated.startswith(plain[:-1]))
+        self.assertIn("the whole picture rendered as a watercolor wash, fully.", treated)
+
+
+def _picture() -> Image.Image:
+    rng = np.random.default_rng(7)
+    arr = rng.integers(0, 255, (48, 64, 4), dtype=np.uint8)
+    arr[..., 3] = 200
+    return Image.fromarray(arr, "RGBA")
+
+
+def _bytes(im: Image.Image) -> bytes:
+    out = io.BytesIO()
+    im.save(out, "PNG")
+    return out.getvalue()
+
+
+class PostApplication(unittest.TestCase):
+    def test_every_post_kind_is_byte_stable(self):
+        im = _picture()
+        for kind in treat_mod.POST_KINDS:
+            with self.subTest(kind=kind):
+                a = treat_mod.treat_image(im, kind, 0.7, seed=42, look="cool")
+                b = treat_mod.treat_image(im, kind, 0.7, seed=42, look="cool")
+                self.assertEqual(_bytes(a), _bytes(b))
+
+    def test_strength_zero_changes_nothing_and_alpha_is_carried(self):
+        im = _picture()
+        for kind in treat_mod.POST_KINDS:
+            with self.subTest(kind=kind):
+                self.assertEqual(_bytes(treat_mod.treat_image(im, kind, 0.0, seed=1)),
+                                 _bytes(im))
+                out = treat_mod.treat_image(im, kind, 0.7, seed=1, look="cool")
+                self.assertTrue((np.asarray(out)[..., 3] == 200).all())
+
+    def test_monochrome_at_full_strength_leaves_no_chroma(self):
+        out = np.asarray(treat_mod.treat_image(_picture(), "monochrome", 1.0))
+        self.assertTrue((out[..., 0] == out[..., 1]).all())
+        self.assertTrue((out[..., 1] == out[..., 2]).all())
+
+    def test_a_vignette_leaves_the_centre_standing(self):
+        im = _picture()
+        out = np.asarray(treat_mod.treat_image(im, "vignette", 1.0))
+        self.assertTrue((out[24, 32] == np.asarray(im)[24, 32]).all())
+        self.assertLess(int(out[0, 0, 0]), int(np.asarray(im)[0, 0, 0]))
+
+    def test_an_unknown_kind_and_a_bad_strength_refuse_in_plain_words(self):
+        with self.assertRaises(ValueError) as caught:
+            treat_mod.treat_image(_picture(), "sparkle", 0.5)
+        self.assertIn("no post treatment called", str(caught.exception))
+        with self.assertRaises(ValueError):
+            treat_mod.treat_image(_picture(), "grain", 1.5)
+
+
+class ClipApplication(unittest.TestCase):
+    def _clip(self, folder: Path, name: str) -> Path:
+        from depthdriver.imaging.assemble import encode_clip
+
+        frames = [Image.new("RGB", (64, 48), (120 + 10 * i, 60, 40))
+                  for i in range(4)]
+        return Path(encode_clip(frames, folder / name, fps=12)["clip"])
+
+    def _frames(self, clip: Path, folder: Path) -> list[np.ndarray]:
+        from depthdriver.clip.edit import seqextract
+
+        out = folder / f"read-{clip.stem}"
+        seqextract(clip, out, [0, 1, 2, 3])
+        return [np.asarray(Image.open(out / f"frame-{i:04d}.png").convert("RGB"))
+                for i in range(4)]
+
+    def test_treat_clip_works_beside_the_take_not_on_the_temp_volume(self):
+        # The treated encode takes the take's place by rename, which
+        # only holds on one device: the work directory must stand
+        # beside the clip, never on the default temp volume (the
+        # purpose specimen's first run died on exactly this).
+        import tempfile
+        from unittest import mock
+
+        with tempfile.TemporaryDirectory() as td:
+            src = self._clip(Path(td), "src.mp4")
+            seen = {}
+            real = tempfile.TemporaryDirectory
+
+            def spy(*args, **kwargs):
+                seen.update(kwargs)
+                return real(*args, **kwargs)
+
+            with mock.patch.object(treat_mod.tempfile, "TemporaryDirectory", spy):
+                treat_mod.treat_clip(src, [{"id": "g", "kind": "grain",
+                                            "strength": 0.5, "seed": 1}])
+            self.assertEqual(seen.get("dir"), src.parent)
+
+    def test_a_treated_clip_keeps_its_frames_and_repeats_exactly(self):
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as td:
+            work = Path(td)
+            src = self._clip(work, "src.mp4")
+            treatments = [{"id": "g", "kind": "grain", "strength": 0.9, "seed": 5},
+                          {"id": "m", "kind": "monochrome", "strength": 0.6, "seed": 5}]
+            one, two = work / "one.mp4", work / "two.mp4"
+            one.write_bytes(src.read_bytes())
+            two.write_bytes(src.read_bytes())
+            facts = treat_mod.treat_clip(one, treatments)
+            treat_mod.treat_clip(two, treatments)
+            self.assertEqual(facts["frames"], 4)
+            before = self._frames(src, work)
+            after_one = self._frames(one, work)
+            after_two = self._frames(two, work)
+            for b, a in zip(before, after_one):
+                self.assertGreater(np.abs(a.astype(int) - b.astype(int)).mean(), 1.0)
+            for a, b in zip(after_one, after_two):
+                self.assertTrue(np.array_equal(a, b))
+
+
+def scene_doc(treatments) -> dict:
+    return {"sections": {
+        "panels": {"data": {"panels": [{"id": "p1"}, {"id": "p2"}],
+                            "treatments": treatments}},
+        "script": {"data": {"beats": []}}}}
+
+
+class SceneCheck(unittest.TestCase):
+    def problems(self, treatments) -> list[str]:
+        return [msg for _sec, msg in _scene_panel_problems(scene_doc(treatments))]
+
+    def test_a_well_formed_treatment_is_clean(self):
+        self.assertEqual(self.problems([
+            {"id": "wash", "kind": "style-shift", "strength": 0.8, "span": "run",
+             "panels": ["p1", "p2"], "look": "a watercolor wash"},
+            {"id": "g", "kind": "grain", "strength": 0.2, "strength_to": 0.9,
+             "span": "scene"},
+        ]), [])
+
+    def test_each_broken_form_is_a_problem(self):
+        cases = [
+            ({"id": "x", "kind": "sparkle", "strength": 0.5, "span": "scene"},
+             "vocabulary does not hold"),
+            ({"id": "x", "kind": "grain", "strength": 1.4, "span": "scene"},
+             "outside the strength range"),
+            ({"id": "x", "kind": "grain", "strength": 0.5, "strength_to": 0.9,
+              "span": "panel", "panels": ["p1"]}, "ramps"),
+            ({"id": "x", "kind": "grain", "strength": 0.5, "span": "run",
+              "panels": ["nope"]}, "does not declare"),
+            ({"id": "x", "kind": "style-shift", "strength": 0.5, "span": "scene"},
+             "reads its look"),
+            ({"id": "x", "kind": "grain", "strength": 0.5, "span": "scene",
+              "look": "sparkly"}, "does not read"),
+            ({"id": "x", "kind": "color-grade", "strength": 0.5, "span": "scene",
+              "look": "purple"}, "not one of"),
+            ({"id": "x", "kind": "grain", "strength": 0.5, "span": "panel",
+              "panels": ["p1", "p2"]}, "single-panel span"),
+        ]
+        for row, needle in cases:
+            with self.subTest(needle=needle):
+                problems = self.problems([row])
+                self.assertTrue(any(needle in p for p in problems), problems)
+
+    def test_duplicate_ids_are_a_problem(self):
+        problems = self.problems([
+            {"id": "g", "kind": "grain", "strength": 0.5, "span": "scene"},
+            {"id": "g", "kind": "blur", "strength": 0.5, "span": "scene"}])
+        self.assertTrue(any("listed twice" in p for p in problems), problems)
+
+
+from depthdriver.core import pictures as picreg
+from depthdriver.core.jobs import Job
+from depthdriver.style import film as film_comp
+from tests.unit.test_panel_film import PANELS as FILM_PANELS
+from tests.unit.test_panel_film import FilmCase
+
+TREATMENTS = [
+    {"id": "wash", "kind": "style-shift", "strength": 0.8, "span": "run",
+     "panels": ["bins", "caught"], "look": "a watercolor wash"},
+    {"id": "dread-grain", "kind": "grain", "strength": 0.6, "span": "scene"},
+    {"id": "cap-mono", "kind": "monochrome", "layer": "detail", "strength": 0.5,
+     "span": "panel", "panels": ["bins"]},
+]
+
+
+class TreatmentCase(FilmCase):
+    """The film case's scene, with authored treatments standing on it."""
+
+    def setUp(self):
+        super().setUp()
+        doc = self.store.load("caught-at-the-bins")
+        doc["sections"]["panels"]["data"] = {"panels": FILM_PANELS,
+                                             "treatments": TREATMENTS}
+        self.store.save(doc)
+        self.doc = self.store.load("caught-at-the-bins")
+
+
+class CompileTreatments(TreatmentCase):
+    def test_a_segment_carries_its_frame_post_treatments_as_data(self):
+        self.approve_picture("bins")
+        self.approve_picture("caught")
+        plan = film_comp.compile_scene(self.game, self.store, self.doc, "panels")
+        for seg in plan["segments"]:
+            kinds = [(t["id"], t["kind"]) for t in seg["treatments"]]
+            self.assertEqual(kinds, [("dread-grain", "grain")])
+            self.assertEqual(seg["treatments"][0]["strength"], 0.6)
+
+    def test_a_layer_named_post_treatment_stands_as_a_note_not_an_application(self):
+        self.approve_picture("bins")
+        self.approve_picture("caught")
+        plan = film_comp.compile_scene(self.game, self.store, self.doc, "panels")
+        bins = plan["segments"][0]
+        self.assertTrue(any("cap-mono" in n and "detail" in n
+                            for n in bins["treatment_notes"]), bins["treatment_notes"])
+        self.assertEqual(plan["segments"][1]["treatment_notes"], [])
+
+    def test_the_generative_treatment_rides_the_segment_prompt(self):
+        self.approve_picture("bins")
+        self.approve_picture("caught")
+        plan = film_comp.compile_scene(self.game, self.store, self.doc, "panels")
+        for seg in plan["segments"]:
+            self.assertIn("the whole picture rendered as a watercolor wash, fully",
+                          seg["prompt"])
+
+
+class JobTreatments(TreatmentCase):
+    """The film job on the agent route, with a frame grain treatment
+    standing on the scene: the take is treated by the tooling before
+    it registers, and its entry names the treatment."""
+
+    def setUp(self):
+        super().setUp()
+        self.game.config["generation"] = {
+            "backend": "agent",
+            "agent": {"tool": "test-tools",
+                      "capabilities": ["image-to-video", "first-last-frame"]}}
+
+    def _run_job(self, answer_with: str):
+        """Run the film job, answering each take's session with
+        `answer_with` ('real' encodes a real clip; 'fake' writes the
+        byte stub the route's other tests use). Returns the box the
+        job thread filled."""
+        import threading
+        import time
+
+        from depthdriver.drivers import backends as B
+        from depthdriver.imaging.assemble import encode_clip
+
+        for pid in ("bins", "caught", "offer"):
+            self.approve_picture(pid)
+        body = self.backend.body_for("film", "caught-at-the-bins", {})
+        job = Job("film", "caught-at-the-bins", {}, gpu=True, simulated=False)
+        job.step = "panels"
+        box = {}
+
+        def go():
+            try:
+                box["result"] = body(job)
+            except Exception as exc:  # surfaced by the assertions
+                box["error"] = exc
+
+        thread = threading.Thread(target=go, daemon=True)
+        thread.start()
+        runs = self.game.wip / "agent-runs"
+        answered = set()
+        deadline = time.time() + 60
+        while thread.is_alive() and time.time() < deadline:
+            if runs.is_dir():
+                for folder in sorted(runs.iterdir()):
+                    request_path = folder / B.REQUEST_FILE
+                    if folder.name in answered or not request_path.is_file():
+                        continue
+                    if (folder / B.ANSWER_FILE).is_file():
+                        continue
+                    import json
+
+                    request = json.loads(request_path.read_text())
+                    made = self.root / "wip" / f"made-{folder.name}.mp4"
+                    made.parent.mkdir(parents=True, exist_ok=True)
+                    if answer_with == "real":
+                        frames = [Image.new("RGB", (64, 48), (120, 60, 40))
+                                  for _ in range(4)]
+                        encode_clip(frames, made, fps=12)
+                    else:
+                        made.write_bytes(b"\x00\x00\x00\x18ftypmp42" + b"\x00" * 32)
+                    B.write_answer(folder, [made], tool="test-tools",
+                                   cost="0 credits", panel=request["panel"])
+                    answered.add(folder.name)
+            time.sleep(0.05)
+        thread.join(30)
+        self.assertFalse(thread.is_alive(), "the film job never settled")
+        return box
+
+    def test_the_job_treats_the_take_and_names_it_on_the_entry(self):
+        box = self._run_job("real")
+        self.assertNotIn("error", box, box.get("error"))
+        doc = self.store.load("caught-at-the-bins")
+        clips = {e.get("panel"): e for e in picreg.registry(doc).values()
+                 if e.get("step") == "panels"
+                 and str(e.get("file", "")).endswith(".mp4")}
+        self.assertEqual(sorted(clips), ["bins", "caught"])
+        for entry in clips.values():
+            self.assertEqual(entry["treatments"], ["dread-grain"])
+        from depthdriver.clip.edit import seqextract
+
+        treated = self.root / clips["bins"]["file"]
+        out = self.root / "wip" / "read-treated"
+        seqextract(treated, out, [0])
+        frame = np.asarray(Image.open(out / "frame-0000.png").convert("RGB"))
+        # The answered clip was one flat colour; grain at 0.9 cannot
+        # leave a frame flat.
+        self.assertGreater(int(frame.std()), 3)
+
+    def test_the_job_refuses_a_take_it_cannot_treat(self):
+        box = self._run_job("fake")
+        self.assertIn("error", box)
+        self.assertIn("could not be treated as the scene authors it",
+                      str(box["error"]))
+
+
+if __name__ == "__main__":
+    unittest.main()
