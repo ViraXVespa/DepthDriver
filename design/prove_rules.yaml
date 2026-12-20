@@ -55,6 +55,19 @@ checks:
   # of the removed file is drift and fails.
   diff-drift:
     allow:
+      # The census cuts (issue #2621) removed
+      # tests/unit/test_docs_gen.py. Its name survives only in
+      # the growth records that recorded the code-map row it
+      # stood in — the append-only growth record of issue
+      # #2109 and the ledger it renders — where it names what
+      # was true then, not a test anything still runs. Those
+      # surviving namings are confessed here, file by file —
+      # this ruleset's own naming of it, in this confession,
+      # included; any other naming of the removed test is
+      # drift and fails.
+      - "design/baseline-growth.d/2109-2109-code-map.json|test_docs_gen.py"
+      - "design/baseline-growth.json|test_docs_gen.py"
+      - "design/prove_rules.yaml|test_docs_gen.py"
       - "ROADMAP.md|tools/requirements-gameright.txt"
       - "design/roadmap.yaml|tools/requirements-gameright.txt"
       - "docs/GAMERIGHT.md|tools/requirements-gameright.txt"

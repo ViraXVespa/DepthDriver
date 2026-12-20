@@ -1133,7 +1133,7 @@ class Catalogs(unittest.TestCase):
 class RefRulesTypeSchema(unittest.TestCase):
     """#1408: a type declaration's ref_rules, through the real
     validate() entry. The item shape is the twin of the subject
-    record's refs.ref_rules.
+    record's, field for field.
     A `when: {}` rule was accepted while the validator never enforced
     minProperties; #1268's fix landed that enforcement, and the case
     below pins the refused behaviour now."""

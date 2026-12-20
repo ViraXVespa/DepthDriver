@@ -2348,7 +2348,7 @@ class DesignChanges(RefsBase):
 class RefRulesSubjectSchema(unittest.TestCase):
     """#1408: a subject record's refs.ref_rules, through the real
     validate() entry. The item shape is the twin of a type
-    declaration's ref_rules.
+    declaration's, field for field.
     A `when: {}` rule was accepted while the validator never enforced
     minProperties; #1268's fix landed that enforcement, and the case
     below pins the refused behaviour now."""

@@ -43,9 +43,9 @@ def registry_tools() -> list[tuple[str, str]]:
     """(name, description) for every tool `dd mcp` serves, in tools/list order.
 
     Composed exactly as depthdriver.mcp.server.Server composes its served
-    surface: the root tools, one per family (issue #563). The mcp_doc
-    guard (tools/mcp_doc.py) holds the registry against the server doc,
-    so the composition itself cannot drift from the documented surface.
+    surface: the root tools, one per family (issue #563). The MCP doc
+    inventory guard holds the registry against the server doc, so the
+    composition itself cannot drift from the documented surface.
     """
     from depthdriver.mcp import server as mcp_server
 

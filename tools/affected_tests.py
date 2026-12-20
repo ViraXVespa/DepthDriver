@@ -84,7 +84,7 @@ def all_test_modules() -> set[str]:
 
 # Tests whose verdict depends on the tree as a whole, not on the modules
 # their own file imports: the roadmap source and the surfaces that read
-# it (test_config, test_mcp, test_marks), the golden archive the practice story is
+# it, the golden archive the practice story is
 # replayed against, the demo population built from the whole
 # studio (test_demo), and this selector's expectations about the test
 # tree itself (test_affected_tests). A change the diff-based selection maps
