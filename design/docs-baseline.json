@@ -103,7 +103,7 @@
  },
  {
     "path": "design/README.md",
-    "bytes": 9965,
+    "bytes": 10324,
     "raises": [
       {
         "from": 8201,
@@ -146,6 +146,12 @@
         "to": 9965,
         "reason": "the design index gains the feeder-routes row (design-documentation re-homing sweep, unit DD-A, item DD-1(a1)): the route-form question's record enters design/, and its index line grows design/README.md",
         "issue": "#2473"
+      },
+      {
+        "from": 9965,
+        "to": 10324,
+        "reason": "the session-form adoption's index row (issue #2596)",
+        "issue": "#2596"
       }
     ]
   },
