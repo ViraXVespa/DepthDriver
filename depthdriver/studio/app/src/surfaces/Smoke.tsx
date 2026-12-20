@@ -297,6 +297,23 @@ export function Smoke() {
     const at = actedKey ? order.indexOf(actedKey) : -1;
     const next = order.slice(at + 1).find((k) => keysNow.has(k));
     setGroupOpen(next ?? null);
+    presentOpenGroup();
+  };
+  // Presenting the next group is the surface's own act: after an
+  // advance the newly open group is scrolled into view under the
+  // strip (the group's scroll-margin, issue #1042's treatment),
+  // rather than left wherever the browser's scroll anchoring
+  // settles the re-render — an emergent rest that drifted past
+  // the advance check's tolerance as the surface's dress grew
+  // (PR #2583: the skip's presentation held only by geometry
+  // restoration, and the flag-park wrap read the head group
+  // 212px above the viewport).
+  const presentOpenGroup = () => {
+    requestAnimationFrame(() =>
+      document
+        .querySelector("details.smoke-review-group[open]")
+        ?.scrollIntoView({ behavior: "smooth", block: "start" }),
+    );
   };
   const openGroupKey = () =>
     groups.find((g) => g.key === groupOpen)?.key ?? groups[0]?.key ?? null;
@@ -441,6 +458,10 @@ export function Smoke() {
       advanceGroup(actedKey, orderAtStart);
       show(`Noted and reviewed ${members.length} ${members.length === 1 ? "case" : "cases"}.`, "done");
     } else {
+      // A flag-only save parks the group out of the queue (issue
+      // #1691) and the stand wraps to the head group: the same
+      // presentation act as an advance.
+      if (flagged) presentOpenGroup();
       show(`Noted ${members.length} ${members.length === 1 ? "case" : "cases"}.`, "done");
     }
     return true;

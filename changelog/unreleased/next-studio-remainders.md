@@ -29,6 +29,12 @@ node's own standing geometry, so the node's internal spacing,
 badge padding and field padding keep their standing values
 under a named counter-rule there; the scales apply everywhere
 else, and every control inside the node keeps the tap floor.
+And the stand now performs the presentation it promises: after
+a group advance — a skip, a review, a noted review, or a flag
+that parks the group and wraps the stand to the head — the
+newly open group is scrolled into view under the strip, instead
+of resting wherever the browser's scroll anchoring settles the
+re-render.
 The aggregate bar's segment
 buttons stand out of the tap cure as a design conflict, filed
 as #2556. #1898 needed no build: the cutover itself discharged
