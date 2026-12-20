@@ -68,6 +68,7 @@ checks:
       - "design/baseline-growth.d/2109-2109-code-map.json|test_docs_gen.py"
       - "design/baseline-growth.json|test_docs_gen.py"
       - "design/prove_rules.yaml|test_docs_gen.py"
+      - "design/prove_rules.yaml|tests/unit/test_docs_gen.py"
       - "ROADMAP.md|tools/requirements-gameright.txt"
       - "design/roadmap.yaml|tools/requirements-gameright.txt"
       - "docs/GAMERIGHT.md|tools/requirements-gameright.txt"
