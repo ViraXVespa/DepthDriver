@@ -616,17 +616,23 @@
   "bytes": 17288
  },
  {
-  "path": "design/story-scenes.md",
-  "bytes": 20731,
-  "raises": [
-   {
-    "from": 20357,
-    "to": 20731,
-    "reason": "the decision-name index lands in the data export (#1911): export_decisions and the export's decisions key in depthdriver/data/__init__.py, the export command/tool descriptions naming it, and the docs that state what data.json carries (docs/EXPORT.md, design/dialogue-choices.md, design/story-scenes.md, design/game-data.md, with the MCP inventory and docs index regenerated)",
-    "issue": "#1911"
-   }
-  ]
- },
+    "path": "design/story-scenes.md",
+    "bytes": 21478,
+    "raises": [
+      {
+        "from": 20357,
+        "to": 20731,
+        "reason": "the decision-name index lands in the data export (#1911): export_decisions and the export's decisions key in depthdriver/data/__init__.py, the export command/tool descriptions naming it, and the docs that state what data.json carries (docs/EXPORT.md, design/dialogue-choices.md, design/story-scenes.md, design/game-data.md, with the MCP inventory and docs index regenerated)",
+        "issue": "#1911"
+      },
+      {
+        "from": 20731,
+        "to": 21478,
+        "reason": "the structured camera vocabulary lands (issue #2539): style/panels.py gains the camera word maps and camera_words, data/__init__.py the scene check's camera line, studio/panels.py its docstring's word, and design/story-scenes.md the Panels paragraph that records the vocabulary",
+        "issue": "#2539"
+      }
+    ]
+  },
  {
   "path": "design/studio-rebuild.md",
   "bytes": 73309

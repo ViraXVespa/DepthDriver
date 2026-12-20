@@ -739,7 +739,7 @@
   },
  {
     "path": "depthdriver/data/__init__.py",
-    "bytes": 200839,
+    "bytes": 202214,
     "raises": [
       {
         "from": 161972,
@@ -812,6 +812,12 @@
         "to": 200839,
         "reason": "the sheet_patterns check (issue #2400): the new read's module, its CLI and MCP wiring and verb-registration exemption, and the operation's rows in the MCP inventory, its detail row and its what-it-does index entry",
         "issue": "#2400"
+      },
+      {
+        "from": 200839,
+        "to": 202214,
+        "reason": "the structured camera vocabulary lands (issue #2539): style/panels.py gains the camera word maps and camera_words, data/__init__.py the scene check's camera line, studio/panels.py its docstring's word, and design/story-scenes.md the Panels paragraph that records the vocabulary",
+        "issue": "#2539"
       }
     ]
   },
@@ -2026,7 +2032,15 @@
  },
  {
     "path": "depthdriver/studio/panels.py",
-    "bytes": 22000
+    "bytes": 22041,
+    "raises": [
+      {
+        "from": 22000,
+        "to": 22041,
+        "reason": "the structured camera vocabulary lands (issue #2539): style/panels.py gains the camera word maps and camera_words, data/__init__.py the scene check's camera line, studio/panels.py its docstring's word, and design/story-scenes.md the Panels paragraph that records the vocabulary",
+        "issue": "#2539"
+      }
+    ]
   },
  {
     "path": "depthdriver/studio/picchecks.py",
@@ -2246,13 +2260,19 @@
   },
  {
     "path": "depthdriver/style/panels.py",
-    "bytes": 11725,
+    "bytes": 15705,
     "raises": [
       {
         "from": null,
         "to": 11725,
         "reason": "the panels step's per-panel composition ported onto the shared composer: the new style/panels.py module, and growth in the composer, the MCP server, the CLI and the backends seam that serve it",
         "issue": "#2512"
+      },
+      {
+        "from": 11725,
+        "to": 15705,
+        "reason": "the structured camera vocabulary lands (issue #2539): style/panels.py gains the camera word maps and camera_words, data/__init__.py the scene check's camera line, studio/panels.py its docstring's word, and design/story-scenes.md the Panels paragraph that records the vocabulary",
+        "issue": "#2539"
       }
     ]
   },
