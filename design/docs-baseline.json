@@ -175,7 +175,7 @@
  },
  {
     "path": "design/code-map.md",
-    "bytes": 14501,
+    "bytes": 14698,
     "raises": [
       {
         "from": 12272,
@@ -374,6 +374,12 @@
         "to": 14501,
         "reason": "the lip-sync path lands (issue #2545): the code map's style row names the new module and the compile's mouth direction, recomposed over this merge at its composed size",
         "issue": "#2545"
+      },
+      {
+        "from": 14570,
+        "to": 14643,
+        "reason": "the code map's sync ticks the treatments system's two new modules (design/code-map.md)",
+        "issue": "#2550"
       }
     ]
   },
@@ -505,7 +511,7 @@
   },
  {
     "path": "design/mcp-server.md",
-    "bytes": 118004,
+    "bytes": 118319,
     "raises": [
       {
         "from": 99404,
@@ -632,6 +638,12 @@
         "to": 118004,
         "reason": "the merge of main (issue #2539's camera direction) into the film build (issue #2542): the regenerated inventories and the suite record re-derived on the merged tree",
         "issue": "#2542"
+      },
+      {
+        "from": 118004,
+        "to": 118319,
+        "reason": "the treatments system grows the files it extends: the scene check, the imaging CLI op table, the panel composition call sites, the film compile and job; design/story-scenes.md gains the treatments section",
+        "issue": "#2550"
       }
     ]
   },
@@ -653,7 +665,7 @@
  },
  {
     "path": "design/story-scenes.md",
-    "bytes": 26675,
+    "bytes": 29653,
     "raises": [
       {
         "from": 20357,
@@ -678,6 +690,12 @@
         "to": 26675,
         "reason": "the lip-sync path lands (issue #2545): style/film.py's docstring gains the mouth-direction paragraph and the compile grows; the recorded excerpts and sizes are re-saved at size",
         "issue": "#2545"
+      },
+      {
+        "from": 26675,
+        "to": 29653,
+        "reason": "the treatments system grows the files it extends: the scene check, the imaging CLI op table, the panel composition call sites, the film compile and job; design/story-scenes.md gains the treatments section",
+        "issue": "#2550"
       }
     ]
   },
@@ -695,7 +713,7 @@
   },
  {
     "path": "design/suite-map.md",
-    "bytes": 19011,
+    "bytes": 19092,
     "raises": [
       {
         "from": null,
@@ -720,6 +738,12 @@
         "to": 19011,
         "reason": "the lip-sync path lands (issue #2545): the suite record names the new unit module, recomposed over this merge at its composed size",
         "issue": "#2545"
+      },
+      {
+        "from": 18878,
+        "to": 18959,
+        "reason": "the treatments suite joins the suite record (design/suite-map.md names tests/unit/test_treatments.py)",
+        "issue": "#2550"
       }
     ]
   },
@@ -847,7 +871,7 @@
  },
  {
     "path": "docs/INDEX.md",
-    "bytes": 50070,
+    "bytes": 50385,
     "raises": [
       {
         "from": 44717,
@@ -956,6 +980,12 @@
         "to": 50070,
         "reason": "the merge of main (issue #2539's camera direction) into the film build (issue #2542): the regenerated inventories and the suite record re-derived on the merged tree",
         "issue": "#2542"
+      },
+      {
+        "from": 50070,
+        "to": 50385,
+        "reason": "the treatments system grows the files it extends: the scene check, the imaging CLI op table, the panel composition call sites, the film compile and job; design/story-scenes.md gains the treatments section",
+        "issue": "#2550"
       }
     ]
   },

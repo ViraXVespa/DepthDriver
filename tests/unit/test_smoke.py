@@ -5254,6 +5254,9 @@ class TerritoryCaseTests(unittest.TestCase):
     PRE_2542_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2542_ACTION_FINGERPRINTS"]
     PRE_2542_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_2542_WORKFLOW_FINGERPRINTS"]
     PRE_2542_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2542_TERRITORY_ACTION_FINGERPRINTS"]
+    PRE_2550_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2550_ACTION_FINGERPRINTS"]
+    PRE_2550_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_2550_WORKFLOW_FINGERPRINTS"]
+    PRE_2550_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2550_TERRITORY_ACTION_FINGERPRINTS"]
     PRE_2601_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2601_ACTION_FINGERPRINTS"]
     PRE_2601_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_2601_WORKFLOW_FINGERPRINTS"]
     PRE_2601_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2601_TERRITORY_ACTION_FINGERPRINTS"]
@@ -6622,6 +6625,41 @@ class TerritoryCaseTests(unittest.TestCase):
         standing record chain."""
         old = self.PRE_2601_TERRITORY_ACTION_FINGERPRINTS
         self._assert_recorded_entries_read_stale(old)
+        self._assert_recorded_entries_read_stale(old)
+
+    def test_entries_recorded_before_the_2550_treatments_read_stale(self):
+        """The twenty-four tracked entries from before the
+        storyboard's panel packets learned to carry authored
+        treatments (issue #2550) read stale: drivers.run's
+        panel-packet composition now hands the composition the
+        scene's own fields, so a scene's generative treatments
+        ride its panels' packets — the identity of the code those
+        entries were judged under is not the code that runs now,
+        though no case's ask, fixture or judge changed, and a
+        scene carrying no treatments composes the same words it
+        composed before. The old values are owed a re-run under
+        the code as it now stands."""
+        old = self.PRE_2550_ACTION_FINGERPRINTS
+        self._assert_recorded_entries_read_stale(old)
+
+    def test_workflow_entries_recorded_before_the_2550_treatments_read_stale(self):
+        """The workflow entries from before the panel packets
+        learned to carry authored treatments read stale, the
+        same read as the tracked set: their driver closures
+        reach the same run path. Their old values stand outside
+        the tracked baseline, kept only by the standing record
+        chain."""
+        old = self.PRE_2550_WORKFLOW_FINGERPRINTS
+        self._assert_recorded_entries_read_stale(old)
+
+    def test_territory_entries_recorded_before_the_2550_treatments_read_stale(self):
+        """The territory entries from before the panel packets
+        learned to carry authored treatments read stale, the
+        same read as the tracked set: their driver closures
+        reach the same run path. Their old values stand outside
+        the tracked baseline, kept only by the standing record
+        chain."""
+        old = self.PRE_2550_TERRITORY_ACTION_FINGERPRINTS
         self._assert_recorded_entries_read_stale(old)
 
     def test_entries_recorded_before_the_2391_lore_floor_read_stale(self):
