@@ -109,6 +109,20 @@ among the routes declared for that issue stands outside the
 claim, and the state names it — a phase staged under an
 undeclared route is a visible defect in the cycle's own record,
 not a silent miss a person has to remember to look for.
+
+The feeder resolves its queue root locally (issue #2589): the
+root is the GPU host's filesystem, and this process is the
+laptop-resident half of the queue family — the queue client
+(laptop-queue.py), the heavy queue and the smoke signal reach
+the same root only over SSH, as remote path text, and never
+resolve it locally. A Windows-shaped root on a non-Windows host
+resolves as a local relative path, and a cycle run there reads
+and rewrites a phantom queue beside the caller, silently: the
+2026-12-14 feeder staging record for #797 went into exactly
+that void. The cycle therefore refuses that shape before its
+first filesystem act — refusal, not redirection: the feeder is
+a stateful cycle over the registry, and an SSH rendering of its
+filesystem surface would be a second tool, not a guard.
 """
 from __future__ import annotations
 
@@ -138,6 +152,38 @@ TOUCH_VOCABULARY = ("gpu", "checkout", "studio", "scratch")
 # two-job spawn guard. The settings file is the declaration of
 # record; these are its fallback, not a second source.
 LANE_DEFAULTS = {"cpu_lane_cores": 8, "cpu_lane_cap": 2}
+
+
+def windows_shaped(path) -> bool:
+    """True when a path is written in the Windows form — a
+    drive-letter path (C:\\...) or a UNC path (\\\\host\\...) —
+    whatever host this process runs on."""
+    text = str(path)
+    return bool(re.match(r"^[A-Za-z]:[\\/]", text)) \
+        or text.startswith("\\\\")
+
+
+def wrong_host_refusal(queue_root, host_os=None):
+    """Why this process must not run against queue_root, or None
+    when it may (issue #2589). The feeder resolves its root as a
+    local path and the root's standing home is the GPU host's
+    filesystem: a Windows-shaped root on a non-Windows host would
+    resolve as a local relative path beside the caller, and the
+    cycle would read — and rewrite — a phantom queue there,
+    silently. A --dry-run stands under the same refusal: it would
+    read the phantom tree and report its state as the queue's."""
+    if host_os is None:
+        host_os = os.name
+    if host_os == "nt" or not windows_shaped(queue_root):
+        return None
+    return (f"queue root {queue_root} is a Windows path and this "
+            f"host is not Windows (os.name={host_os!r}): the feeder "
+            f"resolves its root locally, so this run would read and "
+            f"rewrite a phantom queue in the caller's working "
+            f"directory, silently. The queue lives on the GPU host "
+            f"(vincentv-laptop), where the GpuFeeder cadence task "
+            f"runs this feeder; run it there, or pass --queue-root "
+            f"naming a queue tree on this host.")
 
 
 def now_iso() -> str:
@@ -709,6 +755,12 @@ def run_cycle(queue_root, dry_run=False, script_exists=None,
               subcommands=_SUBCOMMANDS_UNSET):
     """One feeder cycle over a queue root; returns the state dict
     it wrote (or would write, under dry_run)."""
+    refusal = wrong_host_refusal(queue_root)
+    if refusal is not None:
+        # Before the first filesystem act (issue #2589): the
+        # feeder-directory mkdir below is itself a phantom write
+        # on the wrong host.
+        raise SystemExit(f"gpu-feeder: refused: {refusal}")
     if script_exists is None:
         script_exists = lambda p: Path(p).is_file()  # noqa: E731
     feeder_dir = queue_root / "feeder"
