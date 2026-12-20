@@ -1,6 +1,6 @@
 # Session form
 
-Status: settled
+Status: record
 
 How a work session in this tree carries its own state: the
 session form DepthDriver adopts from GameRight's carried
