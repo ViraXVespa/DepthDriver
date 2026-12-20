@@ -150,6 +150,11 @@ steps:
         steady: Steady
         fast: Fast
       help: How fast the camera movement goes. Only spoken when a camera movement is named — a speed with no movement named stands as data the packet does not carry.
+    - key: clip
+      label: Make a clip
+      kind: bool
+      default: false
+      help: Tick when this panel is to be filmed as well as drawn — the panels step's Make the panel clips act makes a short video of it, starting from the panel's approved picture, and the step is not finished until an approved clip stands against the panel too. Leave it unticked for a panel that only ever stands still.
     - key: slot
       label: Slot name
       kind: text
@@ -172,6 +177,7 @@ steps:
   - variant
   - tune
   - review
+  - film
   needs:
   - panels
 - id: script

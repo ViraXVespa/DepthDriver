@@ -36,6 +36,7 @@ from depthdriver.studio.references import ReferencesMixin
 from depthdriver.studio.ingest import IngestMixin
 from depthdriver.studio.jobs import JobsMixin
 from depthdriver.studio.stills import StillsMixin
+from depthdriver.studio.film import FilmMixin
 from depthdriver.studio.panels import PanelsMixin
 from depthdriver.studio.tiles import TilesMixin
 from depthdriver.studio.picchecks import PictureChecksMixin
@@ -130,7 +131,7 @@ def commands(game: Game) -> dict[str, dict]:
     return out
 
 
-class Backend(BenchmarksMixin, FeedbackMixin, RecipesMixin, ScenariosMixin, SubjectsMixin, MarksMixin, StepsMixin, ReferencesMixin, IngestMixin, JobsMixin, StillsMixin, PanelsMixin, TilesMixin, PictureChecksMixin, ServerStatusMixin, ReferenceMixin, PathsMixin, InfoMixin, RecordingMixin, CoverageMixin, TagSuggestionsMixin, SmokeMixin):
+class Backend(BenchmarksMixin, FeedbackMixin, RecipesMixin, ScenariosMixin, SubjectsMixin, MarksMixin, StepsMixin, ReferencesMixin, IngestMixin, JobsMixin, StillsMixin, PanelsMixin, FilmMixin, TilesMixin, PictureChecksMixin, ServerStatusMixin, ReferenceMixin, PathsMixin, InfoMixin, RecordingMixin, CoverageMixin, TagSuggestionsMixin, SmokeMixin):
     simulated = False
 
     def __init__(self, game: Game) -> None:

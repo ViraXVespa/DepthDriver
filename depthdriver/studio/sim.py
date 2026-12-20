@@ -641,6 +641,40 @@ class SimBackend(Backend):
         self._step(job, "The clip was not made", 80)
         return {"ok": True, "simulated": True, "summary": "not-run"}
 
+    def _sim_film(self, job: Job, sid: str, args: dict) -> dict:
+        """Practice filming: one made-up clip per panel that asks for
+        one (or the named panel), registered against its panel the way
+        the real job registers its takes — so the step's flow counts
+        practice clips exactly as it counts real ones. Practice fakes
+        the making, approval included: a wanting panel is filmed
+        whether or not its picture stands approved yet, the way
+        practice generate makes pictures without a recipe."""
+        from depthdriver.style import film as film_comp
+
+        doc = self._load(sid)
+        fields = ((doc.get("sections") or {}).get(job.step or "") or {}).get("data") or {}
+        named = str(args.get("panel") or "").strip() or None
+        rows = [r for r in (fields.get("panels") or []) if isinstance(r, dict) and r.get("id")]
+        want = [str(r["id"]) for r in rows
+                if named == str(r["id"]) or (named is None and film_comp.row_wants_clip(r))]
+        made, used = [], []
+        for i, pid in enumerate(want):
+            self._step(job, f"Filming panel {pid}", 10 + 80 * i / max(1, len(want)))
+            seed = self._gen_seed(job, sid, f"{job.step}-film-{pid}")
+            strip = fakes.still_png(self._gen(f"{sid}-sim-film-{pid}-{job.id[:6]}.png"),
+                                    label=f"{sid} panel {pid} clip", view="front", seed=seed)
+            made.append(strip)
+            used.append({"path": self.rel(strip), "seed": seed,
+                         "settings": self._gen_settings(job, sid, "video"),
+                         "panel": pid, "take": 1, "route": "simulated"})
+        return {"ok": True, "outs": [self.rel(p) for p in made],
+                "segments": [{"panel": pid, "takes": 1} for pid in want],
+                "added": self.register(sid, made, job,
+                                       extras=[{"seed": u["seed"], "settings": u["settings"],
+                                                "panel": u["panel"], "clip": u["panel"],
+                                                "take": 1, "route": "simulated"} for u in used]),
+                "used": used, "simulated": True}
+
     def _sim_flatanim(self, job: Job, sid: str, args: dict) -> dict:
         return self._clip(job, sid, str(args.get("clip") or "play"), f"{args.get('frames') or 6} frames from the key picture")
 

@@ -160,6 +160,8 @@ class JobsMixin:
             return lambda job: self._flatanim(job, subject_id, args)
         if cmd == "i2v":
             return lambda job: self._i2v(job, subject_id, args)
+        if cmd == "film":
+            return lambda job: self._film(job, subject_id, args)
         if cmd == "overlay":
             return lambda job: self._overlay(job, subject_id, args)
         if cmd == "body":

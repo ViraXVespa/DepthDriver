@@ -263,6 +263,67 @@ the paper-doll offsets and the cutout rig's layers, so the game
 learns one compositing shape, not three. Option 1 is recorded as
 considered and rejected, so nobody has to re-litigate it.
 
+**Filming a panel (issue #2542).** A panel row may ask for a clip as
+well as a picture (the row's *Make a clip* tick), and the panels step
+then executes video, in three pieces that mirror how the stills work:
+
+- *The compiler* (`depthdriver/style/film.py`) turns the scene record
+  into a clip plan: one segment per asking row, in table order. A
+  segment's prompt is the panel's own composition — the one
+  composition the stills use — with the row's camera move spoken as
+  motion; its first frame is the panel's approved picture (a slot
+  panel starts from its behind layer, the scene art the rest hangs
+  on); its last frame, when the next panel in table order already
+  holds an approved picture, is that picture — the strongest
+  continuity instrument the video leg has, because the scene's end
+  frame is authored rather than generated. The compile refuses in
+  plain words when an asking panel holds no approved picture to start
+  from: a clip is made *from* the panel's approved art, never instead
+  of it.
+- *The render chain* is the standing route-neutral seam
+  (`drivers/run.py`), unmodified: the studio's film job resolves the
+  game's declared route the standing way, and the seam's
+  planning-time capability refusal stands before anything executes —
+  a route that cannot make a video refuses with its own words. The
+  local route runs the saved video workflow through the studio's
+  client; an agent route waits inside the job on its session,
+  answerable through the standing answer surfaces. A segment's last
+  frame is fed only where the route takes it — a workflow with two
+  picture slots, or an agent backend declaring `first-last-frame`;
+  the saved video workflow takes one picture today, so on the local
+  route the last frame stands authored but unfed, and the run's
+  record says so in plain words rather than dropping it silently.
+- *The take queue* is the compiled plan itself, executed in order
+  inside the step's one job — no second queue, no line editing. Each
+  take renders only from its compiled segment, the plan record stands
+  in the step's gen folder beside the takes, and every take registers
+  against its panel with its route and cost, entering the standing
+  review and approval machinery as a candidate. The step is not
+  finished until an approved clip stands against each asking panel,
+  the way it is not finished until an approved picture stands against
+  each panel; `art_needs` counts the gap the same way and serves one
+  film packet per missing panel.
+
+The shape is the H3 Director Kit's board compile, gate flow and take
+gate (King Stanky, MIT — the harvest record is
+`h3-harvest/dd-2542-execution.md` in the drive's working files),
+pillaged rather than ported: the kit compiles a board file behind
+named gates, and here the board is the scene record itself and the
+gates are the record's own standings — approval standing as the frame
+gate, the compile's plain-words refusal as the compile gate, the
+seam's capability refusal unchanged. The kit's checklist files,
+verdict surfaces and host mechanics are not adopted; the record
+already holds what they would duplicate. What the compile names but
+does not invent: per-panel durations wait on authored timing data
+(issue #2540 — a run carries one length, or the workflow's own);
+action direction rides in the caller's adjust words until its field
+stands (issue #2541); clips are silent (sound cues are issue #2543's
+design question); joining a scene's clips into one film is not wired
+here (issue #2544 — `dd clip join` stands as tooling). No paid or
+remote endpoint enters any of this (gate G-11): the chain is built
+against the local tooling that stands, and the kit's endpoint
+material stays quarantined in the harvest.
+
 ## Delivery
 
 Scene content reaches the game through the export contract

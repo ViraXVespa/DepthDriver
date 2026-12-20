@@ -65,6 +65,12 @@ _ACTION_PURPOSE_A = {
                  "consistent from frame to frame. It is wrong when the "
                  "frames disagree with each other, or the strip animates a "
                  "different effect."),
+    "film": ("This case proves the film action makes the clip of a "
+             "story-scene panel whose row asks for one, starting from "
+             "the panel's approved picture, and registers the clip "
+             "against its panel for review. It is wrong when the clip "
+             "is missing, is not the panel's scene in motion, or stands "
+             "against a panel that did not ask for one."),
     "cutout": ("This case proves the cutout action cuts a character's "
                "approved picture into the named parts — back arm, torso, "
                "head, front arm — as full-canvas layers, completing what "

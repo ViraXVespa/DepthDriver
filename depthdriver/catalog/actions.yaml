@@ -645,6 +645,44 @@ actions:
       kind: int
       label: Frames
       default: 6
+  film:
+    label: Make the panel clips
+    about: Makes a short video clip of each story-scene panel that asks for one (the panel row's Make a clip tick), or of the one panel named below. Each clip starts from the panel's approved picture — and ends on the next panel's approved picture where the route takes two pictures — and is registered against its panel for review, with its route and cost, the way a still is. It runs through the standing route-neutral seam — the local video workflow, or the agent route where the game declares it — so a route that cannot make a video refuses before anything runs.
+    makes: clip
+    takes: picture
+    gpu: true
+    subject: required
+    recipe: true
+    prompt: true
+    workflow_kind: video
+    family: video
+    wired: true
+    port: M7
+    inputs: the panels that ask for a clip, or one named panel; each starts from its approved picture
+    fields:
+    - name: panel
+      kind: panel
+      label: Panel
+      ask: Which panel (blank films them all)
+      # Only asked on a step whose data holds a panels table (a story scene's
+      # panel step): the form plan hides the field anywhere else. Blank films
+      # every panel whose row asks for a clip; a named panel is filmed whether
+      # or not its row asks — the counting reads the row, a named panel is an
+      # ask in itself.
+    - name: takes
+      kind: int
+      label: Takes per panel
+      default: 1
+      advanced: true
+    - name: seconds
+      kind: number
+      float: true
+      label: Length in seconds
+      ask: How long each clip lasts
+      advanced: true
+      # Blank leaves the video workflow's own saved length standing. One
+      # length serves every panel in the run — per-panel timing is authored
+      # data the timing build (issue #2540) lands, not a run setting.
   guide-redraw:
     label: Redraw over a guide render
     about: Redraws one facing or frame over its deterministic guide render, then checks the drawing against the guide; a drawing that does not keep its guide is redrawn, never warped.

@@ -31,6 +31,14 @@ _ACTION_SCENARIO_A = {
                  "the effect the prompt below names, from an approved picture of it. "
                  "A successful result is one horizontal strip of frames of that same "
                  "effect, consistent from frame to frame, on a plain background."),
+    "film": ("A panel-film test: the setup made the arrival panel's "
+             "picture — a stone gatehouse at dawn, the road empty, mist "
+             "lying on the fields — and approved it, and the film action "
+             "made that panel's clip from the approved picture. A "
+             "successful result is a short clip of that same scene, the "
+             "gatehouse at dawn with the mist on the fields, in motion — "
+             "the scene the panel's words describe, and nothing the "
+             "panel does not name."),
     "i2v": ("A video-seed test: the i2v action prepared the first frame for a clip "
             "from an approved picture of the subject. A successful result is a clear "
             "picture of that subject, framed for the clip, with the subject's "
