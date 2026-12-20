@@ -91,12 +91,20 @@ class _Closure:
     stable across processes and machines running the same checkout.
     Each function's subtree is collected once and memoised, so the
     judges that share helpers (most of them compose the picture judge)
-    do not re-walk them per judge."""
+    do not re-walk them per judge.
 
-    def __init__(self, pkg: str = _PKG) -> None:
+    `blocked` names units the walk stops at (issue #2601): reaching
+    a blocked function records nothing and does not descend, so a
+    caller can carve a named subtree out of a closure — the driver
+    identity cuts its exercised legs out of its core this way. The
+    judge closures pass no blocked set and walk exactly as before."""
+
+    def __init__(self, pkg: str = _PKG,
+                 blocked: frozenset[tuple[str, str]] = frozenset()) -> None:
         self.units: dict[str, str] = {}
         self._subtrees: dict[tuple[str, str], frozenset] = {}
         self._active: set[tuple[str, str]] = set()
+        self._blocked = blocked
         self._pkg = pkg
 
     # -- recording ------------------------------------------------------
@@ -128,6 +136,8 @@ class _Closure:
         its own unit — the outer collection is already gathering
         everything the cycle reaches."""
         key = (fn.__module__, fn.__qualname__)
+        if key in self._blocked:
+            return frozenset()
         if key in self._subtrees:
             return self._subtrees[key]
         dotted = f"{key[0]}.{key[1]}"

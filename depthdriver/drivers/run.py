@@ -292,6 +292,71 @@ def is_sd_repaint(w: dict) -> bool:
     return _SD_REPAINT_TYPES <= types and not (_SD_REPAINT_TELLS & types)
 
 
+def _subject_record(store, type_id: str, subject: str | None, exclude) -> dict | None:
+    """The subject's record, read once through the same projected
+    `get` the tag pool uses, so an exclusion in force governs the
+    read identically. Two consumers: the voiceless-picture floor's
+    lore description (`_voiceless_floor`), and the subject's own
+    LoRA tier (`_subject_tier`) — the record's `lora` entry, which
+    heads the composed LoRA list, so a run for a subject with a
+    registered LoRA sends that LoRA. No store or no subject, or a
+    subject the store does not hold, reads as no record: both
+    consumers compose without it, exactly as they do today."""
+    if store is None or not subject:
+        return None
+    from depthdriver.data import get as get_record
+
+    try:
+        return get_record(store, type_id, subject, exclude=exclude or None)
+    except ValueError:
+        return None
+
+
+def _voiceless_floor(fields: dict | None, *, record: dict | None, game, type_id: str,
+                     step: str, kind: str, field_keys: list[str] | None) -> dict | None:
+    """The voiceless-picture floor (issue #2391): a picture step whose
+    own words stand empty leaves the subject out of its own picture.
+    The area overview step declares no field for the place itself —
+    its light and music are garnish — and the place's description
+    stands in the subject's lore facet, which no caller hands
+    compose: every caller builds the run's fields from the step's own
+    section alone. So when the words compose would speak as the
+    subject's own are empty and the subject's record carries a lore
+    description, the description rides as the subject's own words
+    for this run, under a key no step declares (compose speaks a
+    caller's undeclared words after the step's declared prose,
+    before the adjust text). The record read goes through the same
+    projected `get` the tag pool uses, so an exclusion in force
+    governs it identically. A step with words of its own composes
+    exactly as before; a subject the store does not hold, or one
+    with no description written, keeps today's silence."""
+    if kind not in PICTURE_KINDS:
+        return fields
+    keys = field_keys if field_keys is not None else spoken_keys(game, type_id, step, fields)
+    if subject_words(fields, keys):
+        return fields
+    lore = (record or {}).get("facets", {}).get("lore")
+    description = lore.get("description") if isinstance(lore, dict) else None
+    if isinstance(description, str) and description.strip():
+        return {**(fields or {}), "lore.description": description}
+    return fields
+
+
+def _subject_tier(composed: dict, record: dict | None) -> dict:
+    """The composed run with the subject tier applied (issue #1013,
+    piece C): the subject record's own `lora` entry heads the
+    composed LoRA list — only the first composed LoRA reaches a
+    workflow that takes DD:lora, so a subject LoRA appended at the
+    tail would be silently dropped. A record carrying no entry
+    leaves the composed run exactly as it stands."""
+    from depthdriver.data.lora import head_subject_lora, subject_entry
+
+    entry = subject_entry(record)
+    if entry is None:
+        return composed
+    return dict(composed, loras=head_subject_lora(composed.get("loras") or [], entry))
+
+
 def plan(game, kind: str, *, type_id: str, step: str, subject: str | None = None, fields: dict | None = None,
          field_keys: list[str] | None = None,
          images: list[Path] | None = None, mesh: Path | None = None, mask: Path | None = None,
@@ -431,54 +496,23 @@ def plan(game, kind: str, *, type_id: str, step: str, subject: str | None = None
             if exclude:
                 raise RunError(str(exc)) from None
             pool, known_rels = None, None
-    # The subject's record, read once through the same projected `get`
-    # the tag pool uses, so an exclusion in force governs the read
-    # identically. Two consumers below: the voiceless-picture floor's
-    # lore description, and the subject's own LoRA (issue #1013,
-    # piece C) — the record's `lora` entry, which composition heads
-    # the composed LoRA list with, so a run for a subject with a
-    # registered LoRA sends that LoRA. A subject the store does not
-    # hold reads as no record: both consumers compose without it,
-    # exactly as they do today.
-    record = None
+    # The subject's record, read once (see `_subject_record`): the
+    # voiceless-picture floor reads its lore description, and the
+    # subject tier heads the composed LoRA list with its `lora`
+    # entry. Both stand as their own functions — the fingerprint's
+    # exercised legs (issue #2601) — because both are gated on record
+    # content a run may never present.
+    record = _subject_record(store, type_id, subject, exclude)
     if store is not None and subject:
-        from depthdriver.data import get as get_record
-
-        try:
-            record = get_record(store, type_id, subject, exclude=exclude or None)
-        except ValueError:
-            record = None
-    lora_entry = record.get("lora") if isinstance(record, dict) else None
-    subject_lora = lora_entry if isinstance(lora_entry, dict) else None
-    # The voiceless-picture floor (issue #2391): a picture step whose own
-    # words stand empty leaves the subject out of its own picture. The
-    # area overview step declares no field for the place itself — its
-    # light and music are garnish — and the place's description stands
-    # in the subject's lore facet, which no caller hands compose: every
-    # caller builds the run's fields from the step's own section alone.
-    # So when the words compose would speak as the subject's own are
-    # empty and the subject's record carries a lore description, the
-    # description rides as the subject's own words for this run, under a
-    # key no step declares (compose speaks a caller's undeclared words
-    # after the step's declared prose, before the adjust text). The read
-    # goes through the same projected `get` the tag pool uses, so an
-    # exclusion in force governs it identically. A step with words of
-    # its own composes exactly as before; a subject the store does not
-    # hold, or one with no description written, keeps today's silence.
-    if store is not None and subject and w["kind"] in PICTURE_KINDS:
-        keys = field_keys if field_keys is not None else spoken_keys(game, type_id, step, fields)
-        if not subject_words(fields, keys):
-            doc = record
-            lore = (doc or {}).get("facets", {}).get("lore")
-            description = lore.get("description") if isinstance(lore, dict) else None
-            if isinstance(description, str) and description.strip():
-                fields = {**(fields or {}), "lore.description": description}
+        fields = _voiceless_floor(fields, record=record, game=game, type_id=type_id,
+                                  step=step, kind=w["kind"], field_keys=field_keys)
     try:
         composed = compose(game, type_id, step, kind=w["kind"], fields=fields, field_keys=field_keys,
                            adjust=adjust, prompt=prompt, negative=negative, tags_pool=pool,
-                           known_rels=known_rels, subject_lora=subject_lora)
+                           known_rels=known_rels)
     except ValueError as exc:
         raise RunError(str(exc)) from None
+    composed = _subject_tier(composed, record)
     if w["kind"] == "review":  # the ask is the checklist text alone: no style lock, no references
         composed = dict(composed, prompt=prompt or "", negative="", refs=[])
     if w["kind"] == "segment":  # the ask is the part's name alone: a referring expression the

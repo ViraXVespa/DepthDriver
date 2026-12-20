@@ -9,9 +9,10 @@ registration is written onto the subject record as a `lora` entry:
 carried as content-relative citations, so the LoRA's provenance
 (which pool, which dataset, which run) stays citable the way the
 dataset manifest keeps training images citable. Composition reads
-the entry as the subject tier of the style merge (config/load.py):
-it heads the composed LoRA list, the only position a workflow that
-takes DD:lora ever sees (drivers/run.py).
+the entry as the subject tier of the style merge: `subject_entry`
+reads it off the record and `head_subject_lora` heads the composed
+LoRA list with it — the only position a workflow that takes DD:lora
+ever sees — applied by the run path (drivers/run.py).
 
 The registration validates everything before anything is written —
 the run record, the trained file standing in the run folder, the
@@ -27,7 +28,7 @@ import shutil
 from pathlib import Path
 
 from depthdriver.config.host import load_host
-from depthdriver.config.load import validate_loras
+from depthdriver.config.load import normalize_loras, validate_loras
 from depthdriver.config.schema import validate as validate_schema
 from depthdriver.core.store import Store
 from depthdriver.data.train import RUN_SCHEMA
@@ -67,6 +68,27 @@ def read_run_record(run_folder: Path) -> dict:
         raise ValueError(f"the record in {run_folder} is not a {RUN_SCHEMA} training "
                          "run record, so nothing is registered from it")
     return record
+
+
+def subject_entry(record: dict | None) -> dict | None:
+    """A subject record's `lora` entry, as composition reads it: the
+    entry itself when the record carries one as a mapping, else
+    None. A record without the entry — or no record at all — has no
+    subject tier."""
+    entry = record.get("lora") if isinstance(record, dict) else None
+    return entry if isinstance(entry, dict) else None
+
+
+def head_subject_lora(loras: list[dict], entry: dict | None) -> list[dict]:
+    """The composed LoRA list with the subject tier headed onto it
+    (issue #1013, piece C): the subject's own entry stands first —
+    the only position a workflow that takes DD:lora ever sees — and
+    wins a repeated name under the standing first-wins rule, the
+    rest of the list keeping its order. No entry, the list stands
+    exactly as composed."""
+    if entry is None:
+        return list(loras)
+    return normalize_loras([entry] + list(loras))
 
 
 def _citation(content: Path, path: Path, what: str) -> str:
