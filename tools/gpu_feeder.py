@@ -44,6 +44,21 @@ never meets its condition on its own: the hold names the
 terminal state, and release is an agent act (unstage, re-stage).
 The design declaration stands on issue #431.
 
+Staging pickup (issue #2638): a payload may declare a keep
+(staging_keep, a named reason) under which its staging survives
+its job; the runner records the keep in the job's result file
+and leaves the staging standing, because the run's records are
+harvested from it after the job ends. The pickup is the
+harvest's confirmation: the harvesting act records its outcome
+in feeder\\harvested\\<job-id>.json (the queue client's harvested
+verb). On a cycle, a kept job whose harvest stands landed loses
+its staging — the set its job file derives, under the same
+derivation and guards the runners apply — and the removal is
+recorded on the entry. A failed harvest keeps the staging and
+the entry's record says so, named in the cycle's state under
+staging_holds until a desk resolves it; no record yet names the
+wait under staging_awaiting_harvest.
+
 Route standing (issue #2394, as amended by the Author 2026-12-17:
 "Shouldn't it flag that route as broken and move on to the next
 queued job that uses different routes?"): failure is route-scoped,
@@ -131,6 +146,7 @@ import json
 import os
 import random
 import re
+import shutil
 import string
 import sys
 from datetime import datetime, timezone
@@ -645,6 +661,55 @@ def plan_cycle(entries, gpu_pending, gpu_running, cpu_jobs, lane,
             "chain_reservations": reservations}
 
 
+# --- staging pickup (issue #2638) -----------------------------------
+# The exclusion data the queue runners carry (run-laptop-queue.ps1's
+# $StagingExclusions), mirrored: the two copies are named as mirrors
+# in both homes, and the 2026-12-20 sweep's list is their source.
+STAGING_EXCLUSIONS = frozenset({
+    "queue", "signal", "spill", "studio-DepthDriver",
+    "demo-DepthDriver", "demo-game", "demo-game.live",
+    "pyannote-venv", "whisper-venv", "embed-venv",
+    "task-backups", "ecapa-model",
+})
+STAGING_SUFFIXES = ("", "-dd", "-out", "-payload")
+
+
+def staging_candidates(job, staging_root):
+    """The staging set a job's own declarations derive: the stem
+    its job file declares -- its workdir, or its route under the
+    staging root -- plus the sibling convention (<stem>,
+    <stem>-dd, <stem>-out, <stem>-payload). The runners'
+    derivation (run-laptop-queue.ps1), in this pathway's copy."""
+    stem = job.get("workdir")
+    if not isinstance(stem, str) or not stem.strip():
+        route = job.get("route")
+        if isinstance(route, str) and route:
+            stem = str(Path(staging_root) / route)
+        else:
+            return []
+    stem = stem.rstrip("\\/")
+    return [stem + suffix for suffix in STAGING_SUFFIXES]
+
+
+def staging_refusal(path, staging_root):
+    """Why a staging candidate must not be removed, or None: a
+    direct child of the staging root only, never a standing name
+    (the sweep's exclusion list), never a symlink (the reparse
+    point's analogue; its target is never chased), never a file."""
+    p = Path(path)
+    if p.parent != Path(staging_root):
+        return f"not a direct child of {staging_root}"
+    leaf = p.name
+    if leaf in STAGING_EXCLUSIONS or \
+            leaf.startswith("edge-capture-profile"):
+        return f"'{leaf}' is a standing name (the sweep's exclusion list)"
+    if p.is_symlink():
+        return "a symlink; its target is never chased"
+    if not p.is_dir():
+        return "not a directory (the convention is directories)"
+    return None
+
+
 def build_job(entry, job_id, when):
     """The job file for an entry, in the runner's own shape (the
     fields laptop-queue.py's submit writes)."""
@@ -686,6 +751,13 @@ def build_job(entry, job_id, when):
         # too: the job's outcome is judged against the route it
         # ran, and the flag a failure raises names this string.
         job["route"] = entry["route"]
+    if isinstance(entry.get("staging_keep"), str) and \
+            entry["staging_keep"].strip():
+        # The staging keep (issue #2638) rides too: the runner
+        # reads it at the job's terminal state, records the keep
+        # in the result file, and leaves the staging standing
+        # for this feeder's harvest-confirmed pickup.
+        job["staging_keep"] = entry["staging_keep"]
     if entry["kind"] == "command":
         job["command"] = entry["command"]
     elif entry["kind"] == "dd":
@@ -964,6 +1036,115 @@ def run_cycle(queue_root, dry_run=False, script_exists=None,
             stage.write_text(json.dumps(job, indent=2) + "\n", encoding="utf-8")
             os.replace(stage, queue_root / folder / f"{job['id']}.json")
 
+    # --- staging pickup (issue #2638) -------------------------------
+    # A job that declared a keep kept its staging at its terminal
+    # state; the runner recorded the keep in the result. The
+    # pickup is the harvest's confirmation, read from
+    # feeder/harvested/<job-id>.json: landed removes the derived
+    # set (staging_candidates / staging_refusal above) and records
+    # the removal on the entry; failed keeps the staging and the
+    # entry's record says so; no record yet names the wait in the
+    # cycle's state. A removal that fails is recorded and retried
+    # on a later cycle while the landed record stands. A dry run
+    # computes and reports, removing and mutating nothing.
+    staging_root = queue_root.parent
+    harvested_dir = feeder_dir / "harvested"
+    awaiting_harvest = []
+    for entry_id in sorted(outcome_records):
+        record = outcome_records[entry_id]
+        ent = entries_by_id.get(entry_id)
+        job_id = record.get("job")
+        if ent is None or not job_id:
+            continue
+        job_file, _err = read_json(
+            queue_root / "done" / f"{job_id}.job.json")
+        if not isinstance(job_file, dict):
+            continue
+        keep = job_file.get("staging_keep")
+        if not isinstance(keep, str) or not keep.strip():
+            continue
+        result = job_result(job_id) or {}
+        staging_field = result.get("staging")
+        if isinstance(staging_field, dict) and \
+                staging_field.get("action") not in (None, "kept"):
+            continue  # the runner already picked the staging up
+        settled = ent.get("staging_pickup")
+        if isinstance(settled, dict) and settled.get("action") in \
+                ("removed", "kept-harvest-failed"):
+            continue  # settled on the entry's record already
+        harvest, _err = read_json(harvested_dir / f"{job_id}.json")
+        if not isinstance(harvest, dict) or \
+                harvest.get("outcome") not in ("landed", "failed"):
+            awaiting_harvest.append({
+                "entry": entry_id, "job": job_id,
+                "staging": [p for p in staging_candidates(
+                    job_file, staging_root) if Path(p).exists()],
+            })
+            continue
+        if harvest["outcome"] == "failed":
+            note = harvest.get("note") or "the harvest failed"
+            if not dry_run:
+                mutations.setdefault(entry_id, {})["staging_pickup"] = {
+                    "action": "kept-harvest-failed", "job": job_id,
+                    "reason": f"the harvest failed ({note}); the "
+                              "staging stands until a desk "
+                              "resolves it",
+                    "at": now_iso(),
+                }
+            log_lines.append(
+                f"{now_iso()} staging hold: entry {entry_id} job "
+                f"{job_id} kept its staging; the harvest failed "
+                f"({note})")
+            continue
+        removed, refused, errors = [], [], []
+        for path in staging_candidates(job_file, staging_root):
+            if not Path(path).exists():
+                continue
+            reason = staging_refusal(path, staging_root)
+            if reason:
+                refused.append(f"{path} ({reason})")
+                continue
+            if dry_run:
+                removed.append(path)
+                continue
+            try:
+                shutil.rmtree(path)
+            except OSError as exc:
+                errors.append(f"{path} ({exc})")
+                continue
+            if Path(path).exists():
+                errors.append(f"{path} (still standing after removal)")
+            else:
+                removed.append(path)
+        if dry_run:
+            continue
+        if errors:
+            mutations.setdefault(entry_id, {})["staging_pickup"] = {
+                "action": "removal-failed", "job": job_id,
+                "removed": removed, "refused": refused,
+                "errors": errors, "at": now_iso(),
+            }
+            log_lines.append(
+                f"{now_iso()} staging pickup incomplete: entry "
+                f"{entry_id} job {job_id}: {errors}")
+        else:
+            mutations.setdefault(entry_id, {})["staging_pickup"] = {
+                "action": "removed" if removed or not refused
+                          else "refused",
+                "job": job_id, "removed": removed,
+                "refused": refused,
+                "harvest": {"outcome": "landed",
+                            "by": harvest.get("by"),
+                            "at": harvest.get("at")},
+                "at": now_iso(),
+            }
+            log_lines.append(
+                f"{now_iso()} staging pickup: entry {entry_id} "
+                f"job {job_id} harvest landed; removed "
+                f"{len(removed)} staging director"
+                f"{'y' if len(removed) == 1 else 'ies'}"
+                + (f"; refused {len(refused)}" if refused else ""))
+
     if mutations:
         # Merged onto a fresh read: entries staged mid-cycle survive.
         base = entries
@@ -1029,6 +1210,17 @@ def run_cycle(queue_root, dry_run=False, script_exists=None,
         "chain_routes_problems": chain_problems,
         "chain_reservations": plan["chain_reservations"],
         "chain_declaration_gaps": chain_gaps,
+        "staging_awaiting_harvest": awaiting_harvest,
+        "staging_holds": [
+            {"entry": e.get("id"),
+             "job": (e.get("staging_pickup") or {}).get("job"),
+             "action": (e.get("staging_pickup") or {}).get("action"),
+             "reason": (e.get("staging_pickup") or {}).get("reason")}
+            for e in entries
+            if isinstance(e.get("staging_pickup"), dict)
+            and e["staging_pickup"].get("action") in
+            ("kept-harvest-failed", "removal-failed")
+        ],
         "last_dispatch": dispatched[0] if dispatched else None,
         "last_dispatches": dispatched, "last_action": action,
     })

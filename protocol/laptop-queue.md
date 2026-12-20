@@ -319,6 +319,66 @@ not a check.
   state-file discipline as the substrate cadence, so a stale state
   file is how a dead feeder names itself.
 
+### Staging pickup (issue #2638)
+
+A pathway that stages directories on the host picks up its own
+staging: what a job staged for itself leaves with the job. The
+staging set derives from the job's own declarations only — the
+stem its job file declares (its `workdir`, or its `route` for a
+feeder-dispatched job) plus the sibling convention (`<stem>`,
+`<stem>-dd`, `<stem>-out`, `<stem>-payload`) — never from a scan
+of the tree. Every candidate is guarded the same way in every
+pathway: a direct child of `C:\Users\Vira\Muse` only; never a
+standing name (the 2026-12-20 sweep's exclusion list — `queue`,
+`signal`, `spill`, the studio and demo checkouts, the three
+venvs, `edge-capture-profile*`, `task-backups`, `ecapa-model` —
+carried as data in the runners and mirrored in the feeder);
+never a reparse point; never a file. A refusal is recorded with
+its reason, and a removal that resists is named in the job's log
+and result record, never silently left.
+
+The runners remove the set at the job's terminal state —
+succeeded or failed — before the result file is written, and
+the result file's `staging` record states what happened:
+`removed`, `refused`, `kept`, `none`, or `error`, with the paths
+in each class. (A refused job never ran, so its staging is not
+the job's to pick up: the record says so.) A payload whose
+records are harvested after the job ends declares a keep —
+`staging_keep`, a named reason, set with `--staging-keep` on
+`submit`, `submit-batch`, or `stage` — and the runner leaves the
+staging standing under that reason, recorded in the result.
+
+The feeder completes a kept job's pickup when the harvest is
+confirmed. The harvesting act — the seat that pulled the run's
+records to this machine — records its outcome:
+
+```
+laptop-queue.py harvested <job-id> --outcome landed --by <seat> \
+    --note "the packet stands posted as DD #2340 comment N"
+```
+
+A `landed` record releases the staging: the feeder removes the
+derived set on its next cycle and records the removal on the
+entry (`staging_pickup`). A `failed` record keeps the staging
+standing; the entry's record says so and the feeder's state
+names the hold under `staging_holds` every cycle until a desk
+resolves it. No record yet names the wait under
+`staging_awaiting_harvest`. The packet term for a kept run
+therefore ends with the `harvested` act: pull the records,
+verify them, then record the harvest — the staging leaves only
+after the records stand harvested.
+
+The heavy queue's spill pickup follows the same rule from the
+VM side: a spill's per-job worktree is removed by its wrapper,
+and the queue's reconcile verifies the removal by read-back for
+every spilled job it brings home — recorded claim or not —
+removes what stands, frees a held environment lock, and records
+the verified end state. The smoke substrate's cadence carries
+the family's last leg: an install generation of a manifest-listed
+script (a `.bak`-suffixed sibling) is a superseded generation,
+removed and named by the cadence that keeps the substrate
+current.
+
 ## Job classes (#2353)
 
 The serial line exists because jobs fight over shared state — the
