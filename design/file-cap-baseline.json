@@ -2696,7 +2696,7 @@
  },
  {
     "path": "tools/check_pr.py",
-    "bytes": 34956,
+    "bytes": 40518,
     "raises": [
       {
         "from": 29729,
@@ -2733,6 +2733,12 @@
         "to": 35012,
         "reason": "issue #2107: check_pr.py's bundle step gains the carriage judge's scoped form; the code-map row gains tools/app_bundle_check.py",
         "issue": "#2107"
+      },
+      {
+        "from": 34956,
+        "to": 40518,
+        "reason": "the check runner's output form (issue #2619): run_units captures each module's output instead of streaming it, parses the failure blocks into the bounded account the phase prints at its head, and returns failure records the closing summary names by test and assertion",
+        "issue": "#2619"
       }
     ]
   },
