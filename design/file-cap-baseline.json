@@ -1537,7 +1537,7 @@
   },
  {
     "path": "depthdriver/mesh/corroborate.py",
-    "bytes": 83836,
+    "bytes": 86323,
     "raises": [
       {
         "from": 38074,
@@ -1592,6 +1592,12 @@
         "to": 83836,
         "reason": "the board cure in the same build (issue #2607): the reference-absence marker governing the lack reading in classify, with its prose",
         "issue": "#2607"
+      },
+      {
+        "from": 83836,
+        "to": 86323,
+        "reason": "the structural leg's corroboration standard (issue #2626): the panel object rule in check_missing_part and the structural channel's side-named settlement grow the corroboration layer",
+        "issue": "#2626"
       }
     ]
   },
