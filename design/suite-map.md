@@ -68,13 +68,13 @@ line.
 | test_bricks | Catalog | `tests/unit/test_bricks.py` |
 | test_build_app | Repo tooling | `tests/unit/test_build_app.py` |
 | test_building_views | Drivers | `tests/unit/test_building_views.py` |
-| test_carry_guard | Repo tooling | `tests/unit/test_carry_guard.py` |
 | test_catalog_forms | Studio | `tests/unit/test_catalog_forms.py` |
 | test_census | Imaging | `tests/unit/test_census.py` |
 | test_chain | Core store & flow | `tests/unit/test_chain.py` |
 | test_changelog | Game data | `tests/unit/test_changelog.py` |
 | test_check_pr | Repo tooling | `tests/unit/test_check_pr.py` |
 | test_check_single_pass | Core store & flow | `tests/unit/test_check_single_pass.py` |
+| test_ci_shard_verdict | Repo tooling | `tests/unit/test_ci_shard_verdict.py` |
 | test_claims | Repo tooling | `tests/unit/test_claims.py` |
 | test_cli | CLI | `tests/unit/test_cli.py` |
 | test_clip | Clip | `tests/unit/test_clip.py` |
@@ -130,7 +130,6 @@ line.
 | test_img_colour_args | Imaging | `tests/unit/test_img_colour_args.py` |
 | test_index_doc | Repo tooling | `tests/unit/test_index_doc.py` |
 | test_ingest | Package shell | `tests/unit/test_ingest.py` |
-| test_issue_sort | Repo tooling | `tests/unit/test_issue_sort.py` |
 | test_item_view | Smoke | `tests/unit/test_item_view.py` |
 | test_jobs | Core store & flow | `tests/unit/test_jobs.py` |
 | test_judgeid | Smoke | `tests/unit/test_judgeid.py` |
@@ -166,7 +165,6 @@ line.
 | test_pictures_registry | Core store & flow | `tests/unit/test_pictures_registry.py` |
 | test_pose_variants | Drivers | `tests/unit/test_pose_variants.py` |
 | test_posevar | Imaging | `tests/unit/test_posevar.py` |
-| test_pr_sweep | Repo tooling | `tests/unit/test_pr_sweep.py` |
 | test_practice_actions | Studio | `tests/unit/test_practice_actions.py` |
 | test_practice_shapes | Smoke | `tests/unit/test_practice_shapes.py` |
 | test_pre_pr_gate | Repo tooling | `tests/unit/test_pre_pr_gate.py` |

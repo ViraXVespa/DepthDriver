@@ -745,7 +745,7 @@
   },
  {
     "path": "depthdriver/data/__init__.py",
-    "bytes": 200839,
+    "bytes": 202214,
     "raises": [
       {
         "from": 161972,
@@ -818,6 +818,12 @@
         "to": 200839,
         "reason": "the sheet_patterns check (issue #2400): the new read's module, its CLI and MCP wiring and verb-registration exemption, and the operation's rows in the MCP inventory, its detail row and its what-it-does index entry",
         "issue": "#2400"
+      },
+      {
+        "from": 200839,
+        "to": 202214,
+        "reason": "the structured camera vocabulary lands (issue #2539): style/panels.py gains the camera word maps and camera_words, data/__init__.py the scene check's camera line, studio/panels.py its docstring's word, and design/story-scenes.md the Panels paragraph that records the vocabulary",
+        "issue": "#2539"
       }
     ]
   },
@@ -2038,7 +2044,15 @@
  },
  {
     "path": "depthdriver/studio/panels.py",
-    "bytes": 22000
+    "bytes": 22041,
+    "raises": [
+      {
+        "from": 22000,
+        "to": 22041,
+        "reason": "the structured camera vocabulary lands (issue #2539): style/panels.py gains the camera word maps and camera_words, data/__init__.py the scene check's camera line, studio/panels.py its docstring's word, and design/story-scenes.md the Panels paragraph that records the vocabulary",
+        "issue": "#2539"
+      }
+    ]
   },
  {
     "path": "depthdriver/studio/picchecks.py",
@@ -2258,13 +2272,19 @@
   },
  {
     "path": "depthdriver/style/panels.py",
-    "bytes": 11725,
+    "bytes": 15705,
     "raises": [
       {
         "from": null,
         "to": 11725,
         "reason": "the panels step's per-panel composition ported onto the shared composer: the new style/panels.py module, and growth in the composer, the MCP server, the CLI and the backends seam that serve it",
         "issue": "#2512"
+      },
+      {
+        "from": 11725,
+        "to": 15705,
+        "reason": "the structured camera vocabulary lands (issue #2539): style/panels.py gains the camera word maps and camera_words, data/__init__.py the scene check's camera line, studio/panels.py its docstring's word, and design/story-scenes.md the Panels paragraph that records the vocabulary",
+        "issue": "#2539"
       }
     ]
   },
@@ -2439,24 +2459,6 @@
   ]
  },
  {
-    "path": "tools/carry_guard.py",
-    "bytes": 17097,
-    "raises": [
-      {
-        "from": null,
-        "to": 16786,
-        "reason": "the carry guard (issue #2133) is one read with its denomination table in its docstring \u2014 the table is the issue's owed denomination, written where the carries' operators read it, and the file stands over the cap by that record's size",
-        "issue": "#2133"
-      },
-      {
-        "from": 16786,
-        "to": 17097,
-        "reason": "the FLAT_LIMIT cure (issue #2474): carry_guard refuses a tiered ruleset that declares no docs-size limit, in plain words, instead of falling back to a restated default of its own \u2014 the growth is the refusal's statement and its docstring",
-        "issue": "#2474"
-      }
-    ]
-  },
- {
     "path": "tools/check_pr.py",
     "bytes": 34956,
     "raises": [
@@ -2500,7 +2502,7 @@
   },
  {
     "path": "tools/claims.py",
-    "bytes": 34830,
+    "bytes": 34852,
     "raises": [
       {
         "from": 26914,
@@ -2525,6 +2527,12 @@
         "to": 34830,
         "reason": "the claims bot's holder state moves off its notice comments into the issue's ledger read: latest_act and _record, the label-timeline desk return, and the migration bridge for legacy release markers replace the marker store (issue #2532)",
         "issue": "#2532"
+      },
+      {
+        "from": 34830,
+        "to": 34852,
+        "reason": "the verify-only adoption re-states standing text in four baselined files: the claim check's failure form in tools/claims.py (issue #2370), the commit-time generation form in tools/docs_check.py and tools/docs_gen.py, and the carried sorter as the machinery in design/issue-organization.md (issue #2478)",
+        "issue": "#2478"
       }
     ]
   },
@@ -2541,47 +2549,59 @@
   ]
  },
  {
-  "path": "tools/docs_check.py",
-  "bytes": 29010,
-  "raises": [
-   {
-    "from": 15793,
-    "to": 18454,
-    "reason": "docs_check gains a relative-Markdown-link guard resolving every link target against the tracked files (issue #1865)",
-    "issue": "#1865"
-   },
-   {
-    "from": 18454,
-    "to": 22227,
-    "reason": "docs_check gains the environment-override guard (issue #1929)",
-    "issue": "#1929"
-   },
-   {
-    "from": 22227,
-    "to": 27369,
-    "reason": "the TOOLS.md clip section gains the four missing tool rows, the audio-carry rule and the join manifest's audio disposition; docs_check.py gains the clip-tools guard",
-    "issue": "#1927"
-   },
-   {
-    "from": 27369,
-    "to": 29010,
-    "reason": "Issue #2109: the docs-copies generator build — docs_gen.py enters as recorded debt, docs_check.py grows by the stub refusal, affected_tests.py by the guard wiring; each raise denominated in design/baseline-growth.d/2109-*.json",
-    "issue": "#2109"
-   }
-  ]
- },
+    "path": "tools/docs_check.py",
+    "bytes": 29102,
+    "raises": [
+      {
+        "from": 15793,
+        "to": 18454,
+        "reason": "docs_check gains a relative-Markdown-link guard resolving every link target against the tracked files (issue #1865)",
+        "issue": "#1865"
+      },
+      {
+        "from": 18454,
+        "to": 22227,
+        "reason": "docs_check gains the environment-override guard (issue #1929)",
+        "issue": "#1929"
+      },
+      {
+        "from": 22227,
+        "to": 27369,
+        "reason": "the TOOLS.md clip section gains the four missing tool rows, the audio-carry rule and the join manifest's audio disposition; docs_check.py gains the clip-tools guard",
+        "issue": "#1927"
+      },
+      {
+        "from": 27369,
+        "to": 29010,
+        "reason": "Issue #2109: the docs-copies generator build \u2014 docs_gen.py enters as recorded debt, docs_check.py grows by the stub refusal, affected_tests.py by the guard wiring; each raise denominated in design/baseline-growth.d/2109-*.json",
+        "issue": "#2109"
+      },
+      {
+        "from": 29010,
+        "to": 29102,
+        "reason": "the verify-only adoption re-states standing text in four baselined files: the claim check's failure form in tools/claims.py (issue #2370), the commit-time generation form in tools/docs_check.py and tools/docs_gen.py, and the carried sorter as the machinery in design/issue-organization.md (issue #2478)",
+        "issue": "#2478"
+      }
+    ]
+  },
  {
-  "path": "tools/docs_gen.py",
-  "bytes": 18362,
-  "raises": [
-   {
-    "from": null,
-    "to": 18362,
-    "reason": "Issue #2109: the docs-copies generator build — docs_gen.py enters as recorded debt, docs_check.py grows by the stub refusal, affected_tests.py by the guard wiring; each raise denominated in design/baseline-growth.d/2109-*.json",
-    "issue": "#2109"
-   }
-  ]
- },
+    "path": "tools/docs_gen.py",
+    "bytes": 18376,
+    "raises": [
+      {
+        "from": null,
+        "to": 18362,
+        "reason": "Issue #2109: the docs-copies generator build \u2014 docs_gen.py enters as recorded debt, docs_check.py grows by the stub refusal, affected_tests.py by the guard wiring; each raise denominated in design/baseline-growth.d/2109-*.json",
+        "issue": "#2109"
+      },
+      {
+        "from": 18362,
+        "to": 18376,
+        "reason": "the verify-only adoption re-states standing text in four baselined files: the claim check's failure form in tools/claims.py (issue #2370), the commit-time generation form in tools/docs_check.py and tools/docs_gen.py, and the carried sorter as the machinery in design/issue-organization.md (issue #2478)",
+        "issue": "#2478"
+      }
+    ]
+  },
  {
   "path": "tools/env_check.py",
   "bytes": 15238,
@@ -2677,36 +2697,6 @@
     ]
   },
  {
-    "path": "tools/issue_sort.py",
-    "bytes": 23107,
-    "raises": [
-      {
-        "from": null,
-        "to": 20833,
-        "reason": "issue #1901: the issue sorter is a new over-cap tool file, denominated in design/baseline-growth.d/",
-        "issue": "#1901"
-      },
-      {
-        "from": 20833,
-        "to": 22034,
-        "reason": "the state-label consolidation: route.py gains derive_state and the sorter stops writing state labels",
-        "issue": "#2242"
-      },
-      {
-        "from": 22034,
-        "to": 22045,
-        "reason": "the banned-word prose rename: the plain words run longer in tools/issue_sort.py and design/issue-organization.md and shorter in the five files that shrank",
-        "issue": "#2404"
-      },
-      {
-        "from": 22045,
-        "to": 23107,
-        "reason": "the organization layer restated on the restored address (issue #2471), re-banked on the merged tree after merging current main up: route.py gains the filled map's jobs parser, the address derivation and door-first selection; the sorter's suggestion headlines the address; the organization doc's taxonomy, birth field and triage rule are restated from the settlement",
-        "issue": "#2471"
-      }
-    ]
-  },
- {
   "path": "tools/meshset/construct.py",
   "bytes": 10045
  },
@@ -2730,13 +2720,19 @@
   },
  {
     "path": "tools/meshset/protocol.py",
-    "bytes": 17925,
+    "bytes": 31459,
     "raises": [
       {
         "from": null,
         "to": 17925,
         "reason": "DD #2526: the fixed mesh reviewer protocol \u2014 protocol.py is the new protocol module, run.py grows by the protocol wiring in judge_reading and live_readings, and the code-map's Repo tooling row names protocol.py",
         "issue": "#2526"
+      },
+      {
+        "from": 17925,
+        "to": 31459,
+        "reason": "DD #2555: the mesh reviewer protocol's second iteration — the detachment pass's enumerating form, the observation contradiction rule and the corroboration rescue in fix 1's counting, the panel locus twin's shared fate, and the degeneration guard, all in protocol.py",
+        "issue": "#2555"
       }
     ]
   },
@@ -2807,24 +2803,6 @@
     ]
   },
  {
-    "path": "tools/pr_sweep.py",
-    "bytes": 20473,
-    "raises": [
-      {
-        "from": null,
-        "to": 13795,
-        "reason": "the PR sweeper is one stdlib module in the claims tool's shape: the sweep logic, the structural directive scan, and the GitHub client (issue #2163)",
-        "issue": "#2163"
-      },
-      {
-        "from": 13795,
-        "to": 20485,
-        "reason": "the sweeper gains the head-movement axis (issue #2213)",
-        "issue": "#2213"
-      }
-    ]
-  },
- {
     "path": "tools/pre_pr_gate.py",
     "bytes": 21759,
     "raises": [
@@ -2862,7 +2840,7 @@
   },
  {
     "path": "tools/probes.py",
-    "bytes": 47857,
+    "bytes": 47730,
     "raises": [
       {
         "from": null,

@@ -29,7 +29,7 @@ name: Baseline growth landed reads
 #   whole read does not gate pushes here.
 #
 # - This workflow is the growth record's self-judged case
-#   (issue #2133, the table in tools/carry_guard.py): the
+#   (issue #2133, the table the carry guard read): the
 #   surface a render moves is judged at the render's own
 #   landing, and the landed reads that stand here name any
 #   hand-carried record at its own landing — no later
@@ -59,7 +59,6 @@ name: Baseline growth landed reads
 
 on:
   push:
-    branches: [main]
     paths:
       - "design/baseline-growth.d/**"
       - "design/baseline-growth.json"
