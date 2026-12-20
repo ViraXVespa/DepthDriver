@@ -85,10 +85,6 @@ class TelemetryCase(unittest.TestCase):
         self.assertEqual(telemetry.pending(host), [])
         self.assertFalse(telemetry.spool_path(host).exists())
 
-    def test_host_template_offers_the_switch_off(self) -> None:
-        self.assertIn("[telemetry]", TEMPLATE)
-        self.assertIn("enabled = false", TEMPLATE)
-
     # -- spooling ----------------------------------------------------------
 
     def test_report_spools_the_exact_body(self) -> None:

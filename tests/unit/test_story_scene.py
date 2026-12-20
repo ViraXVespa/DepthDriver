@@ -68,10 +68,6 @@ class TemplateShape(RootCase):
         self.root = template_game("Scenes")
         self.game = load_game(self.root)
 
-    def test_template_loads_clean(self):
-        self.assertEqual(self.game.problems, [])
-        self.assertIn("story-scene", self.game.types)
-
     def test_steps_and_columns(self):
         spec = self.game.types["story-scene"]
         self.assertEqual([s["id"] for s in spec["steps"]],

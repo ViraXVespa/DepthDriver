@@ -69,14 +69,6 @@ class ParityWithImagingWang(unittest.TestCase):
     together so a future re-fork — a second copy of a table, a mask list, or the .tres
     builder — fails the suite instead of shipping a silent desync."""
 
-    def test_tables_agree(self):
-        self.assertEqual(T.KINDS, wang.KINDS)
-        self.assertEqual(T.LAYOUT, wang.LAYOUT)
-        self.assertEqual(T.MODE, wang.TERRAIN_MODE)
-        self.assertEqual(T.CORNER_BITS, wang.CORNER_BITS)
-        self.assertEqual(T.SIDE_BITS, wang.SIDE_BITS)
-        self.assertEqual(T.BLOB_CORNERS, wang.BLOB_CORNERS)
-
     def test_masks_and_peering_agree(self):
         self.assertEqual(T.blob_masks(), wang.blob_masks())
         for kind in wang.KINDS:

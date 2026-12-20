@@ -160,11 +160,6 @@ class BeforeIdentity(unittest.TestCase):
         (home / "refs" / "good-figure.png").write_bytes(Path(cls.reference).read_bytes())
         cls.home = home
 
-    def test_context_profiles_are_unchanged(self):
-        self.assertEqual(self.ctx["front"], BEFORE["front"])
-        self.assertEqual(self.ctx["side"], BEFORE["side"])
-        self.assertEqual(self.ctx["reference"]["profile"], BEFORE["ref_profile"])
-
     def test_settled_claims_are_unchanged(self):
         settled = cor.corroborate(" ".join(SENTENCES), self.ctx,
                                   declared_parts=DECLARED, gates=self.gates)

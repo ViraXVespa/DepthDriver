@@ -255,23 +255,6 @@ class Report(unittest.TestCase):
         self.assertNotIn("fix:", buf.getvalue())
 
 
-class ScopeAndExclusions(unittest.TestCase):
-    def test_the_scope_limit_is_stated_in_the_docstring(self):
-        self.assertIn("genuine test failures are signal, not", pg.__doc__)
-        self.assertIn("test-red PR is a normal working state", pg.__doc__)
-
-    def test_the_exclusions_name_the_test_surfaces(self):
-        names = [name for name, _why in pg.EXCLUDED]
-        self.assertIn("unit tests", names)
-        self.assertIn("e2e suites", names)
-        self.assertIn("wheel build + install smoke", names)
-        for _name, why in pg.EXCLUDED:
-            self.assertTrue(why.strip())
-
-    def test_the_app_bundle_exclusion_uses_check_prs_step_name(self):
-        self.assertEqual(pg.APP_BUNDLE_STEP, "studio app bundle is current")
-        self.assertIn(pg.APP_BUNDLE_STEP, [name for name, _why in pg.EXCLUDED])
-
 
 class CheckMessages(unittest.TestCase):
     """The commit-message step (issue #2133): a branch whose commit

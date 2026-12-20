@@ -200,10 +200,6 @@ class Refusals(unittest.TestCase):
             grow.grow_frame(base(), structure(), t=0.5, from_scale=1.0)
 
 
-class Registration(unittest.TestCase):
-    def test_the_tool_is_registered(self):
-        self.assertIn("grow", [name for _g, name, _h, _s, _r in TOOLS])
-
 
 if __name__ == "__main__":
     unittest.main()

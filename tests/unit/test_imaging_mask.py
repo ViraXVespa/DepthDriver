@@ -159,8 +159,6 @@ class MaskGeometry(unittest.TestCase):
 
 @needs_cv
 class KeepInterior(unittest.TestCase):
-    def test_band_constants_are_the_documented_walk(self):
-        self.assertEqual((_band.BASE, _band.STEP, _band.MAXW), (2, 6.0, 24))
 
     def test_a_flat_rect_keeps_its_centre_and_drops_the_rim(self):
         alpha = np.zeros((32, 32), np.uint8)

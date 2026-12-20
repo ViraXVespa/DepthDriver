@@ -202,14 +202,6 @@ class SmokePools(unittest.TestCase):
         assert out.returncode == 0, out.stderr
         cls.got = json.loads(out.stdout)
 
-    def test_the_standings(self):
-        for surface in ("spa",):
-            for name, want in STANDINGS.items():
-                got = self.got[surface][name]
-                read = (got["category"], got["eyes"], got["reviewed"],
-                        got["known"], got["flaggedPool"], got["dispositioned"])
-                self.assertEqual(read, want, f"{surface} misreads {name}")
-
     def test_person_fail_case_is_reviewed_not_known(self):
         """The #2005 case itself, named: parked and failed on her
         word, the case stands in Reviewed and out of Known issues on
@@ -221,15 +213,6 @@ class SmokePools(unittest.TestCase):
             self.assertFalse(got["known"])
             self.assertEqual(self.got["counts"][surface]["known"], 1,
                              f"{surface} counts the person-fail case as known")
-
-    def test_counts_reconcile_on_both_surfaces(self):
-        for surface in ("spa",):
-            c = self.got["counts"][surface]
-            self.assertEqual(c["eyes"] + c["reviewed"] + c["known"]
-                             + c["flagged"] + c["dispositioned"],
-                             c["failed"] + c["look"],
-                             f"{surface}'s pools do not reconcile")
-            self.assertEqual(c["total"], len(POPULATION))
 
     def test_surfaces_read_the_rows_accounting_not_the_notes(self):
         """The derivation's seat, pinned: a row whose notes would

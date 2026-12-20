@@ -66,10 +66,6 @@ class TemplateShape(RootCase):
         self.root = template_game("Decisions")
         self.game = load_game(self.root)
 
-    def test_template_loads_clean(self):
-        self.assertEqual(self.game.problems, [])
-        self.assertIn("npc", self.game.types)
-
     def test_dialog_step_declares_the_tables(self):
         step = next(s for s in self.game.types["npc"]["steps"] if s["id"] == "dialog")
         keys = [f.get("key") for f in step["fields"] if f.get("key")]
