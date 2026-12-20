@@ -94,5 +94,13 @@
   "path": "docs/INDEX.md",
   "reason": "the treatments system (issue #2550): the authored vocabulary and its execution legs grow the files they extend, and design/story-scenes.md gains the treatments section",
   "to": 50385
+ },
+ {
+  "baseline": "design/docs-baseline.json",
+  "from": 18812,
+  "issue": "#2550",
+  "path": "design/suite-map.md",
+  "reason": "the treatments suite joins the suite record: design/suite-map.md names tests/unit/test_treatments.py in its unit section (issue #2550)",
+  "to": 18893
  }
 ]

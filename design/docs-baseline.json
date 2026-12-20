@@ -683,7 +683,7 @@
   },
  {
     "path": "design/suite-map.md",
-    "bytes": 18812,
+    "bytes": 18893,
     "raises": [
       {
         "from": null,
@@ -696,6 +696,12 @@
         "to": 18812,
         "reason": "the merge of main (issue #2539's camera direction) into the film build (issue #2542): the regenerated inventories and the suite record re-derived on the merged tree",
         "issue": "#2542"
+      },
+      {
+        "from": 18812,
+        "to": 18893,
+        "reason": "the treatments suite joins the suite record (design/suite-map.md names tests/unit/test_treatments.py)",
+        "issue": "#2550"
       }
     ]
   },
