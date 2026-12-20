@@ -175,7 +175,7 @@
  },
  {
     "path": "design/code-map.md",
-    "bytes": 14501,
+    "bytes": 14470,
     "raises": [
       {
         "from": 12272,
@@ -695,7 +695,7 @@
   },
  {
     "path": "design/suite-map.md",
-    "bytes": 19011,
+    "bytes": 18156,
     "raises": [
       {
         "from": null,
