@@ -169,7 +169,7 @@
  },
  {
     "path": "design/code-map.md",
-    "bytes": 14461,
+    "bytes": 14490,
     "raises": [
       {
         "from": 12272,
@@ -356,6 +356,12 @@
         "to": 14461,
         "reason": "the merge of main (issue #2539's camera direction) into the film build (issue #2542): the regenerated inventories and the suite record re-derived on the merged tree",
         "issue": "#2542"
+      },
+      {
+        "from": 14461,
+        "to": 14490,
+        "reason": "the code map's sync ticks the treatments system's two new modules (design/code-map.md)",
+        "issue": "#2550"
       }
     ]
   },
