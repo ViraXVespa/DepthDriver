@@ -6520,6 +6520,9 @@ class TerritoryCaseTests(unittest.TestCase):
         Their old values stand outside the tracked baseline, kept
         only by the standing record chain."""
         old = self.PRE_2531_TERRITORY_ACTION_FINGERPRINTS
+        self._assert_recorded_entries_read_stale(old)
+
+    def _assert_recorded_entries_read_stale(self, old):
         doc = {"schema": ledger_mod.SCHEMA, "cases": {
             case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
         self.assertEqual(ledger_mod.validate_doc(doc), [])
@@ -6539,13 +6542,7 @@ class TerritoryCaseTests(unittest.TestCase):
         judge changed. The old values are owed a re-run under
         the code as it now stands."""
         old = self.PRE_2539_ACTION_FINGERPRINTS
-        doc = {"schema": ledger_mod.SCHEMA, "cases": {
-            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
-        self.assertEqual(ledger_mod.validate_doc(doc), [])
-        cov = coverage_mod.coverage(doc)
-        for case_id in old:
-            expected = "skipped" if self.by_id[case_id].skip else "stale"
-            self.assertEqual(cov["cases"][case_id], expected, case_id)
+        self._assert_recorded_entries_read_stale(old)
 
     def test_workflow_entries_recorded_before_the_2539_camera_vocabulary_read_stale(self):
         """The workflow entries from before the camera vocabulary
@@ -6554,13 +6551,7 @@ class TerritoryCaseTests(unittest.TestCase):
         old values stand outside the tracked baseline, kept only
         by the standing record chain."""
         old = self.PRE_2539_WORKFLOW_FINGERPRINTS
-        doc = {"schema": ledger_mod.SCHEMA, "cases": {
-            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
-        self.assertEqual(ledger_mod.validate_doc(doc), [])
-        cov = coverage_mod.coverage(doc)
-        for case_id in old:
-            expected = "skipped" if self.by_id[case_id].skip else "stale"
-            self.assertEqual(cov["cases"][case_id], expected, case_id)
+        self._assert_recorded_entries_read_stale(old)
 
     def test_territory_entries_recorded_before_the_2539_camera_vocabulary_read_stale(self):
         """The territory entries from before the camera vocabulary
@@ -6569,13 +6560,7 @@ class TerritoryCaseTests(unittest.TestCase):
         old values stand outside the tracked baseline, kept only
         by the standing record chain."""
         old = self.PRE_2539_TERRITORY_ACTION_FINGERPRINTS
-        doc = {"schema": ledger_mod.SCHEMA, "cases": {
-            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
-        self.assertEqual(ledger_mod.validate_doc(doc), [])
-        cov = coverage_mod.coverage(doc)
-        for case_id in old:
-            expected = "skipped" if self.by_id[case_id].skip else "stale"
-            self.assertEqual(cov["cases"][case_id], expected, case_id)
+        self._assert_recorded_entries_read_stale(old)
 
     def test_entries_recorded_before_the_2542_video_execution_read_stale(self):
         """The twenty-four tracked entries from before the panels
@@ -6587,13 +6572,7 @@ class TerritoryCaseTests(unittest.TestCase):
         case's ask, fixture or judge changed. The old values
         are owed a re-run under the code as it now stands."""
         old = self.PRE_2542_ACTION_FINGERPRINTS
-        doc = {"schema": ledger_mod.SCHEMA, "cases": {
-            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
-        self.assertEqual(ledger_mod.validate_doc(doc), [])
-        cov = coverage_mod.coverage(doc)
-        for case_id in old:
-            expected = "skipped" if self.by_id[case_id].skip else "stale"
-            self.assertEqual(cov["cases"][case_id], expected, case_id)
+        self._assert_recorded_entries_read_stale(old)
     def test_entries_recorded_before_the_2601_reach_scoping_read_stale(self):
         """The twenty-four tracked entries from before the driver
         identity was scoped by exercised reach (issue #2601) read
@@ -6606,20 +6585,8 @@ class TerritoryCaseTests(unittest.TestCase):
         it now stands; behind this move, a leg's change owes only
         its carriers."""
         old = self.PRE_2601_ACTION_FINGERPRINTS
-        doc = {"schema": ledger_mod.SCHEMA, "cases": {
-            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
-        self.assertEqual(ledger_mod.validate_doc(doc), [])
-        cov = coverage_mod.coverage(doc)
-        for case_id in old:
-            expected = "skipped" if self.by_id[case_id].skip else "stale"
-            self.assertEqual(cov["cases"][case_id], expected, case_id)
-        doc = {"schema": ledger_mod.SCHEMA, "cases": {
-            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
-        self.assertEqual(ledger_mod.validate_doc(doc), [])
-        cov = coverage_mod.coverage(doc)
-        for case_id in old:
-            expected = "skipped" if self.by_id[case_id].skip else "stale"
-            self.assertEqual(cov["cases"][case_id], expected, case_id)
+        self._assert_recorded_entries_read_stale(old)
+        self._assert_recorded_entries_read_stale(old)
 
     def test_workflow_entries_recorded_before_the_2542_video_execution_read_stale(self):
         """The workflow entries from before the panels step
@@ -6628,13 +6595,7 @@ class TerritoryCaseTests(unittest.TestCase):
         run path. Their old values stand outside the tracked
         baseline, kept only by the standing record chain."""
         old = self.PRE_2542_WORKFLOW_FINGERPRINTS
-        doc = {"schema": ledger_mod.SCHEMA, "cases": {
-            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
-        self.assertEqual(ledger_mod.validate_doc(doc), [])
-        cov = coverage_mod.coverage(doc)
-        for case_id in old:
-            expected = "skipped" if self.by_id[case_id].skip else "stale"
-            self.assertEqual(cov["cases"][case_id], expected, case_id)
+        self._assert_recorded_entries_read_stale(old)
     def test_workflow_entries_recorded_before_the_2601_reach_scoping_read_stale(self):
         """The workflow entries from before the reach scoping read
         stale, the same read as the tracked set: their driver
@@ -6642,20 +6603,8 @@ class TerritoryCaseTests(unittest.TestCase):
         outside the tracked baseline, kept only by the standing
         record chain."""
         old = self.PRE_2601_WORKFLOW_FINGERPRINTS
-        doc = {"schema": ledger_mod.SCHEMA, "cases": {
-            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
-        self.assertEqual(ledger_mod.validate_doc(doc), [])
-        cov = coverage_mod.coverage(doc)
-        for case_id in old:
-            expected = "skipped" if self.by_id[case_id].skip else "stale"
-            self.assertEqual(cov["cases"][case_id], expected, case_id)
-        doc = {"schema": ledger_mod.SCHEMA, "cases": {
-            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
-        self.assertEqual(ledger_mod.validate_doc(doc), [])
-        cov = coverage_mod.coverage(doc)
-        for case_id in old:
-            expected = "skipped" if self.by_id[case_id].skip else "stale"
-            self.assertEqual(cov["cases"][case_id], expected, case_id)
+        self._assert_recorded_entries_read_stale(old)
+        self._assert_recorded_entries_read_stale(old)
 
     def test_territory_entries_recorded_before_the_2542_video_execution_read_stale(self):
         """The territory entries from before the panels step
@@ -6664,13 +6613,7 @@ class TerritoryCaseTests(unittest.TestCase):
         run path. Their old values stand outside the tracked
         baseline, kept only by the standing record chain."""
         old = self.PRE_2542_TERRITORY_ACTION_FINGERPRINTS
-        doc = {"schema": ledger_mod.SCHEMA, "cases": {
-            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
-        self.assertEqual(ledger_mod.validate_doc(doc), [])
-        cov = coverage_mod.coverage(doc)
-        for case_id in old:
-            expected = "skipped" if self.by_id[case_id].skip else "stale"
-            self.assertEqual(cov["cases"][case_id], expected, case_id)
+        self._assert_recorded_entries_read_stale(old)
     def test_territory_entries_recorded_before_the_2601_reach_scoping_read_stale(self):
         """The territory entries from before the reach scoping
         read stale, the same read as the tracked set: their
@@ -6678,20 +6621,8 @@ class TerritoryCaseTests(unittest.TestCase):
         stand outside the tracked baseline, kept only by the
         standing record chain."""
         old = self.PRE_2601_TERRITORY_ACTION_FINGERPRINTS
-        doc = {"schema": ledger_mod.SCHEMA, "cases": {
-            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
-        self.assertEqual(ledger_mod.validate_doc(doc), [])
-        cov = coverage_mod.coverage(doc)
-        for case_id in old:
-            expected = "skipped" if self.by_id[case_id].skip else "stale"
-            self.assertEqual(cov["cases"][case_id], expected, case_id)
-        doc = {"schema": ledger_mod.SCHEMA, "cases": {
-            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
-        self.assertEqual(ledger_mod.validate_doc(doc), [])
-        cov = coverage_mod.coverage(doc)
-        for case_id in old:
-            expected = "skipped" if self.by_id[case_id].skip else "stale"
-            self.assertEqual(cov["cases"][case_id], expected, case_id)
+        self._assert_recorded_entries_read_stale(old)
+        self._assert_recorded_entries_read_stale(old)
 
     def test_entries_recorded_before_the_2391_lore_floor_read_stale(self):
         """The twenty-four tracked entries from before the
@@ -6706,13 +6637,7 @@ class TerritoryCaseTests(unittest.TestCase):
         The old values are owed a re-run under the code as it now
         stands."""
         old = self.PRE_2391_ACTION_FINGERPRINTS
-        doc = {"schema": ledger_mod.SCHEMA, "cases": {
-            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
-        self.assertEqual(ledger_mod.validate_doc(doc), [])
-        cov = coverage_mod.coverage(doc)
-        for case_id in old:
-            expected = "skipped" if self.by_id[case_id].skip else "stale"
-            self.assertEqual(cov["cases"][case_id], expected, case_id)
+        self._assert_recorded_entries_read_stale(old)
 
     def test_workflow_entries_recorded_before_the_2391_lore_floor_read_stale(self):
         """The workflow entries from before the voiceless-picture
