@@ -900,10 +900,10 @@ class HostGuardTests(unittest.TestCase):
     shapes stand unaffected."""
 
     def test_windows_shaped(self):
-        self.assertTrue(gf.windows_shaped(r"C:\Users\Vira\Muse\queue"))
-        self.assertTrue(gf.windows_shaped("C:/Users/Vira/Muse/queue"))
+        self.assertTrue(gf.windows_shaped(r"D:\Users\Somewhere\queue"))
+        self.assertTrue(gf.windows_shaped("D:/Users/Somewhere/queue"))
         self.assertTrue(gf.windows_shaped(r"\\host\share\queue"))
-        self.assertFalse(gf.windows_shaped("/home/hatch/queue"))
+        self.assertFalse(gf.windows_shaped("/home/user/queue"))
         self.assertFalse(gf.windows_shaped("relative/queue"))
         self.assertFalse(gf.windows_shaped(""))
 

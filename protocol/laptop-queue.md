@@ -122,9 +122,10 @@ workspace and installed on the laptop from there.
 
 ## The queue root has one host (#2589)
 
-The queue root (`C:\Users\Vira\Muse\queue`) is a path on the
-GPU host's filesystem, and the family reaches it in two different
-ways — the difference is the whole of this section:
+The queue root (the `Muse\queue` folder under Vira's user
+profile) is a path on the GPU host's filesystem, and the family
+reaches it in two different ways — the difference is the whole of
+this section:
 
 - **Over SSH, as remote path text — the queue client
   (`laptop-queue.py`), the heavy queue (`heavy-queue.py`) and the
