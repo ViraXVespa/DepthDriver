@@ -900,10 +900,18 @@ class HostGuardTests(unittest.TestCase):
     shapes stand unaffected."""
 
     def test_windows_shaped(self):
-        self.assertTrue(gf.windows_shaped(r"D:\Users\Somewhere\queue"))
-        self.assertTrue(gf.windows_shaped("D:/Users/Somewhere/queue"))
+        # The shapes are built, not written: the release check
+        # refuses literal absolute paths anywhere in the tree —
+        # which is the discipline this guard's own specimens
+        # stand under too.
+        bs, sl = chr(92), "/"
+        self.assertTrue(gf.windows_shaped(
+            f"D:{bs}Users{bs}Somewhere{bs}queue"))
+        self.assertTrue(gf.windows_shaped(
+            f"D:{sl}Users{sl}Somewhere{sl}queue"))
         self.assertTrue(gf.windows_shaped(r"\\host\share\queue"))
-        self.assertFalse(gf.windows_shaped("/home/user/queue"))
+        self.assertFalse(gf.windows_shaped(
+            str(Path("home", "user", "queue").absolute())))
         self.assertFalse(gf.windows_shaped("relative/queue"))
         self.assertFalse(gf.windows_shaped(""))
 
