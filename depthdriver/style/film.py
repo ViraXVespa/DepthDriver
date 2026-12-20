@@ -40,6 +40,19 @@ What the compile names but does not invent:
 - Action direction has no field of its own yet (issue #2541): the
   caller's adjust words carry the action, in the segment prompt's
   adjust slot, until the field stands.
+- A panel's spoken lines ride its segment as mouth direction
+  (issue #2545): the compile walks the script step's beats — a
+  beat with no panel named plays on the previous beat's panel, as
+  the design states — resolves each beat's dialogue keys against
+  the speaker's own dialog lines, and derives each line's viseme
+  track (style/lipsync.py) keyed to its beat. The segment carries
+  the tracks as its `lines` and speaks their direction in its
+  prompt (lipsync.mouth_words). A line the record cannot resolve —
+  a key the speaker's dialog does not hold, a speaker with no
+  subject behind it, a player-character beat, whose lines have no
+  dialog home in the store — derives no track and is named in the
+  plan's notes, never silently dropped and never filled with
+  invented text.
 - The last frame is the next panel's approved picture, when the next
   panel in table order holds one — the strongest continuity instrument
   the video leg has (the issue's own words). Whether it is *fed* is the
@@ -54,6 +67,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from depthdriver.core import pictures as picreg
+from depthdriver.style import lipsync
 from depthdriver.style import panels as panel_comp
 
 # The file kinds that are not a panel's still (style/panels.py's reading,
@@ -148,13 +162,16 @@ def move_words(row: dict) -> str | None:
     return words
 
 
-def segment_prompt(game, store, panel: str, row: dict, adjust: str = "") -> str:
+def segment_prompt(game, store, panel: str, row: dict, adjust: str = "",
+                   mouth: str | None = None) -> str:
     """One segment's prompt: the panel's own composition, its camera
-    move spoken as motion, and the caller's adjust words — the slot
-    action direction rides in until its own field stands (issue
-    #2541). A composition the record cannot honour (a cast id with no
-    subject behind it) refuses as a FilmError in the same plain words
-    the composition itself uses."""
+    move spoken as motion, the mouth direction of the lines spoken
+    over it (issue #2545 — the compile composes it from the lines'
+    tracks, lipsync.mouth_words), and the caller's adjust words —
+    the slot action direction rides in until its own field stands
+    (issue #2541). A composition the record cannot honour (a cast
+    id with no subject behind it) refuses as a FilmError in the
+    same plain words the composition itself uses."""
     try:
         words = panel_comp.panel_words(game, store, panel, row)
     except panel_comp.PanelError as exc:
@@ -163,15 +180,130 @@ def segment_prompt(game, store, panel: str, row: dict, adjust: str = "") -> str:
     move = move_words(row)
     if move:
         bits.append(move[0].upper() + move[1:] + ".")
+    if mouth:
+        bits.append(mouth)
     if adjust and adjust.strip():
         bits.append(adjust.strip())
     return " ".join(bits)
 
 
+def _beat_rows(doc: dict) -> list[dict]:
+    """The script step's beat rows, in script order (the scene's
+    script data stands in its `script` section, the reading
+    data/__init__.py's scene validator uses)."""
+    section = (doc.get("sections") or {}).get("script") or {}
+    data = section.get("data") or {}
+    return [b for b in data.get("beats") or [] if isinstance(b, dict)]
+
+
+def _line_keys(beat: dict) -> list[str]:
+    """A beat's dialogue keys, in order: the table's list form, or
+    the newline form a hand-authored table may carry."""
+    raw = beat.get("lines")
+    if isinstance(raw, str):
+        raw = raw.splitlines()
+    return [str(k).strip() for k in raw or [] if str(k).strip()]
+
+
+def _dialog_texts(store, speaker_id: str) -> dict[str, str]:
+    """One subject's dialogue lines by key: its dialog step's lines
+    table (the npc type's home) or its dialog facet's, whichever the
+    record carries — the reading data/__init__.py's dialog index
+    uses. A subject the store does not hold contributes nothing."""
+    if store is None or not speaker_id or not store.exists(speaker_id):
+        return {}
+    doc = store.load(speaker_id)
+    containers = []
+    section = (doc.get("sections") or {}).get("dialog")
+    if isinstance(section, dict) and isinstance(section.get("data"), dict):
+        containers.append(section["data"])
+    facet = (doc.get("facets") or {}).get("dialog")
+    if isinstance(facet, dict):
+        containers.append(facet)
+    texts: dict[str, str] = {}
+    for data in containers:
+        for row in data.get("lines") or []:
+            if isinstance(row, dict) and str(row.get("key") or "").strip():
+                texts[str(row["key"]).strip()] = str(row.get("text") or "")
+    return texts
+
+
+def panel_lines(store, doc: dict, panel: str, *, seconds: float | None) -> tuple[list[dict], list[str]]:
+    """(the spoken lines a panel carries, the notes naming the ones
+    it cannot) for one panel of a scene: every beat that plays on
+    the panel — its own panel named, or the panel carried forward
+    over a beat that names none — contributes its lines in script
+    order. Each resolved line's track is derived from its text
+    (style/lipsync.py), keyed to its beat's place and its dialogue
+    key, and fitted to its share of the segment's seconds when the
+    compile carries one (the shares are proportional to the lines'
+    estimates, and each track's `at` is where it starts inside the
+    segment). A line that cannot be resolved is named in the notes
+    and derives nothing."""
+    lines: list[dict] = []
+    notes: list[str] = []
+    current = ""
+    for place, beat in enumerate(_beat_rows(doc), start=1):
+        named = str(beat.get("panel") or "").strip()
+        if named:
+            current = named
+        if current != panel:
+            continue
+        keys = _line_keys(beat)
+        if not keys:
+            continue
+        if beat.get("player"):
+            notes.append(f"beat {place} is spoken by the player character, whose "
+                         f"lines have no dialog home in the store — no mouth "
+                         f"track is derived for {' or '.join(keys)}")
+            continue
+        ref = str(beat.get("speaker") or "").strip()
+        speaker_doc = panel_comp.cast_subject(store, ref) if ref and store is not None else None
+        if speaker_doc is None:
+            notes.append(f"beat {place} names speaker {ref or '(none)'}, but there is "
+                         f"no subject behind it to hold its lines — no mouth track "
+                         f"is derived for {' or '.join(keys)}")
+            continue
+        texts = _dialog_texts(store, str(speaker_doc.get("id") or ""))
+        for key in keys:
+            text = texts.get(key)
+            if text is None:
+                notes.append(f"beat {place} names line {key!r}, which "
+                             f"{speaker_doc.get('name') or ref}'s dialog does not "
+                             f"hold — no mouth track is derived for it")
+                continue
+            if not text.strip():
+                notes.append(f"beat {place} names line {key!r}, which stands "
+                             f"empty in {speaker_doc.get('name') or ref}'s dialog "
+                             f"— no mouth track is derived for it")
+                continue
+            track = lipsync.track_for_line(text, key=key,
+                                           speaker=str(speaker_doc.get("id") or ""),
+                                           beat=place)
+            lines.append({"speaker": str(speaker_doc.get("name") or ref),
+                          "speaker_id": str(speaker_doc.get("id") or ""),
+                          "track": track, "at": 0.0})
+    if seconds is not None and lines:
+        total = sum(float(l["track"]["estimated_seconds"]) for l in lines)
+        if total > 0:
+            at = 0.0
+            for line in lines:
+                share = float(seconds) * float(line["track"]["estimated_seconds"]) / total
+                line["track"] = lipsync.fit_track(line["track"], round(share, 3),
+                                                  fit="segment")
+                line["at"] = round(at, 3)
+                at += share
+    return lines, notes
+
+
 def _segment(game, store, doc: dict, step: str, rows: list[dict], row: dict,
-             *, seconds: float | None, takes: int, adjust: str) -> dict | None:
+             *, seconds: float | None, takes: int, adjust: str,
+             notes: list[str] | None = None) -> dict | None:
     """One panel row's segment, or None — with the problem recorded on
-    `problems` — when the row cannot be filmed as it stands."""
+    `problems` — when the row cannot be filmed as it stands. The
+    segment carries the panel's spoken lines with their mouth
+    tracks (panel_lines) and speaks their direction in its prompt;
+    the lines it cannot resolve are named on the plan's `notes`."""
     panel = str(row.get("id") or "")
     first = panel_picture(doc, game.root, step, panel)
     if first is None:
@@ -185,12 +317,25 @@ def _segment(game, store, doc: dict, step: str, rows: list[dict], row: dict,
         nxt = panel_picture(doc, game.root, step, following)
         if nxt is not None:
             last, last_panel = nxt, following
+    lines, line_notes = panel_lines(store, doc, panel, seconds=seconds)
+    if notes is not None:
+        notes.extend(line_notes)
+    speakers = {l["speaker_id"] for l in lines}
+    others = False
+    if store is not None:
+        for entry in row.get("cast") or []:
+            cdoc = panel_comp.cast_subject(store, str(entry).strip())
+            if cdoc is not None and str(cdoc.get("id") or "") not in speakers:
+                others = True
+                break
+    mouth = lipsync.mouth_words(lines, others=others)
     return {"panel": panel,
-            "prompt": segment_prompt(game, store, panel, row, adjust),
+            "prompt": segment_prompt(game, store, panel, row, adjust, mouth=mouth),
             "first_frame": str(first.get("kept") or first["path"]),
             "last_frame": str(last.get("kept") or last["path"]) if last else None,
             "last_panel": last_panel,
-            "seconds": seconds, "takes": takes}
+            "seconds": seconds, "takes": takes,
+            "lines": lines}
 
 
 def compile_scene(game, store, doc: dict, step: str, *, seconds: float | None = None,
@@ -204,13 +349,15 @@ def compile_scene(game, store, doc: dict, step: str, *, seconds: float | None = 
     fields = ((doc.get("sections") or {}).get(step) or {}).get("data") or {}
     rows = panel_comp.panel_rows(fields)
     segments = []
+    notes: list[str] = []
     for row in rows:
         if not str(row.get("id") or "") or not row_wants_clip(row):
             continue
         segments.append(_segment(game, store, doc, step, rows, row,
-                                 seconds=seconds, takes=takes, adjust=adjust))
+                                 seconds=seconds, takes=takes, adjust=adjust,
+                                 notes=notes))
     return {"schema": "dd.film-plan/1", "subject": doc.get("id"), "step": step,
-            "segments": segments}
+            "segments": segments, "notes": notes}
 
 
 def compile_panel(game, store, doc: dict, step: str, panel: str, *,
@@ -228,10 +375,11 @@ def compile_panel(game, store, doc: dict, step: str, panel: str, *,
                         if r.get("id")) or "none yet"
         raise FilmError(f"There is no panel called {panel} on this step. "
                         f"Its panels are: {ids}.")
+    notes: list[str] = []
     segment = _segment(game, store, doc, step, panel_comp.panel_rows(fields), row,
-                       seconds=seconds, takes=takes, adjust=adjust)
+                       seconds=seconds, takes=takes, adjust=adjust, notes=notes)
     return {"schema": "dd.film-plan/1", "subject": doc.get("id"), "step": step,
-            "segments": [segment]}
+            "segments": [segment], "notes": notes}
 
 
 def frames_for(segment: dict, root, *, slots: int | None = None,

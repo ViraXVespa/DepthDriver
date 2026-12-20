@@ -137,6 +137,7 @@ line.
 | test_keyreg | Imaging | `tests/unit/test_keyreg.py` |
 | test_keyset | Drivers | `tests/unit/test_keyset.py` |
 | test_link_index | Core store & flow | `tests/unit/test_link_index.py` |
+| test_lipsync | Style + Drivers | `tests/unit/test_lipsync.py` |
 | test_look | Imaging | `tests/unit/test_look.py` |
 | test_lora | Game data | `tests/unit/test_lora.py` |
 | test_marching | Imaging | `tests/unit/test_marching.py` |
