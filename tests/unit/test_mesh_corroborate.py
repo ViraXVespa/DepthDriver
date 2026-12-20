@@ -509,6 +509,45 @@ class Corroborate(unittest.TestCase):
         mine = [r for r in held if r["class"] == "panel"]
         self.assertEqual(mine[0]["outcome"], cor.REFUTED, mine[0])
 
+    # -- the corroboration standard (#2626) ----------------------------
+
+    def test_a_missing_part_claim_abstains_on_a_panelled_mesh(self):
+        # The object rule: the panelled figure's head stands, but its
+        # front silhouette is the plaque's outline — the head step
+        # reads the rectangle's top (1.0) and corroborated the
+        # standing head as missing at two bars. On a panelled mesh
+        # the missing-part check abstains, naming the panel verdict;
+        # the structural channel raises no part suspicion from the
+        # plaque's outline either.
+        results = self.settle("The head is missing.", self.ctx_panel)
+        mine = [r for r in results if r["class"] == "missing_part"]
+        self.assertEqual(mine[0]["outcome"], cor.INDETERMINATE, mine[0])
+        self.assertIn("panel", mine[0]["reason"])
+        fired = cor.structural_suspicions(self.ctx_panel, declared_parts=DECLARED)
+        self.assertEqual([s for s in fired if s["class"] in ("missing_part", "duplicated_part")], [])
+
+    def test_the_channel_raises_a_distribution_duplication_side_named(self):
+        # A detached copy of the extended arm, standing further
+        # right: the arm band holds two masses, both on the right,
+        # under a total at the declared count. The un-sided claim
+        # still refutes on the total (the claim-form doctrine,
+        # #2140); the structural channel raises its finding in the
+        # form its evidence supports — the duplication, side-named.
+        b = _Builder()
+        for name, box in PARTS.items():
+            b.box(*box)
+        b.box(1.10, 1.65, 1.30, 1.45, -0.05, 0.05)
+        pos, faces = b.build()
+        ctx = cor.load_context(
+            glb.write_glb(Path(self.dir.name) / "armcopy.glb", pos, faces), self.reference)
+        results = self.settle("The figure has two arms.", ctx)
+        mine = [r for r in results if r["class"] == "duplicated_part"]
+        self.assertEqual(mine[0]["outcome"], cor.REFUTED, mine[0])
+        fired = cor.structural_suspicions(ctx, declared_parts=DECLARED)
+        dup = [s for s in fired if s["class"] == "duplicated_part" and s["part"] == "arm"]
+        self.assertEqual(len(dup), 1, fired)
+        self.assertEqual(dup[0]["side"], "right", dup[0])
+
     # -- the panel verdict rides the context (#2321) -------------------
 
     _PANEL_CLAIM = {"class": "panel", "part": None, "side": None,
