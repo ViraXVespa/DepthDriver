@@ -1,0 +1,230 @@
+"""Deterministic treatments: the post half of the treatment system
+(issue #2550), applied exactly.
+
+A treatment of post nature is a pure function of (picture, kind,
+strength, seed): the same frame treated twice under the same
+treatment is byte-identical, and nothing outside the treatment's own
+terms moves — the alpha channel is carried untouched, and a strength
+of zero returns the picture unchanged. That purity is the point of
+the split (style/treatments.py): what can be computed exactly is
+never asked of a model.
+
+The kinds and their terms:
+
+- ``blur`` — a Gaussian blur whose radius grows with strength.
+- ``chromatic-aberration`` — the red channel scaled a breath outward
+  from the centre and the blue a breath inward, the offset growing
+  with strength: colour fringing at the edges, the centre steady.
+- ``glitch`` — seeded horizontal slice displacement: a number of
+  bands growing with strength, each rolled sideways by a seeded
+  amount, some bands rolling the red channel further.
+- ``vignette`` — a radial darkening that starts past the frame's
+  middle and deepens with strength; the centre is untouched.
+- ``color-grade`` — a tint multiplied over the whole frame, mixed in
+  by strength (the kit's night-is-a-grade shape: a tone over
+  everything, never a repaint). The tint is named from
+  style/treatments.py's GRADE_TINTS; unnamed is `cool`.
+- ``monochrome`` — the frame's luminance, mixed in by strength,
+  tinted when a tint is named.
+- ``grain`` — seeded monochrome noise, its amplitude growing with
+  strength.
+
+Seeded kinds take their seed from the caller: the `treat` op's
+--seed for a still (default 0, so a repeated call repeats exactly),
+and the film leg's per-treatment seed plus the frame's index for a
+clip — so a clip's grain and glitch *move* from frame to frame while
+every static kind holds identical, and re-treating the same clip
+reproduces the same treated clip.
+
+``treat_clip`` is the film leg's form: a clip's frames are decoded
+in order (passthrough sync, so a frame's index is the decoder's own
+count — the seqextract lesson in clip/edit.py), treated in order,
+and re-encoded in the clip tools' standing H.264 form at the
+source's own frame rate, its soundtrack stream-copied across. The
+frame count is verified against the decode before the treated file
+takes the take's place; a clip that cannot be treated raises, in
+plain words, rather than standing untreated under a treated name.
+"""
+from __future__ import annotations
+
+import tempfile
+from pathlib import Path
+
+import numpy as np
+from PIL import Image, ImageFilter
+
+from depthdriver.style.treatments import DEFAULT_TINT, GRADE_TINTS
+
+POST_KINDS = ("blur", "chromatic-aberration", "glitch", "vignette",
+              "color-grade", "monochrome", "grain")
+
+
+def _check(kind: str, strength: float) -> None:
+    if kind not in POST_KINDS:
+        raise ValueError(f"there is no post treatment called {kind!r} — "
+                         f"the post kinds are: {', '.join(POST_KINDS)}")
+    if not 0.0 <= float(strength) <= 1.0:
+        raise ValueError(f"a treatment's strength is 0 to 1, not {strength!r}")
+
+
+def _tint(look: str) -> tuple[float, float, float]:
+    name = str(look or "").strip().lower() or DEFAULT_TINT
+    if name not in GRADE_TINTS:
+        raise ValueError(f"there is no grade tint called {name!r} — "
+                         f"the tints are: {', '.join(GRADE_TINTS)}")
+    return GRADE_TINTS[name]
+
+
+def _aberration(rgb: Image.Image, strength: float) -> Image.Image:
+    w, h = rgb.size
+    e = strength * 0.03
+    if e <= 0:
+        return rgb
+
+    def scaled(channel: Image.Image, factor: float) -> Image.Image:
+        nw, nh = max(1, round(w * factor)), max(1, round(h * factor))
+        resized = channel.resize((nw, nh), Image.BICUBIC)
+        if factor >= 1:
+            x, y = (nw - w) // 2, (nh - h) // 2
+            return resized.crop((x, y, x + w, y + h))
+        canvas = Image.new("L", (w, h), 0)
+        canvas.paste(resized, ((w - nw) // 2, (h - nh) // 2))
+        return canvas
+
+    r, g, b = rgb.split()
+    return Image.merge("RGB", (scaled(r, 1 + e), g, scaled(b, 1 - e)))
+
+
+def _glitch(arr: np.ndarray, strength: float, seed: int) -> np.ndarray:
+    h, w, _ = arr.shape
+    rng = np.random.default_rng(seed)
+    out = arr.copy()
+    bands = 1 + int(strength * 10)
+    max_dx = max(1, int(w * 0.08 * strength))
+    for _ in range(bands):
+        y = int(rng.integers(0, h))
+        bh = int(rng.integers(1, max(2, int(h * 0.06)) + 1))
+        dx = int(rng.integers(-max_dx, max_dx + 1))
+        if dx == 0:
+            continue
+        out[y:y + bh] = np.roll(out[y:y + bh], dx, axis=1)
+        if rng.random() < 0.5:
+            out[y:y + bh, :, 0] = np.roll(out[y:y + bh, :, 0], dx, axis=1)
+    return out
+
+
+def _vignette(arr: np.ndarray, strength: float) -> np.ndarray:
+    h, w, _ = arr.shape
+    yy, xx = np.mgrid[0:h, 0:w]
+    d = np.sqrt(((xx - (w - 1) / 2) / (w / 2)) ** 2 +
+                ((yy - (h - 1) / 2) / (h / 2)) ** 2)
+    fall = np.clip((d - 0.55) / 0.85, 0.0, 1.0) ** 1.5
+    return arr * (1.0 - strength * 0.8 * fall)[..., None]
+
+
+def treat_rgb(arr: np.ndarray, kind: str, strength: float, *,
+              seed: int = 0, look: str = "") -> np.ndarray:
+    """One RGB frame (float or uint8 array) under one post treatment."""
+    _check(kind, strength)
+    strength = float(strength)
+    if strength == 0.0:
+        return arr
+    if kind in ("blur", "chromatic-aberration"):
+        im = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), "RGB")
+        if kind == "blur":
+            im = im.filter(ImageFilter.GaussianBlur(radius=strength * 6.0))
+        else:
+            im = _aberration(im, strength)
+        return np.asarray(im).astype(np.float32)
+    out = arr.astype(np.float32)
+    if kind == "glitch":
+        out = _glitch(out, strength, seed)
+    elif kind == "vignette":
+        out = _vignette(out, strength)
+    elif kind == "color-grade":
+        tint = np.array(_tint(look), dtype=np.float32)
+        out = out * (1.0 - strength) + (out * tint) * strength
+    elif kind == "monochrome":
+        lum = out @ np.array([0.299, 0.587, 0.114], dtype=np.float32)
+        tint = np.array(_tint(look) if str(look or "").strip() else (1.0, 1.0, 1.0),
+                        dtype=np.float32)
+        out = out * (1.0 - strength) + (lum[..., None] * tint) * strength
+    elif kind == "grain":
+        rng = np.random.default_rng(seed)
+        noise = rng.normal(0.0, strength * 30.0, out.shape[:2])[..., None]
+        out = out + noise
+    return out
+
+
+def treat_image(im: Image.Image, kind: str, strength: float, *,
+                seed: int = 0, look: str = "") -> Image.Image:
+    """One picture under one post treatment: RGB treated, alpha
+    carried untouched, the picture's own mode restored."""
+    _check(kind, strength)
+    rgba = im.convert("RGBA")
+    arr = np.asarray(rgba).astype(np.float32)
+    treated = treat_rgb(arr[..., :3], kind, strength, seed=seed, look=look)
+    out = np.dstack([np.clip(treated, 0, 255), arr[..., 3]]).astype(np.uint8)
+    treated_im = Image.fromarray(out, "RGBA")
+    return treated_im.convert("RGB") if im.mode == "RGB" else treated_im
+
+
+def apply_treatments(im: Image.Image, treatments: list[dict],
+                     frame_index: int = 0) -> Image.Image:
+    """One picture under a resolved treatment list, in the list's
+    order (style/treatments.py's fixed application order): each
+    treatment's seed advanced by the frame's index, so a sequence's
+    seeded kinds move and its static kinds hold."""
+    out = im
+    for t in treatments:
+        out = treat_image(out, str(t["kind"]), float(t["strength"]),
+                          seed=int(t.get("seed") or 0) + frame_index,
+                          look=str(t.get("look") or ""))
+    return out
+
+
+def treat_clip(path, treatments: list[dict]) -> dict:
+    """One clip file under a resolved treatment list, treated in
+    place: the treated encode takes the file's place only after its
+    frame count reads back equal to the decode's. Returns the facts
+    {frames, fps, treatments}."""
+    from depthdriver.clip import ClipError, probe, run
+    from depthdriver.clip.edit import H264, frame_count
+
+    src = Path(path)
+    facts = probe(src)
+    video = next((s for s in facts.get("streams", []) if s.get("codec_type") == "video"), None)
+    if video is None:
+        raise ClipError(f"{src.name} holds no video stream to treat")
+    num, _, den = str(video.get("r_frame_rate") or "0/1").partition("/")
+    fps = float(num) / float(den or 1) if float(den or 1) else 0.0
+    if fps <= 0:
+        raise ClipError(f"{src.name} reports no frame rate to treat at")
+    has_audio = any(s.get("codec_type") == "audio" for s in facts.get("streams", []))
+    # The work stands beside the take: the treated encode takes the
+    # file's place by rename, which only holds on one device — and a
+    # clip's frames have no business on a small temp volume besides.
+    with tempfile.TemporaryDirectory(dir=src.parent, prefix=".treat-") as td:
+        work = Path(td)
+        run(["-i", str(src), "-vsync", "0", str(work / "frame-%04d.png")])
+        frames = sorted(work.glob("frame-*.png"))
+        if not frames:
+            raise ClipError(f"no frames decoded from {src.name}")
+        for i, frame_path in enumerate(frames):
+            with Image.open(frame_path) as im:
+                treated = apply_treatments(im.convert("RGBA"), treatments, frame_index=i)
+            treated.convert("RGB").save(frame_path)
+        out = work / "treated.mp4"
+        args = ["-framerate", f"{fps:.5f}".rstrip("0").rstrip("."), "-i",
+                str(work / "frame-%04d.png")]
+        if has_audio:
+            args += ["-i", str(src), "-map", "0:v", "-map", "1:a", "-c:a", "copy"]
+        args += ["-vf", "pad=ceil(iw/2)*2:ceil(ih/2)*2", *H264, str(out)]
+        run(args)
+        got = frame_count(out)
+        if got != len(frames):
+            raise ClipError(f"the treated clip holds {got} frames, not the "
+                            f"{len(frames)} that were decoded from {src.name}")
+        out.replace(src)
+    return {"frames": len(frames), "fps": fps,
+            "treatments": [str(t.get("id") or t["kind"]) for t in treatments]}
