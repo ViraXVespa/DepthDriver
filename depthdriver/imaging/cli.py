@@ -916,6 +916,17 @@ def t_hue_band(a):
             "outputs": [_save(out, _out(a, a.image, "hue-band"))]}
 
 
+def t_treat(a):
+    import numpy as np
+
+    from . import treat as treat_mod
+    im = imgio.load(a.image)
+    out = treat_mod.treat_image(im, a.kind, a.strength, seed=a.seed, look=a.look or "")
+    moved = int((np.asarray(out)[..., :3] != np.asarray(im)[..., :3]).any(-1).sum())
+    return {"moved_px": moved, "kind": a.kind, "strength": a.strength, "seed": a.seed,
+            "outputs": [_save(out, _out(a, a.image, "treat"))]}
+
+
 def _seq_outs(a, frames_in, out):
     d = Path(a.out_dir) if a.out_dir else Path(OUT_DIR) / "sequence"
     return [_save(f, d / Path(p).name) for f, p in zip(out, frames_in)]
@@ -1756,6 +1767,17 @@ def _setup_hue_band(p):
     _out_flag(p)
 
 
+def _setup_treat(p):
+    from .treat import POST_KINDS
+
+    _image(p)
+    _a(p, "--kind", required=True, choices=list(POST_KINDS), help="the post treatment to apply (issue #2550)")
+    _a(p, "--strength", type=float, required=True, help="the treatment's strength, 0 to 1")
+    _a(p, "--seed", type=int, default=0, help="the seed for the seeded kinds (grain, glitch); the same seed repeats exactly (default 0)")
+    _a(p, "--look", help="the tint a color-grade or monochrome names (cool, warm, sepia, faded; default cool)")
+    _out_flag(p)
+
+
 def _setup_unfake(p):
     _image(p); _a(p, "--colors", type=int, default=0, help="structure colours for the rebuild (0 = pick from the picture; clamped to 16-48)")
     _a(p, "--detect-only", action="store_true", help="only report the grid that would be recovered"); _out_flag(p)
@@ -2003,6 +2025,7 @@ tool("Colour", "palette", "dominant colours and how many colours are used. Not f
 tool("Colour", "snap", "repaint to a palette, or reduce to N colours. Not for listing colours, use palette; not for a frame sequence, use snap-seq", t_snap, _setup_snap)
 tool("Colour", "ladder", "the stepped states between two graded states of one sprite — plain to finished — mixed at each t and snapped to the palette both states share, the two ends byte-identical to the inputs. Not for repainting one picture to a palette, use snap; not for a frame sequence, use snap-seq", t_ladder, _setup_ladder)
 tool("Colour", "hue-band", "rotate one hue band of a picture by a stated number of degrees: the band's colours move with their shading kept, every other colour is byte-untouched. Not for repainting to a palette, use snap; not for correcting locked colours onto their canon, use colour-fix", t_hue_band, _setup_hue_band)
+tool("Colour", "treat", "apply one deterministic post treatment to a picture (issue #2550): blur, chromatic-aberration, glitch, vignette, color-grade, monochrome or grain, at a strength of 0 to 1 — a pure function of the picture, the kind, the strength and the seed, so the same treatment of the same picture is byte-identical. The stills leg of a scene's authored treatments; a film take's treatments are applied by the film job itself. Not for repainting to a palette, use snap", t_treat, _setup_treat)
 tool("Colour", "normal-map", "make a normal map from the picture itself (silhouette pillow plus shading relief)", t_normal_map, _setup_normal_map)
 tool("Colour", "material-maps", "make the normal map's companions from the picture itself (height, roughness, emissive) plus a lit preview under a few point lights", t_material_maps, _setup_material_maps)
 tool("Colour", "snap-seq", "quantize a frame sequence to one shared palette, holding each pixel's previous colour within an OKLab margin so it does not flicker", t_snap_seq, _setup_snap_seq)

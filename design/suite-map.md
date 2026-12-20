@@ -226,6 +226,7 @@ line.
 | test_temp_trees | no row — it proves the test suite's own temp-tree reaper (tests/helpers.py); test support, claimed by no row under #590 | `tests/unit/test_temp_trees.py` |
 | test_tile_seam | ComfyUI client | `tests/unit/test_tile_seam.py` |
 | test_train | Game data | `tests/unit/test_train.py` |
+| test_treatments | Style + Imaging + Studio | `tests/unit/test_treatments.py` |
 | test_triage_page | Repo tooling | `tests/unit/test_triage_page.py` |
 | test_trigger_evals | MCP server | `tests/unit/test_trigger_evals.py` |
 | test_tune | Drivers | `tests/unit/test_tune.py` |

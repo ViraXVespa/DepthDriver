@@ -61,6 +61,17 @@ What the compile names but does not invent:
   is fed both frames; a route that takes one is fed the first frame
   alone, and the segment's standing last frame is named as unfed —
   never silently dropped.
+- A segment's authored treatments (issue #2550) resolve at compile
+  time, the way its prompt does: the generative kinds are already in
+  the segment's prompt, spoken by the one panel composition; the post
+  kinds targeting the frame stand on the segment as data (kind,
+  effective strength, look, seed — style/treatments.py's resolution),
+  and the film job applies them to the take's frames after the render.
+  A post treatment naming one layer does not execute on a take — a
+  take is a composite — so it stands in the segment's
+  `treatment_notes`, stated in the plan and logged by the job, the
+  way an unfed last frame is a stated fact: it belongs to the stills
+  leg, where the `treat` op applies it to that layer's picture.
 """
 from __future__ import annotations
 
@@ -69,6 +80,7 @@ from pathlib import Path
 from depthdriver.core import pictures as picreg
 from depthdriver.style import lipsync
 from depthdriver.style import panels as panel_comp
+from depthdriver.style import treatments as treat_mod
 
 # The file kinds that are not a panel's still (style/panels.py's reading,
 # the studio stills list's derivation): a cast picture is a still — a
@@ -163,6 +175,7 @@ def move_words(row: dict) -> str | None:
 
 
 def segment_prompt(game, store, panel: str, row: dict, adjust: str = "",
+                   fields: dict | None = None,
                    mouth: str | None = None) -> str:
     """One segment's prompt: the panel's own composition, its camera
     move spoken as motion, the mouth direction of the lines spoken
@@ -173,7 +186,7 @@ def segment_prompt(game, store, panel: str, row: dict, adjust: str = "",
     id with no subject behind it) refuses as a FilmError in the
     same plain words the composition itself uses."""
     try:
-        words = panel_comp.panel_words(game, store, panel, row)
+        words = panel_comp.panel_words(game, store, panel, row, fields=fields)
     except panel_comp.PanelError as exc:
         raise FilmError(str(exc)) from None
     bits = [words] if words else []
@@ -317,6 +330,15 @@ def _segment(game, store, doc: dict, step: str, rows: list[dict], row: dict,
         nxt = panel_picture(doc, game.root, step, following)
         if nxt is not None:
             last, last_panel = nxt, following
+    fields = ((doc.get("sections") or {}).get(step) or {}).get("data") or {}
+    resolved = treat_mod.post_treatments(fields, panel)
+    frame_post = [t for t in resolved if t["layer"] == "frame"]
+    treatment_notes = [
+        f"panel {panel}: treatment {t['id'] or t['kind']} ({t['kind']}) targets "
+        f"the {t['layer']} layer — a film take is a composite, so this leg does "
+        f"not apply it; it stands for the stills leg, where the img treat op "
+        f"applies it to that layer's picture"
+        for t in resolved if t["layer"] != "frame"]
     lines, line_notes = panel_lines(store, doc, panel, seconds=seconds)
     if notes is not None:
         notes.extend(line_notes)
@@ -330,10 +352,13 @@ def _segment(game, store, doc: dict, step: str, rows: list[dict], row: dict,
                 break
     mouth = lipsync.mouth_words(lines, others=others)
     return {"panel": panel,
-            "prompt": segment_prompt(game, store, panel, row, adjust, mouth=mouth),
+            "prompt": segment_prompt(game, store, panel, row, adjust,
+                                     fields=fields, mouth=mouth),
             "first_frame": str(first.get("kept") or first["path"]),
             "last_frame": str(last.get("kept") or last["path"]) if last else None,
             "last_panel": last_panel,
+            "treatments": frame_post,
+            "treatment_notes": treatment_notes,
             "seconds": seconds, "takes": takes,
             "lines": lines}
 

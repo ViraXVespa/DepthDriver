@@ -751,7 +751,7 @@
   },
  {
     "path": "depthdriver/data/__init__.py",
-    "bytes": 203229,
+    "bytes": 209593,
     "raises": [
       {
         "from": 161972,
@@ -836,6 +836,12 @@
         "to": 203229,
         "reason": "the design index gains the detail-tooling row (issue #2585)",
         "issue": "#2585"
+      },
+      {
+        "from": 203229,
+        "to": 209593,
+        "reason": "the treatments system grows the files it extends: the scene check, the imaging CLI op table, the panel composition call sites, the film compile and job; design/story-scenes.md gains the treatments section",
+        "issue": "#2550"
       }
     ]
   },
@@ -1113,7 +1119,7 @@
   },
  {
     "path": "depthdriver/drivers/run.py",
-    "bytes": 49459,
+    "bytes": 49522,
     "raises": [
       {
         "from": 34375,
@@ -1162,6 +1168,12 @@
         "to": 49459,
         "reason": "the panels step executes video (issue #2542): the storyboard compiler (style/film.py) and the film job family (studio/film.py) land new, and the build's growth in the seam's picture room (drivers/run.py), the film counting (core/flow.py, studio/steps.py), the practice film body (studio/sim.py), the art-needs film packets (mcp/server.py) and the design record's filming-a-panel section (design/story-scenes.md) is banked with it",
         "issue": "#2542"
+      },
+      {
+        "from": 49459,
+        "to": 49522,
+        "reason": "the treatments system grows the files it extends: the scene check, the imaging CLI op table, the panel composition call sites, the film compile and job; design/story-scenes.md gains the treatments section",
+        "issue": "#2550"
       }
     ]
   },
@@ -1226,17 +1238,23 @@
   ]
  },
  {
-  "path": "depthdriver/imaging/cli.py",
-  "bytes": 122307,
-  "raises": [
-   {
-    "from": 118368,
-    "to": 122307,
-    "reason": "issue #2091: the region-patch format lands — the new imaging module at its size, the dd img patch verb in the CLI, and the doc surfaces that name it (TOOLS.md, the code-map row, the design index row, the MCP inventory)",
-    "issue": "#2091"
-   }
-  ]
- },
+    "path": "depthdriver/imaging/cli.py",
+    "bytes": 123788,
+    "raises": [
+      {
+        "from": 118368,
+        "to": 122307,
+        "reason": "issue #2091: the region-patch format lands \u2014 the new imaging module at its size, the dd img patch verb in the CLI, and the doc surfaces that name it (TOOLS.md, the code-map row, the design index row, the MCP inventory)",
+        "issue": "#2091"
+      },
+      {
+        "from": 122307,
+        "to": 123788,
+        "reason": "the treatments system grows the files it extends: the scene check, the imaging CLI op table, the panel composition call sites, the film compile and job; design/story-scenes.md gains the treatments section",
+        "issue": "#2550"
+      }
+    ]
+  },
  {
   "path": "depthdriver/imaging/color.py",
   "bytes": 10095
@@ -1349,6 +1367,18 @@
   "path": "depthdriver/imaging/stylegate.py",
   "bytes": 25280
  },
+ {
+    "path": "depthdriver/imaging/treat.py",
+    "bytes": 10234,
+    "raises": [
+      {
+        "from": null,
+        "to": 10234,
+        "reason": "the treatments system grows the files it extends: the scene check, the imaging CLI op table, the panel composition call sites, the film compile and job; design/story-scenes.md gains the treatments section",
+        "issue": "#2550"
+      }
+    ]
+  },
  {
   "path": "depthdriver/imaging/wang.py",
   "bytes": 11557
@@ -2126,13 +2156,19 @@
  },
  {
     "path": "depthdriver/studio/film.py",
-    "bytes": 12014,
+    "bytes": 14017,
     "raises": [
       {
         "from": null,
         "to": 12014,
         "reason": "the panels step executes video (issue #2542): the storyboard compiler (style/film.py) and the film job family (studio/film.py) land new, and the build's growth in the seam's picture room (drivers/run.py), the film counting (core/flow.py, studio/steps.py), the practice film body (studio/sim.py), the art-needs film packets (mcp/server.py) and the design record's filming-a-panel section (design/story-scenes.md) is banked with it",
         "issue": "#2542"
+      },
+      {
+        "from": 12014,
+        "to": 14017,
+        "reason": "the treatments system grows the files it extends: the scene check, the imaging CLI op table, the panel composition call sites, the film compile and job; design/story-scenes.md gains the treatments section",
+        "issue": "#2550"
       }
     ]
   },
@@ -2154,13 +2190,19 @@
  },
  {
     "path": "depthdriver/studio/panels.py",
-    "bytes": 22041,
+    "bytes": 22099,
     "raises": [
       {
         "from": 22000,
         "to": 22041,
         "reason": "the structured camera vocabulary lands (issue #2539): style/panels.py gains the camera word maps and camera_words, data/__init__.py the scene check's camera line, studio/panels.py its docstring's word, and design/story-scenes.md the Panels paragraph that records the vocabulary",
         "issue": "#2539"
+      },
+      {
+        "from": 22041,
+        "to": 22099,
+        "reason": "the treatments system grows the files it extends: the scene check, the imaging CLI op table, the panel composition call sites, the film compile and job; design/story-scenes.md gains the treatments section",
+        "issue": "#2550"
       }
     ]
   },
@@ -2382,7 +2424,7 @@
   },
  {
     "path": "depthdriver/style/film.py",
-    "bytes": 20312,
+    "bytes": 21868,
     "raises": [
       {
         "from": null,
@@ -2395,6 +2437,12 @@
         "to": 20312,
         "reason": "the lip-sync path lands (issue #2545): style/film.py's docstring gains the mouth-direction paragraph and the compile grows; the recorded excerpts and sizes are re-saved at size",
         "issue": "#2545"
+      },
+      {
+        "from": 20312,
+        "to": 21868,
+        "reason": "the treatments system grows the files it extends: the scene check, the imaging CLI op table, the panel composition call sites, the film compile and job; design/story-scenes.md gains the treatments section",
+        "issue": "#2550"
       }
     ]
   },
@@ -2442,7 +2490,7 @@
   },
  {
     "path": "depthdriver/style/panels.py",
-    "bytes": 15705,
+    "bytes": 16393,
     "raises": [
       {
         "from": null,
@@ -2455,6 +2503,24 @@
         "to": 15705,
         "reason": "the structured camera vocabulary lands (issue #2539): style/panels.py gains the camera word maps and camera_words, data/__init__.py the scene check's camera line, studio/panels.py its docstring's word, and design/story-scenes.md the Panels paragraph that records the vocabulary",
         "issue": "#2539"
+      },
+      {
+        "from": 15705,
+        "to": 16393,
+        "reason": "the treatments system grows the files it extends: the scene check, the imaging CLI op table, the panel composition call sites, the film compile and job; design/story-scenes.md gains the treatments section",
+        "issue": "#2550"
+      }
+    ]
+  },
+ {
+    "path": "depthdriver/style/treatments.py",
+    "bytes": 11910,
+    "raises": [
+      {
+        "from": null,
+        "to": 11910,
+        "reason": "the treatments system grows the files it extends: the scene check, the imaging CLI op table, the panel composition call sites, the film compile and job; design/story-scenes.md gains the treatments section",
+        "issue": "#2550"
       }
     ]
   },
@@ -2630,7 +2696,7 @@
  },
  {
     "path": "tools/check_pr.py",
-    "bytes": 34956,
+    "bytes": 40518,
     "raises": [
       {
         "from": 29729,
@@ -2667,6 +2733,12 @@
         "to": 35012,
         "reason": "issue #2107: check_pr.py's bundle step gains the carriage judge's scoped form; the code-map row gains tools/app_bundle_check.py",
         "issue": "#2107"
+      },
+      {
+        "from": 34956,
+        "to": 40518,
+        "reason": "the check runner's output form (issue #2619): run_units captures each module's output instead of streaming it, parses the failure blocks into the bounded account the phase prints at its head, and returns failure records the closing summary names by test and assertion",
+        "issue": "#2619"
       }
     ]
   },
