@@ -1,0 +1,5 @@
+bump: minor
+ship: yes
+kind: added
+
+Proportion gains a determination in the measurement layer (issue #2607): the head step, the head region's occupancy and the band mass shares the corroboration layer already computes, read against the reference's own values of the same quantities, owed on every judged mesh-set entry whether or not a reviewer raises the class. The head leg is a conjunction — head step and head occupancy both over their lines — and the mass leg reads a band holding 1.6 times the reference's own share of that band; corroborated, the determination stands as one suspicion under source `proportion-check` and rides every judged record under `proportion_check`. A claim class is named beside it: an extra-part claim — a part present in the subject and absent in the reference, which previously fell to the panel check on its locus word and was refuted on a question it never asked — now settles on the same mass read in the region the claim anchors. And the duplicated-part check's expectation floors at the part's declared count: the reference's raster count, whose masses can merge, raises the expectation but never lowers it under the declared body plan.
