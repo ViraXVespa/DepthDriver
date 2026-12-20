@@ -759,6 +759,22 @@ actions:
         - {id: threshold, description: "The gatehouse doorway from inside, lamplight spilling out onto the step.", cast: [], player: slot, framing: "A medium shot.", slot: player, slot_x: 640, slot_y: 620, slot_scale: 1}
     setup:
       - {run: generate, args: {panel: arrival, count: 1}}
+  # The film action's own case (issue #2542): the same scene's panels —
+  # the arrival panel's row asks for a clip, the threshold panel's does
+  # not. The setup makes the arrival panel's picture and approves it —
+  # a clip starts from its panel's approved picture — and the judged
+  # run films the arrival panel: the clip stands registered against
+  # the panel, read by the video judge.
+  - action: film
+    type: story-scene
+    step: panels
+    args: {panel: arrival}
+    data:
+      panels:
+        - {id: arrival, description: "A stone gatehouse at dawn, the road empty, mist lying on the fields.", cast: [], player: absent, framing: "A wide establishing shot.", clip: true}
+        - {id: threshold, description: "The gatehouse doorway from inside, lamplight spilling out onto the step.", cast: [], player: absent, framing: "A medium shot."}
+    setup:
+      - {run: generate, args: {panel: arrival, count: 1}, approve: true}
   # Territory cases, second wave (gap audit 2, issues #450–#454): the
   # five starter types no case touched. A type with no case never runs
   # its own recipes, prompt layers or step fields live — the actions

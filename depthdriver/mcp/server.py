@@ -574,7 +574,7 @@ def _data_tools() -> list[_Tool]:
               _h_refs_drift),
         _Tool("sheet_patterns", "Pattern consistency across subjects' pool sheets: every current pool picture is read, multi-view sheets are split into their panels, and a colour region's pattern (a line colour inside the region, measured line-thin and by the shortness of the region's runs) is compared across the views of a sheet set and, view by view, across a subject's sibling sheets. Returns the candidates — a pattern standing in exactly one view — each with its subject, sheet, file, view, region and the measures in every compared view, plus the pictures that could not be read and why. Candidates only: whether a flagged variation breaks the subject's canon or is a legitimate variant is a person's call, and the tool edits nothing. Optionally one subject's, as type/id. Read-only. Not for the game's own validation, use check; not for measuring a pool against its locked references, use refs_drift.",
               _args(subject=_opt(_str("only this subject, as type/id"))), _h_sheet_patterns),
-        _Tool("art_needs", "Everything one subject still needs, art-wise: each step's state and the artifact kind it is missing (picture, clip, mesh or sound), the prompt packet attached for every gap a generated picture can close — for a step that makes one picture per panel row, one packet per missing panel under packets, each the row's own composition — the needs no picture generation can satisfy named plainly as blockers — a step that needs a mesh, pictures waiting for a person's approval, fields that need words — and the reference pool's families and slots with their states (filled, gap, proposed, awaiting), each empty slot's fill words, and the filled slots whose picture predates a design change named stale, with the change's stamp. Read-only. Not for the reference pool alone, use refs; not for one step's packet on its own, use prompt; not for the game's whole build list, use build.",
+        _Tool("art_needs", "Everything one subject still needs, art-wise: each step's state and the artifact kind it is missing (picture, clip, mesh or sound), the prompt packet attached for every gap a generated picture can close — for a step that makes one picture per panel row, one packet per missing panel under packets, each the row's own composition; for a panel whose clip is missing, the packet is the panel's film segment (its compiled prompt and the frames its route is fed, the next panel's picture named as the authored last frame) — the needs no picture generation can satisfy named plainly as blockers — a step that needs a mesh, pictures waiting for a person's approval, fields that need words — and the reference pool's families and slots with their states (filled, gap, proposed, awaiting), each empty slot's fill words, and the filled slots whose picture predates a design change named stale, with the change's stamp. Read-only. Not for the reference pool alone, use refs; not for one step's packet on its own, use prompt; not for the game's whole build list, use build.",
               _args("type", "id", type=_str("the subject type"), id=_str("the subject id")),
               _h_art_needs),
         _Tool("video_sources", "The video source material ingested into this game: each video's id, name, length, extracted frame count, where it was published (url, post id, date) and whether its transcript and on-screen text have been read. Read-only. Not for one video's whole record, use video_source; not for bringing a video in, use video_ingest.",
@@ -1435,9 +1435,53 @@ def _h_import_subject(server: "Server", args: dict) -> dict:
     return import_subject(server.backend.store, Path(args["bundle"]))
 
 
+def _panel_clip_packet(server: "Server", type_id: str, subject_id: str, step: str,
+                       panel: str) -> dict:
+    """The prompt packet for one panel's missing clip (issue #2542): the
+    film compile's segment for the panel (style/film.py — the one
+    compile), planned dry through the run driver. The packet carries the
+    segment's own prompt — the panel's composition with its camera move
+    spoken as motion — the frames the game's declared route is fed (the
+    panel's approved picture first; the next panel's approved picture
+    behind it where the route takes two pictures), the segment record,
+    and, when a standing last frame goes unfed on the declared route,
+    the compile's note saying so in plain words. An agent answering it
+    through generate files the clip against the panel — the request
+    names the panel back — and the step's count reads it."""
+    from depthdriver.drivers import backends as backends_mod
+    from depthdriver.drivers import run as runner
+    from depthdriver.style import film as film_comp
+
+    store = server.backend.store
+    doc = store.load(subject_id)
+    seg = film_comp.compile_panel(store.game, store, doc, step, panel)["segments"][0]
+    slots, capabilities = None, None
+    try:
+        backend = backends_mod.for_game(store.game)
+        if backend.id == "comfyui":
+            recipe = store.game.recipe(type_id, step) or {}
+            slots = runner.video_picture_slots(store.game, recipe_model=recipe.get("model"))
+        else:
+            capabilities = tuple(getattr(backend, "capabilities", ()) or ())
+    except (backends_mod.BackendError, runner.RunError, ValueError, OSError):
+        slots, capabilities = None, None
+    frames, note = film_comp.frames_for(seg, store.game.root, slots=slots,
+                                        capabilities=capabilities)
+    packet = _prompt_packet(server, type_id, subject_id, step, "video", panel=panel,
+                            prompt=seg["prompt"], images=frames, seconds=seg["seconds"],
+                            picture_room=len(frames) if capabilities is not None else None)
+    packet["segment"] = {"panel": seg["panel"], "seconds": seg["seconds"],
+                         "first_frame": seg["first_frame"],
+                         "last_frame": seg["last_frame"], "last_panel": seg["last_panel"]}
+    if note:
+        packet["note"] = note
+    return packet
+
+
 def _prompt_packet(server: "Server", type_id: str, subject_id: str, step: str, kind: str,
                    *, seed=None, workflow=None, adjust="", prompt=None, negative=None,
-                   size=None, pick=None, drop=None, exclude=None, panel=None) -> dict:
+                   size=None, pick=None, drop=None, exclude=None, panel=None,
+                   images=None, seconds=None, picture_room=None) -> dict:
     """The `dd run --dry-run` packet for one subject's step (issue #1018).
 
     The CLI's own preparation, shared: the subject's record gives the type
@@ -1482,7 +1526,8 @@ def _prompt_packet(server: "Server", type_id: str, subject_id: str, step: str, k
     plan = runner.run(store.game, kind, dry=True, type_id=type_id, step=step,
                       subject=subject_id, fields=fields, seed=seed, workflow=workflow,
                       adjust=adjust or "", prompt=prompt, negative=negative,
-                      size=parsed_size, host=load_host(),
+                      size=parsed_size, host=load_host(), images=images, seconds=seconds,
+                      picture_room=picture_room,
                       exclude_streams=exclude or None, pick=pick or None,
                       drop=drop or None, store=store, panel=panel)
     w = plan.workflow
@@ -1551,7 +1596,7 @@ _NEED_KINDS = {"pictures": "picture", "panels": "picture", "views": "picture",
 # prompt packet goes with it. Every other blocker names something
 # generation cannot supply, and the map says so instead of implying a
 # picture is missing (issue #1018).
-_GAP_BLOCKERS = {"no_approved", "no_panels", "no_views", "no_slot_layers"}
+_GAP_BLOCKERS = {"no_approved", "no_panels", "no_panel_clips", "no_views", "no_slot_layers"}
 
 
 def _art_blocker_words(code: str, missing: list[str]) -> str:
@@ -1630,10 +1675,16 @@ def _art_step(server: "Server", type_id: str, subject_id: str, row: dict) -> dic
             problems = []
             for pid in missing:
                 try:
-                    packets.append(_prompt_packet(server, type_id, subject_id,
-                                                  row["id"], "still", panel=pid))
+                    if code == "no_panel_clips":
+                        packets.append(_panel_clip_packet(server, type_id, subject_id,
+                                                          row["id"], pid))
+                    else:
+                        packets.append(_prompt_packet(server, type_id, subject_id,
+                                                      row["id"], "still", panel=pid))
                 except (ValueError, KeyError, OSError) as exc:
                     problems.append(f"panel {pid}: {_plain(exc)}")
+            if code == "no_panel_clips":
+                needs_kind = "clip"
             if problems:
                 packet_problem = "; ".join(problems)
         else:

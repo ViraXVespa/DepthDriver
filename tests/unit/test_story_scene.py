@@ -81,7 +81,8 @@ class TemplateShape(RootCase):
                 continue  # the panels step makes the pictures (scene-panel-art, #228)
             self.assertEqual(step["actions"], [], f"step {step['id']} must not generate")
         panels_step = next(s for s in spec["steps"] if s["id"] == "panels")
-        self.assertEqual(panels_step["actions"], ["generate", "variant", "tune", "review"])
+        self.assertEqual(panels_step["actions"],
+                         ["generate", "variant", "tune", "review", "film"])
         self.assertEqual(panels_step["needs"], ["panels"])
 
         def field(step_id, key):
@@ -103,8 +104,10 @@ class TemplateShape(RootCase):
         self.assertEqual([c["key"] for c in panels["columns"]],
                          ["id", "description", "cast", "player", "framing",
                           "shot_size", "angle", "camera_move", "camera_speed",
-                          "slot", "slot_x", "slot_y", "slot_scale"])
+                          "clip", "slot", "slot_x", "slot_y", "slot_scale"])
         slot_cols = {c["key"]: c for c in panels["columns"]}
+        self.assertEqual(slot_cols["clip"]["kind"], "bool")
+        self.assertEqual(slot_cols["clip"]["default"], False)
         self.assertEqual(slot_cols["slot"]["kind"], "text")
         for key in ("slot_x", "slot_y", "slot_scale"):
             self.assertEqual(slot_cols[key]["kind"], "number", key)

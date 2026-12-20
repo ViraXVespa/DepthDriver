@@ -1066,7 +1066,7 @@ class Catalogs(unittest.TestCase):
                          ["i2v", "preview", "preview-run", "wang"])
         self.assertEqual(sorted(a for a, s in catalog.actions().items()
                                 if buildlist.needs_of(s, "action", a) == "gpu"),
-                         ["animate", "body", "correct", "cutout", "edit", "flatanim", "generate", "guide-redraw", "i2v", "icon",
+                         ["animate", "body", "correct", "cutout", "edit", "film", "flatanim", "generate", "guide-redraw", "i2v", "icon",
                           "overlay", "preview", "preview-run", "reference", "review", "smooth", "sound", "tile", "tune",
                           "turnaround", "variant", "wang"])
         self.assertEqual(sorted(a for a, s in catalog.actions().items()
@@ -1117,9 +1117,9 @@ class Catalogs(unittest.TestCase):
         # M1: export; M4: review, correct, tune, reference; M5: mesh, proportion, body, edit, smooth;
         # M6: tile, wang; M7: keyframes, rig, animate, flatanim, i2v, overlay; M8: sheet, sound, preview, preview-run, ingest;
         # M10: palette-snap, normal-map, material-maps, unfake, majority-vote, lone-cleanup, outline, shade-steps;
-        # the M5 guide loop: guide-redraw; M7's cutout rig: cutout).
+        # the M5 guide loop: guide-redraw; M7's cutout rig: cutout; the panels film act (issue #2542): film).
         self.assertEqual(sorted(a for a, s in catalog.actions().items() if s.get("wired")),
-                         ["animate", "body", "correct", "cutout", "edit", "export", "flatanim", "frame", "generate", "guide-redraw", "i2v", "icon", "ingest", "keyframes", "lone-cleanup", "majority-vote",
+                         ["animate", "body", "correct", "cutout", "edit", "export", "film", "flatanim", "frame", "generate", "guide-redraw", "i2v", "icon", "ingest", "keyframes", "lone-cleanup", "majority-vote",
                           "material-maps", "mesh", "normal-map", "outline", "overlay", "palette-snap", "pixel", "preview", "preview-run", "proportion", "reference", "review",
                           "rig", "shade-steps", "sheet", "smooth", "sound", "tile", "tune", "turnaround", "unfake", "variant", "wang"])
 

@@ -102,6 +102,29 @@ def wanted_panels(row: dict, data: dict) -> list[str]:
     return out
 
 
+def wanted_panel_clips(row: dict, data: dict) -> list[str]:
+    """The panel ids whose rows ask for a clip as well as a picture (the
+    panels table's `clip` column): each is one clip the step must hold
+    approved before it can finish, the way each wanted panel is one
+    picture. The ask is the row's own — a ticked box, or the word forms
+    a hand-authored table may carry."""
+    if not any(fd["key"] == "panels" for fd in row["fields"]):
+        return []
+    out: list[str] = []
+    for r in (data or {}).get("panels") or []:
+        if not isinstance(r, dict):
+            continue
+        pid = r.get("id")
+        if not pid or str(pid) in out:
+            continue
+        value = r.get("clip")
+        wants = value.strip().lower() in ("true", "yes", "on", "1") \
+            if isinstance(value, str) else bool(value)
+        if wants:
+            out.append(str(pid))
+    return out
+
+
 def slot_panels(row: dict, data: dict) -> list[dict]:
     """The panels table's character-slot rows: a slot panel is finished only
     when its placement is filled in and its layers are approved (see
@@ -210,6 +233,10 @@ def _blocker(row: dict, mine: list[dict], data: dict, facets: dict | None = None
         lack = [p for p in wanted_panels(row, data) if p not in have]
         if lack:
             return "no_panels", lack
+        filmed = {s.get("panel") for s in approved if s.get("kind") in ("clip", "video")}
+        lack = [p for p in wanted_panel_clips(row, data) if p not in filmed]
+        if lack:
+            return "no_panel_clips", lack
     if "views" in row["needs"]:
         have = {s.get("view_for") for s in approved if s.get("kind") == "still"}
         lack = [v for v in wanted_views(row, data) if v not in have]

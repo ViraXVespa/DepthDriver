@@ -1,0 +1,1 @@
+[{"baseline":"design/docs-baseline.json","from":117816,"issue":"#2542","path":"design/mcp-server.md","reason":"the MCP inventory and the what-it-does index regenerated for the film build's registry change: the art-needs film packet's rendered line grows both docs (issue #2542)","to":118004}]

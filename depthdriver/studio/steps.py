@@ -60,6 +60,7 @@ def finish_message(row: dict) -> str:
         "stale_measures_read": "The sprite measures read is stale — take it again (dd data body-read).",
         "no_clips": f"Approve an animation for: {lack}.",
         "no_panels": f"Approve a picture for: {lack}.",
+        "no_panel_clips": f"Approve a clip for the panel(s): {lack}.",
         "no_slot_place": f"Fill in the slot placement (slot x and slot y) for: {lack}.",
         "no_slot_layers": f"Approve the behind picture and the mask for the slot panel: {lack}.",
         "no_views": f"Approve a picture for the view(s): {lack}.",
