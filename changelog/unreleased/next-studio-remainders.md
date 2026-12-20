@@ -23,7 +23,13 @@ floor, type and layout spacing snapped to the design's steps,
 and colour literals gone from the dress — the PIN error well's
 deep red is the new --fail-deep token (the design table gains
 its row), Smoke's ember alphas mix from their tokens, and a
-guard test holds the line (#1904). The aggregate bar's segment
+guard test holds the line (#1904). Inside the review node the
+stand's group advance reads the presented group against the
+node's own standing geometry, so the node's internal spacing,
+badge padding and field padding keep their standing values
+under a named counter-rule there; the scales apply everywhere
+else, and every control inside the node keeps the tap floor.
+The aggregate bar's segment
 buttons stand out of the tap cure as a design conflict, filed
 as #2556. #1898 needed no build: the cutover itself discharged
 it, and its record carries the evidence.
