@@ -103,6 +103,7 @@ This one is chosen, for stated reasons:
 | `--ok` | #45c87c | Passed, approved, done-and-good |
 | `--warn` | #f07f2e | Needs a look, needs your OK, out of date — the caution family |
 | `--fail` | #ef6157 | Failed, rejected, broken, destructive |
+| `--fail-deep` | #3a1716 | The fail family's deep ground: an error well a message stands in |
 | `--run` | #6ea9ec | In progress right now: running, queued |
 | `--unknown` | #8d86a6 | Unknown, couldn't judge, not run yet — always paired with its word |
 

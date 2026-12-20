@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ageWords, comfyWords, comfyWorking, fetchComfy, fetchJobs, get, watcherStalled, type JobRow } from "../api";
@@ -112,7 +112,17 @@ function Ticker({ simulated }: { simulated: boolean }) {
   // Work in progress and a down server still outrank it — both are
   // named first, as the words' order already rules.
   const stalled = !failed && !working && c.state !== "down" && watcherStalled(c, now);
-  const words = failed ? "Server unknown" : stalled ? "Watch looks stuck" : comfyWords(c);
+  // A failed read's words carry the last good read's age (issue
+  // #1903, §5.2: "Server unknown" with the age — never silence,
+  // never stale words worn as fresh). With no good read yet there
+  // is no age to carry and the bare words stand.
+  const words = failed
+    ? lastGoodAt
+      ? `Server unknown · ${ageWords(lastGoodAt, now)}`
+      : "Server unknown"
+    : stalled
+      ? "Watch looks stuck"
+      : comfyWords(c);
   const state = failed
     ? "unknown"
     : working
@@ -140,7 +150,7 @@ function Ticker({ simulated }: { simulated: boolean }) {
         aria-haspopup="true"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        className="grid min-w-0 cursor-pointer grid-cols-[auto_minmax(0,1fr)] items-center gap-1.5 border-0 bg-transparent px-0.5 py-1 text-left text-[12.5px] whitespace-nowrap text-ink-2"
+        className="grid min-h-[var(--tap)] min-w-0 cursor-pointer grid-cols-[auto_minmax(0,1fr)] items-center gap-2 border-0 bg-transparent px-1 py-1 text-left text-[13px] whitespace-nowrap text-ink-2"
       >
         <span className={`h-2 w-2 flex-none rounded-full ${dot}`} aria-hidden="true" />
         <span className="min-w-0 overflow-hidden text-ellipsis">{words}</span>
@@ -173,10 +183,10 @@ function Ticker({ simulated }: { simulated: boolean }) {
                   />
                 )}
                 {watch ? (
-                  <span className="smoke-watch-relay block py-0.5">
+                  <span className="smoke-watch-relay block py-1">
                     <span className="text-ink-2">Smoke watch</span>
                     <span
-                      className={`mt-0.5 flex items-start gap-1.5 ${watch.warn ? "text-fail" : ""}`}
+                      className={`mt-1 flex items-start gap-2 ${watch.warn ? "text-fail" : ""}`}
                     >
                       {watch.alive ? (
                         <span className="smoke-watcher-dot mt-1" aria-hidden="true" />
@@ -227,7 +237,7 @@ function Ticker({ simulated }: { simulated: boolean }) {
 
 function Row({ k, v }: { k: string; v: string }) {
   return (
-    <span className="flex items-baseline justify-between gap-3 py-0.5">
+    <span className="flex items-baseline justify-between gap-3 py-1">
       <span className="text-ink-2">{k}</span>
       <b className="text-right">{v}</b>
     </span>
@@ -235,10 +245,13 @@ function Row({ k, v }: { k: string; v: string }) {
 }
 
 const ACTIVE = new Set(["queued", "running"]);
+// The finished states that wait for the user's verdict — the API
+// layer's ASK_STATUSES (studio/api.py), the tree's standing answer
+// to which end states carry a result worth asking about; cancelled
+// and lost never wait (issue #1903).
+const VERDICT_WAITING = new Set(["done", "failed", "error"]);
 
 function JobsIndicator() {
-  const [unacked, setUnacked] = useState<ReadonlySet<string>>(new Set());
-  const seen = useRef<Map<string, string>>(new Map());
   const query = useQuery({
     queryKey: ["jobs"],
     queryFn: fetchJobs,
@@ -246,25 +259,24 @@ function JobsIndicator() {
     retry: false,
   });
 
-  useEffect(() => {
-    const rows: JobRow[] = query.data ?? [];
-    const finishedNow: string[] = [];
-    for (const row of rows) {
-      const was = seen.current.get(row.id);
-      if (was !== undefined && ACTIVE.has(was) && !ACTIVE.has(row.status)) {
-        finishedNow.push(row.id);
-      }
-      seen.current.set(row.id, row.status);
-    }
-    if (finishedNow.length) {
-      setUnacked((prev) => new Set([...prev, ...finishedNow]));
-    }
-  }, [query.data]);
-
-  const rows = query.data ?? [];
-  const active = rows.filter((j) => ACTIVE.has(j.status));
   const pill =
     "inline-flex min-h-[var(--tap)] cursor-pointer items-center gap-2 rounded-full bg-panel-2 px-3 text-[13px] font-bold text-ink no-underline";
+
+  // A failed read has an explicit unknown form (issue #1903,
+  // §5.2/§9 D6): never silence — a failed read rendering as
+  // nothing is exactly what "no jobs" looks like — and never
+  // stale rows worn as fresh, the ticker's own stance.
+  if (query.isError) {
+    return (
+      <Link className={pill} to="/jobs" title="The jobs read failed — tap to open Jobs">
+        <span className="h-[9px] w-[9px] flex-none rounded-full bg-unknown" aria-hidden="true" />
+        <span>Jobs unknown</span>
+      </Link>
+    );
+  }
+
+  const rows: JobRow[] = query.data ?? [];
+  const active = rows.filter((j) => ACTIVE.has(j.status));
 
   if (active.length) {
     const one = active.length === 1 ? active[0] : undefined;
@@ -285,16 +297,27 @@ function JobsIndicator() {
       </Link>
     );
   }
-  if (unacked.size) {
+
+  // Finished, waiting for her verdict, and not yet looked at —
+  // derived from the server's job records (each job's seen stamp,
+  // laid by the Jobs surface when it renders the job, issue
+  // #1903): persistent until she looks, across reloads and tabs,
+  // counting jobs that finished while no tab was open. A seen
+  // stamp counts only at or after the finish.
+  const unseen = rows.filter(
+    (j) =>
+      VERDICT_WAITING.has(j.status) &&
+      !(j.seen != null && j.finished != null && j.seen >= j.finished),
+  );
+  if (unseen.length) {
     return (
       <Link
         className={pill}
         to="/jobs"
-        onClick={() => setUnacked(new Set())}
-        title={`${unacked.size} job${unacked.size === 1 ? "" : "s"} finished — tap to see them`}
+        title={`${unseen.length} job${unseen.length === 1 ? "" : "s"} finished — waiting for your verdict`}
       >
         <span className="h-[9px] w-[9px] flex-none rounded-full bg-warn" aria-hidden="true" />
-        <span>{unacked.size}</span>
+        <span>{unseen.length}</span>
       </Link>
     );
   }
@@ -335,7 +358,7 @@ export function Header({
   const working = !simulated && !!c && comfyWorking(c);
   const shed = stalled || working;
   return (
-    <header className="flex h-[var(--header-h)] items-center gap-2 border-b border-line bg-bg px-3 max-[480px]:gap-1.5 max-[480px]:px-2">
+    <header className="flex h-[var(--header-h)] items-center gap-2 border-b border-line bg-bg px-3 max-[480px]:gap-2 max-[480px]:px-2">
       <button
         type="button"
         aria-label="Menu"
@@ -356,7 +379,7 @@ export function Header({
         </button>
       )}
       <div
-        className={`flex ${shed ? "min-w-max" : "min-w-[40%]"} flex-1 flex-col justify-center gap-px overflow-hidden`}
+        className={`flex ${shed ? "min-w-max" : "min-w-[40%]"} flex-1 flex-col justify-center gap-1 overflow-hidden`}
       >
         {!shed && (
           <div className="t-micro overflow-hidden whitespace-nowrap text-ellipsis text-ink-2 max-[380px]:hidden">
@@ -367,7 +390,7 @@ export function Header({
           {info.title}
         </h1>
       </div>
-      <div className="flex flex-[0_1_auto] items-center gap-2 max-[480px]:gap-1.5">
+      <div className="flex flex-[0_1_auto] items-center gap-2 max-[480px]:gap-2">
         <JobsIndicator />
         <Ticker simulated={simulated} />
         <Link

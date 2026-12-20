@@ -151,6 +151,7 @@ class Job:
         self.step: str | None = None
         self.ask_about: dict = {}       # {"action": "type/step/cmd", "workflow": id}: what "Did that work?" marks
         self.answer: dict | None = None  # {"state", "note", "at"} once the page answered
+        self.seen: float | None = None  # when the page last looked at this job (issue #1903)
         self._lock = threading.Lock()
 
     # Called from the job body.
@@ -190,6 +191,7 @@ class Job:
                 "status": self.status, "stage": self.stage, "pct": round(self.pct, 1),
                 "simulated": self.simulated, "gpu": self.gpu, "step": self.step,
                 "ask_about": dict(self.ask_about), "answer": dict(self.answer) if self.answer else None,
+                "seen": self.seen,
                 "created": self.created, "finished": self.finished,
                 "heartbeat": self.heartbeat, "cancel_requested": self.cancel_requested,
                 "result": self.result, "error": self.error,
@@ -219,6 +221,10 @@ class Job:
             self.step = row.get("step")
             self.ask_about = dict(row.get("ask_about") or {})
             self.answer = row.get("answer") or None
+            try:
+                self.seen = float(row["seen"]) if row.get("seen") is not None else None
+            except (TypeError, ValueError):
+                self.seen = None
             try:
                 self.pct = float(row.get("pct") or 0)
             except (TypeError, ValueError):

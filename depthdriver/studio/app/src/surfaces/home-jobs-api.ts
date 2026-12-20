@@ -306,6 +306,9 @@ export interface JobFull {
   /** Epoch seconds. */
   created: number;
   finished: number | null;
+  /** Epoch seconds when the page last looked at this job, or
+   * null (issue #1903). */
+  seen: number | null;
   result: JobResult | null;
   error: string | null;
   /** Detail view only (empty on list rows). */
@@ -317,6 +320,23 @@ export interface JobFull {
 
 export const isJobActive = (job: Pick<JobFull, "status">): boolean =>
   job.status === "queued" || job.status === "running";
+
+/** The finished states that wait for the user's verdict — the API
+ * layer's ASK_STATUSES (studio/api.py), the tree's standing answer
+ * to which end states carry a result worth asking about. Cancelled
+ * is her own act and lost is the studio's failure to keep the run;
+ * neither waits (issue #1903). */
+export const VERDICT_WAITING: ReadonlySet<JobStatus> = new Set(["done", "failed", "error"]);
+
+/** Finished, waiting for a verdict, and not yet looked at — the
+ * header dot's population (issue #1903). A seen stamp counts only
+ * at or after the finish: she may have opened the job while it
+ * still ran, before there was an outcome to see. */
+export const isUnseenFinished = (
+  job: Pick<JobFull, "status" | "seen" | "finished">,
+): boolean =>
+  VERDICT_WAITING.has(job.status) &&
+  !(job.seen != null && job.finished != null && job.seen >= job.finished);
 
 /** GET /jobs — every job the registry holds, newest first (the old
  * jobs.js `all()` order; the wire order is not relied on). */
@@ -358,6 +378,11 @@ export interface WorkedBody {
 
 export const answerWorked = (id: string, body: WorkedBody) =>
   recordPost<JobFull, WorkedBody>(`/jobs/${id}/worked`, body);
+
+/** POST /jobs/{id}/seen — she looked at this job: the Jobs list
+ * rendered it, or its own screen opened (issue #1903). Answers
+ * the job's row as it now stands. */
+export const markJobSeen = (id: string) => post<JobFull>(`/jobs/${id}/seen`, {});
 
 // ---- the live websocket -----------------------------------------------------------
 

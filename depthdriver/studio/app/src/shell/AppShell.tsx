@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, Outlet, useMatches, useRouter, useRouterState } from "@tanstack/react-router";
-import { fetchInfo, PinRequired } from "../api";
+import { errorWords, fetchInfo, PinRequired } from "../api";
 import { Header, type HeaderInfo } from "./Header";
 import { rememberFeedbackFrom } from "./feedback-from";
 import { Menu } from "./Menu";
@@ -113,16 +113,12 @@ export function AppShell() {
     return (
       <Bare>
         <div className="rounded-card border border-line bg-[linear-gradient(180deg,var(--panel-top),var(--panel))] p-3 shadow-card">
-          <h2 className="t-display my-1.5 mb-3">The studio could not be read</h2>
-          <p className="text-ink-2">
-            {infoQuery.error instanceof Error
-              ? infoQuery.error.message
-              : "The studio did not answer."}
-          </p>
+          <h2 className="t-display my-2 mb-3">The studio could not be read</h2>
+          <p className="text-ink-2">{errorWords(infoQuery.error)}</p>
           <button
             type="button"
             onClick={() => void infoQuery.refetch()}
-            className="mt-3 min-h-[var(--tap)] cursor-pointer rounded-ctl border-0 bg-[linear-gradient(180deg,var(--brand),var(--brand-deep))] px-4 font-bold text-[#241a00]"
+            className="mt-3 min-h-[var(--tap)] cursor-pointer rounded-ctl border-0 bg-[linear-gradient(180deg,var(--brand),var(--brand-deep))] px-4 font-bold text-primary-foreground"
           >
             Try again
           </button>
@@ -151,11 +147,11 @@ export function AppShell() {
           and the rest of the map at its foot. */}
       <nav
         aria-label="Sections"
-        className="fixed top-0 bottom-0 left-0 z-[25] hidden w-[var(--rail-w)] flex-col gap-1 border-r border-line bg-bg p-[18px_12px] min-[1000px]:flex"
+        className="fixed top-0 bottom-0 left-0 z-[25] hidden w-[var(--rail-w)] flex-col gap-1 border-r border-line bg-bg p-[16px_12px] min-[1000px]:flex"
       >
-        <div className="flex items-center gap-2.5 px-3 pt-0.5 pb-4 text-[17px] font-extrabold tracking-[-0.01em]">
+        <div className="flex items-center gap-3 px-3 pt-1 pb-4 text-[17px] font-extrabold tracking-[-0.01em]">
           <span
-            className="h-3.5 w-3.5 rounded bg-brand shadow-[0_0_10px_rgba(238,192,79,0.5)]"
+            className="h-3.5 w-3.5 rounded bg-brand shadow-[0_0_10px_color-mix(in_srgb,var(--brand)_50%,transparent)]"
             aria-hidden="true"
           />
           DepthDriver
@@ -174,7 +170,7 @@ export function AppShell() {
             {d.word}
           </Link>
         ))}
-        <div className="mt-auto flex flex-col gap-1 border-t border-line pt-2.5">
+        <div className="mt-auto flex flex-col gap-1 border-t border-line pt-3">
           {REST.map((d) => (
             <Link
               key={d.key}
@@ -205,7 +201,7 @@ export function AppShell() {
         <div className="sticky top-0 z-30">
           {info.simulated && (
             <div
-              className="flex h-[var(--banner-h)] items-center justify-center gap-2 border-b border-[color-mix(in_srgb,var(--warn)_55%,transparent)] bg-[color-mix(in_srgb,var(--warn)_16%,var(--bg))] px-2.5 text-center text-[12.5px] font-semibold tracking-[0.02em]"
+              className="flex h-[var(--banner-h)] items-center justify-center gap-2 border-b border-[color-mix(in_srgb,var(--warn)_55%,transparent)] bg-[color-mix(in_srgb,var(--warn)_16%,var(--bg))] px-3 text-center text-[13px] font-semibold tracking-[0.02em]"
               role="note"
             >
               <span className="h-2 w-2 flex-none rounded-full bg-warn" aria-hidden="true" />
@@ -237,13 +233,13 @@ export function AppShell() {
         >
           {PRIMARY.map((d) => {
             const on = here(d.appPath);
-            const cls = `relative flex h-[var(--tabbar-h)] flex-col items-center justify-center gap-0.5 font-semibold no-underline ${
+            const cls = `relative flex h-[var(--tabbar-h)] flex-col items-center justify-center gap-1 font-semibold no-underline ${
               on ? "text-brand shadow-[inset_0_3px_0_var(--brand)]" : "text-ink-2"
             }`;
             const body = (
               <>
                 <TabIcon k={d.key} />
-                <span className="text-[12px]">{d.word}</span>
+                <span className="text-[13px]">{d.word}</span>
               </>
             );
             return (
