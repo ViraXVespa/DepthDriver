@@ -20,6 +20,7 @@ entries:
   - leg
   - calf
   declared_source: the case's own measures
+  declared_pieces: 1
   gates: &id002
     measures:
     - id: head
@@ -100,6 +101,7 @@ entries:
   - leg
   - calf
   declared_source: the case's own measures
+  declared_pieces: 1
   gates: &id005
     measures:
     - id: head
@@ -182,6 +184,7 @@ entries:
   - arm
   - leg
   declared_source: enrolment
+  declared_pieces: 1
   gates: null
   enrolment:
     verts: 45494
@@ -219,6 +222,7 @@ entries:
     - missing_part
   declared_parts: *id001
   declared_source: the case's own measures
+  declared_pieces: 1
   gates: *id002
   enrolment:
     verts: 42366
@@ -258,6 +262,7 @@ entries:
     - missing_part
   declared_parts: *id003
   declared_source: enrolment
+  declared_pieces: 1
   gates: null
   enrolment:
     verts: 41559
@@ -296,6 +301,7 @@ entries:
     - detachment
   declared_parts: *id003
   declared_source: enrolment
+  declared_pieces: 1
   gates: null
   enrolment:
     verts: 84192
@@ -331,6 +337,7 @@ entries:
     - proportion
   declared_parts: *id001
   declared_source: the case's own measures
+  declared_pieces: 1
   gates: *id002
   enrolment:
     verts: 55112
@@ -370,6 +377,7 @@ entries:
     - proportion
   declared_parts: *id004
   declared_source: the case's own measures
+  declared_pieces: 1
   gates: *id005
   enrolment:
     verts: 56776
@@ -410,6 +418,7 @@ entries:
     - detachment
   declared_parts: *id003
   declared_source: enrolment
+  declared_pieces: 1
   gates: null
   enrolment:
     verts: 72682
@@ -446,6 +455,7 @@ entries:
     - panel
   declared_parts: *id003
   declared_source: enrolment
+  declared_pieces: 1
   gates: null
   enrolment:
     verts: 57888
@@ -485,6 +495,7 @@ entries:
   - arm
   - leg
   declared_source: enrolment
+  declared_pieces: 1
   gates: null
   enrolment:
     verts: 57880
@@ -515,6 +526,7 @@ entries:
     claims: []
   declared_parts: []
   declared_source: none
+  declared_pieces: 3
   gates: null
   enrolment:
     verts: 2035065
@@ -548,6 +560,7 @@ entries:
     claims: []
   declared_parts: []
   declared_source: none
+  declared_pieces: 104
   gates: null
   enrolment:
     verts: 3551421
@@ -577,6 +590,7 @@ entries:
     claims: []
   declared_parts: []
   declared_source: none
+  declared_pieces: 1
   gates: null
   enrolment:
     verts: 59454
@@ -605,6 +619,7 @@ entries:
     claims: []
   declared_parts: []
   declared_source: none
+  declared_pieces: 1
   gates: null
   enrolment:
     verts: 60360
@@ -633,6 +648,7 @@ entries:
     claims: []
   declared_parts: []
   declared_source: none
+  declared_pieces: 532
   gates: null
   enrolment:
     verts: 2736964

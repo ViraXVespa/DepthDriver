@@ -45,6 +45,15 @@ Three pins, matching the issue's three legs:
     and every other pin in this battery — profiles, settled claims,
     structural source, gates verdict, piece labels, both judged
     states, the claim counts — is unchanged.
+    Refreshed a fifth time, for the detachment re-homing (#2599):
+    the diff was audited the same way, and the only moved values
+    are that batch's stated change — both judged records gain the
+    detachment_check record (the determination over this battery's
+    figure: refuted, its count standing at the declaration the
+    enrolment read resolves, the view components beside it). No
+    suspicion, state, claim count or voided record moved: the
+    battery's figure stands at its declaration, so the
+    determination adds its record and nothing else.
   * reuse — the meshset harness builds an entry's context once for
     all its rows, and a context build that fails still reports
     not_run per row in the same words.

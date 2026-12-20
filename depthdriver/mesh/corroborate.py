@@ -36,6 +36,15 @@ Two rules the checks live by, both inherited from proportion.py:
     and one real one stands or falls claim by claim; the measurements
     behind each outcome ride in the result so a reader can see the
     number, not the vibe.
+
+One determination stands apart from the claims (issue #2599):
+detachment is settled by counting, not by asking. The piece count
+the piece labelling measures, read against the piece count the
+subject's record declares, is the determination — exact, and owed
+on every judged entry whether any reviewer speaks or not. The
+reviewer's own detachment verdict survives only as an advisory
+record beside it; its claims settle nothing. See
+detachment_determination below.
 """
 from __future__ import annotations
 
@@ -322,6 +331,11 @@ def load_context(glb_path, reference_path=None) -> dict:
     ctx["front"] = silhouette_profile(front, _RASTER_SIZE, _RASTER_SIZE)
     ctx["side"] = silhouette_profile(side, _RASTER_SIZE, _RASTER_SIZE)
     ctx["front_mask"] = (front, _RASTER_SIZE)
+    # The side mask rides too (issue #2599): the detachment
+    # determination's cross-check counts connected components over
+    # each view's mask, and the settlement used to keep only the
+    # front's.
+    ctx["side_mask"] = (side, _RASTER_SIZE)
     return ctx
 
 
@@ -417,6 +431,157 @@ def check_detachment(claim: dict, ctx: dict) -> dict:
                        f"the mesh measures {pieces} pieces, the largest holding {share:.0%}", **base)
     return _result(REFUTED,
                    f"the largest piece holds {share:.0%} of the mesh, over the one-body line", **base)
+
+
+# ---------------------------------------------------------------------------
+# The detachment determination (issue #2599): the count against the
+# declaration, owed whether or not any reviewer speaks
+# ---------------------------------------------------------------------------
+
+def _mask_components(mask: bytearray, size: int) -> int:
+    """Connected components in one view's raster mask, under
+    8-connectivity: a silhouette's thin diagonal strut is one piece
+    of the figure, and a 4-connected read would split its
+    projection. A small union-find over the mask's filled cells —
+    deterministic, and at the raster's size it needs no library."""
+    filled = {(i % size, i // size) for i, v in enumerate(mask) if v}
+    parent: dict[tuple[int, int], tuple[int, int]] = {}
+
+    def root(cell):
+        parent.setdefault(cell, cell)
+        while parent[cell] != cell:
+            parent[cell] = parent[parent[cell]]
+            cell = parent[cell]
+        return cell
+
+    for x, y in filled:
+        for other in ((x + 1, y), (x, y + 1), (x + 1, y + 1), (x - 1, y + 1)):
+            if other in filled:
+                ra, rb = root((x, y)), root(other)
+                if ra != rb:
+                    parent[max(ra, rb)] = min(ra, rb)
+    return len({root(cell) for cell in filled})
+
+
+def _view_components(ctx: dict) -> dict:
+    """Per-view connected-component counts over the context's
+    rasters, computed once per context: the determination's
+    cross-check. A view the context carries no mask for reads
+    None — named unmeasured, never zero."""
+    cached = ctx.get("_view_components")
+    if cached is None:
+        cached = {}
+        for view in ("front", "side"):
+            held = ctx.get(f"{view}_mask")
+            cached[view] = _mask_components(held[0], held[1]) if held else None
+        ctx["_view_components"] = cached
+    return cached
+
+
+def resolve_declared_pieces(entry: dict, entries: list[dict] | None = None
+                            ) -> tuple[int | None, str | None]:
+    """The piece count an entry's subject declares, and the form
+    the declaration stands in: (count, "declared") from the
+    entry's own declared_pieces field; (count, "enrolment") read
+    from the enrolment record for an entry that predates the
+    field — a construction takes its base entry's enrolment
+    count (a construction's subject is its base body), any other
+    entry its own. (None, None) when nothing resolves: no field,
+    no enrolment count, or a construction whose base stands
+    outside the set read. Never a silent default, and never the
+    universal one-body line check_detachment's claim settlement
+    falls back to — the set's own notes refute it (good-hi3d-int8:
+    "good is a per-case expectation, not a universal one-body
+    rule")."""
+    declared = entry.get("declared_pieces")
+    if isinstance(declared, int) and not isinstance(declared, bool) \
+            and declared >= 1:
+        return declared, "declared"
+    source = entry.get("source") or {}
+    holder = entry
+    if source.get("recipe") and source.get("base"):
+        holder = next((e for e in entries or [] if e.get("id") == source["base"]),
+                      None)
+        if holder is None:
+            return None, None
+    pieces = (holder.get("enrolment") or {}).get("pieces")
+    if isinstance(pieces, int) and not isinstance(pieces, bool) and pieces >= 1:
+        return pieces, "enrolment"
+    return None, None
+
+
+def detachment_determination(ctx: dict, entry: dict,
+                             entries: list[dict] | None = None) -> dict:
+    """Whether the entry's mesh stands in more pieces than its
+    subject declares — the detachment determination, a measurement
+    owed on every judged entry whether or not a reviewer raises
+    the class (issue #2599).
+
+    The measured count is the standing piece labelling's, over the
+    entry's mesh; the declared count resolves from the entry's
+    record (resolve_declared_pieces). Above the declaration
+    corroborates — pieces stand detached beyond the subject's
+    declared structure; at it refutes; below it reads
+    indeterminate for this class, the reason naming the direction:
+    fewer pieces than declared is fusion, a different
+    configuration error (the prior-art packet's taxonomy names
+    disconnection and fusion separately), not detachment.
+
+    The cross-check rides in the measurements on every
+    determination: per-view connected components over the front
+    and side rasters load_context computes (view_components). A
+    projection merges pieces that stand apart in depth, so a view
+    count can under-read the geometry count and never overrules
+    it; a view count above the geometry count names a
+    raster/geometry disagreement on the record (views_over_geometry),
+    and where the geometry leg cannot stand — a mesh with no
+    triangles to label — the determination reads indeterminate
+    with the view counts named as the only evidence standing,
+    rather than a verdict built on a projection."""
+    views = _view_components(ctx)
+    declared, declaration_source = resolve_declared_pieces(entry, entries)
+    faces = ctx["faces"]
+    if not len(faces):
+        return _result(
+            INDETERMINATE,
+            "the mesh has no triangles to read pieces from; the view "
+            "counts stand as the only evidence and settle nothing",
+            declared_pieces=declared, declaration_source=declaration_source,
+            view_components=views)
+    _labels, share, pieces = _piece_labels(ctx)
+    base = {"pieces": pieces, "largest_share": round(share, 4),
+            "declared_pieces": declared,
+            "declaration_source": declaration_source,
+            "view_components": views}
+    over = [view for view in ("front", "side")
+            if views.get(view) is not None and views[view] > pieces]
+    if over:
+        base["views_over_geometry"] = over
+    if declared is None:
+        return _result(
+            INDETERMINATE,
+            "no piece-count declaration resolves for this entry: it "
+            "carries no declared_pieces, and no enrolment count "
+            "stands for it or for the base it was constructed from",
+            **base)
+    if pieces > declared:
+        return _result(
+            CORROBORATED,
+            f"the mesh measures {pieces} pieces against the subject's "
+            f"declared {declared}; the largest piece holds {share:.0%} "
+            f"of the mesh",
+            **base)
+    if pieces == declared:
+        return _result(
+            REFUTED,
+            f"the mesh's piece count stands at the declared {declared}",
+            **base)
+    return _result(
+        INDETERMINATE,
+        f"the mesh measures {pieces} pieces, fewer than the declared "
+        f"{declared}: fewer pieces than declared is fusion, a "
+        f"different configuration error, not detachment",
+        **base)
 
 
 def check_missing_part(claim: dict, ctx: dict, *, declared_parts=None) -> dict:

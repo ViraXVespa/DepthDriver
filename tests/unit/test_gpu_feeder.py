@@ -11,6 +11,7 @@ dispatch the same entry twice.
 """
 import importlib.util
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -889,6 +890,57 @@ class MergeTests(FeederCase):
         by_id = {e["id"]: e for e in self.registry()}
         self.assertEqual(by_id["first"]["status"], "dispatched")
         self.assertEqual(by_id["second"]["status"], "staged")
+
+
+class HostGuardTests(unittest.TestCase):
+    """The host guard (issue #2589): the feeder resolves its root
+    locally, so a Windows-shaped root on a non-Windows host is a
+    phantom queue beside the caller. The refusal fires before the
+    first filesystem act; a Windows host and this host's own path
+    shapes stand unaffected."""
+
+    def test_windows_shaped(self):
+        # The shapes are built, not written: the release check
+        # refuses literal absolute paths anywhere in the tree —
+        # which is the discipline this guard's own specimens
+        # stand under too.
+        bs, sl = chr(92), "/"
+        self.assertTrue(gf.windows_shaped(
+            f"D:{bs}Users{bs}Somewhere{bs}queue"))
+        self.assertTrue(gf.windows_shaped(
+            f"D:{sl}Users{sl}Somewhere{sl}queue"))
+        self.assertTrue(gf.windows_shaped(r"\\host\share\queue"))
+        self.assertFalse(gf.windows_shaped(
+            str(Path("home", "user", "queue").absolute())))
+        self.assertFalse(gf.windows_shaped("relative/queue"))
+        self.assertFalse(gf.windows_shaped(""))
+
+    def test_refusal_only_for_the_wrong_host_shape(self):
+        root = gf.DEFAULT_QUEUE_ROOT
+        self.assertIsNone(gf.wrong_host_refusal(root, host_os="nt"))
+        self.assertIsNone(gf.wrong_host_refusal("/tmp/queue",
+                                                host_os="posix"))
+        self.assertIsNone(gf.wrong_host_refusal("queue",
+                                                host_os="posix"))
+        refusal = gf.wrong_host_refusal(root, host_os="posix")
+        self.assertIn(root, refusal)
+        self.assertIn("phantom", refusal)
+
+    def test_cycle_refuses_the_default_root_on_this_host(self):
+        if os.name == "nt":
+            self.skipTest("the guard's refusal is for non-Windows hosts")
+        with tempfile.TemporaryDirectory() as tmp:
+            cwd = os.getcwd()
+            os.chdir(tmp)
+            try:
+                with self.assertRaises(SystemExit) as raised:
+                    gf.run_cycle(Path(gf.DEFAULT_QUEUE_ROOT))
+                # Nothing was written: no phantom tree stands in
+                # the caller's working directory.
+                self.assertEqual(os.listdir(tmp), [])
+            finally:
+                os.chdir(cwd)
+        self.assertIn("refused", str(raised.exception))
 
 
 if __name__ == "__main__":
