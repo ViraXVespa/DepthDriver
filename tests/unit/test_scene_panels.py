@@ -114,6 +114,20 @@ class PanelGraph(RootCase):
         self.assertTrue(any("names panel 'bins'" in p for p in problems),
                         problems)
 
+    def test_camera_value_outside_the_vocabulary_is_a_problem(self):
+        panels = [dict(PANELS[0], shot_size="enormous"), PANELS[1]]
+        problems = self.problems(panels=panels)
+        self.assertTrue(any("panel 'bins' names shot_size 'enormous'" in p
+                            and "camera vocabulary does not hold" in p
+                            and ": panels: " in p
+                            for p in problems), problems)
+
+    def test_camera_values_in_the_vocabulary_are_clean(self):
+        panels = [dict(PANELS[0], shot_size="wide", angle="low",
+                       camera_move="push-in", camera_speed="slow"),
+                  PANELS[1]]
+        self.assertEqual(self.problems(panels=panels), [])
+
     def test_run_check_reports_panel_problems(self):
         filled_store(self.root, panels=PANELS + [dict(PANELS[1])])
         result = run_check(load_game(self.root), "test")
