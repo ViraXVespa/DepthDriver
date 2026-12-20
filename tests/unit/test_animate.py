@@ -174,6 +174,103 @@ class WithGame(LoadedGameCase):
         self.assertEqual(rep["status"], "pass")
         self.assertEqual(rep["motion"]["peak"], 0.0)
 
+
+class Talk(unittest.TestCase):
+    """Issue #2545: a talk clip driven by a line's viseme track —
+    the jaw channel sampled from the track, the line's frames then
+    rest, and the mannequin built with a jaw to carry it."""
+
+    def _track(self, text="Ah, mum."):
+        from depthdriver.style import lipsync
+
+        return lipsync.track_for_line(text, key="line", beat=1)
+
+    def test_talk_cycle_samples_the_track_and_stops(self):
+        track = self._track()
+        rows = A.talk_cycle(track, fps=12, tail=3)
+        spoken = max(1, round(track["seconds"] * 12))
+        self.assertEqual(len(rows), spoken + 3)
+        from depthdriver.style import lipsync
+
+        for i, row in enumerate(rows[:spoken]):
+            self.assertAlmostEqual(row["mouth"],
+                                   lipsync.openness_at(track, (i + 0.5) / 12), places=3)
+            self.assertEqual(row["thigh_l"], 0)
+        self.assertTrue(all(r["mouth"] == 0.0 for r in rows[spoken:]))
+        self.assertGreater(max(r["mouth"] for r in rows), 0.9)  # the "Ah" opens fully
+
+    def test_talk_cycle_refuses_an_empty_track(self):
+        with self.assertRaises(A.AnimateError):
+            A.talk_cycle({"spans": [], "seconds": 0.0})
+        with self.assertRaises(A.AnimateError):
+            A.talk_cycle(None)
+
+    def test_clip_spec_talk_with_and_without_a_track(self):
+        track = self._track()
+        spec = A.clip_spec(Path("/tmp/x"), clip="talk", stance="turnaround", dirs=4,
+                           frames=8, size=512, track=track)
+        self.assertTrue(spec["mouth"])
+        self.assertEqual(len(spec["cycle"]), len(A.talk_cycle(track)))
+        plain = A.clip_spec(Path("/tmp/x"), clip="talk", stance="turnaround", dirs=4,
+                            frames=8, size=512)
+        self.assertFalse(plain["mouth"])
+        self.assertEqual(len(plain["cycle"]), 1)  # no track: the old rest stand
+
+    def test_mannequin_carries_a_jaw(self):
+        spec = A.pose_spec("hero", "hero.blend", {
+            "camera": {"ortho_scale": 3.2, "location": [0.0, -8.0, 1.2], "euler_x": 1.4},
+        })
+        self.assertIn("jaw", spec["bones"])
+        self.assertIn("jaw", [row["name"] for row in spec["skeleton"]])
+        self.assertIn("jaw", [p.get("group") for p in spec["parts"]])
+
+    def test_capture_script_reads_the_mouth_channel(self):
+        cap = (A.SCRIPTS / "capture.py").read_text()
+        self.assertIn('"mouth" in row', cap)
+        self.assertIn('"jaw": jaw is not None', cap)
+
+
+class TalkRender(WithGame):
+    def _fake_blender_jaw(self, moving, jaw):
+        def fake(_blender, script, spec, marker, blend=None):
+            for cam in spec["cameras"]:
+                for row in spec["cycle"]:
+                    n = int(row["frame"])
+                    shift = n * 16 if moving else 0
+                    im = Image.new("RGBA", (spec["size"], spec["size"]), (0, 0, 0, 0))
+                    im.paste((200, 50, 50, 255), (spec["size"] // 4 + shift, spec["size"] // 4,
+                                                  spec["size"] // 2 + shift, spec["size"] // 2))
+                    im.save(Path(spec["out"]) / f"{cam}-{n:02d}.png")
+            return "WALK_RESULT " + json.dumps({"frames": [], "jaw": jaw})
+        return fake
+
+    def test_talk_render_with_a_fed_jaw(self):
+        from depthdriver.style import lipsync
+
+        self._blend()
+        track = lipsync.track_for_line("Ah, mum.", key="line", beat=1)
+        with mock.patch.object(A, "_run_blender", self._fake_blender_jaw(True, True)), \
+                mock.patch.object(A, "blender_bin", lambda host=None: Path("blender")):
+            rep = A.render_clip(self.game, "hero", clip="talk", dirs=4, track=track)
+        self.assertEqual(rep["status"], "pass")
+        self.assertTrue(rep["jaw"].startswith("fed"))
+        self.assertEqual(rep["track"]["key"], "line")
+        self.assertEqual(rep["frames"], len(A.talk_cycle(track)))
+
+    def test_talk_render_with_an_unfed_jaw_is_named_not_gated(self):
+        # A blend with no jaw bone cannot move its mouth: the clip
+        # still renders, the report names the channel unfed, and the
+        # frozen gate does not fire on a mouth nothing could move.
+        from depthdriver.style import lipsync
+
+        self._blend()
+        track = lipsync.track_for_line("Ah, mum.", key="line", beat=1)
+        with mock.patch.object(A, "_run_blender", self._fake_blender_jaw(False, False)), \
+                mock.patch.object(A, "blender_bin", lambda host=None: Path("blender")):
+            rep = A.render_clip(self.game, "hero", clip="talk", dirs=4, track=track)
+        self.assertEqual(rep["status"], "pass")
+        self.assertTrue(rep["jaw"].startswith("unfed"))
+
     def test_missing_blend_and_bad_names(self):
         with self.assertRaises(A.AnimateError):
             A.blend_for(self.game, "nobody")
