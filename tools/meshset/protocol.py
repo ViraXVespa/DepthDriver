@@ -39,7 +39,9 @@ on DD #2526 prices the placement):
   whatever the general reading's own outcome was — the pass is a
   reading of its own, not a garnish on the verdict's explanation.
   The judged record names the pass's verdict line
-  (connected / detached / unreadable).
+  (connected / detached / unreadable). (The re-homing below
+  retires this settlement form: the pass's claims settle nothing
+  since DD #2599.)
 
 The second iteration (DD #2555) works from the proof bar's counts
 of these fixes, and its changes stand in the same surface:
@@ -85,6 +87,25 @@ of these fixes, and its changes stand in the same surface:
   assertions, not a judgement of truth: it rescues nothing and
   is rescued against by nothing, so a true assertion repeated
   in a loop still counts — once.
+
+The re-homing (DD #2599): detachment determination leaves the
+pass. Three consecutive proofs falsified the choice to answer a
+counting question by asking — the incumbent bar's pass caught
+0 of 6, the second form's enumeration raised zero claims while
+the measurement leg flagged the fragmented specimen on its
+structural counts in the same readings. The determination now
+stands in the measurement layer (corroborate.detachment_
+determination): the piece count the labelling measures, read
+against the piece count the subject's record declares, owed on
+every judged entry whether any reviewer speaks. The pass retires
+to advisory in the same act: its ask is unchanged and its reply
+still rides the readings, its verdict still stands on the judged
+record under `detachment` — now with `standing: "advisory"` named
+on it and the count of claims its enumeration raised
+(`claims_raised`) — and its claims are no longer settled and no
+longer merge. What stands in protocol.py is the pass's changed
+standing and the counting rules' exemption of the determination's
+source, which is measurement-born like the structural source's.
 
 The protocol ask wraps the live ask the harness builds: every
 synthesis prompt it is handed leaves with the protocol block
@@ -350,7 +371,8 @@ def absence_contradicted(claim: dict, observations: str | None) -> bool:
 
 
 # ---------------------------------------------------------------------------
-# Fix 3 — the dedicated detachment pass (second form, DD #2555)
+# Fix 3 — the dedicated detachment pass (second form, DD #2555;
+# advisory standing since DD #2599 — see the module head)
 # ---------------------------------------------------------------------------
 
 DETACHMENT_PROMPT = (
@@ -401,16 +423,21 @@ def parse_detachment_verdict(reply: str | None) -> str:
 
 def detachment_claims(reply: str | None) -> list[dict]:
     """The detachment claims a pass reply raises, in classify's
-    claim shape, for the judging to settle through the standing
-    check. The claims raise from the reply's sentences — the
-    enumeration the second form prescribes — whether or not the
-    summary line agrees with them: the bar's failure lived in
+    claim shape. The claims raise from the reply's sentences —
+    the enumeration the second form prescribes — whether or not
+    the summary line agrees with them: the bar's failure lived in
     the summary (54 bare "Connected: Yes" replies, no enumeration
     at all), so the enumeration is the evidence and the verdict
     line is recorded, not obeyed. A sentence that denies its
     detachment raises nothing. Sentences the reply carries that
     classify to other classes are the pass speaking out of turn
-    and are dropped — the pass answers one question."""
+    and are dropped — the pass answers one question.
+
+    Since the re-homing (DD #2599) the judging settles none of
+    them: the parse stands so the judged record can name how
+    many claims the pass's enumeration raised (`claims_raised`
+    on the advisory record) — the specimen of what the pass said,
+    kept countable after its verdict retired."""
     claims: list[dict] = []
     for sentence in re.split(r"[.!?\n]+", reply or ""):
         if not sentence.strip() or _negates_detachment(sentence):
@@ -528,9 +555,9 @@ def apply_counting_rules(suspicions: list[dict], review: dict) -> tuple[list[dic
     under the fixed protocol's counting rules.
 
     Only the reviewer's own claims (source "vl") are subject to the
-    rules: the structural source's suspicions are measurement-born
-    and carry no narration to ground, and the detachment pass's
-    claims answer a question that is its own grounding. A voided
+    rules: the structural source's suspicions and the detachment
+    determination's (source "detachment-check", DD #2599) are
+    measurement-born and carry no narration to ground. A voided
     claim keeps its settlement on the record (settled_outcome) —
     the rule voids its counting, not its history. The duplication
     and contradiction rules bind only readings that carry

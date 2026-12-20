@@ -126,7 +126,8 @@ def _entry_context(entry: dict, home: Path) -> dict:
     return cor.load_context(mesh_path, reference_path)
 
 
-def judge_reading(entry: dict, review: dict, home: Path, ctx=None) -> dict:
+def judge_reading(entry: dict, review: dict, home: Path, ctx=None,
+                  entries: list[dict] | None = None) -> dict:
     """Settle one reading's suspicions against the entry's mesh.
 
     The state machine is review.corroborate_review's, with the entry's
@@ -151,15 +152,30 @@ def judge_reading(entry: dict, review: dict, home: Path, ctx=None) -> dict:
     determined: a claim the rules void does not count — it stands on
     the record under `voided`, with its settlement kept — and the
     state and the suspicion counts read only the counted claims.
-    The protocol's detachment pass (fix 3) merges the same way: the
-    claims its reply raises settle through the standing check and
-    stand in the suspicions under source "vl-detachment" whatever
-    the general reading's outcome was, and the record names the
-    pass's verdict under `detachment`."""
+
+    The detachment determination (issue #2599) runs once per entry
+    — its inputs are the context and the entry's declaration, a
+    function of the entry, not of any reading — and merges into
+    every reading of that entry, the way the structural source
+    does: corroborated, it stands as one suspicion under source
+    "detachment-check", and the determination whole rides every
+    judged record under `detachment_check`, flagged or not, so a
+    reader sees the count, the declaration and the cross-check
+    for every entry. The protocol's detachment pass (fix 3) stands
+    advisory in the same act: its reply still rides the reading
+    and its verdict still stands on the record under `detachment`,
+    now with its standing named and the count of claims its
+    enumeration raised — and its claims are no longer settled and
+    no longer merge. The pass's record stands as the specimen of
+    the class it missed; the determination is the class's verdict.
+    `entries`, when given, is the set the entry stands in, read
+    whole (never a filtered slice): a construction entry's
+    declaration resolves against its base entry's record."""
     declared = entry.get("declared_parts")
     claim_count = 0
     voided: list[dict] = []
     detachment: dict | None = None
+    detachment_check: dict | None = None
     try:
         if ctx is None:
             ctx = _entry_context(entry, home)
@@ -184,18 +200,24 @@ def judge_reading(entry: dict, review: dict, home: Path, ctx=None) -> dict:
         for suspicion in cor.structural_suspicions(ctx, declared_parts=declared):
             suspicions.append({"text": "", "side": None, "direction": None,
                                "view": None, **suspicion})
+        determination = cor.detachment_determination(ctx, entry, entries=entries)
+        detachment_check = determination
+        if determination["outcome"] == cor.CORROBORATED:
+            suspicions.append({
+                "text": "", "side": None, "direction": None, "view": None,
+                "source": "detachment-check", "class": "detachment",
+                "part": None, **determination})
         if review.get("detachment_reply") is not None:
             reply = review["detachment_reply"]
-            detachment = {"verdict": protocol.parse_detachment_verdict(reply)}
-            for claim in protocol.detachment_claims(reply):
-                settled = cor.check_claim(claim, ctx, declared_parts=declared,
-                                          gates=entry.get("gates"))
-                claim_count += 1
-                suspicions.append({**settled, "source": "vl-detachment"})
+            detachment = {
+                "verdict": protocol.parse_detachment_verdict(reply),
+                "standing": "advisory",
+                "claims_raised": len(protocol.detachment_claims(reply))}
         suspicions, voided = protocol.apply_counting_rules(suspicions, review)
     except Exception as exc:  # a broken measurement must not sink the run
         return {"state": "not_run", "suspicions": [], "claim_count": claim_count,
                 "voided": voided, "detachment": detachment,
+                "detachment_check": detachment_check,
                 "problems": [f"corroboration could not run ({type(exc).__name__}: {exc})"]}
     if any(s["outcome"] == cor.CORROBORATED for s in suspicions):
         state = "flagged"
@@ -210,6 +232,7 @@ def judge_reading(entry: dict, review: dict, home: Path, ctx=None) -> dict:
     # explanation itself, and it was invisible in the record.
     return {"state": state, "suspicions": suspicions, "claim_count": claim_count,
             "voided": voided, "detachment": detachment,
+            "detachment_check": detachment_check,
             "flag_written": state == "flagged" and entry.get("machine_verdict") != "fail"}
 
 
@@ -1086,7 +1109,8 @@ def main(argv: list[str] | None = None) -> int:
             except Exception as exc:  # judged per row below, as not_run
                 contexts[entry["id"]] = exc
         judged.append({**row, "judged": judge_reading(
-            entry, row["review"], args.home, ctx=contexts[entry["id"]])})
+            entry, row["review"], args.home, ctx=contexts[entry["id"]],
+            entries=doc["entries"])})
 
     configurations: dict[tuple, list[dict]] = {}
     for row in judged:

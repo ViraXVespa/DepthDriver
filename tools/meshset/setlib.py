@@ -3,8 +3,11 @@
 The manifest is the contract: one entry per mesh, naming where the mesh
 came from (a ledger run, or a construction recipe over a kept base),
 the verdict the set holds it to, the claim classes a flag on it must
-carry, the structure its subject declares, and the measurements taken
-at enrolment. It also names the reference pictures the review
+carry, the structure its subject declares — its parts, and the piece
+count it declares (`declared_pieces`, issue #2599: the detachment
+determination reads the measured count against it; an entry that
+predates the field resolves the declaration from its enrolment
+record instead) — and the measurements taken at enrolment. It also names the reference pictures the review
 presents — every picture the enrolled run was given, the primary
 (the front picture, whose silhouette the settlement reads) first,
 each under the role the run recorded — and the prompt the enrolled
@@ -137,6 +140,12 @@ def validate_manifest(doc: dict) -> list[str]:
         for part in entry.get("declared_parts") or []:
             if part not in cor.PARTS:
                 problems.append(f"{where}: declared part {part!r} is not a corroborate part")
+        declared_pieces = entry.get("declared_pieces")
+        if declared_pieces is not None and (
+                not isinstance(declared_pieces, int)
+                or isinstance(declared_pieces, bool) or declared_pieces < 1):
+            problems.append(f"{where}: declared_pieces is {declared_pieces!r}, "
+                            f"expected a positive integer")
         problems.extend(recreation_problems(entry, where))
         enrolment = entry.get("enrolment") or {}
         for key in ("verts", "faces", "pieces", "largest_share"):

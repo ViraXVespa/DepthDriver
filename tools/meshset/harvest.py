@@ -280,6 +280,12 @@ def enrol_case(ledger_file: Path, home: Path, manifest_path: Path, *, case_id: s
         "declared_parts": declared,
         "declared_source": ("the case's own measures" if case_declared and not enrolment_declared
                             else "enrolment" if enrolment_declared else "none"),
+        # The piece-count declaration (issue #2599): the entry's own
+        # enrolled piece count — the structure the subject stands in
+        # as enrolled, its judge's tolerated structure. A mesh with
+        # no triangles enrols no count and carries no declaration;
+        # the determination reads it indeterminate, named.
+        **({"declared_pieces": enrolment["pieces"]} if enrolment.get("pieces") else {}),
         "gates": gates,
         "enrolment": enrolment,
         "note": note,
@@ -362,6 +368,7 @@ def enrol_construction(home: Path, manifest_path: Path, *, base_id: str, recipe:
         # (issue #2158), copied with the enrolment, not re-read from
         # the case's standing ledger entry at instrument time.
         source["prompt"] = base["source"]["prompt"]
+    base_pieces = cor.resolve_declared_pieces(base)[0]
     new_entry = {
         "id": entry_id,
         "kind": "defect",
@@ -374,6 +381,11 @@ def enrol_construction(home: Path, manifest_path: Path, *, base_id: str, recipe:
         "expected": {"verdict": "flagged", "claims": claims},
         "declared_parts": base.get("declared_parts") or [],
         "declared_source": base.get("declared_source"),
+        # The piece-count declaration (issue #2599): the base entry's
+        # resolved count — a construction's subject is its base body,
+        # so the determination reads the construction against the
+        # structure its base declares.
+        **({"declared_pieces": base_pieces} if base_pieces else {}),
         "gates": base.get("gates"),
         "enrolment": enrolment,
         "construction_check": {"class": settled["class"], "outcome": settled["outcome"],
