@@ -324,6 +324,56 @@ remote endpoint enters any of this (gate G-11): the chain is built
 against the local tooling that stands, and the kit's endpoint
 material stays quarantined in the harvest.
 
+**Treatments on a scene (issue #2550).** A scene may also author
+*treatments*: named effects over a span of the scene — a style shift,
+chromatic aberration, a colour grade, grain, glitch, monochrome,
+blur, a vignette — recorded as rows of a treatments table on the
+panels step. A row names its kind, the layer it acts on (the frame
+composite, or the environment, subject or detail layer — treatments
+are per-layer, the way locks are), its strength, the span it covers
+(one panel, a run of panels, the whole scene, or a ramp between two
+strengths across a run), and, where its kind reads one, its *look*.
+A treatment composes with the scene's style locks and never replaces
+one: the lock is the standing look, a treatment is what the film does
+to it over its span, and the standing look resumes after it. (A lock
+*switch* is a different object — issue #2554.)
+
+Execution splits by the treatment's nature, the H3 Director Kit's
+route discipline (spot first, then route; King Stanky, MIT — the
+harvest record is `h3-harvest/dd-2550-effects.md` in the drive's
+working files):
+
+- *Post* kinds are deterministic work, applied by the tooling
+  exactly and repeatably: the imaging suite's `treat` op over a
+  still, and, inside the film job, over a rendered take's frames —
+  seeded per frame, so grain and glitch move while the static kinds
+  hold, in the kit's order of operations (the grade and the grain go
+  on last, over everything). The compiled film plan carries each
+  segment's frame treatments as data, and a take's registry entry
+  names the treatments it stands under. Post kinds are never spoken
+  in a panel's packet: treatment words in prompt text ask the model
+  to draw what the tooling applies exactly (the kit's flat-light
+  rule). A post treatment naming one layer applies to that layer's
+  picture on the stills leg; a film take is a composite, so the
+  compile states it in the plan and the job logs it — a stated fact,
+  never a silent drop. A take that cannot be treated refuses in
+  plain words rather than registering untreated.
+- *Generative* kinds — a style shift, which has to be drawn
+  differently — ride the panel's packet as direction: the row's own
+  look words, held constant across the span at a constant strength,
+  so the shift reads as one treatment rather than an improvisation
+  per panel; on a ramp only the strength phrase moves. The words are
+  composed by the one panel composition (`style/treatments.py` is
+  the vocabulary; `treatment_words` there is the seam the per-model
+  derivations of issue #2546 will read).
+
+`dd check` judges a scene's treatment rows against the vocabulary
+the way it judges camera values: an unknown kind, layer or span, a
+strength outside 0–1, a ramp over a single panel, a span naming
+panels the scene does not declare, a generative kind with no look —
+each is a problem in plain words. A treatment row is a preset: it is
+never edited into a different treatment; a variant is a new row.
+
 ## Delivery
 
 Scene content reaches the game through the export contract
