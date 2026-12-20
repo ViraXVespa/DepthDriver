@@ -175,7 +175,7 @@
  },
  {
     "path": "design/code-map.md",
-    "bytes": 14487,
+    "bytes": 14501,
     "raises": [
       {
         "from": 12272,
@@ -368,6 +368,12 @@
         "to": 14487,
         "reason": "the code map and suite map gain the detail tooling rows (issue #2585)",
         "issue": "#2585"
+      },
+      {
+        "from": 14487,
+        "to": 14501,
+        "reason": "the lip-sync path lands (issue #2545): the code map's style row names the new module and the compile's mouth direction, recomposed over this merge at its composed size",
+        "issue": "#2545"
       }
     ]
   },
@@ -647,7 +653,7 @@
  },
  {
     "path": "design/story-scenes.md",
-    "bytes": 25227,
+    "bytes": 26675,
     "raises": [
       {
         "from": 20357,
@@ -666,6 +672,12 @@
         "to": 25227,
         "reason": "the merge of main (issue #2539's camera direction) into the film build (issue #2542): the regenerated inventories and the suite record re-derived on the merged tree",
         "issue": "#2542"
+      },
+      {
+        "from": 25227,
+        "to": 26675,
+        "reason": "the lip-sync path lands (issue #2545): style/film.py's docstring gains the mouth-direction paragraph and the compile grows; the recorded excerpts and sizes are re-saved at size",
+        "issue": "#2545"
       }
     ]
   },
@@ -683,7 +695,7 @@
   },
  {
     "path": "design/suite-map.md",
-    "bytes": 18945,
+    "bytes": 19011,
     "raises": [
       {
         "from": null,
@@ -702,6 +714,12 @@
         "to": 18945,
         "reason": "the code map and suite map gain the detail tooling rows (issue #2585)",
         "issue": "#2585"
+      },
+      {
+        "from": 18945,
+        "to": 19011,
+        "reason": "the lip-sync path lands (issue #2545): the suite record names the new unit module, recomposed over this merge at its composed size",
+        "issue": "#2545"
       }
     ]
   },

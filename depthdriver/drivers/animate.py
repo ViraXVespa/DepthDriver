@@ -7,7 +7,11 @@ hard alpha), then writes one strip per facing.
 
 Turnaround orbits the camera (1, 4 or 8 facings). Neutral renders one camera and copies that picture onto every
 facing, for a blob or another object that has no front. A walk swings the limb bones on the one armature in the
-posed blend (thigh/shin/foot/upper_arm .L/.R); a rest clip needs no bones. A piece name hides every other mesh, so
+posed blend (thigh/shin/foot/upper_arm .L/.R); a rest clip needs no bones. A talk clip rendered with a line's
+viseme track (style/lipsync.py, issue #2545) swings the jaw: each frame's mouth openness is the track sampled
+at that frame, and the frames after the line's end are rest — the character says the line and stops. The jaw
+channel moves a `jaw` bone where the blend carries one (the block mannequin's pose spec builds one); where it
+does not, the channel stands unfed and the clip's report names that, never silently. A piece name hides every other mesh, so
 each clothing or body piece is a transparent frame on the same camera, pose and origin; `imaging.stack.restack`
 pastes them back in capture order. A fused mesh is not split into layers.
 
@@ -46,6 +50,12 @@ MOTION_FLOOR = 0.001
 STANCES = ("turnaround", "neutral")
 WALK_BONES = ("thigh.L", "thigh.R", "shin.L", "shin.R", "foot.L", "foot.R", "upper_arm.L", "upper_arm.R")
 STAND_PIECES = ("body", "eyes", "coat")
+# The frame rate a talk clip samples its line's track at, and how far
+# the jaw drops at full openness (radians about its hinge): sprite
+# talk is read at a dozen frames a second, and a half-radian drop is
+# a mouth plainly open on a canvas-sized figure.
+TALK_FPS = 12
+_JAW_DROP = 0.5
 _SWING = 0.45
 _KNEE = 0.70
 _ARM = 0.35
@@ -92,13 +102,44 @@ def rest() -> list[dict]:
     return [{"frame": 0, "thigh_l": 0, "thigh_r": 0, "shin_l": 0, "shin_r": 0, "foot_l": 0, "foot_r": 0, "arm_l": 0, "arm_r": 0}]
 
 
+def talk_cycle(track: dict, *, fps: int = TALK_FPS, tail: int = 3) -> list[dict]:
+    """One line's talk, as per-frame rows: the limbs at rest, and a
+    `mouth` channel carrying the line's viseme track (style/
+    lipsync.py) sampled at each frame's centre — then `tail` rest
+    frames with the mouth shut, so the clip says the line and stops
+    when it ends instead of looping a generic cycle. A track with no
+    spans is refused in plain words: a talk clip with no line is the
+    caller's mistake to name, not a cycle to invent."""
+    from depthdriver.style import lipsync
+
+    seconds = float((track or {}).get("seconds") or 0.0)
+    if not (track or {}).get("spans") or seconds <= 0:
+        raise AnimateError("a talk clip needs a line's viseme track with spans "
+                           "to drive it — derive one from the line's text "
+                           "(style/lipsync.py) and pass it as the track")
+    if fps <= 0:
+        raise AnimateError("a talk clip's frame rate must be positive")
+    spoken = max(1, round(seconds * fps))
+    rows = []
+    for index in range(spoken + max(0, tail)):
+        row = dict(rest()[0])
+        row["frame"] = index
+        row["mouth"] = round(lipsync.openness_at(track, (index + 0.5) / fps), 4) \
+            if index < spoken else 0.0
+        rows.append(row)
+    return rows
+
+
 def pose_spec(subject_id: str, dest: str, record: dict) -> dict:
     """A block mannequin with the walk bones. Bone roll stays 0, which keeps local X lateral on these bones."""
     camera = record["camera"]
-    skeleton: list[dict] = []
+    skeleton: list[dict] = [
+        {"name": "jaw", "head": [0.0, 0.02, 1.43], "tail": [0.0, -0.10, 1.36], "parent": ""},
+    ]
     parts: list[dict] = [
         {"at": [0.0, 0.0, 1.08], "size": [0.62, 0.30, 0.50], "group": ""},
         {"at": [0.0, 0.0, 1.50], "size": [0.38, 0.32, 0.36], "group": ""},
+        {"at": [0.0, -0.09, 1.37], "size": [0.26, 0.16, 0.13], "group": "jaw"},
     ]
     for side, sign in (("L", 1.0), ("R", -1.0)):
         skeleton.extend((
@@ -113,17 +154,29 @@ def pose_spec(subject_id: str, dest: str, record: dict) -> dict:
             {"at": [sign * 0.12, -0.08, 0.05], "size": [0.16, 0.24, 0.10], "group": f"foot.{side}"},
             {"at": [sign * 0.30, 0.0, 1.12], "size": [0.16, 0.16, 0.42], "group": f"upper_arm.{side}"},
         ))
-    return {"dest": dest, "mesh": subject_id, "bones": list(WALK_BONES), "skeleton": skeleton, "parts": parts,
+    return {"dest": dest, "mesh": subject_id, "bones": list(WALK_BONES) + ["jaw"], "skeleton": skeleton, "parts": parts,
             "figure_height": rig_math.figure_span(parts),
             "ortho_scale": camera["ortho_scale"], "cam_x": camera["location"][0], "cam_y": camera["location"][1],
             "cam_z": camera["location"][2], "cam_rx": camera["euler_x"]}
 
 
-def clip_spec(out: Path, *, clip: str, stance: str, dirs: int, frames: int, size: int, piece: str | None = None) -> dict:
-    """What depthdriver/blender/capture.py reads."""
+def clip_spec(out: Path, *, clip: str, stance: str, dirs: int, frames: int, size: int, piece: str | None = None,
+              track: dict | None = None, fps: int = TALK_FPS) -> dict:
+    """What depthdriver/blender/capture.py reads. A talk clip with a
+    line's track speaks that track (talk_cycle); a talk clip without
+    one, and every other non-walk clip, rests — the track is the
+    difference between saying a line and holding a pose, and it is
+    never invented here."""
     cams = cameras_for(stance, dirs)
+    if clip == "walk":
+        rows = cycle(frames)
+    elif clip == "talk" and track is not None:
+        rows = talk_cycle(track, fps=fps)
+    else:
+        rows = rest()
     spec = {"out": str(out), "size": int(size), "cameras": list(cams), "yaws": {c: yaw_for(c) for c in cams},
-            "cycle": cycle(frames) if clip == "walk" else rest(), "rest": clip != "walk", "bones": list(WALK_BONES)}
+            "cycle": rows, "rest": clip != "walk", "bones": list(WALK_BONES),
+            "mouth": clip == "talk" and track is not None, "jaw_drop": _JAW_DROP}
     if piece:
         spec["piece"] = piece
     return spec
@@ -227,7 +280,8 @@ def finish_frame(image: Path, dest: Path, canvas: int, *, colors: int = 16, pale
 
 
 def render_clip(game, subject_id: str, *, clip: str, dirs: int = 8, frames: int = 8, stance: str | None = None,
-                piece: str | None = None, host: dict | None = None, render_px: int | None = None) -> dict:
+                piece: str | None = None, host: dict | None = None, render_px: int | None = None,
+                track: dict | None = None, fps: int = TALK_FPS) -> dict:
     """Render the clip, pixel-finish it to the game's canvas and write one strip per facing under
     <wip>/review/<subject>-<clip>[/<piece>]/. The blend file is a copy and is not saved.
 
@@ -237,7 +291,13 @@ def render_clip(game, subject_id: str, *, clip: str, dirs: int = 8, frames: int 
     pass for a caller to register. One-frame (rest) clips are exempt by construction, and
     a single piece layer is measured and reported but not gated: a layer that does not
     itself move (the eyes, on a walk whose head is still) is legitimate, and the assembled
-    clip is what must move."""
+    clip is what must move.
+
+    A talk clip rendered with a line's track (issue #2545) is gated on the jaw the track
+    drives: where the blend carries no jaw bone the mouth channel stands unfed — the
+    report names it under `jaw` and the frozen gate does not fire on a mouth the blend
+    could not move; where the jaw stands fed, the gate applies as it does to any clip,
+    because a fed jaw that moves nothing is a defect of the same kind as a frozen walk."""
     clip = _name(clip, "clip name")
     piece = _name(piece, "piece name") if piece is not None else None
     if game.protected(subject_id, "animate"):
@@ -254,9 +314,18 @@ def render_clip(game, subject_id: str, *, clip: str, dirs: int = 8, frames: int 
     if raw.exists():
         shutil.rmtree(raw)
     raw.mkdir(parents=True)
-    spec = clip_spec(raw, clip=clip, stance=stance, dirs=dirs, frames=frames, size=size, piece=piece)
-    _run_blender(blender_bin(host), "capture.py", spec, "WALK_RESULT", blend=source)
+    spec = clip_spec(raw, clip=clip, stance=stance, dirs=dirs, frames=frames, size=size, piece=piece,
+                     track=track, fps=fps)
+    out = _run_blender(blender_bin(host), "capture.py", spec, "WALK_RESULT", blend=source)
     rows = spec["cycle"]
+    jaw_fed = None
+    if spec["mouth"]:
+        for line in out.splitlines():
+            if line.startswith("WALK_RESULT "):
+                try:
+                    jaw_fed = bool(json.loads(line[len("WALK_RESULT "):]).get("jaw"))
+                except ValueError:
+                    jaw_fed = None
     palette = (game.config.get("style") or {}).get("palette") or None
     if palette and not Path(palette).is_absolute():
         palette = str(Path(game.content) / palette)
@@ -288,11 +357,22 @@ def render_clip(game, subject_id: str, *, clip: str, dirs: int = 8, frames: int 
               "sheets": sheets, "source": source.name}
     if piece:
         report["piece"] = piece
+    jaw_unfed = False
+    if spec["mouth"]:
+        report["track"] = {"key": (track or {}).get("key"), "beat": (track or {}).get("beat"),
+                           "seconds": (track or {}).get("seconds"), "fps": fps}
+        if jaw_fed:
+            report["jaw"] = "fed — the blend's jaw bone carried the track's mouth channel"
+        else:
+            jaw_unfed = True
+            report["jaw"] = ("unfed — the blend carries no jaw bone, so the track's mouth "
+                             "channel moved nothing; the track stands in this report as "
+                             "the clip's direction record")
     frozen = False
     if motion:
         peak = max(motion.values())
         report["motion"] = {"floor": MOTION_FLOOR, "peak": peak, "facings": motion}
-        frozen = piece is None and peak <= MOTION_FLOOR
+        frozen = piece is None and peak <= MOTION_FLOOR and not jaw_unfed
         if frozen:
             report["status"] = "fail"
     (folder / "report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
@@ -344,9 +424,9 @@ def stand_match(folder: Path, frames: int = 3) -> list[str]:
     return bad
 
 
-__all__ = ["FACINGS", "MOTION_FLOOR", "STANCES", "WALK_BONES", "AnimateError", "blend_for", "cameras_for", "clip_spec",
+__all__ = ["FACINGS", "MOTION_FLOOR", "STANCES", "TALK_FPS", "WALK_BONES", "AnimateError", "blend_for", "cameras_for", "clip_spec",
            "cycle", "finish_frame", "frame_motion", "pose_spec", "render_clip", "render_stand_in", "stance_of",
-           "stand_match", "write_pose"]
+           "stand_match", "talk_cycle", "write_pose"]
 
 
 def pick_keyframes(frames: list[Image.Image]) -> list[int]:
