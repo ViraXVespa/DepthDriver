@@ -175,7 +175,7 @@
  },
  {
     "path": "design/code-map.md",
-    "bytes": 14461,
+    "bytes": 14487,
     "raises": [
       {
         "from": 12272,
@@ -362,6 +362,12 @@
         "to": 14461,
         "reason": "the merge of main (issue #2539's camera direction) into the film build (issue #2542): the regenerated inventories and the suite record re-derived on the merged tree",
         "issue": "#2542"
+      },
+      {
+        "from": 14461,
+        "to": 14487,
+        "reason": "the code map and suite map gain the detail tooling rows (issue #2585)",
+        "issue": "#2585"
       }
     ]
   },
@@ -677,7 +683,7 @@
   },
  {
     "path": "design/suite-map.md",
-    "bytes": 18812,
+    "bytes": 18945,
     "raises": [
       {
         "from": null,
@@ -690,6 +696,12 @@
         "to": 18812,
         "reason": "the merge of main (issue #2539's camera direction) into the film build (issue #2542): the regenerated inventories and the suite record re-derived on the merged tree",
         "issue": "#2542"
+      },
+      {
+        "from": 18812,
+        "to": 18945,
+        "reason": "the code map and suite map gain the detail tooling rows (issue #2585)",
+        "issue": "#2585"
       }
     ]
   },
