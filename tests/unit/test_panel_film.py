@@ -3,12 +3,11 @@ count, the art-needs packets, and the studio job on the agent route.
 
 A panel row asks for a clip beside its picture, and the step is not
 finished until an approved clip stands against it. The compile
-(style/film.py) is pinned here the way the panel composition is pinned
-in test_panel_packets.py: segments in table order, the panel's own
-words with its camera move spoken as motion, the approved picture as
-the first frame, the next panel's approved picture as the authored
-last frame — fed only where the route takes two pictures, and named
-as unfed where it does not.
+(style/film.py) is pinned here by its outputs: segments in table
+order, the panel's own words with its camera move spoken as motion,
+the approved picture as the first frame, the next panel's approved
+picture as the authored last frame — fed only where the route takes
+two pictures, and named as unfed where it does not.
 """
 from __future__ import annotations
 
