@@ -34,4 +34,5 @@ decoded frame count, read back. `dd ops chain` now runs a chain
 of file ops over files, and refuses a chain that mixes file ops
 with picture ops in plain words. The design record stands at
 design/detail-tooling.md; the code map and the suite map carry
-the new modules' rows.
+the new modules' rows, and the routes map carries the family's
+door (notation, post-ops).
