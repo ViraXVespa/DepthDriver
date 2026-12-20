@@ -45,7 +45,16 @@ it up as a side quest.
   bottom-up.
 - Verification is **CI-first**: push, and PR CI is the gate. A local
   `tools/check_pr.py` run is an optional pre-push read, never a
-  substitute verdict. The one required local run is the pre-PR
+  substitute verdict. Suite-scale verification is not run locally
+  at all (issue #2603): the suites CI carries as board jobs — the
+  e2e suites, the full unit suite — are verified by opening the PR
+  and reading the board's result through the watcher
+  (`gameright status pr-verify`), and the heavy queue refuses a
+  suite-class submission that asks for anything else. A suite run
+  against a live failure — diagnosis, not verification — is a
+  different act: it declares itself at submit, `--class suite
+  --diagnostic`, and the declaration is stamped on the job's
+  record. The one required local run is the pre-PR
   landing gate (next section): discipline before opening, not a
   verdict. Never merge without all checks green; if CI shows no
   runs at all, see `ci-diagnosis.md` before anything else.
