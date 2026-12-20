@@ -23,7 +23,8 @@ from pathlib import Path
 from depthdriver.cli.main import main
 from depthdriver.config.load import load_game
 from depthdriver.core.store import Layout, Store
-from depthdriver.data.lora import loras_dir, register_lora
+from depthdriver.data.lora import (head_subject_lora, loras_dir, register_lora,
+                                   subject_entry)
 from depthdriver.drivers import run as R
 from depthdriver.style.compose import compose
 from tests.helpers import GameCase, LoadedGameCase
@@ -147,28 +148,36 @@ class Composition(LoadedGameCase):
     ENTRY = {"name": "hero-lora.safetensors", "strength": 0.9, "trigger": "hero",
              "dataset": "datasets/hero/manifest.json", "run": "datasets/hero.runs/stamp1"}
 
-    def test_the_subject_lora_heads_the_list(self):
-        loras = self.game.style_for("hero", subject_lora=self.ENTRY)["loras"]
+    def test_the_subject_entry_heads_the_composed_list(self):
+        composed = self.game.style_for("hero")["loras"]
+        loras = head_subject_lora(composed, self.ENTRY)
         self.assertEqual(loras[0], {"name": "hero-lora.safetensors", "strength": 0.9})
-        self.assertEqual(loras[1:], self.game.style_for("hero")["loras"])
+        self.assertEqual(loras[1:], composed)
 
-    def test_no_subject_lora_composes_exactly_as_today(self):
-        self.assertEqual(self.game.style_for("hero")["loras"],
+    def test_no_subject_entry_leaves_the_list_exactly_as_composed(self):
+        composed = self.game.style_for("hero")["loras"]
+        self.assertEqual(composed,
                          [{"name": "tiny-test-style.safetensors", "strength": 0.7}])
-        self.assertEqual(self.game.style_for("hero", subject_lora=None)["loras"],
-                         self.game.style_for("hero")["loras"])
+        self.assertEqual(head_subject_lora(composed, None), composed)
 
     def test_the_subject_entry_wins_a_repeated_name(self):
         entry = dict(self.ENTRY, name="tiny-test-style.safetensors", strength=0.5)
-        loras = self.game.style_for("hero", subject_lora=entry)["loras"]
+        loras = head_subject_lora(self.game.style_for("hero")["loras"], entry)
         self.assertEqual(loras, [{"name": "tiny-test-style.safetensors", "strength": 0.5}])
 
-    def test_compose_threads_the_subject_lora(self):
-        composed = compose(self.game, "coin", "art", subject_lora=self.ENTRY)
-        self.assertEqual(composed["loras"][0],
-                         {"name": "hero-lora.safetensors", "strength": 0.9})
-        plain = compose(self.game, "coin", "art")
-        self.assertEqual(composed["loras"][1:], plain["loras"])
+    def test_compose_reads_the_lock_alone(self):
+        """Composition carries no subject tier (issue #2601): the run
+        path heads the composed list itself (`_subject_tier`, proven
+        by PlanUsesTheSubjectsLora below), so compose's list is the
+        lock's tiers alone — the list the heading is applied to."""
+        composed = compose(self.game, "coin", "art")
+        self.assertEqual(composed["loras"], self.game.style_for("coin")["loras"])
+
+    def test_subject_entry_reads_the_records_entry(self):
+        self.assertEqual(subject_entry({"lora": self.ENTRY}), self.ENTRY)
+        self.assertIsNone(subject_entry({"facets": {}}))
+        self.assertIsNone(subject_entry({"lora": "not-an-entry"}))
+        self.assertIsNone(subject_entry(None))
 
 
 class PlanUsesTheSubjectsLora(LoadedGameCase):

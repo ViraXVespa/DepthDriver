@@ -331,7 +331,7 @@
   },
  {
     "path": "depthdriver/config/load.py",
-    "bytes": 45875,
+    "bytes": 45490,
     "raises": [
       {
         "from": 35228,
@@ -981,7 +981,7 @@
  },
  {
     "path": "depthdriver/drivers/backends.py",
-    "bytes": 24396,
+    "bytes": 24858,
     "raises": [
       {
         "from": null,
@@ -1006,6 +1006,12 @@
         "to": 24396,
         "reason": "depthdriver/drivers/backends.py",
         "issue": "#2513"
+      },
+      {
+        "from": 24396,
+        "to": 24858,
+        "reason": "the fingerprint's driver identity decomposes into named legs (issue #2601): the leg decomposition and its named extractions grow the five files the growth record declares",
+        "issue": "#2601"
       }
     ]
   },
@@ -1087,7 +1093,7 @@
   },
  {
     "path": "depthdriver/drivers/run.py",
-    "bytes": 48051,
+    "bytes": 49459,
     "raises": [
       {
         "from": 34375,
@@ -1127,7 +1133,13 @@
       },
       {
         "from": 46568,
-        "to": 48051,
+        "to": 47976,
+        "reason": "the fingerprint's driver identity decomposes into named legs (issue #2601): the leg decomposition and its named extractions grow the five files the growth record declares",
+        "issue": "#2601"
+      },
+      {
+        "from": 47976,
+        "to": 49459,
         "reason": "the panels step executes video (issue #2542): the storyboard compiler (style/film.py) and the film job family (studio/film.py) land new, and the build's growth in the seam's picture room (drivers/run.py), the film counting (core/flow.py, studio/steps.py), the practice film body (studio/sim.py), the art-needs film packets (mcp/server.py) and the design record's filming-a-panel section (design/story-scenes.md) is banked with it",
         "issue": "#2542"
       }
@@ -1716,6 +1728,18 @@
     ]
   },
  {
+    "path": "depthdriver/smoke/driverid.py",
+    "bytes": 12824,
+    "raises": [
+      {
+        "from": null,
+        "to": 12824,
+        "reason": "the fingerprint's driver identity decomposes into named legs (issue #2601): the leg decomposition and its named extractions grow the five files the growth record declares",
+        "issue": "#2601"
+      }
+    ]
+  },
+ {
   "path": "depthdriver/smoke/fixtures.py",
   "bytes": 43523
  },
@@ -1724,9 +1748,17 @@
   "bytes": 14287
  },
  {
-  "path": "depthdriver/smoke/judgeid.py",
-  "bytes": 34503
- },
+    "path": "depthdriver/smoke/judgeid.py",
+    "bytes": 35005,
+    "raises": [
+      {
+        "from": 34503,
+        "to": 35005,
+        "reason": "the fingerprint's driver identity decomposes into named legs (issue #2601): the leg decomposition and its named extractions grow the five files the growth record declares",
+        "issue": "#2601"
+      }
+    ]
+  },
  {
   "path": "depthdriver/smoke/ledger.py",
   "bytes": 10645
@@ -1967,9 +1999,17 @@
     ]
   },
  {
-  "path": "depthdriver/smoke/why.py",
-  "bytes": 14460
- },
+    "path": "depthdriver/smoke/why.py",
+    "bytes": 14782,
+    "raises": [
+      {
+        "from": 14460,
+        "to": 14782,
+        "reason": "the fingerprint's driver identity decomposes into named legs (issue #2601): the leg decomposition and its named extractions grow the five files the growth record declares",
+        "issue": "#2601"
+      }
+    ]
+  },
  {
   "path": "depthdriver/studio/api.py",
   "bytes": 24420,
@@ -2266,7 +2306,7 @@
   },
  {
     "path": "depthdriver/style/compose.py",
-    "bytes": 14621,
+    "bytes": 14539,
     "raises": [
       {
         "from": null,
@@ -2846,7 +2886,7 @@
   },
  {
     "path": "tools/pre_pr_gate.py",
-    "bytes": 21759,
+    "bytes": 31572,
     "raises": [
       {
         "from": 14734,
@@ -2877,6 +2917,12 @@
         "to": 22265,
         "reason": "the gate gains the host gate-slot semaphore (issue #2349): at most two gates run their checks on this host at once, held as an flock slot for the whole run, with printed waiting lines \u2014 the cap as mechanism, not convention",
         "issue": "#2349"
+      },
+      {
+        "from": 21759,
+        "to": 31572,
+        "reason": "the gate gains the delta-scoped re-gate (issue #2602): the green-verdict marker, its scoping decision, and the carried-verdict run stand in the gate beside the checks they scope",
+        "issue": "#2602"
       }
     ]
   },

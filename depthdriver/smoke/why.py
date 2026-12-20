@@ -40,7 +40,8 @@ _JUDGE_PATHS = ["depthdriver/smoke/verdicts.py", "depthdriver/smoke/judgeid.py",
 
 _DRIVER_PATHS = ["depthdriver/smoke/driverid.py", "depthdriver/drivers/run.py",
                  "depthdriver/comfy/workflows.py", "depthdriver/comfy/client.py",
-                 "depthdriver/drivers/review.py"]
+                 "depthdriver/drivers/review.py", "depthdriver/drivers/backends.py",
+                 "depthdriver/data/lora.py", "depthdriver/style/panels.py"]
 
 _DECL_PATHS = ["depthdriver/catalog/smoke.yaml"]
 _CATALOG_PATHS = ["workflows/catalog.yaml"]
@@ -109,12 +110,15 @@ def _part_info(case, key: str) -> tuple[str, list[str]]:
                 ["depthdriver/data/dataset.py"])
     if key == "driver":
         return ("the driver the run travels — the code that turns the saved "
-                "workflow into the graph ComfyUI receives: drivers.run's plan "
-                "and run for the case's driver kind, and the run-path files "
-                "(drivers/run.py, comfy/workflows.py, comfy/client.py) hashed "
-                "whole; a run-path change re-proves the case, because the "
-                "standing pass was proved under the code as it stood then "
-                "(issue #1754)", list(_DRIVER_PATHS))
+                "workflow into the graph ComfyUI receives, as one hash per "
+                "leg of the run path the case's run exercises: the core "
+                "(drivers.run's plan and run, the local route's execution, "
+                "the fill and the client), and the gated legs the case "
+                "carries (the review asker, the panels composition, the "
+                "subject-record read); a change to a leg re-proves exactly "
+                "the cases whose runs exercise it, because the standing "
+                "pass was proved under that leg as it stood then "
+                "(issues #1754, #2601)", list(_DRIVER_PATHS))
     if key == "judge":
         return ("the judge that read the result — the verdict and measure code "
                 "behind the case's verdict, and, for cases the VL review reads, "

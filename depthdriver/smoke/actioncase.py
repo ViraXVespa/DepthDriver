@@ -102,7 +102,9 @@ def _action_case(decl: dict, case_id: str | None = None,
                "fixtures": _fixture_hashes(material, fed_fixtures),
                "input_files": fed_files, "action": row_part, "judge": judgeid.part(judge),
                "recipe_file": recipe_hash, "type_file": type_hash,
-               "driver": driverid.part(kind)}
+               "driver": driverid.part(kind, case_kind="action",
+                                       type_id=str(decl["type"]),
+                                       step=str(decl["step"]))}
     # A territory case carries its territory's own scenario (issue
     # #1076); the action's own case reads the action tables.
     scenario = (_TERRITORY_SCENARIO.get(case_id, "")

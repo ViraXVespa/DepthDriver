@@ -5,14 +5,37 @@ name: Triage dashboard
 # The page is rendered by the GameRight roadmap machinery's own
 # derivation (`gameright doc roadmap list --triage` over the row,
 # state and desk axes — GameRight #465/#469), formatted by
-# tools/build_triage_page.py, which derives nothing itself. The tree
-# is committed only when the board's picture actually changed (a run
-# whose sole difference is the generated-at line commits nothing), and
-# the page is never edited by hand.
+# tools/build_triage_page.py, which derives nothing itself. The page
+# is never edited by hand.
+#
+# Serving form — the page renders at serve time, and nothing is
+# committed back (issue #2549). The dashboard is rendered from the
+# board's live data, not from repo files, so it has no merge to
+# freeze on: this workflow fires on the board's own events (issue
+# activity, the hourly schedule, landings on main) and deploys the
+# freshly rendered site to Pages as an artifact. The earlier form
+# committed the rebuilt page back to main; branch protection
+# declines any direct push whose tip does not already carry the
+# full required status-check set, and one required context
+# (claim-check) is produced only by a pull_request event, so no
+# direct push can ever carry it — the push-back read red on every
+# run and the page went stale (issue #2549's filing carries the
+# GH006 evidence). This is the read-time horn of GameRight #1403's
+# question (3), the form its design record's surviving-forms
+# section endorses for Pages: a fresh generation at deploy time,
+# and the committed copy's freshness is not the gate. The committed
+# triage/index.html stands as that copy; the served page is this
+# workflow's render. A failed run is the failure signal — it reads
+# red here, where it is seen, and the last good deployment keeps
+# serving.
+#
+# The deployed artifact carries the tree's designed served
+# surface: triage/ (rendered fresh in the run), showcase/, and
+# docs/media/ (the showcase page's images). Nothing else in the
+# tree is a designed Pages surface.
 #
 # The page moves no derived surface a later change would pay for:
-# it is rendered from the board's live data, not from repo files,
-# and stands outside the docs-size doc set with no baseline entry.
+# it stands outside the docs-size doc set with no baseline entry.
 # The full growth record of which derived surfaces each carry can
 # move stands in tools/carry_guard.py (issue #2133).
 #
@@ -36,19 +59,25 @@ on:
   issues:
     types: [opened, edited, closed, reopened, labeled, unlabeled, deleted]
   workflow_dispatch:
+  push:
+    # A landing can move the served tree surface (showcase/, the
+    # committed copy under triage/); redeploy so the site follows.
+    branches: [main]
   pull_request:
     # On the publisher's own changes the job builds and uploads the
     # page as an artifact — the proof the change works — and never
-    # commits.
+    # deploys.
     paths:
       - "tools/build_triage_page.py"
       - "tests/unit/test_triage_page.py"
       - ".github/workflows/triage.yml"
 
 permissions:
-  contents: write # the rebuild commit, on non-PR runs only
+  contents: read # the render reads the tree; nothing is committed
   issues: read # the derivation reads the board through gh
   pull-requests: read # merged PRs are the row measurement's evidence
+  pages: write # the deployment, on non-PR runs only
+  id-token: write # the deployment's attestation, on non-PR runs only
 
 concurrency:
   group: triage-dashboard
@@ -58,12 +87,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      # The token is named on purpose: the rebuild commit below is
-      # pushed with this credential, and pushes under the workflow's
-      # own built-in token start no workflow runs (issue #2164).
       - uses: actions/checkout@v4
-        with:
-          token: ${{ secrets.GITHUB_TOKEN }}
 
       - uses: actions/setup-python@v5
         with:
@@ -84,35 +108,43 @@ jobs:
           python -m pip show gameright-core gameright-doc | grep -E "^(Name|Version)"
           gameright --version
 
+      - name: Assemble the served site
+        run: |
+          mkdir -p _site/docs
+          cp -r showcase _site/showcase
+          cp -r docs/media _site/docs/media
+          cp -r triage _site/triage
+
       - name: Build the dashboard
         env:
           GH_TOKEN: ${{ github.token }}
           TRIAGE_GAMERIGHT_SOURCE: "installed from GameRight main @${{ steps.gr.outputs.sha }} (the triage surface is not in a published release yet — see this workflow's header)"
-        run: python tools/build_triage_page.py --out triage
+        run: python tools/build_triage_page.py --out _site/triage
 
       - name: Upload the built page
         if: github.event_name == 'pull_request'
         uses: actions/upload-artifact@v4
         with:
           name: triage-dashboard
-          path: triage/
+          path: _site/
 
-      - name: Commit the dashboard if its content changed
+      - name: Upload the Pages artifact
         if: github.event_name != 'pull_request'
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add triage
-          if git diff --cached --quiet; then
-            echo "dashboard unchanged"
-            exit 0
-          fi
-          # A rebuild whose only difference is the generated-at line
-          # has not changed the board's picture: commit nothing.
-          changed=$(git diff --cached -U0 -- triage/index.html | grep -E "^[+-]" | grep -vE "^(\+\+\+|---)" | grep -v "generated-at" || true)
-          if [ -z "$changed" ]; then
-            echo "only the generated-at line moved; committing nothing"
-            exit 0
-          fi
-          git commit -m "Triage dashboard rebuild"
-          git push
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site/
+
+  deploy:
+    if: github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

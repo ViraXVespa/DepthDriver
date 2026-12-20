@@ -388,5 +388,86 @@ class GateSlot(unittest.TestCase):
             two.release()
 
 
+class Marker(unittest.TestCase):
+    """The delta-scoping marker (issue #2602): the decision is a
+    pure function of the marker and the tree's facts, and every
+    road that is not a sound delta ends at a full run."""
+
+    MARKER = {"branch": "dd-1-x", "head": "a" * 40, "tree": "b" * 40,
+              "base": "c" * 40, "at": "2026-12-19T00:00:00+00:00"}
+
+    def plan(self, **over):
+        facts = dict(marker=self.MARKER, problem=None, branch="dd-1-x",
+                     head="d" * 40, tree="e" * 40, ancestor=True,
+                     clean=True, base_ref="origin/main", path=None)
+        facts.update(over)
+        return pg.plan_run(**facts)
+
+    def test_no_marker_is_a_full_run_that_writes_one(self):
+        plan = self.plan(marker=None)
+        self.assertEqual(plan.mode, "full")
+        self.assertEqual(plan.base, "origin/main")
+        self.assertIn("no green marker", plan.reason)
+
+    def test_an_unreadable_marker_is_a_full_run_never_a_carry(self):
+        plan = self.plan(marker=None, problem="the gate marker cannot be read")
+        self.assertEqual(plan.mode, "full")
+        self.assertIn("cannot be read", plan.reason)
+
+    def test_a_marker_for_another_branch_is_a_full_run(self):
+        plan = self.plan(branch="dd-2-y")
+        self.assertEqual(plan.mode, "full")
+        self.assertIn("dd-1-x", plan.reason)
+
+    def test_a_dirty_tree_is_a_full_run(self):
+        plan = self.plan(clean=False)
+        self.assertEqual(plan.mode, "full")
+        self.assertIn("uncommitted", plan.reason)
+
+    def test_a_marker_head_left_behind_is_a_full_run(self):
+        plan = self.plan(ancestor=False)
+        self.assertEqual(plan.mode, "full")
+        self.assertIn("not an ancestor", plan.reason)
+
+    def test_a_byte_identical_tree_carries(self):
+        plan = self.plan(tree="b" * 40)
+        self.assertEqual(plan.mode, "carried")
+        self.assertEqual(plan.marker_head, "a" * 40)
+
+    def test_an_advanced_tree_is_a_delta_from_the_marker_head(self):
+        plan = self.plan()
+        self.assertEqual(plan.mode, "delta")
+        self.assertEqual(plan.base, "a" * 40)
+        self.assertEqual(plan.marker_head, "a" * 40)
+
+    def test_the_marker_round_trips_through_its_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / pg.MARKER_NAME
+            self.assertEqual(pg.load_marker(path), (None, None))
+            self.assertTrue(pg.store_marker(path, "dd-1-x", "a" * 40,
+                                            "b" * 40, "c" * 40))
+            marker, problem = pg.load_marker(path)
+            self.assertIsNone(problem)
+            self.assertEqual(marker["branch"], "dd-1-x")
+            self.assertEqual(marker["head"], "a" * 40)
+            self.assertEqual(marker["tree"], "b" * 40)
+
+    def test_a_corrupt_marker_file_is_a_problem_not_a_reset(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / pg.MARKER_NAME
+            path.write_text("not json", encoding="utf-8")
+            marker, problem = pg.load_marker(path)
+            self.assertIsNone(marker)
+            self.assertIn("cannot be read", problem)
+
+    def test_a_shapeless_marker_file_is_a_problem(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / pg.MARKER_NAME
+            path.write_text('{"branch": "dd-1-x"}', encoding="utf-8")
+            marker, problem = pg.load_marker(path)
+            self.assertIsNone(marker)
+            self.assertIn("no branch, head and tree", problem)
+
+
 if __name__ == "__main__":
     unittest.main()
