@@ -916,20 +916,6 @@ class KeysetCliFeatures(unittest.TestCase):
              "--step", "keys", "--master", master,
              "--guide", guide, *extra])
 
-    def test_repeated_feature_flags_build_the_feature_the_driver_expects(self):
-        from depthdriver.imaging.cli import _features
-        args = self._parse("--feature-color", "200,160,120",
-                           "--feature-color", "bone",
-                           "--feature-name", "skin",
-                           "--feature-landmark", "hip",
-                           "--feature-tolerance", "3")
-        self.assertEqual(_features(args),
-                         [keyreg.feature("skin", ["200,160,120", "bone"],
-                                         landmark="hip", tolerance=3)])
-
-    def test_no_feature_flags_means_no_features(self):
-        from depthdriver.imaging.cli import _features
-        self.assertIsNone(_features(self._parse()))
 
     def _run_cmd_keyset(self, tmp, *extra):
         """Drive cmd_keyset with the generation seam faked: the

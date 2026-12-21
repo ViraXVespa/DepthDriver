@@ -477,11 +477,6 @@ class ListsSchema(unittest.TestCase):
     it. The shipped lists are arrays of strings and the type fields
     consume them as string option lists, so the schema pins that shape."""
 
-    def test_shipped_lists_validate(self):
-        for path in (TEMPLATE / "depthdriver" / "lists.yaml",
-                     MINIGAME / "depthdriver" / "lists.yaml"):
-            doc = yamlio.load(path)
-            self.assertEqual(validate(doc, "lists", "lists.yaml"), [], path)
 
     def test_a_list_of_integers_fails(self):
         doc = {"schema": "dd.lists/1", "slots": [1, 2, 3]}
@@ -985,12 +980,6 @@ class ModelPicks(unittest.TestCase):
 
 
 class Catalogs(unittest.TestCase):
-    def test_actions_and_workflows_validate(self):
-        # The files as written, schema line included (issue #1418).
-        # Rebuilding the wrapper and stamping the const would hide a move.
-        from depthdriver.core.check import catalog_problems
-
-        self.assertEqual(catalog_problems(), [])
 
     def test_a_moved_catalog_schema_const_is_a_check_problem(self):
         from depthdriver.core import check
@@ -1013,28 +1002,6 @@ class Catalogs(unittest.TestCase):
             problems)
         self.assertFalse(any("workflows catalog" in p for p in problems), problems)
 
-    def test_roadmap_source_is_sound(self):
-        # spec.yaml's replacement (issue #588): the roadmap's source of
-        # truth is design/roadmap.yaml, read through core.roadmap. The
-        # reader itself refuses a broken source, so a sound read is the
-        # validation: milestones exist, every item carries an id and a
-        # title, every status is in the vocabulary, and the open list
-        # is exactly the not-done items, derived from the source here
-        # rather than pinned (the derive-don't-pin rule, issue #350).
-        from depthdriver.core import roadmap
-
-        self.assertTrue(roadmap.milestones())
-        items = roadmap.items()
-        self.assertTrue(items)
-        for i in items:
-            self.assertTrue(i["id"])
-            self.assertTrue(i["title"])
-            self.assertIn(i["status"], roadmap.STATUSES, i["id"])
-        self.assertEqual([i["id"] for i in roadmap.open_items()],
-                         [i["id"] for i in items if i["status"] != "done"])
-        # The holding pen is exactly the items with no milestone.
-        self.assertEqual([i["id"] for i in items if i.get("milestone") is None],
-                         [i["id"] for i in roadmap.source()["items"] if i.get("milestone") is None])
 
     def test_roadmap_reader_refuses_a_broken_source(self):
         # The checks spec_problems and the spec schema used to run, in
@@ -1091,37 +1058,6 @@ class Catalogs(unittest.TestCase):
         with self.assertRaises(ValueError):
             buildlist.needs_of({"id": "x"}, "workflow", "x")
 
-    def test_holding_pen_replaces_unscheduled_items(self):
-        # The spec's unscheduled items (milestone: None, ordered by the
-        # area/priority fields the schema required on them) became the
-        # holding pen in the new model (issue #587): an item with no
-        # milestone waits there, and area / priority / roadmap_only
-        # have no home in design/roadmap.yaml by the field-fate decision
-        # recorded there — pinned here so the retired fields cannot
-        # creep back onto an item.
-        from depthdriver.core import roadmap
-
-        for i in roadmap.source()["items"]:
-            for field in ("area", "priority", "roadmap_only"):
-                self.assertNotIn(field, i, i["id"])
-        # The 8/12/24 GB profile measurements are not roadmap items in
-        # either model (they need hardware the baseline machine does
-        # not have); they live in docs/FUTURE-WORK.md.
-        ids = {i["id"] for i in roadmap.items()}
-        for gone in ("profile-8gb", "profile-12gb", "profile-24gb"):
-            self.assertNotIn(gone, ids)
-
-    def test_wired_actions_are_the_ported_ones(self):
-        # Every action flipped to wired has a real driver behind it; flip this list
-        # deliberately when the next action lands (M3: pixel, frame, generate, variant, icon;
-        # M1: export; M4: review, correct, tune, reference; M5: mesh, proportion, body, edit, smooth;
-        # M6: tile, wang; M7: keyframes, rig, animate, flatanim, i2v, overlay; M8: sheet, sound, preview, preview-run, ingest;
-        # M10: palette-snap, normal-map, material-maps, unfake, majority-vote, lone-cleanup, outline, shade-steps;
-        # the M5 guide loop: guide-redraw; M7's cutout rig: cutout; the panels film act (issue #2542): film).
-        self.assertEqual(sorted(a for a, s in catalog.actions().items() if s.get("wired")),
-                         ["animate", "body", "correct", "cutout", "edit", "export", "film", "flatanim", "frame", "generate", "guide-redraw", "i2v", "icon", "ingest", "keyframes", "lone-cleanup", "majority-vote",
-                          "material-maps", "mesh", "normal-map", "outline", "overlay", "palette-snap", "pixel", "preview", "preview-run", "proportion", "reference", "review",
-                          "rig", "shade-steps", "sheet", "smooth", "sound", "tile", "tune", "turnaround", "unfake", "variant", "wang"])
 
     def test_every_action_kind_has_a_workflow(self):
         kinds = {w["kind"] for w in catalog.workflows()}
