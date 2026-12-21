@@ -237,6 +237,40 @@ class Plan(unittest.TestCase):
         self.assertEqual(R.patch_prompt(p, n, plan["adds"], plan["negatives"]), (p, n))
 
 
+class PromptRepair(unittest.TestCase):
+    """Issue #1884: a repair is present only as a whole tag or as whole words."""
+
+    def test_a_shorter_tag_inside_a_longer_one_is_still_added(self):
+        adds = ["add a helmet"]
+        negatives = ["blur", "limb"]
+        prompt, negative = R.patch_prompt(
+            "a knight in red armour", "blurry, extra limbs", adds, negatives)
+        self.assertEqual(prompt, "a knight in red armour add a helmet")
+        self.assertEqual(negative, "blurry, extra limbs, blur, limb")
+        self.assertEqual(R.patch_prompt(prompt, negative, adds, negatives), (prompt, negative))
+
+    def test_a_word_inside_a_longer_word_is_still_added(self):
+        adds = ["a hat"]
+        prompt, negative = R.patch_prompt("a knight with a hatchet", "", adds, [])
+        self.assertEqual((prompt, negative), ("a knight with a hatchet a hat", ""))
+        self.assertEqual(R.patch_prompt(prompt, negative, adds, []), (prompt, negative))
+
+    def test_an_exact_line_or_tag_already_there_is_left_once(self):
+        prompt = "a knight in red armour add a helmet"
+        negative = "blurry, extra limbs, blur, limb"
+        self.assertEqual(
+            R.patch_prompt(prompt, negative, ["add a helmet"], ["blur", "limb"]),
+            (prompt, negative))
+        # Case does not make a whole word or a whole tag look new.
+        self.assertEqual(
+            R.patch_prompt("Add a helmet", "Blur", ["add a helmet"], ["blur"]),
+            ("Add a helmet", "Blur"))
+        # A joined repair is the tags it names. Present tags, in any spacing, stay put.
+        joined = "scenery, white background, gradient background"
+        held = "blurry, scenery, white  background, Gradient Background"
+        self.assertEqual(R.patch_prompt("A fox.", held, ["A fox."], [joined]), ("A fox.", held))
+
+
 class Loop(unittest.TestCase):
     def test_one_check_per_ask_and_region_crop(self):
         asked = []
