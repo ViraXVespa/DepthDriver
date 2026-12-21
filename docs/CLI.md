@@ -7,6 +7,15 @@ the first five. Subcommands (`dd data …`, `dd smoke …`, `dd img …`) are li
 command's own `--help`; the bigger ones have feature docs too
 ([STORAGE.md](STORAGE.md) for `dd data`, [SMOKE.md](SMOKE.md) for `dd smoke`).
 
+`dd` is the entry point: the installed `dd` command, or `python dd.py` from a checkout
+(`python tools/depthdriver/dd.py` when DepthDriver is a submodule of the game). When `dd`
+is not on PATH — usual on Windows, where the installer puts `dd.exe` in a Scripts folder —
+`python -m depthdriver` is that same entry, and it runs from the game's own folder. The
+game's content tree is also named `depthdriver/` and is not this package; the entry point
+loads the installed package anyway (issue #1867). The same goes for a
+`python -m depthdriver.<module>` form run from that folder, such as
+`python -m depthdriver.comfy.variants`.
+
 | Command | What it does |
 |---|---|
 | `dd init` | set up a game: depthdriver.toml, starter types, and a generated starter scenario per type |
