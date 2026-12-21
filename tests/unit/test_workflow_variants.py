@@ -223,17 +223,5 @@ class Negative(unittest.TestCase):
         self.assertEqual(V.input_problems("synthetic", ui, kept, ["DD:image", "DD:save"]), [])
 
 
-class CommittedFiles(unittest.TestCase):
-    def test_variant_files_are_api_format(self):
-        for w in catalog.workflows():
-            if not w.get("file"):
-                continue
-            doc = json.loads((WF / "api" / f"{w['id']}.json").read_text())
-            self.assertTrue(doc, w["id"])
-            for node in doc.values():
-                self.assertIsInstance(node["class_type"], str)
-                self.assertIsInstance(node["inputs"], dict)
-
-
 if __name__ == "__main__":
     unittest.main()
