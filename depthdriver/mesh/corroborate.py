@@ -182,6 +182,20 @@ _REACH_GAP_GONE = 0.06     # side reach (in height units) the mesh falls short o
 _REACH_GAP_HELD = 0.025
 _SIDE_MASS_GONE = 0.5      # a part region's side mass at or under this share of the reference's
 _SIDE_MASS_HELD = 0.7
+_PRESENCE_HELD = 0.5       # a part's presence read — its region's occupancy against the
+                           # reference's, over the whole region or on the claim's side —
+                           # over this share: the part stands, and a shortfall on one side
+                           # or in one third of the region is placement, not absence
+                           # (issue #2620: the posed arm reads 0.985 on its side and the
+                           # centred legs 0.62 over their region, while the set's genuine
+                           # one-sided losses read 0.38 and under on the same quantities)
+_PRESENCE_CUT = 1.5        # the presence read's own ceiling: a share this far over the
+                           # reference's is the silhouette's own re-cutting signing the
+                           # read — the outline moved onto other material (the check's
+                           # armless figure reads 5.1 on the claim's side; the detached
+                           # copy's side of defect-fragmented-hunyuan reads 2.0), so the
+                           # read no longer measures the part and the presence gate
+                           # abstains, leaving the standing settlement to proceed
 _THIN_BOTH = 0.45          # a band this thin against the reference in BOTH projections
 _THIN_HELD = 0.7           # widths in line with the reference at or over this, in either projection
 _THIN_DEPTH_GONE = 0.15    # side/front width ratio under this, reference-free: a plate, not a body
@@ -460,6 +474,21 @@ def _region_occupancy(profile: dict, part: str, side: str | None = None) -> floa
                                   else ("centre",) if zone == "centre" else ("left", "right"))
     vals = [profile["bands"][b][name] for b in range(lo_b, min(hi_b, BANDS)) for name in names]
     return round(sum(vals) / len(vals), 4) if vals else None
+
+
+def _presence_ratio(mesh_front: dict, ref: dict, part: str, side: str | None) -> float | None:
+    """The part's presence in its region, mesh against reference: the
+    region's occupancy as a share of the reference's same read — over
+    the whole region when side is None, on one side when it is named.
+    None where either read cannot be taken (a reference occupancy of
+    zero, an unreadable profile): the settlement that reads this
+    abstains on None and proceeds on its standing lines rather than
+    inventing a verdict (issue #2620)."""
+    ref_occ = _region_occupancy(ref, part, side)
+    mesh_occ = _region_occupancy(mesh_front, part, side)
+    if not ref_occ or mesh_occ is None:
+        return None
+    return round(mesh_occ / ref_occ, 4)
 
 
 def _head_step(profile: dict) -> float | None:
@@ -1010,6 +1039,26 @@ def check_missing_part(claim: dict, ctx: dict, *, declared_parts=None) -> dict:
     ratio, side_name, ref_occ, mesh_occ = worst
     m = {"side": side_name, "reference_occupancy": ref_occ, "mesh_occupancy": mesh_occ, "ratio": ratio}
     if ratio <= _SIDE_MASS_GONE:
+        # Presence before shortfall (issue #2620): the thirds are cut
+        # over each silhouette's own outline, so a part standing
+        # centred in its outline reads short in both side thirds
+        # while its mass stands in the region — defect-proportion-
+        # smooth's legs read 0.109 and 0.0097 on the right third
+        # against 0.62 and 0.67 over the region as a whole. Read the
+        # region whole first: over the presence line the part
+        # stands, and the third's shortfall is the silhouette's own
+        # cut, not an absence. The read speaks only under its own
+        # ceiling (_PRESENCE_CUT): past it the outline has moved
+        # onto other material and the share measures that, not the
+        # part — the gate abstains and the settlement below stands.
+        presence = _presence_ratio(mesh_front, ref, part, None)
+        if presence is not None and _PRESENCE_HELD < presence <= _PRESENCE_CUT:
+            return _result(REFUTED,
+                           f"the {part} stands in its region: the region as a whole holds "
+                           f"{presence:.0%} of the reference's occupancy, so the shortfall "
+                           f"on the {side_name} is where the silhouette's own cut places "
+                           f"the part, not an absence",
+                           **{**m, "region_presence_ratio": presence})
         return _result(CORROBORATED,
                        f"the {part}'s region holds {ratio:.0%} of the reference's mass on the {side_name}", **m)
     if ratio >= _SIDE_MASS_HELD:
@@ -1021,7 +1070,11 @@ def _check_side_extent(claim: dict, ctx: dict, ref: dict) -> dict:
     """A side part (arm, hand, wing) is present as reach: how far the
     silhouette extends from the body's centre on that side, in height
     units, through the part's bands — the anchor a removed limb cannot
-    move, where the outline's own edge moves with the loss."""
+    move, where the outline's own edge moves with the loss. Reach is a
+    pose read, though: a part standing in a different pose than the
+    reference's reaches less far while standing at full presence, so a
+    reach shortfall settles only after the part's presence in its
+    region on that side has been read (issue #2620)."""
     part = claim["part"]
     lo_b, hi_b = _band_range(part)
     sides = (claim["side"],) if claim.get("side") else ("left", "right")
@@ -1043,6 +1096,24 @@ def _check_side_extent(claim: dict, ctx: dict, ref: dict) -> dict:
     gap, side_name = worst
     m = {"side": side_name, "reach_gap": gap}
     if gap >= _REACH_GAP_GONE:
+        # Presence before shortfall (issue #2620): defect-limb-
+        # hunyuan's right arm hangs at the torso's side where the
+        # reference's extends, and its reach reads 0.08 short while
+        # the arm's mass in its region on that side stands at 0.985
+        # of the reference's. Over the presence line the part
+        # stands, and the reach shortfall is its pose. The read
+        # speaks only under its own ceiling (_PRESENCE_CUT): past
+        # it the outline has moved onto other material — the
+        # check's armless figure reads 5.1 on the claim's side,
+        # where the arm is genuinely gone and the reach settlement
+        # below is the true one — and the gate abstains.
+        presence = _presence_ratio(ctx["front"], ref, part, side_name)
+        if presence is not None and _PRESENCE_HELD < presence <= _PRESENCE_CUT:
+            return _result(REFUTED,
+                           f"the {part} stands on the {side_name}: its region holds "
+                           f"{presence:.0%} of the reference's occupancy there, so the "
+                           f"reach shortfall is the part's pose, not an absence",
+                           **{**m, "side_presence_ratio": presence})
         return _result(CORROBORATED,
                        f"the mesh reaches {gap:.2f} of its height less far than the reference "
                        f"on the {side_name} through the {part} bands", **m)

@@ -1537,7 +1537,7 @@
   },
  {
     "path": "depthdriver/mesh/corroborate.py",
-    "bytes": 95302,
+    "bytes": 100173,
     "raises": [
       {
         "from": 38074,
@@ -1607,7 +1607,13 @@
       },
       {
         "from": 90423,
-        "to": 95302,
+        "to": 95294,
+        "reason": "the merged tree: corroborate.py carries both landings' growth \u2014 issue #2620's presence-before-shortfall cure banked at 91194 on its branch and issue #2627's proportion-head-premise growth landed on main (PR #2642); the union measures 95294",
+        "issue": "#2620"
+      },
+      {
+        "from": 95294,
+        "to": 100173,
         "reason": "DD #2640: the voiding leg's substance read \u2014 the piece-form read behind the declaration gate in corroborate.py and the counting rules' substance rescue in protocol.py, with their tests",
         "issue": "#2640"
       }

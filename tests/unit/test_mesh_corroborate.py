@@ -599,6 +599,129 @@ class Corroborate(unittest.TestCase):
         self.assertEqual(r["outcome"], cor.REFUTED, r)
         self.assertNotIn("substance", r["measurements"])
         self.assertNotIn("separated piece", r["reason"])
+    # -- presence before shortfall (#2620) -----------------------------
+
+    @staticmethod
+    def _profile(thirds, reaches):
+        """A synthetic profile from per-band (left, centre, right)
+        occupancy thirds and (left_reach, right_reach) pairs."""
+        return {"bands": [
+            {"band": b, "width_share": 0.5, "mass_share": 0.1,
+             "width_units": 0.5, "left": thirds[b][0], "centre": thirds[b][1],
+             "right": thirds[b][2], "left_reach": reaches[b][0],
+             "right_reach": reaches[b][1]}
+            for b in range(10)],
+            "height": 100, "width": 100, "bbox": [0, 0, 100, 100]}
+
+    def test_a_posed_arm_refutes_on_its_presence(self):
+        # Specimen 1 in the v2 read's own numbers: defect-limb-
+        # hunyuan's right arm hangs where the reference's extends —
+        # reach gap 0.08 over the gone line — while the arm's mass
+        # in its region on that side stands at 0.985 of the
+        # reference's. The claim settles on the presence: refuted,
+        # in both its sided and its un-sided (structural) form.
+        ref = self._profile([(0.1, 0.5, 0.40)] * 10, [(0.30, 0.30)] * 10)
+        mesh = self._profile([(0.1, 0.5, 0.394)] * 10, [(0.30, 0.22)] * 10)
+        ctx = {"front": mesh, "reference": {"profile": ref}}
+        for side in ("right", None):
+            with self.subTest(side=side):
+                r = cor.check_claim(
+                    {"class": "missing_part", "part": "arm", "side": side,
+                     "direction": None, "view": None, "text": ""}, ctx)
+                self.assertEqual(r["outcome"], cor.REFUTED, r)
+                self.assertEqual(r["measurements"]["reach_gap"], 0.08)
+                self.assertEqual(r["measurements"]["side_presence_ratio"], 0.985)
+
+    def test_a_removed_arm_still_corroborates_on_reach(self):
+        # The genuine loss on the same quantities: the reach reads
+        # the same 0.08 short, and the arm's mass in its region on
+        # that side reads 0.285 of the reference's (defect-
+        # fragmented-hunyuan's missing arm) — under the presence
+        # line, so the reach settlement stands.
+        ref = self._profile([(0.1, 0.5, 0.40)] * 10, [(0.30, 0.30)] * 10)
+        mesh = self._profile([(0.1, 0.5, 0.114)] * 10, [(0.30, 0.22)] * 10)
+        ctx = {"front": mesh, "reference": {"profile": ref}}
+        r = cor.check_claim(
+            {"class": "missing_part", "part": "arm", "side": "right",
+             "direction": None, "view": None, "text": ""}, ctx)
+        self.assertEqual(r["outcome"], cor.CORROBORATED, r)
+        self.assertIn("reaches 0.08", r["reason"])
+
+    def test_a_recut_presence_read_abstains_and_the_reach_settles(self):
+        # The presence read's own failure, in the check's armless
+        # figure's measured numbers: the arm is gone, the outline
+        # narrows onto the torso, and the claim side's occupancy
+        # reads 5.12 of the reference's — the silhouette's own
+        # re-cutting, not the arm's presence. Past the presence
+        # ceiling the gate abstains, the record carries no presence
+        # read, and the reach settlement (gap 0.28) corroborates.
+        ref_thirds = ([(0.230, 0.399, 0.000)]
+                      + [(0.230, 0.399, 0.000), (0.482, 0.616, 0.240),
+                         (1.004, 0.942, 0.481), (1.004, 0.883, 0.000),
+                         (0.810, 0.792, 0.000)]
+                      + [(0.230, 0.399, 0.000)] * 4)
+        mesh_thirds = ([(0.000, 0.769, 0.231)]
+                       + [(0.000, 0.769, 0.231), (0.362, 0.778, 0.538),
+                          (1.000, 1.000, 1.000), (1.000, 1.000, 1.000),
+                          (0.692, 0.933, 0.923)]
+                       + [(0.000, 0.769, 0.231)] * 4)
+        ref_reach = ([(0.041, 0.114)] + [(0.041, 0.114), (0.236, 0.517),
+                                         (0.236, 0.517), (0.236, 0.236),
+                                         (0.236, 0.236)]
+                     + [(0.041, 0.114)] * 4)
+        mesh_reach = ([(0.040, 0.113)] + [(0.040, 0.113), (0.235, 0.235),
+                                          (0.235, 0.235), (0.235, 0.235),
+                                          (0.235, 0.235)]
+                      + [(0.040, 0.113)] * 4)
+        ctx = {"front": self._profile(mesh_thirds, mesh_reach),
+               "reference": {"profile": self._profile(ref_thirds, ref_reach)}}
+        r = cor.check_claim(
+            {"class": "missing_part", "part": "arm", "side": "right",
+             "direction": None, "view": None, "text": ""}, ctx)
+        self.assertEqual(r["outcome"], cor.CORROBORATED, r)
+        self.assertIn("reaches 0.28", r["reason"])
+        self.assertNotIn("side_presence_ratio", r["measurements"])
+
+    def test_centred_legs_refute_on_the_regions_presence(self):
+        # Specimens 2–3 in the v2 read's own numbers: defect-
+        # proportion-smooth's legs stand centred in their outline —
+        # the right third reads 0.109 (leg) and 0.0097 (calf) of the
+        # reference's while the region as a whole holds 0.62 and
+        # 0.67. Both claims settle on the region's presence:
+        # refuted, sided and un-sided alike.
+        ref_thirds = [(0.30, 0.10, 0.30)] * 10
+        mesh_thirds = ([(0.30, 0.10, 0.30)] * 5
+                       + [(0.0761, 0.2289, 0.0774)] * 2
+                       + [(0.0076, 0.4581, 0.0029)] * 3)
+        ref = self._profile(ref_thirds, [(0.0, 0.0)] * 10)
+        mesh = self._profile(mesh_thirds, [(0.0, 0.0)] * 10)
+        ctx = {"front": mesh, "reference": {"profile": ref}}
+        for part, ratio, presence in (("leg", 0.109, 0.6202), ("calf", 0.0097, 0.6694)):
+            for side in ("right", None):
+                with self.subTest(part=part, side=side):
+                    r = cor.check_claim(
+                        {"class": "missing_part", "part": part, "side": side,
+                         "direction": None, "view": None, "text": ""}, ctx)
+                    self.assertEqual(r["outcome"], cor.REFUTED, r)
+                    self.assertAlmostEqual(r["measurements"]["ratio"], ratio, places=3)
+                    self.assertAlmostEqual(
+                        r["measurements"]["region_presence_ratio"], presence, places=3)
+
+    def test_a_missing_leg_still_corroborates_on_its_third(self):
+        # The genuine loss on the same quantities: defect-limb-
+        # hunyuan's left leg reads 0.0 in its third and the region
+        # as a whole holds 0.36 of the reference's — under the
+        # presence line, so the third's settlement stands.
+        ref = self._profile([(0.30, 0.10, 0.30)] * 10, [(0.0, 0.0)] * 10)
+        mesh = self._profile([(0.0, 0.1023, 0.15)] * 10, [(0.0, 0.0)] * 10)
+        ctx = {"front": mesh, "reference": {"profile": ref}}
+        for side in ("left", None):
+            with self.subTest(side=side):
+                r = cor.check_claim(
+                    {"class": "missing_part", "part": "leg", "side": side,
+                     "direction": None, "view": None, "text": ""}, ctx)
+                self.assertEqual(r["outcome"], cor.CORROBORATED, r)
+                self.assertEqual(r["measurements"]["ratio"], 0.0)
 
     # -- the panel verdict rides the context (#2321) -------------------
 
