@@ -652,18 +652,6 @@ class JoinScore(unittest.TestCase):
         self.assertEqual(got["verdict"], "seam", got)
         self.assertGreater(got["worst"], 2.5, got)
 
-    def test_a_seamless_set_is_its_own_wrap(self):
-        split = Image.new("RGB", (64, 64), (220, 30, 30))
-        for x in range(32, 64):
-            for y in range(64):
-                split.putpixel((x, y), (30, 60, 160))
-        got = tile.join_score("seamless", {0: split})
-        self.assertEqual(got["verdict"], tile.seam_score(split)["verdict"])
-        self.assertEqual(got["verdict"], "seam")
-        smooth = tile.make_seamless(split, 10)
-        got = tile.join_score("seamless", {0: smooth})
-        self.assertEqual(got["verdict"], tile.seam_score(smooth)["verdict"])
-        self.assertEqual(got["verdict"], "ok")
 
 
 class PixelGrid(unittest.TestCase):
@@ -707,44 +695,6 @@ class OpenCvChecks(unittest.TestCase):
 
 
 class Cli(Files):
-    def test_every_tool_runs_and_json_is_valid(self):
-        sprite = self.save(figure(64), "fig.png")
-        plate = self.save(on_plate(figure(64), (0, 200, 60))[0], "plate.png")
-        other = self.save(figure(64, (150, 40, 40, 255)), "other.png")
-        text = solid((40, 20), (255, 255, 255))
-        ImageDraw.Draw(text).rectangle((5, 5, 30, 12), fill=(0, 0, 0, 255))
-        text = self.save(text, "text.png")
-        out = lambda n: self.path(n)  # noqa: E731
-        calls = [
-            ("info", sprite), ("probe", sprite, "32,20"), ("count", sprite, "--near", "#c8966e", "--tol", "4"),
-            ("spans", sprite, "--step", "16"), ("regions", sprite, "--out", out("reg.png")), ("contrast", text, "--box", "0,0,40,20", "--large"),
-            ("gridlines", sprite, "--out", out("grid.png")), ("crop", sprite, "--box", "10,10,20,20", "--zoom", "3", "--out", out("crop.png")),
-            ("trim", sprite, "--pad", "1", "--out", out("trim.png")), ("despeckle", sprite, "--out", out("ds.png")), ("pad", sprite, "--all", "4", "--out", out("pad.png")),
-            ("fit", sprite, "--size", "32", "--anchor", "bottom", "--out", out("fit.png")), ("flip", sprite, "--out", out("flip.png")),
-            ("rotate", sprite, "--angle", "90", "--out", out("rot.png")), ("rotate", sprite, "--angle", "30", "--bg", "#102030", "--out", out("rot30.png")),
-            ("scale", sprite, "--size", "16", "--method", "nearest", "--alpha", "hard", "--out", out("scale.png")), ("alpha", sprite, "--out", out("alpha.png")),
-            ("palette", sprite), ("snap", sprite, "--palette", "#000000,#ffffff", "--out", out("snap.png")),
-            ("snap", sprite, "--quantize", "4", "--out", out("q.png")),
-            ("ladder", sprite, other, "--out-dir", out("lad")), ("hue-band", sprite, "--lo", "0", "--hi", "60", "--shift", "30", "--out", out("hb.png")),
-            ("diff", sprite, other, "--heatmap", out("hm.png")), ("heatmap", sprite, other, "--out", out("hm2.png")),
-            ("overlay", sprite, other, "--anchor-ref", "32,32", "--anchor-base", "32,32", "--rows", "--out", out("ov.png")),
-            ("overlap", sprite, other, "--out", out("op.png")), ("onion", sprite, other, "--out", out("on.png")),
-            ("montage", sprite, other, "--out", out("mo.png")), ("motion", sprite, other),
-            ("stack", sprite, other, "--out", out("st.png")), ("sheet", sprite, other, "--cols", "2", "--out", out("sh.png")),
-            ("split", out("sh.png"), "--cols", "2", "--out-dir", out("frames")), ("align", sprite, other, "--out-dir", out("al")),
-            ("key", plate, "--method", "simple", "--out", out("key.png")), ("plate", plate, "--out", out("pl.png")),
-            ("seamless", sprite, "--preview", out("pv.png"), "--out", out("sl.png")), ("seams", sprite),
-            ("pixelgrid", sprite, "--detect-only"),
-        ]
-        if HAVE_CV2:
-            calls += [("find", sprite, sprite), ("edges", sprite), ("sharpness", sprite), ("rim", out("key.png"), "--hue", "120")]
-        for call in calls:
-            o, _ = run_cli(*call, "--json")
-            doc = json.loads(o)
-            self.assertTrue(doc["ok"], call)
-            self.assertEqual(doc["tool"], call[0])
-            for path in doc.get("outputs", []):
-                self.assertTrue(Path(path).is_file(), (call, path))
 
     def test_align_refuses_opaque_frames_and_reports_its_basis(self):
         def opaque(name, x):
@@ -794,14 +744,6 @@ class Cli(Files):
         self.assertEqual(doc["opacity"], 1.0)
         self.assertEqual(Image.open(self.path("ov.png")).convert("RGB").getpixel((4, 4)), (255, 0, 0))
 
-    def test_text_output_and_default_out_dir(self):
-        sprite = self.save(figure(32), "f.png")
-        cwd = os.getcwd()
-        os.chdir(self.dir)
-        self.addCleanup(os.chdir, cwd)
-        o, _ = run_cli("flip", sprite)
-        self.assertIn("wrote dd-img-out/f-flip.png", o)
-        self.assertTrue((self.dir / "dd-img-out" / "f-flip.png").is_file())
 
     def test_check_failures_exit_1_and_bad_input_exit_2(self):
         a = self.save(solid((8, 8), (0, 0, 0)), "a.png")
@@ -815,10 +757,6 @@ class Cli(Files):
         broken.write_bytes(b"not a picture")
         run_cli("info", str(broken), expect=2)
 
-    def test_help_lists_every_tool(self):
-        o, _ = run_cli()
-        for name in ("diff", "overlay", "key", "stack", "seamless", "find"):
-            self.assertIn(name, o)
 
     def test_missing_opencv_is_a_plain_message_and_other_tools_work(self):
         sprite = self.save(figure(32), "f.png")

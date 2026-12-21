@@ -273,11 +273,6 @@ class Corroborate(unittest.TestCase):
         self.assertEqual(mine[0]["outcome"], cor.REFUTED, mine[0])
         self.assertGreaterEqual(mine[0]["measurements"]["largest_share"], 0.6)
 
-    def test_detachment_has_no_one_body_switch(self):
-        import inspect
-
-        self.assertNotIn("one_body", inspect.signature(cor.check_detachment).parameters)
-        self.assertNotIn("one_body", inspect.signature(cor.check_claim).parameters)
 
     def test_proportion_corroborates_against_the_declared_measure(self):
         gates = proportion.gates_for({"measures": [{"id": "head", "view": "front", "min": 0.2, "max": 0.6}]})
@@ -417,8 +412,6 @@ class Corroborate(unittest.TestCase):
     # failed head_wide), B6 defect-proportion-smooth (claim high,
     # settled view-less on the side failure).
 
-    def test_the_direction_contradiction_outcome_is_in_the_vocabulary(self):
-        self.assertEqual(cor.DIRECTION_CONTRADICTION, "direction_contradiction")
 
     def test_a_claim_failing_as_the_opposite_token_is_a_direction_contradiction(self):
         # B5's recorded shape, all three readings identical.

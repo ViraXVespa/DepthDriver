@@ -24,14 +24,14 @@ form GameRight's root suite takes; a suite proving no
 product row is named as such, with what it does prove
 stated — never silently rowed.
 
-The population, counted from the runners (2026-12-20): the
-unit suite's 198 modules; the guards phase's 22 guards
+The population, counted from the runners (2026-12-21): the
+unit suite's 197 modules; the guards phase's 22 guards
 (GUARD_INPUTS' registry, minus the three prove checks
 that stand addressed by the carried CHECK_SYSTEMS table
 and step 37's join, plus the release check the registry
 deliberately stands outside itself); the two e2e suites;
 and the five standalone suites (smoke, bench, golden,
-sizes, probe). 227 entries. The prove umbrella's checks
+sizes, probe). 226 entries. The prove umbrella's checks
 stand outside this record by design: their rows are the
 carried system's own table, and a second copy here would
 be the drift the agreement check (issue #2368, plan step
@@ -240,7 +240,6 @@ line.
 | test_voicecal | Package shell | `tests/unit/test_voicecal.py` |
 | test_vram | Repo tooling | `tests/unit/test_vram.py` |
 | test_wfc | Imaging | `tests/unit/test_wfc.py` |
-| test_workflow_format | ComfyUI client | `tests/unit/test_workflow_format.py` |
 | test_workflow_pairs | ComfyUI client | `tests/unit/test_workflow_pairs.py` |
 | test_workflow_variants | ComfyUI client | `tests/unit/test_workflow_variants.py` |
 

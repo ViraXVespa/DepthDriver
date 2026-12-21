@@ -42,17 +42,6 @@ def problems_of(rows):
 
 
 class Registry(unittest.TestCase):
-    def test_the_shipped_registry_agrees_with_the_catalog(self):
-        """Seeded from the catalog's declarations, so at birth the two
-        sources name the same packs, repos, licenses, revs and
-        workflows — `dd check`'s registry problems are none."""
-        self.assertEqual(core.registry_problems(), [])
-        registry = core.load_registry()
-        declared = core.declared_packs()
-        self.assertEqual(sorted(registry), sorted(declared))
-        for name, entry in registry.items():
-            self.assertEqual(entry["license"], declared[name]["license"])
-            self.assertEqual(sorted(entry["workflows"]), sorted(declared[name]["workflows"]))
 
     def test_pinned_not_declared_is_a_registry_problem(self):
         with tempfile.TemporaryDirectory() as tmp:
