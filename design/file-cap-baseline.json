@@ -2282,13 +2282,19 @@
   },
  {
   "path": "depthdriver/studio/hardware.py",
-  "bytes": 15103,
+  "bytes": 16169,
   "raises": [
    {
     "from": 14976,
     "to": 15103,
     "reason": "design/file-cap-baseline.json,design/docs-baseline.json",
     "issue": "#1950"
+   },
+   {
+    "from": 15103,
+    "to": 16169,
+    "reason": "a hardware profile or download body of the wrong shape is refused in plain words instead of a 500 (issue #1860)",
+    "issue": "#1860"
    }
   ]
  },
