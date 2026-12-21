@@ -1,1 +1,0 @@
-[{"baseline":"design/file-cap-baseline.json","from":91194,"issue":"#2620","path":"depthdriver/mesh/corroborate.py","reason":"the merged tree: corroborate.py carries both landings' growth — issue #2620's presence-before-shortfall cure banked at 91194 on its branch and issue #2627's proportion-head-premise growth landed on main (PR #2642); the union measures 95294","to":95294}]
