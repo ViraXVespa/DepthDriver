@@ -186,6 +186,16 @@ class Corroborate(unittest.TestCase):
         pp, pf = b.build()
         cls.ctx_panel = cor.load_context(glb.write_glb(d / "panel.glb", pp, pf), cls.reference)
 
+        # The whole figure plus a slab standing apart in the arm
+        # band — a separated piece carrying arm material (the
+        # #2640 specimen's shape).
+        b = _Builder()
+        for name, box in PARTS.items():
+            b.box(*box)
+        b.box(-1.00, -0.85, 0.95, 1.40, -0.05, 0.05)
+        sp, sf = b.build()
+        cls.ctx_slab = cor.load_context(glb.write_glb(d / "slab.glb", sp, sf), cls.reference)
+
         # A gross occupancy break that names no part: the figure's
         # mass swamped by a base block, so the upper bands hold a
         # fraction of the mass the reference's bands hold there.
@@ -547,6 +557,48 @@ class Corroborate(unittest.TestCase):
         dup = [s for s in fired if s["class"] == "duplicated_part" and s["part"] == "arm"]
         self.assertEqual(len(dup), 1, fired)
         self.assertEqual(dup[0]["side"], "right", dup[0])
+
+    # -- the voiding leg's substance rule (#2640) ------------------------
+
+    _GATED_DUP = {"class": "duplicated_part", "part": "arm", "side": None,
+                  "direction": None, "view": "side",
+                  "text": "two arms are shown in the side view"}
+
+    def test_a_duplication_settles_on_its_substance_behind_the_gate(self):
+        # The entry declares no parts, so the gate bars the part
+        # verdict — but the claim's substance, arm material
+        # standing in a separated piece, is read in the piece
+        # form: the claim settles counted and refuted, the
+        # misclassification named, the substance recorded.
+        r = cor.check_claim(dict(self._GATED_DUP), self.ctx_slab,
+                            declared_parts=[])
+        self.assertEqual(r["outcome"], cor.REFUTED, r)
+        substance = r["measurements"].get("substance")
+        self.assertIsNotNone(substance, r)
+        self.assertEqual(substance["form"], "separated_piece")
+        self.assertGreaterEqual(substance["largest_separated_share"],
+                                cor._SEPARATED_SUBSTANCE_MIN_SHARE)
+        self.assertIn("separated piece", r["reason"])
+
+    def test_the_gate_still_abstains_where_no_piece_carries_the_part(self):
+        # The whole figure stands in one piece: no separated
+        # piece carries the arm, the substance cannot be named,
+        # and the gate's abstention stands exactly as before.
+        r = cor.check_claim(dict(self._GATED_DUP), self.ctx,
+                            declared_parts=[])
+        self.assertEqual(r["outcome"], cor.INDETERMINATE, r)
+        self.assertNotIn("substance", r["measurements"])
+
+    def test_the_gate_is_the_only_door_to_the_piece_read(self):
+        # With the part declared the count verdict governs, as
+        # before — on this fixture it refutes (the band's masses
+        # read at the declared count) — and the piece read never
+        # runs: no substance mark, no separated-piece reason.
+        claim = dict(self._GATED_DUP, view="front")
+        r = cor.check_claim(claim, self.ctx_slab, declared_parts=DECLARED)
+        self.assertEqual(r["outcome"], cor.REFUTED, r)
+        self.assertNotIn("substance", r["measurements"])
+        self.assertNotIn("separated piece", r["reason"])
 
     # -- the panel verdict rides the context (#2321) -------------------
 

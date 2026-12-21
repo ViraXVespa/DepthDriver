@@ -107,6 +107,23 @@ longer merge. What stands in protocol.py is the pass's changed
 standing and the counting rules' exemption of the determination's
 source, which is measurement-born like the structural source's.
 
+The substance rescue (DD #2640): the voiding leg prefers the
+counted, misclassification-named settlement wherever a claim's
+substance can be named. The specimen: a duplicated-part claim on
+an entry declaring no parts settled indeterminate at the
+measurement layer (the declaration gate barred the part verdict
+and read nothing), then voided here as a cross-view sum — its
+substance, arm material standing in a separated piece of the
+mesh's declared construction, recorded nowhere, where the same
+bars' records carry a panel claim counted and refuted with its
+misclassification named. The measurement layer now reads the
+substance in the piece form behind its gate (corroborate's
+_separated_substance) and settles such a claim counted and
+refuted with the substance recorded; the counting rule here
+carries the parallel rescue — that settlement is not voided for
+its cross-view form. Indeterminate voiding is reserved for
+claims whose substance no read can name.
+
 The protocol ask wraps the live ask the harness builds: every
 synthesis prompt it is handed leaves with the protocol block
 inserted before the closing /no_think (the seam review._retry_prompt
@@ -522,7 +539,10 @@ def _form_void(suspicion: dict, observations: str | None) -> tuple[str, str] | N
     iteration's: a missing_part claim the reviewer's own
     observation record contradicts does not count, however well
     grounded its sentence is. The duplication rule is fix 2's,
-    unchanged."""
+    with the substance rescue (DD #2640): a duplicated_part
+    claim measurement settled refuted on a recorded substance
+    read is not voided for its cross-view form — measurement
+    outranks form, as in fix 1's rescue."""
     if suspicion.get("source") != "vl":
         return None
     if suspicion.get("class") == "missing_part":
@@ -542,6 +562,17 @@ def _form_void(suspicion: dict, observations: str | None) -> tuple[str, str] | N
     elif suspicion.get("class") == "duplicated_part" \
             and observations is not None \
             and not duplication_grounded(suspicion, observations):
+        # The substance rescue (DD #2640), parallel to fix 1's
+        # corroborated rescue above: a settlement that read the
+        # claim's substance on the mesh and refuted the claim on
+        # it — the substance mark in its measurements, recorded
+        # by the measurement layer's piece read — is not voided
+        # for its cross-view form; measurement outranks form. A
+        # bare count refutation carries no substance read and
+        # voids exactly as before.
+        if suspicion.get("outcome") == cor.REFUTED \
+                and (suspicion.get("measurements") or {}).get("substance"):
+            return None
         return ("voided",
                 "a cross-view sum: the claim cites no "
                 "single view whose recorded observation "
