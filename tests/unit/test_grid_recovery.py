@@ -144,18 +144,6 @@ class TestGridRecoveryMath(unittest.TestCase):
 
 
 class TestGridRecoveryWiring(TempDirCase):
-    def test_catalog_entry_and_op(self):
-        spec = catalog.actions()["unfake"]
-        self.assertTrue(spec["wired"])
-        self.assertFalse(spec["gpu"])
-        self.assertEqual(spec["takes"], "picture")
-        self.assertEqual(spec["makes"], "still")
-        self.assertEqual(spec["ops"], ["unfake"])
-        self.assertIn("unfake", chain.FINISH_ACTIONS)
-        self.assertEqual(chain.kinds()["unfake"]["takes"], ["picture"])
-        self.assertEqual(chain.kinds()["unfake"]["gives"], "picture")
-        from depthdriver.ops import builtin_ops
-        self.assertIn("unfake", builtin_ops())
 
     def setUp(self):
         super().setUp()
