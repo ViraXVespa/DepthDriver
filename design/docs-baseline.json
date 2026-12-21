@@ -713,7 +713,7 @@
   },
  {
     "path": "design/suite-map.md",
-    "bytes": 18075,
+    "bytes": 18151,
     "raises": [
       {
         "from": null,
@@ -744,6 +744,12 @@
         "to": 18959,
         "reason": "the treatments suite joins the suite record (design/suite-map.md names tests/unit/test_treatments.py)",
         "issue": "#2550"
+      },
+      {
+        "from": 18075,
+        "to": 18151,
+        "reason": "the suite record names the new unit module test_module_shadow (issue #1867, in-PR cure for the floor red)",
+        "issue": "#1867"
       }
     ]
   },
