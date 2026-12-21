@@ -2846,7 +2846,7 @@
   },
  {
     "path": "tools/claims.py",
-    "bytes": 35704,
+    "bytes": 36760,
     "raises": [
       {
         "from": 26914,
@@ -2883,6 +2883,12 @@
         "to": 35704,
         "reason": "the release takes the active label off with claimed in the same act that frees the hold, so a released issue does not stay marked active (issue #2548)",
         "issue": "#2548"
+      },
+      {
+        "from": 35704,
+        "to": 36760,
+        "reason": "the claim-form cure: on_closed frees the hold whole (tools/claims.py), and the unified claim form stated in CONTRIBUTING.md (issue #2649)",
+        "issue": "#2649"
       }
     ]
   },
