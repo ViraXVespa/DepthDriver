@@ -2922,7 +2922,7 @@
  },
  {
     "path": "tools/gpu_feeder.py",
-    "bytes": 57608,
+    "bytes": 62229,
     "raises": [
       {
         "from": null,
@@ -2971,6 +2971,12 @@
         "to": 57608,
         "reason": "the feeder's staging pickup (issue #2638): the harvest-confirmed removal, its derivation and guard helpers, and the cycle state that names its holds",
         "issue": "#2638"
+      },
+      {
+        "from": 57608,
+        "to": 62229,
+        "reason": "tools/gpu_feeder.py grows: the staging pickup generalizes to every done job whose staging stands (direct-submit jobs settle in their harvest record), DD #2656",
+        "issue": "#2656"
       }
     ]
   },
