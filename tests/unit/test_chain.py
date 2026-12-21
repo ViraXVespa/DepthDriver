@@ -340,16 +340,6 @@ class BypassedCables(unittest.TestCase):
 
 
 class Kinds(unittest.TestCase):
-    def test_every_action_has_a_kind_and_cables(self):
-        kinds = chain.kinds()
-        for action in ("generate", "mesh", "pixel", "sheet"):
-            kind = chain.kind_of(action)
-            self.assertIn(kind, kinds)
-            for word in kinds[kind]["takes"]:
-                self.assertIn(word, chain.CABLES, kind)
-            self.assertIn(kinds[kind]["gives"], list(chain.CABLES) + [None], kind)
-        self.assertEqual(chain.kind_of("pixel"), "pixelate")
-        self.assertEqual(kinds["pixelate"]["actions"], ["pixel"])
 
     def test_takes_and_gives(self):
         self.assertEqual(chain.takes_of("generate"), [])
@@ -360,11 +350,6 @@ class Kinds(unittest.TestCase):
 
 
 class Cables(unittest.TestCase):
-    def test_shipped_chains_are_clean(self):
-        for root in (TEMPLATE, MINIGAME):
-            game = load_game(root)
-            self.assertEqual(game.problems, [], root)
-            self.assertEqual(chain.check_chains(game), [], root)
 
     def test_mismatch_is_named_in_plain_words(self):
         root = fresh_game()

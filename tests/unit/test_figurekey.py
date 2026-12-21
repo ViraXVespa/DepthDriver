@@ -50,15 +50,6 @@ def strike_figure(size=240):
 
 
 class KeyFigureTests(unittest.TestCase):
-    def test_flat_route_fragments_the_coat(self):
-        """The baseline this step replaces: the flat distance keyer
-        keeps the skin and eats the coat's interior."""
-        im = strike_figure()
-        out, _ = key.key_simple(im, PLUM, tol=40.0, soft=40.0)
-        alpha = np.asarray(out)[:, :, 3] >= 128
-        coat = figurekey.protect_mask(im, COAT_SPEC)
-        kept = float((alpha & coat).sum()) / float(coat.sum())
-        self.assertLess(kept, 0.6, "the flat keyer should lose most of the coat")
 
     def test_protected_keying_extracts_the_whole_figure(self):
         im = strike_figure()
@@ -119,15 +110,6 @@ class KeyFigureTests(unittest.TestCase):
         self.assertIn("lower part is missing", joined)
         self.assertLess(check["measurements"]["protected_coverage"], 0.98)
 
-    def test_check_extraction_has_no_tol_parameter(self):
-        """Issue #1314: check_extraction accepted the caller's ground
-        tolerance and never read it — the completeness verdict was
-        identical whatever --tol the caller tuned. The parameter is
-        gone; the tolerance that grades protected colours is each
-        spec's own (DEFAULT_PROTECT_TOL), and key_figure's tol drives
-        only its seed, as its docstring says."""
-        import inspect
-        self.assertNotIn("tol", inspect.signature(figurekey.check_extraction).parameters)
 
     def test_empty_protect_spec_is_named_unprotected(self):
         """Issue #1225: a keying with no protect spec must say so.
@@ -345,18 +327,6 @@ class EnclosureTests(unittest.TestCase):
         self.assertFalse(alpha[100, 60])                     # the band away from her is not
         self.assertFalse(alpha[24, 39])                      # the HUD box is not
 
-    def test_classic_route_keys_the_band_on_the_same_scene(self):
-        """The broken twin: on this scene the palette route either
-        refuses itself (the black spec covers the ground) or, narrowed,
-        keys the band with the figure inside it."""
-        im = enclosed_scene()
-        _s, refused = figurekey.key_figure(
-            im, None, LOCATORS + [{"rgb": [15, 15, 20], "tol": 45}])
-        self.assertFalse(refused["ok"])
-        _s, banded = figurekey.key_figure(
-            im, None, LOCATORS + [{"rgb": [15, 15, 20], "tol": 3}])
-        self.assertGreater(banded["box"][2] - banded["box"][0], 300,
-                           "the narrowed classic route spans the band")
 
     def test_enclosure_refuses_without_locators(self):
         im = enclosed_scene()

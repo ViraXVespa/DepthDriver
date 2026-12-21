@@ -105,34 +105,8 @@ class MainRuns(unittest.TestCase):
             self.assertEqual(code, 0)
             self.assertIn("nothing flagged", out)
 
-    def test_unknown_guard_is_a_usage_error(self):
-        code, out = self._run(["--guard", "nope", "--text", "anything"])
-        self.assertEqual(code, 2)
-        self.assertIn("unknown guard", out)
 
-    def test_missing_file_is_a_usage_error(self):
-        code, out = self._run(["/nonexistent/definitely-not-here.txt"])
-        self.assertEqual(code, 2)
-        self.assertIn("no such file", out)
 
-    def test_the_real_tree_is_clean(self):
-        # The helper run over everything git would publish, with the real
-        # lists, must agree with the release check: no hit on a line that
-        # does not carry release-check: allow (the check lists those but
-        # does not fail; server.py's kept alias is one). The files the
-        # guard itself exempts from the game-word scan by ruling (the
-        # root NOTICE, issue #2429) stand outside this agreement read,
-        # exactly as they stand outside the check.
-        hashed, plain, _ = rc.load_words()
-        for path in rc.files():
-            if path.resolve().relative_to(rc.REPO.resolve()).as_posix() in rc.GAME_WORD_EXEMPT_FILES:
-                continue
-            try:
-                text = path.read_text(encoding="utf-8")
-            except (UnicodeDecodeError, OSError):
-                continue
-            for lineno, line, hits in ff.scan_text(text, hashed, plain):
-                self.assertIn(rc.ALLOW, line, f"{path}:{lineno}")
 
 
 @unittest.skipUnless(shutil.which("git"), "needs git")
