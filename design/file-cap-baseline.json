@@ -1537,7 +1537,7 @@
   },
  {
     "path": "depthdriver/mesh/corroborate.py",
-    "bytes": 90423,
+    "bytes": 95294,
     "raises": [
       {
         "from": 38074,
@@ -1604,6 +1604,12 @@
         "to": 90423,
         "reason": "the proportion determination's head-premise gates (issue #2627): the panel gate and the head-absent gate inside proportion_determination grow the corroboration layer",
         "issue": "#2627"
+      },
+      {
+        "from": 90423,
+        "to": 95294,
+        "reason": "the merged tree: corroborate.py carries both landings' growth — issue #2620's presence-before-shortfall cure banked at 91194 on its branch and issue #2627's proportion-head-premise growth landed on main (PR #2642); the union measures 95294",
+        "issue": "#2620"
       }
     ]
   },
