@@ -756,6 +756,31 @@ class Corroborate(unittest.TestCase):
         self.assertEqual(by_path.call_count, 1)
         self.assertIn("_panel_verdict", bare)
 
+    # -- the panel determination (#2666) -------------------------------
+
+    def test_the_panel_determination_corroborates_where_the_verdict_stands(self):
+        # The determination is the verdict, raised as a measurement:
+        # on the panelled mesh it corroborates carrying the verdict's
+        # own measurements, and its record states the measured fact
+        # in the same words check_panel settles a narration claim
+        # with on the same mesh.
+        det = cor.panel_determination(self.ctx_panel)
+        self.assertEqual(det["outcome"], cor.CORROBORATED)
+        self.assertGreaterEqual(det["measurements"]["fill"], 0.90)
+        self.assertGreaterEqual(det["measurements"]["cover"], 0.40)
+        settled = cor.check_panel(self._PANEL_CLAIM, self.ctx_panel)
+        self.assertEqual(det["reason"], settled["reason"])
+        self.assertEqual(det["measurements"], settled["measurements"])
+
+    def test_the_panel_determination_refutes_a_figure(self):
+        # A figure's front projection does not fill its outline: the
+        # verdict does not stand, and the determination refutes —
+        # a measured negative, never an abstention.
+        det = cor.panel_determination(self.ctx)
+        self.assertEqual(det["outcome"], cor.REFUTED)
+        settled = cor.check_panel(self._PANEL_CLAIM, self.ctx)
+        self.assertEqual(det["reason"], settled["reason"])
+
     def test_a_long_judging_reports_its_progress(self):
         seen = []
         text = " ".join(["A flat panel is attached behind the figure."] * 60)
