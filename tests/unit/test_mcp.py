@@ -16,6 +16,7 @@ from PIL import Image
 from depthdriver import __version__
 from depthdriver.cli.main import main
 from depthdriver.config.load import load_game
+from depthdriver.core import roadmap as roadmap_mod
 from depthdriver.data import add_link
 from depthdriver.mcp.server import Server, serve, serve_refusal
 from depthdriver.studio.backend import Backend
@@ -774,6 +775,50 @@ class McpCase(GameCase):
                 server_mod._h_apply_scenario(gate, {"id": "gone", "name": "Mara", "dry_run": True})
         self.assertIn("no scenario", str(missing.exception))
         self.assertEqual(writes, ["write"])
+
+
+    # ---- build, roadmap ------------------------------------------------------
+
+    def test_build_and_roadmap(self):
+        build = self.call("build", {})
+        self.assertIn("unmarked", build["counts"])
+        sections = {s["id"]: s for s in build["sections"]}
+        self.assertGreater(sections["unmarked"]["rows"], 0)
+        sec = self.call("build_section", {"section": "unmarked", "limit": 2})
+        self.assertEqual(len(sec["rows"]), 2)
+        self.assertGreater(sec["total"], 2)
+        self.assertEqual(self.call("build_section", {"section": "nope"})["error"]["code"], -32602)
+        # The page limit derives from the source too: a literal limit
+        # stales the moment the open set grows past it (the #2497
+        # re-cut took the open set past the old literal 100).
+        open_items = roadmap_mod.open_items()
+        roadmap = self.call("roadmap", {"limit": len(open_items)})
+        # The roadmap read is the source's open items with their counts
+        # (design/roadmap.yaml through core.roadmap, since issue #588
+        # repointed the tools from spec.yaml). The expectations are
+        # derived from the source here, through the same open-items
+        # read the tool itself serves, so a legitimate roadmap change
+        # (an item added, flipped done, rescheduled) cannot stale this
+        # test — only a broken reading can fail it. (The literal counts
+        # this replaced taxed three merges in one night: PRs #328,
+        # #337, and the last step of #365. Issue #350.)
+        self.assertEqual(roadmap["total"], len(open_items))
+        self.assertEqual([i["id"] for i in roadmap["items"]], [i["id"] for i in open_items])
+        source_items = {i["id"]: i for i in roadmap_mod.items()}
+        for i in roadmap["items"]:
+            self.assertEqual(i["milestone"], source_items[i["id"]].get("milestone"), i["id"])
+            self.assertEqual(i["status"], source_items[i["id"]]["status"], i["id"])
+            self.assertEqual(i["group"], source_items[i["id"]].get("group"), i["id"])
+        by_milestone, by_status = {}, {}
+        for i in open_items:
+            key = i.get("milestone") or "holding pen"
+            by_milestone[key] = by_milestone.get(key, 0) + 1
+            by_status[i["status"]] = by_status.get(i["status"], 0) + 1
+        self.assertEqual(roadmap["counts"]["by_milestone"], by_milestone)
+        self.assertEqual(roadmap["counts"]["by_status"], by_status)
+        item = self.call("roadmap_item", {"id": "pin-move-fixture-regeneration"})
+        self.assertIn("Issue #544", item["want"])
+        self.assertTrue(self.call("roadmap_item", {"id": "nope"}).get("isError"))
 
 
     # ---- status, verify, feedback --------------------------------------------

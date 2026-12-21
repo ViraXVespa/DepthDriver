@@ -9,7 +9,7 @@ the census's per-file estimates (70% for test_data.py,
 test_data_refs.py and test_keyset.py, 80% for test_config.py, 85%
 for test_mcp.py) — read per test, the files' mass is store,
 migration, schema and keyset semantics whose failure no consumer
-announces, so the derived cut is 100 of 680 test functions:
+announces, so the derived cut is 99 of 680 test functions:
 test_data.py's CLI class whole, its read-parity pair, the API
 serve pair and the acceptance classes' cross-surface legs;
 test_data_refs.py's CLI, MCP and studio-backend classes, the
@@ -19,7 +19,11 @@ that commissions it consumes in the same act, its inputs' ground
 standing in the pool, feed and consumption classes;
 test_mcp.py's wire drives of ground proven at the data, bricks,
 catalog, check, jobs and marks layers, and its CLI-parity prompt
-test; test_config.py's shipped-lists validation, the check gate's
+test (its build-and-roadmap test stands: the affected-test
+selection maps a roadmap change to the modules importing the
+roadmap reader, this module among them — the board's red on
+that selection is what reclassified it); test_config.py's
+shipped-lists validation, the check gate's
 happy path over the shipped catalogs, the roadmap source's
 sound read, the wired-set enumeration and the retired-fields
 pin; and test_keyset.py's feature-flag builder pair, whose
