@@ -1054,17 +1054,23 @@
     ]
   },
  {
-  "path": "depthdriver/drivers/cutout.py",
-  "bytes": 16820,
-  "raises": [
-   {
-    "from": 14122,
-    "to": 16820,
-    "reason": "the #1920 whole-canvas stack check: the stacking measurement, attribution and extension accounting in build_rig",
-    "issue": "#1920"
-   }
-  ]
- },
+    "path": "depthdriver/drivers/cutout.py",
+    "bytes": 17413,
+    "raises": [
+      {
+        "from": 14122,
+        "to": 16820,
+        "reason": "the #1920 whole-canvas stack check: the stacking measurement, attribution and extension accounting in build_rig",
+        "issue": "#1920"
+      },
+      {
+        "from": 16820,
+        "to": 17413,
+        "reason": "a part whose slug is rest or stack takes the duplicate-layer refusal, so the rig never writes over its own rest.png and stack.png",
+        "issue": "#1877"
+      }
+    ]
+  },
  {
   "path": "depthdriver/drivers/keyset.py",
   "bytes": 77544,
