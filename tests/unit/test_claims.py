@@ -344,10 +344,40 @@ class Release(unittest.TestCase):
         self.gh.add_issue(8)
         self.assertEqual(self.c.release_by(8, "ana", "NONE"), "nothing")
 
-    def test_closing_removes_the_label(self):
+    def test_closing_frees_the_hold_whole(self):
+        # Issue #2649: the close once removed the `claimed` label alone,
+        # so the assignee the bot stood up at the claim stayed standing
+        # on the closed card for good. The close now runs the release's
+        # own free: assignee and label both come off.
         self.gh.issues[7]["state"] = "closed"
-        self.assertEqual(self.c.on_closed(7), "label-removed")
+        self.assertEqual(self.c.on_closed(7), "freed")
         self.assertEqual(self.gh.issues[7]["labels"], [])
+        self.assertEqual(self.gh.issues[7]["assignees"], [])
+
+    def test_closing_takes_the_active_label_off_and_returns_the_desk(self):
+        # The close frees exactly what a release frees (issue #2649):
+        # `active` comes off with `claimed`, and the claim's desk move
+        # is returned, so the closed card reads as nobody's.
+        gh, c = make()
+        gh.add_issue(7, labels=["desk:pool", "blocked"])
+        claim_act(gh, c, 7, "ana", desk="cutter")
+        gh.add_label(7, "active")
+        gh.issues[7]["state"] = "closed"
+        self.assertEqual(c.on_closed(7), "freed")
+        self.assertEqual(sorted(gh.issues[7]["labels"]), ["blocked", "desk:pool"])
+        self.assertEqual(gh.issues[7]["assignees"], [])
+
+    def test_closing_clears_a_fossil_label_with_no_holder(self):
+        # A claim label standing with no claim act behind it (the
+        # fossil of #2147) still comes off at the close, `active`
+        # beside it, though no holder stands to free.
+        self.gh.add_issue(8, state="closed", labels=["claimed", "active"])
+        self.assertEqual(self.c.on_closed(8), "freed")
+        self.assertEqual(self.gh.issues[8]["labels"], [])
+
+    def test_closing_with_nothing_standing(self):
+        self.gh.add_issue(8, state="closed")
+        self.assertEqual(self.c.on_closed(8), "nothing")
 
 
 class Sweep(unittest.TestCase):
