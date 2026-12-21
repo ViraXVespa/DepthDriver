@@ -29,7 +29,7 @@ import re
 from pathlib import Path
 
 from depthdriver.config.host import who
-from depthdriver.config.load import Game
+from depthdriver.config.load import Game, read_or_refuse
 from depthdriver.config.schema import validate as validate_schema
 from depthdriver.core import chain
 from depthdriver.core.store import ProjectedRecord, Store, _write
@@ -68,8 +68,6 @@ from depthdriver.data.voice import (  # noqa: F401  (the data layer's voice surf
     set_voice_ref_rules, subject_voice_rules, validate_voice_rule, voice_feed,
     voice_rule_feed, voice_rule_words, voice_use_words, voice_view,
 )
-from depthdriver import yamlio
-
 # Facet fields that carry a subject's words about itself: a change to one of
 # these is "a description or lore line changes" (game-data.md §3.3a/§3.6).
 WORDS_FIELDS = ("description", "lore")
@@ -137,7 +135,7 @@ def load_relations(game: Game) -> dict:
     path = game.content / RELATIONS_FILE
     if not path.is_file():
         return {"schema": RELATIONS_SCHEMA, "relations": []}
-    doc = yamlio.load(path) or {}
+    doc = read_or_refuse(path, RELATIONS_FILE) or {}
     problems = validate_schema(doc, "relations", RELATIONS_FILE)
     if problems:
         raise ValueError("; ".join(problems))
@@ -294,7 +292,7 @@ def load_streams(game: Game) -> dict:
     path = game.content / STREAMS_FILE
     if not path.is_file():
         return {"schema": STREAMS_SCHEMA, "streams": []}
-    doc = yamlio.load(path) or {}
+    doc = read_or_refuse(path, STREAMS_FILE) or {}
     problems = validate_schema(doc, "streams", STREAMS_FILE)
     if problems:
         raise ValueError("; ".join(problems))

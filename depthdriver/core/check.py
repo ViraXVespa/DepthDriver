@@ -266,7 +266,15 @@ def run_check(game, how: str = "") -> dict:
                 problem(p)
             for p in subject_schema_problems(store):
                 problem(p)
-            for pair in find_mirrored_links(store):
+            try:
+                mirrored = find_mirrored_links(store)
+            except ValueError as exc:
+                # The relations file itself is reported by the load above.
+                # Any other refusal still stops this sweep, as before.
+                if not str(exc).startswith("relations.yaml:"):
+                    raise
+                mirrored = []
+            for pair in mirrored:
                 problem(f"{pair['drop']} holds a mirrored copy of the {pair['rel']} link "
                         f"from {pair['keep']} — run dd migrate")
             fit_problems, fit_notes = stored_link_fit(store)
