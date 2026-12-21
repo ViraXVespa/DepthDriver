@@ -71,6 +71,15 @@ test settles the head absent, the shoulders the span promoted
 into the top bands are not a head to pronounce oversized — the
 head leg and the head's bands stand aside, and the determination
 settles on the bands that remain.
+
+The voiding leg's substance rule (issue #2640): where the
+declaration gate bars a duplicated-part verdict, the check reads
+the claim's substance in the piece form before abstaining — a
+separated piece carrying the part's material settles the claim
+counted and refuted, the misclassification named and the
+substance recorded in its measurements — and indeterminate is
+reserved for claims whose substance no read this layer owns can
+name. See _separated_substance below.
 """
 from __future__ import annotations
 
@@ -1113,11 +1122,108 @@ def _check_side_extent(claim: dict, ctx: dict, ref: dict) -> dict:
     return _result(INDETERMINATE, "the reach gap sits between the lines", **m)
 
 
+# The separated-substance line (issue #2640): a separated piece
+# names a duplication claim's substance when one piece beyond the
+# body's largest holds at least this share of the part's region.
+# The specimen's slab holds 0.157 of its arm region (a second
+# separated piece 0.103); the same mesh's remaining fragment
+# holds 0.011 — the line sits between the masses a reviewer
+# could see as a second part and the fragments no reading
+# names.
+_SEPARATED_SUBSTANCE_MIN_SHARE = 0.05
+
+
+def _separated_substance(claim: dict, ctx: dict, part: str) -> dict | None:
+    """The substance read behind the declaration gate (issue
+    #2640): what a duplication claim names, read in the piece
+    form, when the part verdict itself is barred.
+
+    A duplication claim asserts a presence — material standing
+    in more masses than the body carries — and presence is a
+    mesh fact the piece labelling already measures, where an
+    absence is read only against a declared expectation. If a
+    separated piece beyond the body's largest carries the
+    part's material (the part's region read over the used
+    vertices, split by piece, the claim's side honoured where
+    it names one), the claim's substance can be named: the
+    separated piece it reads as a second part. The settlement
+    is the counted, misclassification-named form: refuted,
+    because the claim asserts a part standing beyond the
+    body's construction and the separated piece IS the
+    construction — a piece standing apart is the detachment
+    determination's country, settled on the same record by
+    the piece count, not a duplication of the part — with the
+    substance recorded in the measurements under `substance`,
+    the mark the counting rules' substance rescue reads
+    (tools/meshset/protocol.py). Where no separated piece
+    carries the part, the substance cannot be named by any
+    read this layer owns — the within-piece multiplicity is
+    the barred count verdict itself — and this returns None:
+    the gate's abstention stands, and indeterminate voiding
+    is reserved for exactly those claims."""
+    faces, points = ctx["faces"], ctx["points"]
+    if not len(faces):
+        return None
+    labels, _share, pieces = _piece_labels(ctx)
+    if pieces <= 1:
+        return None
+    # The used-vertex set is a function of the mesh alone; a
+    # multi-claim reply pays its sort once per context, not once
+    # per gated claim.
+    used = ctx.get("_used_vertices")
+    if used is None:
+        used = np.unique(faces)
+        ctx["_used_vertices"] = used
+    largest = int(np.bincount(labels[used]).argmax())
+    ys = points[:, 1].astype(np.float64)
+    xs = points[:, 0].astype(np.float64)
+    lo_f, hi_f, _zone = PARTS[part]["region"]
+    span = float(ys.max() - ys.min()) or 1.0
+    top_frac = (ys.max() - ys) / span
+    in_region = (top_frac >= lo_f) & (top_frac < hi_f)
+    if claim.get("side"):
+        mid = (float(xs.min()) + float(xs.max())) / 2.0
+        in_region &= (xs < mid) if claim["side"] == "left" else (xs >= mid)
+    region_used = used[in_region[used]]
+    if not len(region_used):
+        return None
+    counts = np.bincount(labels[region_used])
+    total = int(counts.sum())
+    present = np.nonzero(counts)[0]
+    separated = present[present != largest]
+    if not len(separated):
+        return None
+    biggest = int(counts[separated].max())
+    if biggest / total < _SEPARATED_SUBSTANCE_MIN_SHARE:
+        return None
+    substance = {
+        "form": "separated_piece",
+        "pieces": pieces,
+        "region_pieces": int(len(present)),
+        "separated_share": round((total - int(counts[largest])) / total, 4),
+        "largest_separated_share": round(biggest / total, 4),
+    }
+    return _result(
+        REFUTED,
+        f"the claim reads a separated piece as a second {part}: the "
+        f"{part}'s material stands in {substance['region_pieces']} "
+        f"pieces — the body's own and separated pieces holding "
+        f"{substance['separated_share']:.0%} of the {part}'s region — "
+        f"and a separated piece is the detachment determination's "
+        f"country, settled on this record by the piece count against "
+        f"the declaration, not a duplication of the {part} "
+        f"(issue #2640)",
+        substance=substance)
+
+
 def check_duplicated_part(claim: dict, ctx: dict, *, declared_parts=None) -> dict:
     part = claim.get("part")
     if not part:
         return _result(INDETERMINATE, "the claim names no part a check can address")
     if declared_parts is not None and part not in declared_parts:
+        named = _separated_substance(claim, ctx, part)
+        if named is not None:
+            return named
         return _result(INDETERMINATE, f"the subject declares no {part}")
     mask, size = ctx["front_mask"]
     masses, side_masses = _region_mass_counts(mask, size, part)

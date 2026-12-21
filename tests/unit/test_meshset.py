@@ -11,7 +11,7 @@ from PIL import Image
 from depthdriver.drivers import proportion
 from depthdriver.mesh import corroborate as cor
 from depthdriver.mesh import glb
-from tests.unit.test_mesh_corroborate import figure
+from tests.unit.test_mesh_corroborate import PARTS, _Builder, figure
 from tools.meshset import construct, harvest, protocol, recreate, run, setlib
 
 
@@ -632,6 +632,104 @@ class ProtocolPerViewObservation(unittest.TestCase):
         self.assertIn(protocol.GROUNDING_BLOCK, synthesis)
         self.assertLess(synthesis.index(protocol.GROUNDING_BLOCK),
                         synthesis.index("/no_think"))
+
+
+class ProtocolSubstanceRescue(unittest.TestCase):
+    """DD #2640: the voiding leg prefers the counted,
+    misclassification-named settlement wherever a claim's
+    substance can be named. The specimen sentence — the
+    duplicated-arm claim the #2607 and #2626 bars recorded on
+    good-hi3d-int8 — is judged over an entry declaring no parts:
+    where a separated piece carries the arm, the claim settles
+    counted and refuted with its substance recorded, and its
+    panel locus twin counts with it; where no piece carries the
+    part, the claim voids off its indeterminate settlement
+    exactly as before. At the counting rules themselves, the
+    rescue keys on the substance mark in the settlement's
+    measurements: a bare count refutation still voids."""
+
+    _SPECIMEN = ("The body has a duplicated arm — two arms are shown in "
+                 "panel 3 (the left side view), but the reference shows "
+                 "only one arm, so this is a duplication.")
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def _home(self, name, slab):
+        d = Path(self.tmp.name) / name
+        if slab:
+            b = _Builder()
+            for part_name, box in PARTS.items():
+                b.box(*box)
+            b.box(-1.00, -0.85, 0.95, 1.40, -0.05, 0.05)
+            points, faces = b.build()
+        else:
+            points, faces = figure()
+        home = d / "home"
+        (home / "meshes").mkdir(parents=True)
+        (home / "refs").mkdir(parents=True)
+        mesh = glb.write_glb(d / "fig.glb", points, faces)
+        reference = _front_reference(points, faces, d / "reference.png")
+        (home / "meshes" / "fig.glb").write_bytes(Path(mesh).read_bytes())
+        (home / "refs" / "fig.png").write_bytes(Path(reference).read_bytes())
+        entry = _entry("fig", declared_parts=[],
+                       enrolment={"verts": 8, "faces": 12,
+                                  "pieces": 2 if slab else 1,
+                                  "largest_share": 1.0},
+                       mesh="meshes/fig.glb", reference="refs/fig.png")
+        return home, entry
+
+    def _review(self):
+        return {**_fail_review(self._SPECIMEN),
+                "observations": _OBSERVATIONS_PLAIN}
+
+    def test_the_specimen_settles_counted_with_its_substance_recorded(self):
+        home, entry = self._home("slab", slab=True)
+        judged = run.judge_reading(entry, self._review(), home)
+        self.assertEqual(judged["voided"], [], judged)
+        dup = [s for s in judged["suspicions"]
+               if s["class"] == "duplicated_part"]
+        self.assertEqual(len(dup), 1, judged)
+        self.assertEqual(dup[0]["outcome"], cor.REFUTED, dup[0])
+        self.assertEqual(dup[0]["measurements"]["substance"]["form"],
+                         "separated_piece", dup[0])
+        panel = [s for s in judged["suspicions"] if s["class"] == "panel"]
+        self.assertEqual(len(panel), 1, judged)
+        self.assertEqual(judged["state"], "unverified", judged)
+
+    def test_the_specimen_still_voids_where_no_piece_carries_the_part(self):
+        home, entry = self._home("whole", slab=False)
+        judged = run.judge_reading(entry, self._review(), home)
+        self.assertEqual(judged["suspicions"], [], judged)
+        self.assertEqual(len(judged["voided"]), 2, judged)
+        dup = [s for s in judged["voided"]
+               if s["class"] == "duplicated_part"]
+        self.assertEqual(dup[0]["settled_outcome"], cor.INDETERMINATE, dup[0])
+        self.assertEqual(judged["state"], "no_suspicions", judged)
+
+    def _counted(self, measurements):
+        suspicion = {"source": "vl", "class": "duplicated_part",
+                     "part": "arm", "side": None, "view": "side",
+                     "outcome": cor.REFUTED, "reason": "a settlement",
+                     "measurements": measurements,
+                     "text": "two arms are shown in the side view"}
+        return protocol.apply_counting_rules(
+            [suspicion], {"observations": _OBSERVATIONS_PLAIN})
+
+    def test_a_substance_named_refutation_counts(self):
+        counted, voided = self._counted(
+            {"view": "side",
+             "substance": {"form": "separated_piece", "pieces": 4}})
+        self.assertEqual(len(counted), 1)
+        self.assertEqual(voided, [])
+
+    def test_a_bare_count_refutation_still_voids(self):
+        counted, voided = self._counted({"view": "side"})
+        self.assertEqual(counted, [])
+        self.assertEqual(len(voided), 1)
 
 
 class ProtocolDetachmentPass(unittest.TestCase):
