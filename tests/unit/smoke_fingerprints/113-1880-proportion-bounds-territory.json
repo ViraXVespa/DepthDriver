@@ -4,7 +4,7 @@
   ],
   "note": "The territory action cases' share of the same move (issue #1880): the proportion gates' finite-number refusal changed depthdriver/drivers/proportion.py, which stands in the run path these twenty-eight cases travel, so the code each case's fingerprint carries moved for all twenty-eight, though no case's ask, fixture or judge changed. Entries the laptop recorded under these read stale and are owed one re-run under the code as it now stands.",
   "pin": "PRE_1880_PROPORTION_BOUNDS_TERRITORY_ACTION_FINGERPRINTS",
-  "seq": null,
+  "seq": 113,
   "supersedes": {
     "action:animate": "d158d06cec3f8388",
     "action:body@boss/model": "45251307f1b9bde1",
