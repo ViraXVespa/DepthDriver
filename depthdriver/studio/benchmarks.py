@@ -12,9 +12,14 @@ level, so a module-level import back would be a cycle.
 from __future__ import annotations
 
 import logging
+import threading
 from pathlib import Path
 
 from depthdriver.core import profiles
+
+# Pairs each batch state's lock with the state on first use, so two
+# requests share one lock even when both arrive before the state exists.
+_bench_publish = threading.Lock()
 
 
 class BenchmarksMixin:
@@ -33,10 +38,13 @@ class BenchmarksMixin:
     def _bench_state(self) -> dict:
         """The in-flight batch's state, held on the backend (never in the
         store — the store holds finished batches only)."""
-        if not hasattr(self, "_bench_run_state"):
-            self._bench_run_state = {"running": False, "lines": [], "error": None,
-                                     "batch": None, "cancel": False}
-        return self._bench_run_state
+        with _bench_publish:
+            if not hasattr(self, "_bench_run_state"):
+                self._bench_run_state = {"running": False, "lines": [], "error": None,
+                                         "batch": None, "cancel": False}
+            if not hasattr(self, "_bench_run_lock"):
+                self._bench_run_lock = threading.Lock()
+            return self._bench_run_state
 
     def bench(self) -> dict:
         """The Benchmarks page: the latest batch's scores, fits and mark
@@ -94,62 +102,69 @@ class BenchmarksMixin:
     def bench_run(self, body: dict) -> dict:
         """Start a benchmark batch on a background thread. A batch in flight
         refuses a second start; the page follows progress through bench()."""
-        import threading
-
         from depthdriver.bench import runner as bench_runner
         from depthdriver.bench import suite as bench_suite
         from depthdriver.comfy.client import ComfyCancelled, ComfyError
         from depthdriver.studio.backend import ApiError
 
         state = self._bench_state()
-        if state["running"]:
-            raise ApiError(409, "A benchmark batch is already running — wait for it to finish.")
-        raw_setups = body.get("setups") or []
-        raw_tasks = body.get("tasks") or bench_suite.TASKS
-        if not isinstance(raw_setups, (list, tuple)) or \
-                not all(isinstance(s, str) for s in raw_setups):
-            raise ApiError(400, "Benchmark setups must be a list of setup names.")
-        if not isinstance(raw_tasks, (list, tuple)) or \
-                not all(isinstance(t, str) for t in raw_tasks):
-            raise ApiError(400, "Benchmark tasks must be a list of task names.")
-        setups = list(raw_setups)
-        tasks = tuple(raw_tasks)
-        bad = [t for t in tasks if t not in bench_suite.TASKS]
-        if bad:
-            raise ApiError(400, f"Unknown benchmark task(s): {', '.join(bad)}. "
-                                f"Tasks are: {', '.join(bench_suite.TASKS)}.")
-        state.update({"running": True, "lines": [], "error": None,
-                      "batch": None, "cancel": False})
+        # The check and the flag share this state's lock, before the
+        # checks below; a refused start gives the flag back (issue #1862).
+        with self._bench_run_lock:
+            if state["running"]:
+                raise ApiError(409, "A benchmark batch is already running — wait for it to finish.")
+            state["running"] = True
+        try:
+            raw_setups = body.get("setups") or []
+            raw_tasks = body.get("tasks") or bench_suite.TASKS
+            if not isinstance(raw_setups, (list, tuple)) or \
+                    not all(isinstance(s, str) for s in raw_setups):
+                raise ApiError(400, "Benchmark setups must be a list of setup names.")
+            if not isinstance(raw_tasks, (list, tuple)) or \
+                    not all(isinstance(t, str) for t in raw_tasks):
+                raise ApiError(400, "Benchmark tasks must be a list of task names.")
+            setups = list(raw_setups)
+            tasks = tuple(raw_tasks)
+            bad = [t for t in tasks if t not in bench_suite.TASKS]
+            if bad:
+                raise ApiError(400, f"Unknown benchmark task(s): {', '.join(bad)}. "
+                                    f"Tasks are: {', '.join(bench_suite.TASKS)}.")
+            state.update({"running": True, "lines": [], "error": None,
+                          "batch": None, "cancel": False})
 
-        def progress(line: str) -> None:
-            state["lines"].append(str(line))
+            def progress(line: str) -> None:
+                state["lines"].append(str(line))
 
-        def work() -> None:
-            try:
-                client = self.comfy_client
-                if client is None:
-                    from depthdriver.comfy.client import Client
+            def work() -> None:
+                try:
+                    client = self.comfy_client
+                    if client is None:
+                        from depthdriver.comfy.client import Client
 
-                    client = Client.from_host(self.host, None)
-                batch = bench_runner.run_batch(setups or None, tasks, bench_suite.SEEDS,
-                                               client=client, progress=progress,
-                                               cancelled=lambda: state["cancel"])
-                state["batch"] = batch["id"]
-            except ComfyCancelled:
-                state["error"] = "The batch was cancelled; nothing was recorded."
-            except (bench_runner.BenchError, ComfyError) as exc:
-                # The designed errors already speak in plain words; the
-                # page shows the message, never the class name (C6:
-                # error states are designed states).
-                state["error"] = str(exc)
-            except Exception:  # noqa: BLE001 — the page shows a designed sentence; the trace goes to the studio log
-                logging.getLogger(__name__).exception("benchmark batch failed")
-                state["error"] = ("The batch stopped on an unexpected problem; "
-                                  "nothing was recorded. The details are in the studio log.")
-            finally:
+                        client = Client.from_host(self.host, None)
+                    batch = bench_runner.run_batch(setups or None, tasks, bench_suite.SEEDS,
+                                                   client=client, progress=progress,
+                                                   cancelled=lambda: state["cancel"])
+                    state["batch"] = batch["id"]
+                except ComfyCancelled:
+                    state["error"] = "The batch was cancelled; nothing was recorded."
+                except (bench_runner.BenchError, ComfyError) as exc:
+                    # The designed errors already speak in plain words; the
+                    # page shows the message, never the class name (C6:
+                    # error states are designed states).
+                    state["error"] = str(exc)
+                except Exception:  # noqa: BLE001 — the page shows a designed sentence; the trace goes to the studio log
+                    logging.getLogger(__name__).exception("benchmark batch failed")
+                    state["error"] = ("The batch stopped on an unexpected problem; "
+                                      "nothing was recorded. The details are in the studio log.")
+                finally:
+                    state["running"] = False
+
+            threading.Thread(target=work, daemon=True).start()
+        except Exception:  # noqa: BLE001 — a refused start gives the running flag back
+            with self._bench_run_lock:
                 state["running"] = False
-
-        threading.Thread(target=work, daemon=True).start()
+            raise
         return {"started": True}
 
     def bench_cancel(self) -> dict:

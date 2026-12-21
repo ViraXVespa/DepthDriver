@@ -2198,13 +2198,19 @@
   },
  {
   "path": "depthdriver/studio/hardware.py",
-  "bytes": 15103,
+  "bytes": 16065,
   "raises": [
    {
     "from": 14976,
     "to": 15103,
     "reason": "design/file-cap-baseline.json,design/docs-baseline.json",
     "issue": "#1950"
+   },
+   {
+    "from": 15103,
+    "to": 16065,
+    "reason": "the download's running flag is claimed under its own lock before planning, and given back if the start is refused",
+    "issue": "#1862"
    }
   ]
  },
