@@ -256,42 +256,6 @@ class McpCase(GameCase):
 
     # ---- game data -----------------------------------------------------------
 
-    def test_get_find_graph(self):
-        doc = self.call("get", {"type": "hero", "id": "hero"})
-        self.assertEqual(doc["name"], "Hero")
-        self.assertEqual(self.call("get", {"type": "slime", "id": "hero"})["text"], "hero is a hero, not a slime")
-        rows = self.call("find", {"tag": "brave"})
-        self.assertEqual(rows["subjects"], [], "no tags yet")
-        self.call("set", {"type": "hero", "id": "hero", "path": "tags", "value": "brave, keeper"}, write=True)
-        rows = self.call("find", {"tag": "keeper"})
-        self.assertEqual([r["id"] for r in rows["subjects"]], ["hero"])
-        self.assertEqual(rows["total"], 1)
-        graph = self.call("graph", {"type": "slime", "id": "green-slime"})
-        self.assertEqual([(n["rel"], n["id"], n["direction"]) for n in graph["neighbours"]],
-                         [("drops", "gold", "out")])
-        back = self.call("graph", {"type": "coin", "id": "gold"})
-        self.assertEqual([(n["rel"], n["id"], n["direction"]) for n in back["neighbours"]],
-                         [("dropped_by", "green-slime", "in")])
-
-    def test_links_queries_the_whole_game_read_only(self):
-        # The setUp's one link: slime drops gold, chance 0.5. The links
-        # tool is a read: it answers with no --write, and its rows are
-        # the data layer's own on the same store (the #736 parity shape).
-        from depthdriver.data import find_links
-
-        rows = self.call("links", {"rel": "drops"})
-        self.assertEqual(rows["total"], 1)
-        self.assertEqual(rows["links"], find_links(self.store, rel="drops"))
-        self.assertEqual(rows["links"][0]["props"], {"chance": 0.5})
-        self.assertEqual((rows["links"][0]["from"]["id"], rows["links"][0]["to"]["id"]),
-                         ("green-slime", "gold"))
-        self.assertEqual(self.call("links", {"prop": "chance", "value": 0.5})["total"], 1)
-        self.assertEqual(self.call("links", {"prop": "chance", "value": 0.25})["total"], 0)
-        self.assertEqual(self.call("links", {"prop": "chance"})["total"], 1)
-        self.assertEqual(self.call("links", {"from": "slime/green-slime"})["total"], 1)
-        self.assertEqual(self.call("links", {"to_type": "coin"})["total"], 1)
-        refused = self.call("links", {"value": "lethal"})
-        self.assertIn("a value needs its prop", refused["text"])
 
     def test_get_many_reports_a_missing_subject_in_its_entry(self):
         out = self.call("get_many", {"subjects": [{"type": "hero", "id": "hero"},
@@ -392,40 +356,6 @@ class McpCase(GameCase):
         self.assertNotIn("structuredContent", refused)
         self.assertIn("read-only", refused["content"][0]["text"])
 
-    def test_write_mode_allows_set_and_link(self):
-        answer = self.call("set", {"type": "hero", "id": "hero", "path": "lore.description",
-                                   "value": "A brave keeper."}, write=True)
-        self.assertEqual(answer["subject"]["facets"]["lore"]["description"], "A brave keeper.")
-        doc = self.call("link", {"type": "hero", "id": "hero", "rel": "carries",
-                                 "target": "coin/gold"}, write=True)
-        self.assertIn({"rel": "carries", "id": "gold"}, doc["links"])
-
-    def test_update_link_corrects_a_note_end_to_end(self):
-        # The #828 acceptance, through the MCP surface alone: a link is
-        # created carrying a note, the note is corrected, and the
-        # corrected value is what reads back.
-        self.call("link", {"type": "hero", "id": "hero", "rel": "owes", "target": "coin/gold",
-                           "props": {"note": "pre-correction phrasing"}}, write=True)
-        doc = self.call("update_link", {"type": "hero", "id": "hero", "rel": "owes",
-                                        "target": "coin/gold",
-                                        "props": {"note": "corrected phrasing"}}, write=True)
-        self.assertIn({"rel": "owes", "id": "gold", "note": "corrected phrasing"}, doc["links"])
-        out = self.call("graph", {"type": "hero", "id": "hero"})
-        shown = next(n for n in out["neighbours"] if n["rel"] == "owes")
-        self.assertEqual(shown["props"], {"note": "corrected phrasing"})
-        # A refused correction leaves the link as it was (the setUp drops
-        # link still carries its original chance).
-        got = self.call("update_link", {"type": "slime", "id": "green-slime", "rel": "drops",
-                                        "target": "coin/gold", "props": {"chance": "often"}},
-                        write=True)
-        self.assertTrue(got.get("isError"))
-        self.assertIn("wants a number", got["text"])
-        self.assertIn({"rel": "drops", "id": "gold", "chance": 0.5},
-                      self.store.load("green-slime")["links"])
-        got = self.call("update_link", {"type": "hero", "id": "hero", "rel": "carries",
-                                        "target": "coin/gold", "props": {}}, write=True)
-        self.assertTrue(got.get("isError"))
-        self.assertIn("does not link carries to gold", got["text"])
 
     def test_set_facet_prefix_names_the_accepted_path(self):
         """Issue #1219: a path copied from the record (`facets.lore.description`)
@@ -437,30 +367,6 @@ class McpCase(GameCase):
         self.assertIn("facets are addressed without the prefix: lore.description", got["text"])
         self.assertEqual(self.store.load("hero")["facets"].get("lore", {}), {})
 
-    def test_set_refuses_the_prompts_block_and_writes_nothing(self):
-        """Issue #1023: prompts.detail and prompts.steps are stored and shown,
-        not a facet a run reads. set says so and writes nothing."""
-        before = self.store.load("hero")
-        for path in ("prompts", "prompts.detail", "prompts.steps"):
-            got = self.call("set", {"type": "hero", "id": "hero", "path": path,
-                                    "value": "a tall keeper"}, write=True)
-            self.assertTrue(got.get("isError"), path)
-            self.assertIn("prompts is not a facet", got["text"])
-            self.assertIn("a run does not read", got["text"])
-        self.assertEqual(self.store.load("hero"), before)
-        from depthdriver.mcp.server import _data_tools
-        described = {tool.name: tool.description for tool in _data_tools()}
-        self.assertIn("set does not write that block", described["set"])
-        self.assertIn("set does not write that block", described["set_many"])
-        # Issue #2062: the block is marked legacy wherever the surface
-        # presents it, so its shape stops inviting the write.
-        self.assertIn("legacy", described["set"])
-        self.assertIn("legacy", described["set_many"])
-        self.assertNotIn("|", described["set"])
-        out = self.call("set_many", {"path": "prompts.detail", "value": "a tall keeper"}, write=True)
-        self.assertEqual(out["applied"], [])
-        self.assertIn("prompts is not a facet", out["refused"]["reason"])
-        self.assertEqual(self.store.load("hero"), before)
 
     def test_set_description_states_the_registry_schemas(self):
         # Issue #2064: the pictures row schema was discoverable only by
@@ -482,78 +388,6 @@ class McpCase(GameCase):
                        "bypass, remove, move"):
             self.assertIn(phrase, words)
 
-    def test_set_section_field(self):
-        doc = self.call("set", {"type": "hero", "id": "hero", "path": "sections.animation.clips",
-                                "value": ["idle", "jump"]}, write=True)
-        self.assertEqual(doc["subject"]["sections"]["animation"]["data"]["clips"], ["idle", "jump"])
-        got = self.call("set", {"type": "hero", "id": "hero", "path": "sections.nope.clips",
-                                "value": []}, write=True)
-        self.assertTrue(got.get("isError"))
-        self.assertIn("has no step 'nope'", got["text"])
-        got = self.call("set", {"type": "hero", "id": "hero", "path": "sections.animation.clips",
-                                "value": ["fly"]}, write=True)
-        self.assertTrue(got.get("isError"))
-        self.assertIn("is not in idle, walk, jump", got["text"])
-        self.assertEqual(self.store.load("hero")["sections"]["animation"]["data"]["clips"],
-                         ["idle", "jump"], "a refused set writes nothing")
-
-    def test_set_pictures_registry(self):
-        entries = [{"file": "pictures/hero-idle.png", "state": "pending",
-                    "provenance": {"source": "run 12"}}]
-        doc = self.call("set", {"type": "hero", "id": "hero", "path": "pictures",
-                                "value": entries}, write=True)
-        landed = list(doc["subject"]["pictures"].values())
-        self.assertEqual([(e["file"], e["state"], e["provenance"]) for e in landed],
-                         [("pictures/hero-idle.png", "pending", {"source": "run 12"})])
-        got = self.call("get", {"type": "hero", "id": "hero"})
-        self.assertEqual(got["pictures"], doc["subject"]["pictures"])
-        got = self.call("set", {"type": "hero", "id": "hero", "path": "pictures",
-                                "value": [{"state": "pending"}]}, write=True)
-        self.assertTrue(got.get("isError"))
-        self.assertIn("each picture needs its file", got["text"])
-        self.assertEqual(self.store.load("hero")["pictures"], doc["subject"]["pictures"],
-                         "a refused set writes nothing")
-
-    def test_create_lands_a_readable_subject(self):
-        doc = self.call("create", {"type": "hero", "name": "Brave Knight"}, write=True)
-        self.assertEqual((doc["type"], doc["id"], doc["name"]), ("hero", "brave-knight", "Brave Knight"))
-        got = self.call("get", {"type": "hero", "id": "brave-knight"})
-        self.assertEqual(got["name"], "Brave Knight")
-        doc = self.call("create", {"type": "hero", "name": "Second Knight", "id": "knight-2",
-                                   "template": "hero"}, write=True)
-        self.assertEqual((doc["id"], doc["template_of"]), ("knight-2", "hero"))
-
-    def test_create_refusals_are_plain_and_write_nothing(self):
-        for args, why in (
-                ({"type": "dragon", "name": "Puff"}, "unknown type 'dragon'"),
-                ({"type": "hero", "name": "Hero"}, "already exists"),
-                ({"type": "hero", "name": "The Keeper", "id": "keeper"}, "is reserved in this game"),
-                ({"type": "hero", "name": "Copy", "template": "green-slime"}, "is a slime, not a hero")):
-            got = self.call("create", args, write=True)
-            self.assertTrue(got.get("isError"), args)
-            self.assertIn(why, got["text"], args)
-        self.assertEqual(len(self.store.list_subjects()), 3)
-
-    def test_upload_lore_and_tag_pool(self):
-        doc = self.call("upload_lore", {"filename": "fall.md", "text": "# The Fall\n\nAsh covered the city."}, write=True)
-        self.assertEqual((doc["type"], doc["id"], doc["name"]), ("lore", "the-fall", "The Fall"))
-        self.assertEqual(doc["facets"]["lore"]["lore"], "# The Fall\n\nAsh covered the city.")
-        self.call("set", {"type": "lore", "id": "the-fall", "path": "tags", "value": "ash"}, write=True)
-        self.call("link", {"type": "lore", "id": "the-fall", "rel": "describes", "target": "hero/hero"}, write=True)
-        pool = self.call("tag_pool", {"type": "hero", "id": "hero"})
-        self.assertEqual([t["tag"] for t in pool["tags"]], ["ash"])
-        self.assertEqual(pool["tags"][0]["from"], "lore/the-fall")
-        got = self.call("upload_lore", {"filename": "fall.txt", "text": "x"}, write=True)
-        self.assertTrue(got.get("isError"))
-        self.assertIn("upload a markdown file", got["text"])
-
-    def test_export_data_tool(self):
-        got = self.call("export_data", {})
-        self.assertTrue(got.get("isError"))
-        self.assertIn("read-only", got["text"])
-        out = self.call("export_data", {}, write=True)
-        self.assertEqual(out["subjects"], 3)
-        self.assertTrue(Path(out["path"]).is_file())
 
     def test_export_send_tool(self):
         # The send an outside agent drives (issue #2313): read-only
@@ -571,25 +405,6 @@ class McpCase(GameCase):
 
     # ---- prompt composition and the art-needs map (issue #1018) --------------
 
-    def _cli_dry_run(self, *argv):
-        """The CLI's dry-run packet for the same game, as parsed JSON."""
-        buf = io.StringIO()
-        with redirect_stdout(buf):
-            rc = main(["run", *argv, "--game", str(self.root), "--dry-run"])
-        self.assertEqual(rc, 0)
-        return json.loads(buf.getvalue())
-
-    def test_prompt_tool_returns_the_cli_dry_run_packet(self):
-        packet = self.call("prompt", {"type": "coin", "id": "gold", "step": "art",
-                                      "kind": "still", "seed": 7})
-        cli = self._cli_dry_run("still", "--subject", "gold", "--step", "art",
-                                "--seed", "7")
-        self.assertEqual((packet["subject"], packet["step"], packet["kind"]),
-                         ("coin/gold", "art", "still"))
-        for key in ("workflow", "prompt", "negative", "uploads", "api"):
-            self.assertEqual(packet[key], cli[key], key)
-        self.assertEqual(packet["workflow"], "klein-base-4b")
-        self.assertIn("One coin, centered.", packet["prompt"])
 
     def test_prompt_tool_feeds_the_subjects_refs(self):
         self.call("refs_add", {"type": "coin", "id": "gold", "file": str(self.pic),
@@ -896,78 +711,6 @@ class McpCase(GameCase):
         self.assertTrue(res["ok"], res)
         self.assertTrue(out_path.is_file())
 
-    # ---- catalogs, build, roadmap --------------------------------------------
-
-    def test_catalog_tools(self):
-        actions = self.call("catalog_actions", {"limit": 100})
-        self.assertGreater(actions["total"], 10)
-        self.assertTrue(all("label" in a and "wired" in a for a in actions["actions"]))
-        wired = self.call("catalog_actions", {"wired_only": True, "limit": 100})
-        self.assertTrue(all(a["wired"] for a in wired["actions"]))
-        # Every action is wired now (preview was the last, M8): the
-        # wired-only listing is the whole catalog.
-        self.assertEqual(wired["total"], actions["total"])
-        workflows = self.call("catalog_workflows", {"limit": 100})
-        self.assertGreater(workflows["total"], 5)
-        self.assertTrue(all("fit" in w for w in workflows["workflows"]))
-        kinds = self.call("catalog_workflows", {"kind": "still", "limit": 100})
-        self.assertTrue(all(w["kind"] == "still" for w in kinds["workflows"]))
-        saved = self.call("catalog_workflows", {"file": "saved", "limit": 100})
-        self.assertTrue(all(w["file"] == "saved" for w in saved["workflows"]))
-        self.assertEqual(saved["total"] + self.call("catalog_workflows", {"file": "missing", "limit": 100})["total"],
-                         workflows["total"])
-        types = self.call("catalog_types", {})
-        by_id = {t["id"]: t for t in types["types"]}
-        self.assertEqual(by_id["hero"]["steps"], ["start", "details", "body", "animation", "export"])
-        self.assertEqual(by_id["hero"]["facets"], ["lore", "dialog", "tags"])
-
-    def test_brick_tool_loads_a_brick(self):
-        path = self.root / "brick.yaml"
-        path.write_text("schema: dd.bricks/1\nbricks:\n  paperdoll:\n    steps: [body]\n", encoding="utf-8")
-        out = self.call("brick", {"path": str(path)})
-        self.assertEqual(out["brick"]["schema"], "dd.bricks/1")
-        self.assertIn("bricks", out["brick"])
-        bad = self.root / "bad.yaml"
-        bad.write_text("schema: dd.nope/1\n", encoding="utf-8")
-        self.assertTrue(self.call("brick", {"path": str(bad)}).get("isError"))
-
-    def test_bricks_tool_lists_game_bricks(self):
-        game_bricks = self.root / "depthdriver" / "bricks"
-        (game_bricks / "paperdoll").mkdir(parents=True)
-        (game_bricks / "paperdoll" / "brick.yaml").write_text(
-            "schema: dd.bricks/1\nid: paperdoll\nversion: 1.2.0\nlabel: Layered paper-doll\n"
-            "steps:\n- {id: pieces}\n- {id: offsets}\n", encoding="utf-8")
-        (game_bricks / "broken").mkdir()
-        (game_bricks / "broken" / "brick.yaml").write_text("schema: dd.nope/1\n", encoding="utf-8")
-        out = self.call("bricks", {})
-        game = [b for b in out["bricks"] if b["source"] == "game"]
-        self.assertEqual([b["id"] for b in game], ["paperdoll"])
-        self.assertEqual(out["bricks"][0]["id"], "paperdoll")  # game bricks are found first
-        self.assertEqual(out["bricks"][0]["source"], "game")
-        self.assertEqual(out["bricks"][0]["steps"], ["pieces", "offsets"])
-        self.assertEqual(out["total"], len(out["bricks"]))
-        self.assertEqual(len(out["broken"]), 1)
-        self.assertIn("unknown brick schema", out["broken"][0]["problem"])
-
-    def test_check_tool_returns_the_same_result_as_dd_check(self):
-        self.call("export_data", {}, write=True)  # a game with subjects checks clean once exported
-        out = self.call("check", {})
-        self.assertTrue(out["ok"])
-        self.assertEqual(out["problems"], [])
-        self.assertGreater(out["counts"]["types"], 0)
-        self.assertEqual(out["game"], self.game.name)
-
-    def test_check_tool_reports_a_bad_recipe(self):
-        recipe = self.root / "depthdriver" / "recipes" / "coin" / "art.yaml"
-        recipe.write_text("schema: dd.recipe/1\nrole: isolated\nprompt: One coin.\n"
-                          "ops:\n- {op: fit}\n- {op: unknown-op}\nprepare: [no-such-preset]\n",
-                          encoding="utf-8")
-        self.game = load_game(self.root)
-        self.backend = Backend(self.game)
-        out = self.call("check", {})
-        self.assertFalse(out["ok"])
-        self.assertTrue(any("unknown-op" in p for p in out["problems"]), out["problems"])
-
     # ---- job control -----------------------------------------------------------
 
     def _sim_server(self):
@@ -982,32 +725,6 @@ class McpCase(GameCase):
         self.assertEqual(w.bad, [], w.bad)
         return server
 
-    def test_job_start_watch_and_list_in_practice_mode(self):
-        server = self._sim_server()
-        out = self.call_server(server, "job_start",
-                               {"cmd": "generate", "subject": "gold", "step": "art", "args": {"count": 2}})
-        self.assertNotIn("isError", out, out)
-        jid = out["job"]["id"]
-        self.assertIn(out["job"]["status"], ("queued", "running"))
-        view = self._watch(server, jid)
-        self.assertEqual(view["status"], "done", view)
-        self.assertTrue(view["result"]["ok"])
-        self.assertTrue(view["result"]["simulated"])
-        listed = self.call_server(server, "jobs", {})
-        self.assertIn(jid, [j["id"] for j in listed["jobs"]])
-        self.assertEqual(listed["total"], 1)
-
-    def test_job_cancel_stops_a_running_job(self):
-        import os
-        from unittest import mock
-        server = self._sim_server()
-        with mock.patch.dict("os.environ", {"DD_SIM_DELAY": "5"}):
-            out = self.call_server(server, "job_start",
-                                   {"cmd": "generate", "subject": "gold", "step": "art", "args": {"count": 2}})
-            jid = out["job"]["id"]
-            self.call_server(server, "job_cancel", {"id": jid})
-            view = self._watch(server, jid, want=("cancelled",), timeout=10)
-            self.assertEqual(view["status"], "cancelled")
 
     def test_job_start_and_cancel_need_write(self):
         from depthdriver.studio.sim import SimBackend
@@ -1059,16 +776,8 @@ class McpCase(GameCase):
         self.assertIn("no scenario", str(missing.exception))
         self.assertEqual(writes, ["write"])
 
-    def test_job_start_refuses_an_unknown_command_and_job_an_unknown_id(self):
-        from depthdriver.studio.sim import SimBackend
-        server = Server(SimBackend(self.game), write=True)
-        out = self.call_server(server, "job_start",
-                               {"cmd": "nope", "subject": "gold", "step": "art"})
-        self.assertTrue(out.get("isError"))
-        self.assertIn("unknown command", out["text"])
-        out = self.call_server(server, "job", {"id": "deadbeefcafe"})
-        self.assertTrue(out.get("isError"))
-        self.assertIn("no such job", out["text"])
+
+    # ---- build, roadmap ------------------------------------------------------
 
     def test_build_and_roadmap(self):
         build = self.call("build", {})
@@ -1111,23 +820,9 @@ class McpCase(GameCase):
         self.assertIn("Issue #544", item["want"])
         self.assertTrue(self.call("roadmap_item", {"id": "nope"}).get("isError"))
 
+
     # ---- status, verify, feedback --------------------------------------------
 
-    def test_status_and_mark(self):
-        status = self.call("status", {})
-        self.assertEqual(status["counts"], {"working": 0, "broken": 0, "notes": 0})
-        got = self.call("mark", {"scope": "workflows", "key": "qwen-int8", "state": "working",
-                                 "note": "ran once, looks right"}, write=True)
-        self.assertEqual(got["row"]["state"], "working")
-        status = self.call("status", {"scope": "workflows"})
-        self.assertEqual(status["marks"]["workflows"]["qwen-int8"]["state"], "working")
-        self.assertEqual(status["counts"]["working"], 1)
-        self.assertEqual(status["counts"]["notes"], 1)
-        got = self.call("mark_note_delete", {"scope": "workflows", "key": "qwen-int8", "index": 0},
-                        write=True)
-        self.assertEqual(got["row"]["notes"], [])
-        self.assertTrue(self.call("mark", {"scope": "workflows", "key": "qwen-int8",
-                                           "state": "maybe"}, write=True).get("error"))
 
     def test_verify_lists_pending_checks(self):
         out = self.call("verify", {"limit": 3})

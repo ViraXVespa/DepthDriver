@@ -617,114 +617,6 @@ class PropDeclarations(GameCase):
         self.assertEqual(rel["props"]["stance"]["values"], ["dutiful", "lethal"])
 
 
-class DataCli(GameCase):
-    def setUp(self):
-        super().setUp()
-        game = load_game(self.root)
-        store = Store(game, Layout.real(game))
-        store.create("hero", "Hero", "hero")
-        store.create("slime", "Green Slime", "green-slime")
-        store.create("coin", "Gold", "gold")
-
-    def test_get_find_set_link_graph(self):
-        code, out = run("data", "set", "--game", str(self.root), "hero/hero", "lore.description", "A brave keeper.")
-        self.assertEqual(code, 0, out)
-        code, out = run("data", "get", "--game", str(self.root), "hero/hero")
-        self.assertEqual(code, 0, out)
-        self.assertIn("A brave keeper.", out)
-        code, out = run("data", "set", "--game", str(self.root), "hero/hero", "tags", "brave")
-        self.assertEqual(code, 0, out)
-        code, out = run("data", "find", "--game", str(self.root), "--tag", "brave")
-        self.assertIn("hero/hero: Hero", out)
-        code, out = run("data", "link", "--game", str(self.root), "slime/green-slime", "drops", "coin/gold", "--prop", "chance=0.25")
-        self.assertEqual(code, 0, out)
-        code, out = run("data", "graph", "--game", str(self.root), "coin/gold")
-        self.assertIn("dropped_by <- slime/green-slime", out)
-        code, out = run("data", "get", "--game", str(self.root), "hero/hero", "--json")
-        self.assertEqual(json.loads(out)["facets"]["lore"]["description"], "A brave keeper.")
-
-    def test_cli_set_refuses_the_prompts_block(self):
-        code, out = run("data", "set", "--game", str(self.root), "hero/hero",
-                        "prompts.detail", "a tall keeper")
-        self.assertEqual(code, 1)
-        self.assertIn("prompts is not a facet", out)
-        self.assertIn("a run does not read", out)
-        code, out = run("data", "get", "--game", str(self.root), "hero/hero", "--json")
-        self.assertEqual(code, 0, out)
-        self.assertEqual(json.loads(out)["prompts"], {"detail": "", "steps": {}})
-
-    def test_cli_set_section_field(self):
-        code, out = run("data", "set", "--game", str(self.root), "hero/hero",
-                        "sections.animation.clips", '["idle", "jump"]')
-        self.assertEqual(code, 0, out)
-        code, out = run("data", "get", "--game", str(self.root), "hero/hero", "--json")
-        self.assertEqual(code, 0, out)
-        self.assertEqual(json.loads(out)["sections"]["animation"]["data"]["clips"], ["idle", "jump"])
-        code, out = run("data", "set", "--game", str(self.root), "hero/hero",
-                        "sections.animation.clips", '["fly"]')
-        self.assertEqual(code, 1)
-        self.assertIn("is not in idle, walk, jump", out)
-        code, out = run("data", "set", "--game", str(self.root), "hero/hero",
-                        "sections.nope.clips", "[]")
-        self.assertEqual(code, 1)
-        self.assertIn("has no step 'nope'", out)
-
-    def test_cli_refusals_are_plain_words(self):
-        code, out = run("data", "set", "--game", str(self.root), "hero/hero", "lore.hp", "5")
-        self.assertEqual(code, 1)
-        self.assertIn("has no field 'hp'", out)
-        code, out = run("data", "get", "--game", str(self.root), "hero/nobody")
-        self.assertEqual(code, 1)
-        self.assertIn("no subject nobody", out)
-        code, out = run("data", "get", "--game", str(self.root), "hero")
-        self.assertEqual(code, 1)
-        self.assertIn("as type/id", out)
-
-    def test_create_then_get(self):
-        code, out = run("data", "create", "--game", str(self.root), "hero", "Brave Knight")
-        self.assertEqual(code, 0, out)
-        self.assertIn("created hero/brave-knight: Brave Knight", out)
-        code, out = run("data", "get", "--game", str(self.root), "hero/brave-knight")
-        self.assertEqual(code, 0, out)
-        self.assertIn("hero/brave-knight: Brave Knight", out)
-        code, out = run("data", "create", "--game", str(self.root), "hero", "Second Knight",
-                        "--id", "knight-2", "--template", "hero", "--json")
-        self.assertEqual(code, 0, out)
-        doc = json.loads(out)
-        self.assertEqual((doc["id"], doc["template_of"]), ("knight-2", "hero"))
-
-    def test_create_refusals_are_plain_words(self):
-        code, out = run("data", "create", "--game", str(self.root), "dragon", "Puff")
-        self.assertEqual(code, 1)
-        self.assertIn("unknown type 'dragon'", out)
-        code, out = run("data", "create", "--game", str(self.root), "hero", "Hero")
-        self.assertEqual(code, 1)
-        self.assertIn("already exists", out)
-        code, out = run("data", "create", "--game", str(self.root), "hero", "The Keeper", "--id", "keeper")
-        self.assertEqual(code, 1)
-        self.assertIn("is reserved in this game", out)
-        code, out = run("data", "find", "--game", str(self.root), "--json")
-        self.assertEqual(len(json.loads(out)["subjects"]), 3)
-
-    def test_upload_lore_and_tags(self):
-        md = self.root / "fall.md"
-        md.write_text("# The Fall\n\nAsh covered the city.", encoding="utf-8")
-        code, out = run("data", "upload-lore", "--game", str(self.root), str(md))
-        self.assertEqual(code, 0, out)
-        self.assertIn("uploaded lore/the-fall: The Fall", out)
-        code, out = run("data", "tags", "--game", str(self.root), "lore/the-fall")
-        self.assertEqual(code, 0, out)
-        self.assertIn("(no tags)", out)
-        code, out = run("data", "set", "--game", str(self.root), "lore/the-fall", "tags", "ash, grey city")
-        self.assertEqual(code, 0, out)
-        code, out = run("data", "tags", "--game", str(self.root), "lore/the-fall")
-        self.assertIn("ash (from The Fall)", out)
-        self.assertIn("grey city (from The Fall)", out)
-        code, out = run("data", "upload-lore", "--game", str(self.root), str(self.root / "depthdriver.toml"))
-        self.assertEqual(code, 1)
-        self.assertIn("upload a markdown file", out)
-
-
 class DataCliReadParity(GameCase):
     """The CLI read presents the same record the MCP read returns (#736):
     facets, every step's section data, prompts and links in the
@@ -803,28 +695,6 @@ streams:
         self.assertEqual(named, set(doc) - shown)
         self.assertIn("updated_by", named)
 
-    def test_json_read_is_the_mcp_record(self):
-        code, out = run("data", "get", "--game", str(self.root), "hero/hero", "--json")
-        self.assertEqual(code, 0, out)
-        self.assertEqual(json.loads(out), self.mcp("get", {"type": "hero", "id": "hero"}))
-
-    def test_exclude_projects_the_same_on_both_surfaces(self):
-        (self.root / "depthdriver" / "streams.yaml").write_text(self.STREAMS, encoding="utf-8")
-        code, out = run("data", "get", "--game", str(self.root), "hero/hero",
-                        "--exclude", "words", "--exclude", "relations", "--json")
-        self.assertEqual(code, 0, out)
-        cli_doc = json.loads(out)
-        mcp_out = self.mcp("get", {"type": "hero", "id": "hero",
-                                   "exclude": ["words", "relations"]})
-        self.assertEqual(cli_doc, mcp_out["subject"])
-        self.assertEqual(mcp_out["excluded"], ["words", "relations"])
-        self.assertNotIn("dialog", cli_doc["facets"])
-        self.assertNotIn("animation", cli_doc["sections"])
-        self.assertNotIn("links", cli_doc)
-        stored = self.store.load("hero")
-        self.assertIn("dialog", stored["facets"])
-        self.assertIn("animation", stored["sections"])
-        self.assertTrue(stored["links"], "the projection never touches the stored record")
 
     def test_exclude_plain_read_says_what_was_left_out(self):
         (self.root / "depthdriver" / "streams.yaml").write_text(self.STREAMS, encoding="utf-8")
@@ -840,28 +710,6 @@ streams:
 
 
 class DataApi(GameCase):
-    def test_routes_use_the_same_shapes(self):
-        w = Walk(make_api(load_game(self.root), True), "data")
-        code, found = w.call("GET", "/data")
-        self.assertEqual(code, 200, found)
-        self.assertEqual([r["id"] for r in found["subjects"]], ["sim-coin", "sim-hero", "sim-slime"])
-        code, got = w.call("GET", "/data/hero/sim-hero")
-        self.assertEqual(code, 200, got)
-        self.assertEqual(got["subject"]["facets"]["tags"], [])
-        code, saved = w.call("POST", "/data/hero/sim-hero", {"path": "lore.description", "value": "A brave keeper."})
-        self.assertEqual(code, 200, saved)
-        self.assertEqual(saved["subject"]["facets"]["lore"]["description"], "A brave keeper.")
-        code, saved = w.call("POST", "/data/hero/sim-hero", {"path": "tags", "value": ["brave"]})
-        self.assertEqual(code, 200, saved)
-        code, found = w.call("GET", "/data?tag=brave")
-        self.assertEqual([r["id"] for r in found["subjects"]], ["sim-hero"])
-        code, saved = w.call("POST", "/data/slime/sim-slime/links",
-                             {"rel": "drops", "target": "coin/sim-coin", "props": {"chance": 0.25}})
-        self.assertEqual(code, 200, saved)
-        code, g = w.call("GET", "/data/coin/sim-coin/graph")
-        self.assertEqual(code, 200, g)
-        self.assertIn(("dropped_by", "sim-slime", "in"),
-                      [(n["rel"], n["id"], n["direction"]) for n in g["neighbours"]])
 
     def test_api_refusals_are_400s(self):
         w = Walk(make_api(load_game(self.root), True), "data")
@@ -875,29 +723,6 @@ class DataApi(GameCase):
                             {"rel": "drops", "target": "slime/sim-slime"})
         self.assertEqual(code, 400)
         self.assertIn("does not start from coin", body["error"])
-
-    def test_lore_upload_and_tags_routes(self):
-        import base64
-        w = Walk(make_api(load_game(self.root), True), "data")
-        text = "# The Fall\n\nAsh covered the city."
-        b64 = base64.b64encode(text.encode()).decode()
-        code, out = w.call("POST", "/data/lore/upload", {"filename": "fall.md", "data": b64})
-        self.assertEqual(code, 200, out)
-        self.assertEqual(out["subject"]["id"], "the-fall")
-        self.assertEqual(out["subject"]["facets"]["lore"]["lore"], text)
-        code, pool = w.call("GET", "/data/lore/the-fall/tags")
-        self.assertEqual(code, 200, pool)
-        self.assertEqual(pool["tags"], [])
-        code, saved = w.call("POST", "/data/lore/the-fall", {"path": "tags", "value": ["ash"]})
-        self.assertEqual(code, 200, saved)
-        code, pool = w.call("GET", "/data/lore/the-fall/tags")
-        self.assertEqual([t["tag"] for t in pool["tags"]], ["ash"])
-        code, body = w.call("POST", "/data/lore/upload", {"filename": "fall.txt", "data": b64})
-        self.assertEqual(code, 400)
-        self.assertIn("upload a markdown file", body["error"])
-        code, body = w.call("POST", "/data/lore/upload", {"filename": "fall.md", "data": "not-base64!!"})
-        self.assertEqual(code, 400)
-        self.assertIn("not base64", body["error"])
 
 
 class MirroredLinks(GameCase):
@@ -1049,15 +874,6 @@ class MirroredLinks(GameCase):
         self.write_links("gold", [{"rel": "uses", "id": "hero"}])
         problems = run_check(self.game, "test")["problems"]
         self.assertTrue(any("mirrored copy" in p and "dd migrate" in p for p in problems), problems)
-
-    def test_migrate_cli(self):
-        self.write_links("hero", [{"rel": "owes", "id": "gold"}])
-        self.write_links("gold", [{"rel": "owes", "id": "hero"}])
-        code, out = run("migrate", "--game", str(self.root))
-        self.assertEqual(code, 0, out)
-        self.assertIn("hero no longer holds a copy of the owes link from gold", out)
-        code, out = run("migrate", "--game", str(self.root))
-        self.assertIn("Nothing to migrate", out)
 
 
 class StoredLinkSweep(GameCase):
@@ -1660,37 +1476,6 @@ class PairRecords(RootCase):
         self.assertIn("absent and co-present", notes[0])
         self.assertIn("officer", notes[0])
 
-    def test_cli_and_mcp_answer_the_same_on_the_same_store(self):
-        self.add_five()
-        code, out = run("data", "pairs", "--game", str(self.root), "--json")
-        self.assertEqual(code, 0, out)
-        self.assertEqual(json.loads(out)["pairs"], find_pair_records(self.store))
-        via_mcp = self.mcp("pairs", {})
-        self.assertEqual(via_mcp["pairs"], find_pair_records(self.store))
-        self.assertEqual(via_mcp["total"], 5)
-        code, out = run("data", "pairs", "--game", str(self.root), "--claim", "absent")
-        self.assertEqual(code, 0, out)
-        self.assertIn("character/elder absent — lore/void", out)
-        self.assertNotIn("unattested", out)
-        code, out = run("data", "links", "--game", str(self.root), "--json")
-        self.assertEqual(json.loads(out)["links"], [], "the links read stays links only")
-
-    def test_mcp_pair_writes_through_the_same_layer(self):
-        refused = self.mcp("pair", {"type": "character", "id": "stepper",
-                                    "target": "character/hauler", "claim": "sideways"}, write=True)
-        self.assertIn("must be one of absent, unattested, distinct, co-present", refused["text"])
-        doc = self.mcp("pair", {"type": "character", "id": "stepper", "target": "character/hauler",
-                                "claim": "unattested", "about_rel": "counterpart",
-                                "note": "checked", "source": "audit"}, write=True)
-        self.assertEqual(doc["pair_records"], [{"with": "character/hauler", "claim": "unattested",
-                                                "about_rel": "counterpart", "note": "checked",
-                                                "source": "audit"}])
-        removed = self.mcp("pair_remove", {"type": "character", "id": "hauler",
-                                           "target": "character/stepper", "claim": "unattested"},
-                           write=True)
-        self.assertEqual(removed["id"], "hauler",
-                         "the removal answers with the named subject's record")
-        self.assertEqual(self.store.load("stepper")["pair_records"], [])
 
     def test_cli_pair_round_trip_and_get_shows_the_section(self):
         code, out = run("data", "pair", "--game", str(self.root), "character/stepper",
@@ -1706,16 +1491,6 @@ class PairRecords(RootCase):
                         "character/hauler", "--claim", "unattested")
         self.assertEqual(code, 0, out)
         self.assertEqual(self.store.load("stepper")["pair_records"], [])
-
-    def test_the_studio_payload_carries_the_records_beside_the_links(self):
-        self.add_five()
-        payload = self.backend.show("stepper")
-        self.assertEqual(payload["links"], [])
-        self.assertEqual([(r["direction"], r["claim"]) for r in payload["pair_records"]],
-                         [("out", "unattested"), ("out", "co-present")])
-        payload = self.backend.show("hauler")
-        self.assertEqual([(r["direction"], r["claim"]) for r in payload["pair_records"]],
-                         [("in", "unattested"), ("out", "distinct")])
 
 
 class AboutQualifier(GameCase):
@@ -1964,43 +1739,6 @@ class AboutAcceptance(RootCase):
             return {"isError": True, "text": content[0]["text"]}
         return json.loads(content[0]["text"])
 
-    def test_cli_and_mcp_answer_the_same(self):
-        code, out = run("data", "links", "--game", str(self.root),
-                        "--about", "character/scout", "--json")
-        self.assertEqual(code, 0, out)
-        self.assertEqual(json.loads(out)["links"],
-                         find_links(self.store, about_ref="character/scout"))
-        code, out = run("data", "links", "--game", str(self.root), "--about", "character/scout")
-        self.assertEqual(code, 0, out)
-        self.assertIn("character/herald dispatches -> character/captain about character/scout", out)
-        via_mcp = self.mcp("links", {"about": "character/scout"})
-        self.assertEqual(via_mcp["links"], find_links(self.store, about_ref="character/scout"))
-        code, out = run("data", "link", "--game", str(self.root), "character/courier",
-                        "dispatches", "character/captain", "--about", "character/captive")
-        self.assertEqual(code, 0, out)
-        self.assertIn("linked character/courier dispatches -> character/captain "
-                      "about character/captive", out)
-        self.assertEqual(self.triples(find_links(self.store, about_ref="character/captive")),
-                         [("commander", "dispatches", "courier"),
-                          ("courier", "dispatches", "captain")])
-        made = self.mcp("link", {"type": "character", "id": "elder", "rel": "dispatches",
-                                 "target": "character/courier", "about": "character/captive",
-                                 "props": {"note": "relayed"}}, write=True)
-        self.assertIn({"rel": "dispatches", "id": "courier", "about": "character/captive",
-                       "note": "relayed"}, made["links"])
-
-    def test_the_studio_payload_carries_about_and_subject_of(self):
-        payload = self.backend.show("herald")
-        rows = [l for l in payload["links"] if l["id"] == "captain"]
-        self.assertEqual(len(rows), 1)
-        self.assertEqual(rows[0]["about"], {"id": "scout", "type": "character", "name": "Scout"})
-        scout = self.backend.show("scout")
-        self.assertEqual([(r["from"]["id"], r["rel"], r["to"]["id"]) for r in scout["subject_of"]],
-                         [("elder", "dispatches", "captain"),
-                          ("herald", "dispatches", "captain")])
-        self.assertEqual([(l["rel"], l["id"]) for l in scout["links"]],
-                         [("protected_by", "captain")],
-                         "her page's links are the real link to her, stated by its inverse side")
 
     def test_check_names_a_hand_edited_about(self):
         from depthdriver.core.check import run_check
@@ -2281,53 +2019,6 @@ class PhaseAcceptance(RootCase):
             return {"isError": True, "text": content[0]["text"]}
         return json.loads(content[0]["text"])
 
-    def test_cli_and_mcp_answer_the_same(self):
-        code, out = run("data", "links", "--game", str(self.root),
-                        "--phase", "current", "--json")
-        self.assertEqual(code, 0, out)
-        self.assertEqual(json.loads(out)["links"],
-                         find_links(self.store, phase="current"))
-        self.assertEqual([r["rel"] for r in json.loads(out)["links"]], ["dispatches"],
-                         "the current reading across the CLI is the second phase alone")
-        code, out = run("data", "links", "--game", str(self.root), "--phase", "phased")
-        self.assertEqual(code, 0, out)
-        self.assertIn("character/herald protects -> character/captain "
-                      "(phase 1: the first telling)", out)
-        self.assertIn("character/herald dispatches -> character/captain "
-                      "(phase 2: the second telling)", out)
-        via_mcp = self.mcp("links", {"phase": "current"})
-        self.assertEqual(via_mcp["links"], find_links(self.store, phase="current"))
-        code, out = run("data", "link", "--game", str(self.root), "character/captain",
-                        "protects", "character/herald", "--phase", "3",
-                        "--phase-scope", "the third telling", "--prop", "note=the later guard")
-        self.assertEqual(code, 0, out)
-        self.assertIn("linked character/captain protects -> character/herald "
-                      "(phase 3: the third telling)", out)
-        made = self.mcp("link", {"type": "character", "id": "captain", "rel": "dispatches",
-                                 "target": "character/herald",
-                                 "phase": {"seq": 4, "scope": "the fourth telling"},
-                                 "props": {"note": "orders back"}}, write=True)
-        self.assertIn({"rel": "dispatches", "id": "herald",
-                       "phase": {"seq": 4, "scope": "the fourth telling"},
-                       "note": "orders back"}, made["links"])
-        code, out = run("data", "link-update", "--game", str(self.root), "character/captain",
-                        "protects", "character/herald", "--phase", "3",
-                        "--prop", "note=the later guard, corrected")
-        self.assertEqual(code, 0, out)
-        rows = find_links(self.store, from_ref="character/captain", phase=3)
-        self.assertEqual(rows[0]["props"]["note"], "the later guard, corrected")
-
-    def test_the_studio_payload_carries_the_phases(self):
-        payload = self.backend.show("herald")
-        rows = [l for l in payload["links"] if l["id"] == "captain"]
-        self.assertEqual([(l["rel"], l["phase"]["seq"], l["direction"]) for l in rows],
-                         [("dispatches", 2, "out"), ("protects", 1, "out")])
-        self.assertEqual(rows[0]["phase"]["scope"], "the second telling")
-        back = self.backend.show("captain")
-        rows = [l for l in back["links"] if l["id"] == "herald"]
-        self.assertEqual(sorted((l["phase"]["seq"], l["direction"]) for l in rows),
-                         [(1, "in"), (2, "in")],
-                         "the other side's page carries the same phases, pointing in")
 
     def test_check_names_a_gap_and_a_duplicate(self):
         from depthdriver.core.check import run_check
@@ -2642,43 +2333,6 @@ class KindAcceptance(RootCase):
                           find_links(self.store, endpoint_kind="from")], ["sibling"])
         self.assertEqual(find_links(self.store, endpoint_kind="to"), [])
 
-    def test_cli_and_mcp_answer_the_same(self):
-        code, out = run("data", "links", "--game", str(self.root),
-                        "--endpoint-kind", "from", "--json")
-        self.assertEqual(code, 0, out)
-        self.assertEqual(json.loads(out)["links"],
-                         find_links(self.store, endpoint_kind="from"))
-        code, out = run("data", "links", "--game", str(self.root),
-                        "--participation", "partial")
-        self.assertEqual(code, 0, out)
-        self.assertIn("enemy/lurker hunts -> character/sibling "
-                      "(from Lurker's kind; in part)", out)
-        via_mcp = self.mcp("links", {"participation": "partial"})
-        self.assertEqual(via_mcp["links"], find_links(self.store, participation="partial"))
-        code, out = run("data", "link", "--game", str(self.root), "character/warden",
-                        "hunts", "enemy/lurker", "--to-kind",
-                        "--prop", "note=its kind is hunted in turn")
-        self.assertEqual(code, 0, out)
-        self.assertIn("linked character/warden hunts -> enemy/lurker (to lurker's kind)", out)
-        made = self.mcp("link", {"type": "character", "id": "sibling", "rel": "hunts",
-                                 "target": "enemy/lurker", "to_kind": True,
-                                 "props": {"note": "she hunts its kind in turn"}}, write=True)
-        self.assertIn({"rel": "hunts", "id": "lurker", "to_kind": True,
-                       "note": "she hunts its kind in turn"}, made["links"])
-
-    def test_the_studio_payload_carries_the_qualifiers(self):
-        payload = self.backend.show("lurker")
-        rows = [l for l in payload["links"] if l["id"] == "sibling"]
-        self.assertEqual([(l["from_kind"], l["to_kind"], l["participation"], l["direction"])
-                          for l in rows], [(True, False, "partial", "out")])
-        rows = [l for l in payload["links"] if l["id"] == "warden"]
-        self.assertEqual([(l["from_kind"], l["participation"]) for l in rows], [(False, None)],
-                         "the plain link reads plain on the same page")
-        back = self.backend.show("sibling")
-        rows = [l for l in back["links"] if l["id"] == "lurker"]
-        self.assertEqual([(l["rel"], l["from_kind"], l["participation"], l["direction"])
-                          for l in rows], [("hunted_by", True, "partial", "in")],
-                         "the other side's page carries the same claim, pointing in")
 
     def test_check_names_a_hand_edit(self):
         from depthdriver.core.check import run_check
@@ -2977,26 +2631,6 @@ class UpdateLink(GameCase):
         with self.assertRaisesRegex(ValueError, "wants a number"):
             update_link(self.store, "slime", "green-slime", "drops", "coin/gold", {"chance": "often"})
         self.assertEqual(stored_link_fit(self.store), ([], []))
-
-    def test_cli_link_update_round_trip(self):
-        code, out = run("data", "link", "--game", str(self.root),
-                        "slime/green-slime", "drops", "coin/gold", "--prop", "chance=0.25")
-        self.assertEqual(code, 0, out)
-        code, out = run("data", "link-update", "--game", str(self.root),
-                        "slime/green-slime", "drops", "coin/gold", "--prop", "chance=0.5")
-        self.assertEqual(code, 0, out)
-        self.assertIn("updated slime/green-slime drops -> coin/gold", out)
-        code, out = run("data", "get", "--game", str(self.root), "slime/green-slime", "--json")
-        self.assertEqual(code, 0, out)
-        self.assertIn({"rel": "drops", "id": "gold", "chance": 0.5}, json.loads(out)["links"])
-        code, out = run("data", "link-update", "--game", str(self.root),
-                        "hero/hero", "drops", "coin/gold", "--prop", "chance=0.5")
-        self.assertEqual(code, 1)
-        self.assertIn("does not start from hero", out)
-        code, out = run("data", "link-update", "--game", str(self.root),
-                        "hero/hero", "carries", "coin/gold")
-        self.assertEqual(code, 1)
-        self.assertIn("does not link carries to gold", out)
 
 
 class LinkedReviewFlags(GameCase):

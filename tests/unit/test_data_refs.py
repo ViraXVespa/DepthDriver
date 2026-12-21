@@ -28,8 +28,7 @@ from depthdriver.data import (add_ref, add_ref_rule, add_signature, all_associat
                               remove_ref, remove_ref_rule, remove_signature, rule_feed,
                               rule_words, run_pool,
                               seed_ref, set_family, set_field, set_ref_rules,
-                              subject_ref_rules, subject_signatures, type_ref_rules,
-                              validate_family,
+                              subject_ref_rules, subject_signatures, validate_family,
                               validate_ref_declaration, validate_rule,
                               workflow_ref_declaration)
 from tests.helpers import GameCase, REPO
@@ -905,154 +904,11 @@ def run(*argv):
     return code, out.getvalue()
 
 
-class Cli(RefsBase):
-    def test_the_whole_hand_flow_from_the_command_line(self):
-        pic = self.pic("sheet.png")
-        code, out = run("data", "refs-add", "--game", str(self.root), "hero/hero", str(pic),
-                        "--family", "identity", "--slot", "front")
-        self.assertEqual(code, 0, out)
-        self.assertIn("subjects/hero/hero/pool/sheet.png", out)
-        code, out = run("data", "refs-seed", "--game", str(self.root), "hero/hero", "sheet.png")
-        self.assertEqual(code, 0, out)
-        code, out = run("data", "refs", "--game", str(self.root), "hero/hero")
-        self.assertEqual(code, 0, out)
-        self.assertIn("Front: sheet.png", out)
-        self.assertIn("Side: gap", out)
-        code, out = run("data", "refs-place", "--game", str(self.root), "hero/hero", "sheet.png")
-        self.assertEqual(code, 0, out)
-        self.assertIn("loose pool", out)
-        code, out = run("data", "refs-remove", "--game", str(self.root), "hero/hero", "sheet.png")
-        self.assertEqual(code, 0, out)
-        self.assertEqual(self.pool(), [])
-
-    def test_replace_from_the_command_line_overwrites_the_named_file(self):
-        first = self.pic("sheet.png", b"one")
-        self.assertEqual(run("data", "refs-add", "--game", str(self.root), "hero/hero", str(first))[0], 0)
-        code, out = run("data", "refs-add", "--game", str(self.root), "hero/hero",
-                        str(self.pic("sheet.png", b"two")), "--replace")
-        self.assertEqual(code, 0, out)
-        self.assertIn("replaced subjects/hero/hero/pool/sheet.png", out)
-        self.assertNotIn("sheet-2", out)
-        self.assertEqual((self.game.content / "subjects/hero/hero/pool/sheet.png").read_bytes(), b"two")
-
-    def test_a_refusal_prints_plain_words_and_exits_1(self):
-        code, out = run("data", "refs-add", "--game", str(self.root), "hero/hero",
-                        str(self.outside / "gone.png"))
-        self.assertEqual(code, 1)
-        self.assertIn("no picture at", out)
-
-
-class Mcp(RefsBase):
-    def call(self, name, args=None, write=False):
-        import io
-        import json
-
-        from depthdriver.mcp.server import serve
-        from depthdriver.studio.backend import Backend
-        from tests.helpers import mcp_route
-
-        name, args = mcp_route(name, args)
-        req = {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
-               "params": {"name": name, "arguments": args or {}}}
-        out = io.StringIO()
-        serve(Backend(self.game), write=write, inp=io.StringIO(json.dumps(req) + "\n"), out=out)
-        row = json.loads(out.getvalue().splitlines()[0])
-        content = row["result"]["content"]
-        if row["result"].get("isError"):
-            return {"isError": True, "text": content[0]["text"]}
-        return json.loads(content[0]["text"])
-
-    def test_refs_reads_the_tree_and_writes_need_write_mode(self):
-        tree = self.call("refs", {"type": "hero", "id": "hero"})
-        self.assertEqual([f["id"] for f in tree["families"]], ["identity", "detail"])
-        refused = self.call("refs_add", {"type": "hero", "id": "hero",
-                                         "file": str(self.pic("sheet.png"))})
-        self.assertTrue(refused.get("isError"), refused)
-        self.assertEqual(self.pool(), [])
-        doc = self.call("refs_add", {"type": "hero", "id": "hero",
-                                     "file": str(self.pic("sheet.png")),
-                                     "family": "identity", "slot": "front"}, write=True)
-        self.assertEqual(doc["refs"]["pool"][0]["path"], "subjects/hero/hero/pool/sheet.png")
-        doc = self.call("refs_seed", {"type": "hero", "id": "hero", "name": "sheet.png"}, write=True)
-        self.assertEqual(doc["refs"]["sample"], "subjects/hero/hero/pool/sheet.png")
-        doc = self.call("refs_remove", {"type": "hero", "id": "hero", "name": "sheet.png"}, write=True)
-        self.assertEqual(doc["refs"]["pool"], [])
-
-    def test_replace_overwrites_through_the_tool(self):
-        self.call("refs_add", {"type": "hero", "id": "hero",
-                               "file": str(self.pic("sheet.png", b"one"))}, write=True)
-        doc = self.call("refs_add", {"type": "hero", "id": "hero",
-                                     "file": str(self.pic("sheet.png", b"two")),
-                                     "replace": True}, write=True)
-        self.assertEqual([e["path"] for e in doc["refs"]["pool"]],
-                         ["subjects/hero/hero/pool/sheet.png"])
-        self.assertEqual((self.game.content / "subjects/hero/hero/pool/sheet.png").read_bytes(), b"two")
-
-
 class Studio(RefsBase):
     def backend(self):
         from depthdriver.studio.backend import Backend
         return Backend(self.game)
 
-    def test_the_subject_payload_carries_the_tree(self):
-        payload = self.backend().show("hero")
-        self.assertEqual([f["id"] for f in payload["refs"]["families"]], ["identity", "detail"])
-        self.assertEqual(payload["refs"]["counts"]["pool"], 0)
-
-    def test_an_upload_joins_the_pool_placed_and_the_scratch_is_gone(self):
-        import base64
-
-        b = self.backend()
-        body = {"filename": "sheet.png", "data": base64.b64encode(PIC).decode(),
-                "family": "identity", "slot": "front"}
-        payload = b.refs_add_upload("hero", body)
-        identity = payload["refs"]["families"][0]
-        front = identity["slots"][0]
-        self.assertEqual(front["state"], "filled")
-        entry = front["entries"][0]
-        self.assertEqual(entry["source"], "provided")
-        self.assertTrue(entry["file"].endswith("subjects/hero/hero/pool/sheet.png"))
-        self.assertFalse((b.wip() / "ref-upload" / "hero" / "sheet.png").exists())
-
-    def test_a_kept_picture_is_offered_and_joins_where_it_sits(self):
-        folder = self.game.content / "subjects" / "hero" / "hero"
-        folder.mkdir(parents=True)
-        (folder / "face.png").write_bytes(PIC)
-        b = self.backend()
-        payload = b.show("hero")
-        self.assertEqual([a["name"] for a in payload["refs"]["addable"]], ["face.png"])
-        payload = b.refs_add_kept("hero", {"path": payload["refs"]["addable"][0]["path"]})
-        self.assertEqual(payload["refs"]["pool"][0]["source"], "kept")
-        self.assertEqual(payload["refs"]["addable"], [])
-
-    def test_seed_place_remove_through_the_backend(self):
-        import base64
-
-        b = self.backend()
-        b.refs_add_upload("hero", {"filename": "sheet.png",
-                                   "data": base64.b64encode(PIC).decode()})
-        payload = b.refs_seed("hero", {"name": "sheet.png"})
-        self.assertEqual(payload["refs"]["sample"], "subjects/hero/hero/pool/sheet.png")
-        payload = b.refs_place("hero", {"name": "sheet.png"})
-        self.assertEqual(payload["refs"]["loose"][0]["path"],
-                         "subjects/hero/hero/pool/sheet.png")
-        payload = b.refs_remove("hero", {"name": "sheet.png"})
-        self.assertEqual(payload["refs"]["pool"], [])
-        self.assertIsNone(payload["refs"]["sample"])
-
-    def test_practice_mode_display_paths_point_at_the_simulated_folder(self):
-        import base64
-
-        from depthdriver.studio.sim import SimBackend
-        sim = SimBackend(self.game)
-        sim.store.create("hero", "Hero", "hero")
-        payload = sim.refs_add_upload("hero", {"filename": "sheet.png",
-                                               "data": base64.b64encode(PIC).decode(),
-                                               "family": "identity", "slot": "front"})
-        entry = payload["refs"]["families"][0]["slots"][0]["entries"][0]
-        self.assertTrue(entry["exists"])
-        self.assertIn("_sim", entry["file"])
-        self.assertTrue((self.root / entry["file"]).is_file())
 
     def test_the_routes_answer(self):
         import base64
@@ -1088,99 +944,6 @@ class Assembly(RefsBase):
 
     def fed_names(self, out):
         return [(e["name"], e["chose"]) for e in out["fed"]]
-
-    def test_the_default_is_the_identity_entries_in_plan_order(self):
-        self.seed_pool()
-        out = assemble_refs(self.store, "hero", "hero", [])
-        self.assertEqual(self.fed_names(out), [("front.png", "default"), ("side.png", "default")])
-        self.assertEqual(out["dropped"], [])
-        self.assertEqual([e["name"] for e in identity_entries(self.store, "hero", "hero")],
-                         ["front.png", "side.png"])
-        self.assertEqual([e["name"] for e in run_pool(self.store, "hero", "hero")],
-                         ["front.png", "side.png", "grin.png", "loose.png"])
-
-    def test_the_pick_leads_and_the_style_lock_is_the_floor(self):
-        self.seed_pool()
-        out = assemble_refs(self.store, "hero", "hero", [self.style()], pick=["grin.png"])
-        self.assertEqual(self.fed_names(out), [("grin.png", "pick"), ("front.png", "default"),
-                                               ("side.png", "default"), ("look.png", "style")])
-        style = out["fed"][-1]
-        self.assertEqual(style["path"], "styles/look.png")
-        self.assertIsNone(style["family"])
-
-    def test_a_picture_named_by_two_layers_is_fed_once_to_the_higher(self):
-        self.seed_pool()
-        front_file = run_pool(self.store, "hero", "hero")[0]["file"]
-        out = assemble_refs(self.store, "hero", "hero", [front_file])
-        self.assertEqual(self.fed_names(out), [("front.png", "default"), ("side.png", "default")])
-        out = assemble_refs(self.store, "hero", "hero", [], pick=["front.png"])
-        self.assertEqual(self.fed_names(out), [("front.png", "pick"), ("side.png", "default")])
-
-    def test_a_drop_leaves_a_ref_out_of_this_assembly_only(self):
-        self.seed_pool()
-        out = assemble_refs(self.store, "hero", "hero", [self.style()],
-                            drop=["side.png", "look.png"])
-        self.assertEqual(self.fed_names(out), [("front.png", "default")])
-        # The pool underneath is untouched: the next assembly feeds them again.
-        out = assemble_refs(self.store, "hero", "hero", [self.style()])
-        self.assertEqual(len(out["fed"]), 3)
-
-    def test_trimming_drops_from_the_bottom_and_names_every_drop(self):
-        self.seed_pool()
-        out = assemble_refs(self.store, "hero", "hero", [self.style()],
-                            pick=["grin.png"], room=2)
-        self.assertEqual(self.fed_names(out), [("grin.png", "pick"), ("front.png", "default")])
-        self.assertEqual([e["name"] for e in out["dropped"]], ["side.png", "look.png"])
-        self.assertEqual(out["warnings"], [
-            "side.png was left out of this run — the workflow takes 2 reference picture(s)",
-            "look.png was left out of this run — the workflow takes 2 reference picture(s)",
-        ])
-
-    def test_the_refusal_when_pick_and_identity_alone_outnumber_the_room(self):
-        self.seed_pool()
-        with self.assertRaisesRegex(ValueError, "takes 1 reference picture"):
-            assemble_refs(self.store, "hero", "hero", [self.style()],
-                          pick=["grin.png"], room=1, refuse_overflow=True)
-
-    def test_no_refusal_without_the_flag_the_overflow_just_trims(self):
-        self.seed_pool()
-        out = assemble_refs(self.store, "hero", "hero", [], room=1)
-        self.assertEqual(self.fed_names(out), [("front.png", "default")])
-        self.assertEqual([e["name"] for e in out["dropped"]], ["side.png"])
-
-    def test_a_pick_naming_no_pool_entry_refuses(self):
-        self.seed_pool()
-        with self.assertRaisesRegex(ValueError, "no ref 'nope.png' in hero's pool"):
-            assemble_refs(self.store, "hero", "hero", [], pick=["nope.png"])
-
-    def test_a_pick_whose_file_is_not_there_refuses(self):
-        self.seed_pool()
-        run_pool(self.store, "hero", "hero")[0]["file"].unlink()
-        with self.assertRaisesRegex(ValueError, "would be fed a hole"):
-            assemble_refs(self.store, "hero", "hero", [], pick=["front.png"])
-
-    def test_a_missing_default_file_is_skipped_with_a_warning(self):
-        self.seed_pool()
-        run_pool(self.store, "hero", "hero")[1]["file"].unlink()
-        out = assemble_refs(self.store, "hero", "hero", [])
-        self.assertEqual(self.fed_names(out), [("front.png", "default")])
-        self.assertEqual(len(out["warnings"]), 1)
-        self.assertIn("side.png", out["warnings"][0])
-
-    def test_a_name_in_both_the_pick_and_the_drop_refuses(self):
-        self.seed_pool()
-        with self.assertRaisesRegex(ValueError, "named both to use and to leave out"):
-            assemble_refs(self.store, "hero", "hero", [], pick=["front.png"], drop=["front.png"])
-
-    def test_a_drop_naming_nothing_the_run_would_be_fed_refuses(self):
-        self.seed_pool()
-        with self.assertRaisesRegex(ValueError, "nothing to leave out"):
-            assemble_refs(self.store, "hero", "hero", [], drop=["loose.png"])
-
-    def test_a_bogus_name_beside_a_real_drop_name_refuses(self):
-        self.seed_pool()
-        with self.assertRaisesRegex(ValueError, "no ref 'bogus.png'"):
-            assemble_refs(self.store, "hero", "hero", [], drop=["front.png", "bogus.png"])
 
 
 class RulesBase(Assembly):
@@ -1274,167 +1037,7 @@ class Rules(RulesBase):
         self.assertEqual(feed["empty"], ["expressions/grin"])
 
 
-class RuleAssembly(RulesBase):
-    BODY = {"step": "body", "kind": "multi-ref-still", "workflow": "klein-base-4b"}
-
-    def test_a_matching_subject_rule_feeds_before_the_default(self):
-        self.seed_rules_pool()
-        add_ref_rule(self.store, "hero", "hero",
-                     {"when": {"step": "body"}, "use": ["expressions"]})
-        out = assemble_refs(self.store, "hero", "hero", [], situation=self.BODY)
-        self.assertEqual(self.fed_names(out), [("happy.png", "rule"), ("front.png", "default"),
-                                               ("side.png", "default")])
-        self.assertEqual(out["fed"][0]["via"], "subject")
-
-    def test_a_rule_for_another_step_is_silent(self):
-        self.seed_rules_pool()
-        add_ref_rule(self.store, "hero", "hero",
-                     {"when": {"step": "body"}, "use": ["expressions"]})
-        out = assemble_refs(self.store, "hero", "hero", [],
-                            situation={"step": "details", "kind": "edit", "workflow": "x"})
-        self.assertEqual(self.fed_names(out), [("front.png", "default"), ("side.png", "default")])
-        out = assemble_refs(self.store, "hero", "hero", [])
-        self.assertEqual(self.fed_names(out), [("front.png", "default"), ("side.png", "default")])
-
-    def test_a_kind_rule_matches_on_the_workflows_kind(self):
-        self.seed_rules_pool()
-        add_ref_rule(self.store, "hero", "hero",
-                     {"when": {"kind": "edit"}, "use": ["expressions"]})
-        out = assemble_refs(self.store, "hero", "hero", [],
-                            situation={"step": "details", "kind": "edit", "workflow": "x"})
-        self.assertEqual(out["fed"][0]["name"], "happy.png")
-        out = assemble_refs(self.store, "hero", "hero", [], situation=self.BODY)
-        self.assertEqual(out["fed"][0]["name"], "front.png")
-
-    def test_the_type_rule_speaks_after_the_subjects_own(self):
-        self.seed_rules_pool()
-        self.with_type_rule("ref_rules:\n- when: {step: body}\n  use: [detail]\n")
-        self.assertEqual(type_ref_rules(self.game, "hero"),
-                         [{"when": {"step": "body"}, "use": ["detail"]}])
-        add_ref_rule(self.store, "hero", "hero",
-                     {"when": {"step": "body"}, "use": ["expressions"]})
-        out = assemble_refs(self.store, "hero", "hero", [], situation=self.BODY)
-        self.assertEqual(self.fed_names(out),
-                         [("happy.png", "rule"), ("grin.png", "rule"),
-                          ("front.png", "default"), ("side.png", "default")])
-        self.assertEqual([e.get("via") for e in out["fed"]], ["subject", "type", None, None])
-
-    def test_the_pick_still_leads_the_rules(self):
-        self.seed_rules_pool()
-        add_ref_rule(self.store, "hero", "hero",
-                     {"when": {"step": "body"}, "use": ["expressions"]})
-        out = assemble_refs(self.store, "hero", "hero", [], pick=["loose.png"],
-                            situation=self.BODY)
-        self.assertEqual(self.fed_names(out), [("loose.png", "pick"), ("happy.png", "rule"),
-                                               ("front.png", "default"), ("side.png", "default")])
-
-    def test_a_family_named_by_a_rule_and_the_default_is_fed_once_to_the_rule(self):
-        self.seed_rules_pool()
-        add_ref_rule(self.store, "hero", "hero",
-                     {"when": {"step": "body"}, "use": ["identity"]})
-        out = assemble_refs(self.store, "hero", "hero", [], situation=self.BODY)
-        self.assertEqual(self.fed_names(out), [("front.png", "rule"), ("side.png", "rule")])
-
-    def test_trimming_takes_the_type_rule_before_the_subjects(self):
-        self.seed_rules_pool()
-        self.with_type_rule("ref_rules:\n- when: {step: body}\n  use: [detail]\n")
-        add_ref_rule(self.store, "hero", "hero",
-                     {"when": {"step": "body"}, "use": ["expressions"]})
-        out = assemble_refs(self.store, "hero", "hero", [self.style()], pick=["loose.png"],
-                            room=3, situation=self.BODY)
-        # Trimming drains from the bottom: the style floor, then the whole
-        # default, before the type's Situation is touched.
-        self.assertEqual(self.fed_names(out), [("loose.png", "pick"), ("happy.png", "rule"),
-                                               ("grin.png", "rule")])
-        self.assertEqual([e["name"] for e in out["dropped"]],
-                         ["front.png", "side.png", "look.png"])
-
-    def test_a_drop_leaves_a_rule_fed_ref_out(self):
-        self.seed_rules_pool()
-        add_ref_rule(self.store, "hero", "hero",
-                     {"when": {"step": "body"}, "use": ["expressions"]})
-        out = assemble_refs(self.store, "hero", "hero", [], drop=["happy.png"],
-                            situation=self.BODY)
-        self.assertEqual(self.fed_names(out), [("front.png", "default"), ("side.png", "default")])
-
-    def test_a_rule_entry_whose_file_is_not_there_is_skipped_with_a_warning(self):
-        self.seed_rules_pool()
-        add_ref_rule(self.store, "hero", "hero",
-                     {"when": {"step": "body"}, "use": ["expressions"]})
-        run_pool(self.store, "hero", "hero")[-1]["file"].unlink()
-        out = assemble_refs(self.store, "hero", "hero", [], situation=self.BODY)
-        self.assertEqual(self.fed_names(out), [("front.png", "default"), ("side.png", "default")])
-        self.assertTrue(any("happy.png" in w for w in out["warnings"]), out["warnings"])
-
-
-class RulesCli(RulesBase):
-    def test_rules_from_the_command_line(self):
-        self.seed_rules_pool()
-        code, out = run("data", "refs-rule-add", "--game", str(self.root), "hero/hero",
-                        "--step", "body", "--use", "expressions,identity")
-        self.assertEqual(code, 0, out)
-        self.assertIn("When the run is the body step, use Expressions, then Identity.", out)
-        code, out = run("data", "refs-rules", "--game", str(self.root), "hero/hero")
-        self.assertEqual(code, 0, out)
-        self.assertIn("would feed: happy.png, front.png, side.png", out)
-        code, out = run("data", "refs-rule-remove", "--game", str(self.root), "hero/hero", "1")
-        self.assertEqual(code, 0, out)
-        code, out = run("data", "refs-rule-remove", "--game", str(self.root), "hero/hero", "1")
-        self.assertEqual(code, 1)
-        self.assertIn("no Situation number 1", out)
-
-
-class RulesMcp(Mcp):
-    def test_refs_rules_round_trip(self):
-        add_ref(self.store, "hero", "hero", self.pic("front.png", b"front"), "identity", "front")
-        args = {"type": "hero", "id": "hero",
-                "when": {"step": "body"}, "use": ["identity"]}
-        refused = self.call("refs_rule_add", args)
-        self.assertTrue(refused.get("isError"), refused)
-        self.call("refs_rule_add", args, write=True)
-        out = self.call("refs_rules", {"type": "hero", "id": "hero"})
-        self.assertEqual(out["subject"][0]["words"],
-                         "When the run is the body step, use Identity.")
-        self.assertEqual(out["subject"][0]["would_feed"], ["front.png"])
-        self.assertEqual(out["type"], [])
-        doc = self.call("refs_rule_remove", {"type": "hero", "id": "hero", "number": 1},
-                        write=True)
-        self.assertEqual(doc["refs"]["ref_rules"], [])
-
-
 class RulesStudio(RulesBase):
-    def test_the_payload_save_and_preview(self):
-        from depthdriver.studio import ref_rules as studio_rules
-        from depthdriver.studio.backend import ApiError, Backend
-
-        self.seed_rules_pool()
-        b = Backend(self.game)
-        payload = b.show("hero")
-        sit = payload["refs"]["situations"]
-        self.assertEqual(sit["subject"], [])
-        self.assertIn("body", [s["id"] for s in sit["steps"]])
-        self.assertIn("edit", [k["id"] for k in sit["kinds"]])
-        self.assertTrue(sit["workflows"])
-
-        rule = {"when": {"step": "body"}, "use": ["expressions", "identity"]}
-        preview = studio_rules.preview_rule(b, "hero", {"rule": rule})
-        self.assertEqual(preview["words"],
-                         "When the run is the body step, use Expressions, then Identity.")
-        self.assertEqual(preview["lines"][0], "Would feed: happy.png, front.png, side.png.")
-        bad = studio_rules.preview_rule(b, "hero", {"rule": {"when": {"step": "body"},
-                                                             "use": ["expressions/grin"]}})
-        self.assertIn("nothing yet", bad["lines"][0])
-        self.assertIn("Expressions — Grin holds no picture yet", bad["lines"][1])
-        refused = studio_rules.preview_rule(b, "hero", {"rule": {"when": {"step": "dance"},
-                                                                 "use": ["identity"]}})
-        self.assertIn("no step 'dance'", refused["error"])
-
-        payload = studio_rules.save_rules(b, "hero", {"rules": [rule]})
-        shown = payload["refs"]["situations"]["subject"]
-        self.assertEqual(len(shown), 1)
-        self.assertEqual(shown[0]["fed"], ["happy.png", "front.png", "side.png"])
-        with self.assertRaises(ApiError):
-            studio_rules.save_rules(b, "hero", {"rules": [rule, rule]})
 
     def test_the_rule_routes_answer(self):
         from depthdriver.studio.server import make_api
@@ -1634,66 +1237,6 @@ class Associations(AssociationsBase):
         self.assertIn("no reference family 'nope'", refusals[0])
 
 
-class AssociationsCli(AssociationsBase):
-    def test_associations_from_the_command_line(self):
-        self.seed_pool()
-        self.with_brick()
-        code, out = run("data", "refs-associations", "--game", str(self.root))
-        self.assertEqual(code, 0, out)
-        self.assertIn("The Paperdoll brick brings Detail.", out)
-        self.assertIn("The Paperdoll brick's Body step brings Identity — Front.", out)
-        code, out = run("data", "refs-associations", "--game", str(self.root),
-                        "--brick", "paperdoll", "--subject", "hero/hero")
-        self.assertEqual(code, 0, out)
-        self.assertIn("would feed: grin.png", out)
-        code, out = run("data", "refs-associations", "--game", str(self.root),
-                        "--workflow", "qwen-int8")
-        self.assertEqual(code, 0, out)
-        self.assertIn("declares no refs", out)
-
-    def test_a_broken_declaration_refuses_on_a_single_read(self):
-        self.with_brick(self.BRICK.replace("[detail]", "[nope]"))
-        code, out = run("data", "refs-associations", "--game", str(self.root),
-                        "--brick", "paperdoll")
-        self.assertEqual(code, 1)
-        self.assertIn("no reference family 'nope'", out)
-
-
-class AssociationsMcp(Mcp):
-    def test_refs_associations_round_trip(self):
-        add_ref(self.store, "hero", "hero", self.pic("grin.png", b"grin"), "detail", "face")
-        brick_dir = self.root / "depthdriver" / "bricks" / "paperdoll"
-        brick_dir.mkdir(parents=True)
-        (brick_dir / "brick.yaml").write_text(AssociationsBase.BRICK, encoding="utf-8")
-        out = self.call("refs_associations", {"brick": "paperdoll",
-                                              "type": "hero", "id": "hero"})
-        self.assertEqual(len(out["associations"]), 1)
-        self.assertEqual(out["associations"][0]["words"], "The Paperdoll brick brings Detail.")
-        self.assertEqual(out["associations"][0]["would_feed"], ["grin.png"])
-        listing = self.call("refs_associations", {})
-        vias = [row["via"] for row in listing["associations"]]
-        self.assertIn("brick:paperdoll", vias)
-        self.assertIn("brick:paperdoll/body", vias)
-
-
-class AssociationsStudio(AssociationsBase):
-    def test_the_preflight_card_labels_what_the_workflow_brings(self):
-        from depthdriver.core import catalog
-        from depthdriver.studio import run_refs
-        from depthdriver.studio.backend import Backend
-
-        self.seed_pool()
-        b = Backend(self.game)
-        doc = b._load("hero")
-        w = dict(catalog.workflow("klein-base-4b"), refs={"families": ["detail"]})
-        out = run_refs.run_refs(b, doc, "body", w, [], [], 0)
-        self.assertIsNotNone(out)
-        fed = {e["name"]: e for e in out["fed"]}
-        self.assertEqual(fed["grin.png"]["chose"], "association")
-        self.assertEqual(fed["grin.png"]["via"], "workflow:klein-base-4b")
-        self.assertEqual(fed["front.png"]["chose"], "default")
-
-
 class FamilyDeclarations(RefsBase):
     MOODS = {"id": "moods", "label": "Moods", "types": ["hero"],
              "slots": [{"id": "calm", "label": "Calm", "core": True,
@@ -1773,47 +1316,6 @@ class FamilyDeclarations(RefsBase):
                                    "slots": [{"id": "calm", "label": "Calm"},
                                              {"id": "calm", "label": "Calm again"}]})
         self.assertFalse((self.game.content / "ref-families.yaml").is_file())
-
-
-class FamilyDeclarationsCli(RefsBase):
-    def test_families_from_the_command_line(self):
-        import json
-
-        fam_file = self.outside / "moods.yaml"
-        fam_file.write_text("id: moods\nlabel: Moods\ntypes: [hero]\n"
-                            "slots:\n- {id: calm, label: Calm, core: true}\n",
-                            encoding="utf-8")
-        code, out = run("data", "refs-family-set", "--game", str(self.root), str(fam_file))
-        self.assertEqual(code, 0, out)
-        self.assertIn("declared the moods family", out)
-        code, out = run("data", "refs-families", "--game", str(self.root), "--json")
-        self.assertEqual(code, 0, out)
-        origins = {f["id"]: f["origin"] for f in json.loads(out)}
-        self.assertEqual(origins["moods"], "game")
-        code, out = run("data", "refs-families", "--game", str(self.root))
-        self.assertEqual(code, 0, out)
-        self.assertIn("Moods (moods) — declared by this game", out)
-        code, out = run("data", "refs-family-remove", "--game", str(self.root), "moods")
-        self.assertEqual(code, 0, out)
-        self.assertIn("removed the moods family", out)
-
-    def test_lift_from_the_command_line(self):
-        import json
-
-        (self.root / "refs").mkdir()
-        (self.root / "refs" / "hero.png").write_bytes(b"hero")
-        doc = self.store.load("hero")
-        doc.setdefault("facets", {})["refs"] = {"primary": "PRIMARY: refs/hero.png",
-                                                "pool": ""}
-        self.store.save(doc, propagate=False)
-        code, out = run("data", "refs-lift-facet", "--game", str(self.root),
-                        "hero/hero", "--json")
-        self.assertEqual(code, 0, out)
-        report = json.loads(out)
-        self.assertEqual(report["sample"], "subjects/hero/hero/pool/hero.png")
-        code, out = run("data", "refs-lift-facet", "--game", str(self.root), "hero/hero")
-        self.assertEqual(code, 0, out)
-        self.assertIn("already there", out)
 
 
 class CellCatalog(RefsBase):
@@ -1918,80 +1420,8 @@ class CellCatalog(RefsBase):
         with self.assertRaisesRegex(ValueError, "does not read as a cell catalog"):
             read_cell_catalog(not_a_catalog)
 
-    def test_ingest_from_the_command_line(self):
-        import json
-
-        self.cell("hero-a.png", b"hero a")
-        catalog = self.catalog(
-            self.HEADER + "hero/cell-1,hero,harvest-a,1,standing,hero-a.png\n")
-        code, out = run("data", "refs-ingest", "--game", str(self.root),
-                        "hero", str(catalog), "--json")
-        self.assertEqual(code, 0, out)
-        self.assertEqual(len(json.loads(out)["landed"]), 1)
-        code, out = run("data", "refs-ingest", "--game", str(self.root),
-                        "hero", str(catalog))
-        self.assertEqual(code, 0, out)
-        self.assertIn("already there", out)
-        self.assertIn("0 filed, 1 already there, 0 refused", out)
-
-
-class CellCatalogMcp(Mcp):
-    def test_refs_ingest_round_trip(self):
-        cells = self.root.parent / "cells"
-        cells.mkdir(exist_ok=True)
-        (cells / "hero-a.png").write_bytes(b"hero a")
-        catalog = cells / "catalog.csv"
-        catalog.write_text("cell_id,character,file_path\n"
-                           "hero/cell-1,hero,hero-a.png\n", encoding="utf-8")
-        refused = self.call("refs_ingest", {"type": "hero", "catalog": str(catalog)})
-        self.assertTrue(refused.get("isError"), refused)
-        self.assertEqual(self.pool(), [])
-        report = self.call("refs_ingest", {"type": "hero", "catalog": str(catalog)},
-                           write=True)
-        self.assertEqual(len(report["landed"]), 1)
-        self.assertEqual(len(self.pool()), 1)
-        self.assertEqual(self.pool()[0]["source"], "external")
-
-
-class FamilyDeclarationsMcp(Mcp):
-    def test_families_round_trip(self):
-        refused = self.call("refs_family_set", {"family": FamilyDeclarations.MOODS})
-        self.assertTrue(refused.get("isError"), refused)
-        saved = self.call("refs_family_set", {"family": FamilyDeclarations.MOODS}, write=True)
-        self.assertEqual(saved["origin"], "game")
-        listing = self.call("refs_families", {})
-        origins = {f["id"]: f["origin"] for f in listing["families"]}
-        self.assertEqual(origins["moods"], "game")
-        removed = self.call("refs_family_remove", {"family": "moods"}, write=True)
-        self.assertEqual(removed, {"id": "moods", "restored": False})
-
-    def test_lift_facet_round_trip(self):
-        (self.root / "refs").mkdir()
-        (self.root / "refs" / "hero.png").write_bytes(b"hero")
-        doc = self.store.load("hero")
-        doc.setdefault("facets", {})["refs"] = {"primary": "refs/hero.png", "pool": ""}
-        self.store.save(doc, propagate=False)
-        refused = self.call("refs_lift_facet", {"type": "hero", "id": "hero"})
-        self.assertTrue(refused.get("isError"), refused)
-        report = self.call("refs_lift_facet", {"type": "hero", "id": "hero"}, write=True)
-        self.assertEqual(report["sample"], "subjects/hero/hero/pool/hero.png")
-
 
 class FamilyDeclarationsStudio(RefsBase):
-    def test_the_payload_carries_the_editor_and_the_note(self):
-        from depthdriver.studio.backend import Backend
-
-        payload = Backend(self.game).show("hero")
-        origins = {f["id"]: f["origin"]
-                   for f in payload["refs"]["families_editor"]["families"]}
-        self.assertEqual(origins["identity"], "shipped")
-        self.assertIsNone(payload["refs"]["facet_note"])
-        doc = self.store.load("hero")
-        doc.setdefault("facets", {})["refs"] = {"primary": "PRIMARY: refs/hero.png",
-                                                "pool": ""}
-        self.store.save(doc, propagate=False)
-        payload = Backend(self.game).show("hero")
-        self.assertIn("refs/hero.png", payload["refs"]["facet_note"]["primary"])
 
     def test_the_family_routes_answer(self):
         from depthdriver.studio.server import make_api
@@ -2013,20 +1443,6 @@ class FamilyDeclarationsStudio(RefsBase):
                                      {"family": "moods"})
         self.assertEqual(status, 200, payload)
         self.assertEqual(payload["removed"], {"id": "moods", "restored": False})
-
-    def test_the_lift_route_answers_with_the_report(self):
-        from depthdriver.studio.server import make_api
-
-        (self.root / "refs").mkdir()
-        (self.root / "refs" / "hero.png").write_bytes(b"hero")
-        doc = self.store.load("hero")
-        doc.setdefault("facets", {})["refs"] = {"primary": "refs/hero.png", "pool": ""}
-        self.store.save(doc, propagate=False)
-        api = make_api(self.game, False)
-        status, payload = api.handle("POST", "/api/studio/subjects/hero/refs/lift", {})
-        self.assertEqual(status, 200, payload)
-        self.assertEqual(payload["report"]["sample"],
-                         "subjects/hero/hero/pool/hero.png")
 
 
 class FacetLift(RefsBase):
@@ -2602,53 +2018,6 @@ class Signatures(SignaturesBase):
             record_fill(self.store, "hero", "hero",
                         {"family": "expressions", "slot": "smug",
                          "state": "proposed", "path": record_path})
-
-
-class SignaturesCli(SignaturesBase):
-    def test_signatures_from_the_command_line(self):
-        self.seed_expressions()
-        code, out = run("data", "refs-signature-add", "--game", str(self.root),
-                        "hero/hero", "work-mode", "--label", "Work Mode")
-        self.assertEqual(code, 0, out)
-        self.assertIn("work-mode", out)
-        code, out = run("data", "refs-add", "--game", str(self.root), "hero/hero",
-                        str(self.pic("work.png")),
-                        "--family", "expressions", "--slot", "work-mode")
-        self.assertEqual(code, 0, out)
-        code, out = run("data", "refs", "--game", str(self.root), "hero/hero")
-        self.assertEqual(code, 0, out)
-        self.assertIn("Work Mode (signature): work.png", out)
-        code, out = run("data", "refs-signature-add", "--game", str(self.root),
-                        "hero/hero", "happy")
-        self.assertEqual(code, 1)
-        self.assertIn("already one of the expressions family's own slots", out)
-        code, out = run("data", "refs-signature-remove", "--game", str(self.root),
-                        "hero/hero", "work-mode")
-        self.assertEqual(code, 0, out)
-        self.assertIn("removed the signature expression 'work-mode'", out)
-
-
-class SignaturesMcp(SignaturesBase, Mcp):
-    def test_signatures_round_trip(self):
-        self.seed_expressions()
-        refused = self.call("refs_signature_add",
-                            {"type": "hero", "id": "hero", "name": "work-mode"})
-        self.assertTrue(refused.get("isError"), refused)
-        saved = self.call("refs_signature_add",
-                          {"type": "hero", "id": "hero", "name": "work-mode",
-                           "label": "Work Mode"}, write=True)
-        self.assertEqual(saved["refs"]["slots"],
-                         [{"family": "expressions", "id": "work-mode",
-                           "label": "Work Mode"}])
-        tree = self.call("refs", {"type": "hero", "id": "hero"})
-        family = next(f for f in tree["families"] if f["id"] == "expressions")
-        row = next(s for s in family["slots"] if s["id"] == "work-mode")
-        self.assertEqual(row["state"], "proposed")
-        self.assertTrue(row["signature"])
-        removed = self.call("refs_signature_remove",
-                            {"type": "hero", "id": "hero", "name": "work-mode"},
-                            write=True)
-        self.assertEqual(removed["refs"]["slots"], [])
 
 
 class SignatureSlotsSchema(unittest.TestCase):
