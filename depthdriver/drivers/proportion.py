@@ -14,6 +14,7 @@ not change a picture or a mesh.
 from __future__ import annotations
 
 import json
+import math
 from pathlib import Path
 
 from PIL import Image, ImageFilter
@@ -83,12 +84,32 @@ def _form_rows(name: str, bands: dict) -> list[dict]:
     return rows
 
 
+def _finite_number(value, where: str) -> float:
+    """One authored bound or delta, as a finite number.
+
+    A key that is absent never arrives here: `_form_rows` leaves a
+    blank band unset, and a measure row simply omits a bound it does
+    not set. A null written into the row, a value that is not a
+    number, and nan or inf are refused. nan and inf compare as
+    never-greater, so accepting them would leave the gate unable
+    to fail."""
+    try:
+        number = float(value)
+    except (TypeError, ValueError, OverflowError):
+        number = None
+    if number is None or not math.isfinite(number):
+        raise ValueError(f"{where} must be a number, got {value!r}")
+    return number
+
+
 def gates_for(spec: dict) -> dict:
     """Read one asset's measure list. An unknown measure or a missing bound is an error.
 
     Rows may be authored dicts ({id, view, min, max}) or picked names from
     the form, whose bounds live in the spec's ``bands`` (see `_form_rows`);
-    both shapes are validated by the one path below."""
+    both shapes are validated by the one path below. A null, a non-number,
+    or a nan or inf in an authored bound or delta is refused in plain words;
+    a band left blank stays unset. A minimum above its maximum is refused."""
     raw = spec.get("measures")
     if not isinstance(raw, list) or not raw:
         raise ValueError("body data needs measures")
@@ -121,9 +142,11 @@ def gates_for(spec: dict) -> dict:
             if "min" in row:
                 if not ratio["low"]:
                     raise ValueError(f"measure {mid} has no lower bound")
-                item["min"] = float(row["min"])
+                item["min"] = _finite_number(row["min"], f"measure {mid} {view} min")
             if "max" in row:
-                item["max"] = float(row["max"])
+                item["max"] = _finite_number(row["max"], f"measure {mid} {view} max")
+            if "min" in item and "max" in item and item["min"] > item["max"]:
+                raise ValueError(f"measure {mid} {view} min is above max")
             item["field"] = ratio["field"]
             item["high"] = ratio["high"]
             item["low"] = ratio["low"]
@@ -142,7 +165,7 @@ def gates_for(spec: dict) -> dict:
             raise ValueError(f"delta {key} is not a ratio measure")
         if key not in asked:
             raise ValueError(f"delta {key} has no measure")
-        deltas[key] = float(value)
+        deltas[key] = _finite_number(value, f"delta {key}")
     return {"measures": measures, "deltas": deltas}
 
 

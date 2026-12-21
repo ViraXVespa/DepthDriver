@@ -513,8 +513,13 @@ def cmd_upload_lore(args) -> int:
         print(f"{NAME}: upload a markdown file (.md)")
         return 1
     try:
-        text = path.read_text(encoding="utf-8")
+        # utf-8-sig drops a leading UTF-8 mark. Bytes that are not UTF-8
+        # (a UTF-16 file) are refused in plain words, not as a codec error.
+        text = path.read_text(encoding="utf-8-sig")
         doc = upload_lore(_store(args), path.name, text, name=args.name, by=args.by)
+    except UnicodeDecodeError:
+        print(f"{NAME}: save it as UTF-8 markdown")
+        return 1
     except (ValueError, OSError) as exc:
         print(f"{NAME}: {exc}")
         return 1

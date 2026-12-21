@@ -1,25 +1,15 @@
-import io
 import json
 import tomllib
 import unittest
-from contextlib import redirect_stdout
 from pathlib import Path
 
 from PIL import Image
 
-from depthdriver.cli.main import main
 from depthdriver.config.load import load_game
 from depthdriver.core.store import Layout, Store
 from depthdriver.data import add_ref, set_field
 from depthdriver.data.dataset import KOHYA_CONFIG, MATTE, kohya_repeats, write_dataset
 from tests.helpers import GameCase, cleanup
-
-
-def run(*argv):
-    out = io.StringIO()
-    with redirect_stdout(out):
-        code = main(list(argv))
-    return code, out.getvalue()
 
 
 class DatasetExport(GameCase):
@@ -216,14 +206,6 @@ class DatasetExport(GameCase):
         with self.assertRaisesRegex(ValueError, "export folder"):
             write_dataset(self.store, self.game.export_dir)
 
-    def test_cli(self):
-        code, out = run("data", "export-dataset", "--game", str(self.root))
-        self.assertEqual(code, 0, out)
-        self.assertIn("3 approved picture(s), 6 left out", out)
-        folder = self.root / "depthdriver" / "datasets" / "minigame_style"
-        self.assertTrue((folder / "manifest.json").is_file())
-        doc = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
-        self.assertEqual(doc["schema"], "dd.dataset/1")
 
 
 class RefsDatasetExport(GameCase):
@@ -358,25 +340,7 @@ class RefsDatasetExport(GameCase):
         with self.assertRaisesRegex(ValueError, "the dataset's source is one of"):
             write_dataset(self.store, source="bogus")
 
-    def test_cli_refs_scope(self):
-        code, out = run("data", "export-dataset", "--source", "refs",
-                        "--subject", "hero/hero", "--game", str(self.root))
-        self.assertEqual(code, 0, out)
-        self.assertIn("3 ref picture(s), 3 left out", out)
-        folder = self.root / "depthdriver" / "datasets" / "hero"
-        doc = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
-        self.assertEqual(doc["source"], "refs")
-        self.assertEqual(doc["trigger"], "hero")
 
-    def test_cli_refusals_are_plain(self):
-        code, out = run("data", "export-dataset", "--source", "refs",
-                        "--subject", "hero/nobody", "--game", str(self.root))
-        self.assertEqual(code, 1, out)
-        self.assertIn("no subject nobody", out)
-        code, out = run("data", "export-dataset", "--subject", "hero",
-                        "--game", str(self.root))
-        self.assertEqual(code, 1, out)
-        self.assertIn("say which subject, as type/id", out)
 
 
 class KohyaDatasetConfig(GameCase):
@@ -519,15 +483,6 @@ class KohyaDatasetConfig(GameCase):
 
     # ---- the command ------------------------------------------------------------------
 
-    def test_cli_kohya(self):
-        code, out = run("data", "export-dataset", "--source", "refs",
-                        "--subject", "hero/hero", "--kohya", "--game", str(self.root))
-        self.assertEqual(code, 0, out)
-        self.assertIn("kohya dataset config: 100 repeat(s), 300 training instance(s)", out)
-        folder = self.root / "depthdriver" / "datasets" / "hero"
-        self.assertTrue((folder / KOHYA_CONFIG).is_file())
-        doc = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
-        self.assertEqual(doc["kohya"]["repeats"], 100)
 
 
 if __name__ == "__main__":

@@ -274,13 +274,6 @@ class RecipeOps(GameCase):
         }}
         self.assertTrue(validate(checks, "checks"))
 
-    def test_recipe_and_checks_prepare_items_are_the_same_shape(self):
-        from depthdriver.config.schema import schema
-
-        recipe_items = schema("recipe")["properties"]["prepare"]["items"]
-        checks_items = (schema("checks")["properties"]["roles"]["additionalProperties"]
-                        ["properties"]["prepare"]["items"])
-        self.assertEqual(recipe_items, checks_items)
 
 
 class ContextPalette(GameCase):

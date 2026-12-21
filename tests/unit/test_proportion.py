@@ -201,6 +201,65 @@ class Gates(unittest.TestCase):
             P.gates_for({"measures": ["roof"], "bands": {}})
         self.assertIn("unknown measure", str(ctx.exception))
 
+    def test_an_authored_null_bound_is_refused_by_name(self):
+        # A blank band stays unset. A null written into the row is
+        # not that: callers catch only ValueError, so a TypeError
+        # here would be a 500 instead of a named refusal.
+        with self.assertRaises(ValueError) as ctx:
+            P.gates_for({"measures": [{"id": "head", "view": "front", "min": None, "max": 1.2}]})
+        self.assertEqual(str(ctx.exception), "measure head front min must be a number, got None")
+
+    def test_a_non_number_names_the_measure_view_and_bound(self):
+        with self.assertRaises(ValueError) as ctx:
+            P.gates_for({"measures": [{"id": "head", "view": "front", "max": "abc"}]})
+        self.assertEqual(str(ctx.exception), "measure head front max must be a number, got 'abc'")
+        with self.assertRaises(ValueError) as ctx:
+            P.gates_for({"measures": ["head"], "bands": {"front_head_max": ""}})
+        self.assertEqual(str(ctx.exception), "measure head front max must be a number, got ''")
+
+    def test_nan_and_inf_bounds_are_refused(self):
+        # A nan bound compares as never-greater, so the gate would
+        # pass every picture and report that as a pass.
+        for bad, shown in ((float("nan"), "nan"), (float("inf"), "inf"), (float("-inf"), "-inf"),
+                           ("nan", "'nan'"), ("inf", "'inf'")):
+            with self.assertRaises(ValueError) as ctx:
+                P.gates_for({"measures": [{"id": "head", "view": "front", "max": bad}]})
+            self.assertEqual(str(ctx.exception), f"measure head front max must be a number, got {shown}")
+
+    def test_an_unset_band_stays_unset(self):
+        gates = P.gates_for({"measures": ["head"], "bands": {
+            "front_head_max": 1.2, "front_head_min": None, "side_head_min": None, "side_head_max": None}})
+        self.assertEqual(
+            [(m["id"], m["view"], "min" in m, m.get("max")) for m in gates["measures"]],
+            [("head", "front", False, 1.2)])
+
+    def test_a_bad_delta_names_its_key(self):
+        row = {"measures": [{"id": "head", "view": "front", "max": 1.2}]}
+        with self.assertRaises(ValueError) as ctx:
+            P.gates_for({**row, "deltas": {"head": None}})
+        self.assertEqual(str(ctx.exception), "delta head must be a number, got None")
+        with self.assertRaises(ValueError) as ctx:
+            P.gates_for({**row, "deltas": {"head": "abc"}})
+        self.assertEqual(str(ctx.exception), "delta head must be a number, got 'abc'")
+        with self.assertRaises(ValueError) as ctx:
+            P.gates_for({**row, "deltas": {"head": float("nan")}})
+        self.assertEqual(str(ctx.exception), "delta head must be a number, got nan")
+        with self.assertRaises(ValueError) as ctx:
+            P.gates_for({**row, "deltas": {"head": float("inf")}})
+        self.assertEqual(str(ctx.exception), "delta head must be a number, got inf")
+
+    def test_a_min_above_its_max_is_refused(self):
+        with self.assertRaises(ValueError) as ctx:
+            P.gates_for({"measures": [{"id": "head", "view": "front", "min": 1.2, "max": 0.75}]})
+        self.assertEqual(str(ctx.exception), "measure head front min is above max")
+
+    def test_a_finite_numeric_bound_still_reads(self):
+        gates = P.gates_for({"measures": [{"id": "head", "view": "front", "min": 0.75, "max": 1.2}],
+                             "deltas": {"head": 0.15}})
+        row = gates["measures"][0]
+        self.assertEqual((row["min"], row["max"]), (0.75, 1.2))
+        self.assertEqual(gates["deltas"]["head"], 0.15)
+
     def test_bound_sentence_is_a_small_step(self):
         line = P.bound_map({"view": "front", "failed": ["thigh_thick"], "thigh_ratio": 0.51},
                            P.gates_for({"measures": [{"id": "thigh", "view": "front", "min": 0.44, "max": 0.50}]}))["thigh_thick"]
