@@ -36,53 +36,59 @@
     ]
   },
  {
-  "path": "README.md",
-  "bytes": 30461,
-  "raises": [
-   {
-    "from": 28376,
-    "to": 28383,
-    "reason": "ROADMAP.md,README.md,design/code-map.md",
-    "issue": "#1956"
-   },
-   {
-    "from": 28383,
-    "to": 28397,
-    "reason": "the [studio] extra (issue #1782): cli/main.py learns the missing-extra refusal and the doctor's studio line, release_check's dependency guard learns the core-plus-studio list, and the README quick start and CONTRIBUTING's dev setup name the extra",
-    "issue": "#1782"
-   },
-   {
-    "from": 28397,
-    "to": 28797,
-    "reason": "README grew 400 bytes carrying the two routes in the lead — the #1977 rework's item 2 correction (#2480): the agent route stated as proved, the arriving hedge scoped to the local route",
-    "issue": "#2480"
-   },
-   {
-    "from": 28797,
-    "to": 28807,
-    "reason": "the served demo (issue #2456), re-saved on the merged tree: the demo flag and its public-name declaration on the CLI and the serving shell; the front door, config and decision records of the same change",
-    "issue": "#2456"
-   },
-   {
-    "from": 28807,
-    "to": 30452,
-    "reason": "the roadmap re-cut: the roadmap's lines now hold the board's live programme — 302 items over 24 milestones; ROADMAP.md and the README block render that programme",
-    "issue": "#2497"
-   },
-   {
-    "from": 30452,
-    "to": 30456,
-    "reason": "the roadmap re-cut: the rendered programme's final sizes after the release-check cure and the board's movement during the act",
-    "issue": "#2497"
-   },
-   {
-    "from": 30456,
-    "to": 30461,
-    "reason": "the roadmap render carries DD #2517's new item (M17, studio-rebuild) and the code-map declares the GameRight prove row for the routes join (#2517, #2367)",
-    "issue": "#2517"
-   }
-  ]
- },
+    "path": "README.md",
+    "bytes": 30704,
+    "raises": [
+      {
+        "from": 28376,
+        "to": 28383,
+        "reason": "ROADMAP.md,README.md,design/code-map.md",
+        "issue": "#1956"
+      },
+      {
+        "from": 28383,
+        "to": 28397,
+        "reason": "the [studio] extra (issue #1782): cli/main.py learns the missing-extra refusal and the doctor's studio line, release_check's dependency guard learns the core-plus-studio list, and the README quick start and CONTRIBUTING's dev setup name the extra",
+        "issue": "#1782"
+      },
+      {
+        "from": 28397,
+        "to": 28797,
+        "reason": "README grew 400 bytes carrying the two routes in the lead \u2014 the #1977 rework's item 2 correction (#2480): the agent route stated as proved, the arriving hedge scoped to the local route",
+        "issue": "#2480"
+      },
+      {
+        "from": 28797,
+        "to": 28807,
+        "reason": "the served demo (issue #2456), re-saved on the merged tree: the demo flag and its public-name declaration on the CLI and the serving shell; the front door, config and decision records of the same change",
+        "issue": "#2456"
+      },
+      {
+        "from": 28807,
+        "to": 30452,
+        "reason": "the roadmap re-cut: the roadmap's lines now hold the board's live programme \u2014 302 items over 24 milestones; ROADMAP.md and the README block render that programme",
+        "issue": "#2497"
+      },
+      {
+        "from": 30452,
+        "to": 30456,
+        "reason": "the roadmap re-cut: the rendered programme's final sizes after the release-check cure and the board's movement during the act",
+        "issue": "#2497"
+      },
+      {
+        "from": 30456,
+        "to": 30461,
+        "reason": "the roadmap render carries DD #2517's new item (M17, studio-rebuild) and the code-map declares the GameRight prove row for the routes join (#2517, #2367)",
+        "issue": "#2517"
+      },
+      {
+        "from": 30461,
+        "to": 30704,
+        "reason": "README grew by the concept-doc pointers and the public demo-link cure (issue #2674)",
+        "issue": "#2674"
+      }
+    ]
+  },
  {
   "path": "ROADMAP.md",
   "bytes": 111971,
