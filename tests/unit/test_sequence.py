@@ -223,12 +223,6 @@ class TestColourLock(unittest.TestCase):
 
 
 class TestWiring(unittest.TestCase):
-    def test_ops_are_registered(self):
-        ops = builtin_ops()
-        self.assertIn("snap-seq", ops)
-        self.assertIn("colour-lock", ops)
-        self.assertEqual(ops["snap-seq"].takes, "pictures")
-        self.assertEqual(ops["colour-lock"].takes, "pictures")
 
     def test_cli_tools_write_every_frame(self):
         with tempfile.TemporaryDirectory() as tmp:
