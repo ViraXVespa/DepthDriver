@@ -897,6 +897,96 @@ class Corroborate(unittest.TestCase):
         det = cor.proportion_determination({"front": ref, "reference": None})
         self.assertEqual(det["outcome"], cor.INDETERMINATE, det)
 
+    def test_the_determination_sets_the_head_read_aside_where_the_head_is_absent(self):
+        # DD #2627: the headless entries of the v2 set corroborated
+        # an oversized head at both bars — head step 3.6283,
+        # occupancy 1.5343, bands 0–1 at 2.109 and 2.0743 — on
+        # silhouettes whose tops are shoulder-wide: the missing-
+        # part check's own head test settles the head absent on
+        # the same step read (mesh step at or over the gone line
+        # against a reference showing a distinct head). The
+        # determination now sets the head read aside: the head
+        # leg does not fire, the head's bands' excess is recorded
+        # as set aside rather than counted, and the verdict
+        # settles on the bands that remain. Synthetic profiles in
+        # the v2 read's own numbers.
+        def profile(widths, masses, centre):
+            return {"bands": [
+                {"band": b, "width_share": widths[b], "mass_share": masses[b],
+                 "width_units": widths[b], "left": centre[b], "centre": centre[b],
+                 "right": centre[b], "left_reach": 0.0, "right_reach": 0.0}
+                for b in range(10)],
+                "height": 100, "width": 100, "bbox": [0, 0, 100, 100]}
+
+        ref = profile([0.3832, 0.4579, 1.0] + [0.59] * 7,
+                      [0.0679, 0.0727, 0.1933] + [0.095] * 7,
+                      [0.5381, 0.5381] + [0.5] * 8)
+        headless = profile([1.5, 1.6614, 1.0] + [0.59] * 7,
+                           [0.1432, 0.1508, 0.1897] + [0.095] * 7,
+                           [0.8256, 0.8256] + [0.5] * 8)
+        det = cor.proportion_determination(
+            {"front": headless, "reference": {"profile": ref}})
+        self.assertEqual(det["outcome"], cor.REFUTED, det)
+        self.assertEqual(det["measurements"]["head_premise"], "absent")
+        self.assertEqual(det["measurements"]["excess_bands"], [])
+        self.assertEqual(
+            [e["band"] for e in det["measurements"]["head_bands_set_aside"]],
+            [0, 1])
+        self.assertIsNone(det["measurements"]["part"])
+        self.assertIn("set aside", det["reason"])
+        # The gate is the head's, not the silhouette's: an excess
+        # outside the head's bands still corroborates on the same
+        # headless profile, under its own part.
+        fat_leg = profile([1.5, 1.6614, 1.0] + [0.59] * 7,
+                          [0.1432, 0.1508, 0.1897, 0.095, 0.095, 0.171]
+                          + [0.095] * 4,
+                          [0.8256, 0.8256] + [0.5] * 8)
+        det = cor.proportion_determination(
+            {"front": fat_leg, "reference": {"profile": ref}})
+        self.assertEqual(det["outcome"], cor.CORROBORATED, det)
+        self.assertNotEqual(det["measurements"]["part"], "head")
+
+    def test_the_determination_reads_a_between_the_lines_head_as_a_head(self):
+        # DD #2627: the gate's edge is the gone line, not the held
+        # line. The duplicated construction's mesh head step reads
+        # 0.8624 — between the lines, where the missing-part check
+        # itself abstains — and its corroboration stands on the
+        # band leg (bands 0–1 at 1.7172 and 1.9298, the second
+        # head's mass). The gate does not reach it: no premise is
+        # recorded failed, and the claim stands with part head.
+        def profile(widths, masses, centre):
+            return {"bands": [
+                {"band": b, "width_share": widths[b], "mass_share": masses[b],
+                 "width_units": widths[b], "left": centre[b], "centre": centre[b],
+                 "right": centre[b], "left_reach": 0.0, "right_reach": 0.0}
+                for b in range(10)],
+                "height": 100, "width": 100, "bbox": [0, 0, 100, 100]}
+
+        ref = profile([0.3832, 0.4579, 1.0] + [0.59] * 7,
+                      [0.0679, 0.0727, 0.1933] + [0.095] * 7,
+                      [0.5381, 0.5381] + [0.5] * 8)
+        doubled = profile([0.80, 0.8624, 1.0] + [0.59] * 7,
+                          [0.1166, 0.1403, 0.1897] + [0.095] * 7,
+                          [0.215, 0.215] + [0.5] * 8)
+        det = cor.proportion_determination(
+            {"front": doubled, "reference": {"profile": ref}})
+        self.assertEqual(det["outcome"], cor.CORROBORATED, det)
+        self.assertEqual(det["measurements"]["part"], "head")
+        self.assertNotIn("head_premise", det["measurements"])
+
+    def test_the_determination_abstains_on_a_panelled_mesh(self):
+        # DD #2627, the object rule at the determination: the
+        # panelled figure's front silhouette is the plaque's
+        # outline — its head step reads the rectangle's top and
+        # corroborated an oversized head at the #2607 bar. Where
+        # the panel verdict stands on the mesh, the determination
+        # reads indeterminate, naming the verdict, as the
+        # missing-part check does (DD #2626).
+        det = cor.proportion_determination(self.ctx_panel)
+        self.assertEqual(det["outcome"], cor.INDETERMINATE, det)
+        self.assertIn("panel", det["reason"])
+        self.assertIn("fill", det["measurements"])
+
     def test_a_side_claim_settles_on_its_own_side(self):
         # #2140: the claim's recorded side is read. Two legs both on
         # the left: the side claim corroborates per-side while the
