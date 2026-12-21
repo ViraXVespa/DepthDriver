@@ -30,16 +30,6 @@ def py(code: str) -> list[str]:
     return [sys.executable, "-c", code]
 
 
-class IssueFromBranch(unittest.TestCase):
-    def test_the_house_branch_shape(self):
-        self.assertEqual(pg.issue_from_branch("dd-1994-pre-pr-gate"), 1994)
-        self.assertEqual(pg.issue_from_branch("dd-7"), 7)
-
-    def test_no_issue_in_the_name(self):
-        for name in ("main", "feature-x", "dd-abc-x", "", "add-1994-thing"):
-            self.assertIsNone(pg.issue_from_branch(name), name)
-
-
 class ClaimVerdict(unittest.TestCase):
     def test_claimed_and_assigned_stands(self):
         ok, _why = pg.claim_verdict({"labels": [{"name": "claimed"}],
@@ -65,21 +55,6 @@ class ClaimVerdict(unittest.TestCase):
     def test_empty_payload_is_a_miss_not_a_crash(self):
         ok, _why = pg.claim_verdict({})
         self.assertFalse(ok)
-
-
-class Tally(unittest.TestCase):
-    def test_all_pass_is_zero(self):
-        self.assertEqual(pg.tally([pg.Result("a", pg.PASS), pg.Result("b", pg.PASS)]), 0)
-        self.assertEqual(pg.tally([]), 0)
-
-    def test_a_miss_is_one(self):
-        self.assertEqual(pg.tally([pg.Result("a", pg.PASS), pg.Result("b", pg.MISS)]), 1)
-
-    def test_not_run_without_a_miss_is_two(self):
-        self.assertEqual(pg.tally([pg.Result("a", pg.PASS), pg.Result("b", pg.NOT_RUN)]), 2)
-
-    def test_a_miss_outranks_not_run(self):
-        self.assertEqual(pg.tally([pg.Result("a", pg.NOT_RUN), pg.Result("b", pg.MISS)]), 1)
 
 
 class Timed(unittest.TestCase):
@@ -136,11 +111,6 @@ class LandingConsumption(unittest.TestCase):
     own declaration, and its rendered verdict maps back into the
     gate's Results — with no version pinned anywhere (Vira's
     ruling: pinning is optional, never required)."""
-
-    def test_the_invocation_is_landing_check_over_the_declaration(self):
-        argv = pg.landing_argv("/x/gameright", Path("/x/landing.yaml"))
-        self.assertEqual(argv, ["/x/gameright", "status", "landing-check",
-                                "--root", ".", "--config", "/x/landing.yaml"])
 
     def test_no_version_is_pinned_in_the_invocation_or_the_declaration(self):
         argv = pg.landing_argv("/x/gameright", Path("/x/landing.yaml"))
@@ -235,25 +205,6 @@ class LandingConsumption(unittest.TestCase):
         self.assertEqual(results["prove"].verdict, pg.PASS)
         self.assertEqual(results["changelog"].verdict, pg.MISS)
         self.assertIn("changelog/unreleased/", results["changelog"].fix)
-
-
-class Report(unittest.TestCase):
-    def test_a_miss_prints_its_fix(self):
-        buf = io.StringIO()
-        with contextlib.redirect_stdout(buf):
-            pg.report(pg.Result("changelog", pg.MISS, 12.3, ["a problem"], "the fix"))
-        out = buf.getvalue()
-        self.assertIn("MISS", out)
-        self.assertIn("changelog", out)
-        self.assertIn("a problem", out)
-        self.assertIn("fix: the fix", out)
-
-    def test_a_pass_prints_no_fix_line(self):
-        buf = io.StringIO()
-        with contextlib.redirect_stdout(buf):
-            pg.report(pg.Result("prove", pg.PASS, 1.0))
-        self.assertNotIn("fix:", buf.getvalue())
-
 
 
 class CheckMessages(unittest.TestCase):

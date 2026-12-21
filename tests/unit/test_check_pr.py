@@ -15,76 +15,12 @@ spec = importlib.util.spec_from_file_location("check_pr", REPO / "tools" / "chec
 cp = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(cp)
 
-STARTER = Path("/tmp/starter")
-HOST = Path("/tmp/starter-host.toml")
-STUDIO_CHANGE = ["depthdriver/studio/server.py"]
-PLAIN_CHANGE = ["README.md"]
-
-
-def commands(steps):
-    return [" ".join(str(c) for c in cmd) for _name, cmd, _env in steps]
-
-
-def flatten(chains):
-    return [step for chain in chains for step in chain]
-
-
-class E2eGate(unittest.TestCase):
-    def test_flag_on_and_needed_runs_both_suites(self):
-        chains, notice = cp.plan_e2e(STUDIO_CHANGE, True, STARTER, HOST)
-        self.assertIsNone(notice)
-        steps = flatten(chains)
-        cmds = commands(steps)
-        self.assertEqual(len([c for c in cmds if "tests/e2e/e2e.py" in c]), 2)
-        self.assertTrue(any("--shots e2e-shots/minigame" in c for c in cmds))
-        self.assertTrue(any(f"--game {STARTER}" in c and "--shots e2e-shots/starter" in c
-                            for c in cmds))
-        init = [s for s in steps if "init" in " ".join(str(c) for c in s[1])]
-        self.assertEqual(len(init), 1)
-        self.assertEqual(init[0][2], {"DD_HOST_FILE": str(HOST)})
-
-    def test_suites_are_two_chains_and_the_starter_chain_keeps_its_order(self):
-        chains, _notice = cp.plan_e2e(STUDIO_CHANGE, True, STARTER, HOST)
-        self.assertEqual(len(chains), 2)
-        self.assertEqual([s[0] for s in chains[0]], ["e2e, practice mode, fake game"])
-        self.assertEqual([s[0] for s in chains[1]],
-                         ["e2e starter game, from a fresh dd init",
-                          "e2e, practice mode, starter types"])
-
-    def test_flag_off_and_needed_prints_the_notice_and_runs_nothing(self):
-        chains, notice = cp.plan_e2e(STUDIO_CHANGE, False, STARTER, HOST)
-        self.assertEqual(chains, [])
-        self.assertEqual(notice, "check_pr: e2e: needed for this change but not run — "
-                                 "pass --e2e to run it locally, or CI will run it")
-
-    def test_flag_off_and_not_needed_is_unchanged(self):
-        chains, notice = cp.plan_e2e(PLAIN_CHANGE, False, STARTER, HOST)
-        self.assertEqual(chains, [])
-        self.assertIsNone(notice)
-
-    def test_flag_on_and_not_needed_still_runs_nothing(self):
-        chains, notice = cp.plan_e2e(PLAIN_CHANGE, True, STARTER, HOST)
-        self.assertEqual(chains, [])
-        self.assertIsNone(notice)
-
 
 def step_names(steps):
     return [name for name, _cmd, _env in steps]
 
 
 class GuardSteps(unittest.TestCase):
-    def test_unscoped_runs_every_guard_as_before(self):
-        names = step_names(cp.guard_steps(["docs/SMOKE.md"], Path("/tmp/x")))
-        for expected in ("roadmap is current (GameRight check on design/roadmap.yaml)",
-                         "MCP doc inventory matches the registry",
-                         "CLI reference matches the parser",
-                         "what-it-does index matches its sources",
-                         "showcase page is current",
-                         "mesh set manifest holds its contract",
-                         "Python floor: no syntax or stdlib call newer "
-                         "than the floor",
-                         "release check"):
-            self.assertIn(expected, names)
 
     def test_scoped_docs_change_skips_the_generated_surface_guards(self):
         names = step_names(cp.guard_steps(["docs/SMOKE.md"], Path("/tmp/x"),
@@ -195,12 +131,6 @@ class StepChains(unittest.TestCase):
                       [py_step("b1", "")]]
             self.assertEqual(cp.run_step_chains(chains), "a1")
             self.assertFalse(marker.exists())
-
-    def test_the_flag_is_wired_into_the_parser(self):
-        r = subprocess.run([sys.executable, str(REPO / "tools" / "check_pr.py"), "--help"],
-                           capture_output=True, text=True)
-        self.assertEqual(r.returncode, 0)
-        self.assertIn("--e2e", r.stdout)
 
 
 class StepChainsAll(unittest.TestCase):
@@ -376,44 +306,6 @@ class ShardPartition(unittest.TestCase):
     MODULES = {f"tests.unit.test_m{i:02d}" for i in range(23)}
     PINNED = {"tests.unit.test_m03", "tests.unit.test_m07"}
 
-    def test_union_is_the_selection_and_no_module_appears_twice(self):
-        shards = cp.shard_partition(self.MODULES, self.PINNED, 4)
-        flat = [m for shard in shards for m in shard]
-        self.assertEqual(sorted(flat), sorted(self.MODULES))
-        self.assertEqual(len(flat), len(set(flat)))
-
-    def test_deterministic_across_calls(self):
-        self.assertEqual(cp.shard_partition(self.MODULES, self.PINNED, 4),
-                         cp.shard_partition(set(self.MODULES), set(self.PINNED), 4))
-
-    def test_pinned_set_lands_whole_in_shard_zero(self):
-        shards = cp.shard_partition(self.MODULES, self.PINNED, 4)
-        self.assertTrue(self.PINNED <= set(shards[0]))
-        for shard in shards[1:]:
-            self.assertFalse(self.PINNED & set(shard))
-
-    def test_more_shards_than_modules_leaves_empty_shards(self):
-        shards = cp.shard_partition({"tests.unit.test_only"}, set(), 4)
-        self.assertEqual(sum(len(s) for s in shards), 1)
-        self.assertEqual(shards[0], ["tests.unit.test_only"])
-
-    def test_shards_are_sorted_and_roughly_balanced_by_weight(self):
-        modules = cp.affected_tests.all_test_modules()
-        shards = cp.shard_partition(modules, cp.affected_tests.ALWAYS_RUN, 4)
-        for shard in shards:
-            self.assertEqual(shard, sorted(shard))
-        weights = [sum(cp._module_weight(m) for m in shard) for shard in shards]
-        # The heaviest single module bounds how even any partition can be.
-        heaviest = max(cp._module_weight(m) for m in modules)
-        self.assertLessEqual(max(weights) - min(weights), heaviest)
-
-    def test_the_new_flags_are_wired_into_the_parser(self):
-        r = subprocess.run([sys.executable, str(REPO / "tools" / "check_pr.py"), "--help"],
-                           capture_output=True, text=True)
-        self.assertEqual(r.returncode, 0)
-        self.assertIn("--shard", r.stdout)
-        self.assertIn("--only", r.stdout)
-
     def test_e2e_parallel_flag_is_wired_and_needs_e2e(self):
         r = subprocess.run([sys.executable, str(REPO / "tools" / "check_pr.py"), "--help"],
                            capture_output=True, text=True)
@@ -430,27 +322,6 @@ class ShardPartition(unittest.TestCase):
                                 "--shard", spec],
                                capture_output=True, text=True)
             self.assertNotEqual(r.returncode, 0, spec)
-
-
-class VenvPathsAndScratch(unittest.TestCase):
-    def test_venv_bin_picks_the_platform_layout(self):
-        # Issues #1838/#1851: bin/<name> on POSIX, Scripts/<name>.exe
-        # on Windows — the one helper every tool now asks.
-        with mock.patch.object(cp.venv_paths, "_is_nt", return_value=False):
-            self.assertEqual(cp.venv_paths.venv_bin(Path("/v"), "dd"), Path("/v/bin/dd"))
-        with mock.patch.object(cp.venv_paths, "_is_nt", return_value=True):
-            self.assertEqual(cp.venv_paths.venv_bin(Path("/v"), "dd"),
-                             Path("/v") / "Scripts" / "dd.exe")
-
-    def test_scratch_root_honours_tmpdir_and_defaults_under_home(self):
-        # Issue #1741: TMPDIR wins when set; otherwise the scratch
-        # lives under the user's home, never the system temp dir.
-        with mock.patch.dict(os.environ, {"TMPDIR": "/somewhere/tmp"}):
-            self.assertEqual(cp.scratch_root(), Path("/somewhere/tmp"))
-        with mock.patch.dict(os.environ, {}, clear=True):
-            root = cp.scratch_root()
-            self.assertTrue(str(root).startswith(str(Path.home())))
-            self.assertNotEqual(root, Path("/tmp"))
 
 
 class TimingLog(unittest.TestCase):

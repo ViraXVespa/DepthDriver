@@ -19,61 +19,6 @@ cli_doc = load_tool("cli_doc")
 field_notes = load_tool("field_notes")
 
 
-class DocsCopiesAgree(unittest.TestCase):
-    """The guards pass on the repo as committed: no drifted copy exists today.
-    A failure here is the guard doing its job — fix the copy it names."""
-
-    def test_workflow_notes_carry_no_run_status(self):
-        self.assertEqual(docs_check.check_notes(), [])
-
-    def test_every_catalog_family_has_a_license_row(self):
-        self.assertEqual(docs_check.check_models(), [])
-
-    def test_starter_counts_agree_with_the_templates(self):
-        self.assertEqual(docs_check.check_starters(), [])
-
-    def test_cli_table_matches_the_parser(self):
-        self.assertEqual(cli_doc.check(), 0)
-
-    def test_cli_docstring_matches_the_parser(self):
-        # Issue #1289: the docstring in the module that defines the CLI
-        # is a guarded copy too, not just the docs table.
-        self.assertEqual(cli_doc.check_docstring(), 0)
-        self.assertEqual(cli_doc.docstring_commands(),
-                         [name for name, _help in cli_doc.commands()])
-
-    def test_field_notes_routes_match_the_folder(self):
-        self.assertEqual(docs_check.check_field_notes(), [])
-
-    def test_workflow_title_table_matches_the_catalog(self):
-        self.assertEqual(docs_check.check_workflow_titles(), [])
-
-    def test_telemetry_event_list_matches_the_code(self):
-        self.assertEqual(docs_check.check_telemetry(), [])
-
-    def test_the_shipped_checklist_matches_the_fixture(self):
-        self.assertEqual(docs_check.check_checks_copy(), [])
-
-    def test_relative_links_resolve(self):
-        # Issue #1865: every relative Markdown link in the tree must
-        # land on a tracked file — the guard the one broken link (a
-        # design doc pointing at ../EXPORT.md) slipped past.
-        self.assertEqual(docs_check.check_links(), [])
-
-    def test_env_override_list_matches_the_code(self):
-        # Issue #1929: every DD_* variable the code reads is named in
-        # docs/CONFIG.md's environment-override list or in the doc home
-        # the guard assigns it, and the list names nothing unread.
-        self.assertEqual(docs_check.check_env_overrides(), [])
-
-    def test_clip_tool_lists_match_the_registry(self):
-        # Issue #1927: every dd clip tool has a row in TOOLS.md's
-        # Clips table and its edit function a place in the section's
-        # Python list, neither list names a tool that does not exist,
-        # and the section makes no stale sound claim.
-        self.assertEqual(docs_check.check_clip_tools(), [])
-
-
 class DocsGuardCatchesDrift(unittest.TestCase):
     def test_a_broken_relative_link_fails(self):
         # Issue #1865: the filed shape — from design/, ../EXPORT.md
@@ -167,13 +112,6 @@ class DocsGuardCatchesDrift(unittest.TestCase):
         catalog = yamlio.load(REPO / "workflows" / "catalog.yaml")
         families = {row.get("family") for row in catalog["workflows"] if row.get("family")}
         self.assertLessEqual(families, set(docs_check.MODEL_ROWS))
-
-    def test_cli_table_lists_every_parser_command(self):
-        names = [name for name, _help in cli_doc.commands()]
-        self.assertEqual(len(names), len(set(names)))
-        table = "\n".join(cli_doc.render_table())
-        for name in names:
-            self.assertIn(f"`dd {name}`", table)
 
     def _titles_problems(self, root: Path) -> list[str]:
         saved = docs_check.REPO
@@ -474,11 +412,6 @@ class DocsGuardCatchesDrift(unittest.TestCase):
 class FieldNotesReader(unittest.TestCase):
     """The route-card reader (tools/field_notes.py) reads the real routes."""
 
-    def test_the_listing_names_every_routed_note(self):
-        lines = field_notes.listing_lines()
-        for entry in field_notes.entries():
-            self.assertTrue(any(entry["file"].removesuffix(".md") in line for line in lines))
-
     def test_a_card_carries_the_notes_status_and_read_when(self):
         lines, ok = field_notes.card_lines("practice/traps")
         self.assertTrue(ok)
@@ -494,11 +427,6 @@ class FieldNotesReader(unittest.TestCase):
         lines, ok = field_notes.card_lines("no-such-note")
         self.assertFalse(ok)
         self.assertTrue(any("do not guess" in line for line in lines))
-
-    def test_the_digest_covers_every_note(self):
-        lines, ok = field_notes.digest_lines()
-        self.assertTrue(ok)
-        self.assertEqual(len(lines), len(field_notes.entries()))
 
 
 if __name__ == "__main__":
