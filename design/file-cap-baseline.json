@@ -2768,7 +2768,7 @@
   },
  {
     "path": "tools/claims.py",
-    "bytes": 34852,
+    "bytes": 35704,
     "raises": [
       {
         "from": 26914,
@@ -2799,6 +2799,12 @@
         "to": 34852,
         "reason": "the verify-only adoption re-states standing text in four baselined files: the claim check's failure form in tools/claims.py (issue #2370), the commit-time generation form in tools/docs_check.py and tools/docs_gen.py, and the carried sorter as the machinery in design/issue-organization.md (issue #2478)",
         "issue": "#2478"
+      },
+      {
+        "from": 34852,
+        "to": 35704,
+        "reason": "the release takes the active label off with claimed in the same act that frees the hold, so a released issue does not stay marked active (issue #2548)",
+        "issue": "#2548"
       }
     ]
   },

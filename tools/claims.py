@@ -11,7 +11,9 @@ Run by .github/workflows/claims.yml with the built-in GITHUB_TOKEN only (standar
 Settings live in .github/claims.yml. State lives on the issue itself, read as a ledger (issue #2532,
 adopting GameRight's claims form): the binding comments — a comment opening `/claim` or `/release`
 is the act and its record — the `claimed` label, the `desk:` label a claim moves and its release
-returns, and the assignee. The bot's own success paths post nothing, so nothing else needs storing.
+returns, and the assignee. A release also takes off `active`, the claim's board companion, in that
+same act (issue #2548); the claim path still applies `claimed` alone. The bot's own success paths
+post nothing, so nothing else needs storing.
 Its sweep's two act comments (the warning, the idle release) carry a `dd-claims-sweep` mark and
 stand outside the read, the way GameRight's claims sweep marks its own.
 """
@@ -40,6 +42,9 @@ DEFAULTS = {
     "maintainer_associations": ["OWNER", "MEMBER", "COLLABORATOR"],
     "desks": [],
 }
+# The board companion of a claim. The claim path does not apply it;
+# a release removes it with the claim label (issue #2548).
+ACTIVE_LABEL = "active"
 CLOSING = re.compile(r"\b(?:close[sd]?|fix(?:es|ed)?|resolve[sd]?)\s*:?\s+(?:[\w.-]+/[\w.-]+)?#(\d+)", re.I)
 SWEEP_MARKER = re.compile(r"<!--\s*" + SWEEP_MARK + r":(\w+)((?:\s+\w+=\S+)*)\s*-->")
 LEGACY_RELEASE = re.compile(r"<!--\s*dd-claims:release\b")
@@ -375,9 +380,20 @@ class Claims:
         return "released"
 
     def _free(self, number: int, issue: dict, who: str, why: str, claim_comment: dict | None = None) -> None:
+        """Free the hold: the assignee, and the whole claim label set.
+
+        The set is the configured claim label (`claimed`) and `active`,
+        its board companion (issue #2548). The claim path applies
+        `claimed` only and is unchanged; a release that left `active`
+        standing kept the issue reading as held. Each label comes off
+        only when it stands, so a claim wearing just `claimed` still
+        releases."""
         self.gh.remove_assignees(number, [who])
-        if self.label in issue["labels"]:
-            self.gh.remove_label(number, self.label)
+        standing = set(issue["labels"])
+        for label in (self.label, ACTIVE_LABEL):
+            if label in standing:
+                self.gh.remove_label(number, label)
+                standing.remove(label)
         self._return_desk(number, issue, who, claim_comment)
 
     def _return_desk(self, number: int, issue: dict, who: str, claim_comment: dict | None) -> None:
