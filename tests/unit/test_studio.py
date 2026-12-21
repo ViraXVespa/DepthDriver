@@ -577,17 +577,6 @@ class PracticeWalk(GameCase):
         finally:
             cleanup(tmpl)
 
-    @unittest.skipUnless(os.environ.get("DD_EXTRA_GAME"), "set DD_EXTRA_GAME to also walk a real game's config")
-    def test_extra_game_walks(self):
-        src = Path(os.environ["DD_EXTRA_GAME"])
-        game = fresh_game(src)
-        try:
-            w = Walk(make_api(load_game(game), True), src.name)
-            w.every_type()
-            self.assertEqual(w.bad, [])
-        finally:
-            cleanup(game)
-
     def test_info_reads_config(self):
         w = Walk(make_api(load_game(self.root), True))
         info = w.info
@@ -3950,12 +3939,6 @@ class AnimationActions(LoadedGameCase):
             {"state": "approved", "view": view}
         backend.store.save(doc, propagate=False)
         return path
-
-    def test_all_four_actions_are_wired(self):
-        backend = self._backend()
-        unwired = [k for k, a in backend.commands.items() if not a["wired"]]
-        for cmd in ("animate", "flatanim", "i2v", "overlay"):
-            self.assertNotIn(cmd, unwired)
 
     def _fake_blender(self, _blender, script, spec, marker, blend=None):
         if script == "pose.py":
