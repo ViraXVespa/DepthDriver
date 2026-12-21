@@ -1537,7 +1537,7 @@
   },
  {
     "path": "depthdriver/mesh/corroborate.py",
-    "bytes": 95343,
+    "bytes": 95302,
     "raises": [
       {
         "from": 38074,
@@ -1607,7 +1607,7 @@
       },
       {
         "from": 90423,
-        "to": 95343,
+        "to": 95302,
         "reason": "DD #2640: the voiding leg's substance read \u2014 the piece-form read behind the declaration gate in corroborate.py and the counting rules' substance rescue in protocol.py, with their tests",
         "issue": "#2640"
       }
