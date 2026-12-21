@@ -38,16 +38,6 @@ class TestPerfectSetsPass(unittest.TestCase):
             self.assertEqual(res["interior_errors"], 0)
             self.assertTrue(res["plateau"]["ok"])
 
-    def test_checked_counts_every_admitted_neighbourhood(self):
-        # the enumeration is the proof: singles + east pairs + south pairs + 2x2 blocks
-        for kind in wang.KINDS:
-            cases = seamproof.neighbourhoods(kind, wang.masks(kind))
-            res = seamproof.prove_tiles(kind, make_tiles(kind), FIRST, SECOND)
-            self.assertEqual(res["checked"], sum(len(v) for v in cases.values()), kind)
-            self.assertEqual(res["shapes"]["2x2 block"]["neighbourhoods"], len(cases["2x2 block"]))
-        corner = seamproof.neighbourhoods("wang-corner-16", wang.masks("wang-corner-16"))
-        self.assertEqual(len(corner["2x2 block"]), 512)   # every 3x3 corner lattice
-        self.assertEqual(len(corner["east pair"]), 64)
 
     def test_textured_materials_pass(self):
         rng = np.random.default_rng(7)

@@ -28,7 +28,9 @@ engine 2D skeleton (Godot Skeleton2D) imports.
 A part the segmentation finds nothing for is a plain-words failure, never a silent
 empty layer. A part whose completion run fails keeps its visible pixels only and
 says so in the report — the rig is still usable, that part just has nothing behind
-its visible area.
+its visible area. A part whose slug is a file the rig itself writes in that folder
+(``rest`` and ``stack``) is refused in the same words as two parts that would share
+a layer file, before anything is written over those files.
 """
 from __future__ import annotations
 
@@ -147,7 +149,14 @@ def build_rig(game, image_path: Path, parts: list[str], *, dest: Path, type_id: 
         raise CutoutError("name the parts first, in back-to-front draw order")
     if len(parts) > 24:
         raise CutoutError("at most 24 parts in one rig")
-    seen_slugs: dict[str, str] = {}
+    # rest.png and stack.png are this function's own files in the rig folder
+    # (parts.json is not a part-layer name). A part slug that matches one is
+    # the same clash as two parts sharing a layer, so it takes that refusal
+    # and nothing is written over the rig's file (issue #1877).
+    seen_slugs: dict[str, str] = {
+        "rest": "the rig's own rest.png",
+        "stack": "the rig's own stack.png",
+    }
     for part in parts:
         key = slug(part)
         if key in seen_slugs:

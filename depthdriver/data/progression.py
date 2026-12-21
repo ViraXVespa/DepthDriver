@@ -35,8 +35,7 @@ from __future__ import annotations
 
 import copy
 
-from depthdriver import yamlio
-from depthdriver.config.load import Game
+from depthdriver.config.load import Game, read_or_refuse
 from depthdriver.config.schema import validate as validate_schema
 
 PROGRESSION_SCHEMA = "dd.progression/1"
@@ -57,7 +56,7 @@ def load_progression(game: Game) -> dict:
     path = game.content / PROGRESSION_FILE
     if not path.is_file():
         return {"schema": PROGRESSION_SCHEMA, "flags": [], "conditions": []}
-    doc = yamlio.load(path) or {}
+    doc = read_or_refuse(path, PROGRESSION_FILE) or {}
     problems = validate_schema(doc, "progression", PROGRESSION_FILE)
     if problems:
         raise ValueError("; ".join(problems))

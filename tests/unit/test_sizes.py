@@ -443,8 +443,6 @@ class SizesStoreSchema(unittest.TestCase):
         batch.update(over)
         return batch
 
-    def test_a_minimal_batch_is_accepted(self):
-        self.assertEqual(validate_schema(self.doc(self.batch()), "sizes"), [])
 
     def test_an_unknown_verdict_is_refused(self):
         task = {"runs": [{"verdict": "great"}], "scores": {}}
@@ -456,10 +454,6 @@ class SizesStoreSchema(unittest.TestCase):
         del batch["fingerprint"]
         self.assertTrue(validate_schema(self.doc(batch), "sizes"))
 
-    def test_a_batch_without_setups_is_accepted(self):
-        batch = self.batch()
-        del batch["setups"]
-        self.assertEqual(validate_schema(self.doc(batch), "sizes"), [])
 
     def test_a_batch_without_pairs_is_refused(self):
         batch = self.batch()

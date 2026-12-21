@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":34852,"issue":"#2548","path":"tools/claims.py","reason":"the release takes the active label off with claimed in the same act that frees the hold, so a released issue does not stay marked active (issue #2548)","to":35704}]

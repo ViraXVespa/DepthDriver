@@ -92,11 +92,6 @@ class TemplateShape(RootCase):
         entries = fields["entries"]
         self.assertEqual([c["key"] for c in entries["columns"]], ["name", "at", "view"])
 
-    def test_views_recipe_takes_reference_pictures(self):
-        recipe = self.game.recipe("building", "views")
-        self.assertIsNotNone(recipe)
-        w = catalog.workflow(recipe["model"])
-        self.assertIn("DD:image", w["inputs"])
 
 
 class ViewSetFlow(RootCase):

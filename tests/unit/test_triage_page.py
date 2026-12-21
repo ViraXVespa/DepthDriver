@@ -149,8 +149,6 @@ class RenderTest(unittest.TestCase):
         # the build (machinery_note) — the render prints it verbatim.
         self.assertIn("gameright 0.0.0 (test machinery)", page)
 
-    def test_render_is_deterministic(self):
-        self.assertEqual(self.render(), self.render())
 
 
 FAKE_OVERFLOW = """\

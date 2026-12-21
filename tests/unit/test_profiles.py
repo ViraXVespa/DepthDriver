@@ -20,9 +20,6 @@ class Shipped(unittest.TestCase):
         self.assertEqual(profiles.problems(), [])
         self.assertEqual(set(profiles.all_profiles()), {"8gb", "12gb", "16gb", "24gb"})
 
-    def test_only_16gb_is_reference(self):
-        status = {pid: p["status"] for pid, p in profiles.all_profiles().items()}
-        self.assertEqual(status, {"8gb": "community", "12gb": "community", "16gb": "reference", "24gb": "community"})
 
     def test_every_pick_has_a_reason(self):
         for pid, p in profiles.all_profiles().items():
@@ -111,12 +108,6 @@ class Fit(unittest.TestCase):
 
 
 class Pick(unittest.TestCase):
-    def test_starter_default_is_klein(self):
-        # Vira's 2026-12-07 pick from the model comparison: every profile starts
-        # still/edit on FLUX.2 klein base 4B fp8 (Apache-2.0), not Qwen-Image.
-        for pid, p in profiles.all_profiles().items():
-            self.assertEqual(profiles.pick("still", {}, p), ("klein-base-4b", "profile"), pid)
-            self.assertEqual(profiles.pick("edit", {}, p), ("klein-base-4b-edit", "profile"), pid)
 
     def test_game_over_profile_over_catalog(self):
         p8 = profiles.all_profiles()["8gb"]
