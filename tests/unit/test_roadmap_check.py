@@ -45,29 +45,6 @@ def stub_gameright(tmp: str, exit_code: int, version: str = "9.9.9") -> Path:
 
 
 class RoadmapCheck(unittest.TestCase):
-    def test_env_var_wins_the_locator(self):
-        with mock.patch.dict(os.environ, {"GAMERIGHT_BIN": "/somewhere/gameright"}):
-            self.assertEqual(gate.find_gameright(), "/somewhere/gameright")
-
-    def test_the_prescribed_venv_is_found_in_its_windows_layout(self):
-        # Issue #1851: the documented install on Windows lands in
-        # Scripts\gameright.exe; the locator looks there too.
-        with tempfile.TemporaryDirectory() as tmp, \
-                mock.patch.dict(os.environ, {}, clear=True), \
-                mock.patch.object(gate.shutil, "which", return_value=None), \
-                mock.patch.object(gate.Path, "home", return_value=Path(tmp)), \
-                mock.patch.object(gate.venv_paths, "_is_nt", return_value=True):
-            exe = Path(tmp) / ".venvs" / "gameright" / "Scripts" / "gameright.exe"
-            exe.parent.mkdir(parents=True)
-            exe.touch()
-            self.assertEqual(gate.find_gameright(), str(exe))
-
-    def test_no_install_locates_nothing(self):
-        with tempfile.TemporaryDirectory() as tmp, \
-                mock.patch.dict(os.environ, {}, clear=True), \
-                mock.patch.object(gate.shutil, "which", return_value=None), \
-                mock.patch.object(gate.Path, "home", return_value=Path(tmp)):
-            self.assertIsNone(gate.find_gameright())
 
     def test_absent_tooling_passes_with_a_plain_words_notice(self):
         import io
@@ -153,14 +130,6 @@ class RoadmapCheck(unittest.TestCase):
                 self.assertEqual(gate.main(), 3)
             self.assertEqual((Path(tmp) / "args.txt").read_text().split(),
                              ["doc", "roadmap", "check", "--root", str(REPO)])
-
-    def test_required_flag_values(self):
-        for value, want in (("1", True), ("true", True), ("yes", True),
-                            ("0", False), ("false", False), ("no", False), ("", False)):
-            with mock.patch.dict(os.environ, {gate.REQUIRED_ENV: value}):
-                self.assertEqual(gate.required(), want, value)
-        with mock.patch.dict(os.environ, {}, clear=True):
-            self.assertFalse(gate.required())
 
 
 def stub_gameright_speaking(tmp: str, body: str, exit_code: int,

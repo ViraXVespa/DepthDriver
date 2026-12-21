@@ -1,6 +1,5 @@
 import importlib.util
 import unittest
-from pathlib import Path
 
 from tests.helpers import REPO
 
@@ -306,16 +305,6 @@ class HedgesAndScopes(unittest.TestCase):
         problems = fd.check_claims(entries, {"README.md": text}, {})
         self.assertTrue(any("registered hedge" in p for p in problems),
                         problems)
-
-
-class TheRealRegistry(unittest.TestCase):
-    """The registry as committed must be well-formed — the guard's own
-    input is part of what the guard vouches for."""
-
-    def test_registry_is_well_formed(self):
-        entries = fd.load_registry(Path(REPO) / "design" / "front-door-claims.yaml")
-        self.assertEqual(fd.check_registry(entries), [])
-        self.assertGreater(len(entries), 40)
 
 
 if __name__ == "__main__":

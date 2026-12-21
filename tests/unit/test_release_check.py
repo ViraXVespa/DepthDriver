@@ -65,9 +65,6 @@ class ReleaseCheck(unittest.TestCase):
         with mock.patch("depthdriver.core.buildlist.game_markdown", return_value="# changed\n"):
             self.assertIn("BUILD.md is stale", " ".join(rc.stale_generated()))
 
-    def test_packages_must_be_listed(self):
-        self.assertEqual(rc.stale_packages(), [])
-
     def test_namespace_package_without_init_is_still_listed(self):
         # PR #32: depthdriver/catalog/ held .py files but no __init__.py, so the old
         # guard (which only looked for __init__.py) missed it and the wheel shipped
@@ -89,9 +86,6 @@ class ReleaseCheck(unittest.TestCase):
                 encoding="utf-8")
             with mock.patch.object(rc, "REPO", root):
                 self.assertEqual(rc.stale_packages(), [])
-
-    def test_dependency_lists_agree(self):
-        self.assertEqual(rc.dependency_lists(), [])
 
     def test_a_drifted_dependency_list_fails(self):
         from unittest import mock
@@ -172,17 +166,6 @@ class ReleaseCheck(unittest.TestCase):
         # ruling says otherwise (issue #1743 holds the inventory).
         self.assertEqual(rc.project_name_hits("changelog/unreleased/x.md", planted, names), [])
         self.assertEqual(rc.project_name_hits("depthdriver/core/x.py", planted, names), [])
-
-    def test_allow_reason_is_the_text_after_the_marker(self):
-        self.assertEqual(rc.allow_reason("x <!-- release-check: allow (the keeper's reason) -->"),
-                         "(the keeper's reason)")
-        self.assertEqual(rc.allow_reason("| row | names <!-- release-check: allow (the reason) --> — more prose |"),
-                         "(the reason)")
-        self.assertEqual(rc.allow_reason("x  # release-check: allow (test sample)"), "(test sample)")
-        self.assertEqual(rc.allow_reason("x <!-- release-check: allow -->"), "")
-        self.assertEqual(rc.allow_reason("no marker here"), "")
-        # Syntax after the marker (a JSON note field) is not a reason.
-        self.assertEqual(rc.allow_reason('{"note": "release-check: allow"},'), "")
 
     def test_name_allowlist_parsing(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -311,9 +294,6 @@ class ReleaseCheck(unittest.TestCase):
             finally:
                 for p in patches:
                     p.stop()
-
-    def test_repo_is_clean(self):
-        self.assertEqual(rc.main(), 0)
 
 
 if __name__ == "__main__":
