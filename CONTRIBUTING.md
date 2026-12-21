@@ -25,15 +25,25 @@ So two people (or two agents) never build the same thing without knowing, **clai
 and keep a **draft pull request** open so anyone can take over if you go quiet. Claiming is a comment on the issue;
 GitHub Actions does the rest with the built-in token.
 
-1. **`/claim`** (as the first line of a comment on an open issue). You are assigned, the issue gets the `claimed`
-   label, and a comment tells you what to do next. If someone already holds it, you get a friendly note naming them
-   and roughly when it frees up. One claimant per issue; one person can hold up to **10** open claims.
+1. **Claim with one comment in the canonical form**: the comment opens with **`/claim`** and carries `Agent:`,
+   `Address:` and `Date:` lines —
+
+   ```
+   /claim
+   Agent: <who is claiming, and for whom>
+   Address: <the work, named>
+   Date: <YYYY-MM-DD>
+   ```
+
+   The `Address:` line is the key the claim derivation reads, so a claim without one does not register. You are
+   assigned and the issue gets the `claimed` label. If someone already holds it, you get a friendly note naming
+   them and roughly when it frees up. One claimant per issue; one person can hold up to **40** open claims.
 2. **Open a draft PR right away**, from your branch or fork, with `Closes #N` in its description, and **push your
    work in progress to it regularly**. That draft PR is the handoff point.
 3. **Check in at least every 90 minutes.** Any of these counts as activity: a push to the PR, a comment from you on
    the issue or the PR, or a `/checkin` comment (on the issue or the PR).
 4. **A claim frees itself when work goes quiet.** With no activity you get a warning at **90 minutes**, and the claim
-   is released at **2 hours** (unassigned, `claimed` label removed). The release comment links your draft PR, and the
+   is released at **150 minutes** (about 2½ hours; unassigned, `claimed` label removed). The release comment links your draft PR, and the
    next person continues from it instead of starting over (`gh pr checkout N`, push to their own branch or fork, open
    a new draft PR that mentions yours, or ask a maintainer for access).
 5. **Finished?** Run the checks, mark the PR **ready for review**, and tell whoever sent you. **Stopping?** Comment
@@ -41,13 +51,15 @@ GitHub Actions does the rest with the built-in token.
 
 Good to know:
 
-- A sweep runs every 30 minutes, and GitHub's scheduler can run late, so a release happens **about** 2 hours after
-  the last activity, not to the minute. The timings live in [.github/claims.yml](.github/claims.yml) (`warn_minutes`,
+- A sweep runs hourly, and GitHub's scheduler can run late, so a release happens **about** 150 minutes (about
+  2½ hours) after the last activity, not to the minute. The timings live in [.github/claims.yml](.github/claims.yml) (`warn_minutes`,
   `release_minutes`, `max_active_claims`); the schedule is in `.github/workflows/claims.yml`.
+- Closing the issue frees the claim whole at the close — unassigned, `claimed` label removed — whether or not
+  the work went quiet.
 - A push counts by its commit time, so pushing old commits does not keep a claim alive; a comment does.
-- No issue for it yet? Open one, then `/claim` it. Issues a maintainer assigned by hand are not claimable.
+- No issue for it yet? Open one, then claim it. Issues a maintainer assigned by hand are not claimable.
 - A soft check on every PR warns (it never fails) when the PR is not linked (`Closes #N`) to an issue its author claimed.
-- **From the command line**, or for an agent: `gh issue comment N --repo ViraXVespa/DepthDriver --body "/claim"`, then
+- **From the command line**, or for an agent: `gh issue comment N --repo ViraXVespa/DepthDriver --body $'/claim\nAgent: <who is claiming, and for whom>\nAddress: <the work, named>\nDate: <YYYY-MM-DD>'`, then
   `gh issue view N --repo ViraXVespa/DepthDriver --json assignees,labels` to confirm you were assigned. The logic is
   `tools/claims.py`, tested without GitHub by `tests/unit/test_claims.py`.
 
