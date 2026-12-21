@@ -15,16 +15,22 @@ Design docs describe the tool; protocol docs describe how agents work; never mix
 one file. Operator and how-to docs stay in `docs/`.
 
 1. **Claim before you start.** Pick an open issue nobody holds (look for `good first issue`, or a roadmap item),
-   then comment `/claim`: `gh issue comment N --repo ViraXVespa/DepthDriver --body "/claim"`. Confirm with
-   `gh issue view N --repo ViraXVespa/DepthDriver --json assignees,labels` that you are assigned. If someone holds
+   then claim it with one comment in the canonical form — the comment opens with `/claim` and carries `Agent:`,
+   `Address:` and `Date:` lines (the `Address:` line is the key the claim derivation reads, so a claim without
+   one does not register):
+   `gh issue comment N --repo ViraXVespa/DepthDriver --body $'/claim\nAgent: <who is claiming, and for whom>\nAddress: <the work, named>\nDate: <YYYY-MM-DD>'`.
+   Confirm with
+   `gh issue view N --repo ViraXVespa/DepthDriver --json assignees,labels` that you are assigned and the `claimed`
+   label stands. If someone holds
    it, pick another. If the issue already has an earlier open PR from a released claim, continue from it
    (`gh pr checkout N`, push to your own branch or fork) instead of starting over. The claims bot caps how
    many one person may hold at once (`max_active_claims` in `.github/claims.yml`).
 2. **Open a draft PR immediately** from your branch or fork, with a standalone `Refs #N` line (a Refs line, not a
    closing keyword — the issue closes on its evidence, not on the PR), and push work in progress to it
    regularly. **Check in at least every 90 minutes** (a push, a comment, or a `/checkin` comment). With no activity
-   you get a warning at 90 minutes and the claim is released at about 2½ hours (the sweep runs hourly and
-   can run late); the next agent then continues from your draft PR. One topic per PR.
+   you get a warning at 90 minutes and the claim is released at 150 minutes (about 2½ hours; the sweep runs hourly
+   and can run late, so a release happens about then, not to the minute); the next agent then continues from your
+   draft PR. One topic per PR.
 3. **Follow the repo rules.**
    - **Workflow-first:** anything that makes pixels, meshes, audio or video is a saved ComfyUI workflow (UI format,
      `DD:*` titles, saved empty); Python only fills inputs and does non-generative work. Reuse the image tools
