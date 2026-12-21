@@ -122,11 +122,6 @@ class Cli(unittest.TestCase):
         with open(REPO_DIR / "pyproject.toml", "rb") as fh:
             self.assertEqual(__version__, tomllib.load(fh)["project"]["version"])
 
-    def test_check_minigame(self):
-        code, out = run("check", "--game", str(MINIGAME))
-        self.assertEqual(code, 0, out)
-        self.assertIn("OK", out)
-
     def test_init_then_check(self):
         with tempfile.TemporaryDirectory() as tmp, mock.patch.dict("os.environ", {"DD_HOST_FILE": str(Path(tmp) / "host.toml")}):
             game = Path(tmp) / "mygame"

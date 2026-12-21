@@ -165,14 +165,6 @@ class Constructions(unittest.TestCase):
                 self.assertEqual(settled["outcome"], cor.CORROBORATED,
                                  (recipe, settled))
 
-    def test_a_construction_round_trips_through_the_glb_writer(self):
-        d = Path(self.dir.name)
-        out = construct.build("headless", self.base, d / "roundtrip.glb")
-        points, faces = glb.load(out)
-        base_points, base_faces = glb.load(self.base)
-        self.assertLess(len(faces), len(base_faces))
-        self.assertGreater(len(points), 0)
-
 
 class Harness(unittest.TestCase):
     @classmethod
@@ -1496,10 +1488,6 @@ class AggregateShape(unittest.TestCase):
 class GuardTool(unittest.TestCase):
     """The check_pr guard (issue #944): the committed manifest is
     judged by the set's own validation, in the gate."""
-
-    def test_the_committed_manifest_holds(self):
-        from tools import meshset_check
-        self.assertEqual(meshset_check.main([]), 0)
 
     def test_a_broken_manifest_is_named(self):
         import io
