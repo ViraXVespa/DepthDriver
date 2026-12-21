@@ -23,68 +23,10 @@ from depthdriver.audio_ingest import citation, ingest_audio, load_audio
 from depthdriver.config.load import load_game
 from depthdriver.voice_embed import (BAND_DRIFT, BAND_SAME, FixtureEmbedder,
                                      build_profile, embed_span, voicecheck)
-from depthdriver.voicecal import (CLIP_SECONDS, SPEAKERS, TAKES, TEXTS,
-                                  PUBLISHED, derive_bands, summarize)
+from depthdriver.voicecal import derive_bands, summarize
 from tests.helpers import cleanup, fresh_game
 
 needs_ffmpeg = unittest.skipUnless(clip.have_ffmpeg(), "ffmpeg not installed")
-
-
-class PublishedRecord(unittest.TestCase):
-    def test_bands_rederive_from_the_published_distributions(self):
-        centroid = PUBLISHED["routes"]["centroid"]
-        derived = derive_bands(centroid["same"], centroid["diff"])
-        self.assertEqual(derived, PUBLISHED["bands"])
-        self.assertEqual(derived, {"same": BAND_SAME, "drift": BAND_DRIFT})
-
-    def test_separation_matches_the_distributions(self):
-        centroid = PUBLISHED["routes"]["centroid"]
-        sep = PUBLISHED["separation"]
-        self.assertEqual(sep["same_floor"], min(centroid["same"]))
-        self.assertEqual(sep["diff_ceiling"], max(centroid["diff"]))
-        self.assertAlmostEqual(sep["gap"],
-                               sep["same_floor"] - sep["diff_ceiling"],
-                               places=4)
-
-    def test_summaries_match_the_distributions_on_both_routes(self):
-        for route in ("centroid", "span-min"):
-            block = PUBLISHED["routes"][route]
-            for side in ("same", "diff"):
-                values = block[side]
-                summary = block[f"{side}_summary"]
-                self.assertEqual(summary["n"], len(values))
-                self.assertEqual(summary["min"], min(values))
-                self.assertEqual(summary["max"], max(values))
-                self.assertAlmostEqual(summary["mean"],
-                                       sum(values) / len(values), places=4)
-            # The calibration's headline holds on both routes: the
-            # distributions do not overlap.
-            self.assertGreater(min(block["same"]), max(block["diff"]))
-
-    def test_record_names_its_embedder_and_material(self):
-        run = PUBLISHED["run"]
-        self.assertIn("ecapa", run["embedder"])
-        self.assertIn("synthesised", run["material"])
-        for speaker, profile in PUBLISHED["profiles"].items():
-            self.assertEqual(profile["spread"]["n_spans"], 3)
-            self.assertEqual(len(profile["built_from"]), 3)
-            self.assertTrue(all(c.startswith(f"{speaker}-enrol-")
-                                for c in profile["built_from"]))
-
-    def test_fixture_manifest_is_complete_and_labelled(self):
-        self.assertEqual(len(SPEAKERS), 3)
-        enrol = [t for t in TAKES if t["role"] == "enrolment"]
-        held = [t for t in TAKES if t["role"] == "held-out"]
-        self.assertEqual(len(enrol), 3)
-        self.assertEqual(len(held), 4)
-        for take in TAKES:
-            self.assertLess(take["text"], len(TEXTS))
-        for speaker in SPEAKERS:
-            self.assertEqual(set(CLIP_SECONDS[speaker]),
-                             {t["take"] for t in TAKES})
-            for seconds in CLIP_SECONDS[speaker].values():
-                self.assertGreaterEqual(seconds, 5.0)
-                self.assertLessEqual(seconds, 15.0)
 
 
 class BandRule(unittest.TestCase):

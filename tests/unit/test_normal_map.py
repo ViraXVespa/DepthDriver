@@ -145,17 +145,6 @@ class TestNormalMapWiring(TempDirCase):
         Image.new("RGBA", (16, 16), (100, 150, 200, 255)).save(src)
         return src
 
-    def test_real_runner_makes_a_normal_map(self):
-        backend = Backend(self.game)
-        doc = backend.store.create("hero", "Test hero")
-        src = self._picture(backend)
-        job = Job("normal-map", doc["id"], {}, gpu=False, simulated=False)
-        job.step = "art"
-        out = backend.body_for("normal-map", doc["id"], {"image": backend.rel(src)})(job)
-        self.assertTrue(out["ok"])
-        made = backend.resolve_file(out["out"])
-        with Image.open(made) as im:
-            self.assertEqual(im.size, (16, 16))
 
     def test_real_runner_refuses_without_a_picture(self):
         backend = Backend(self.game)

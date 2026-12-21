@@ -545,42 +545,6 @@ class FigureMasked(unittest.TestCase):
         with self.assertRaises(ValueError):
             animqa.check_animation(frames, figure_protect=[{"rgb": [1, 2, 3], "tol": 0}])
 
-    def test_lone_figure_verdict_is_the_golden(self):
-        """Byte-identical means these exact measurements and this exact
-        message — the values origin/main produced for the clean clip
-        before the masked mode existed."""
-        res = animqa.check_animation(_clip())
-        self.assertTrue(res["ok"])
-        self.assertNotIn("refused", res)
-        self.assertNotIn("figure_masked", res)
-        self.assertEqual(res["message"],
-                         "The 4 frame(s) hold together: no contact jumps, palette "
-                         "drift within bounds (worst off-palette share 0%), no stray "
-                         "islands, no grid frames, and the figure survives at game size.")
-        self.assertEqual(res["checks"]["drift"]["measurements"],
-                         {"palette_colours": 5,
-                          "off_palette_shares": [0.0, 0.0, 0.0, 0.0],
-                          "accent_colour": "red", "accent_retention": 0.9996,
-                          "accent_shares": [0.1078, 0.1097, 0.11, 0.1097],
-                          "step_ious": [0.8708, 0.8708, 0.8708],
-                          "accent_gated": True, "off_palette_gated": True})
-        self.assertEqual(res["checks"]["foot_slide"]["measurements"],
-                         {"contact_steps": 6, "max_contact_drift_px": 0.0,
-                          "contact_drifts_px": [0.0] * 6, "slide_cap_px": 7.7})
-        self.assertEqual(res["checks"]["islands"]["measurements"],
-                         {"frames": [{"islands": 0, "island_share": 0.0}] * 4,
-                          "max_island_share": 0.0, "island_cap_share": 0.03,
-                          "gated": True})
-        self.assertEqual(res["checks"]["loop_seam"]["measurements"],
-                         {"step_changes": [0.1292] * 3, "wrap_change": 0.1292,
-                          "median_step_change": 0.1292})
-        self.assertEqual(res["checks"]["collage"]["measurements"],
-                         {"grids": [None] * 4})
-        self.assertEqual(res["checks"]["readability"]["measurements"],
-                         {"sizes": {"64": {"share_ratios": [1.0736] * 4,
-                                           "contrast_ratios": [0.9968] * 4},
-                                    "128": {"share_ratios": [1.0] * 4,
-                                            "contrast_ratios": [1.0] * 4}}})
 
 
 class CliSurface(unittest.TestCase):

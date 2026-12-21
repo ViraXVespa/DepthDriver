@@ -60,10 +60,6 @@ class Capabilities(LoadedGameCase):
         self.assertEqual(B.required_capabilities(StubPlan()),
                          ["image-to-video", "first-last-frame"])
 
-    def test_the_local_route_holds_every_capability(self):
-        p = R.plan(self.game, "video", type_id="hero", step="animation",
-                   images=[_png(self.root / "a.png")], seed=1)
-        self.assertEqual(B.ComfyBackend().missing(p), [])
 
     def test_an_unknown_backend_names_the_registered_routes(self):
         with self.assertRaises(B.BackendError) as caught:

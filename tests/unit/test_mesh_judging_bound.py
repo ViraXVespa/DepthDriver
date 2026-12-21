@@ -54,6 +54,14 @@ Three pins, matching the issue's three legs:
     suspicion, state, claim count or voided record moved: the
     battery's figure stands at its declaration, so the
     determination adds its record and nothing else.
+    Refreshed again, for the panel determination (#2666): the
+    diff was audited the same way, and the only moved values are
+    that build's stated change — both judged records gain the
+    panel_check record (the determination over this battery's
+    figure: refuted, its front projection a figure, not a
+    panel). No suspicion, state, claim count or voided record
+    moved: the battery's figure carries no panel, so the
+    determination adds its record and nothing else.
   * reuse — the meshset harness builds an entry's context once for
     all its rows, and a context build that fails still reports
     not_run per row in the same words.

@@ -775,6 +775,20 @@ def _read_content(path: Path, where: str, problems: list[str]):
         return _UNREADABLE
 
 
+def read_or_refuse(path: Path, where: str) -> object:
+    """Read one YAML file, or refuse it in `_read_content`'s plain words.
+
+    Loaders that raise on a bad file (relations, streams, progression)
+    use this, so a file that does not parse is a reported problem from
+    `dd check` instead of a traceback (issue #1856).
+    """
+    problems: list[str] = []
+    doc = _read_content(path, where, problems)
+    if doc is _UNREADABLE:
+        raise ValueError(problems[0])
+    return doc
+
+
 def load_game(root: Path) -> Game:
     root = Path(root).resolve()
     problems: list[str] = []
