@@ -18,7 +18,7 @@ local only: no network socket, no HTTP listener, no login. The game folder is fo
 (`--game`, else this folder or its parents). It holds one studio Backend for that game for the whole session
 and runs until its input closes. Standard output carries only the protocol: anything the server wants to say to
 a person (startup notes, errors about the game folder) goes to standard error, so an agent reading stdout never
-sees it. The first of those notes is the substrate announcement (issue #844): the DepthDriver version, the
+sees the notes. The first of those notes is the substrate announcement (issue #844): the DepthDriver version, the
 checkout stamp of the code the process loaded, and the interpreter, so a resident server's log names what it
 is from its first line — and the `server_info` tool reports the same stamp on request, naming it when the
 checkout has since moved. The announcement and the tool also carry the checkout's currency (issue #1116):
@@ -29,7 +29,12 @@ rather than reporting itself current. If the folder is not a DepthDriver store (
 server cannot start, and the refusal travels the protocol stream as well as standard error (issue #2061):
 the process answers every request with the one JSON-RPC error naming the state and the remedy
 (`dd init DIR`), so a client reads the diagnosis on the stream it reads everything else on — never just
-a closed stream — and exits when the stream closes. `--write` turns writes on; without it the server is read-only (below). `--by NAME` signs writes;
+a closed stream — and exits when the stream closes. The same shape covers every other way the session dies before it is
+serving (issue #2572): an argument the command does not accept, a session that exits while starting, and any other
+startup failure whose words would otherwise stay on standard error or vanish as the pipe closes. That reason is
+printed on standard error and, when standard input is not a terminal, answered on every request as the one JSON-RPC
+error; the process then exits when the stream closes. On a terminal, where no client is listening, it still exits
+at once with the reason on standard error. `--write` turns writes on; without it the server is read-only (below). `--by NAME` signs writes;
 otherwise the host file's `[me]` name, like `dd data`.
 
 **Protocol.** JSON-RPC 2.0, one message per line on standard input/output.
