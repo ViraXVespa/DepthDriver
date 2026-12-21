@@ -545,8 +545,47 @@ def correction_plan(
     return {"action": "prompt", "adds": adds, "negatives": negatives, "failed": list(failed)}
 
 
+def _tag_keys(text: str) -> list[str]:
+    keys = []
+    for part in text.split(","):
+        key = " ".join(part.split()).lower()
+        if key:
+            keys.append(key)
+    return keys
+
+
+def _whole_tags_hold(text: str, line: str) -> bool:
+    """True when every comma-separated tag in line is already a whole tag.
+
+    The match ignores case and spacing inside a tag. A shorter tag inside
+    a longer one does not count (issue #1884).
+    """
+    wanted = _tag_keys(line)
+    if not wanted:
+        return True
+    have = set(_tag_keys(text))
+    return all(key in have for key in wanted)
+
+
+def _whole_words_hold(text: str, line: str) -> bool:
+    """True when line's words already occur in order as whole words.
+
+    A word inside a longer word does not count (issue #1884). Letter case
+    is ignored, and punctuation between words is not part of the match.
+    """
+    words = re.findall(r"\w+", line)
+    if not words:
+        return True
+    pattern = r"(?<!\w)" + r"\W+".join(re.escape(word) for word in words) + r"(?!\w)"
+    return re.search(pattern, text, flags=re.IGNORECASE) is not None
+
+
 def _append_once(text: str, line: str, *, comma: bool) -> str:
-    if line in text:
+    # Presence is a whole tag (comma form) or whole words (sentence form),
+    # never a raw substring: a repair is not already there just because its
+    # text sits inside a longer word or tag (issue #1884).
+    held = _whole_tags_hold(text, line) if comma else _whole_words_hold(text, line)
+    if held:
         return text
     if comma:
         return (text.rstrip(", ") + ", " + line).lstrip(", ")
