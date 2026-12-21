@@ -2261,14 +2261,18 @@ def upload_lore(store: Store, filename: str, text: str, name: str | None = None,
     """An uploaded markdown file becomes a `lore` subject, through the same layer as every
     other write. The file's text is the lore facet; the original file is kept next to the
     record (`subjects/lore/<id>.md`). Plain markdown only: any other file, an empty file, or
-    one over the size limit is refused in plain words and nothing is written. The text is
-    stored as-is and never fetched or run, so image links and markup in it stay inert text."""
+    one over the size limit is refused in plain words and nothing is written. A leading
+    byte-order mark is dropped before the name is read and before anything is stored.
+    The text is never fetched or run, so image links and markup in it stay inert text."""
     if not filename or not isinstance(filename, str):
         raise ValueError("say which file this is")
     if "/" in filename or "\\" in filename:
         raise ValueError("say the file name, not a path")
     if Path(filename).suffix.lower() not in LORE_EXTS:
         raise ValueError("upload a markdown file (.md)")
+    # Only a leading U+FEFF is a byte-order mark; one later in the text stays (issue #1895).
+    if isinstance(text, str):
+        text = text.removeprefix("\ufeff")
     if not isinstance(text, str) or not text.strip():
         raise ValueError("the file is empty")
     if len(text.encode("utf-8")) > MAX_LORE_BYTES:
