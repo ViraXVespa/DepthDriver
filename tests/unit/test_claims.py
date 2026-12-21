@@ -315,6 +315,22 @@ class Release(unittest.TestCase):
         self.assertEqual([cm["body"] for cm in self.gh.issues[7]["comments"]], ["/claim"])
         self.assertEqual(claim_act(self.gh, self.c, 7, "bo"), "claimed")   # and someone else can take it
 
+    def test_release_takes_the_active_label_off_with_claimed(self):
+        # Issue #2548: the claim's board companion `active` is not this
+        # bot's to apply (the claim path stands as it is), but a release
+        # that left it standing still read as held. Both labels come off
+        # in the same act; a label outside the claim set stays.
+        gh, c = make()
+        gh.add_issue(7, labels=["desk:pool", "blocked"])
+        claim_act(gh, c, 7, "ana", desk="cutter")
+        gh.add_label(7, "active")
+        self.assertIn("active", gh.issues[7]["labels"])
+        self.assertIn("claimed", gh.issues[7]["labels"])
+        self.assertIn("desk:cutter", gh.issues[7]["labels"])
+        self.assertEqual(c.release_by(7, "ana", "NONE"), "released")
+        self.assertEqual(sorted(gh.issues[7]["labels"]), ["blocked", "desk:pool"])
+        self.assertEqual(gh.issues[7]["assignees"], [])
+
     def test_maintainer_releases_anyones_claim(self):
         self.assertEqual(self.c.release_by(7, "maint", "OWNER"), "released")
         self.assertEqual(self.gh.issues[7]["assignees"], [])
@@ -383,6 +399,15 @@ class Sweep(unittest.TestCase):
         self.assertIn("free again", body)
         self.assertIn("#20", body)
         self.assertEqual(self.sweep(gh, at(170)), [])                      # nothing left to look at
+
+    def test_the_idle_release_takes_the_active_label_off_with_claimed(self):
+        # The sweep frees a hold through the same act as /release, so the
+        # `active` companion comes off there too (issue #2548).
+        gh = self.claimed()
+        gh.add_label(7, "active")
+        self.assertEqual(self.sweep(gh, at(150)), [(7, "released")])
+        self.assertEqual(gh.issues[7]["labels"], [])
+        self.assertEqual(gh.issues[7]["assignees"], [])
 
     def test_release_without_any_pr_says_so(self):
         gh = self.claimed()
