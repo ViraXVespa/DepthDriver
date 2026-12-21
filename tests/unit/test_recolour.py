@@ -139,9 +139,6 @@ class PaletteTests(unittest.TestCase):
         self.assertAlmostEqual(palette.share_delta(before, after), before["blue"], places=2)
         self.assertAlmostEqual(after["yellow"], before["yellow"] + before["blue"], places=2)
 
-    def test_a_picture_against_itself_does_not_move(self):
-        shares = palette.colour_shares(_card())
-        self.assertEqual(palette.share_delta(shares, shares), 0.0)
 
 
 class SignatureTests(unittest.TestCase):

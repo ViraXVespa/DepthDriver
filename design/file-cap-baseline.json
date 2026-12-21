@@ -751,7 +751,7 @@
   },
  {
     "path": "depthdriver/data/__init__.py",
-    "bytes": 209593,
+    "bytes": 209838,
     "raises": [
       {
         "from": 161972,
@@ -842,12 +842,18 @@
         "to": 209593,
         "reason": "the treatments system grows the files it extends: the scene check, the imaging CLI op table, the panel composition call sites, the film compile and job; design/story-scenes.md gains the treatments section",
         "issue": "#2550"
+      },
+      {
+        "from": 209593,
+        "to": 209838,
+        "reason": "lore upload drops a leading byte-order mark before the name is read and the text is stored, and the upload command reads the file as utf-8-sig and refuses a file that is not UTF-8 in plain words (issue #1895)",
+        "issue": "#1895"
       }
     ]
   },
  {
     "path": "depthdriver/data/cli.py",
-    "bytes": 117361,
+    "bytes": 117614,
     "raises": [
       {
         "from": 103812,
@@ -908,6 +914,12 @@
         "to": 117361,
         "reason": "issue #1013 piece C, the subject LoRA slot: register-lora (CLI + MCP twin + its doc rows), the subject tier in the style merge and composition, the run plan's subject-LoRA read, the verb-registration exemption, and the regenerated MCP/what-it-does inventories the new verb requires",
         "issue": "#1013"
+      },
+      {
+        "from": 117361,
+        "to": 117614,
+        "reason": "lore upload drops a leading byte-order mark before the name is read and the text is stored, and the upload command reads the file as utf-8-sig and refuses a file that is not UTF-8 in plain words (issue #1895)",
+        "issue": "#1895"
       }
     ]
   },
@@ -957,13 +969,19 @@
   },
  {
     "path": "depthdriver/data/train.py",
-    "bytes": 22291,
+    "bytes": 26655,
     "raises": [
       {
         "from": null,
         "to": 22291,
         "reason": "piece B (issue #1013): depthdriver/data/train.py lands whole as the kohya training runner module; its growth record stands in design/baseline-growth.d/1013-piece-b-train-lora.json",
         "issue": "#1013"
+      },
+      {
+        "from": 22291,
+        "to": 26655,
+        "reason": "the musubi dataset-config translation (issue #2668): the runner gains the flux2-klein run's dialect translation of the shared dataset config (the key sets it knows, the plain-words refusal on a drifted key, the TOML scalar form) applied at the run-folder copy; its growth record stands in design/baseline-growth.d/2668-2668-train-config-musubi.json",
+        "issue": "#2668"
       }
     ]
   },
@@ -1042,17 +1060,23 @@
     ]
   },
  {
-  "path": "depthdriver/drivers/cutout.py",
-  "bytes": 16820,
-  "raises": [
-   {
-    "from": 14122,
-    "to": 16820,
-    "reason": "the #1920 whole-canvas stack check: the stacking measurement, attribution and extension accounting in build_rig",
-    "issue": "#1920"
-   }
-  ]
- },
+    "path": "depthdriver/drivers/cutout.py",
+    "bytes": 17413,
+    "raises": [
+      {
+        "from": 14122,
+        "to": 16820,
+        "reason": "the #1920 whole-canvas stack check: the stacking measurement, attribution and extension accounting in build_rig",
+        "issue": "#1920"
+      },
+      {
+        "from": 16820,
+        "to": 17413,
+        "reason": "a part whose slug is rest or stack takes the duplicate-layer refusal, so the rig never writes over its own rest.png and stack.png",
+        "issue": "#1877"
+      }
+    ]
+  },
  {
   "path": "depthdriver/drivers/keyset.py",
   "bytes": 77544,
@@ -2774,7 +2798,7 @@
   },
  {
     "path": "tools/claims.py",
-    "bytes": 34852,
+    "bytes": 35704,
     "raises": [
       {
         "from": 26914,
@@ -2805,6 +2829,12 @@
         "to": 34852,
         "reason": "the verify-only adoption re-states standing text in four baselined files: the claim check's failure form in tools/claims.py (issue #2370), the commit-time generation form in tools/docs_check.py and tools/docs_gen.py, and the carried sorter as the machinery in design/issue-organization.md (issue #2478)",
         "issue": "#2478"
+      },
+      {
+        "from": 34852,
+        "to": 35704,
+        "reason": "the release takes the active label off with claimed in the same act that frees the hold, so a released issue does not stay marked active (issue #2548)",
+        "issue": "#2548"
       }
     ]
   },
@@ -2928,7 +2958,7 @@
  },
  {
     "path": "tools/gpu_feeder.py",
-    "bytes": 57608,
+    "bytes": 62229,
     "raises": [
       {
         "from": null,
@@ -2977,6 +3007,12 @@
         "to": 57608,
         "reason": "the feeder's staging pickup (issue #2638): the harvest-confirmed removal, its derivation and guard helpers, and the cycle state that names its holds",
         "issue": "#2638"
+      },
+      {
+        "from": 57608,
+        "to": 62229,
+        "reason": "tools/gpu_feeder.py grows: the staging pickup generalizes to every done job whose staging stands (direct-submit jobs settle in their harvest record), DD #2656",
+        "issue": "#2656"
       }
     ]
   },

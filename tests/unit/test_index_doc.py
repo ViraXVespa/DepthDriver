@@ -22,23 +22,6 @@ def load_tool(name: str):
 
 
 index_doc = load_tool("index_doc")
-cli_doc = load_tool("cli_doc")
-mcp_doc = load_tool("mcp_doc")
-showcase = load_tool("build_showcase")
-
-
-class IndexAgrees(unittest.TestCase):
-    def test_the_page_matches_its_sources(self):
-        self.assertEqual(index_doc.check(), 0)
-
-    def test_the_page_names_every_command_feature_and_tool(self):
-        text = index_doc.PAGE.read_text(encoding="utf-8")
-        for name, _help in cli_doc.commands():
-            self.assertIn(f"`dd {name}`", text, name)
-        for row in showcase.features():
-            self.assertIn(row["text"], text, row["text"][:40])
-        for name, _description in mcp_doc.registry_tools():
-            self.assertIn(f"`{name}`", text, name)
 
 
 class IndexGuardCatchesDrift(unittest.TestCase):

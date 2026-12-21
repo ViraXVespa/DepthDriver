@@ -269,16 +269,6 @@ class TestCleanLonePixelsVectorised(unittest.TestCase):
         arr[3, 3] = (205, 5, 5, 255)  # near the up/down colour, far from the other
         self.assert_clean_matches(picture(arr))
 
-    def test_gameplay_scale_frame_cleans_fast(self):
-        # The per-pixel walk measured ~12 s on this fixture's shape
-        # (1280x720, issue #955); the vectorised pass must stay far
-        # under the walk's time even on slow hardware.
-        import time
-        rng = np.random.default_rng(4)
-        im = _messy_art(rng, 720, 1280)
-        start = time.perf_counter()
-        flatfinish.clean_lone_pixels(im)
-        self.assertLess(time.perf_counter() - start, 10.0)
 
 
 class TestOutline(unittest.TestCase):

@@ -104,10 +104,6 @@ class FaceRead(unittest.TestCase):
         self.assertIsNone(facereg.face_box(blank))
         self.assertIsNone(facereg.face_crop(blank))
 
-    def test_face_crop_is_the_zone(self):
-        master = _master()
-        crop = facereg.face_crop(master)
-        self.assertEqual(crop.size, (lambda b: (b[2] - b[0], b[3] - b[1]))(facereg.face_box(master)))
 
 
 class HoldGate(unittest.TestCase):

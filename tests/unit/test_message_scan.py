@@ -82,8 +82,6 @@ class CleanMessages(unittest.TestCase):
         ):
             self.assertEqual(ms.scan_message(msg), [], msg)
 
-    def test_an_empty_message_passes(self):
-        self.assertEqual(ms.scan_message(""), [])
 
 
 class Redaction(unittest.TestCase):

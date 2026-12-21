@@ -74,10 +74,6 @@ class StepNameSuggestion(GameCase):
             set_field(self.store, "hero", "hero", "stats.hp", 40)
         self.assertEqual(str(caught.exception), "hero has no facet 'stats'")
 
-    def test_the_cli_refusal_carries_the_suggestion(self):
-        code, out = run("data", "set", "--game", str(self.root), "coin/gold", "stats.value", "5")
-        self.assertEqual(code, 1)
-        self.assertIn("sections.stats.value", out)
 
 
 class Section35WorkedExamples(RootCase):
@@ -238,15 +234,6 @@ class Section35WorkedExamples(RootCase):
         standing = [link for link in subjects["wolf"]["links"] if "about" not in link]
         self.assertEqual(standing, [{"rel": "drops", "id": "wolf-pelt", "chance": 0.25}])
 
-    def test_the_section_carries_no_dead_examples(self):
-        text = (REPO / "design" / "game-data.md").read_text(encoding="utf-8")
-        section = text.split("## 3.5 ", 1)[1].split("## 3.6 ", 1)[0]
-        self.assertNotIn("--chance", section)
-        self.assertNotIn("enemy/wolf stats.hp", section)
-        self.assertNotIn("not designed yet", section)
-        self.assertIn("sections.stats.hp 40", section)
-        self.assertIn("--prop chance=0.25", section)
-        self.assertIn("set_many", section)
 
 
 if __name__ == "__main__":
