@@ -1161,13 +1161,19 @@
   },
  {
     "path": "depthdriver/drivers/review.py",
-    "bytes": 32954,
+    "bytes": 34348,
     "raises": [
       {
         "from": 30753,
         "to": 32984,
         "reason": "issues #2149, #2150, #2151, #2152: the checklist review's charge/settle agreement \u2014 one reply contract with no verdict field, the facing denomination and abstention, the frame-named scale charge",
         "issue": "#2149"
+      },
+      {
+        "from": 32954,
+        "to": 34348,
+        "reason": "prompt repair matches a whole tag or whole words instead of a raw substring, so a fix inside a longer word or tag is still added",
+        "issue": "#1884"
       }
     ]
   },
