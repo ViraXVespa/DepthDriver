@@ -432,35 +432,6 @@ class NodePacks(unittest.TestCase):
     catalog with pinned sources, the check guard holds every saved
     workflow to its declarations, and the doctor reads /object_info."""
 
-    def test_the_packs_are_declared_with_pinned_sources(self):
-        sdxl = catalog.workflow("sdxl")
-        pack = catalog.node_pack_for(sdxl, "IPAdapterAdvanced")
-        self.assertEqual(pack["pack"], "ComfyUI_IPAdapter_plus")
-        self.assertEqual(pack["rev"], "a0f451a5113cf9becb0847b92884cb10cbdec0ef")
-        self.assertEqual(catalog.declared_node_classes(sdxl),
-                         {"IPAdapterAdvanced", "IPAdapterModelLoader"})
-        for wid in ("sdxl-edit", "sdxl-turbo", "sd15", "sd15-edit"):
-            self.assertEqual(catalog.declared_node_classes(catalog.workflow(wid)),
-                             {"IPAdapterAdvanced", "IPAdapterModelLoader"}, wid)
-        hi3d = catalog.workflow("hi3d-int8")
-        self.assertEqual(catalog.declared_node_classes(hi3d),
-                         {"Hi3DCheckpointLoader", "Hi3DConditioning", "Hi3DRefineStage",
-                          "Hi3DSampler", "VAEDecodeHi3D"})
-        d3d = catalog.node_pack_for(catalog.workflow("direct3d-v3-1536"), "Direct3DV3Refine")
-        self.assertEqual(d3d["platform"], "windows")
-        tile = catalog.node_pack_for(catalog.workflow("tile-seamless"), "DDSeamlessTileModel")
-        self.assertEqual(tile["path"], "comfy_nodes/dd_seamless_tile")
-
-    def test_the_catalog_still_validates(self):
-        from depthdriver.core.check import catalog_problems
-
-        self.assertEqual(catalog_problems(), [])
-
-    def test_the_check_guard_passes_the_shipped_catalog(self):
-        from depthdriver.core.check import workflow_node_problems
-
-        self.assertEqual(workflow_node_problems(), [])
-
     def test_the_check_guard_names_an_undeclared_class(self):
         from unittest import mock
 

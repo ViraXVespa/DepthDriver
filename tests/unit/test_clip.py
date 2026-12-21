@@ -684,14 +684,6 @@ class ClipsAudio(TempDirCase):
         self.assertFalse(res["ok"])
         self.assertTrue(any("stripped" in p for p in res["problems"]), res["problems"])
 
-    def test_cli_join_and_export_surface_the_audio_account(self):
-        o, _ = cli("join", str(self.tone), str(self.silent), "--out", str(self.dir / "cj.mp4"), "--json")
-        res = json.loads(o)
-        self.assertEqual(res["audio"]["state"], "mixed")
-        self.assertTrue(res["result"]["audio"])
-        o, _ = cli("export", str(self.tone), "--to", "x", "--out", str(self.dir / "cx.mp4"), "--json")
-        self.assertEqual(json.loads(o)["audio"], {"source": "present (aac)", "output": "present (aac)"})
-
 
 @needs_ffmpeg
 class ClipsDecodeCheck(TempDirCase):

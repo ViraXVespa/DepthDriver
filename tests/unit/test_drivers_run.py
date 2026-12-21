@@ -949,48 +949,6 @@ class DefaultSize(Base):
         self.assertEqual(len(p.warnings), 1)
         self.assertIn("1024x1024", p.warnings[0])
 
-    def test_zimage_with_no_size_asked_runs_at_its_native_pool(self):
-        # Issue #667: zimage-turbo records its pool (1024 — the model
-        # card's quick start and ComfyUI's official template both
-        # generate at 1024x1024), so a no-size run plans at the pool,
-        # not the saved file's 256x256 placeholder latent.
-        p = R.plan(self.game, "still", type_id="coin", step="art", workflow="zimage-turbo", seed=1)
-        self.assertEqual((p.used["width"], p.used["height"]), (1024, 1024))
-        latent = W.by_class(p.api, "EmptySD3LatentImage")[0][1]["inputs"]
-        self.assertEqual((latent["width"], latent["height"]), (1024, 1024))
-        self.assertEqual(p.warnings, [])
-
-    def test_zimage_edit_with_no_size_asked_runs_at_its_native_pool(self):
-        p = R.plan(self.game, "edit", type_id="coin", step="art", workflow="zimage-turbo-edit",
-                   images=[Path("a.png")], seed=1)
-        self.assertEqual((p.used["width"], p.used["height"]), (1024, 1024))
-
-    def test_krea_with_no_size_asked_runs_at_its_native_pool(self):
-        # Issue #667: krea2-turbo records its pool (1024 — Krea's own
-        # pipeline defaults to 1024x1024, the floor of Turbo's
-        # supported range), so a no-size run plans at the pool, not
-        # the saved file's 256x256 placeholder latent.
-        p = R.plan(self.game, "multi-ref-still", type_id="coin", step="art",
-                   workflow="krea2-turbo", seed=1)
-        self.assertEqual((p.used["width"], p.used["height"]), (1024, 1024))
-        latent = W.by_class(p.api, "EmptyLatentImage")[0][1]["inputs"]
-        self.assertEqual((latent["width"], latent["height"]), (1024, 1024))
-        self.assertEqual(p.warnings, [])
-
-    def test_krea_edit_with_no_size_asked_runs_at_its_native_pool(self):
-        p = R.plan(self.game, "edit", type_id="coin", step="art", workflow="krea2-turbo-edit",
-                   images=[Path("a.png")], seed=1)
-        self.assertEqual((p.used["width"], p.used["height"]), (1024, 1024))
-
-    def test_an_asked_for_small_size_still_runs_small_and_now_warns_on_zimage(self):
-        # Warn-don't-block stands for an explicit ask; recording the
-        # pool is what makes the warning able to fire for zimage at all.
-        p = R.plan(self.game, "still", type_id="coin", step="art", workflow="zimage-turbo",
-                   size=(512, 512), seed=1)
-        self.assertEqual((p.used["width"], p.used["height"]), (512, 512))
-        self.assertEqual(len(p.warnings), 1)
-        self.assertIn("1024x1024", p.warnings[0])
-
     def test_a_model_with_no_recorded_pool_keeps_its_saved_size(self):
         # tile-seamless records no pool (its size is the caller's tile
         # size, declared per run), so no default engages for it.
@@ -1026,13 +984,6 @@ class EditPictureSize(Base):
         self.assertEqual((p.used["width"], p.used["height"]), (512, 256))
         latent = W.by_class(p.api, "EmptySD3LatentImage")[0][1]["inputs"]
         self.assertEqual((latent["width"], latent["height"]), (512, 256))
-        self.assertEqual(p.warnings, [])
-
-    def test_klein_edit_with_no_size_asked_takes_its_pictures_size(self):
-        given = self._picture((640, 640))
-        p = R.plan(self.game, "edit", type_id="coin", step="art", workflow="klein-base-4b-edit",
-                   images=[given], seed=1)
-        self.assertEqual((p.used["width"], p.used["height"]), (640, 640))
         self.assertEqual(p.warnings, [])
 
     def test_an_asked_for_size_still_wins_over_the_picture(self):

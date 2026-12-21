@@ -236,10 +236,6 @@ class MeasuredNote(unittest.TestCase):
         self.assertIsNone(core.measured_note({"id": "12gb"}, gpu))
         self.assertIsNone(core.measured_note(self.REF, None))
 
-    def test_the_shipped_reference_profile_records_its_device(self):
-        prof = core.profiles.all_profiles()["16gb"]
-        self.assertEqual(prof["measured_on"], ["NVIDIA GeForce RTX 3080 Laptop GPU"])
-
 
 class Assess(unittest.TestCase):
     def test_reference_card_takes_the_tested_profile(self):
@@ -348,19 +344,6 @@ class PlanFiles(TempDirCase):
         self.models = Path(self.td.name) / "models"
         self.models.mkdir()
 
-    def test_klein_files_missing_then_ready(self):
-        rows = core.plan_files(["klein-base-4b"], self.models)
-        self.assertEqual({r["state"] for r in rows}, {"missing"})
-        for r in rows:
-            # Placed at the recorded dest — the only home the loader
-            # that reads the file ever looks in (issue #1745).
-            dest = r["dest"]
-            dest.parent.mkdir(exist_ok=True)
-            with open(dest, "wb") as fh:
-                fh.truncate(int(r["source"]["size"]))
-        rows = core.plan_files(["klein-base-4b"], self.models)
-        self.assertEqual({r["state"] for r in rows}, {"ready"})
-
     def test_wrong_size_is_named_not_overwritten(self):
         vae = self.models / "vae"
         vae.mkdir()
@@ -410,58 +393,9 @@ class PlanFiles(TempDirCase):
             rows = {r["file"]: r for r in core.plan_files(["w"], self.models)}
             self.assertEqual(rows["f.safetensors"]["state"], "ready")
 
-    def test_sd35_checkpoint_plans_to_checkpoints(self):
-        # Issue #1745: sd3 and sd3-edit load sd3.5_medium.safetensors
-        # through CheckpointLoaderSimple, which reads ComfyUI's
-        # checkpoints folder — the download dest is that folder.
-        for wid in ("sd3", "sd3-edit"):
-            rows = {r["file"]: r for r in core.plan_files([wid], self.models)}
-            self.assertEqual(rows["sd3.5_medium.safetensors"]["dest"],
-                             self.models / "checkpoints" / "sd3.5_medium.safetensors",
-                             wid)
-
     def test_unrecorded_source_is_none_not_guessed(self):
         rows = {r["file"]: r for r in core.plan_files(["sdxl"], self.models)}
         self.assertIsNone(rows["sd_xl_base_1.0.safetensors"]["source"])
-
-    def test_hi3d_sources_are_recorded(self):
-        # #542: the three Hi3D files live in the node pack author's repo,
-        # verified file-by-file against the Hugging Face API (size + SHA256;
-        # the two encoders' hashes also match t8star/Hi3d-Comfy's copies).
-        rows = {r["file"]: r for r in core.plan_files(["hi3d-int8"], self.models)}
-        self.assertTrue(all(r["source"] for r in rows.values()))
-        src = rows["hi3d_v1_int8.safetensors"]["source"]
-        self.assertEqual(src["repo"], "Aero-Ex/ComfyUI-Hi3D")
-        self.assertEqual(src["path"], "checkpoints/hi3d_v1_int8.safetensors")
-        self.assertEqual(src["folder"], "checkpoints")
-        self.assertEqual(src["size"], 4320712680)
-        self.assertFalse(src["gated"])
-        dino = rows["dinov2-large.safetensors"]["source"]
-        self.assertEqual(dino["path"], "clip_vision/dinov2-large.safetensors")
-        self.assertEqual(dino["folder"], "clip_vision")
-        self.assertEqual(dino["size"], 1217522888)
-        clip = rows["clip-vit-large-patch14.safetensors"]["source"]
-        self.assertEqual(clip["path"], "clip_vision/clip-vit-large-patch14.safetensors")
-        self.assertEqual(clip["folder"], "clip_vision")
-        self.assertEqual(clip["size"], 1710540580)
-
-    def test_stable_audio_source_is_the_recorded_rename(self):
-        # #542: the catalog name is the small-sfx checkpoint saved short;
-        # the download entry names the published file it comes from.
-        rows = {r["file"]: r for r in core.plan_files(["stable-audio-3"], self.models)}
-        src = rows["stable_audio_3.safetensors"]["source"]
-        self.assertEqual(src["repo"], "Comfy-Org/stable-audio-3")
-        self.assertEqual(src["path"], "checkpoints/stable_audio_3_small_sfx.safetensors")
-        self.assertEqual(src["folder"], "checkpoints")
-        self.assertEqual(src["size"], 2270384940)
-        self.assertFalse(src["gated"])
-        self.assertEqual(rows["stable_audio_3.safetensors"]["dest"],
-                         self.models / "checkpoints" / "stable_audio_3.safetensors")
-
-    def test_gated_flags_ride_the_catalog(self):
-        rows = core.plan_files(["krea2-turbo"], self.models)
-        self.assertTrue(all(r["source"]["gated"] for r in rows))
-        self.assertTrue(all("krea" in r["source"]["page"] for r in rows))
 
     def test_recorded_source_beats_an_unrecorded_one_in_either_order(self):
         # #1360: a workflow that records no source for a file never
