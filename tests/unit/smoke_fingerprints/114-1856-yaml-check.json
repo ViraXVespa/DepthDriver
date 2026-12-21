@@ -2,9 +2,9 @@
   "issues": [
     "#1856"
   ],
-  "note": "The fingerprints the twenty-four tracked action cases carried until an unparseable game YAML stopped crashing dd check (issue #1856). depthdriver/config/load.py gains read_or_refuse, which reads a file through _read_content and refuses it in that helper's plain words; load_relations, load_streams and load_progression raise it, dd check reports each file as a problem and keeps checking, and _game_filters reads style/filters.yaml through the same helper so preset lookups fall back to the shipped presets — and those modules stand in the run path every action case travels, so the code each case's fingerprint carries moved for all twenty-four, though no case's ask, fixture or judge changed. Entries the laptop recorded under these read stale and are owed one re-run under the code as it now stands.",
+  "note": "The fingerprints the twenty-four tracked action cases carried until an unparseable game YAML stopped crashing dd check (issue #1856). depthdriver/config/load.py gains read_or_refuse, which reads a file through _read_content and refuses it in that helper's plain words; load_relations, load_streams and load_progression raise it, dd check reports each file as a problem and keeps checking, and _game_filters reads style/filters.yaml through the same helper so preset lookups fall back to the shipped presets \u2014 and those modules stand in the run path every action case travels, so the code each case's fingerprint carries moved for all twenty-four, though no case's ask, fixture or judge changed. Entries the laptop recorded under these read stale and are owed one re-run under the code as it now stands.",
   "pin": "PRE_1856_YAML_CHECK_ACTION_FINGERPRINTS",
-  "seq": null,
+  "seq": 114,
   "supersedes": {
     "action:body": "1082373d3eaccdb2",
     "action:correct": "c9109c2387e9eb92",

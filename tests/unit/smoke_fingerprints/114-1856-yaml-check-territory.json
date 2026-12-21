@@ -4,7 +4,7 @@
   ],
   "note": "The territory action cases' share of the same move (issue #1856): read_or_refuse in depthdriver/config/load.py, with the relations, streams and progression loaders, the check and the preset reads routed through it, changed modules that stand in the run path these thirty-five cases travel, so the code each case's fingerprint carries moved for all thirty-five, though no case's ask, fixture or judge changed. Entries the laptop recorded under these read stale and are owed one re-run under the code as it now stands.",
   "pin": "PRE_1856_YAML_CHECK_TERRITORY_ACTION_FINGERPRINTS",
-  "seq": null,
+  "seq": 114,
   "supersedes": {
     "action:animate": "ac354568e8259103",
     "action:body@boss/model": "770870f0f86ba6de",
