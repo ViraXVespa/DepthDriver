@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":55736,"issue":"#1880","path":"depthdriver/drivers/proportion.py","reason":"gates_for reads each authored bound and delta as a finite number, so a null, a non-number, and nan or inf are refused in plain words instead of crashing or leaving the gate unable to fail","to":56878}]

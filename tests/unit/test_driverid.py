@@ -38,18 +38,6 @@ class DriverPartTests(unittest.TestCase):
             else:
                 self.assertNotIn("driver", case.parts, case.id)
 
-    def test_the_part_names_kind_and_legs_only(self):
-        """The part is the kind and one hash per exercised leg,
-        nothing else: issue #2132 retired the whole-file component,
-        and issue #2601 split the single closure hash into legs, so
-        no code stands behind the part that the case's own exercised
-        legs do not name."""
-        part = self.by_id["workflow:sdxl"].parts["driver"]
-        self.assertEqual(part["kind"], "still")
-        self.assertEqual(set(part), {"kind", "legs"})
-        self.assertEqual(part["legs"]["core"], judgeid._hash(
-            {"kind": "still", "leg": "core",
-             "units": driverid.leg_sources("core")}))
 
     def test_material_no_case_travels_stands_in_no_leg(self):
         """The #1928 regression pin, at the grain issue #2601

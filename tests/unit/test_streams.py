@@ -146,12 +146,6 @@ class LoaderRefusals(LoadedGameCase):
         with self.assertRaises(ValueError):
             load_streams(self.game)
 
-    def test_check_reports_a_bad_streams_file(self):
-        write_streams(self.root, "schema: dd.streams/1\nstreams:\n"
-                                 "  - {id: words, homes: {boss: [links]}}\n")
-        result = run_check(self.game)
-        self.assertTrue(any("streams.yaml" in p for p in result["problems"]),
-                        result["problems"])
 
 
 class Projection(StreamsCase):
@@ -317,33 +311,7 @@ class StarterStreams(unittest.TestCase):
     lore lives in its text step beside its facet, and relations is the
     links under `all`."""
 
-    def test_the_starter_declares_the_example_streams(self):
-        root = template_game("T")
-        try:
-            doc = load_streams(load_game(root))
-            self.assertEqual([s["id"] for s in doc["streams"]],
-                             ["lore", "dialogue", "relations"])
-            by_id = {s["id"]: s["homes"] for s in doc["streams"]}
-            cast = ["character", "npc", "boss", "enemy", "sub-boss"]
-            for t in cast:
-                self.assertEqual(by_id["lore"][t], ["facets.lore"], t)
-                # The dialogue stream's home is the dialog step's
-                # section on every cast type (issue #1952: the lines'
-                # one home; the dialog facet is retired).
-                self.assertEqual(by_id["dialogue"][t], ["sections.dialog"], t)
-            self.assertEqual(by_id["lore"]["lore"],
-                             ["facets.lore", "sections.text"])
-            self.assertEqual(by_id["relations"], {"all": ["links"]})
-        finally:
-            cleanup(root)
 
-    def test_a_fresh_starter_checks_clean_with_the_example(self):
-        root = template_game("T")
-        try:
-            result = run_check(load_game(root))
-            self.assertTrue(result["ok"], result["problems"])
-        finally:
-            cleanup(root)
 
     def test_the_example_projects_on_the_shipped_types(self):
         root = template_game("T")

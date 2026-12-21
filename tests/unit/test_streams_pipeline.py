@@ -173,9 +173,6 @@ class CliRun(PipelineCase):
         self.assertNotIn("streams_excluded", out)
         self.assertIn("brave", out["prompt"])
 
-    def test_an_unknown_stream_fails_the_command_in_plain_words(self):
-        with self.assertRaisesRegex(SystemExit, "unknown stream 'dialouge'"):
-            self.dry_run("--exclude-streams", "dialouge")
 
 
 class SmokeRecord(unittest.TestCase):

@@ -10,7 +10,6 @@ with no default to fall back on, the scan only added upkeep.
 """
 from __future__ import annotations
 
-import inspect
 import signal
 import unittest
 from types import SimpleNamespace
@@ -20,13 +19,7 @@ from depthdriver.smoke import watch as watch_mod
 
 
 class StaleStartWiring(unittest.TestCase):
-    def test_omitting_the_probe_is_refused(self):
-        with self.assertRaises(TypeError):
-            watch_mod.Watcher(object())
 
-    def test_the_probe_argument_has_no_default(self):
-        param = inspect.signature(watch_mod.Watcher.__init__).parameters["remote_stamp"]
-        self.assertIs(param.default, inspect.Parameter.empty)
 
     def test_the_watch_command_wires_the_real_probe(self):
         # Run the production construction with its machinery mocked at

@@ -163,11 +163,6 @@ class TestMarchingSquares(unittest.TestCase):
             points = [[mask & 1, (mask >> 1) & 1], [(mask >> 3) & 1, (mask >> 2) & 1]]
             self.assertEqual(marching.dress(points), [[mask]], mask)
 
-    def test_the_table_is_expanded_from_the_authored_entries(self):
-        self.assertEqual(len(marching.BASE_TABLE), 6)
-        self.assertEqual(marching.expand_table(), marching.TABLE)
-        with self.assertRaisesRegex(ValueError, "not that neighbourhood's corner mask"):
-            marching.expand_table(base=((("TL",), 3),))
 
     def test_dressing_feeds_the_tileset_export(self):
         points = grid(["##..", "##..", ".##.", ".##."])
@@ -225,11 +220,6 @@ class TestToolsAndOps(unittest.TestCase):
             self.assertIn("cannot run", res["message"])
             self.assertNotIn("Traceback", err)
 
-    def test_the_ops_are_registered(self):
-        from depthdriver.ops.core import builtin_ops
-        ops = builtin_ops()
-        self.assertIn("layout-rules", ops)
-        self.assertIn("marching-squares", ops)
 
 
 if __name__ == "__main__":

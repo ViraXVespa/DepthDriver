@@ -1,0 +1,38 @@
+{
+  "issues": [
+    "#1880"
+  ],
+  "note": "The fingerprints the thirteen tracked action cases carried until the proportion gates learned to refuse a bound that is not a finite number (issue #1880). gates_for in depthdriver/drivers/proportion.py now reads every authored bound and delta through one helper \u2014 a null, a non-number, or a nan or inf is refused in plain words naming the measure, view and bound, and a minimum above its maximum is refused \u2014 and that driver stands in the run path every action case travels, so the code each case's fingerprint carries moved for all thirteen, though no case's ask, fixture or judge changed. Entries the laptop recorded under these read stale and are owed one re-run under the code as it now stands.",
+  "pin": "PRE_1880_PROPORTION_BOUNDS_ACTION_FINGERPRINTS",
+  "seq": 113,
+  "supersedes": {
+    "action:body": "b8398e9848667718",
+    "action:cutout": "12a0db6921c5298f",
+    "action:flatanim": "f58a825c40b749f1",
+    "action:generate": "86f10161c9d3fc86",
+    "action:i2v": "755641a54be0e1f4",
+    "action:icon": "902ee212cf4203d6",
+    "action:preview": "c3790adb4c623c5a",
+    "action:proportion": "a572beb8dd6c7187",
+    "action:smooth": "e18b1eeeead7b316",
+    "action:sound": "b1df352e8953e718",
+    "action:tile": "c006220142efa143",
+    "action:variant": "6043398f6ffdbd84",
+    "action:wang": "1b21d390cc684373"
+  },
+  "values": {
+    "action:body": "1082373d3eaccdb2",
+    "action:cutout": "9efa5fc825ebb318",
+    "action:flatanim": "7f789ca64c8fba0d",
+    "action:generate": "5f028284d4c336b2",
+    "action:i2v": "70b67e3e932ce9cd",
+    "action:icon": "528965778de66b6b",
+    "action:preview": "476fec7a0d39e9a5",
+    "action:proportion": "ec22999981f97854",
+    "action:smooth": "d153255e92f5e86a",
+    "action:sound": "de1d552e144d73f5",
+    "action:tile": "2d3513b77a53744b",
+    "action:variant": "461fccd27a3fd527",
+    "action:wang": "92d758dfa59405b9"
+  }
+}

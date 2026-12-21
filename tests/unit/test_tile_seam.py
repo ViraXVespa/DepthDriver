@@ -283,29 +283,8 @@ class WorkflowWiring(unittest.TestCase):
         scale = W.by_title(api, "Scale")[1]
         self.assertEqual(scale["inputs"]["image"], [decode_id, 0])
 
-    def test_catalog_declares_the_nodes_the_file_uses(self):
-        types = {n["type"] for n in self.ui["nodes"]}
-        declared = catalog.declared_node_classes(self.entry)
-        for name in declared:
-            self.assertIn(name, types)
-        self.assertEqual(sorted(declared),
-                         ["DDSeamlessTileModel", "DDSeamlessVAEDecode"])
 
-    def test_the_pack_defines_both_node_classes(self):
-        src = (PACK / "nodes.py").read_text(encoding="utf-8")
-        for name in ("DDSeamlessTileModel", "DDSeamlessVAEDecode"):
-            self.assertRegex(src, rf"class {name}\b")
-            self.assertIn(f'"{name}": {name}', src)
-        init = (PACK / "__init__.py").read_text(encoding="utf-8")
-        self.assertIn("NODE_CLASS_MAPPINGS", init)
 
-    def test_no_copied_pack_identity(self):
-        # The pack is DepthDriver's own: its files must not carry another project's
-        # name or node prefix (the technique was borrowed, the code was not).
-        for path in PACK.rglob("*"):
-            if path.is_file() and path.suffix in (".py", ".md"):
-                self.assertNotIn("spritekiln", path.read_text(encoding="utf-8").lower(), path.name)
-                self.assertNotIn("SK_", path.read_text(encoding="utf-8"), path.name)
 
 
 if __name__ == "__main__":

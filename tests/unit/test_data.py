@@ -399,6 +399,46 @@ class DataLayer(GameCase):
             with self.assertRaisesRegex(ValueError, why):
                 upload_lore(self.store, filename, text)
 
+    def test_upload_lore_drops_a_leading_byte_order_mark(self):
+        # Issue #1895: a leading U+FEFF hides the first heading and would
+        # be stored in the lore text and the kept source file. The data
+        # layer drops it, so the CLI, the upload route and MCP all agree.
+        text = "\ufeff# BOM title\nhello\n"
+        doc = upload_lore(self.store, "bom.md", text)
+        kept_text = "# BOM title\nhello\n"
+        self.assertEqual((doc["type"], doc["id"], doc["name"]),
+                         ("lore", "bom-title", "BOM title"))
+        self.assertEqual(doc["facets"]["lore"]["lore"], kept_text)
+        kept = self.root / "depthdriver/subjects/lore/bom-title.md"
+        self.assertEqual(kept.read_text(encoding="utf-8"), kept_text)
+        self.assertNotIn(b"\xef\xbb\xbf", kept.read_bytes())
+        # A mark that is not the first character is content and stays.
+        marked = upload_lore(self.store, "note.md", "# Note\n\nA \ufeff mark stays.")
+        self.assertIn("\ufeff", marked["facets"]["lore"]["lore"])
+        with self.assertRaisesRegex(ValueError, "the file is empty"):
+            upload_lore(self.store, "blank.md", "\ufeff")
+
+    def test_upload_lore_cli_reads_a_utf8_bom_as_the_heading(self):
+        path = self.root / "bom.md"
+        path.write_bytes("\ufeff# BOM title\nhello\n".encode("utf-8"))
+        code, out = run("data", "upload-lore", "--game", str(self.root), str(path))
+        self.assertEqual(code, 0, out)
+        self.assertIn("uploaded lore/bom-title: BOM title", out)
+        code, got = run("data", "get", "--game", str(self.root), "lore/bom-title", "--json")
+        self.assertEqual(code, 0, got)
+        lore = json.loads(got)["facets"]["lore"]["lore"]
+        self.assertEqual(lore, "# BOM title\nhello\n")
+        source = (self.root / "depthdriver/subjects/lore/bom-title.md").read_bytes()
+        self.assertNotIn(b"\xef\xbb\xbf", source)
+
+    def test_upload_lore_cli_refuses_a_utf16_file_in_plain_words(self):
+        path = self.root / "u16.md"
+        path.write_bytes(b"\xff\xfe#\x00 \x00H\x00i\x00\n\x00")
+        code, out = run("data", "upload-lore", "--game", str(self.root), str(path))
+        self.assertEqual(code, 1)
+        self.assertIn("save it as UTF-8 markdown", out)
+        self.assertNotIn("codec", out)
+
     def test_tag_pool_own_and_linked(self):
         set_field(self.store, "hero", "hero", "tags", ["brave", "keeper"])
         lore = upload_lore(self.store, "fall.md", "# The Fall\n\nAsh.")

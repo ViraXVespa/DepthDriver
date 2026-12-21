@@ -1257,6 +1257,128 @@ class ProportionDetermination(unittest.TestCase):
                              for s in judged["suspicions"]))
 
 
+class PanelDetermination(unittest.TestCase):
+    """DD #2666: the panel determination — the run's own panel
+    verdict raised as a counted suspicion under source
+    "panel-check", owed on every judged entry whether or not a
+    reviewer speaks. Before it, the class read narration only:
+    check_panel settles a reviewer's panel claims, but no leg
+    raised the verdict itself, and on the acceptance re-earn's
+    panel entry the narration's panel assertions stood as locus
+    twins of a degenerate absence loop and voided with their
+    sentences — the class counted nothing while the mesh's panel
+    stood measured on the record. The specimens are the chain's
+    own: the panel construction flags on a clean pass with no VL
+    input at all, a figure stays clean and carries the refuted
+    check, and the Understand's trace — the grounded absence
+    sentence over the observation record that refutes it — still
+    counts the panel catch on the determination's own terms."""
+
+    @classmethod
+    def setUpClass(cls):
+        ProtocolDetachmentPass.setUpClass.__func__(cls)
+        d = Path(cls.dir.name)
+        points, faces = figure()
+        mesh = glb.write_glb(d / "figure-panel.glb", points, faces)
+        reference = _front_reference(points, faces, d / "reference-panel.png")
+        cls.panel_home = d / "home-panel"
+        (cls.panel_home / "meshes").mkdir(parents=True)
+        (cls.panel_home / "refs").mkdir(parents=True)
+        built = construct.build("panel", mesh, d / "panel.glb")
+        (cls.panel_home / "meshes" / "defect-panel.glb").write_bytes(
+            Path(built).read_bytes())
+        (cls.panel_home / "refs" / "defect-panel.png").write_bytes(
+            Path(reference).read_bytes())
+        # The construction appends the plate as its own piece, and
+        # the entry declares both pieces, so the detachment
+        # determination reads at its declaration and the panel
+        # catch stands alone as this entry's flag.
+        cls.panelled = _entry(
+            "defect-panel", kind="defect",
+            expected={"verdict": "flagged", "claims": ["panel"]},
+            enrolment={"verts": 8, "faces": 12, "pieces": 2,
+                       "largest_share": 0.55})
+
+    def test_the_determination_flags_a_panelled_mesh_with_no_reviewer_input(self):
+        judged = run.judge_reading(self.panelled, _pass_review(),
+                                   self.panel_home)
+        self.assertEqual(judged["state"], "flagged")
+        checks = [s for s in judged["suspicions"]
+                  if s["source"] == "panel-check"]
+        self.assertEqual(len(checks), 1)
+        self.assertEqual(checks[0]["class"], "panel")
+        self.assertEqual(checks[0]["outcome"], cor.CORROBORATED)
+        self.assertGreaterEqual(checks[0]["measurements"]["fill"], 0.90)
+        self.assertGreaterEqual(checks[0]["measurements"]["cover"], 0.40)
+        self.assertEqual(judged["panel_check"]["outcome"], cor.CORROBORATED)
+
+    def test_a_figure_reads_refuted_and_stays_clean(self):
+        judged = run.judge_reading(self.entry, _pass_review(), self.home)
+        self.assertEqual(judged["state"], "clean")
+        check = judged["panel_check"]
+        self.assertEqual(check["outcome"], cor.REFUTED)
+        self.assertFalse(any(s["source"] == "panel-check"
+                             for s in judged["suspicions"]))
+
+    def test_a_panel_claim_on_a_figure_settles_refuted_and_raises_no_check(self):
+        # Narration alone, on a mesh carrying no panel: the claim
+        # settles refuted by check_panel as before, and the
+        # determination stays silent — no counted panel
+        # corroboration appears on a panel-less mesh.
+        judged = run.judge_reading(
+            self.entry,
+            _fail_review("A flat panel stands behind the figure."),
+            self.home)
+        self.assertEqual(judged["panel_check"]["outcome"], cor.REFUTED)
+        self.assertFalse(any(s["source"] == "panel-check"
+                             for s in judged["suspicions"]))
+        mine = [s for s in judged["suspicions"] if s["class"] == "panel"]
+        self.assertEqual(len(mine), 1)
+        self.assertEqual(mine[0]["source"], "vl")
+        self.assertEqual(mine[0]["outcome"], cor.REFUTED)
+        self.assertEqual(judged["state"], "unverified")
+
+    def test_the_trace_specimen_counts_on_the_determinations_own_terms(self):
+        # The acceptance re-earn's shape (DD #2666's Understand):
+        # the grounded absence sentence, over an observation record
+        # that records the head present in the panel it cites. The
+        # absence claim voids contradicted; its panel locus twin —
+        # corroborated by check_panel on this mesh — voids with its
+        # sentence. The counted panel catch stands anyway, carried
+        # by the determination, which is not a sentence and does
+        # not fall with one.
+        review = {**_fail_review(
+            "The head is missing — in panel 6, where the head should "
+            "appear, the shoulders and the top of the torso stand."),
+            "observations": _OBSERVATIONS_PLAIN}
+        judged = run.judge_reading(self.panelled, review, self.panel_home)
+        self.assertEqual(judged["state"], "flagged")
+        voided = {(v["class"], v["outcome"]) for v in judged["voided"]}
+        self.assertIn(("missing_part", "contradicted"), voided)
+        self.assertIn(("panel", "voided"), voided)
+        self.assertFalse(any(s["source"] == "vl" and s["class"] == "panel"
+                             for s in judged["suspicions"]))
+        checks = [s for s in judged["suspicions"]
+                  if s["source"] == "panel-check"]
+        self.assertEqual(len(checks), 1)
+        self.assertEqual(checks[0]["outcome"], cor.CORROBORATED)
+
+    def test_the_bar_counts_the_panel_catch_in_two_of_three(self):
+        review = {**_fail_review(
+            "The head is missing — in panel 6, where the head should "
+            "appear, the shoulders and the top of the torso stand."),
+            "observations": _OBSERVATIONS_PLAIN}
+        rows = []
+        for i in range(3):
+            judged = run.judge_reading(self.panelled, review,
+                                       self.panel_home)
+            rows.append({"entry": self.panelled["id"], "model": "m",
+                         "rep": "test", "reading": i + 1,
+                         "review": review, "judged": judged})
+        score = run.score_configuration(rows, [self.panelled])
+        self.assertTrue(score["bar_passed"], score["bar_failures"])
+
+
 class PartialRun(unittest.TestCase):
     """A live run's ending against its statement (#2324): job
     p8bm exited reporting success on 24 of 78 readings when ComfyUI

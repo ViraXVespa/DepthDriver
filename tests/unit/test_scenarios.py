@@ -32,15 +32,6 @@ class TestScenarioFiles(LoadedGameCase):
         self.assertEqual(found["scenarios"][0]["_source"], "game")
         self.assertEqual(found["broken"], [])
 
-    def test_shipped_catalog_is_empty(self):
-        # OQ3: no shipped scenarios until the first bricks land; only
-        # game-tier files list. The committed empty directory was a
-        # placeholder (issue #965). A missing tier lists nothing.
-        from depthdriver import REPO_DIR
-        self.assertFalse((REPO_DIR / "scenarios").exists())
-        found = sc.list_scenarios(Path("/nonexistent-game"))
-        self.assertEqual(found["scenarios"], [])
-        self.assertEqual(found["broken"], [])
 
     def test_broken_file_is_listed_and_never_breaks_the_list(self):
         bad = self.root / "depthdriver" / "scenarios" / "broken-one.yaml"

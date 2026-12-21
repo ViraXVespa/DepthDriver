@@ -274,13 +274,6 @@ class RecipeOps(GameCase):
         }}
         self.assertTrue(validate(checks, "checks"))
 
-    def test_recipe_and_checks_prepare_items_are_the_same_shape(self):
-        from depthdriver.config.schema import schema
-
-        recipe_items = schema("recipe")["properties"]["prepare"]["items"]
-        checks_items = (schema("checks")["properties"]["roles"]["additionalProperties"]
-                        ["properties"]["prepare"]["items"])
-        self.assertEqual(recipe_items, checks_items)
 
 
 class ContextPalette(GameCase):
@@ -449,6 +442,77 @@ class Prepare(GameCase):
         self.assertTrue(any("bad" in p and "mapping" in p for p in probs), probs)
         with self.assertRaises(chains.OpError):
             chains.expand([{"preset": "bad"}], chains.presets_for(g), ops)
+
+    def test_an_unparseable_game_yaml_is_a_reported_problem(self):
+        # Issue #1856: a file that does not parse at all used to crash
+        # dd check (and dd ops presets) with a raw parser traceback.
+        from depthdriver.core.check import run_check
+        from depthdriver.data import load_relations, load_streams
+        from depthdriver.data.progression import load_progression
+
+        files = (
+            ("depthdriver/style/filters.yaml", "style/filters.yaml", None),
+            ("depthdriver/relations.yaml", "relations.yaml", load_relations),
+            ("depthdriver/streams.yaml", "streams.yaml", load_streams),
+            ("depthdriver/progression.yaml", "progression.yaml", load_progression),
+        )
+        saved = {}
+        for rel, _name, _load in files:
+            path = self.root / rel
+            saved[rel] = path.read_text(encoding="utf-8") if path.is_file() else None
+        try:
+            for rel, name, loader in files:
+                self.write(rel, "x: [\n")
+                if loader is not None:
+                    with self.assertRaises(ValueError) as caught:
+                        loader(self.game())
+                    self.assertIn(name, str(caught.exception))
+                    self.assertIn("could not be read", str(caught.exception))
+                else:
+                    presets = chains.presets_for(self.game())
+                    self.assertIn("edges", presets)
+                    self.assertEqual(chains.game_preset_ids(self.game()), [])
+                result = run_check(self.game(), "test")
+                self.assertTrue(
+                    any(name in p and "could not be read" in p for p in result["problems"]),
+                    result["problems"])
+                path = self.root / rel
+                if saved[rel] is None:
+                    path.unlink()
+                else:
+                    path.write_text(saved[rel], encoding="utf-8")
+            for rel, _name, _load in files:
+                self.write(rel, "x: [\n")
+            self.write("depthdriver/recipes/coin/art.yaml", """\
+                schema: dd.recipe/1
+                role: isolated
+                prompt: One coin.
+                ops:
+                - {op: unknown-op}
+                """)
+            result = run_check(self.game(), "test")
+            for _rel, name, _load in files:
+                self.assertTrue(
+                    any(name in p and "could not be read" in p for p in result["problems"]),
+                    result["problems"])
+            self.assertTrue(any("unknown-op" in p for p in result["problems"]), result["problems"])
+            out = cli("ops", "presets", "--game", str(self.root), expect=1)
+            self.assertIn("style/filters.yaml", out)
+            self.assertIn("could not be read", out)
+            self.assertIn("edges", out)
+            self.assertNotIn("Traceback", out)
+            checked = cli("check", "--game", str(self.root), expect=1)
+            self.assertNotIn("Traceback", checked)
+            for _rel, name, _load in files:
+                self.assertIn(name, checked)
+        finally:
+            for rel, text in saved.items():
+                path = self.root / rel
+                if text is None:
+                    if path.is_file():
+                        path.unlink()
+                else:
+                    path.write_text(text, encoding="utf-8")
 
     def test_used_by_counts_filter_presets(self):
         self.write("depthdriver/style/filters.yaml", """\

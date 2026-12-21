@@ -1,0 +1,18 @@
+[
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "from": 209593,
+    "issue": "#1895",
+    "path": "depthdriver/data/__init__.py",
+    "reason": "lore upload drops a leading byte-order mark before the name is read and the text is stored, and the upload command reads the file as utf-8-sig and refuses a file that is not UTF-8 in plain words (issue #1895)",
+    "to": 209838
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "from": 117361,
+    "issue": "#1895",
+    "path": "depthdriver/data/cli.py",
+    "reason": "lore upload drops a leading byte-order mark before the name is read and the text is stored, and the upload command reads the file as utf-8-sig and refuses a file that is not UTF-8 in plain words (issue #1895)",
+    "to": 117614
+  }
+]

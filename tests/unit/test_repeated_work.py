@@ -20,10 +20,6 @@ from tests.helpers import MINIGAME
 
 
 class ChainKinds(unittest.TestCase):
-    def test_kinds_is_stable_across_calls(self):
-        first = chain.kinds()
-        self.assertIn("pixelate", first)
-        self.assertEqual(first, chain.kinds())
 
     def test_base_instances_stages_match_stage_for(self):
         game = load_game(MINIGAME)

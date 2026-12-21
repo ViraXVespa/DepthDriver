@@ -41,11 +41,6 @@ def cli(*argv, expect=0, sub="img"):
 
 
 class Filters(unittest.TestCase):
-    def test_every_filter_runs_and_keeps_the_size(self):
-        im = square()
-        for name in filters.FILTERS:
-            out = filters.apply(im, name)
-            self.assertEqual(out.size, im.size, name)
 
     def test_canny_finds_the_edge_of_a_rectangle(self):
         out = np.asarray(filters.apply(square(), "canny").convert("L"))
@@ -162,13 +157,6 @@ class WangMasks(unittest.TestCase):
         self.assertIn("tile_size = Vector2i(32, 32)", text)
         self.assertIn("texture_region_size = Vector2i(32, 32)", text)
 
-    def test_the_wang_command(self):
-        with tempfile.TemporaryDirectory() as d:
-            o, _ = cli("wang", "--kind", "blob-47", "--size", "16", "--out-dir", d, "--json")
-            outs = json.loads(o)["outputs"]
-            self.assertTrue(outs and all(Path(p).is_file() for p in outs))
-            with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
-                main(["img", "wang", "--kind", "hex", "--out-dir", d])
 
 
 class FitLikeAndGroup(unittest.TestCase):

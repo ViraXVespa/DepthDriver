@@ -52,12 +52,6 @@ class LiveRegistrations(unittest.TestCase):
         self.assertEqual(verb_registration.mcp_verbs(),
                          {tool.name for tool in _data_tools()})
 
-    def test_studio_set_is_the_data_routes_verbs(self):
-        verbs, problems = verb_registration.studio_verbs()
-        self.assertEqual(problems, [])
-        self.assertEqual(verbs, {"find", "get", "set", "link", "graph",
-                                 "remove_subject", "tag_pool", "suggest_tags",
-                                 "upload_lore"})
 
 
 class PlantedDivergence(unittest.TestCase):

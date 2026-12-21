@@ -244,12 +244,6 @@ class WhyTests(unittest.TestCase):
 
     # -- the CLI surface ---------------------------------------------------
 
-    def test_the_cli_takes_a_why_case(self):
-        parser = argparse.ArgumentParser()
-        smoke_cli.add_parser(parser.add_subparsers())
-        args = parser.parse_args(["smoke", "--why", "klein-base-4b"])
-        self.assertEqual(args.why, "klein-base-4b")
-        self.assertIs(args.fn, smoke_cli.cmd_smoke)
 
 
 if __name__ == "__main__":

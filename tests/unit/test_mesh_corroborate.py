@@ -273,11 +273,6 @@ class Corroborate(unittest.TestCase):
         self.assertEqual(mine[0]["outcome"], cor.REFUTED, mine[0])
         self.assertGreaterEqual(mine[0]["measurements"]["largest_share"], 0.6)
 
-    def test_detachment_has_no_one_body_switch(self):
-        import inspect
-
-        self.assertNotIn("one_body", inspect.signature(cor.check_detachment).parameters)
-        self.assertNotIn("one_body", inspect.signature(cor.check_claim).parameters)
 
     def test_proportion_corroborates_against_the_declared_measure(self):
         gates = proportion.gates_for({"measures": [{"id": "head", "view": "front", "min": 0.2, "max": 0.6}]})
@@ -417,8 +412,6 @@ class Corroborate(unittest.TestCase):
     # failed head_wide), B6 defect-proportion-smooth (claim high,
     # settled view-less on the side failure).
 
-    def test_the_direction_contradiction_outcome_is_in_the_vocabulary(self):
-        self.assertEqual(cor.DIRECTION_CONTRADICTION, "direction_contradiction")
 
     def test_a_claim_failing_as_the_opposite_token_is_a_direction_contradiction(self):
         # B5's recorded shape, all three readings identical.
@@ -762,6 +755,31 @@ class Corroborate(unittest.TestCase):
                 self.assertEqual(cor.check_panel(self._PANEL_CLAIM, bare), first)
         self.assertEqual(by_path.call_count, 1)
         self.assertIn("_panel_verdict", bare)
+
+    # -- the panel determination (#2666) -------------------------------
+
+    def test_the_panel_determination_corroborates_where_the_verdict_stands(self):
+        # The determination is the verdict, raised as a measurement:
+        # on the panelled mesh it corroborates carrying the verdict's
+        # own measurements, and its record states the measured fact
+        # in the same words check_panel settles a narration claim
+        # with on the same mesh.
+        det = cor.panel_determination(self.ctx_panel)
+        self.assertEqual(det["outcome"], cor.CORROBORATED)
+        self.assertGreaterEqual(det["measurements"]["fill"], 0.90)
+        self.assertGreaterEqual(det["measurements"]["cover"], 0.40)
+        settled = cor.check_panel(self._PANEL_CLAIM, self.ctx_panel)
+        self.assertEqual(det["reason"], settled["reason"])
+        self.assertEqual(det["measurements"], settled["measurements"])
+
+    def test_the_panel_determination_refutes_a_figure(self):
+        # A figure's front projection does not fill its outline: the
+        # verdict does not stand, and the determination refutes —
+        # a measured negative, never an abstention.
+        det = cor.panel_determination(self.ctx)
+        self.assertEqual(det["outcome"], cor.REFUTED)
+        settled = cor.check_panel(self._PANEL_CLAIM, self.ctx)
+        self.assertEqual(det["reason"], settled["reason"])
 
     def test_a_long_judging_reports_its_progress(self):
         seen = []

@@ -331,7 +331,7 @@
   },
  {
     "path": "depthdriver/config/load.py",
-    "bytes": 45490,
+    "bytes": 45980,
     "raises": [
       {
         "from": 35228,
@@ -398,6 +398,12 @@
         "to": 45875,
         "reason": "issue #1013 piece C, the subject LoRA slot: register-lora (CLI + MCP twin + its doc rows), the subject tier in the style merge and composition, the run plan's subject-LoRA read, the verb-registration exemption, and the regenerated MCP/what-it-does inventories the new verb requires",
         "issue": "#1013"
+      },
+      {
+        "from": 45490,
+        "to": 45980,
+        "reason": "read_or_refuse reports an unreadable relations, streams or progression file in the same plain words as other content files (issue #1856)",
+        "issue": "#1856"
       }
     ]
   },
@@ -481,7 +487,7 @@
   },
  {
     "path": "depthdriver/core/check.py",
-    "bytes": 15812,
+    "bytes": 16168,
     "raises": [
       {
         "from": 11150,
@@ -554,6 +560,12 @@
         "to": 15812,
         "reason": "issue #1905: a pack's second step of a kind stands in the chain \u2014 numbered pack instances, the satisfaction skip removed, the overlap flag where the pack is chosen and in dd check",
         "issue": "#1905"
+      },
+      {
+        "from": 15812,
+        "to": 16168,
+        "reason": "dd check keeps going when relations.yaml will not load, instead of stopping at the mirrored-link pass (issue #1856)",
+        "issue": "#1856"
       }
     ]
   },
@@ -751,7 +763,7 @@
   },
  {
     "path": "depthdriver/data/__init__.py",
-    "bytes": 209593,
+    "bytes": 209858,
     "raises": [
       {
         "from": 161972,
@@ -842,12 +854,24 @@
         "to": 209593,
         "reason": "the treatments system grows the files it extends: the scene check, the imaging CLI op table, the panel composition call sites, the film compile and job; design/story-scenes.md gains the treatments section",
         "issue": "#2550"
+      },
+      {
+        "from": 209593,
+        "to": 209838,
+        "reason": "lore upload drops a leading byte-order mark before the name is read and the text is stored, and the upload command reads the file as utf-8-sig and refuses a file that is not UTF-8 in plain words (issue #1895)",
+        "issue": "#1895"
+      },
+      {
+        "from": 209838,
+        "to": 209858,
+        "reason": "load_relations and load_streams refuse an unreadable file in plain words (issue #1856)",
+        "issue": "#1856"
       }
     ]
   },
  {
     "path": "depthdriver/data/cli.py",
-    "bytes": 117361,
+    "bytes": 117614,
     "raises": [
       {
         "from": 103812,
@@ -908,6 +932,12 @@
         "to": 117361,
         "reason": "issue #1013 piece C, the subject LoRA slot: register-lora (CLI + MCP twin + its doc rows), the subject tier in the style merge and composition, the run plan's subject-LoRA read, the verb-registration exemption, and the regenerated MCP/what-it-does inventories the new verb requires",
         "issue": "#1013"
+      },
+      {
+        "from": 117361,
+        "to": 117614,
+        "reason": "lore upload drops a leading byte-order mark before the name is read and the text is stored, and the upload command reads the file as utf-8-sig and refuses a file that is not UTF-8 in plain words (issue #1895)",
+        "issue": "#1895"
       }
     ]
   },
@@ -925,13 +955,19 @@
   },
  {
   "path": "depthdriver/data/progression.py",
-  "bytes": 15570,
+  "bytes": 15576,
   "raises": [
    {
     "from": 15309,
     "to": 15570,
     "reason": "the condition-key near-miss sweep (condition_key_notes in the data module), its dd check wiring and its progression design words land",
     "issue": "#2121"
+   },
+   {
+    "from": 15570,
+    "to": 15576,
+    "reason": "load_progression refuses an unreadable progression.yaml in plain words (issue #1856)",
+    "issue": "#1856"
    }
   ]
  },
@@ -957,13 +993,19 @@
   },
  {
     "path": "depthdriver/data/train.py",
-    "bytes": 22291,
+    "bytes": 26655,
     "raises": [
       {
         "from": null,
         "to": 22291,
         "reason": "piece B (issue #1013): depthdriver/data/train.py lands whole as the kohya training runner module; its growth record stands in design/baseline-growth.d/1013-piece-b-train-lora.json",
         "issue": "#1013"
+      },
+      {
+        "from": 22291,
+        "to": 26655,
+        "reason": "the musubi dataset-config translation (issue #2668): the runner gains the flux2-klein run's dialect translation of the shared dataset config (the key sets it knows, the plain-words refusal on a drifted key, the TOML scalar form) applied at the run-folder copy; its growth record stands in design/baseline-growth.d/2668-2668-train-config-musubi.json",
+        "issue": "#2668"
       }
     ]
   },
@@ -1042,17 +1084,23 @@
     ]
   },
  {
-  "path": "depthdriver/drivers/cutout.py",
-  "bytes": 16820,
-  "raises": [
-   {
-    "from": 14122,
-    "to": 16820,
-    "reason": "the #1920 whole-canvas stack check: the stacking measurement, attribution and extension accounting in build_rig",
-    "issue": "#1920"
-   }
-  ]
- },
+    "path": "depthdriver/drivers/cutout.py",
+    "bytes": 17413,
+    "raises": [
+      {
+        "from": 14122,
+        "to": 16820,
+        "reason": "the #1920 whole-canvas stack check: the stacking measurement, attribution and extension accounting in build_rig",
+        "issue": "#1920"
+      },
+      {
+        "from": 16820,
+        "to": 17413,
+        "reason": "a part whose slug is rest or stack takes the duplicate-layer refusal, so the rig never writes over its own rest.png and stack.png",
+        "issue": "#1877"
+      }
+    ]
+  },
  {
   "path": "depthdriver/drivers/keyset.py",
   "bytes": 77544,
@@ -1077,7 +1125,7 @@
  },
  {
   "path": "depthdriver/drivers/proportion.py",
-  "bytes": 55736,
+  "bytes": 56878,
   "raises": [
    {
     "from": 52498,
@@ -1090,6 +1138,12 @@
     "to": 55736,
     "reason": "issue #2321: the panel verdict rides the corroboration context — _panel_verdict and the bounded progress record in corroborate.py; the progress line and the judged record's claim count in the meshset run",
     "issue": "#2321"
+   },
+   {
+    "from": 55736,
+    "to": 56878,
+    "reason": "gates_for reads each authored bound and delta as a finite number, so a null, a non-number, and nan or inf are refused in plain words instead of crashing or leaving the gate unable to fail",
+    "issue": "#1880"
    }
   ]
  },
@@ -1107,13 +1161,19 @@
   },
  {
     "path": "depthdriver/drivers/review.py",
-    "bytes": 32954,
+    "bytes": 34348,
     "raises": [
       {
         "from": 30753,
         "to": 32984,
         "reason": "issues #2149, #2150, #2151, #2152: the checklist review's charge/settle agreement \u2014 one reply contract with no verdict field, the facing denomination and abstention, the frame-named scale charge",
         "issue": "#2149"
+      },
+      {
+        "from": 32954,
+        "to": 34348,
+        "reason": "prompt repair matches a whole tag or whole words instead of a raw substring, so a fix inside a longer word or tag is still added",
+        "issue": "#1884"
       }
     ]
   },
@@ -1537,7 +1597,7 @@
   },
  {
     "path": "depthdriver/mesh/corroborate.py",
-    "bytes": 100173,
+    "bytes": 103174,
     "raises": [
       {
         "from": 38074,
@@ -1616,6 +1676,12 @@
         "to": 100173,
         "reason": "DD #2640: the voiding leg's substance read \u2014 the piece-form read behind the declaration gate in corroborate.py and the counting rules' substance rescue in protocol.py, with their tests",
         "issue": "#2640"
+      },
+      {
+        "from": 100173,
+        "to": 103174,
+        "reason": "the panel determination lands in the measurement layer (issue #2666): panel_determination \u2014 the run's own panel verdict raised as a counted suspicion \u2014 with its module-head prose",
+        "issue": "#2666"
       }
     ]
   },
@@ -1649,25 +1715,37 @@
  },
  {
   "path": "depthdriver/ops/chains.py",
-  "bytes": 15762,
+  "bytes": 16175,
   "raises": [
    {
     "from": 15744,
     "to": 15762,
     "reason": "recipe chains and review prepare pass the subject's type to Context.for_game (issue #1924)",
     "issue": "#1924"
+   },
+   {
+    "from": 15762,
+    "to": 16175,
+    "reason": "an unreadable style/filters.yaml is reported by check and preset lookups fall back to the shipped presets (issue #1856)",
+    "issue": "#1856"
    }
   ]
  },
  {
     "path": "depthdriver/ops/cli.py",
-    "bytes": 16535,
+    "bytes": 16790,
     "raises": [
       {
         "from": 15690,
         "to": 16535,
         "reason": "the design index gains the detail-tooling row (issue #2585)",
         "issue": "#2585"
+      },
+      {
+        "from": 16535,
+        "to": 16790,
+        "reason": "dd ops presets names an unreadable style/filters.yaml and still lists the shipped presets (issue #1856)",
+        "issue": "#1856"
       }
     ]
   },
@@ -2774,7 +2852,7 @@
   },
  {
     "path": "tools/claims.py",
-    "bytes": 34852,
+    "bytes": 36760,
     "raises": [
       {
         "from": 26914,
@@ -2805,6 +2883,18 @@
         "to": 34852,
         "reason": "the verify-only adoption re-states standing text in four baselined files: the claim check's failure form in tools/claims.py (issue #2370), the commit-time generation form in tools/docs_check.py and tools/docs_gen.py, and the carried sorter as the machinery in design/issue-organization.md (issue #2478)",
         "issue": "#2478"
+      },
+      {
+        "from": 34852,
+        "to": 35704,
+        "reason": "the release takes the active label off with claimed in the same act that frees the hold, so a released issue does not stay marked active (issue #2548)",
+        "issue": "#2548"
+      },
+      {
+        "from": 35704,
+        "to": 36760,
+        "reason": "the claim-form cure: on_closed frees the hold whole (tools/claims.py), and the unified claim form stated in CONTRIBUTING.md (issue #2649)",
+        "issue": "#2649"
       }
     ]
   },
@@ -2928,7 +3018,7 @@
  },
  {
     "path": "tools/gpu_feeder.py",
-    "bytes": 57608,
+    "bytes": 62229,
     "raises": [
       {
         "from": null,
@@ -2977,6 +3067,12 @@
         "to": 57608,
         "reason": "the feeder's staging pickup (issue #2638): the harvest-confirmed removal, its derivation and guard helpers, and the cycle state that names its holds",
         "issue": "#2638"
+      },
+      {
+        "from": 57608,
+        "to": 62229,
+        "reason": "tools/gpu_feeder.py grows: the staging pickup generalizes to every done job whose staging stands (direct-submit jobs settle in their harvest record), DD #2656",
+        "issue": "#2656"
       }
     ]
   },
@@ -3040,7 +3136,7 @@
   },
  {
     "path": "tools/meshset/run.py",
-    "bytes": 60724,
+    "bytes": 61918,
     "raises": [
       {
         "from": 31963,
@@ -3095,6 +3191,12 @@
         "to": 60724,
         "reason": "the proportion determination, the extra-part claim class and its check land in the measurement layer (issue #2607): proportion_determination and check_extra_part in corroborate.py, the proportion-check wiring in run.py",
         "issue": "#2607"
+      },
+      {
+        "from": 60724,
+        "to": 61918,
+        "reason": "the panel determination's judging wiring (issue #2666): the determination computed once per entry, its panel-check suspicion, and the panel_check record on every judged reading",
+        "issue": "#2666"
       }
     ]
   },

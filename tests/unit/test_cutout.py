@@ -187,6 +187,20 @@ class BuildRig(unittest.TestCase):
         with self.assertRaisesRegex(cutout.CutoutError, "left-arm.png"):
             self.build(FakeRunner(), parts=["left arm", "left-arm"])
         self.assertFalse((self.tmp / "rig").exists())
+        # A part named like a file the rig writes itself is the same refusal,
+        # and those files are never replaced by the part's layer (issue #1877).
+        dest = self.tmp / "rig"
+        dest.mkdir()
+        sentinels = {"rest.png": b"rig-rest-not-a-part", "stack.png": b"rig-stack-not-a-part"}
+        for filename, marker in sentinels.items():
+            (dest / filename).write_bytes(marker)
+        with self.assertRaisesRegex(cutout.CutoutError, "rest.png"):
+            self.build(FakeRunner(), parts=["torso", "Rest", "Stack"])
+        with self.assertRaisesRegex(cutout.CutoutError, "stack.png"):
+            self.build(FakeRunner(), parts=["torso", "Stack"])
+        for filename, marker in sentinels.items():
+            self.assertEqual((dest / filename).read_bytes(), marker)
+        self.assertFalse((dest / "torso.png").exists())
 
     def test_missing_part_is_a_plain_failure(self):
         with self.assertRaisesRegex(cutout.CutoutError, "no cape"):

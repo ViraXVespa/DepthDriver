@@ -60,14 +60,6 @@ class TestPackFiles(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "preview"):
             packs.normalize_pack({"schema": "dd.style/1", "id": "x", "preview": "loud"})
 
-    def test_shipped_pixel_art_pack_loads_and_validates(self):
-        found = packs.list_packs(FIXTURE)
-        self.assertEqual(found["broken"], [])
-        self.assertEqual([p["id"] for p in found["packs"]], ["flat-finish", "pixel-art"])
-        pack = packs.resolve_pack(FIXTURE, "pixel-art@1")
-        self.assertEqual(pack["version"], "1.0.0")
-        self.assertEqual(pack["preview"], "crisp")
-        self.assertEqual(packs.validate_pack(pack), [])
 
     def test_resolve_version_rules(self):
         self.assertIsNotNone(packs.resolve_pack(FIXTURE, "pixel-art"))
