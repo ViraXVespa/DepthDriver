@@ -1042,17 +1042,23 @@
     ]
   },
  {
-  "path": "depthdriver/drivers/cutout.py",
-  "bytes": 16820,
-  "raises": [
-   {
-    "from": 14122,
-    "to": 16820,
-    "reason": "the #1920 whole-canvas stack check: the stacking measurement, attribution and extension accounting in build_rig",
-    "issue": "#1920"
-   }
-  ]
- },
+    "path": "depthdriver/drivers/cutout.py",
+    "bytes": 17413,
+    "raises": [
+      {
+        "from": 14122,
+        "to": 16820,
+        "reason": "the #1920 whole-canvas stack check: the stacking measurement, attribution and extension accounting in build_rig",
+        "issue": "#1920"
+      },
+      {
+        "from": 16820,
+        "to": 17413,
+        "reason": "a part whose slug is rest or stack takes the duplicate-layer refusal, so the rig never writes over its own rest.png and stack.png",
+        "issue": "#1877"
+      }
+    ]
+  },
  {
   "path": "depthdriver/drivers/keyset.py",
   "bytes": 77544,
@@ -2928,7 +2934,7 @@
  },
  {
     "path": "tools/gpu_feeder.py",
-    "bytes": 57608,
+    "bytes": 62229,
     "raises": [
       {
         "from": null,
@@ -2977,6 +2983,12 @@
         "to": 57608,
         "reason": "the feeder's staging pickup (issue #2638): the harvest-confirmed removal, its derivation and guard helpers, and the cycle state that names its holds",
         "issue": "#2638"
+      },
+      {
+        "from": 57608,
+        "to": 62229,
+        "reason": "tools/gpu_feeder.py grows: the staging pickup generalizes to every done job whose staging stands (direct-submit jobs settle in their harvest record), DD #2656",
+        "issue": "#2656"
       }
     ]
   },

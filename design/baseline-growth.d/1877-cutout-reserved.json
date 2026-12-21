@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":16820,"issue":"#1877","path":"depthdriver/drivers/cutout.py","reason":"a part whose slug is rest or stack takes the duplicate-layer refusal, so the rig never writes over its own rest.png and stack.png","to":17413}]

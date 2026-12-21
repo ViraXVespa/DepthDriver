@@ -1072,3 +1072,173 @@ class StagingPickupTests(FeederCase):
             self.assertTrue(d.exists(), d)
         by_id = {e["id"]: e for e in self.registry()}
         self.assertNotIn("staging_pickup", by_id["bar"])
+
+
+class HarvestKeyedPickupTests(FeederCase):
+    """Harvest-keyed pickup (issue #2656): the runner leaves every
+    job's staging standing at its terminal state -- kept under a
+    declared keep, or kept-unharvested with no declaration -- and
+    the feeder's cycle is the release act for everything standing,
+    feeder-dispatched and direct-submit jobs alike. The pickup's
+    question is the harvest state, never the stager's memory:
+    landed or released removes, failed holds, no record names the
+    wait."""
+
+    def plant(self, stem):
+        root = self.root.parent
+        planted = []
+        for suffix in ("", "-dd", "-out"):
+            d = root / f"{stem}{suffix}"
+            d.mkdir(exist_ok=True)
+            (d / "record.txt").write_text("x", encoding="utf-8")
+            planted.append(d)
+        return planted
+
+    def finish_job(self, job, action, keep=None):
+        (self.root / "pending" / f"{job['id']}.json").unlink(
+            missing_ok=True)
+        (self.root / "done" / f"{job['id']}.job.json").write_text(
+            json.dumps(job), encoding="utf-8")
+        staging = {"action": action,
+                   "reason": keep or "no harvest stands recorded",
+                   "kept": [], "removed": [], "refused": [],
+                   "left_standing": []}
+        (self.root / "done" / f"{job['id']}.result.json").write_text(
+            json.dumps({
+                "id": job["id"], "status": "succeeded",
+                "finished_at": "2026-12-21T12:00:00-06:00",
+                "staging": staging}),
+            encoding="utf-8")
+
+    def direct_job(self, job_id="20261221-120000-direct-job-abcd",
+                   stem="specimen-direct", action="kept-unharvested",
+                   keep=None):
+        planted = self.plant(stem)
+        job = {"id": job_id, "title": "a direct proof job",
+               "submitted_by": "hq", "kind": "command",
+               "command": "Get-Date", "route": stem}
+        if keep:
+            job["staging_keep"] = keep
+        self.finish_job(job, action, keep=keep)
+        return job, planted
+
+    def harvest(self, job_id, outcome, note=None):
+        hd = self.feeder / "harvested"
+        hd.mkdir(exist_ok=True)
+        rec = {"job": job_id, "outcome": outcome, "by": "test-seat",
+               "at": "2026-12-21T12:30:00-06:00"}
+        if note:
+            rec["note"] = note
+        (hd / f"{job_id}.json").write_text(json.dumps(rec),
+                                           encoding="utf-8")
+
+    def harvest_record(self, job_id):
+        return json.loads((self.feeder / "harvested"
+                           / f"{job_id}.json").read_text(
+                               encoding="utf-8"))
+
+    def test_unharvested_entry_job_names_the_wait(self):
+        # The zz5i shape in miniature: a feeder job with NO keep,
+        # its runner record kept-unharvested. The wait is named
+        # with its paths; the staging stands.
+        self.stage([entry("bar", route="vl-tune-test")])
+        self.cycle()
+        job = self.pending_jobs()[0]
+        self.assertNotIn("staging_keep", job)
+        planted = self.plant("vl-tune-test")
+        self.finish_job(job, "kept-unharvested")
+        state = self.cycle()
+        for d in planted:
+            self.assertTrue(d.exists(), d)
+        awaiting = state["staging_awaiting_harvest"]
+        self.assertEqual([a["entry"] for a in awaiting], ["bar"])
+        self.assertEqual(awaiting[0]["job"], job["id"])
+        self.assertEqual(
+            sorted(awaiting[0]["staging"]),
+            sorted(str(d) for d in planted))
+        by_id = {e["id"]: e for e in self.registry()}
+        self.assertNotIn("staging_pickup", by_id["bar"])
+
+    def test_unharvested_entry_job_released_by_landed_harvest(self):
+        self.stage([entry("bar", route="vl-tune-test")])
+        self.cycle()
+        job = self.pending_jobs()[0]
+        planted = self.plant("vl-tune-test")
+        self.finish_job(job, "kept-unharvested")
+        self.harvest(job["id"], "landed")
+        state = self.cycle()
+        for d in planted:
+            self.assertFalse(d.exists(), d)
+        by_id = {e["id"]: e for e in self.registry()}
+        pickup = by_id["bar"]["staging_pickup"]
+        self.assertEqual(pickup["action"], "removed")
+        self.assertEqual(pickup["harvest"]["outcome"], "landed")
+        self.assertEqual(state["staging_awaiting_harvest"], [])
+
+    def test_direct_job_names_the_wait_with_no_entry(self):
+        job, planted = self.direct_job()
+        state = self.cycle()
+        for d in planted:
+            self.assertTrue(d.exists(), d)
+        awaiting = state["staging_awaiting_harvest"]
+        self.assertEqual(len(awaiting), 1)
+        self.assertIsNone(awaiting[0]["entry"])
+        self.assertEqual(awaiting[0]["job"], job["id"])
+        self.assertEqual(
+            sorted(awaiting[0]["staging"]),
+            sorted(str(d) for d in planted))
+
+    def test_direct_job_landed_harvest_removes_and_settles(self):
+        job, planted = self.direct_job()
+        self.harvest(job["id"], "landed",
+                     note="the packet stands posted")
+        state = self.cycle()
+        for d in planted:
+            self.assertFalse(d.exists(), d)
+        record = self.harvest_record(job["id"])
+        self.assertEqual(record["pickup"]["action"], "removed")
+        self.assertEqual(record["pickup"]["harvest"]["outcome"],
+                         "landed")
+        self.assertEqual(
+            sorted(record["pickup"]["removed"]),
+            sorted(str(d) for d in planted))
+        self.assertEqual(state["staging_awaiting_harvest"], [])
+        self.assertEqual(state["staging_holds"], [])
+        # A later cycle leaves the settled record alone.
+        self.cycle()
+        self.assertEqual(self.harvest_record(job["id"]), record)
+
+    def test_direct_job_released_outcome_releases(self):
+        job, planted = self.direct_job()
+        self.harvest(job["id"], "released",
+                     note="a spent carrier; nothing to harvest")
+        self.cycle()
+        for d in planted:
+            self.assertFalse(d.exists(), d)
+        record = self.harvest_record(job["id"])
+        self.assertEqual(record["pickup"]["action"], "removed")
+        self.assertEqual(record["pickup"]["harvest"]["outcome"],
+                         "released")
+
+    def test_direct_job_failed_harvest_holds_named(self):
+        job, planted = self.direct_job()
+        self.harvest(job["id"], "failed", note="the pull died")
+        state = self.cycle()
+        for d in planted:
+            self.assertTrue(d.exists(), d)
+        record = self.harvest_record(job["id"])
+        self.assertEqual(record["pickup"]["action"],
+                         "kept-harvest-failed")
+        holds = state["staging_holds"]
+        self.assertEqual(len(holds), 1)
+        self.assertIsNone(holds[0]["entry"])
+        self.assertEqual(holds[0]["job"], job["id"])
+        self.assertIn("the pull died", holds[0]["reason"])
+
+    def test_direct_job_dry_run_removes_and_records_nothing(self):
+        job, planted = self.direct_job()
+        self.harvest(job["id"], "landed")
+        self.cycle(dry_run=True)
+        for d in planted:
+            self.assertTrue(d.exists(), d)
+        self.assertNotIn("pickup", self.harvest_record(job["id"]))
