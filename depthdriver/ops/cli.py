@@ -251,11 +251,17 @@ def t_prepare(a):
 
 def t_presets(a):
     game = _game(a)
+    problems: list[str] = []
+    chains._game_filters(game, problems)
     presets = chains.presets_for(game)
     mine = set(chains.game_preset_ids(game))
-    return {"count": len(presets), "presets": [{"id": k, "label": v.get("label", k), "about": v.get("about", ""),
+    res = {"count": len(presets), "presets": [{"id": k, "label": v.get("label", k), "about": v.get("about", ""),
             "from": "game" if k in mine else "shipped", "ops": v.get("ops")}
             for k, v in ((k, v if isinstance(v, dict) else {}) for k, v in presets.items())]}
+    if problems:
+        res["problems"] = problems
+        res["fail"] = True
+    return res
 
 
 def t_check(a):
@@ -379,7 +385,9 @@ def render(tool: str, res: dict) -> str | None:
         lines.append("used by: " + (", ".join(res["used_by"]) or "no action or recipe yet"))
         return "\n".join(lines)
     if tool == "presets":
-        return "\n".join(f"{p['id']:14} {p['about']}" + ("" if p["from"] == "shipped" else "  [game]") for p in res["presets"])
+        lines = [f"{p['id']:14} {p['about']}" + ("" if p["from"] == "shipped" else "  [game]") for p in res["presets"]]
+        lines += [f"problem: {p}" for p in res.get("problems", [])]
+        return "\n".join(lines)
     if tool == "check":
         lines = [f"{res['game']}: {res['ops']} ops available"] + [f"  problem: {p}" for p in res["problems"]] + [f"  note: {n}" for n in res["notes"]]
         lines.append("OK" if not res["problems"] else f"{len(res['problems'])} problem(s)")
