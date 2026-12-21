@@ -16,6 +16,8 @@ from __future__ import annotations
 
 import json
 import secrets
+import threading
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from depthdriver.config.host import who
@@ -36,6 +38,29 @@ CHECKER_MISS_SAID_MAX = 500
 CHECKER_MISS_LAYER_MAX = 200
 CHECKER_MISS_FIX_MAX = 500
 
+# Two filings can share one clock tick. The next stamp is then one microsecond
+# later, under this lock, so newest-first does not depend on the file's write
+# time or the random id (issue #1853).
+_last_filed_at = ""
+_filed_lock = threading.Lock()
+
+
+def _now() -> datetime:
+    return datetime.now().astimezone()
+
+
+def _filed_at() -> str:
+    """Seconds and microseconds, strictly later than the previous stamp this process stored."""
+    global _last_filed_at
+    with _filed_lock:
+        stamp = _now().isoformat(timespec="microseconds")
+        if stamp <= _last_filed_at:
+            stamp = (datetime.fromisoformat(_last_filed_at) + timedelta(microseconds=1)).isoformat(
+                timespec="microseconds")
+        _last_filed_at = stamp
+        return stamp
+
+
 class FeedbackMixin:
     """The feedback surface of the studio backend, held as a mixin so
     backend.py stays the one façade (Backend, ApiError, NotWired) while
@@ -55,16 +80,19 @@ class FeedbackMixin:
 
     def feedback_list(self) -> list[dict]:
         """Every report, newest first. A damaged file is skipped rather than breaking the list.
-        Two reports filed in the same minute order by the file's write time, so the newest is first."""
+        Order is the stamp stored on the report (filed_at: seconds and microseconds). A report
+        filed before that stamp existed sorts by its display minute. The file's write time is
+        not a key: it often ties, and the id is random, so neither can put the newest first."""
         rows = []
         folder = self.feedback_dir()
         if folder.is_dir():
             for p in folder.glob("*.json"):
                 row = self._read_feedback(p)
                 if row is not None:
-                    rows.append((p.stat().st_mtime, row))
-        rows.sort(key=lambda t: (t[1].get("at") or "", t[0], t[1].get("id") or ""), reverse=True)
-        out = [row for _, row in rows]
+                    rows.append(row)
+        rows.sort(key=lambda row: (row.get("filed_at") or row.get("at") or "", row.get("id") or ""),
+                  reverse=True)
+        out = rows
         labels = self.check_labels()
         for row in out:
             if row.get("kind") == "checker-miss" and row.get("trait"):
@@ -168,9 +196,13 @@ class FeedbackMixin:
                 raise ApiError(400, f"no such picture on {doc.get('name') or loc['subject_id']}")
         folder = self.feedback_dir()
         folder.mkdir(parents=True, exist_ok=True)
+        filed_at = _filed_at()
+        # `at` stays the minute shown on the page. It is the display minute of the
+        # same stamp the list sorts on, so the two cannot disagree.
+        at = datetime.fromisoformat(filed_at).isoformat(timespec="minutes")
         for _ in range(8):
             rid = secrets.token_hex(4)
-            path = folder / f"{now_minute()[:10]}-{rid}.json"
+            path = folder / f"{at[:10]}-{rid}.json"
             if not path.exists():
                 break
         else:
@@ -180,7 +212,8 @@ class FeedbackMixin:
                   "layer": layer or None, "fix": fix or None, "reverified": reverified,
                   "where": self._feedback_where(loc), "location": loc,
                   "simulated": bool(self.simulated), "game": self.game.name,
-                  "by": str(body.get("by") or who() or "") or None, "at": now_minute(), "state": "new",
+                  "by": str(body.get("by") or who() or "") or None, "at": at,
+                  "filed_at": filed_at, "state": "new",
                   "seen_by": None, "seen_at": None}
         tmp = path.with_suffix(".json.tmp")
         tmp.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")

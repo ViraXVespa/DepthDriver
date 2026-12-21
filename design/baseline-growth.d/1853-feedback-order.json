@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":11783,"issue":"#1853","path":"depthdriver/studio/feedback.py","reason":"the feedback list stores a precise filing stamp on each report and sorts on it, dropping the file write-time tie-break that put same-minute reports in random order","to":13065}]
