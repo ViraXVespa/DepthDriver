@@ -1537,7 +1537,7 @@
   },
  {
     "path": "depthdriver/mesh/corroborate.py",
-    "bytes": 86323,
+    "bytes": 91202,
     "raises": [
       {
         "from": 38074,
@@ -1598,6 +1598,12 @@
         "to": 86323,
         "reason": "the structural leg's corroboration standard (issue #2626): the panel object rule in check_missing_part and the structural channel's side-named settlement grow the corroboration layer",
         "issue": "#2626"
+      },
+      {
+        "from": 86323,
+        "to": 91202,
+        "reason": "DD #2640: the voiding leg's substance read \u2014 the piece-form read behind the declaration gate in corroborate.py and the counting rules' substance rescue in protocol.py, with their tests",
+        "issue": "#2640"
       }
     ]
   },
@@ -2986,7 +2992,7 @@
   },
  {
     "path": "tools/meshset/protocol.py",
-    "bytes": 32993,
+    "bytes": 34809,
     "raises": [
       {
         "from": null,
@@ -3005,6 +3011,12 @@
         "to": 32993,
         "reason": "the detachment determination re-homed to the measurement layer and its wiring (issue #2599): five baselined files grow by the build's own steps, each raise recorded per entry in design/baseline-growth.d/2599-detachment-determination.json",
         "issue": "#2599"
+      },
+      {
+        "from": 32993,
+        "to": 34809,
+        "reason": "DD #2640: the voiding leg's substance read \u2014 the piece-form read behind the declaration gate in corroborate.py and the counting rules' substance rescue in protocol.py, with their tests",
+        "issue": "#2640"
       }
     ]
   },
