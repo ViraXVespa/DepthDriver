@@ -163,9 +163,6 @@ class ExportDrawScaleSchema(GameCase):
                 return doc
         self.fail("no emitted subject document carries draw_scale")
 
-    def test_the_emitted_draw_scale_fits(self):
-        doc = self.emitted_subject_doc()
-        self.assertEqual(validate_schema(doc, "export", "export"), [])
 
     def test_a_fractional_draw_scale_is_refused(self):
         doc = self.emitted_subject_doc()
@@ -189,13 +186,6 @@ class ExportDrawScaleSchema(GameCase):
 
 
 class SchemaAgreementTests(unittest.TestCase):
-    def test_schema_files_name_the_code_constants(self):
-        self.assertEqual(load_schema("export")["properties"]["schema"]["const"],
-                         EXPORT_SCHEMA)
-        self.assertEqual(load_schema("export-index")["properties"]["schema"]["const"],
-                         EXPORT_INDEX_SCHEMA)
-        self.assertEqual(load_schema("data-export")["properties"]["schema"]["const"],
-                         DATA_EXPORT_SCHEMA)
 
     def test_data_export_schema_carries_pair_records_beside_links(self):
         subject = load_schema("data-export")["properties"]["subjects"]["items"]
@@ -321,11 +311,6 @@ class ExportRelationsSchema(unittest.TestCase):
     def test_a_well_formed_relation_is_accepted(self):
         self.assertEqual(validate_schema(self.doc(self.REL), "data-export"), [])
 
-    def test_the_golden_fixtures_relations_are_accepted(self):
-        import json
-        golden = json.loads((REPO / "tests" / "fixtures" / "export-golden"
-                             / "data.json").read_text(encoding="utf-8"))
-        self.assertEqual(validate_schema(golden, "data-export"), [])
 
     def test_refusals(self):
         cases = {

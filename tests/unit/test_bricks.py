@@ -51,14 +51,6 @@ class TestBrickAlias(unittest.TestCase):
             self.assertEqual(loaded["schema"], NEW_SCHEMA)
             self.assertEqual(loaded["bricks"], {"doll": "paperdoll@1.2.0"})
 
-    def test_no_subject_record_pin_migration_is_offered(self):
-        # Issue #1282: normalize_brick_refs promised a load-time
-        # migration of a subject record's per-brick pins from
-        # `blocks:` to `bricks:`, but no load path called it, no
-        # production code reads or writes such pins, and the subject
-        # schema carries no such key. The function is gone; a
-        # re-added copy would resurrect the false promise.
-        self.assertFalse(hasattr(bricks, "normalize_brick_refs"))
 
 
 class TestBrickRegistry(unittest.TestCase):

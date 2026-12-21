@@ -216,16 +216,6 @@ class ShippedTestbedTests(unittest.TestCase):
     """The testbed DepthDriver ships: the portable core the setup
     step delivers, with its sample and self-check."""
 
-    def test_core_files_ship(self):
-        for rel in ("README.md", "dd_export_loader.gd", "dd_paperdoll.gd",
-                    "dd_subject_stage.gd", "dd_testbed.gd", "dd_self_check.gd",
-                    "dd_preview_stage.gd", "preview_stage.tscn",
-                    "subject_stage.tscn", "testbed.tscn", "self_check.tscn",
-                    "sample/record.json", "sample/export/index.json",
-                    "sample/export/data.json",
-                    "sample/export/character/sample-hero.json",
-                    "sample/export/enemy/sample-slime.json"):
-            self.assertTrue((dv.SOURCE / rel).is_file(), rel)
 
     def test_every_shipped_json_record_reader_guards_on_existence(self):
         # Issue #1391: the "read a JSON dictionary, {} if unusable"

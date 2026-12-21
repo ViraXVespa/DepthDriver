@@ -171,29 +171,8 @@ class GlyphsVersionSchema(unittest.TestCase):
 
 
 class ShippedSetTests(unittest.TestCase):
-    def test_both_sets_are_found_and_complete(self):
-        found = glyphs.list_sets()
-        self.assertEqual(found["broken"], [])
-        by_id = {p["id"]: glyphs.set_summary(p) for p in found["sets"]}
-        self.assertEqual(set(by_id), {"playstation", "xbox"})
-        for sid, row in by_id.items():
-            self.assertEqual(len(row["drawn"]) + len(row["missing"]),
-                             len(glyphs.CANONICAL_IDS), sid)
 
-    def test_the_gaps_are_exactly_the_honest_ones(self):
-        xbox = glyphs.set_summary(glyphs.resolve_set(None, "xbox"))
-        playstation = glyphs.set_summary(glyphs.resolve_set(None, "playstation"))
-        self.assertEqual(sorted(xbox["missing"]), ["touchpad"])
-        self.assertEqual(sorted(playstation["missing"]), ["share"])
 
-    def test_coverage_names_both_platforms_buttons(self):
-        packs = glyphs.list_sets()["sets"]
-        rows = glyphs.coverage(packs)
-        self.assertEqual(rows["face-bottom"]["xbox"], "A button")
-        self.assertEqual(rows["face-bottom"]["playstation"], "Cross button")
-        self.assertEqual(rows["centre-left"]["playstation"], "Create button")
-        self.assertEqual(rows["touchpad"]["xbox"], "missing")
-        self.assertEqual(rows["share"]["playstation"], "missing")
 
     def test_every_set_records_its_sources(self):
         for sid in ("xbox", "playstation"):

@@ -167,13 +167,6 @@ class PracticeActions(GameCase):
         self.assertEqual(wired - set(ran), set(),
                          "actions never run — offer each on a gauntlet step above and make it run")
 
-    def test_the_gauntlet_offers_every_wired_action(self):
-        offered: set[str] = set()
-        for row in self.walk.subject("gaunt")["steps"]:
-            offered |= set(row["actions"])
-        wired = {a for a, s in catalog.actions().items() if s.get("wired")}
-        self.assertEqual(wired - offered, set(),
-                         "the gauntlet type in this test must offer every wired action")
 
 
 if __name__ == "__main__":

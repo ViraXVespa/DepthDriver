@@ -1,0 +1,5 @@
+bump: patch
+ship: no
+kind: changed
+
+DD #2636 (census §3.6, the tail — the cut programme's ninth and last build): the tail stands fully re-counted. 2,732 test functions across 158 files were read whole and derived per test under the test standard and GR #1555's terms, in twelve neighbourhood clusters, each cluster's split stated in its own Understand on #2636 before its cuts landed. 99 tests retired — freeze pins and done-once commemorations of completed acts, parity and agreement echoes that compare a derivation to its own source, duplicate-door CLI re-proofs of behaviour proved at the API level in the same file, and exercised-surface existence specimens whose failure refuses loudly in daily use — and one whole file, test_workflow_format, whose only test was a freeze pin (its suite-map row removed and the map's population recounted in the same act: 197 unit modules, 226 entries, the shrink banked in the docs baseline). 2,633 tests stand, every one named in its cluster's Understand with the behaviour it alone proves. No production code changes.

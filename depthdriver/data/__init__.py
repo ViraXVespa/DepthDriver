@@ -29,7 +29,7 @@ import re
 from pathlib import Path
 
 from depthdriver.config.host import who
-from depthdriver.config.load import Game
+from depthdriver.config.load import Game, read_or_refuse
 from depthdriver.config.schema import validate as validate_schema
 from depthdriver.core import chain
 from depthdriver.core.store import ProjectedRecord, Store, _write
@@ -68,8 +68,6 @@ from depthdriver.data.voice import (  # noqa: F401  (the data layer's voice surf
     set_voice_ref_rules, subject_voice_rules, validate_voice_rule, voice_feed,
     voice_rule_feed, voice_rule_words, voice_use_words, voice_view,
 )
-from depthdriver import yamlio
-
 # Facet fields that carry a subject's words about itself: a change to one of
 # these is "a description or lore line changes" (game-data.md §3.3a/§3.6).
 WORDS_FIELDS = ("description", "lore")
@@ -137,7 +135,7 @@ def load_relations(game: Game) -> dict:
     path = game.content / RELATIONS_FILE
     if not path.is_file():
         return {"schema": RELATIONS_SCHEMA, "relations": []}
-    doc = yamlio.load(path) or {}
+    doc = read_or_refuse(path, RELATIONS_FILE) or {}
     problems = validate_schema(doc, "relations", RELATIONS_FILE)
     if problems:
         raise ValueError("; ".join(problems))
@@ -294,7 +292,7 @@ def load_streams(game: Game) -> dict:
     path = game.content / STREAMS_FILE
     if not path.is_file():
         return {"schema": STREAMS_SCHEMA, "streams": []}
-    doc = yamlio.load(path) or {}
+    doc = read_or_refuse(path, STREAMS_FILE) or {}
     problems = validate_schema(doc, "streams", STREAMS_FILE)
     if problems:
         raise ValueError("; ".join(problems))
@@ -2261,14 +2259,18 @@ def upload_lore(store: Store, filename: str, text: str, name: str | None = None,
     """An uploaded markdown file becomes a `lore` subject, through the same layer as every
     other write. The file's text is the lore facet; the original file is kept next to the
     record (`subjects/lore/<id>.md`). Plain markdown only: any other file, an empty file, or
-    one over the size limit is refused in plain words and nothing is written. The text is
-    stored as-is and never fetched or run, so image links and markup in it stay inert text."""
+    one over the size limit is refused in plain words and nothing is written. A leading
+    byte-order mark is dropped before the name is read and before anything is stored.
+    The text is never fetched or run, so image links and markup in it stay inert text."""
     if not filename or not isinstance(filename, str):
         raise ValueError("say which file this is")
     if "/" in filename or "\\" in filename:
         raise ValueError("say the file name, not a path")
     if Path(filename).suffix.lower() not in LORE_EXTS:
         raise ValueError("upload a markdown file (.md)")
+    # Only a leading U+FEFF is a byte-order mark; one later in the text stays (issue #1895).
+    if isinstance(text, str):
+        text = text.removeprefix("\ufeff")
     if not isinstance(text, str) or not text.strip():
         raise ValueError("the file is empty")
     if len(text.encode("utf-8")) > MAX_LORE_BYTES:

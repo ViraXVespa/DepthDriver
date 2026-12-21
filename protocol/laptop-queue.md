@@ -319,7 +319,7 @@ not a check.
   state-file discipline as the substrate cadence, so a stale state
   file is how a dead feeder names itself.
 
-### Staging pickup (issue #2638)
+### Staging pickup (issues #2638, #2656)
 
 A pathway that stages directories on the host picks up its own
 staging: what a job staged for itself leaves with the job. The
@@ -338,36 +338,62 @@ never a reparse point; never a file. A refusal is recorded with
 its reason, and a removal that resists is named in the job's log
 and result record, never silently left.
 
-The runners remove the set at the job's terminal state —
-succeeded or failed — before the result file is written, and
-the result file's `staging` record states what happened:
-`removed`, `refused`, `kept`, `none`, or `error`, with the paths
-in each class. (A refused job never ran, so its staging is not
-the job's to pick up: the record says so.) A payload whose
-records are harvested after the job ends declares a keep —
-`staging_keep`, a named reason, set with `--staging-keep` on
-`submit`, `submit-batch`, or `stage` — and the runner leaves the
-staging standing under that reason, recorded in the result.
+The pickup's question is the harvest state (issue #2656),
+never whether the stager remembered a flag: survival is the
+default, and a job's staging leaves only when a harvest record
+releases it. At the job's terminal state — succeeded or
+failed — the runners settle the staging before the result file
+is written, and the result file's `staging` record states what
+happened, with the paths in each class. Where a harvest record
+already stands for the job with outcome `landed` or `released`
+(the retry and re-run shape), the runner removes the set under
+the guards and records `removed`, citing the harvest. In every
+other case the set stands: `kept` under a declared keep, or
+`kept-unharvested` with no declaration standing — the
+candidates guard-checked either way, so a refusal is recorded
+exactly as before and a standing name or a reparse point is
+never pickup-eligible under any later act. `none` (a refused
+job never ran, so its staging is not the job's to pick up: the
+record says so) and `error` stand as before.
 
-The feeder completes a kept job's pickup when the harvest is
-confirmed. The harvesting act — the seat that pulled the run's
-records to this machine — records its outcome:
+A keep — `staging_keep`, a named reason, set with
+`--staging-keep` on `submit`, `submit-batch`, or `stage` — is
+the stage-time declaration that a harvest is coming. It
+changes the pending state's paperwork, never survival: the
+runner records the job `kept` under the reason, and the
+feeder's standing account shows the reason for the wait. One
+mechanism, not two: with or without a keep, the same harvest
+act releases the staging.
+
+The feeder's cycle is the release act for everything standing.
+Its subjects are feeder-dispatched jobs (their pickup settles
+on the registry entry, as `staging_pickup`) and direct-submit
+jobs alike (theirs settles in the harvest record, which gains
+a `pickup` section): any done job whose result left its
+staging standing. The harvesting act — the seat that pulled
+the run's records to this machine — records its outcome:
 
 ```
 laptop-queue.py harvested <job-id> --outcome landed --by <seat> \
     --note "the packet stands posted as DD #2340 comment N"
 ```
 
-A `landed` record releases the staging: the feeder removes the
-derived set on its next cycle and records the removal on the
-entry (`staging_pickup`). A `failed` record keeps the staging
-standing; the entry's record says so and the feeder's state
-names the hold under `staging_holds` every cycle until a desk
-resolves it. No record yet names the wait under
-`staging_awaiting_harvest`. The packet term for a kept run
-therefore ends with the `harvested` act: pull the records,
-verify them, then record the harvest — the staging leaves only
-after the records stand harvested.
+A `landed` record releases the staging: the feeder removes
+the derived set on its next cycle, under the same derivation
+and guards, and records the removal. `--outcome released` is
+a desk's explicit release of staging that carries no harvest —
+the same release, in the same form and folder; the pickup
+treats it exactly like `landed`. A `failed` record keeps the
+staging standing, named as a hold in the feeder's state under
+`staging_holds` every cycle until a desk resolves it. No
+record yet names the wait under `staging_awaiting_harvest` —
+entries and direct jobs, with the paths standing and the
+keep's reason where one was declared — and the client's
+`staged` read prints both sections, so no standing home is
+silent. The packet term for a run therefore ends with the
+`harvested` act: pull the records, verify them, then record
+the harvest — the staging leaves only after the records stand
+harvested.
 
 The heavy queue's spill pickup follows the same rule from the
 VM side: a spill's per-job worktree is removed by its wrapper,

@@ -240,17 +240,6 @@ class MeshReview(TempDirCase):
         self.assertEqual(notes[0]["by"], review_mod.CORROBORATION_AUTHOR)
         self.assertIn("occupancy_break", notes[0]["text"])
 
-    def test_the_inventory_charge_names_the_corroboration_vocabulary(self):
-        # Issue #2008: the prompt's inventory and the corroboration
-        # checks name the same parts — one vocabulary, two readers.
-        # Issue #2046: the charge's list IS that vocabulary — every
-        # part a check can name is charged (the calf included), in
-        # the vocabulary's own order, so no settleable part stands
-        # uncharged and no charged part is foreign to the court.
-        charged = review_mod._INVENTORY_PARTS + review_mod._INVENTORY_WHERE_SHOWN
-        self.assertEqual(set(charged), set(cor.PARTS))
-        self.assertEqual(charged, tuple(cor.PARTS))
-        self.assertIn("calf", review_mod._INVENTORY_PARTS)
 
     def test_the_inventory_charge_counts_against_the_reference(self):
         # Issue #2045: the first wording demanded each part present
