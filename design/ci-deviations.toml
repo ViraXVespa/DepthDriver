@@ -7,3 +7,35 @@
 job = "affected-tests"
 action = "removed"
 reason = "the generated job runs the tree's affected unit tests but never installs the tree's declared Python requirements (requirements.txt: PyYAML and the rest), so the suite it selects cannot import in its environment — the run dies on the first module that needs them (filed as GameRight #1435 at the adoption, DD issue #2478). This tree's affected-tests judgement already stands in its own ci.yml: the four-way shard matrix runs the same selection with the tree's full environment installed, and its aggregate (the test-verdict job) is a required context. The generated job is removed rather than duplicated in a second, broken environment; the declaration retires when the generator installs the consuming tree's declared requirements and the job can run the suite it selects."
+
+# Hand-owned remainders (GameRight issue #1734): the workflows
+# that stand outside the generated set and interact with it,
+# one record per workflow. A remainder never enters the
+# render; it is the register's account of what stands there
+# and why, so the hand-owned set is named here and not only
+# in each file's own header.
+
+[[remainder]]
+file = ".github/workflows/nightly.yml"
+kind = "nightly form"
+reason = "the checks' jobs in scheduled full form, kept in sync with ci.yml by hand: schedule and hand dispatch only, the full unscoped suite on both Pythons, the e2e jobs ungated, no floor leg (the test matrix is the wider net the leg samples) and no test-verdict (no protection rides on a schedule), plus the nightly-only smoke-cpu job. Its header states the sync rule and each difference; drift between the two files was found once by hand (issue #1001), which is the cost this form carries knowingly."
+
+[[remainder]]
+file = ".github/workflows/ci.yml"
+kind = "floor/floor-check name collision"
+reason = "two different judgements under near-identical names in the tree's two workflow sets: this file's floor — the PR-only tool-test leg on the floor interpreter (3.11, issue #1687) — is a required context, while the generated gameright.yml's floor-check (gameright prove floor-check, every event) is a different job and not required. The names are recorded together so neither is ever read as the other. This file is also the tree's hand-owned checks workflow: it carries the floor, guards and test-verdict contexts the generated set does not produce."
+
+[[remainder]]
+file = ".github/workflows/baseline-growth.yml"
+kind = "push-side landed read"
+reason = "fires on pushes to main that move the baseline ledger or its growth records — an event the checks workflow never fires on in this form. It reads the landed growth comparison and carries nothing: the ledger's render lands as its own pull request under the baseline pawl, never as a push this workflow makes."
+
+[[remainder]]
+file = ".github/workflows/app-bundle.yml"
+kind = "push-side landed read"
+reason = "fires on pushes to main that move the studio app or its bundle generator. It rebuilds the bundle from the landed sources and compares, so a stale bundle stands named as a failed run until its carry pull request lands (issue #2107); the job writes nothing and carries no token but the read one."
+
+[[remainder]]
+file = ".github/workflows/triage.yml"
+kind = "install-route exception"
+reason = "the one GameRight-consuming workflow that does not install through the coupled checkout: it installs gameright-core and gameright-doc from GameRight main at the exact commit it resolves at run time, by git URL, because the triage surface (gameright doc roadmap list --triage) stands on GameRight's main line and no published release carries it. Exit condition, as its header states: the first release whose triage surface runs — then this workflow returns to the tree's standing route like the others."

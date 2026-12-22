@@ -208,6 +208,26 @@ class MusubiDatasetConfig(unittest.TestCase):
         self.assertEqual(carried, musubi_dataset_config_text(self.shared))
         self.assertNotEqual(carried, self.shared)
 
+    def test_a_flux2_run_carries_the_cured_fp8_flags(self):
+        run_folder, _record = prepare_run(
+            dataset=self.folder, arch="flux2-klein", submit=False,
+            host=self.host, stamp="stamp-flags")
+        steps = json.loads((run_folder / "args.json").read_text(encoding="utf-8"))["steps"]
+        by_name = {step["name"]: step for step in steps}
+        train_args = by_name["train"]["args"]
+        # The route's DiT is the publisher's plain bf16 file: the docs'
+        # fp8 form is the pair — --fp8_base with --fp8_scaled, musubi's
+        # own quantization of the plain weights. The scaled switch is
+        # refused only against an already-fp8 checkpoint (the leg's
+        # run 7, against the ComfyUI fp8 distribution then standing at
+        # the pointer); run 8's diagnosis named the plain file as the
+        # route's demand, and the pair stands against it (issue #1013).
+        self.assertIn("--fp8_base", train_args)
+        self.assertIn("--fp8_scaled", train_args)
+        self.assertIn("--fp8_text_encoder", train_args)
+        self.assertIn("--fp8_text_encoder",
+                      by_name["cache-text-encoder-outputs"]["args"])
+
     def test_the_sd_scripts_runs_carry_the_config_verbatim(self):
         for arch in ("sdxl", "flux1"):
             run_folder, _record = prepare_run(
