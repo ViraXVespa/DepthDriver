@@ -919,7 +919,7 @@
  },
  {
     "path": "docs/INDEX.md",
-    "bytes": 50385,
+    "bytes": 50547,
     "raises": [
       {
         "from": 44717,
@@ -1034,6 +1034,12 @@
         "to": 50385,
         "reason": "the treatments system grows the files it extends: the scene check, the imaging CLI op table, the panel composition call sites, the film compile and job; design/story-scenes.md gains the treatments section",
         "issue": "#2550"
+      },
+      {
+        "from": 50385,
+        "to": 50547,
+        "reason": "docs/INDEX.md grows by the generator's new link line for the Grok Build setup page and the release-check confession it carries",
+        "issue": "#2650"
       }
     ]
   },

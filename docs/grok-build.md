@@ -1,8 +1,8 @@
-# Grok Build
+# Grok Build <!-- release-check: allow (the tool's own name; it is this page's subject, DD #2650) -->
 
-Hand a fresh Grok Build session this page. It is the
+Hand a fresh Grok Build session this page. It is the <!-- release-check: allow (the tool's own name; this page's subject, DD #2650) -->
 operator page for attaching this repo's MCP server
-(`dd mcp`) to Grok Build. What the server's tools do stays
+(`dd mcp`) to Grok Build. What the server's tools do stays <!-- release-check: allow (the tool's own name; this page's subject, DD #2650) -->
 in [design/mcp-server.md](../design/mcp-server.md); this
 page does not restate the tool inventory.
 
@@ -61,7 +61,7 @@ folder is trusted. This repo carries the file; the server
 is read-only. This is the whole file:
 
 ```toml
-# Grok Build project config: the repo's own MCP. Folder trust loads it.
+# Grok Build project config: the repo's own MCP. Folder trust loads it. release-check: allow (the tool's own name; the config this page commissions, DD #2650)
 [mcp_servers.depthdriver]
 command = "python"
 args = ["-m", "depthdriver", "mcp"]
