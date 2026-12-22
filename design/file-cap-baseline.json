@@ -75,7 +75,7 @@
  },
  {
     "path": "depthdriver/cli/main.py",
-    "bytes": 79505,
+    "bytes": 79939,
     "raises": [
       {
         "from": 51536,
@@ -184,6 +184,12 @@
         "to": 79505,
         "reason": "depthdriver/drivers/backends.py",
         "issue": "#2513"
+      },
+      {
+        "from": 79505,
+        "to": 79939,
+        "reason": "an MCP session that dies while starting speaks the reason on the protocol stream: the parser and main keep that argv visible (issue #2572)",
+        "issue": "#2572"
       }
     ]
   },
