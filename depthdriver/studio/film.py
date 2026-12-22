@@ -59,7 +59,16 @@ class FilmMixin:
         run's does. Where the route takes two pictures the next
         panel's approved picture rides as the segment's last frame;
         where it takes one, the compile's note says the frame stands
-        unfed, in the job's log — never silently dropped."""
+        unfed, in the job's log — never silently dropped.
+
+        The run's model is resolved with the route (the recipe's
+        model locally, the declared agent tool on the agent route),
+        and its derivation, when it carries one (issue #2546), is
+        resolved and passed to the compile: the plan names the
+        model and the derivation, each segment's negative additions
+        join the run's negative, its strength defaults stand under
+        the run's own settings, and each take's entry names the
+        derivation it was rendered under."""
         from depthdriver.studio.backend import ApiError
 
         import json
@@ -96,12 +105,38 @@ class FilmMixin:
         adjust = str(args.get("text") or "")
         named = str(args.get("panel") or "").strip() or None
         try:
+            backend = backends_mod.for_game(self.game, str(args.get("backend") or "") or None)
+        except backends_mod.BackendError as exc:
+            raise ApiError(400, str(exc)) from None
+        slots: int | None = None
+        capabilities = None
+        # The run's model, and its derivation when it carries one
+        # (issue #2546): the recipe's model on the local route, the
+        # declared agent tool on the agent route. The compile
+        # renders through the derivation, and the plan names both.
+        model_key: str | None = None
+        if backend.id == "comfyui":
+            recipe = self.game.recipe(doc["type"], step) or {}
+            model_key = str(recipe.get("model") or "") or None
+            try:
+                slots = runner.video_picture_slots(self.game, recipe_model=recipe.get("model"))
+            except (runner.RunError, ValueError, OSError) as exc:
+                raise ApiError(400, str(exc)) from None
+        else:
+            capabilities = tuple(getattr(backend, "capabilities", ()) or ())
+            model_key = str(getattr(backend, "tool", "") or "") or backend.id
+        from depthdriver.style import derivations as deriv_mod
+
+        derivation = deriv_mod.resolve_derivation(self.game.root, model_key)
+        try:
             if named:
                 plan = film_comp.compile_panel(self.game, self.store, doc, step, named,
-                                               seconds=seconds, takes=takes, adjust=adjust)
+                                               seconds=seconds, takes=takes, adjust=adjust,
+                                               model=model_key, derivation=derivation)
             else:
                 plan = film_comp.compile_scene(self.game, self.store, doc, step,
-                                               seconds=seconds, takes=takes, adjust=adjust)
+                                               seconds=seconds, takes=takes, adjust=adjust,
+                                               model=model_key, derivation=derivation)
         except film_comp.FilmError as exc:
             raise ApiError(400, str(exc)) from None
         if not plan["segments"]:
@@ -109,20 +144,6 @@ class FilmMixin:
                                 "'Make a clip' on a panel row first — or name the "
                                 "panel to film.", gate="fields", missing=["clip"],
                            cmd="film")
-        try:
-            backend = backends_mod.for_game(self.game, str(args.get("backend") or "") or None)
-        except backends_mod.BackendError as exc:
-            raise ApiError(400, str(exc)) from None
-        slots: int | None = None
-        capabilities = None
-        if backend.id == "comfyui":
-            recipe = self.game.recipe(doc["type"], step) or {}
-            try:
-                slots = runner.video_picture_slots(self.game, recipe_model=recipe.get("model"))
-            except (runner.RunError, ValueError, OSError) as exc:
-                raise ApiError(400, str(exc)) from None
-        else:
-            capabilities = tuple(getattr(backend, "capabilities", ()) or ())
         folder = self.wip() / "gen" / f"{subject_id}-{step}"
         folder.mkdir(parents=True, exist_ok=True)
         plan_path = folder / f"{subject_id}-{step}-film-plan.json"
@@ -136,6 +157,24 @@ class FilmMixin:
                                                 capabilities=capabilities)
             if note:
                 job.emit("log", f"film: {note}")
+            # The segment's derivation data (issue #2546): its
+            # negative additions join the run's negative — the
+            # composed one, read from the one composition when the
+            # caller wrote none of their own — and its strength
+            # defaults stand under the run's own settings, which win.
+            seg_negative = run_negative
+            if seg.get("negative_additions"):
+                base = run_negative
+                if base is None:
+                    from depthdriver.style import compose as compose_mod
+
+                    base = compose_mod.compose(self.game, doc["type"], step,
+                                               fields=fields)["negative"]
+                seg_negative = ", ".join(
+                    p for p in [base, *seg["negative_additions"]] if p)
+            seg_settings = dict(seg.get("strengths") or {})
+            seg_settings.update(over.get("settings") or {})
+            seg_settings = seg_settings or None
             for treatment_note in seg.get("treatment_notes") or []:
                 job.emit("log", f"film: {treatment_note}")
             for take in range(1, seg["takes"] + 1):
@@ -151,8 +190,8 @@ class FilmMixin:
                                            dest=folder, type_id=doc["type"], step=step,
                                            subject=subject_id, fields=fields, images=frames,
                                            prompt=run_prompt or seg["prompt"],
-                                           negative=run_negative, seconds=seg["seconds"],
-                                           settings=over.get("settings"), store=self.store,
+                                           negative=seg_negative, seconds=seg["seconds"],
+                                           settings=seg_settings, store=self.store,
                                            exclude_streams=exclude or None,
                                            panel=seg["panel"],
                                            cancelled=lambda: job.cancel_requested)
@@ -163,8 +202,8 @@ class FilmMixin:
                                            dest=folder, type_id=doc["type"], step=step,
                                            subject=subject_id, fields=fields, images=frames,
                                            prompt=run_prompt or seg["prompt"],
-                                           negative=run_negative, seconds=seg["seconds"],
-                                           settings=over.get("settings"), store=self.store,
+                                           negative=seg_negative, seconds=seg["seconds"],
+                                           settings=seg_settings, store=self.store,
                                            exclude_streams=exclude or None,
                                            panel=seg["panel"],
                                            emit=job.emit,
@@ -212,6 +251,8 @@ class FilmMixin:
                                                  words="run" if for_this_run else None))
                     used[-1].update({"panel": seg["panel"], "take": take,
                                      "route": backend.id,
+                                     **({"derivation": seg["derivation"]["name"]}
+                                        if seg.get("derivation") else {}),
                                      **({"treatments": treated_ids} if treated_ids else {}),
                                      **({"tool": rplan.provenance["tool"]}
                                         if rplan.provenance.get("tool") else {}),
@@ -231,6 +272,8 @@ class FilmMixin:
                                        extras=[{"seed": u["seed"], "settings": u["settings"],
                                                 "panel": u["panel"], "take": u["take"],
                                                 "route": u["route"],
+                                                **({"derivation": u["derivation"]}
+                                                   if u.get("derivation") else {}),
                                                 **({"treatments": u["treatments"]}
                                                    if u.get("treatments") else {}),
                                                 **({"tool": u["tool"]} if u.get("tool") else {}),

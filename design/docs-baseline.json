@@ -115,7 +115,7 @@
  },
  {
     "path": "design/README.md",
-    "bytes": 10625,
+    "bytes": 11010,
     "raises": [
       {
         "from": 8201,
@@ -170,6 +170,12 @@
         "to": 10625,
         "reason": "the session-form adoption's index row (issue #2596), recomposed over this merge at its composed size",
         "issue": "#2596"
+      },
+      {
+        "from": 10625,
+        "to": 11010,
+        "reason": "issue #2546: the design index gains the derivations row",
+        "issue": "#2546"
       }
     ]
   },
@@ -187,7 +193,7 @@
  },
  {
     "path": "design/code-map.md",
-    "bytes": 14678,
+    "bytes": 14755,
     "raises": [
       {
         "from": 12272,
@@ -398,6 +404,12 @@
         "to": 14678,
         "reason": "issue #1779: the code map gains the config/uses.py tick on the Config & host row and the suite record gains the test_uses row, growing design/code-map.md and design/suite-map.md by their lines",
         "issue": "#1779"
+      },
+      {
+        "from": 14678,
+        "to": 14755,
+        "reason": "issue #2546: the code map's Style row names derivations.py and the per-model derivations of the direction vocabulary",
+        "issue": "#2546"
       }
     ]
   },
@@ -422,6 +434,18 @@
     "to": 30209,
     "reason": "the gather packet prescription in design/contributor-protocol.md §8 step 4 restated to the address form (plan step 36, denominated on issue #431): resolution through the map first, the packet as the map's own assembly for the resolved address — the job's doc, the door's read_when, and the code-map row of every system the door declares",
     "issue": "#431"
+   }
+  ]
+ },
+ {
+  "path": "design/derivations.md",
+  "bytes": 6555,
+  "raises": [
+   {
+    "from": null,
+    "to": 6555,
+    "reason": "issue #2546: the derivations design doc lands whole — the layer's shape, its seams in the standing vocabulary, and the tuning-finding act",
+    "issue": "#2546"
    }
   ]
  },
@@ -529,7 +553,7 @@
   },
  {
     "path": "design/mcp-server.md",
-    "bytes": 118894,
+    "bytes": 119500,
     "raises": [
       {
         "from": 99404,
@@ -668,6 +692,12 @@
         "to": 118894,
         "reason": "the MCP Startup section covers every startup failure, not only a missing game (issue #2572)",
         "issue": "#2572"
+      },
+      {
+        "from": 118894,
+        "to": 119500,
+        "reason": "issue #2546: the MCP inventory gains the derivations operation — its registry row in the catalog operations and its group-section row beside packs",
+        "issue": "#2546"
       }
     ]
   },
@@ -737,7 +767,7 @@
   },
  {
     "path": "design/suite-map.md",
-    "bytes": 18290,
+    "bytes": 18387,
     "raises": [
       {
         "from": null,
@@ -786,6 +816,12 @@
         "to": 18290,
         "reason": "issue #1779: the code map gains the config/uses.py tick on the Config & host row and the suite record gains the test_uses row, growing design/code-map.md and design/suite-map.md by their lines",
         "issue": "#1779"
+      },
+      {
+        "from": 18290,
+        "to": 18387,
+        "reason": "issue #2546: the suite map gains the test_derivations row — the derivations suite proves the Style, Core store & flow and MCP server rows",
+        "issue": "#2546"
       }
     ]
   },
@@ -799,7 +835,7 @@
  },
  {
     "path": "docs/CONFIG.md",
-    "bytes": 25787,
+    "bytes": 26689,
     "raises": [
       {
         "from": 16885,
@@ -866,6 +902,12 @@
         "to": 25787,
         "reason": "issue #1779 (the project use settings): the [uses] resolver lands as the new config/uses.py, one coherent module over the cap; dd setup and dd doctor scope to it (the doctor's uses read, the model-file and picks scoping, the Blender note, the setup plan narrowing), growing cli/main.py, setup/cli.py and setup/core.py; the resolver's problems join config load and dd check, growing config/load.py and core/check.py; docs/CONFIG.md grows by the [uses] section and its table rows",
         "issue": "#1779"
+      },
+      {
+        "from": 25787,
+        "to": 26689,
+        "reason": "issue #2546: CONFIG.md gains the per-model derivations entry beside the art style packs — the two file tiers, what a derivation carries, and where tuning findings land",
+        "issue": "#2546"
       }
     ]
   },
@@ -919,7 +961,7 @@
  },
  {
     "path": "docs/INDEX.md",
-    "bytes": 50547,
+    "bytes": 50703,
     "raises": [
       {
         "from": 44717,
@@ -1040,6 +1082,12 @@
         "to": 50547,
         "reason": "docs/INDEX.md grows by the generator's new link line for the setup page this change adds, and the release-check confession that line carries",
         "issue": "#2650"
+      },
+      {
+        "from": 50547,
+        "to": 50703,
+        "reason": "issue #2546: the what-it-does index regenerates with the derivations design among its sources, re-derived on the merged tree over #2650's landed growth",
+        "issue": "#2546"
       }
     ]
   },

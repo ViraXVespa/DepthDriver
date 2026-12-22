@@ -88,6 +88,7 @@ line.
 | test_dataset | Game data | `tests/unit/test_dataset.py` |
 | test_demo | Studio | `tests/unit/test_demo.py` |
 | test_destinations | Studio | `tests/unit/test_destinations.py` |
+| test_derivations | Style + Core store & flow + MCP server | `tests/unit/test_derivations.py` |
 | test_dialog | Package shell | `tests/unit/test_dialog.py` |
 | test_dialogue_choices | Game data | `tests/unit/test_dialogue_choices.py` |
 | test_docs_check | Repo tooling | `tests/unit/test_docs_check.py` |

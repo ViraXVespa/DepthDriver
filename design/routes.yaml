@@ -199,6 +199,12 @@ doors:
     systems: [Drivers]
     # jobs: none — one recipe, taken whole — its steps are one mechanism, not parts.
     jobs: {}
+  derivations:
+    file: design/derivations.md
+    read_when: "per-model derivations of the direction vocabulary: the data form, its application at the film compile, and tuning findings landing as derivations"
+    systems: [Style]
+    # jobs: none — one data format and its one application, taken whole.
+    jobs: {}
   detail-tooling:
     file: design/detail-tooling.md
     read_when: "the action notation a panel's action is written in, and the post operators over finished clips"

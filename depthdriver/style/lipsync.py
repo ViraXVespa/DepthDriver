@@ -19,7 +19,10 @@ read:
   lives on the speaker's dialog step, resolved by key).
 - `mouth_words` composes a track's direction for a video packet:
   the speaker named, the line's shapes in order, mouth ownership
-  where other faces stand, and the closed-mouth close.
+  where other faces stand, and the closed-mouth close. A model's
+  derivation (issue #2546, style/derivations.py) may stand its own
+  single direction sentence in for this composition in the packet;
+  the track itself is unchanged either way.
 
 The derivation is a compact letter-to-sound read targeting the
 viseme set directly — not a phonetic transcription. The house

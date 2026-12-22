@@ -517,7 +517,7 @@
   },
  {
     "path": "depthdriver/core/check.py",
-    "bytes": 16466,
+    "bytes": 16643,
     "raises": [
       {
         "from": 11150,
@@ -602,6 +602,12 @@
         "to": 16466,
         "reason": "issue #1779 (the project use settings): the [uses] resolver lands as the new config/uses.py, one coherent module over the cap; dd setup and dd doctor scope to it (the doctor's uses read, the model-file and picks scoping, the Blender note, the setup plan narrowing), growing cli/main.py, setup/cli.py and setup/core.py; the resolver's problems join config load and dd check, growing config/load.py and core/check.py; docs/CONFIG.md grows by the [uses] section and its table rows",
         "issue": "#1779"
+      },
+      {
+        "from": 16466,
+        "to": 16643,
+        "reason": "issue #2546: dd check names a game's broken derivation files beside the broken packs, in the same plain-words form",
+        "issue": "#2546"
       }
     ]
   },
@@ -1501,7 +1507,7 @@
  },
  {
     "path": "depthdriver/mcp/server.py",
-    "bytes": 216826,
+    "bytes": 218358,
     "raises": [
       {
         "from": 177543,
@@ -1640,6 +1646,12 @@
         "to": 216826,
         "reason": "the panels step executes video (issue #2542): the storyboard compiler (style/film.py) and the film job family (studio/film.py) land new, and the build's growth in the seam's picture room (drivers/run.py), the film counting (core/flow.py, studio/steps.py), the practice film body (studio/sim.py), the art-needs film packets (mcp/server.py) and the design record's filming-a-panel section (design/story-scenes.md) is banked with it",
         "issue": "#2542"
+      },
+      {
+        "from": 216826,
+        "to": 218358,
+        "reason": "issue #2546: the MCP surface gains the derivations list operation beside packs, and the panel clip packet names the run's derivation and its negative additions",
+        "issue": "#2546"
       }
     ]
   },
@@ -2326,7 +2338,7 @@
  },
  {
     "path": "depthdriver/studio/film.py",
-    "bytes": 14017,
+    "bytes": 16578,
     "raises": [
       {
         "from": null,
@@ -2339,6 +2351,12 @@
         "to": 14017,
         "reason": "the treatments system grows the files it extends: the scene check, the imaging CLI op table, the panel composition call sites, the film compile and job; design/story-scenes.md gains the treatments section",
         "issue": "#2550"
+      },
+      {
+        "from": 14017,
+        "to": 16578,
+        "reason": "issue #2546: the studio film job resolves the run's backend before the compile and passes its model's derivation in; the run's negative and settings carry the derivation's additions and defaults, and each take's register entry names the derivation beside the model",
+        "issue": "#2546"
       }
     ]
   },
@@ -2605,8 +2623,20 @@
     ]
   },
  {
+    "path": "depthdriver/style/derivations.py",
+    "bytes": 20524,
+    "raises": [
+      {
+        "from": null,
+        "to": 20524,
+        "reason": "issue #2546: the per-model derivations module lands — the layer's load and judgement, its application seams' data, and the tuning-finding act that writes findings into a model's game file",
+        "issue": "#2546"
+      }
+    ]
+  },
+ {
     "path": "depthdriver/style/film.py",
-    "bytes": 21868,
+    "bytes": 26418,
     "raises": [
       {
         "from": null,
@@ -2625,30 +2655,48 @@
         "to": 21868,
         "reason": "the treatments system grows the files it extends: the scene check, the imaging CLI op table, the panel composition call sites, the film compile and job; design/story-scenes.md gains the treatments section",
         "issue": "#2550"
+      },
+      {
+        "from": 21868,
+        "to": 26418,
+        "reason": "issue #2546: the film compile renders through the run model's derivation — phrasing overrides at the seams, the notation time-scaled and rendered with the derivation's camera speaker, its lip-sync sentence standing in, and the segment and plan naming the derivation beside the model",
+        "issue": "#2546"
       }
     ]
   },
  {
     "path": "depthdriver/style/lipsync.py",
-    "bytes": 19547,
+    "bytes": 19735,
     "raises": [
       {
         "from": null,
         "to": 19547,
         "reason": "the lip-sync path lands (issue #2545): style/film.py's docstring gains the mouth-direction paragraph and the compile grows; the recorded excerpts and sizes are re-saved at size",
         "issue": "#2545"
+      },
+      {
+        "from": 19547,
+        "to": 19735,
+        "reason": "issue #2546: the lip-sync docstring states the derivation's standing-in — a model's derivation may stand its own direction sentence in for the mouth composition in the packet",
+        "issue": "#2546"
       }
     ]
   },
  {
     "path": "depthdriver/style/notation.py",
-    "bytes": 17225,
+    "bytes": 17573,
     "raises": [
       {
         "from": null,
         "to": 17225,
         "reason": "the design index gains the detail-tooling row (issue #2585)",
         "issue": "#2585"
+      },
+      {
+        "from": 17225,
+        "to": 17573,
+        "reason": "issue #2546: notation_words takes the derivation's camera speaker — the panel's move spoken the model's way inside the rendered action, the author's own words never rewritten",
+        "issue": "#2546"
       }
     ]
   },
@@ -2672,7 +2720,7 @@
   },
  {
     "path": "depthdriver/style/panels.py",
-    "bytes": 16393,
+    "bytes": 17457,
     "raises": [
       {
         "from": null,
@@ -2691,18 +2739,30 @@
         "to": 16393,
         "reason": "the treatments system grows the files it extends: the scene check, the imaging CLI op table, the panel composition call sites, the film compile and job; design/story-scenes.md gains the treatments section",
         "issue": "#2550"
+      },
+      {
+        "from": 16393,
+        "to": 17457,
+        "reason": "issue #2546: camera_words and panel_words take a derivation's phrasings at their seams — the terms a derivation names are spoken its way, the rest from the standing maps",
+        "issue": "#2546"
       }
     ]
   },
  {
     "path": "depthdriver/style/treatments.py",
-    "bytes": 11910,
+    "bytes": 12440,
     "raises": [
       {
         "from": null,
         "to": 11910,
         "reason": "the treatments system grows the files it extends: the scene check, the imaging CLI op table, the panel composition call sites, the film compile and job; design/story-scenes.md gains the treatments section",
         "issue": "#2550"
+      },
+      {
+        "from": 11910,
+        "to": 12440,
+        "reason": "issue #2546: treatment_words and spoken_treatments take a derivation's treatment frames at the seam — the kind's frame spoken with the derivation's look and strength words standing in for the neutral ones",
+        "issue": "#2546"
       }
     ]
   },

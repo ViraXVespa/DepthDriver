@@ -1,0 +1,109 @@
+{
+  "$id": "https://github.com/ViraXVespa/DepthDriver/schemas/derivation.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "about": {
+      "type": "string"
+    },
+    "failure_modes": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "avoid": {
+            "type": "string"
+          },
+          "name": {
+            "pattern": "^[a-z0-9][a-z0-9_-]*$",
+            "type": "string"
+          },
+          "problem": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "problem",
+          "avoid"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "label": {
+      "type": "string"
+    },
+    "model": {
+      "pattern": "^[a-z0-9][a-z0-9_.-]*$",
+      "type": "string"
+    },
+    "negative": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "phrasings": {
+      "additionalProperties": false,
+      "properties": {
+        "camera": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "lip_sync": {
+          "type": "string"
+        },
+        "motion": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "motion_speeds": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "speeds": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "treatments": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        }
+      },
+      "type": "object"
+    },
+    "schema": {
+      "const": "dd.derivation/1"
+    },
+    "strengths": {
+      "additionalProperties": {
+        "type": "number"
+      },
+      "type": "object"
+    },
+    "time_scale": {
+      "exclusiveMinimum": 0,
+      "type": "number"
+    },
+    "version": {
+      "pattern": "^[0-9]+(\\.[0-9]+)*$",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "model"
+  ],
+  "title": "A per-model derivation of the direction vocabulary (a game's depthdriver/derivations/<model>.yaml, or derivations/<model>.yaml)",
+  "type": "object"
+}

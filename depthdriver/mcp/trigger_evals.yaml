@@ -85,6 +85,7 @@ prompts:
 - {prompt: "List all the bricks available, the game's own first and then the built-in ones", type: should, expect: [bricks]}
 - {prompt: "Show one art style pack given its reference, like pixel-art at version 1", type: should, expect: [pack]}
 - {prompt: "List all the art style packs available, the game's own first and then the shipped ones", type: should, expect: [packs]}
+- {prompt: "List all the per-model derivations of the direction vocabulary available, the game's own first and then the shipped ones", type: should, expect: [derivations]}
 - {prompt: "Set the game's active style pack, or clear it entirely", type: should, expect: [set_pack]}
 - {prompt: "List every scenario available, including any broken files", type: should, expect: [scenarios]}
 - {prompt: "Show one scenario by its id, together with its resolve report for this game", type: should, expect: [scenario]}

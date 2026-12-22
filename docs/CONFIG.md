@@ -119,6 +119,16 @@ lock is neutral; you describe your own look. Each step's prompt comes from the g
   `[style]` and the per-type overrides (pack, then game, then type). The shipped pixel-art pack is one pack,
   not a default. Pick one on the Build page's Style pack card; practice picks stay in practice mode.
   See the [style packs design](design/style-packs.md) and the [roadmap](ROADMAP.md).
+- **Per-model derivations** — data files that render the direction vocabulary (camera, the action
+  notation, lip sync, treatments) the way one named model reads it best: `derivations/<model>.yaml`
+  in the repo, or your own in the game's `depthdriver/derivations/<model>.yaml`, the game's file
+  standing in front. A derivation carries the phrasings for the vocabulary's terms, strength
+  defaults, negative additions, a time scale for the notation, and the model's known failure modes
+  with the wording that avoids them. When a film run's model carries one, the compile renders
+  through it and the run record names it beside the model (`<model>@<version>`); a model with no
+  derivation gets the vocabulary's plain rendering. Tuning findings are written into a model's
+  derivation file, so what a model has taught its users stays portable. See the
+  [derivations design](design/derivations.md).
 - **Subject scoping** — the per-type style and the recipe carry staging written for the type's usual
   subject (one prop, centered, on a plate). A subject whose ask is not that shape declares its own, in
   its step's record, and composition scopes the staging to it: the shared `framing` field

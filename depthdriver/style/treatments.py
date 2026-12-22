@@ -189,14 +189,17 @@ def panel_treatments(fields: dict | None, panel: str) -> list[dict]:
     return out
 
 
-def treatment_words(treatment: dict) -> str | None:
+def treatment_words(treatment: dict, *, frames: dict | None = None) -> str | None:
     """One resolved treatment as packet words, or None — post kinds
     are never spoken (see the module note). A generative treatment's
     sentence is its look, said the same way on every panel its span
     covers at the same effective strength; the strength phrase is the
     ramp's only moving word. This is the seam the per-model
     derivations read (issue #2546): a derivation overrides a kind's
-    words here, per model, and nowhere else."""
+    words here, per model, and nowhere else — `frames` is that
+    override, a kind-to-frame mapping whose frame carries `{look}`
+    and `{strength}` where the look and the strength phrase go;
+    a kind the mapping does not name speaks the neutral frame."""
     if treatment.get("nature") != "generative":
         return None
     look = str(treatment.get("look") or "").strip().rstrip(".")
@@ -204,6 +207,10 @@ def treatment_words(treatment: dict) -> str | None:
         return None
     strength = float(treatment.get("strength") or 0.0)
     phrase = next(word for floor, word in STRENGTH_WORDS if strength >= floor)
+    frame = (frames or {}).get(str(treatment.get("kind") or ""))
+    if frame:
+        said = str(frame).replace("{look}", look).replace("{strength}", phrase)
+        return " ".join(said.split()).strip(" ,") or None
     if treatment.get("kind") == "style-shift":
         said = f"the whole picture rendered as {look}"
         return f"{said}, {phrase}" if phrase else said
@@ -211,7 +218,8 @@ def treatment_words(treatment: dict) -> str | None:
     return f"{said}, {phrase}" if phrase else said
 
 
-def spoken_treatments(fields: dict | None, panel: str, layer: str | None) -> list[str]:
+def spoken_treatments(fields: dict | None, panel: str, layer: str | None,
+                      *, frames: dict | None = None) -> list[str]:
     """The treatment sentences one panel composition speaks, in table
     order: the generative treatments covering the panel, read for the
     layer being composed (see the module note for the slot-layer
@@ -225,7 +233,7 @@ def spoken_treatments(fields: dict | None, panel: str, layer: str | None) -> lis
             continue
         if layer == "front" and t["layer"] != "detail":
             continue
-        words = treatment_words(t)
+        words = treatment_words(t, frames=frames)
         if words:
             out.append(words)
     return out

@@ -35,6 +35,7 @@ from depthdriver.data import (condition_key_notes, dialog_problems, export_probl
 from depthdriver.data.progression import load_progression, progression_problems
 from depthdriver.catalog import bricks as bricks_mod
 from depthdriver.catalog import scenarios as scenarios_mod
+from depthdriver.style import derivations as derivations_mod
 from depthdriver.style import packs as packs_mod
 
 
@@ -164,6 +165,8 @@ def run_check(game, how: str = "") -> dict:
     for p in chain.check_chains(game):
         problem(p)
     for b in packs_mod.list_packs(game.root)["broken"]:
+        problem(f"{b['path']}: {b['problem']}")
+    for b in derivations_mod.list_derivations(game.root)["broken"]:
         problem(f"{b['path']}: {b['problem']}")
     for b in bricks_mod.list_bricks(game.root)["broken"]:
         # A game brick that will not load is named here once: an include of

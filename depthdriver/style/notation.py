@@ -323,7 +323,7 @@ def _speak(text: str, props: dict[str, str]) -> str:
     return _KEY_RE.sub(lambda m: props.get(m.group(1), m.group(1)), text)
 
 
-def notation_words(steps: list[dict]) -> str | None:
+def notation_words(steps: list[dict], *, camera_speaker=None) -> str | None:
     """The notation as packet words: the neutral rendering a video
     leg is handed — and the one rendering issue #2546's per-model
     derivations read and override, the way a style lock's words are
@@ -332,7 +332,10 @@ def notation_words(steps: list[dict]) -> str | None:
     `with` and `for` as clauses, its `ends` as the stated end state,
     its `at` leading the sentence. A camera step is spoken by style/panels.py's own
     `camera_words`, so the shot is said the one way the tree says
-    it. A hold is spoken as a hold. Prop declarations say nothing
+    it — unless a `camera_speaker` is given (a derivation's, from
+    style/derivations.py): a callable taking the camera step and
+    returning its words, or None to fall back to the neutral
+    speaker for that step. A hold is spoken as a hold. Prop declarations say nothing
     themselves — their looks ride the steps that use them. None when
     the notation says nothing speakable."""
     props = {s["key"]: s["look"] for s in steps if s.get("kind") == "prop"}
@@ -351,9 +354,11 @@ def notation_words(steps: list[dict]) -> str | None:
                 body = f"At {_time_words(step['at'])}: {body}"
             bits.append(body)
         elif kind == "camera":
-            words = panel_comp.camera_words(
-                {"camera_move": step["move"],
-                 "camera_speed": step.get("speed")})
+            words = camera_speaker(step) if camera_speaker else None
+            if words is None:
+                words = panel_comp.camera_words(
+                    {"camera_move": step["move"],
+                     "camera_speed": step.get("speed")})
             if words:
                 bits.append(words)
         elif kind == "hold":
