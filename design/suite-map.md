@@ -151,6 +151,7 @@ line.
 | test_meshset | Repo tooling | `tests/unit/test_meshset.py` |
 | test_message_scan | Repo tooling | `tests/unit/test_message_scan.py` |
 | test_migrations | Core store & flow | `tests/unit/test_migrations.py` |
+| test_module_shadow | Package shell | `tests/unit/test_module_shadow.py` |
 | test_nodes | ComfyUI client | `tests/unit/test_nodes.py` |
 | test_normal_map | Imaging | `tests/unit/test_normal_map.py` |
 | test_notproven | Core store & flow | `tests/unit/test_notproven.py` |

@@ -731,7 +731,7 @@
   },
  {
     "path": "design/suite-map.md",
-    "bytes": 18156,
+    "bytes": 18232,
     "raises": [
       {
         "from": null,
@@ -768,6 +768,12 @@
         "to": 18156,
         "reason": "the suite record names the running-lock test module this change adds (issue #1862)",
         "issue": "#1862"
+      },
+      {
+        "from": 18156,
+        "to": 18232,
+        "reason": "the suite record names the new unit module test_module_shadow (issue #1867, in-PR cure for the floor red), restated at the merge-up over the running-lock row: the merged record carries both rows",
+        "issue": "#1867"
       }
     ]
   },

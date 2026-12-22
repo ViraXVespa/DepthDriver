@@ -7,3 +7,9 @@ variants.py  generated API-format cache under workflows/api/<id>.json (nothing r
              regenerate with python -m depthdriver.comfy.variants
 pairs.py     the still/edit pair guard: workflow_pair_problems, wired into dd check beside the variant guard
 """
+# python -m depthdriver.comfy.<module> (the variant rebuild, and the rest)
+# loads this package first. From a game root the content folder shadows
+# the install; release it before any submodule imports package names.
+from depthdriver.__main__ import release_game_shadow as _release_game_shadow
+
+_release_game_shadow()
