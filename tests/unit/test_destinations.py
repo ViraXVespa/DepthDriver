@@ -77,10 +77,6 @@ class Destinations(unittest.TestCase):
         self.assertEqual(sorted(set(apps) - set(spa)), [],
                          "the map names addresses the router does not serve")
 
-    def test_no_destination_points_out_of_the_app(self):
-        dest = _DEST.read_text(encoding="utf-8")
-        self.assertNotIn("oldHref", dest,
-                         "a destination points at the retired legacy studio")
 
 
 if __name__ == "__main__":

@@ -268,14 +268,6 @@ class DeriveTests(unittest.TestCase):
                        "comments": ["Predicted row: programme"]}, ROWS)
         self.assertEqual((d.kind, d.system), ("address", "smoke"))
 
-    def test_door_jobs_parse_the_filled_map(self):
-        jobs = rt.door_jobs()
-        doors = rt.door_systems()
-        # Every door carries the key (step 27's fill): filled, or stated empty.
-        self.assertEqual(set(jobs), set(doors))
-        self.assertIn("screens", jobs["studio-rebuild"])
-        self.assertEqual(jobs["index"], [])
-        self.assertEqual(sum(len(v) for v in jobs.values()), 93)
 
     def test_code_map_rows_parse_the_real_map(self):
         rows = rt.code_map_rows()

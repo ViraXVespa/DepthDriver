@@ -44,20 +44,29 @@ never meets its condition on its own: the hold names the
 terminal state, and release is an agent act (unstage, re-stage).
 The design declaration stands on issue #431.
 
-Staging pickup (issue #2638): a payload may declare a keep
-(staging_keep, a named reason) under which its staging survives
-its job; the runner records the keep in the job's result file
-and leaves the staging standing, because the run's records are
-harvested from it after the job ends. The pickup is the
-harvest's confirmation: the harvesting act records its outcome
-in feeder\\harvested\\<job-id>.json (the queue client's harvested
-verb). On a cycle, a kept job whose harvest stands landed loses
-its staging — the set its job file derives, under the same
-derivation and guards the runners apply — and the removal is
-recorded on the entry. A failed harvest keeps the staging and
-the entry's record says so, named in the cycle's state under
-staging_holds until a desk resolves it; no record yet names the
-wait under staging_awaiting_harvest.
+Staging pickup (issue #2638, harvest-keyed by issue #2656):
+the pickup's question is the harvest state, never the stager's
+memory. The runner leaves every job's staging standing at its
+terminal state -- kept under a declared keep (staging_keep, a
+named reason: the stage-time declaration that a harvest is
+coming, carried on the job file and recorded in the result),
+or kept-unharvested with no declaration standing -- unless a
+harvest record already released it. Survival is the default;
+this feeder's cycle is the release act. The harvesting act
+records its outcome in feeder\\harvested\\<job-id>.json (the
+queue client's harvested verb): landed, or released (a desk's
+explicit release of staging that carries no harvest), removes
+the derived set -- under the same derivation and guards the
+runners apply -- on a cycle; failed keeps the staging, named
+as a hold. The subjects are feeder-dispatched jobs (their
+pickup settles on the registry entry) and direct-submit jobs
+alike (theirs settles in the harvest record): any done job
+whose result left its staging standing. No record yet names
+the wait in the cycle's state under staging_awaiting_harvest
+-- entries and direct jobs, with the paths standing and the
+keep's reason where one was declared -- and holds stand under
+staging_holds in the same read, so no standing home is
+silent.
 
 Route standing (issue #2394, as amended by the Author 2026-12-17:
 "Shouldn't it flag that route as broken and move on to the next
@@ -1036,66 +1045,96 @@ def run_cycle(queue_root, dry_run=False, script_exists=None,
             stage.write_text(json.dumps(job, indent=2) + "\n", encoding="utf-8")
             os.replace(stage, queue_root / folder / f"{job['id']}.json")
 
-    # --- staging pickup (issue #2638) -------------------------------
-    # A job that declared a keep kept its staging at its terminal
-    # state; the runner recorded the keep in the result. The
-    # pickup is the harvest's confirmation, read from
-    # feeder/harvested/<job-id>.json: landed removes the derived
-    # set (staging_candidates / staging_refusal above) and records
-    # the removal on the entry; failed keeps the staging and the
-    # entry's record says so; no record yet names the wait in the
-    # cycle's state. A removal that fails is recorded and retried
-    # on a later cycle while the landed record stands. A dry run
-    # computes and reports, removing and mutating nothing.
+    # --- staging pickup (issues #2638, #2656) --------------------
+    # The pickup's question is the harvest state, for every job
+    # whose staging the runner left standing (DD #2656): the
+    # runner now leaves a job's staging standing at its terminal
+    # state unless a harvest record already released it, recording
+    # kept (a declared keep: a harvest is coming, under the named
+    # reason) or kept-unharvested in the result. This section is
+    # the release act for everything standing. Its subjects are
+    # feeder-dispatched jobs (settled on their registry entry, as
+    # #2638 built) and direct-submit jobs alike (settled in their
+    # harvest record, which gains a pickup section): any done job
+    # whose result staging action is kept or kept-unharvested.
+    # The harvest record (feeder/harvested/<job-id>.json, written
+    # by the queue client's harvested verb) decides: landed or
+    # released removes the derived set (staging_candidates /
+    # staging_refusal above) under the mirrored guards and the
+    # removal is recorded; failed keeps the staging, named as a
+    # hold; no record yet names the wait in the cycle's state. A
+    # removal that fails is recorded and retried on a later cycle
+    # while the releasing record stands. A dry run computes and
+    # reports, removing and recording nothing.
     staging_root = queue_root.parent
     harvested_dir = feeder_dir / "harvested"
     awaiting_harvest = []
-    for entry_id in sorted(outcome_records):
-        record = outcome_records[entry_id]
-        ent = entries_by_id.get(entry_id)
-        job_id = record.get("job")
-        if ent is None or not job_id:
-            continue
-        job_file, _err = read_json(
-            queue_root / "done" / f"{job_id}.job.json")
-        if not isinstance(job_file, dict):
-            continue
-        keep = job_file.get("staging_keep")
-        if not isinstance(keep, str) or not keep.strip():
-            continue
-        result = job_result(job_id) or {}
-        staging_field = result.get("staging")
-        if isinstance(staging_field, dict) and \
-                staging_field.get("action") not in (None, "kept"):
-            continue  # the runner already picked the staging up
-        settled = ent.get("staging_pickup")
+    direct_holds = []
+
+    def settle_pickup(entry_id, job_id, job_file, settled):
+        """One standing staging set against its harvest record.
+        entry_id is the registry entry for a feeder-dispatched
+        job, or None for a direct-submit job (whose pickup
+        settles in its harvest record). `settled` is the pickup
+        record already standing for the job, or None."""
         if isinstance(settled, dict) and settled.get("action") in \
                 ("removed", "kept-harvest-failed"):
-            continue  # settled on the entry's record already
+            if entry_id is None and \
+                    settled.get("action") == "kept-harvest-failed":
+                # A direct job's hold stands in its harvest
+                # record, where the state's entry-derived hold
+                # list cannot see it; name it here. (An entry's
+                # hold is named from the entry itself below.)
+                direct_holds.append({
+                    "entry": None, "job": job_id,
+                    "action": "kept-harvest-failed",
+                    "reason": settled.get("reason")})
+            return  # settled already; the record stands
         harvest, _err = read_json(harvested_dir / f"{job_id}.json")
         if not isinstance(harvest, dict) or \
-                harvest.get("outcome") not in ("landed", "failed"):
+                harvest.get("outcome") not in \
+                ("landed", "released", "failed"):
             awaiting_harvest.append({
                 "entry": entry_id, "job": job_id,
+                "keep": job_file.get("staging_keep"),
                 "staging": [p for p in staging_candidates(
                     job_file, staging_root) if Path(p).exists()],
             })
-            continue
+            return
+
+        def record_pickup(pickup):
+            if dry_run:
+                return
+            if entry_id is not None:
+                mutations.setdefault(entry_id, {})[
+                    "staging_pickup"] = pickup
+            else:
+                settled_record = dict(harvest)
+                settled_record["pickup"] = pickup
+                write_json_atomic(
+                    harvested_dir / f"{job_id}.json", settled_record)
+
+        label = (f"entry {entry_id}" if entry_id is not None
+                 else f"direct job {job_id}")
         if harvest["outcome"] == "failed":
             note = harvest.get("note") or "the harvest failed"
-            if not dry_run:
-                mutations.setdefault(entry_id, {})["staging_pickup"] = {
-                    "action": "kept-harvest-failed", "job": job_id,
-                    "reason": f"the harvest failed ({note}); the "
-                              "staging stands until a desk "
-                              "resolves it",
-                    "at": now_iso(),
-                }
+            reason = (f"the harvest failed ({note}); the "
+                      "staging stands until a desk resolves it")
+            record_pickup({
+                "action": "kept-harvest-failed", "job": job_id,
+                "reason": reason,
+                "at": now_iso(),
+            })
+            if entry_id is None:
+                direct_holds.append({
+                    "entry": None, "job": job_id,
+                    "action": "kept-harvest-failed",
+                    "reason": reason})
             log_lines.append(
-                f"{now_iso()} staging hold: entry {entry_id} job "
+                f"{now_iso()} staging hold: {label} job "
                 f"{job_id} kept its staging; the harvest failed "
                 f"({note})")
-            continue
+            return
         removed, refused, errors = [], [], []
         for path in staging_candidates(job_file, staging_root):
             if not Path(path).exists():
@@ -1117,33 +1156,93 @@ def run_cycle(queue_root, dry_run=False, script_exists=None,
             else:
                 removed.append(path)
         if dry_run:
-            continue
+            return
         if errors:
-            mutations.setdefault(entry_id, {})["staging_pickup"] = {
+            record_pickup({
                 "action": "removal-failed", "job": job_id,
                 "removed": removed, "refused": refused,
                 "errors": errors, "at": now_iso(),
-            }
+            })
+            if entry_id is None:
+                direct_holds.append({
+                    "entry": None, "job": job_id,
+                    "action": "removal-failed",
+                    "reason": f"the pickup's removal failed "
+                              f"({'; '.join(errors)}); the "
+                              "staging stands until a desk "
+                              "resolves it"})
             log_lines.append(
-                f"{now_iso()} staging pickup incomplete: entry "
-                f"{entry_id} job {job_id}: {errors}")
+                f"{now_iso()} staging pickup incomplete: {label} "
+                f"job {job_id}: {errors}")
         else:
-            mutations.setdefault(entry_id, {})["staging_pickup"] = {
+            record_pickup({
                 "action": "removed" if removed or not refused
                           else "refused",
                 "job": job_id, "removed": removed,
                 "refused": refused,
-                "harvest": {"outcome": "landed",
+                "harvest": {"outcome": harvest["outcome"],
                             "by": harvest.get("by"),
                             "at": harvest.get("at")},
                 "at": now_iso(),
-            }
+            })
             log_lines.append(
-                f"{now_iso()} staging pickup: entry {entry_id} "
-                f"job {job_id} harvest landed; removed "
-                f"{len(removed)} staging director"
+                f"{now_iso()} staging pickup: {label} "
+                f"job {job_id} harvest {harvest['outcome']}; "
+                f"removed {len(removed)} staging director"
                 f"{'y' if len(removed) == 1 else 'ies'}"
                 + (f"; refused {len(refused)}" if refused else ""))
+
+    # Feeder-dispatched subjects, from the outcome records.
+    for entry_id in sorted(outcome_records):
+        record = outcome_records[entry_id]
+        ent = entries_by_id.get(entry_id)
+        job_id = record.get("job")
+        if ent is None or not job_id:
+            continue
+        job_file, _err = read_json(
+            queue_root / "done" / f"{job_id}.job.json")
+        if not isinstance(job_file, dict):
+            continue
+        result = job_result(job_id) or {}
+        staging_field = result.get("staging")
+        if isinstance(staging_field, dict) and \
+                staging_field.get("action") not in \
+                (None, "kept", "kept-unharvested"):
+            continue  # the runner already picked the staging up
+        settled = ent.get("staging_pickup")
+        settle_pickup(entry_id, job_id, job_file,
+                      settled if isinstance(settled, dict) else None)
+
+    # Direct-submit subjects: done jobs carrying no feeder entry
+    # whose runner record left the staging standing. Their
+    # pickup settles in their harvest record.
+    done_dir = queue_root / "done"
+    if done_dir.is_dir():
+        for result_path in sorted(done_dir.glob("*.result.json")):
+            result, err = read_json(result_path)
+            if err is not None or not isinstance(result, dict):
+                continue
+            staging_field = result.get("staging")
+            if not isinstance(staging_field, dict) or \
+                    staging_field.get("action") not in \
+                    ("kept", "kept-unharvested"):
+                continue
+            job_id = result.get("id")
+            if not isinstance(job_id, str):
+                continue
+            job_file, _err = read_json(
+                done_dir / f"{job_id}.job.json")
+            if not isinstance(job_file, dict):
+                continue
+            if isinstance(job_file.get("feeder_entry"), str):
+                continue  # a feeder subject, settled above
+            harvest, _err = read_json(
+                harvested_dir / f"{job_id}.json")
+            settled = None
+            if isinstance(harvest, dict) and \
+                    isinstance(harvest.get("pickup"), dict):
+                settled = harvest["pickup"]
+            settle_pickup(None, job_id, job_file, settled)
 
     if mutations:
         # Merged onto a fresh read: entries staged mid-cycle survive.
@@ -1220,7 +1319,7 @@ def run_cycle(queue_root, dry_run=False, script_exists=None,
             if isinstance(e.get("staging_pickup"), dict)
             and e["staging_pickup"].get("action") in
             ("kept-harvest-failed", "removal-failed")
-        ],
+        ] + direct_holds,
         "last_dispatch": dispatched[0] if dispatched else None,
         "last_dispatches": dispatched, "last_action": action,
     })

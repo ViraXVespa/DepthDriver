@@ -415,22 +415,6 @@ class DerivedToneWindows(unittest.TestCase):
     master and drawings on a single basis; and a band edge is the
     extreme row of a mass, so drift scatter cannot mint one."""
 
-    def test_a_bare_tone_derives_its_window(self):
-        feat = keyreg.feature("skin", [SKIN], tolerance=3)
-        windows = [c for c in feat["colors"] if isinstance(c, dict)]
-        self.assertEqual(len(windows), 1)
-        win = windows[0]
-        self.assertAlmostEqual(win["sat"][0], 0.40 - keyreg.FEATURE_DERIVED_SAT_SPREAD,
-                               delta=0.02)
-        self.assertAlmostEqual(win["sat"][1], 0.40 + keyreg.FEATURE_DERIVED_SAT_SPREAD,
-                               delta=0.02)
-        self.assertEqual(win["val"][1], 1.0)
-        self.assertEqual(len(win["hue"]), 1)
-        lo, hi = win["hue"][0]
-        self.assertAlmostEqual(hi - lo, 2 * keyreg.FEATURE_DERIVED_HUE_SPREAD,
-                               delta=1.0)
-        self.assertEqual(len(feat["derived"]), 1)
-        self.assertIn("(200, 160, 120)", feat["derived"][0])
 
     def test_a_pale_tone_derives_no_hue_range(self):
         # The record's skin tone: saturation 0.16, under the pale

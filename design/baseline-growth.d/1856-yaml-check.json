@@ -1,0 +1,50 @@
+[
+{
+"baseline": "design/file-cap-baseline.json",
+"from": 45490,
+"issue": "#1856",
+"path": "depthdriver/config/load.py",
+"reason": "read_or_refuse reports an unreadable relations, streams or progression file in the same plain words as other content files (issue #1856)",
+"to": 45980
+},
+{
+"baseline": "design/file-cap-baseline.json",
+"from": 15812,
+"issue": "#1856",
+"path": "depthdriver/core/check.py",
+"reason": "dd check keeps going when relations.yaml will not load, instead of stopping at the mirrored-link pass (issue #1856)",
+"to": 16168
+},
+{
+"baseline": "design/file-cap-baseline.json",
+"from": 209838,
+"issue": "#1856",
+"path": "depthdriver/data/__init__.py",
+"reason": "load_relations and load_streams refuse an unreadable file in plain words (issue #1856)",
+"to": 209858
+},
+{
+"baseline": "design/file-cap-baseline.json",
+"from": 15570,
+"issue": "#1856",
+"path": "depthdriver/data/progression.py",
+"reason": "load_progression refuses an unreadable progression.yaml in plain words (issue #1856)",
+"to": 15576
+},
+{
+"baseline": "design/file-cap-baseline.json",
+"from": 15762,
+"issue": "#1856",
+"path": "depthdriver/ops/chains.py",
+"reason": "an unreadable style/filters.yaml is reported by check and preset lookups fall back to the shipped presets (issue #1856)",
+"to": 16175
+},
+{
+"baseline": "design/file-cap-baseline.json",
+"from": 16535,
+"issue": "#1856",
+"path": "depthdriver/ops/cli.py",
+"reason": "dd ops presets names an unreadable style/filters.yaml and still lists the shipped presets (issue #1856)",
+"to": 16790
+}
+]

@@ -1,0 +1,40 @@
+{
+  "issues": [
+    "#1880"
+  ],
+  "note": "The territory action cases' share of the same move (issue #1880): the proportion gates' finite-number refusal changed depthdriver/drivers/proportion.py, which stands in the run path these twenty-eight cases travel, so the code each case's fingerprint carries moved for all twenty-eight, though no case's ask, fixture or judge changed. Entries the laptop recorded under these read stale and are owed one re-run under the code as it now stands.",
+  "pin": "PRE_1880_PROPORTION_BOUNDS_TERRITORY_ACTION_FINGERPRINTS",
+  "seq": 113,
+  "supersedes": {
+    "action:animate": "d158d06cec3f8388",
+    "action:body@boss/model": "45251307f1b9bde1",
+    "action:body@character/model": "da53176ad185e9ac",
+    "action:body@enemy/model": "4f1b4bd99dce9fae",
+    "action:body@npc/body": "b057d13237ed21bd",
+    "action:body@sub-boss/model": "c47f577161293414",
+    "action:edit": "e2299ee245130ab3",
+    "action:edit@character/model": "9b4fca77ed610c83",
+    "action:film": "a8384b600f56ca30",
+    "action:generate@biome/art": "aa9f0825b574e786",
+    "action:generate@building/views": "49a748bc5bc533c8",
+    "action:generate@customization/piece": "f075abe532137170",
+    "action:generate@decoration/art": "d644cf87466b93da",
+    "action:generate@projectile/art": "4ba845d8233389f5",
+    "action:generate@resource/art": "5d09ab457e150b22",
+    "action:generate@story-scene/panels": "6181d32bc8d36e7d",
+    "action:generate@ui/art": "d99f8888a3957b62",
+    "action:guide-redraw": "123ff8ed69a19693",
+    "action:ingest": "1f5f818529216299",
+    "action:keyframes": "e21437231c56b2bd",
+    "action:overlay": "537fce591952d915",
+    "action:preview-run": "05a5c82ba5090442",
+    "action:sheet": "2f667452ded59950",
+    "action:smooth@boss/model": "5f061f5dce7bf9cc",
+    "action:smooth@enemy/model": "8820cfff1ff92f5a",
+    "action:smooth@npc/body": "c46a1734d8607843",
+    "action:smooth@sub-boss/model": "52656d6a6888cef7",
+    "action:turnaround": "3df73fa3670744af"
+  },
+  "values": {},
+  "values_unrecorded": true
+}

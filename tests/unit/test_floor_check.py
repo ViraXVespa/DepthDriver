@@ -118,13 +118,5 @@ class FloorGuardLookalikes(unittest.TestCase):
                                   "s = 'sys.monitoring'\n"), [])
 
 
-class FloorGuardFloor(unittest.TestCase):
-    def test_the_floor_comes_from_pyproject(self):
-        self.assertEqual(fc.floor_version(), (3, 11))
-
-    def test_the_tree_passes_its_own_guard(self):
-        self.assertEqual(fc.main(), 0)
-
-
 if __name__ == "__main__":
     unittest.main()

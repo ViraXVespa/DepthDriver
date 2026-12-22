@@ -1,0 +1,5 @@
+bump: minor
+ship: yes
+kind: added
+
+Panel gains a determination in the measurement layer (issue #2666): the panel verdict the corroboration layer already computes on every judged context — the front projection filling its outline at plaque shape, fill and cover over the panel lines — raised as a counted suspicion under source `panel-check`, owed on every judged mesh-set entry whether or not a reviewer raises the class, and riding every judged record under `panel_check`. Before it, the class read narration only: `check_panel` settles a reviewer's panel claims, but no leg raised the verdict itself, so a reading whose narration carried the fact only as the locus twin of a sentence the counting rules voided on its own content counted nothing for the class, however plainly the mesh measured — the acceptance re-earn's panel entry counted zero panel catches across its three readings while its panel stood measured on the record. `check_panel` and the counting rules stand as they are; the determination is measurement-born and exempt from them, as the detachment and proportion determinations are.

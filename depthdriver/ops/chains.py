@@ -45,10 +45,20 @@ def shipped_presets() -> dict:
     return dict(yamlio.load(SHIPPED_PRESETS)["presets"])  # type: ignore[index]
 
 
-def _game_filters(game) -> dict:
-    """The game's style/filters.yaml as read (empty when there is none or it is not a mapping)."""
+def _game_filters(game, problems: list[str] | None = None) -> dict:
+    """The game's style/filters.yaml as read.
+
+    Empty when there is none, it is not a mapping, or it could not be read.
+    A file that does not parse is named in `problems` when that list is
+    given (`dd check`). Preset lookups pass none and fall back to the
+    shipped presets (issue #1856).
+    """
     path = game.content / "style" / "filters.yaml" if game is not None else None
-    doc = yamlio.load(path) if path is not None and path.is_file() else None
+    if path is None or not path.is_file():
+        return {}
+    from depthdriver.config.load import _read_content
+    held: list[str] = problems if problems is not None else []
+    doc = _read_content(path, "style/filters.yaml", held)
     return doc if isinstance(doc, dict) else {}
 
 
@@ -308,7 +318,7 @@ def check_game(game, ops: dict[str, Op] | None = None) -> list[str]:
     presets = presets_for(game)
     ctx = Context.for_game(game)
     problems: list[str] = []
-    mine = _game_filters(game)
+    mine = _game_filters(game, problems)
     if mine:
         from depthdriver.config.schema import validate
         problems += validate(mine, "filters", "style/filters.yaml")

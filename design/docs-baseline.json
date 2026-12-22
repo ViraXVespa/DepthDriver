@@ -1,34 +1,40 @@
 [
  {
-  "path": "CONTRIBUTING.md",
-  "bytes": 33996,
-  "raises": [
-   {
-    "from": 33873,
-    "to": 33996,
-    "reason": "the cutover restates the Studio-code line (#2477): the app is the studio and the legacy web tree is retired",
-    "issue": "#2477"
-   },
-   {
-    "from": 33345,
-    "to": 33399,
-    "reason": "the [ops] allow wording in CONTRIBUTING.md, docs/TOOLS.md and docs/CONFIG.md now states the pkg:op shape keyed by distribution name, as issue #1926 rules it",
-    "issue": "#1926"
-   },
-   {
-    "from": 33399,
-    "to": 33863,
-    "reason": "CONTRIBUTING.md grew stating the three-command cold-start read (issue #2231)",
-    "issue": "#2231"
-   },
-   {
-    "from": 33863,
-    "to": 33874,
-    "reason": "the [studio] extra (issue #1782): cli/main.py learns the missing-extra refusal and the doctor's studio line, release_check's dependency guard learns the core-plus-studio list, and the README quick start and CONTRIBUTING's dev setup name the extra",
-    "issue": "#1782"
-   }
-  ]
- },
+    "path": "CONTRIBUTING.md",
+    "bytes": 34518,
+    "raises": [
+      {
+        "from": 33873,
+        "to": 33996,
+        "reason": "the cutover restates the Studio-code line (#2477): the app is the studio and the legacy web tree is retired",
+        "issue": "#2477"
+      },
+      {
+        "from": 33345,
+        "to": 33399,
+        "reason": "the [ops] allow wording in CONTRIBUTING.md, docs/TOOLS.md and docs/CONFIG.md now states the pkg:op shape keyed by distribution name, as issue #1926 rules it",
+        "issue": "#1926"
+      },
+      {
+        "from": 33399,
+        "to": 33863,
+        "reason": "CONTRIBUTING.md grew stating the three-command cold-start read (issue #2231)",
+        "issue": "#2231"
+      },
+      {
+        "from": 33863,
+        "to": 33874,
+        "reason": "the [studio] extra (issue #1782): cli/main.py learns the missing-extra refusal and the doctor's studio line, release_check's dependency guard learns the core-plus-studio list, and the README quick start and CONTRIBUTING's dev setup name the extra",
+        "issue": "#1782"
+      },
+      {
+        "from": 33996,
+        "to": 34518,
+        "reason": "the claim-form cure: on_closed frees the hold whole (tools/claims.py), and the unified claim form stated in CONTRIBUTING.md (issue #2649)",
+        "issue": "#2649"
+      }
+    ]
+  },
  {
   "path": "README.md",
   "bytes": 30461,
@@ -713,7 +719,7 @@
   },
  {
     "path": "design/suite-map.md",
-    "bytes": 18156,
+    "bytes": 18075,
     "raises": [
       {
         "from": null,

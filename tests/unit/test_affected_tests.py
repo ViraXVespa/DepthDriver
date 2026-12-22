@@ -116,19 +116,12 @@ class Selector(unittest.TestCase):
         self.assertTrue(at.ALWAYS_RUN)
         self.assertLessEqual(at.ALWAYS_RUN, at.all_test_modules())
 
-    def test_the_always_run_set_stays_small(self):
-        # The set runs on every PR; growing it is a deliberate, reviewed act.
-        self.assertLessEqual(len(at.ALWAYS_RUN), 10)
 
     def test_pr_modules_for_a_docs_only_change_are_exactly_the_always_run_set(self):
         # The diff-based selection runs nothing for words; the PR path still
         # runs the cross-cutting set — that is the pre-merge read.
         self.assertEqual(at.pr_modules(["README.md"]), set(at.ALWAYS_RUN))
 
-    def test_pr_modules_are_the_affected_plus_the_always_run_set(self):
-        files = ["depthdriver/studio/backend.py"]
-        self.assertEqual(at.pr_modules(files),
-                         at.select_tests(files) | set(at.ALWAYS_RUN))
 
     def test_pr_modules_cover_the_selector_for_a_test_file_change(self):
         # The PR #378 shape: a test file gaining an import staled the

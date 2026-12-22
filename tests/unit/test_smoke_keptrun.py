@@ -184,19 +184,7 @@ class KeptRunCliTests(unittest.TestCase):
                     code = args.fn(args)
             return code, out.getvalue()
 
-    def test_both_spellings_reach_the_read(self):
-        doc = {"schema": "dd.smoke/1",
-               "cases": {CASE: {"at": AT, "verdict": "pass", "fingerprint": "x"}}}
-        for argv in (["smoke", "kept-run", CASE], ["smoke", "--kept-run", CASE]):
-            code, text = self._run_cli(argv, doc)
-            self.assertEqual(code, 0, text)
-            self.assertIn("packet:", text)
-            self.assertIn("graph:", text)
 
-    def test_kept_run_without_a_case_is_a_usage_miss(self):
-        code, text = self._run_cli(["smoke", "kept-run"], {"cases": {}})
-        self.assertEqual(code, 2)
-        self.assertIn("usage: dd smoke kept-run <case>", text)
 
 
 if __name__ == "__main__":

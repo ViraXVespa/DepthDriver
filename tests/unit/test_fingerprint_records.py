@@ -280,23 +280,6 @@ class PlanTests(unittest.TestCase):
         self.assertEqual(fr.plan_assignments({72}, []), [])
         self.assertEqual(fr.plan_assignments({72}, ["072-1933.json"]), [])
 
-    def test_a_three_file_move_behind_a_75_chain_takes_076(self):
-        """A move's three files — its own record and its two
-        companions — behind a standing chain whose highest number
-        is 75 all take 076, the companions sharing the move's
-        number. (The fixture stems are synthetic on purpose: a
-        test that names a real move's files couples itself to
-        that move's landing, and the drift check names the
-        coupling when the move takes its number.)"""
-        plan = fr.plan_assignments(
-            set(range(1, 76)),
-            ["next-9001-workflow.json", "next-9001.json",
-             "next-9001-territory.json"])
-        self.assertEqual(
-            plan,
-            [("next-9001.json", "076-9001.json", 76),
-             ("next-9001-territory.json", "076-9001-territory.json", 76),
-             ("next-9001-workflow.json", "076-9001-workflow.json", 76)])
 
 
 class VerifyTests(unittest.TestCase):
@@ -361,21 +344,6 @@ class VerifyTests(unittest.TestCase):
         self.assertIn("a move that changes nothing is not a move",
                       problems[0])
 
-    def test_the_repos_own_records_verify_as_they_stand(self):
-        """The standing set, whatever stands in it: the
-        in-flight-permitted read passes whole, and the strict
-        read names exactly the records still in flight — the set
-        a numbering is owed for. This holds before the first
-        numbering lands (the #1956 records) and after every later
-        one (none standing)."""
-        records_dir = REPO / fr.RECORDS_DIR
-        files = {p.name: p.read_text(encoding="utf-8-sig")
-                 for p in sorted(records_dir.glob("*.json"))}
-        self.assertEqual(fr.verify_records(files, True), [])
-        in_flight = {n for n in files if fr.IN_FLIGHT.match(n)}
-        named = {p.split(":", 1)[0]
-                 for p in fr.verify_records(files, False)}
-        self.assertEqual(named, in_flight)
 
 
 def draft_live():

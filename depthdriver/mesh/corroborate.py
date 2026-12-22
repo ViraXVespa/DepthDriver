@@ -72,6 +72,18 @@ into the top bands are not a head to pronounce oversized — the
 head leg and the head's bands stand aside, and the determination
 settles on the bands that remain.
 
+A third determination stands beside them (issue #2666): the
+panel is settled by measuring, not by asking. The panel verdict
+this layer already computes on every judged context — the front
+projection filling its outline at plaque shape — is the
+determination, owed on every judged entry whether any reviewer
+speaks. Before it, the class read narration only: check_panel
+settles a reviewer's panel claims, but no leg raised the verdict
+itself, and a reading whose narration carried the fact only as
+the locus twin of a sentence the counting rules voided on its
+own content counted nothing for the class, however plainly the
+mesh measured. See panel_determination below.
+
 The voiding leg's substance rule (issue #2640): where the
 declaration gate bars a duplicated-part verdict, the check reads
 the claim's substance in the piece form before abstaining — a
@@ -902,6 +914,51 @@ def proportion_determination(ctx: dict) -> dict:
             f"the largest band mass ratio reads {largest[0]} on band "
             f"{largest[1]} against the excess line {_PROP_MASS_EXCESS}")
     return _result(REFUTED, "; ".join(reasons), **base, part=None)
+
+
+# ---------------------------------------------------------------------------
+# The panel determination (issue #2666): the panel verdict, owed
+# whether or not any reviewer speaks
+# ---------------------------------------------------------------------------
+
+def panel_determination(ctx: dict) -> dict:
+    """Whether the entry's mesh carries its background as a solid
+    panel — the panel determination, a measurement owed on every
+    judged entry whether or not a reviewer raises the class
+    (issue #2666).
+
+    The determination is the run's own panel verdict
+    (_panel_verdict): the front projection filling its outline
+    box at plaque shape — fill and cover over the panel lines —
+    computed on every judged context and ridden on it. Where the
+    verdict stands, the determination corroborates, carrying the
+    verdict's measurements (fill, cover) under its reason; where
+    it does not, the determination refutes, in the words
+    check_panel settles a narration claim with — the two records
+    state the one measured fact the same way. There is no
+    indeterminate form: the verdict is a pure function of the
+    mesh's front projection, and its absence is a measured
+    negative, not an unread quantity.
+
+    The class stood alone before this determination: check_panel
+    settles narration claims about a panel, but no leg raised the
+    verdict itself as a suspicion, so the class's counted record
+    rested on what a reading happened to say and on its sentences
+    surviving the counting rules. On the acceptance re-earn's
+    panel entry the narration degenerated into an absence loop
+    whose panel assertions were locus twins of its head
+    sentences, voided with them under rules each working as
+    designed, and the class counted nothing while the mesh's
+    panel stood measured on the record (DD #2666's Understand).
+    The determination gives the measurement its own channel, as
+    the detachment and proportion determinations gave theirs."""
+    verdict = _panel_verdict(ctx)
+    if verdict is not None:
+        return _result(CORROBORATED, verdict["reason"],
+                       fill=verdict["fill"], cover=verdict["cover"])
+    return _result(REFUTED,
+                   "the front projection is a figure, not a panel: "
+                   "its outline does not fill")
 
 
 def check_extra_part(claim: dict, ctx: dict) -> dict:

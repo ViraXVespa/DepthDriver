@@ -172,6 +172,20 @@ def judge_reading(entry: dict, review: dict, home: Path, ctx=None,
     whole (never a filtered slice): a construction entry's
     declaration resolves against its base entry's record.
 
+    The panel leg (issue #2666) runs beside it in the same
+    form: once per entry, from the context alone — the run's
+    own panel verdict, taken on every context the harness
+    builds — merging into every row of the entry the same way:
+    where the verdict stands, it adds one counted panel flag
+    under source "panel-check", and the panel_check whole rides
+    every row's outcome under `panel_check`, flagged or not.
+    Before it, the panel class was heard only through a
+    review's words: check_panel settles such words, but no leg
+    raised the verdict itself, and a row whose words carried
+    the fact only as the locus twin of a sentence the counting
+    rules voided on its own content counted nothing for the
+    class.
+
     The proportion determination (issue #2607) runs beside the
     detachment determination in the same form: once per entry,
     from the context alone — the head step, the head occupancy
@@ -186,6 +200,7 @@ def judge_reading(entry: dict, review: dict, home: Path, ctx=None,
     detachment: dict | None = None
     detachment_check: dict | None = None
     proportion_check: dict | None = None
+    panel_check: dict | None = None
     try:
         if ctx is None:
             ctx = _entry_context(entry, home)
@@ -224,6 +239,13 @@ def judge_reading(entry: dict, review: dict, home: Path, ctx=None,
                 "text": "", "side": None, "direction": None, "view": None,
                 "source": "proportion-check", "class": "proportion",
                 "part": prop["measurements"].get("part"), **prop})
+        panel = cor.panel_determination(ctx)
+        panel_check = panel
+        if panel["outcome"] == cor.CORROBORATED:
+            suspicions.append({
+                "text": "", "side": None, "direction": None, "view": None,
+                "source": "panel-check", "class": "panel",
+                "part": None, **panel})
         if review.get("detachment_reply") is not None:
             reply = review["detachment_reply"]
             detachment = {
@@ -236,6 +258,7 @@ def judge_reading(entry: dict, review: dict, home: Path, ctx=None,
                 "voided": voided, "detachment": detachment,
                 "detachment_check": detachment_check,
                 "proportion_check": proportion_check,
+                "panel_check": panel_check,
                 "problems": [f"corroboration could not run ({type(exc).__name__}: {exc})"]}
     if any(s["outcome"] == cor.CORROBORATED for s in suspicions):
         state = "flagged"
@@ -252,6 +275,7 @@ def judge_reading(entry: dict, review: dict, home: Path, ctx=None,
             "voided": voided, "detachment": detachment,
             "detachment_check": detachment_check,
             "proportion_check": proportion_check,
+            "panel_check": panel_check,
             "flag_written": state == "flagged" and entry.get("machine_verdict") != "fail"}
 
 

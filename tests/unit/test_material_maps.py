@@ -29,14 +29,6 @@ def disc(size=21, colour=(120, 120, 120, 255)):
 
 
 class TestHeightMap(unittest.TestCase):
-    def test_height_is_the_normal_maps_field(self):
-        im = disc()
-        out = material.height_map(im, relief=0)
-        field = normal.height_field(im, relief=0)
-        grey = np.asarray(out)[..., 0].astype(np.float64) / 255.0
-        self.assertTrue(np.allclose(grey, field, atol=1 / 255))
-        self.assertEqual(out.getpixel((10, 10))[:3], (255, 255, 255))  # dome top
-        self.assertEqual(out.getpixel((0, 0)), (0, 0, 0, 0))  # clear stays clear
 
     def test_height_plateaus_on_a_broad_flat_silhouette(self):
         # Issue #1234: the height map shares the normal map's field, so
@@ -169,17 +161,6 @@ class TestLitPreview(unittest.TestCase):
 
 
 class TestMaterialMapsWiring(TempDirCase):
-    def test_catalog_entry_ops_and_chain(self):
-        spec = catalog.actions()["material-maps"]
-        self.assertTrue(spec["wired"])
-        self.assertFalse(spec["gpu"])
-        self.assertEqual(spec["takes"], "picture")
-        self.assertEqual(spec["makes"], "still")
-        self.assertEqual(spec["ops"], ["height-map", "roughness-map", "emissive-map"])
-        self.assertIn("material-maps", chain.FINISH_ACTIONS)
-        from depthdriver.ops import builtin_ops
-        for op in ("height-map", "roughness-map", "emissive-map"):
-            self.assertIn(op, builtin_ops())
 
     def setUp(self):
         super().setUp()

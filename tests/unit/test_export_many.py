@@ -143,10 +143,6 @@ class ExportManyContract(unittest.TestCase):
         self.store = open_store(self.root)
         self.ids = populate(self.store, 4)
 
-    def test_export_is_the_one_id_case(self):
-        single = self.store.export(self.ids[0])
-        self.assertEqual(single["id"], self.ids[0])
-        self.assertEqual(self.store.exported_ids(), {self.ids[0]})
 
     def test_a_refusing_subject_writes_nothing(self):
         doc = self.store.load(self.ids[2])

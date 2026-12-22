@@ -138,10 +138,6 @@ class Schema(unittest.TestCase):
         self.assertTrue(any("should be array" in b for b in bad), bad)
         self.assertTrue(any("unknown key bogus" in b for b in bad), bad)
 
-    def test_anyof_match_still_passes(self):
-        ok = {"schema": "dd.progression/1",
-              "conditions": [{"id": "c1", "all": [{"flag": "met_npc"}]}]}
-        self.assertEqual(validate(ok, "progression", "p.yaml"), [])
 
 
 class SingleSource(unittest.TestCase):

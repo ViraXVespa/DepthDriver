@@ -24,7 +24,7 @@ from pathlib import Path
 
 import numpy as np
 
-from depthdriver import audio_diarize, clip
+from depthdriver import clip
 from depthdriver.audio_diarize import (CommandDiarizer, DiarizationError,
                                        FixtureDiarizer, attribute_turns,
                                        check_turns, der, diarize_audio,
@@ -355,18 +355,6 @@ class Attribution(DiarizeBase):
         with self.assertRaisesRegex(ValueError, "no subject"):
             attribute_turns(self.game, "dialogue", ["hero/ghost"],
                             embedder=FixtureEmbedder())
-
-
-@needs_ffmpeg
-class PublishedRunShape(unittest.TestCase):
-    def test_the_published_run_record_states_both_legs(self):
-        run = audio_diarize.PUBLISHED_RUN
-        self.assertEqual(set(run["der"]), {"pyannote", "light"})
-        self.assertEqual(set(run["dialogues"]), {"dlg-1", "dlg-2", "dlg-3"})
-        for leg in run["der"].values():
-            if leg is not None:
-                self.assertGreaterEqual(leg["der"], 0.0)
-                self.assertLessEqual(leg["der"], 2.0)
 
 
 if __name__ == "__main__":

@@ -9,11 +9,12 @@ anything is written or submitted.
 """
 import json
 import tempfile
+import tomllib
 import unittest
 from pathlib import Path
 
-from depthdriver.data.dataset import KOHYA_CONFIG
-from depthdriver.data.train import prepare_run
+from depthdriver.data.dataset import KOHYA_CONFIG, kohya_config_text
+from depthdriver.data.train import musubi_dataset_config_text, prepare_run
 
 
 def dataset_folder(root: Path, *, kohya: bool = True, pictures: int = 3) -> Path:
@@ -134,6 +135,97 @@ class PreparedRun(unittest.TestCase):
             prepare_run(dataset=self.folder, arch="sd15", submit=False, host=self.host)
         with self.assertRaisesRegex(ValueError, "no path is named for it"):
             prepare_run(dataset=self.folder, arch="sdxl", submit=False, host={"train": {}})
+
+
+# musubi-tuner's accepted dataset-config keys, transcribed from the
+# installed clone at the pin DD #1013's acceptance leg recorded
+# (f8a1b03794a49239a3539015075f5123d6c07d66):
+# src/musubi_tuner/dataset/config_utils.py, ConfigSanitizer — the
+# [general] section validates against DATASET_ASCENDABLE_SCHEMA alone,
+# and each [[datasets]] block against that schema merged with
+# IMAGE_DATASET_DISTINCT_SCHEMA. The translation's output is judged
+# against these sets (issue #2668).
+MUSUBI_GENERAL_KEYS = {"caption_extension", "batch_size", "num_repeats",
+                       "resolution", "enable_bucket", "bucket_no_upscale"}
+MUSUBI_DATASET_KEYS = MUSUBI_GENERAL_KEYS | {
+    "image_directory", "image_jsonl_file", "cache_directory",
+    "control_directory", "multiple_target", "fp_latent_window_size",
+    "fp_1f_clean_indices", "fp_1f_target_index", "fp_1f_no_post",
+    "no_resize_control", "control_resolution"}
+MUSUBI_REFUSED_KEYS = {"shuffle_caption", "keep_tokens", "min_bucket_reso",
+                       "max_bucket_reso", "bucket_reso_steps", "subsets",
+                       "image_dir", "class_tokens"}
+
+
+class MusubiDatasetConfig(unittest.TestCase):
+    """The flux2-klein run's config in musubi's dialect (issue #2668):
+    the leg's own specimen shape, judged against the trainer's schema
+    key sets, and the sd-scripts routes' copies untouched."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        self.folder = dataset_folder(self.root)
+        # The shared config as piece A writes it, in the leg's specimen
+        # shape: the ikael dataset — this folder, 1024, its trigger, 6.
+        self.shared = kohya_config_text(self.folder, resolution=1024,
+                                        trigger="ikael", repeats=6)
+        (self.folder / KOHYA_CONFIG).write_text(self.shared, encoding="utf-8")
+        self.host = {"train": {"sd_scripts": "trainers/sd-scripts",
+                               "sdxl_base": "models/sdxl.safetensors",
+                               "flux1_base": "models/flux1.safetensors",
+                               "flux1_clip_l": "models/clip_l.safetensors",
+                               "flux1_t5xxl": "models/t5xxl.safetensors",
+                               "flux1_ae": "models/ae.safetensors",
+                               "musubi": "trainers/musubi",
+                               "flux2_dit": "models/dit.safetensors",
+                               "flux2_vae": "models/ae.safetensors",
+                               "flux2_text_encoder": "models/qwen3"}}
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_the_leg_specimen_validates_against_the_schema_keys(self):
+        doc = tomllib.loads(musubi_dataset_config_text(self.shared))
+        self.assertLessEqual(set(doc["general"]), MUSUBI_GENERAL_KEYS)
+        self.assertEqual(doc["general"], {"caption_extension": ".txt"})
+        (dataset,) = doc["datasets"]
+        self.assertLessEqual(set(dataset), MUSUBI_DATASET_KEYS)
+        self.assertEqual(dataset["image_directory"], str(self.folder))
+        self.assertEqual(dataset["num_repeats"], 6)
+        self.assertEqual(dataset["resolution"], 1024)
+        self.assertTrue(dataset["enable_bucket"])
+        self.assertTrue(dataset["bucket_no_upscale"])
+        carried = set(doc["general"]) | set(dataset)
+        self.assertFalse(carried & MUSUBI_REFUSED_KEYS)
+
+    def test_a_flux2_run_carries_the_translation(self):
+        run_folder, record = prepare_run(
+            dataset=self.folder, arch="flux2-klein", submit=False,
+            host=self.host, stamp="stamp1")
+        self.assertEqual(record["trainer"]["repo"], "musubi-tuner")
+        carried = (run_folder / KOHYA_CONFIG).read_text(encoding="utf-8")
+        self.assertEqual(carried, musubi_dataset_config_text(self.shared))
+        self.assertNotEqual(carried, self.shared)
+
+    def test_the_sd_scripts_runs_carry_the_config_verbatim(self):
+        for arch in ("sdxl", "flux1"):
+            run_folder, _record = prepare_run(
+                dataset=self.folder, arch=arch, submit=False,
+                host=self.host, stamp=f"stamp-{arch}")
+            carried = (run_folder / KOHYA_CONFIG).read_text(encoding="utf-8")
+            self.assertEqual(carried, self.shared, arch)
+            doc = tomllib.loads(carried)
+            self.assertEqual(doc["general"]["shuffle_caption"], True)
+            self.assertEqual(doc["general"]["keep_tokens"], 1)
+            self.assertIn("subsets", doc["datasets"][0])
+
+    def test_an_unknown_key_refuses_in_plain_words(self):
+        drifted = self.shared.replace('caption_extension = ".txt"',
+                                      'caption_extension = ".txt"\n'
+                                      'caption_dropout_rate = 0.1')
+        with self.assertRaisesRegex(ValueError, "does not know"):
+            musubi_dataset_config_text(drifted)
 
 
 if __name__ == "__main__":
