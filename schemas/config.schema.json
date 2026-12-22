@@ -246,6 +246,132 @@
         }
       }
     },
+    "uses": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "media": {
+          "enum": [
+            "local",
+            "agent",
+            "mixed"
+          ]
+        },
+        "media_for": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "characters": {
+              "enum": [
+                "local",
+                "agent"
+              ]
+            },
+            "backgrounds": {
+              "enum": [
+                "local",
+                "agent"
+              ]
+            },
+            "effects": {
+              "enum": [
+                "local",
+                "agent"
+              ]
+            },
+            "sound": {
+              "enum": [
+                "local",
+                "agent"
+              ]
+            }
+          }
+        },
+        "agent": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "can": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "text-to-image",
+                  "image-edit",
+                  "multi-reference",
+                  "image-to-video",
+                  "first-last-frame",
+                  "audio",
+                  "review"
+                ]
+              }
+            }
+          }
+        },
+        "review": {
+          "type": "boolean"
+        },
+        "bodies": {
+          "enum": [
+            "2d",
+            "3d",
+            "both"
+          ]
+        },
+        "animation": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "cutout",
+              "rig3d",
+              "frames",
+              "imported"
+            ]
+          }
+        },
+        "video": {
+          "type": "boolean"
+        },
+        "sound": {
+          "type": "boolean"
+        },
+        "voice": {
+          "type": "boolean"
+        },
+        "world": {
+          "type": "boolean"
+        },
+        "paperdoll": {
+          "type": "boolean"
+        },
+        "sprite_look": {
+          "enum": [
+            "baked",
+            "stacked"
+          ]
+        },
+        "scenes": {
+          "type": "boolean"
+        },
+        "gameplay": {
+          "type": "boolean"
+        },
+        "source_material": {
+          "type": "boolean"
+        },
+        "testing": {
+          "type": "boolean"
+        },
+        "delivery": {
+          "enum": [
+            "godot",
+            "files"
+          ]
+        },
+        "dataset": {
+          "type": "boolean"
+        }
+      }
+    },
     "protect": {
       "type": "array",
       "items": {

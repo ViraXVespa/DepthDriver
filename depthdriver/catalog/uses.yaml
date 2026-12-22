@@ -1,0 +1,34 @@
+# Which [uses] toggle gates each workflow kind, and which of the plain
+# media_for asset kinds each workflow kind serves (issue #1779).
+#
+# The gate half is what `dd setup` and `dd doctor` scope by: a kind whose
+# gate is off is not downloaded and not checked. A gate names either one
+# [uses] key or "always" (the kind is gated by the media route alone).
+# The animation gates name the animation value that carries the kind.
+#
+# The media_for half is what `media = "mixed"` routes by: a kind runs
+# locally when any asset kind it serves is routed local (model files are
+# shared across the asset kinds a kind serves, so one local route keeps
+# the kind's files). The asset-kind vocabulary is the plain list the
+# Author ruled on #1779 (characters, backgrounds, effects, sound).
+#
+# `dd check` fails when a workflow kind in the catalog has no row here,
+# so a new kind cannot ship ungated. The action half of the mapping —
+# which toggle gates each Studio action — joins this file with the
+# Studio's use gating (issue #1780), in this same shape.
+schema: dd.uses-map/1
+kinds:
+  still:           {gate: always, media_for: [characters, backgrounds, effects]}
+  edit:            {gate: always, media_for: [characters, backgrounds, effects]}
+  multi-ref-still: {gate: always, media_for: [characters, backgrounds, effects]}
+  inpaint:         {gate: always, media_for: [characters, backgrounds, effects]}
+  denoise:         {gate: always, media_for: [characters, backgrounds, effects]}
+  review:          {gate: review, media_for: [characters, backgrounds, effects]}
+  mesh:            {gate: bodies, media_for: [characters]}
+  refine:          {gate: bodies, media_for: [characters]}
+  tile:            {gate: world, media_for: [backgrounds]}
+  wang-tile:       {gate: world, media_for: [backgrounds]}
+  frames:          {gate: animation, value: frames, media_for: [characters, effects]}
+  audio:           {gate: sound, media_for: [sound]}
+  video:           {gate: video, media_for: [characters, backgrounds, effects]}
+  segment:         {gate: animation, value: cutout, media_for: [characters, effects]}

@@ -15,6 +15,7 @@ tool returns it — neither holds its own copy of the composition.
 from __future__ import annotations
 
 from depthdriver import NAME
+from depthdriver.config import uses as uses_mod
 from depthdriver.config.schema import validate
 from depthdriver.core import catalog, chain
 from depthdriver.core.migrations import pending_upgrades
@@ -172,6 +173,11 @@ def run_check(game, how: str = "") -> dict:
     for p in scenarios_mod.check_problems(game):
         problem(p)
     for p in catalog_problems():
+        problem(p)
+    # The [uses] mapping guard (issue #1779): every workflow kind the
+    # catalog carries stands gated in the mapping file, so a new kind
+    # cannot ship ungated past setup and doctor.
+    for p in uses_mod.mapping_problems():
         problem(p)
     # The shared node-pack registry against the catalog's declarations
     # (what a machine has installed is `dd nodes status`'s business).
