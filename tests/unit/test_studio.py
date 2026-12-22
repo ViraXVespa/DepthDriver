@@ -5076,10 +5076,74 @@ class Feedback(GameCase):
         self.assertTrue(path.is_file(), "practice report was not saved under _sim/feedback")
         self.assertFalse((self.root / "depthdriver/feedback").exists(), "practice report leaked into the real folder")
         second = self._file(kind="bug", words="it crashed")
+        self.assertGreater(second["filed_at"], first["filed_at"])
         code, out = self.w.call("GET", "/feedback")
         self.assertEqual(code, 200, out)
         self.assertEqual(out["new"], 2)
         self.assertEqual([r["id"] for r in out["reports"]], [second["id"], first["id"]])
+
+    def test_two_reports_filed_on_one_clock_tick_list_newest_first(self):
+        from datetime import datetime, timedelta, timezone
+
+        from depthdriver.studio import feedback as fb
+
+        frozen = datetime(2026, 6, 15, 12, 0, 0, tzinfo=timezone(timedelta(hours=-5)))
+        minute = frozen.isoformat(timespec="minutes")
+        saved = fb._last_filed_at
+        fb._last_filed_at = ""
+        try:
+            with mock.patch.object(fb, "_now", return_value=frozen):
+                first = self._file()
+                second = self._file(kind="bug", words="it crashed")
+        finally:
+            fb._last_filed_at = saved
+        self.assertEqual(first["at"], minute)
+        self.assertEqual(second["at"], minute)
+        self.assertNotEqual(first["at"], first["filed_at"])
+        self.assertEqual(second["filed_at"],
+                         (frozen + timedelta(microseconds=1)).isoformat(timespec="microseconds"))
+        folder = self.w.api.b.feedback_dir()
+        older = folder / f"{minute[:10]}-{first['id']}.json"
+        newer = folder / f"{minute[:10]}-{second['id']}.json"
+        # Identical write times, then the older file touched later: mtime must not win.
+        os.utime(older, (1_700_000_100, 1_700_000_100))
+        os.utime(newer, (1_700_000_100, 1_700_000_100))
+        code, out = self.w.call("GET", "/feedback")
+        self.assertEqual(code, 200, out)
+        self.assertEqual([r["id"] for r in out["reports"]], [second["id"], first["id"]])
+        os.utime(older, (1_700_000_500, 1_700_000_500))
+        code, out = self.w.call("GET", "/feedback")
+        self.assertEqual([r["id"] for r in out["reports"]], [second["id"], first["id"]])
+
+    def test_same_minute_order_follows_the_stored_stamp_when_mtimes_tie(self):
+        minute = "2026-06-15T12:00-05:00"
+        later = "2026-06-15T12:01-05:00"
+        # Ids and write times run opposite the filing order. Only the stored
+        # stamp (or, with no stamp, the display minute) can produce this list.
+        specs = [
+            ("ffffffff", minute, "2026-06-15T12:00:01.000000-05:00", 400),
+            ("00000000", minute, "2026-06-15T12:00:03.000000-05:00", 100),
+            ("88888888", minute, "2026-06-15T12:00:02.000000-05:00", 200),
+            ("bbbbbbbb", later, None, 50),
+            ("aaaaaaaa", minute, None, 500),
+        ]
+        folder = self.w.api.b.feedback_dir()
+        folder.mkdir(parents=True, exist_ok=True)
+        for rid, at, filed_at, mtime in specs:
+            record = {"schema": "dd.feedback/1", "id": rid, "kind": "gap", "words": "a report",
+                      "at": at, "state": "new"}
+            if filed_at is not None:
+                record["filed_at"] = filed_at
+            path = folder / f"{at[:10]}-{rid}.json"
+            path.write_text(json.dumps(record) + "\n", encoding="utf-8")
+            os.utime(path, (mtime, mtime))
+        want = ["bbbbbbbb", "00000000", "88888888", "ffffffff", "aaaaaaaa"]
+        code, out = self.w.call("GET", "/feedback")
+        self.assertEqual(code, 200, out)
+        self.assertEqual([r["id"] for r in out["reports"]], want)
+        code, again = self.w.call("GET", "/feedback")
+        self.assertEqual(code, 200, again)
+        self.assertEqual([r["id"] for r in again["reports"]], want)
 
     def test_location_line_names_the_subject_step_and_action(self):
         code, out = self.w.call("POST", "/subjects", {"type": "hero", "name": "Hero", "id": "hero-1"})
@@ -5109,6 +5173,7 @@ class Feedback(GameCase):
         self.assertEqual(out["report"]["state"], "seen")
         self.assertEqual(out["report"]["seen_by"], "Vira")
         self.assertTrue(out["report"]["seen_at"])
+        self.assertEqual(out["report"]["filed_at"], report["filed_at"])
         code, out = self.w.call("GET", "/feedback")
         self.assertEqual(out["new"], 0)
         self.assertEqual(out["reports"][0]["state"], "seen")
