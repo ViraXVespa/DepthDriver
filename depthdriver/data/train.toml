@@ -7,8 +7,12 @@
 #
 # flags ride the route's train step as the trainer's own switches: the
 # FLUX.2 set is musubi-tuner's fp8 form for a 16 GB card (--fp8_base and
-# --fp8_scaled together for the DiT, --fp8_text_encoder for the Qwen3
-# encoder; the text-encoder cache step takes the last of them too).
+# --fp8_scaled together for the DiT: the route's DiT is the publisher's
+# plain bf16 file and the pair is musubi's own fp8 quantization of it,
+# the docs' stated form — the scaled switch is refused only against an
+# already-fp8 checkpoint, the ComfyUI distribution's form — and
+# --fp8_text_encoder for the Qwen3 encoder; the text-encoder cache step
+# takes the last of them too).
 
 [defaults.sdxl]
 network_dim = 32
