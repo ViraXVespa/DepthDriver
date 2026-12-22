@@ -18,11 +18,22 @@ name: Release test pass
 # release dispatches it as part of the act (changelog/README.md,
 # Releases).
 #
-# The job is ci.yml's test job in its push shape — the same
+# The test job is ci.yml's test job in its push shape — the same
 # setup chain, the full unscoped suite in four shards — with the
 # version matrix ci.yml no longer carries. The guards are not
 # repeated: they are not Python-version-sensitive, and they run
 # on the working version in ci.yml.
+#
+# The floor leg below is the second half of the pass: the tool
+# tests on the floor interpreter (3.11) that ci.yml used to run
+# at PR time (issue #1687), retired from PR time under the
+# Author's ruling on issue #2692 — "Retire it and make it part
+# of the release process." (issue #2694). It stands as its own
+# leg so the floor's verdict reads as the floor's, and the
+# pass's verdict fails unless it succeeds with the rest. The
+# static half of the floor gate — the floor guard in ci.yml's
+# guards job (tools/floor_check.py) — still runs at PR time;
+# what moved here is the exercised-paths catch.
 
 on:
   workflow_dispatch:
@@ -76,10 +87,59 @@ jobs:
       - name: Unit tests, shard ${{ matrix.shard }}/4 (full suite)
         run: python tools/check_pr.py --full --only units --shard ${{ matrix.shard }}/4
 
+  # The floor leg (issue #1687): the unit modules whose subject is
+  # a tool under tools/ — the surface a contributor runs on their
+  # own machine, whose interpreter may be the floor
+  # (pyproject.toml: >=3.11) — run on the floor interpreter. This
+  # leg stood in ci.yml at PR time until the Author's ruling on
+  # issue #2692 retired it from there and made it part of the
+  # release process (issue #2694); the instance it exists for is
+  # Path.read_text(newline=) in tools/index_doc.py (#1684), a
+  # stdlib call newer than the floor that passed every PR gate of
+  # its day and surfaced a day later. When a unit module gains a
+  # tools/ script as its subject, it joins this list.
+  floor:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            pyproject.toml
+      - run: pip install -r requirements.txt
+      - name: OpenCV extra (the image tools that need it; a test also covers it missing)
+        run: pip install "opencv-python-headless>=4.8"
+      - name: Tool tests on the floor interpreter (3.11)
+        run: >-
+          python -m unittest
+          tests.unit.test_affected_tests
+          tests.unit.test_build_app
+          tests.unit.test_check_pr
+          tests.unit.test_claims
+          tests.unit.test_docs_check
+          tests.unit.test_env_check
+          tests.unit.test_find_flagged
+          tests.unit.test_floor_check
+          tests.unit.test_index_doc
+          tests.unit.test_meshset
+          tests.unit.test_demo
+          tests.unit.test_pre_pr_gate
+          tests.unit.test_release_check
+          tests.unit.test_resolve_generated
+          tests.unit.test_showcase
+          tests.unit.test_verb_registration
+          tests.unit.test_vram
+
   # The pass's verdict, where the release act reads it: green only
-  # when every leg of the matrix succeeded, on both versions.
+  # when every leg succeeded — the full suite's matrix on both
+  # versions, and the floor leg on 3.11.
   verdict:
-    needs: test
+    needs: [test, floor]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -88,14 +148,14 @@ jobs:
           {
             echo "## Release test pass"
             echo
-            if [ "${{ needs.test.result }}" = "success" ]; then
-              echo "The full unit suite passed on both 3.11 and 3.13. This run is the release's version evidence (issue #2692)."
+            if [ "${{ needs.test.result }}" = "success" ] && [ "${{ needs.floor.result }}" = "success" ]; then
+              echo "The full unit suite passed on both 3.11 and 3.13, and the floor leg passed on 3.11. This run is the release's version evidence (issue #2692)."
             else
-              echo "**The full unit suite did not pass on both versions (matrix result: ${{ needs.test.result }}). The release does not carry its version evidence until this pass reads green.**"
+              echo "**The release test pass did not read green (full-suite matrix: ${{ needs.test.result }}; floor leg: ${{ needs.floor.result }}). The release does not carry its version evidence until this pass reads green.**"
             fi
           } >> "$GITHUB_STEP_SUMMARY"
-          if [ "${{ needs.test.result }}" != "success" ]; then
-            echo "The release test pass read ${{ needs.test.result }}; the version spread does not stand proved."
+          if [ "${{ needs.test.result }}" != "success" ] || [ "${{ needs.floor.result }}" != "success" ]; then
+            echo "The release test pass read test=${{ needs.test.result }}, floor=${{ needs.floor.result }}; the version spread does not stand proved."
             exit 1
           fi
-          echo "Every leg succeeded, on both versions."
+          echo "Every leg succeeded: the full suite on both versions, and the floor leg on 3.11."
