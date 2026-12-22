@@ -23,6 +23,7 @@ from __future__ import annotations
 import json
 import re
 import shutil
+import threading
 from pathlib import Path
 
 from depthdriver.data import (approve_fill, auto_accept_families, fill_targets,
@@ -30,15 +31,23 @@ from depthdriver.data import (approve_fill, auto_accept_families, fill_targets,
 
 _CHECK_ID = re.compile(r"^- ([^:]+):", re.M)
 
+# Pairs each subject's fill-run lock with its state on first use, so two
+# requests for that subject share one lock even when both arrive first.
+_fill_publish = threading.Lock()
+
 
 def _state(backend, subject_id: str) -> dict:
     """One subject's in-flight fill run, held on the backend (never in
     the store — the store holds the fills themselves)."""
-    if not hasattr(backend, "_ref_fill_runs"):
-        backend._ref_fill_runs = {}
-    return backend._ref_fill_runs.setdefault(
-        subject_id, {"running": False, "lines": [], "error": None,
-                     "report": None, "cancel": False})
+    with _fill_publish:
+        if not hasattr(backend, "_ref_fill_runs"):
+            backend._ref_fill_runs = {}
+        if not hasattr(backend, "_ref_fill_locks"):
+            backend._ref_fill_locks = {}
+        backend._ref_fill_locks.setdefault(subject_id, threading.Lock())
+        return backend._ref_fill_runs.setdefault(
+            subject_id, {"running": False, "lines": [], "error": None,
+                         "report": None, "cancel": False})
 
 
 def run_state(backend, subject_id: str) -> dict:
@@ -106,49 +115,56 @@ def start_fill_run(backend, subject_id: str, body: dict) -> dict:
     """Start a fill run for one subject on a background thread. A run
     already in flight for the subject refuses a second start; the page
     follows progress through the fill-run status."""
-    import threading
-
     from depthdriver.comfy.client import ComfyCancelled
     from depthdriver.drivers.ref_fill import run_fills
     from depthdriver.studio.backend import ApiError
 
     doc = backend._load(subject_id)
     state = _state(backend, subject_id)
-    if state["running"]:
-        raise ApiError(409, "A fill run is already growing this subject's tree — "
-                            "wait for it to finish, or cancel it.")
-    only = body.get("only")
-    if isinstance(only, str):
-        only = [only]
-    if only is not None:
-        only = [str(name) for name in only]
-    state.update({"running": True, "lines": [], "error": None,
-                  "report": None, "cancel": False})
+    # The check and the flag share this subject's lock, before the
+    # normalising below; a refused start gives the flag back (issue #1862).
+    with backend._ref_fill_locks[subject_id]:
+        if state["running"]:
+            raise ApiError(409, "A fill run is already growing this subject's tree — "
+                                "wait for it to finish, or cancel it.")
+        state["running"] = True
+    try:
+        only = body.get("only")
+        if isinstance(only, str):
+            only = [only]
+        if only is not None:
+            only = [str(name) for name in only]
+        state.update({"running": True, "lines": [], "error": None,
+                      "report": None, "cancel": False})
 
-    def progress(line: str) -> None:
-        state["lines"].append(str(line))
+        def progress(line: str) -> None:
+            state["lines"].append(str(line))
 
-    def work() -> None:
-        try:
-            extra = {}
-            if backend.simulated:
-                extra = {"generate": _practice_generate, "ask": _practice_ask,
-                         "simulated": True}
-            report = run_fills(backend.game, backend.store, doc["type"], subject_id,
-                               only=only, client=backend.comfy_client,
-                               log=progress, cancelled=lambda: state["cancel"],
-                               **extra)
-            state["report"] = report
-            if report["errors"]:
-                state["error"] = report["errors"][0]["why"]
-        except ComfyCancelled:
-            state["error"] = "The fill run was cancelled; the fills it settled stand."
-        except Exception as exc:  # noqa: BLE001 — the page reports it in plain words
-            state["error"] = f"{type(exc).__name__}: {exc}"
-        finally:
+        def work() -> None:
+            try:
+                extra = {}
+                if backend.simulated:
+                    extra = {"generate": _practice_generate, "ask": _practice_ask,
+                             "simulated": True}
+                report = run_fills(backend.game, backend.store, doc["type"], subject_id,
+                                   only=only, client=backend.comfy_client,
+                                   log=progress, cancelled=lambda: state["cancel"],
+                                   **extra)
+                state["report"] = report
+                if report["errors"]:
+                    state["error"] = report["errors"][0]["why"]
+            except ComfyCancelled:
+                state["error"] = "The fill run was cancelled; the fills it settled stand."
+            except Exception as exc:  # noqa: BLE001 — the page reports it in plain words
+                state["error"] = f"{type(exc).__name__}: {exc}"
+            finally:
+                state["running"] = False
+
+        threading.Thread(target=work, daemon=True).start()
+    except Exception:  # noqa: BLE001 — a refused start gives the running flag back
+        with backend._ref_fill_locks[subject_id]:
             state["running"] = False
-
-    threading.Thread(target=work, daemon=True).start()
+        raise
     return {"started": True}
 
 
