@@ -215,13 +215,16 @@ class MusubiDatasetConfig(unittest.TestCase):
         steps = json.loads((run_folder / "args.json").read_text(encoding="utf-8"))["steps"]
         by_name = {step["name"]: step for step in steps}
         train_args = by_name["train"]["args"]
-        # The route's DiT checkpoint is already fp8: --fp8_base loads it
-        # as-is, while --fp8_scaled switches on musubi's re-quantization
-        # path, which refuses pre-quantized weights — the acceptance
-        # leg's run 7 died on exactly that line (issue #1013).
+        # The route's DiT is the publisher's plain bf16 file: the docs'
+        # fp8 form is the pair — --fp8_base with --fp8_scaled, musubi's
+        # own quantization of the plain weights. The scaled switch is
+        # refused only against an already-fp8 checkpoint (the leg's
+        # run 7, against the ComfyUI fp8 distribution then standing at
+        # the pointer); run 8's diagnosis named the plain file as the
+        # route's demand, and the pair stands against it (issue #1013).
         self.assertIn("--fp8_base", train_args)
+        self.assertIn("--fp8_scaled", train_args)
         self.assertIn("--fp8_text_encoder", train_args)
-        self.assertNotIn("--fp8_scaled", train_args)
         self.assertIn("--fp8_text_encoder",
                       by_name["cache-text-encoder-outputs"]["args"])
 
