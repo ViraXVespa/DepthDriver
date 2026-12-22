@@ -208,6 +208,23 @@ class MusubiDatasetConfig(unittest.TestCase):
         self.assertEqual(carried, musubi_dataset_config_text(self.shared))
         self.assertNotEqual(carried, self.shared)
 
+    def test_a_flux2_run_carries_the_cured_fp8_flags(self):
+        run_folder, _record = prepare_run(
+            dataset=self.folder, arch="flux2-klein", submit=False,
+            host=self.host, stamp="stamp-flags")
+        steps = json.loads((run_folder / "args.json").read_text(encoding="utf-8"))["steps"]
+        by_name = {step["name"]: step for step in steps}
+        train_args = by_name["train"]["args"]
+        # The route's DiT checkpoint is already fp8: --fp8_base loads it
+        # as-is, while --fp8_scaled switches on musubi's re-quantization
+        # path, which refuses pre-quantized weights — the acceptance
+        # leg's run 7 died on exactly that line (issue #1013).
+        self.assertIn("--fp8_base", train_args)
+        self.assertIn("--fp8_text_encoder", train_args)
+        self.assertNotIn("--fp8_scaled", train_args)
+        self.assertIn("--fp8_text_encoder",
+                      by_name["cache-text-encoder-outputs"]["args"])
+
     def test_the_sd_scripts_runs_carry_the_config_verbatim(self):
         for arch in ("sdxl", "flux1"):
             run_folder, _record = prepare_run(

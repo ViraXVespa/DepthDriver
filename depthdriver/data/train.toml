@@ -6,9 +6,11 @@
 # (the record on issue #1013 says so in those words).
 #
 # flags ride the route's train step as the trainer's own switches: the
-# FLUX.2 set is musubi-tuner's fp8 form for a 16 GB card (--fp8_base and
-# --fp8_scaled together for the DiT, --fp8_text_encoder for the Qwen3
-# encoder; the text-encoder cache step takes the last of them too).
+# FLUX.2 set is musubi-tuner's fp8 form for a 16 GB card (--fp8_base for
+# the DiT, whose checkpoint is already fp8 — --fp8_scaled would switch
+# on the re-quantization path, which refuses pre-quantized weights —
+# and --fp8_text_encoder for the Qwen3 encoder; the text-encoder cache
+# step takes the last of them too).
 
 [defaults.sdxl]
 network_dim = 32
@@ -33,4 +35,4 @@ learning_rate = 1e-4
 epochs = 16
 seed = 42
 model_version = "klein-base-4b"
-flags = ["--fp8_base", "--fp8_scaled", "--fp8_text_encoder"]
+flags = ["--fp8_base", "--fp8_text_encoder"]
