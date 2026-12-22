@@ -167,6 +167,32 @@ def hardware(backend) -> dict:
             "models_dir": str(models_dir) if models_dir else None,
             "download": backend._hw_download_view()}
 
+def _list_of(value: object, item_type: type, words: str) -> list:
+    """A list of `item_type`, or [] when the field was left out (missing or
+    null). Any other shape refuses in `words`: a string is not walked
+    character by character, and a null inside the list is not asked for
+    `.get` — that used to be a 500 (issue #1860)."""
+    from depthdriver.studio.backend import ApiError
+
+    if value is None:
+        return []
+    if isinstance(value, list) and all(isinstance(item, item_type) for item in value):
+        return value
+    raise ApiError(400, words)
+
+
+def _object(value: object, words: str) -> dict:
+    """An object, or {} when the field was left out. Any other shape
+    refuses in `words` (issue #1860)."""
+    from depthdriver.studio.backend import ApiError
+
+    if value is None:
+        return {}
+    if isinstance(value, dict):
+        return value
+    raise ApiError(400, words)
+
+
 def hardware_create_profile(backend, body: dict) -> dict:
     """Build a new hardware profile from the form and save it, validated
     by the same problems() `dd profiles --check` runs. A made profile is
@@ -174,6 +200,8 @@ def hardware_create_profile(backend, body: dict) -> dict:
     refuse it — the page gets the reasons, in the check's own words."""
     from depthdriver.studio.backend import ApiError
 
+    picks = _list_of(body.get("picks"), dict, "picks must be a list of objects")
+    offload_in = _object(body.get("offload"), "offload must be an object")
     doc: dict = {"schema": "dd.profile/1", "status": "community",
                  "id": str(body.get("id") or "").strip(),
                  "label": str(body.get("label") or "").strip()}
@@ -186,7 +214,7 @@ def hardware_create_profile(backend, body: dict) -> dict:
         doc["about"] = str(body["about"]).strip()
     models: dict[str, str] = {}
     why: dict[str, str] = {}
-    for row in body.get("picks") or []:
+    for row in picks:
         kind = str(row.get("kind") or "")
         wid = str(row.get("workflow") or "")
         line = str(row.get("why") or "").strip()
@@ -202,7 +230,6 @@ def hardware_create_profile(backend, body: dict) -> dict:
     if not models:
         raise ApiError(400, "pick at least one setup — a profile that picks nothing runs nothing")
     doc["models"], doc["why"] = models, why
-    offload_in = body.get("offload") or {}
     doc["offload"] = {"text_encoder": "gpu" if offload_in.get("text_encoder") == "gpu" else "cpu",
                       "free_between_families": bool(offload_in.get("free_between_families", True)),
                       "lowvram": bool(offload_in.get("lowvram"))}
@@ -235,6 +262,8 @@ def hardware_download(backend, body: dict) -> dict:
 
     from depthdriver.setup import core as setup_core
 
+    wanted = _list_of(body.get("setups"), str, "setups must be a list of strings")
+    accepted = set(_list_of(body.get("accepted"), str, "accepted must be a list of strings"))
     state = backend._hw_download_state()
     # The check and the flag share this state's lock, before the planning
     # below; a refused start gives the flag back (issue #1862).
@@ -243,7 +272,6 @@ def hardware_download(backend, body: dict) -> dict:
             raise ApiError(409, "A download is already running — wait for it to finish.")
         state["running"] = True
     try:
-        wanted = [str(s) for s in body.get("setups") or []]
         if not wanted:
             raise ApiError(400, "pick at least one setup to download")
         bad = [s for s in wanted if catalog.workflow(s) is None]
@@ -258,7 +286,6 @@ def hardware_download(backend, body: dict) -> dict:
             raise ApiError(400, f"ComfyUI's models folder does not exist: {models_dir}. That usually "
                                 "means ComfyUI is not installed there — setup never installs it.")
         rows = setup_core.plan_files(wanted, models_dir)
-        accepted = {str(p) for p in body.get("accepted") or []}
         gated = [r for r in rows if r["state"] == "missing" and r["source"] and r["source"].get("gated")]
         unaccepted: dict[str, dict] = {}
         for r in gated:
@@ -274,6 +301,7 @@ def hardware_download(backend, body: dict) -> dict:
         todo = [r for r in rows if r["state"] == "missing" and r["source"]]
         state.update({"running": True, "lines": [], "error": None, "done": [], "failed": []})
         token = setup_core.hf_token()
+
 
         def line(msg: str) -> None:
             state["lines"].append(str(msg))
