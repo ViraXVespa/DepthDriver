@@ -115,7 +115,7 @@
  },
  {
     "path": "design/README.md",
-    "bytes": 10625,
+    "bytes": 11010,
     "raises": [
       {
         "from": 8201,
@@ -170,6 +170,12 @@
         "to": 10625,
         "reason": "the session-form adoption's index row (issue #2596), recomposed over this merge at its composed size",
         "issue": "#2596"
+      },
+      {
+        "from": 10625,
+        "to": 11010,
+        "reason": "issue #2546: the design index gains the derivations row",
+        "issue": "#2546"
       }
     ]
   },
@@ -187,7 +193,7 @@
  },
  {
     "path": "design/code-map.md",
-    "bytes": 14678,
+    "bytes": 14755,
     "raises": [
       {
         "from": 12272,
@@ -398,6 +404,12 @@
         "to": 14678,
         "reason": "issue #1779: the code map gains the config/uses.py tick on the Config & host row and the suite record gains the test_uses row, growing design/code-map.md and design/suite-map.md by their lines",
         "issue": "#1779"
+      },
+      {
+        "from": 14678,
+        "to": 14755,
+        "reason": "issue #2546: the code map's Style row names derivations.py and the per-model derivations of the direction vocabulary",
+        "issue": "#2546"
       }
     ]
   },
@@ -541,7 +553,7 @@
   },
  {
     "path": "design/mcp-server.md",
-    "bytes": 118894,
+    "bytes": 119500,
     "raises": [
       {
         "from": 99404,
@@ -680,6 +692,12 @@
         "to": 118894,
         "reason": "the MCP Startup section covers every startup failure, not only a missing game (issue #2572)",
         "issue": "#2572"
+      },
+      {
+        "from": 118894,
+        "to": 119500,
+        "reason": "issue #2546: the MCP inventory gains the derivations operation — its registry row in the catalog operations and its group-section row beside packs",
+        "issue": "#2546"
       }
     ]
   },
@@ -811,7 +829,7 @@
  },
  {
     "path": "docs/CONFIG.md",
-    "bytes": 25787,
+    "bytes": 26689,
     "raises": [
       {
         "from": 16885,
@@ -878,6 +896,12 @@
         "to": 25787,
         "reason": "issue #1779 (the project use settings): the [uses] resolver lands as the new config/uses.py, one coherent module over the cap; dd setup and dd doctor scope to it (the doctor's uses read, the model-file and picks scoping, the Blender note, the setup plan narrowing), growing cli/main.py, setup/cli.py and setup/core.py; the resolver's problems join config load and dd check, growing config/load.py and core/check.py; docs/CONFIG.md grows by the [uses] section and its table rows",
         "issue": "#1779"
+      },
+      {
+        "from": 25787,
+        "to": 26689,
+        "reason": "issue #2546: CONFIG.md gains the per-model derivations entry beside the art style packs — the two file tiers, what a derivation carries, and where tuning findings land",
+        "issue": "#2546"
       }
     ]
   },
@@ -931,7 +955,7 @@
  },
  {
     "path": "docs/INDEX.md",
-    "bytes": 50385,
+    "bytes": 50541,
     "raises": [
       {
         "from": 44717,
@@ -1046,6 +1070,12 @@
         "to": 50385,
         "reason": "the treatments system grows the files it extends: the scene check, the imaging CLI op table, the panel composition call sites, the film compile and job; design/story-scenes.md gains the treatments section",
         "issue": "#2550"
+      },
+      {
+        "from": 50385,
+        "to": 50541,
+        "reason": "issue #2546: the what-it-does index regenerates with the derivations design among its sources",
+        "issue": "#2546"
       }
     ]
   },
