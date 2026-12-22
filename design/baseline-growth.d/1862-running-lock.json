@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":16169,"issue":"#1862","path":"depthdriver/studio/hardware.py","reason":"the download's running flag is claimed under its own lock before planning, and given back if the start is refused","to":17124}]

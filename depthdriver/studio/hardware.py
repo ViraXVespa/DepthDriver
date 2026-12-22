@@ -20,6 +20,7 @@ practice backend's overrides keep their say.
 """
 from __future__ import annotations
 
+import threading
 from pathlib import Path
 
 from depthdriver.config.host import load_host
@@ -121,10 +122,18 @@ def _hw_form_kinds(backend) -> list[dict]:
             out.append({"kind": kind, "setups": setups})
     return out
 
+# Pairs each download state's lock with the state on first use, so two
+# requests share one lock even when both arrive before the state exists.
+_download_publish = threading.Lock()
+
+
 def _hw_download_state(backend) -> dict:
-    if not hasattr(backend, "_hw_dl_state"):
-        backend._hw_dl_state = {"running": False, "lines": [], "error": None, "done": [], "failed": []}
-    return backend._hw_dl_state
+    with _download_publish:
+        if not hasattr(backend, "_hw_dl_state"):
+            backend._hw_dl_state = {"running": False, "lines": [], "error": None, "done": [], "failed": []}
+        if not hasattr(backend, "_hw_dl_lock"):
+            backend._hw_dl_lock = threading.Lock()
+        return backend._hw_dl_state
 
 def _hw_download_view(backend) -> dict:
     state = backend._hw_download_state()
@@ -249,7 +258,6 @@ def hardware_download(backend, body: dict) -> dict:
     download of anything begins ahead of an acceptance."""
     from depthdriver.studio.backend import ApiError
 
-    import threading
     from urllib.error import HTTPError, URLError
 
     from depthdriver.setup import core as setup_core
@@ -257,71 +265,81 @@ def hardware_download(backend, body: dict) -> dict:
     wanted = _list_of(body.get("setups"), str, "setups must be a list of strings")
     accepted = set(_list_of(body.get("accepted"), str, "accepted must be a list of strings"))
     state = backend._hw_download_state()
-    if state["running"]:
-        raise ApiError(409, "A download is already running — wait for it to finish.")
-    if not wanted:
-        raise ApiError(400, "pick at least one setup to download")
-    bad = [s for s in wanted if catalog.workflow(s) is None]
-    if bad:
-        raise ApiError(400, f"no model setup {bad[0]!r}")
-    models_dir = backend._hw_models_dir()
-    if models_dir is None:
-        raise ApiError(400, "ComfyUI's models folder is not set in the host file, so nothing "
-                            "can be downloaded yet. Set [comfy] root in the host file first — "
-                            "`dd setup` in a terminal walks through it.")
-    if not models_dir.is_dir():
-        raise ApiError(400, f"ComfyUI's models folder does not exist: {models_dir}. That usually "
-                            "means ComfyUI is not installed there — setup never installs it.")
-    rows = setup_core.plan_files(wanted, models_dir)
-    gated = [r for r in rows if r["state"] == "missing" and r["source"] and r["source"].get("gated")]
-    unaccepted: dict[str, dict] = {}
-    for r in gated:
-        page = r["source"].get("page") or ""
-        if page not in accepted:
-            unaccepted[page] = {"name": r["source"].get("license") or "a license", "page": page}
-    if unaccepted:
-        names = "; ".join(f"{v['name']} ({v['page']})" for v in unaccepted.values())
-        raise ApiError(400, f"License check first: {names}. Open each license page, accept it "
-                            "yourself, then confirm here — no download starts before that, and "
-                            "DepthDriver never accepts a license for you.",
-                       licenses=list(unaccepted.values()))
-    todo = [r for r in rows if r["state"] == "missing" and r["source"]]
-    state.update({"running": True, "lines": [], "error": None, "done": [], "failed": []})
-    token = setup_core.hf_token()
+    # The check and the flag share this state's lock, before the planning
+    # below; a refused start gives the flag back (issue #1862).
+    with backend._hw_dl_lock:
+        if state["running"]:
+            raise ApiError(409, "A download is already running — wait for it to finish.")
+        state["running"] = True
+    try:
+        if not wanted:
+            raise ApiError(400, "pick at least one setup to download")
+        bad = [s for s in wanted if catalog.workflow(s) is None]
+        if bad:
+            raise ApiError(400, f"no model setup {bad[0]!r}")
+        models_dir = backend._hw_models_dir()
+        if models_dir is None:
+            raise ApiError(400, "ComfyUI's models folder is not set in the host file, so nothing "
+                                "can be downloaded yet. Set [comfy] root in the host file first — "
+                                "`dd setup` in a terminal walks through it.")
+        if not models_dir.is_dir():
+            raise ApiError(400, f"ComfyUI's models folder does not exist: {models_dir}. That usually "
+                                "means ComfyUI is not installed there — setup never installs it.")
+        rows = setup_core.plan_files(wanted, models_dir)
+        gated = [r for r in rows if r["state"] == "missing" and r["source"] and r["source"].get("gated")]
+        unaccepted: dict[str, dict] = {}
+        for r in gated:
+            page = r["source"].get("page") or ""
+            if page not in accepted:
+                unaccepted[page] = {"name": r["source"].get("license") or "a license", "page": page}
+        if unaccepted:
+            names = "; ".join(f"{v['name']} ({v['page']})" for v in unaccepted.values())
+            raise ApiError(400, f"License check first: {names}. Open each license page, accept it "
+                                "yourself, then confirm here — no download starts before that, and "
+                                "DepthDriver never accepts a license for you.",
+                           licenses=list(unaccepted.values()))
+        todo = [r for r in rows if r["state"] == "missing" and r["source"]]
+        state.update({"running": True, "lines": [], "error": None, "done": [], "failed": []})
+        token = setup_core.hf_token()
 
-    def line(msg: str) -> None:
-        state["lines"].append(str(msg))
 
-    def work() -> None:
-        try:
-            for r in [r for r in rows if r["state"] == "missing" and not r["source"]]:
-                line(f"{r['file']}: no download source is recorded for it yet — get it by hand "
-                     "from docs/MODELS.md and put it in the models folder.")
-                state["failed"].append(r["file"])
-            for r in [r for r in rows if r["state"] == "wrong-size"]:
-                line(f"{r['file']}: the file here is not the size the catalog records — left "
-                     "alone; replace it by hand if it is the wrong file.")
-                state["failed"].append(r["file"])
-            for r in todo:
-                try:
-                    setup_core.fetch(r["source"], r["dest"], token=token)
-                    line(f"downloaded {r['file']}")
-                    state["done"].append(r["file"])
-                except HTTPError as exc:
-                    if exc.code in (401, 403) and r["source"].get("gated"):
-                        line(f"{r['file']}: Hugging Face refused the download ({exc.code}). The "
-                             f"license acceptance may not be in place, or the download needs you "
-                             f"signed in: set HF_TOKEN after accepting at {r['source'].get('page')}")
-                    else:
-                        line(f"{r['file']}: download failed (HTTP {exc.code})")
+        def line(msg: str) -> None:
+            state["lines"].append(str(msg))
+
+        def work() -> None:
+            try:
+                for r in [r for r in rows if r["state"] == "missing" and not r["source"]]:
+                    line(f"{r['file']}: no download source is recorded for it yet — get it by hand "
+                         "from docs/MODELS.md and put it in the models folder.")
                     state["failed"].append(r["file"])
-                except (URLError, OSError) as exc:
-                    line(f"{r['file']}: download failed ({exc})")
+                for r in [r for r in rows if r["state"] == "wrong-size"]:
+                    line(f"{r['file']}: the file here is not the size the catalog records — left "
+                         "alone; replace it by hand if it is the wrong file.")
                     state["failed"].append(r["file"])
-        except Exception as exc:  # noqa: BLE001 — the page reports it in plain words
-            state["error"] = f"{type(exc).__name__}: {exc}"
-        finally:
+                for r in todo:
+                    try:
+                        setup_core.fetch(r["source"], r["dest"], token=token)
+                        line(f"downloaded {r['file']}")
+                        state["done"].append(r["file"])
+                    except HTTPError as exc:
+                        if exc.code in (401, 403) and r["source"].get("gated"):
+                            line(f"{r['file']}: Hugging Face refused the download ({exc.code}). The "
+                                 f"license acceptance may not be in place, or the download needs you "
+                                 f"signed in: set HF_TOKEN after accepting at {r['source'].get('page')}")
+                        else:
+                            line(f"{r['file']}: download failed (HTTP {exc.code})")
+                        state["failed"].append(r["file"])
+                    except (URLError, OSError) as exc:
+                        line(f"{r['file']}: download failed ({exc})")
+                        state["failed"].append(r["file"])
+            except Exception as exc:  # noqa: BLE001 — the page reports it in plain words
+                state["error"] = f"{type(exc).__name__}: {exc}"
+            finally:
+                state["running"] = False
+
+        threading.Thread(target=work, daemon=True).start()
+    except Exception:  # noqa: BLE001 — a refused start gives the running flag back
+        with backend._hw_dl_lock:
             state["running"] = False
-
-    threading.Thread(target=work, daemon=True).start()
+        raise
     return {"hardware": backend.hardware()}
