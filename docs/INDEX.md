@@ -9,6 +9,7 @@ The longer references, which this page does not replace:
 - Commands, with the prose around the table: [CLI.md](CLI.md)
 - The feature tour, with screenshots: [FEATURES.md](FEATURES.md)
 - MCP tools, with arguments and return values: [mcp-server.md](../design/mcp-server.md)
+- Attaching the server to Grok Build: [grok-build.md](grok-build.md)
 
 ## Commands
 
