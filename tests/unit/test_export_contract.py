@@ -23,7 +23,7 @@ from depthdriver.data import (DATA_EXPORT_SCHEMA, PAIR_CLAIMS, PAIR_RECORD_FIELD
                               add_link, export_data, set_field, write_data_export)
 import depthdriver.core.store as store_module
 import depthdriver.data as data_module
-from tests.helpers import GameCase, REPO, cleanup, fresh_game
+from tests.helpers import GameCase, REPO, cleanup, fresh_game, template_game
 
 GOLDEN = REPO / "tests" / "fixtures" / "export-golden"
 STAMP = "<stamp>"
@@ -286,12 +286,94 @@ class LiftedKeyTests(unittest.TestCase):
         self.assertEqual(out["frames"], {"idle": [0]})
         self.assertEqual(out["sheets"], ["body-sheet"])
 
+    def test_timing_lifts_beside_frames_and_sheets(self):
+        # Issue #2704 (DD #2699's G2): the timing the frames play by —
+        # fps, loop, blend — is stated by the type that states the
+        # frames (the VFX type states all three as fields of its art
+        # step) and lifts the same way, so the document a game reads
+        # can time a clip from the contract's headline data.
+        out = self.lift({"art": {"data": {"frames": {"burst": {"count": 6}},
+                                          "sheets": ["burst-sheet"],
+                                          "fps": 12, "loop": True, "blend": "add"}}})
+        self.assertEqual(out["fps"], 12)
+        self.assertEqual(out["loop"], True)
+        self.assertEqual(out["blend"], "add")
+
+    def test_timing_lifts_from_the_animation_section_first(self):
+        out = self.lift({"animation": {"data": {"fps": 24, "loop": False,
+                                                "blend": "normal"}},
+                         "art": {"data": {"fps": 12, "loop": True, "blend": "add"}}})
+        self.assertEqual((out["fps"], out["loop"], out["blend"]), (24, False, "normal"))
+
+    def test_timing_falls_back_to_the_first_section_stating_each(self):
+        out = self.lift({"animation": {"data": {}},
+                         "art": {"data": {"fps": 8}},
+                         "body": {"data": {"loop": True, "blend": "add"}}})
+        self.assertEqual(out["fps"], 8)
+        self.assertEqual(out["loop"], True)
+        self.assertEqual(out["blend"], "add")
+
+    def test_timing_of_the_wrong_shape_stays_out(self):
+        out = self.lift({"art": {"data": {"fps": "fast", "loop": "yes", "blend": 3}}})
+        for key in ("fps", "loop", "blend"):
+            self.assertNotIn(key, out)
+
+    def test_no_timing_keys_when_no_section_states_them(self):
+        out = self.lift({"stats": {"data": {"value": 5}}})
+        for key in ("fps", "loop", "blend"):
+            self.assertNotIn(key, out)
+
+    def test_unchosen_sections_lift_no_timing(self):
+        out = self.lift({"art": {"data": {"fps": 12, "loop": True, "blend": "add"}},
+                         "details": {"data": {"place": "the gate"}}},
+                        chosen=["details"])
+        for key in ("fps", "loop", "blend"):
+            self.assertNotIn(key, out)
+
     def test_unchosen_sections_lift_nothing(self):
         out = self.lift({"stats": {"data": {"value": 5}},
                          "art": {"data": {"sounds": [{"cue": "pick"}]}}},
                         chosen=["art"])
         self.assertEqual(out["stats"], {})
         self.assertEqual(out["audio"], [{"cue": "pick", "section": "art"}])
+
+
+class VfxTimingExportTests(unittest.TestCase):
+    """Issue #2704: an exported VFX subject's document carries its
+    timing — fps, loop, blend — beside frames and sheets, read back
+    from the export the store wrote (the acceptance's live read;
+    DD #2699's G2 is the finding cured)."""
+
+    def test_the_export_carries_the_timing_beside_frames_and_sheets(self):
+        root = template_game("timing")
+        try:
+            game = load_game(root)
+            store = Store(game, Layout.real(game))
+            store.create("vfx", "Hit Spark", "hit-spark")
+            doc = store.load("hit-spark")
+            doc["sections"]["art"]["data"] = {
+                "look": "a burst of sparks",
+                "frames": {"burst": {"count": 6, "columns": 3, "w": 32,
+                                     "h": 32, "origin": [0, 0]}},
+                "sheets": ["hit-spark-sheet-burst"],
+                "fps": 12, "loop": False, "blend": "add",
+            }
+            store.save(doc)
+            store.export("hit-spark")
+            written = json.loads(store.export_path(store.load("hit-spark"))
+                                 .read_text(encoding="utf-8"))
+            self.assertEqual(written["fps"], 12)
+            self.assertEqual(written["loop"], False)
+            self.assertEqual(written["blend"], "add")
+            self.assertIn("burst", written["frames"])
+            self.assertEqual(written["sheets"], ["hit-spark-sheet-burst"])
+            self.assertEqual(validate_schema(written, "export", "hit-spark export"), [])
+            # The art section's own statement stands untouched beside
+            # the lift: the keys are copied up, not moved.
+            self.assertEqual(written["sections"]["art"]["data"]["fps"], 12)
+            self.assertEqual(written["sections"]["art"]["data"]["blend"], "add")
+        finally:
+            cleanup(root)
 
 
 class ExportRelationsSchema(unittest.TestCase):
