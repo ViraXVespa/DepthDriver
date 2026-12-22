@@ -42,6 +42,9 @@ the current folder, then the parent repo when DepthDriver is a submodule.
 | `[gpu]` | `profile` | the hardware profile the `[models]` picks were tuned on; `dd doctor` notes a machine that uses another one |
 | `[generation]` | `backend` | which execution route a run takes when none is named (issue #1808): `comfyui` (the local route) or `agent` (the agent's own image/video tools); a run may name a route per run instead (`dd run --backend`, the MCP `generate_start`) |
 | `[generation.agent]` | `tool`, `capabilities` | the agent route's declaration, made at project setup: `tool` is the name written into step records, and `capabilities` is what the declared tools hold, from the closed vocabulary `text-to-image`, `image-edit`, `multi-reference`, `image-to-video`, `first-last-frame`, `audio`. A step needing a capability the declaration does not hold is refused in plain words at planning time; an agent route with no declaration holds none |
+| `[uses]` | `media`, `review`, `bodies`, `animation`, `video`, `sound`, `voice`, `world`, `paperdoll`, `sprite_look`, `scenes`, `gameplay`, `source_material`, `testing`, `delivery`, `dataset` | what this project uses — see [What the project uses](#what-the-project-uses-uses) below. Absent, the project uses everything, exactly as projects have today |
+| `[uses.media_for]` | `characters`, `backgrounds`, `effects`, `sound` | only read when `media` is `mixed`: which source each kind of asset comes from, `local` or `agent` |
+| `[uses.agent]` | `can` | the capabilities the project's agent route holds, from the `[generation]` vocabulary plus `review`; clamps the toggles above it (see below) |
 | `[[protect]]` | `subject`, `actions`, `reason` | actions the studio refuses on that subject |
 | `[[reserve]]` | `id`, `reason` | ids a new subject cannot take |
 | `[[hide]]` | `files`, `tokens` | file names, or parts of names, the studio never shows |
@@ -60,6 +63,46 @@ shows selectors near the model picker on the Build page, and the picture screen'
 the lock's LoRAs. The recorded LoRA shows on a result's Details, under Settings used.
 | `[ops]` | `folder` | Ignored. A leftover `folder = true` does not load ops and is noted by `dd check` and `dd doctor`. Game-folder ops are turned on in the [host file](#host-file-this-machine-only), so a cloned repo cannot enable its own code |
 | `[release]` | `denylist_file` | No command reads this yet. The denylist the release check actually uses lives with the release tooling (`tools/denylist.sha256`, see `tools/release_check.py`) |
+
+## What the project uses (`[uses]`)
+
+The `[uses]` table is the project's own declaration of what it uses (issue #1779). `dd setup` and
+`dd doctor` scope to it — a kind the project does not use is not downloaded and not checked — and
+the Studio and smoke scope to it in their own surfaces. **A missing table, or a missing key, means
+today's behaviour**: the project uses everything it has now. Only a key set off (or to the
+narrower value) removes something, and switching a key never deletes anything — subjects, data
+and downloaded files stay.
+
+| Key | Values | What it answers |
+|---|---|---|
+| `media` | `local`, `agent`, `mixed` | Where pictures and other media come from: this machine's ComfyUI, an agent's own tools (nothing installed), or a mix read from `[uses.media_for]`. Silent, it follows the `[generation]` route: the agent backend reads `agent`, anything else `local` |
+| `review` | on / off | Should an AI reviewer check pictures and auto-tune them? Off, the review kind is not downloaded or checked |
+| `bodies` | `2d`, `3d`, `both` | Do characters and creatures get 3D models? `2d` is the raw 2D pipeline: no mesh or refine downloads, and a missing Blender is a note in `dd doctor`, not a fix |
+| `animation` | any of `cutout`, `rig3d`, `frames`, `imported` | How things move: cut-out 2D parts, a 3D rig in Blender, AI-drawn frames, or sprite sheets made elsewhere. An empty list means nothing moves. `rig3d` asks for Blender like a 3D body does |
+| `video` | on / off | Short video clips? Off, the video kind is not downloaded or checked |
+| `sound` | on / off | Sound effects and music? |
+| `voice` | on / off | The voice pipeline over recorded dialog: transcription, voice profiles, speaker attribution — the host file's `[whisper]`, `[embedder]` and `[diarizer]` tools become the project's business |
+| `world` | on / off | Maps, levels and tiles? Off, the tile and Wang-tile kinds are not downloaded or checked |
+| `paperdoll` | on / off | Swappable outfits and body parts (layered pieces) instead of one fixed character? Its own key, always — it never sits under `sprite_look` |
+| `sprite_look` | `baked`, `stacked` (reserved) | How 2D characters are built: `baked` is solo sprites made separately for each direction; `stacked` is sprite stacking (stacked slices, drawable from any angle). `stacked` is refused in plain words until it is designed (issue #1944) |
+| `scenes` | on / off | Story scenes and storyboards (authored panels)? Storyboards ride this key; there is no second switch |
+| `gameplay` | on / off | Game rules and stats: behaviour, phases, drops, progression flags? |
+| `source_material` | on / off | Work from outside video and audio (ingest, transcripts)? |
+| `testing` | on / off | Show the Smoke, Benchmarks and Coverage pages? Verify stays either way |
+| `delivery` | `godot`, `files` | Where finished things go. Silent, it reads the `[export]` delivery list (no list, or one naming `godot`, reads `godot`; plain files only reads `files`). Scene and video projects get their own delivery bundle in place of the game-style folders — what it contains is still to be designed, and its value joins this key when it is |
+| `dataset` | on / off | Build LoRA training datasets from the project's approved pictures? |
+
+**Effective use is the declaration AND the machine.** A kind is used only when the project uses it
+and the active hardware profile does not leave the kind out on purpose (a profile's `[why]` line);
+a game's `[models]` pin still overrides a profile omission, as it always has. `dd doctor` reads a
+left-out kind as a note carrying the profile's reason.
+
+**The agent clamp.** When work routes to an agent — `media` is `agent`, or `mixed` routes a
+toggle's assets there — and a capability list stands (`[uses.agent] can`, or the `[generation]`
+declaration's `capabilities` when `[uses.agent]` is silent), a toggle whose capability the list
+does not hold is off in effect, and the doctor says so in plain words: `review` needs the `review`
+capability, `video` needs `image-to-video`, `sound` needs `audio`. No list standing means no
+clamp.
 
 ## The style lock
 

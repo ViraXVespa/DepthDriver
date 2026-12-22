@@ -48,6 +48,26 @@ itself when it is missing.
 4. **Report.** Setup re-checks every file, prints ready / missing with the
    reason for each miss, and runs `dd doctor` when it is standing in a game.
 
+## When the project declares what it uses
+
+A project can declare what it uses in its `[uses]` table (see
+[CONFIG.md](CONFIG.md#what-the-project-uses-uses)). When setup runs inside
+such a project, the download plan narrows to it: setup fetches the profile's
+picks only for the kinds the project uses and runs on this machine. A kind
+the project turns off (`bodies = "2d"` leaves out the mesh and refine
+setups; `video = false` leaves out the video setup), or routes to an agent
+(`media = "agent"`, or a `mixed` route that sends that kind's assets to the
+agent), is named on its own line — "not downloading the mesh setup: the
+project uses no 3D bodies" — and never fetched. Run outside a project, or in
+a project with no `[uses]` table, setup downloads the profile's picks whole,
+as it always has.
+
+`dd doctor` scopes the same way, so the two agree: the model files it
+judges are the used kinds' files, a kind the profile leaves out on purpose
+reads as a note with the profile's reason, and a missing Blender is a fix
+only for a project that uses 3D bodies or the 3D rig — for a 2D project it
+is a note, not a fix.
+
 ## When no tested profile covers your card
 
 Profiles other than the 16 GB reference are community recommendations:
