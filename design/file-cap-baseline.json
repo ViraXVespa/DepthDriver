@@ -715,7 +715,7 @@
   },
  {
     "path": "depthdriver/core/store.py",
-    "bytes": 87679,
+    "bytes": 88771,
     "raises": [
       {
         "from": 46812,
@@ -800,6 +800,12 @@
         "to": 87679,
         "reason": "approval keeps at save and the export's standing check (issue #2531): the keep fold and its picture resolution in core/store.py; the travel bundle's panel/view naming in data/travel.py",
         "issue": "#2531"
+      },
+      {
+        "from": 87679,
+        "to": 88771,
+        "reason": "the timing lift: pack_contract lifts fps, loop and blend beside frames and sheets (DD #2699's G2), and docs/EXPORT.md states the three keys in the contract",
+        "issue": "#2704"
       }
     ]
   },
