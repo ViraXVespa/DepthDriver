@@ -137,6 +137,61 @@ class PreparedRun(unittest.TestCase):
             prepare_run(dataset=self.folder, arch="sdxl", submit=False, host={"train": {}})
 
 
+class JobScriptUtf8Environment(unittest.TestCase):
+    """The generated script's UTF-8 environment (issue #2684): the
+    trainer's Python children inherit PYTHONUTF8 and PYTHONIOENCODING
+    from the script's own preamble, on every route the generator
+    emits — the sd-scripts routes (sdxl, flux1) and the musubi route
+    (flux2-klein) share the one job_script_text, so the one preamble
+    is every route's. Run 9 of the #1013 leg is the specimen: the
+    trainer cleared every weight load and died inside an accelerate
+    status print carrying Japanese text, on a host whose Python took
+    the console code page (cp1252) as its stdout encoding — the
+    print raised UnicodeEncodeError and the run died at a status
+    line, not a model boundary."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        self.folder = dataset_folder(self.root)
+        self.host = {"train": {"sd_scripts": "trainers/sd-scripts",
+                               "sdxl_base": "models/sdxl.safetensors",
+                               "flux1_base": "models/flux1.safetensors",
+                               "flux1_clip_l": "models/clip_l.safetensors",
+                               "flux1_t5xxl": "models/t5xxl.safetensors",
+                               "flux1_ae": "models/ae.safetensors",
+                               "musubi": "trainers/musubi",
+                               "flux2_dit": "models/dit.safetensors",
+                               "flux2_vae": "models/ae.safetensors",
+                               "flux2_text_encoder": "models/qwen3"}}
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def _script(self, arch, stamp):
+        run_folder, _record = prepare_run(dataset=self.folder, arch=arch,
+                                          submit=False, host=self.host,
+                                          stamp=stamp)
+        return (run_folder / "train.ps1").read_text(encoding="utf-8")
+
+    def test_every_route_carries_the_utf8_environment(self):
+        for arch in ("sdxl", "flux1", "flux2-klein"):
+            script = self._script(arch, f"utf8-{arch}")
+            self.assertEqual(script.count("$env:PYTHONUTF8 = '1'"), 1, arch)
+            self.assertEqual(
+                script.count("$env:PYTHONIOENCODING = 'utf-8'"), 1, arch)
+
+    def test_the_environment_stands_before_any_step_runs(self):
+        script = self._script("flux2-klein", "utf8-order")
+        # The preamble sets the environment ahead of the trainer
+        # resolution and the first step's banner — a child launched
+        # before the assignments would still speak the code page.
+        self.assertLess(script.index("$env:PYTHONUTF8"),
+                        script.index("$trainer ="))
+        self.assertLess(script.index("$env:PYTHONIOENCODING"),
+                        script.index("== step:"))
+
+
 # musubi-tuner's accepted dataset-config keys, transcribed from the
 # installed clone at the pin DD #1013's acceptance leg recorded
 # (f8a1b03794a49239a3539015075f5123d6c07d66):

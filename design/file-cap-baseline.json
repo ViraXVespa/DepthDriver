@@ -999,7 +999,7 @@
   },
  {
     "path": "depthdriver/data/train.py",
-    "bytes": 27795,
+    "bytes": 28302,
     "raises": [
       {
         "from": null,
@@ -1015,13 +1015,13 @@
       },
       {
         "from": 26655,
-        "to": 27249,
-        "reason": "DD #2673: train.py grows by the per-step capture form and its docstring",
-        "issue": "#2673"
+        "to": 27162,
+        "reason": "the generated train job script's UTF-8 environment block and its reason comment (issue #2684): job_script_text's preamble gains the two environment assignments every route's trainer children inherit",
+        "issue": "#2684"
       },
       {
-        "from": 27249,
-        "to": 27795,
+        "from": 27162,
+        "to": 28302,
         "reason": "DD #2673: train.py grows by the per-step capture form, its step-scoped preference, and its docstring",
         "issue": "#2673"
       }

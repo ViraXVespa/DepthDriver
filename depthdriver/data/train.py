@@ -311,6 +311,14 @@ def job_script_text(record: dict, steps: list[dict]) -> str:
              "(issue #1013, piece B). Do not edit; the run record beside it "
              "is the run's citation.",
              "$ErrorActionPreference = 'Stop'",
+             # The trainer's Python children speak UTF-8 whatever the
+             # host console's code page says (issue #2684): a trainer
+             # print carrying a character outside the code page raises
+             # UnicodeEncodeError inside the print and kills the run
+             # at a status line, not a model boundary — run 9 of the
+             # #1013 leg died at an accelerate status print that way.
+             "$env:PYTHONUTF8 = '1'",
+             "$env:PYTHONIOENCODING = 'utf-8'",
              f"$trainer = {_psq_str(trainer['checkout'])}"]
     if trainer.get("commit"):
         lines += [f"$expectedCommit = {_psq_str(trainer['commit'])}",
