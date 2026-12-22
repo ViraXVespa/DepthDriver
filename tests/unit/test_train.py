@@ -303,5 +303,80 @@ class MusubiDatasetConfig(unittest.TestCase):
             musubi_dataset_config_text(drifted)
 
 
+class JobScriptCapture(unittest.TestCase):
+    """The generated script's capture form (issue #2673): each step
+    runs in its own pipeline to train.log, under a step-scoped
+    $ErrorActionPreference of 'Continue', and the pipeline runs to
+    completion before the step's exit check throws. The specimen's
+    loss was the old form — every step inside one piped block under
+    'Stop', the throw inside it: under 'Stop' the first error-stream
+    line ends a pipeline as a terminating error, so a failing
+    step's traceback never flowed at all, and the throw tore down
+    what had. The run's train.log held the first banner and nothing
+    else, and no record anywhere held the error."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        self.folder = dataset_folder(self.root)
+        self.host = {"train": {"sd_scripts": "trainers/sd-scripts",
+                               "sdxl_base": "models/sdxl.safetensors",
+                               "musubi": "trainers/musubi",
+                               "flux2_dit": "models/dit.safetensors",
+                               "flux2_vae": "models/ae.safetensors",
+                               "flux2_text_encoder": "models/qwen3"}}
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def _script(self, arch, stamp):
+        run_folder, _record = prepare_run(dataset=self.folder, arch=arch,
+                                          submit=False, host=self.host,
+                                          stamp=stamp)
+        return (run_folder / "train.ps1").read_text(encoding="utf-8")
+
+    def test_each_step_pipes_to_train_log_on_its_own(self):
+        script = self._script("flux2-klein", "cap1")
+        # The log stands named once, as a quoted string.
+        self.assertIn("$trainLog = '", script)
+        self.assertIn("train.log'", script)
+        # Three steps: a banner pipeline and an invocation pipeline
+        # each, every one appending to train.log on its own.
+        self.assertEqual(
+            script.count("Tee-Object -FilePath $trainLog -Append"), 6)
+        # Each step's invocation runs in its own scope under
+        # 'Continue', its streams merged inside that scope, the one
+        # pipeline feeding Tee outside it — while the script's own
+        # discipline stays 'Stop', set once at the head.
+        self.assertEqual(
+            script.count("& { $ErrorActionPreference = 'Continue'; & "), 3)
+        self.assertEqual(
+            script.count("2>&1 } | ForEach-Object { \"$_\" } "
+                         "| Tee-Object -FilePath $trainLog -Append"), 3)
+        self.assertEqual(script.count("$ErrorActionPreference = 'Stop'"), 1)
+        # The old form's signature is gone: no single closing brace
+        # feeding one Tee the whole block's output at a literal path.
+        self.assertNotIn("} 2>&1 | Tee-Object -FilePath train.log", script)
+
+    def test_a_single_step_route_pipes_twice(self):
+        script = self._script("sdxl", "cap2")
+        self.assertEqual(
+            script.count("Tee-Object -FilePath $trainLog -Append"), 2)
+
+    def test_the_throw_stands_after_its_steps_pipeline(self):
+        script = self._script("flux2-klein", "cap3")
+        lines = script.splitlines()
+        for name in ("cache-latents", "cache-text-encoder-outputs", "train"):
+            throw_at = next(i for i, line in enumerate(lines)
+                            if f"the {name} step failed" in line)
+            # The exit check is its own statement — it carries no
+            # pipeline of its own and stands downstream of the
+            # step's completed pipeline, never inside one.
+            self.assertNotIn("|", lines[throw_at])
+            pipe_at = max(i for i, line in enumerate(lines[:throw_at])
+                          if "Tee-Object -FilePath $trainLog -Append" in line)
+            self.assertLess(pipe_at, throw_at)
+
+
 if __name__ == "__main__":
     unittest.main()
