@@ -1,0 +1,101 @@
+name: Release test pass
+
+# The version spread, caught once, at release (issue #2692).
+#
+# Per-PR, push and nightly CI run the one working version (3.15)
+# and carry no Python version matrix: the spread is not paid for
+# on every change. It is tested here instead — the full unit
+# suite on 3.11 (the declared floor, pyproject.toml: >=3.11) and
+# on 3.13 (the standing line), in one pass, at release time. This
+# run is the release's version evidence: a red here is the
+# release's to cure before it ships.
+#
+# Like GameRight's publish workflow, the pass is a deliberate,
+# manual act: it runs ONLY when someone dispatches it by hand
+# (Actions -> "Release test pass" -> Run workflow), and only from
+# main (the first step refuses any other ref) — the main the
+# release assembles from is the content it judges. Cutting a
+# release dispatches it as part of the act (changelog/README.md,
+# Releases).
+#
+# The job is ci.yml's test job in its push shape — the same
+# setup chain, the full unscoped suite in four shards — with the
+# version matrix ci.yml no longer carries. The guards are not
+# repeated: they are not Python-version-sensitive, and they run
+# on the working version in ci.yml.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.13"]
+        shard: [0, 1, 2, 3]
+    steps:
+      - name: Refuse non-main refs (the pass judges the release line only)
+        run: |
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "::error::The release test pass runs from main only; this run is on $GITHUB_REF."
+            exit 1
+          fi
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # Refresh the package lists before the cached-packages step,
+      # as in ci.yml: that action resolves the packages against the
+      # runner's local lists, which a fresh runner image sometimes
+      # ships empty, and the job then dies at setup (issue #1047).
+      - name: Refresh the package lists (the cache step reads them)
+        run: sudo apt-get update
+      # The apt step is the one setup step independent of the Python
+      # chain, so it goes first among them (issue #867, as in
+      # ci.yml). The action is pinned to a commit (issue #975), as
+      # in ci.yml.
+      - name: ffmpeg and Tesseract (cached system packages)
+        uses: awalsh128/cache-apt-pkgs-action@553a35bb8ebd9fcabcb1c9451aa4c98e1b4ca8a9 # v1.6.3
+        with:
+          packages: ffmpeg tesseract-ocr
+          version: 1.0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            pyproject.toml
+      - run: pip install -r requirements.txt
+      - name: OpenCV extra (the image tools that need it; a test also covers it missing)
+        run: pip install "opencv-python-headless>=4.8"
+      - name: Unit tests, shard ${{ matrix.shard }}/4 (full suite)
+        run: python tools/check_pr.py --full --only units --shard ${{ matrix.shard }}/4
+
+  # The pass's verdict, where the release act reads it: green only
+  # when every leg of the matrix succeeded, on both versions.
+  verdict:
+    needs: test
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: The release test pass's verdict
+        run: |
+          {
+            echo "## Release test pass"
+            echo
+            if [ "${{ needs.test.result }}" = "success" ]; then
+              echo "The full unit suite passed on both 3.11 and 3.13. This run is the release's version evidence (issue #2692)."
+            else
+              echo "**The full unit suite did not pass on both versions (matrix result: ${{ needs.test.result }}). The release does not carry its version evidence until this pass reads green.**"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "${{ needs.test.result }}" != "success" ]; then
+            echo "The release test pass read ${{ needs.test.result }}; the version spread does not stand proved."
+            exit 1
+          fi
+          echo "Every leg succeeded, on both versions."

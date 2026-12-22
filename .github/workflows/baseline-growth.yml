@@ -86,7 +86,7 @@ jobs:
           fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.13"
+          python-version: "3.15"
       # The coupled GameRight tooling, for the landed read
       # below: GameRight main checked out beside the tree and
       # installed editable into the prescribed venv, the same

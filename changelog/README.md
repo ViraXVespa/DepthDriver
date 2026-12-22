@@ -140,3 +140,13 @@ the release, never in a bot commit after it.
 A release made only of `ship: no` entries is still versioned; the
 `ship` lines are how a reader knows nothing changed for the tool's
 users.
+
+The release's version evidence is the release test pass
+(`.github/workflows/release.yml`): dispatch it by hand, as part of
+cutting the release, from the main the release assembles from. It
+runs the full unit suite on 3.11 (the floor) and 3.13 (the
+standing line) in one pass, and its green is the release's proof
+that the version spread holds. No other CI tests those versions:
+per-PR, push and nightly runs carry the working version only and
+no version matrix (issue #2692), so a red release pass is the
+release's to cure before it ships, not a surprise to meet after.

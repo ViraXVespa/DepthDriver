@@ -43,7 +43,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.13"
+          python-version: "3.15"
       # Node is the runner's own, as in the CI guards job that
       # runs the same build: the bundle is byte-deterministic
       # under the locked dependencies (tools/build_app.py).
