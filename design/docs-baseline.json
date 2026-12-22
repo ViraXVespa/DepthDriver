@@ -767,7 +767,7 @@
   },
  {
     "path": "design/suite-map.md",
-    "bytes": 18290,
+    "bytes": 18387,
     "raises": [
       {
         "from": null,
@@ -816,6 +816,12 @@
         "to": 18290,
         "reason": "issue #1779: the code map gains the config/uses.py tick on the Config & host row and the suite record gains the test_uses row, growing design/code-map.md and design/suite-map.md by their lines",
         "issue": "#1779"
+      },
+      {
+        "from": 18290,
+        "to": 18387,
+        "reason": "issue #2546: the suite map gains the test_derivations row — the derivations suite proves the Style, Core store & flow and MCP server rows",
+        "issue": "#2546"
       }
     ]
   },
