@@ -193,7 +193,8 @@ def cast_words(game, store, panel: str, row: dict) -> str:
     return ". ".join(bits)
 
 
-def camera_words(row: dict) -> str | None:
+def camera_words(row: dict, *, moves: dict | None = None,
+                 speeds: dict | None = None) -> str | None:
     """One panel row's structured camera direction as prompt words
     (issue #2539): the shot phrase — its size and angle — then the
     move phrase, the one camera move with its speed. The composition
@@ -205,17 +206,25 @@ def camera_words(row: dict) -> str | None:
     the scene, as it reports a broken panel graph, so a typo is
     caught there and not silently carried. A speed is spoken only
     with a move, and never with `locked`, which already says the
-    camera does not move. None when the row names no camera field."""
+    camera does not move. None when the row names no camera field.
+
+    `moves` / `speeds` are a per-model derivation's phrasings
+    (issue #2546, style/derivations.py): a term the derivation
+    names is spoken its way, a term it does not name speaks from
+    the standing maps — the override stands at this seam and
+    nowhere else, so the neutral rendering is what stands when no
+    derivation is passed."""
     shot = PANEL_SHOT_WORDS.get(str(row.get("shot_size") or "").strip())
     angle = PANEL_ANGLE_WORDS.get(str(row.get("angle") or "").strip())
     move_key = str(row.get("camera_move") or "").strip()
-    move = PANEL_MOVE_WORDS.get(move_key)
+    move = (moves or {}).get(move_key, PANEL_MOVE_WORDS.get(move_key))
     bits: list[str] = []
     stance = ", ".join(bit for bit in (shot, angle) if bit)
     if stance:
         bits.append(stance)
     if move:
-        speed = PANEL_SPEED_WORDS.get(str(row.get("camera_speed") or "").strip())
+        speed_key = str(row.get("camera_speed") or "").strip()
+        speed = (speeds or {}).get(speed_key, PANEL_SPEED_WORDS.get(speed_key))
         if speed and move_key != "locked":
             move = f"{move} {speed}"
         bits.append(move)
@@ -223,7 +232,9 @@ def camera_words(row: dict) -> str | None:
 
 
 def panel_words(game, store, panel: str, row: dict, layer: str | None = None,
-                fields: dict | None = None) -> str | None:
+                fields: dict | None = None, *, camera_moves: dict | None = None,
+                camera_speeds: dict | None = None,
+                treatment_frames: dict | None = None) -> str | None:
     """One panel row's prompt words: its framing, its description as
     the core, the player-character framing in words (or, for a slot
     panel, the layer's own words), and each cast subject's own
@@ -244,12 +255,18 @@ def panel_words(game, store, panel: str, row: dict, layer: str | None = None,
     sentences on every panel of a span, so a treatment reads as one
     treatment. Post treatments never speak; the execution legs apply
     them. A caller without the step's data composes the panel alone,
-    as before."""
+    as before.
+
+    The keyword maps are a per-model derivation's phrasings
+    (issue #2546): `camera_moves` / `camera_speeds` ride into
+    camera_words, `treatment_frames` into the treatments' words.
+    A caller composing for a run whose model carries a derivation
+    passes them; every other caller composes the neutral words."""
     if layer and layer not in PANEL_LAYER_WORDS:
         raise PanelError(f"There is no layer called {layer} on a slot panel. "
                          "Its layers are: behind, front and mask.")
     bits: list[str] = []
-    camera = camera_words(row)
+    camera = camera_words(row, moves=camera_moves, speeds=camera_speeds)
     if camera:
         bits.append(camera)
     for key in ("framing", "description"):
@@ -268,7 +285,8 @@ def panel_words(game, store, panel: str, row: dict, layer: str | None = None,
     if words:
         bits.append(words)
     if fields is not None:
-        bits.extend(treat_mod.spoken_treatments(fields, panel, layer))
+        bits.extend(treat_mod.spoken_treatments(fields, panel, layer,
+                                                frames=treatment_frames))
     return ". ".join(bits) + "." if bits else None
 
 

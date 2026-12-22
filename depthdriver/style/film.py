@@ -33,6 +33,15 @@ and the compile is correct either way — richer when the fields stand.
 
 What the compile names but does not invent:
 
+- A run's model may carry a derivation (issue #2546): the caller
+  that knows the run's model — the studio film job, the MCP
+  packet surface — resolves it (style/derivations.py) and passes
+  it in, and the compile renders the segment through it: the
+  vocabulary's words spoken the model's way, the notation
+  time-scaled first. The plan names the model and the derivation
+  beside it; a model with no derivation compiles exactly the
+  plain rendering, and the authored scene never changes either
+  way.
 - Per-panel durations do not stand as data (issue #2540, timing): a
   segment carries the run's one `seconds` value, or None — the
   workflow's saved length stands. The field is per segment so authored
@@ -78,7 +87,9 @@ from __future__ import annotations
 from pathlib import Path
 
 from depthdriver.core import pictures as picreg
+from depthdriver.style import derivations as deriv_mod
 from depthdriver.style import lipsync
+from depthdriver.style import notation as notation_mod
 from depthdriver.style import panels as panel_comp
 from depthdriver.style import treatments as treat_mod
 
@@ -157,44 +168,84 @@ def panel_picture(doc: dict, root, step: str, panel: str) -> dict | None:
     return rows[0][2]
 
 
-def move_words(row: dict) -> str | None:
+def move_words(row: dict, derivation: dict | None = None) -> str | None:
     """The row's camera move spoken as motion, or None when the row
     carries no move the vocabulary holds. Read tolerantly (the compile
     names #2539 as a dependency, it does not presume it): a row with no
     camera fields, or a value outside the vocabulary, says nothing —
-    the check that judges camera values is dd check's, on that build."""
+    the check that judges camera values is dd check's, on that build.
+    A derivation's motion phrasings (issue #2546) speak the terms they
+    name; the terms they do not name speak from the standing maps."""
+    moves, speeds = deriv_mod.motion_maps(derivation)
     move = str((row or {}).get("camera_move") or "").strip().lower()
-    words = _MOVE_WORDS.get(move)
+    words = (moves or {}).get(move, _MOVE_WORDS.get(move))
     if words is None:
         return None
     if move != "locked":
-        speed = _SPEED_WORDS.get(str(row.get("camera_speed") or "").strip().lower())
+        key = str(row.get("camera_speed") or "").strip().lower()
+        speed = (speeds or {}).get(key, _SPEED_WORDS.get(key))
         if speed:
             words = f"{words} {speed}"
     return words
 
 
+def action_words(row: dict, derivation: dict | None = None) -> str | None:
+    """The row's action notation as packet words, or None: the
+    notation parsed and rendered — under the run's model's
+    derivation when one stands (its time scale applied first, its
+    camera phrasings speaking the camera steps), the neutral
+    rendering otherwise. Read tolerantly, the way the compile reads
+    camera fields: a row with no action, or an action whose
+    problems `dd check` reports, says nothing here — the check is
+    where a broken notation is named, and the compile never speaks
+    words the record cannot stand behind."""
+    text = str((row or {}).get("action") or "").strip()
+    if not text:
+        return None
+    steps, problems = notation_mod.parse_notation(text)
+    if problems or not steps:
+        return None
+    return deriv_mod.derive_notation_words(steps, derivation)
+
+
 def segment_prompt(game, store, panel: str, row: dict, adjust: str = "",
                    fields: dict | None = None,
-                   mouth: str | None = None) -> str:
+                   mouth: str | None = None,
+                   derivation: dict | None = None) -> str:
     """One segment's prompt: the panel's own composition, its camera
     move spoken as motion, the mouth direction of the lines spoken
     over it (issue #2545 — the compile composes it from the lines'
-    tracks, lipsync.mouth_words), and the caller's adjust words —
-    the slot action direction rides in until its own field stands
-    (issue #2541). A composition the record cannot honour (a cast
-    id with no subject behind it) refuses as a FilmError in the
-    same plain words the composition itself uses."""
+    tracks, lipsync.mouth_words), the row's action notation rendered
+    as words, and the caller's adjust words. A composition the
+    record cannot honour (a cast id with no subject behind it)
+    refuses as a FilmError in the same plain words the composition
+    itself uses.
+
+    Under a derivation (issue #2546) every rendering above is the
+    derivation's rendering of the same authored direction: the
+    panel composition's camera and treatment words spoken through
+    its phrasings, the move spoken its way, its own lip-sync
+    sentence standing in for the neutral mouth direction when the
+    panel carries spoken lines, and the notation time-scaled and
+    rendered through it. The authored scene never changes — only
+    the rendering the run's model receives."""
+    cam_moves, cam_speeds = deriv_mod.camera_maps(derivation)
     try:
-        words = panel_comp.panel_words(game, store, panel, row, fields=fields)
+        words = panel_comp.panel_words(game, store, panel, row, fields=fields,
+                                       camera_moves=cam_moves,
+                                       camera_speeds=cam_speeds,
+                                       treatment_frames=deriv_mod.treatment_frames(derivation))
     except panel_comp.PanelError as exc:
         raise FilmError(str(exc)) from None
     bits = [words] if words else []
-    move = move_words(row)
+    move = move_words(row, derivation)
     if move:
         bits.append(move[0].upper() + move[1:] + ".")
     if mouth:
-        bits.append(mouth)
+        bits.append(deriv_mod.lip_sync_words(derivation) or mouth)
+    action = action_words(row, derivation)
+    if action:
+        bits.append(action)
     if adjust and adjust.strip():
         bits.append(adjust.strip())
     return " ".join(bits)
@@ -311,6 +362,7 @@ def panel_lines(store, doc: dict, panel: str, *, seconds: float | None) -> tuple
 
 def _segment(game, store, doc: dict, step: str, rows: list[dict], row: dict,
              *, seconds: float | None, takes: int, adjust: str,
+             derivation: dict | None = None,
              notes: list[str] | None = None) -> dict | None:
     """One panel row's segment, or None — with the problem recorded on
     `problems` — when the row cannot be filmed as it stands. The
@@ -351,26 +403,53 @@ def _segment(game, store, doc: dict, step: str, rows: list[dict], row: dict,
                 others = True
                 break
     mouth = lipsync.mouth_words(lines, others=others)
-    return {"panel": panel,
-            "prompt": segment_prompt(game, store, panel, row, adjust,
-                                     fields=fields, mouth=mouth),
-            "first_frame": str(first.get("kept") or first["path"]),
-            "last_frame": str(last.get("kept") or last["path"]) if last else None,
-            "last_panel": last_panel,
-            "treatments": frame_post,
-            "treatment_notes": treatment_notes,
-            "seconds": seconds, "takes": takes,
-            "lines": lines}
+    segment = {"panel": panel,
+               "prompt": segment_prompt(game, store, panel, row, adjust,
+                                        fields=fields, mouth=mouth,
+                                        derivation=derivation),
+               "first_frame": str(first.get("kept") or first["path"]),
+               "last_frame": str(last.get("kept") or last["path"]) if last else None,
+               "last_panel": last_panel,
+               "treatments": frame_post,
+               "treatment_notes": treatment_notes,
+               "seconds": seconds, "takes": takes,
+               "lines": lines}
+    if derivation:
+        # The run record's naming (issue #2546): the segment names
+        # the derivation it was rendered under, the failure modes
+        # it carries (so a bad take can be read against them), and
+        # the data the run applies beyond the prompt — its negative
+        # additions and strength defaults, standing as data for the
+        # executing leg the way its treatments do.
+        segment["derivation"] = {
+            "name": deriv_mod.record_name(derivation),
+            "model": str(derivation.get("model") or ""),
+            "version": str(derivation.get("version") or "1.0.0"),
+            "failure_modes": deriv_mod.failure_mode_names(derivation)}
+        additions = deriv_mod.negative_additions(derivation)
+        if additions:
+            segment["negative_additions"] = additions
+        strengths = deriv_mod.strength_defaults(derivation)
+        if strengths:
+            segment["strengths"] = strengths
+    return segment
 
 
 def compile_scene(game, store, doc: dict, step: str, *, seconds: float | None = None,
-                  takes: int = 1, adjust: str = "") -> dict:
+                  takes: int = 1, adjust: str = "", model: str | None = None,
+                  derivation: dict | None = None) -> dict:
     """The clip plan for a scene: one segment per panel row that asks
     for a clip, in table order. An asking panel that cannot be filmed
     as it stands refuses the whole compile in plain words — a partial
     plan executed in silence would film a scene other than the one the
     record describes. A scene where no row asks compiles to an empty
-    plan, and the caller says so."""
+    plan, and the caller says so.
+
+    `model` and `derivation` are the run's rendering facts (issue
+    #2546): the caller that knows the run's model resolves its
+    derivation and passes both; the plan names them — the model,
+    and the derivation as `<model>@<version>`, or None when the
+    model carries none and the plain rendering stands."""
     fields = ((doc.get("sections") or {}).get(step) or {}).get("data") or {}
     rows = panel_comp.panel_rows(fields)
     segments = []
@@ -380,14 +459,16 @@ def compile_scene(game, store, doc: dict, step: str, *, seconds: float | None = 
             continue
         segments.append(_segment(game, store, doc, step, rows, row,
                                  seconds=seconds, takes=takes, adjust=adjust,
-                                 notes=notes))
+                                 derivation=derivation, notes=notes))
     return {"schema": "dd.film-plan/1", "subject": doc.get("id"), "step": step,
+            "model": model, "derivation": deriv_mod.record_name(derivation),
             "segments": segments, "notes": notes}
 
 
 def compile_panel(game, store, doc: dict, step: str, panel: str, *,
                   seconds: float | None = None, takes: int = 1,
-                  adjust: str = "") -> dict:
+                  adjust: str = "", model: str | None = None,
+                  derivation: dict | None = None) -> dict:
     """The clip plan for one named panel — the caller's own ask, whether
     or not the row's clip column stands ticked (the counting reads the
     column; a named panel is an ask in itself, the way a named panel is
@@ -402,8 +483,10 @@ def compile_panel(game, store, doc: dict, step: str, panel: str, *,
                         f"Its panels are: {ids}.")
     notes: list[str] = []
     segment = _segment(game, store, doc, step, panel_comp.panel_rows(fields), row,
-                       seconds=seconds, takes=takes, adjust=adjust, notes=notes)
+                       seconds=seconds, takes=takes, adjust=adjust,
+                       derivation=derivation, notes=notes)
     return {"schema": "dd.film-plan/1", "subject": doc.get("id"), "step": step,
+            "model": model, "derivation": deriv_mod.record_name(derivation),
             "segments": [segment], "notes": notes}
 
 

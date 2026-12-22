@@ -1450,21 +1450,28 @@ def _panel_clip_packet(server: "Server", type_id: str, subject_id: str, step: st
     names the panel back — and the step's count reads it."""
     from depthdriver.drivers import backends as backends_mod
     from depthdriver.drivers import run as runner
+    from depthdriver.style import derivations as deriv_mod
     from depthdriver.style import film as film_comp
 
     store = server.backend.store
     doc = store.load(subject_id)
-    seg = film_comp.compile_panel(store.game, store, doc, step, panel)["segments"][0]
     slots, capabilities = None, None
+    model_key, derivation = None, None
     try:
         backend = backends_mod.for_game(store.game)
         if backend.id == "comfyui":
             recipe = store.game.recipe(type_id, step) or {}
+            model_key = str(recipe.get("model") or "") or None
             slots = runner.video_picture_slots(store.game, recipe_model=recipe.get("model"))
         else:
             capabilities = tuple(getattr(backend, "capabilities", ()) or ())
+            model_key = str(getattr(backend, "tool", "") or "") or backend.id
+        derivation = deriv_mod.resolve_derivation(store.game.root, model_key)
     except (backends_mod.BackendError, runner.RunError, ValueError, OSError):
         slots, capabilities = None, None
+        model_key, derivation = None, None
+    seg = film_comp.compile_panel(store.game, store, doc, step, panel,
+                                  model=model_key, derivation=derivation)["segments"][0]
     frames, note = film_comp.frames_for(seg, store.game.root, slots=slots,
                                         capabilities=capabilities)
     packet = _prompt_packet(server, type_id, subject_id, step, "video", panel=panel,
@@ -1473,6 +1480,14 @@ def _panel_clip_packet(server: "Server", type_id: str, subject_id: str, step: st
     packet["segment"] = {"panel": seg["panel"], "seconds": seg["seconds"],
                          "first_frame": seg["first_frame"],
                          "last_frame": seg["last_frame"], "last_panel": seg["last_panel"]}
+    if seg.get("derivation"):
+        # The packet names the rendering it carries (issue #2546):
+        # the derivation and its version beside the model, and the
+        # negative additions the answering route applies with the
+        # prompt — portable parts of the packet, like the prompt.
+        packet["derivation"] = seg["derivation"]
+        if seg.get("negative_additions"):
+            packet["negative_additions"] = seg["negative_additions"]
     if note:
         packet["note"] = note
     return packet
@@ -1965,6 +1980,8 @@ def _catalog_tools() -> list[_Tool]:
               _h_pack),
         _Tool("packs", "The art style packs DepthDriver can list: the game's own first, then the shipped ones. Not for one pack's contents, use pack.",
               _args(**_paging({})), _h_packs),
+        _Tool("derivations", "The per-model derivations of the direction vocabulary DepthDriver can list: the game's own first, then the shipped ones, with broken files. Each names the model it renders for and its version.",
+              _args(**_paging({})), _h_derivations),
         _Tool("set_pack", "Set the game's style pack (or clear it with no reference). Needs --write.",
               _args(ref=_opt(_str("the pack reference, for example pixel-art@1; empty clears the pack"))),
               _h_set_pack),
@@ -2030,6 +2047,14 @@ def _h_packs(server: "Server", args: dict) -> dict:
     found = packs_mod.list_packs(server.backend.game.root)
     page, total, limit, offset = _page(found["packs"], args)
     return {"packs": page, "broken": found["broken"], "total": total, "limit": limit, "offset": offset}
+
+
+def _h_derivations(server: "Server", args: dict) -> dict:
+    from depthdriver.style import derivations as deriv_mod
+
+    found = deriv_mod.list_derivations(server.backend.game.root)
+    page, total, limit, offset = _page(found["derivations"], args)
+    return {"derivations": page, "broken": found["broken"], "total": total, "limit": limit, "offset": offset}
 
 
 def _h_set_pack(server: "Server", args: dict) -> dict:
