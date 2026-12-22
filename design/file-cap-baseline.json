@@ -2260,7 +2260,15 @@
   },
  {
   "path": "depthdriver/studio/feedback.py",
-  "bytes": 11783
+  "bytes": 13065,
+  "raises": [
+   {
+    "from": 11783,
+    "to": 13065,
+    "reason": "the feedback list stores a precise filing stamp on each report and sorts on it, dropping the file write-time tie-break that put same-minute reports in random order",
+    "issue": "#1853"
+   }
+  ]
  },
  {
     "path": "depthdriver/studio/film.py",
