@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":61918,"issue":"#2676","path":"tools/meshset/run.py","reason":"the fabrication-cache rename cure (issue #2676): _rename_staging_into_place — the bounded rename retry with backoff and the serve-the-standing-target fallthrough after a failed rename — with its module prose","to":63617}]

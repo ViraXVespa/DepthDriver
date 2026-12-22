@@ -642,6 +642,39 @@ def _read_cached_presentation(home: Path, fingerprint: str) -> tuple[Path, str] 
     return sheet, prompt_file.read_text(encoding="utf-8")
 
 
+# The fabrication cache's rename tolerance (#2676): on Windows a
+# rename onto the fingerprint target can raise WinError 5 when the
+# target has appeared in the meantime or a staged file is momentarily
+# locked (a scanner, a reader). A momentary lock is not a verdict:
+# the filing retries a bounded number of times with a short backoff,
+# and after any failed attempt it re-reads the target — a complete
+# presentation another writer landed under this fingerprint is
+# served rather than raised over.
+_CACHE_RENAME_ATTEMPTS = 4
+_CACHE_RENAME_BACKOFF_SECONDS = 0.25
+
+
+def _rename_staging_into_place(staging: Path, target: Path, home: Path,
+                               fingerprint: str) -> None:
+    """Rename the staged presentation onto its cache target, with the
+    #2676 tolerance: after a failed rename, if a complete cached
+    presentation now stands at the target under this fingerprint,
+    drop the staging copy and serve that one; otherwise retry, a
+    bounded number of times with a short backoff, before the failure
+    is allowed to raise."""
+    for attempt in range(_CACHE_RENAME_ATTEMPTS):
+        try:
+            staging.rename(target)
+            return
+        except PermissionError:
+            if _read_cached_presentation(home, fingerprint) is not None:
+                shutil.rmtree(staging, ignore_errors=True)
+                return
+            if attempt == _CACHE_RENAME_ATTEMPTS - 1:
+                raise
+            time.sleep(_CACHE_RENAME_BACKOFF_SECONDS * (attempt + 1))
+
+
 def _write_cached_presentation(home: Path, fingerprint: str, *, entry: dict,
                                rep: str, prompt: str, picture: Path,
                                prompt_text: str) -> Path:
@@ -649,7 +682,9 @@ def _write_cached_presentation(home: Path, fingerprint: str, *, entry: dict,
     provenance: when it was fabricated, from which mesh / reference /
     prompt, under which code. Written to a sibling temp dir and
     renamed into place, so a stopped run never leaves a half-filed
-    cache entry for the next run to serve."""
+    cache entry for the next run to serve. The rename itself carries
+    the #2676 tolerance (see _rename_staging_into_place): one
+    transient rename failure no longer costs the entry."""
     from datetime import datetime, timezone
 
     target = _cache_dir(home, fingerprint)
@@ -677,7 +712,7 @@ def _write_cached_presentation(home: Path, fingerprint: str, *, entry: dict,
         }
         (staging / "provenance.json").write_text(
             json.dumps(provenance, indent=1), encoding="utf-8")
-        staging.rename(target)
+        _rename_staging_into_place(staging, target, home, fingerprint)
     except BaseException:
         shutil.rmtree(staging, ignore_errors=True)
         raise
