@@ -786,71 +786,77 @@
   "bytes": 8510
  },
  {
-  "path": "docs/CONFIG.md",
-  "bytes": 20981,
-  "raises": [
-   {
-    "from": 16885,
-    "to": 16969,
-    "reason": "the [ops] allow wording in CONTRIBUTING.md, docs/TOOLS.md and docs/CONFIG.md now states the pkg:op shape keyed by distribution name, as issue #1926 rules it",
-    "issue": "#1926"
-   },
-   {
-    "from": 16969,
-    "to": 17237,
-    "reason": "the config key table documents the fixed project id (issue #1959)",
-    "issue": "#1959"
-   },
-   {
-    "from": 17237,
-    "to": 17425,
-    "reason": "docs name the DD_* environment overrides the code already read (issue #1929)",
-    "issue": "#1929"
-   },
-   {
-    "from": 17425,
-    "to": 18164,
-    "reason": "the substitution seam (issue #1808): the registered generation backends, the execute layer's CLI/MCP surfaces, the [generation] declaration, and the docs they carry",
-    "issue": "#1808"
-   },
-   {
-    "from": 18164,
-    "to": 18265,
-    "reason": "piece B (issue #1013): train.py's cap moves to its final size after the release-check allow comment joined the queue-client line; design/mcp-server.md's growth is the train_lora inventory and group row — the per-file records stand in design/baseline-growth.d/1013-piece-b-train-lora.json",
-    "issue": "#1013"
-   },
-   {
-    "from": 18265,
-    "to": 19830,
-    "reason": "piece B (issue #1013): docs/CONFIG.md stands at its merged size — the DD_LAPTOP_QUEUE line and the [train] example block the host single-source tests require; the record stands in design/baseline-growth.d/1013-piece-b-train-lora.json",
-    "issue": "#1013"
-   },
-   {
-    "from": 18164,
-    "to": 18304,
-    "reason": "issue #2313: the delivery-target seam — the code-map row for the target module and the verb-registration exemption for export_send",
-    "issue": "#2313"
-   },
-   {
-    "from": 19830,
-    "to": 19970,
-    "reason": "issue #2313: the delivery-target seam — the send, its surfaces, and the docs and maps that name them, banked at landing over the merged tree",
-    "issue": "#2313"
-   },
-   {
-    "from": 19970,
-    "to": 20862,
-    "reason": "issue #2390: the subject-scoping change's growth, stated against the refreshed base — the CONFIG.md passage and the scoped-record lines in the run surfaces (the per-file record stands in design/baseline-growth.d/2390-subject-scoping.json)",
-    "issue": "#2390"
-   },
-   {
-    "from": 20862,
-    "to": 20981,
-    "reason": "the served demo (issue #2456), re-saved on the merged tree: the demo flag and its public-name declaration on the CLI and the serving shell; the front door, config and decision records of the same change",
-    "issue": "#2456"
-   }
-  ]
- },
+    "path": "docs/CONFIG.md",
+    "bytes": 25787,
+    "raises": [
+      {
+        "from": 16885,
+        "to": 16969,
+        "reason": "the [ops] allow wording in CONTRIBUTING.md, docs/TOOLS.md and docs/CONFIG.md now states the pkg:op shape keyed by distribution name, as issue #1926 rules it",
+        "issue": "#1926"
+      },
+      {
+        "from": 16969,
+        "to": 17237,
+        "reason": "the config key table documents the fixed project id (issue #1959)",
+        "issue": "#1959"
+      },
+      {
+        "from": 17237,
+        "to": 17425,
+        "reason": "docs name the DD_* environment overrides the code already read (issue #1929)",
+        "issue": "#1929"
+      },
+      {
+        "from": 17425,
+        "to": 18164,
+        "reason": "the substitution seam (issue #1808): the registered generation backends, the execute layer's CLI/MCP surfaces, the [generation] declaration, and the docs they carry",
+        "issue": "#1808"
+      },
+      {
+        "from": 18164,
+        "to": 18265,
+        "reason": "piece B (issue #1013): train.py's cap moves to its final size after the release-check allow comment joined the queue-client line; design/mcp-server.md's growth is the train_lora inventory and group row \u2014 the per-file records stand in design/baseline-growth.d/1013-piece-b-train-lora.json",
+        "issue": "#1013"
+      },
+      {
+        "from": 18265,
+        "to": 19830,
+        "reason": "piece B (issue #1013): docs/CONFIG.md stands at its merged size \u2014 the DD_LAPTOP_QUEUE line and the [train] example block the host single-source tests require; the record stands in design/baseline-growth.d/1013-piece-b-train-lora.json",
+        "issue": "#1013"
+      },
+      {
+        "from": 18164,
+        "to": 18304,
+        "reason": "issue #2313: the delivery-target seam \u2014 the code-map row for the target module and the verb-registration exemption for export_send",
+        "issue": "#2313"
+      },
+      {
+        "from": 19830,
+        "to": 19970,
+        "reason": "issue #2313: the delivery-target seam \u2014 the send, its surfaces, and the docs and maps that name them, banked at landing over the merged tree",
+        "issue": "#2313"
+      },
+      {
+        "from": 19970,
+        "to": 20862,
+        "reason": "issue #2390: the subject-scoping change's growth, stated against the refreshed base \u2014 the CONFIG.md passage and the scoped-record lines in the run surfaces (the per-file record stands in design/baseline-growth.d/2390-subject-scoping.json)",
+        "issue": "#2390"
+      },
+      {
+        "from": 20862,
+        "to": 20981,
+        "reason": "the served demo (issue #2456), re-saved on the merged tree: the demo flag and its public-name declaration on the CLI and the serving shell; the front door, config and decision records of the same change",
+        "issue": "#2456"
+      },
+      {
+        "from": 20981,
+        "to": 25787,
+        "reason": "issue #1779 (the project use settings): the [uses] resolver lands as the new config/uses.py, one coherent module over the cap; dd setup and dd doctor scope to it (the doctor's uses read, the model-file and picks scoping, the Blender note, the setup plan narrowing), growing cli/main.py, setup/cli.py and setup/core.py; the resolver's problems join config load and dd check, growing config/load.py and core/check.py; docs/CONFIG.md grows by the [uses] section and its table rows",
+        "issue": "#1779"
+      }
+    ]
+  },
  {
   "path": "docs/EXPORT.md",
   "bytes": 21339,

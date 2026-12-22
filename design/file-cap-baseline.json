@@ -75,7 +75,7 @@
  },
  {
     "path": "depthdriver/cli/main.py",
-    "bytes": 79939,
+    "bytes": 82871,
     "raises": [
       {
         "from": 51536,
@@ -190,6 +190,12 @@
         "to": 79939,
         "reason": "an MCP session that dies while starting speaks the reason on the protocol stream: the parser and main keep that argv visible (issue #2572)",
         "issue": "#2572"
+      },
+      {
+        "from": 79939,
+        "to": 82871,
+        "reason": "issue #1779 (the project use settings): the [uses] resolver lands as the new config/uses.py, one coherent module over the cap; dd setup and dd doctor scope to it (the doctor's uses read, the model-file and picks scoping, the Blender note, the setup plan narrowing), growing cli/main.py, setup/cli.py and setup/core.py; the resolver's problems join config load and dd check, growing config/load.py and core/check.py; docs/CONFIG.md grows by the [uses] section and its table rows",
+        "issue": "#1779"
       }
     ]
   },
@@ -337,7 +343,7 @@
   },
  {
     "path": "depthdriver/config/load.py",
-    "bytes": 45980,
+    "bytes": 46219,
     "raises": [
       {
         "from": 35228,
@@ -410,6 +416,24 @@
         "to": 45980,
         "reason": "read_or_refuse reports an unreadable relations, streams or progression file in the same plain words as other content files (issue #1856)",
         "issue": "#1856"
+      },
+      {
+        "from": 45980,
+        "to": 46219,
+        "reason": "issue #1779 (the project use settings): the [uses] resolver lands as the new config/uses.py, one coherent module over the cap; dd setup and dd doctor scope to it (the doctor's uses read, the model-file and picks scoping, the Blender note, the setup plan narrowing), growing cli/main.py, setup/cli.py and setup/core.py; the resolver's problems join config load and dd check, growing config/load.py and core/check.py; docs/CONFIG.md grows by the [uses] section and its table rows",
+        "issue": "#1779"
+      }
+    ]
+  },
+ {
+    "path": "depthdriver/config/uses.py",
+    "bytes": 14297,
+    "raises": [
+      {
+        "from": null,
+        "to": 14297,
+        "reason": "issue #1779 (the project use settings): the [uses] resolver lands as the new config/uses.py, one coherent module over the cap; dd setup and dd doctor scope to it (the doctor's uses read, the model-file and picks scoping, the Blender note, the setup plan narrowing), growing cli/main.py, setup/cli.py and setup/core.py; the resolver's problems join config load and dd check, growing config/load.py and core/check.py; docs/CONFIG.md grows by the [uses] section and its table rows",
+        "issue": "#1779"
       }
     ]
   },
@@ -493,7 +517,7 @@
   },
  {
     "path": "depthdriver/core/check.py",
-    "bytes": 16168,
+    "bytes": 16466,
     "raises": [
       {
         "from": 11150,
@@ -572,6 +596,12 @@
         "to": 16168,
         "reason": "dd check keeps going when relations.yaml will not load, instead of stopping at the mirrored-link pass (issue #1856)",
         "issue": "#1856"
+      },
+      {
+        "from": 16168,
+        "to": 16466,
+        "reason": "issue #1779 (the project use settings): the [uses] resolver lands as the new config/uses.py, one coherent module over the cap; dd setup and dd doctor scope to it (the doctor's uses read, the model-file and picks scoping, the Blender note, the setup plan narrowing), growing cli/main.py, setup/cli.py and setup/core.py; the resolver's problems join config load and dd check, growing config/load.py and core/check.py; docs/CONFIG.md grows by the [uses] section and its table rows",
+        "issue": "#1779"
       }
     ]
   },
@@ -1762,26 +1792,32 @@
     ]
   },
  {
-  "path": "depthdriver/setup/cli.py",
-  "bytes": 16554,
-  "raises": [
-   {
-    "from": 16106,
-    "to": 16487,
-    "reason": "design/file-cap-baseline.json,design/docs-baseline.json",
-    "issue": "#1950"
-   },
-   {
-    "from": 16487,
-    "to": 16554,
-    "reason": "the setup picker's Enter offer names the tested fit (#1845): the naming offer line lives in _choose_profile in the setup CLI",
-    "issue": "#1845"
-   }
-  ]
- },
+    "path": "depthdriver/setup/cli.py",
+    "bytes": 17961,
+    "raises": [
+      {
+        "from": 16106,
+        "to": 16487,
+        "reason": "design/file-cap-baseline.json,design/docs-baseline.json",
+        "issue": "#1950"
+      },
+      {
+        "from": 16487,
+        "to": 16554,
+        "reason": "the setup picker's Enter offer names the tested fit (#1845): the naming offer line lives in _choose_profile in the setup CLI",
+        "issue": "#1845"
+      },
+      {
+        "from": 16554,
+        "to": 17961,
+        "reason": "issue #1779 (the project use settings): the [uses] resolver lands as the new config/uses.py, one coherent module over the cap; dd setup and dd doctor scope to it (the doctor's uses read, the model-file and picks scoping, the Blender note, the setup plan narrowing), growing cli/main.py, setup/cli.py and setup/core.py; the resolver's problems join config load and dd check, growing config/load.py and core/check.py; docs/CONFIG.md grows by the [uses] section and its table rows",
+        "issue": "#1779"
+      }
+    ]
+  },
  {
     "path": "depthdriver/setup/core.py",
-    "bytes": 11075,
+    "bytes": 11368,
     "raises": [
       {
         "from": null,
@@ -1794,6 +1830,12 @@
         "to": 11081,
         "reason": "issue #1745: plan_files judges presence at the recorded folder \u2014 the dest-anchored presence read in setup's download plan",
         "issue": "#1745"
+      },
+      {
+        "from": 11075,
+        "to": 11368,
+        "reason": "issue #1779 (the project use settings): the [uses] resolver lands as the new config/uses.py, one coherent module over the cap; dd setup and dd doctor scope to it (the doctor's uses read, the model-file and picks scoping, the Blender note, the setup plan narrowing), growing cli/main.py, setup/cli.py and setup/core.py; the resolver's problems join config load and dd check, growing config/load.py and core/check.py; docs/CONFIG.md grows by the [uses] section and its table rows",
+        "issue": "#1779"
       }
     ]
   },

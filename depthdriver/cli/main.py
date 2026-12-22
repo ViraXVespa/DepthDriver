@@ -559,7 +559,7 @@ def _doctor_uses_read(args, host):
     half's Blender and model-file verdicts are scoped by it. Returns
     (game, uses), or None on any failure — no game there, a game that
     will not load — and the machine half then judges as it always has;
-    the standing flow in cmd_doctor reproduces the load in its own
+    the doctor's standing flow reproduces the load in its own
     order and reports its problems there."""
     try:
         root, _how = find_game(args.game)
