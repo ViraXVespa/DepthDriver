@@ -221,63 +221,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: python tools/check_pr.py --full --only guards
 
-  # The floor leg (issue #1687): one 3.11 job at PR time, scoped to the
-  # unit modules whose subject is a tool under tools/ — the surface a
-  # contributor runs on their own machine, whose interpreter may be
-  # the floor (pyproject.toml: >=3.11). The test matrix above runs the
-  # working version only, so a stdlib call newer than the floor in a tool —
-  # Path.read_text(newline=) in tools/index_doc.py is the instance
-  # (#1684) — passed every PR gate and surfaced a day later in the
-  # nightly's 3.11 matrix, having presented as a local environment
-  # quirk on every in-between machine that hit it in the meantime.
-  # This leg is PR-only. The wider net for the floor is now the
-  # release test pass (.github/workflows/release.yml, issue #2692),
-  # which runs the whole suite on 3.11 at release time; whether this
-  # leg itself stands under that form is the open question issue
-  # #2692 records — its behaviour is unchanged here. The
-  # static half of the gate is the floor guard in the guards job
-  # (tools/floor_check.py), which names the catalogued calls anywhere
-  # in the tree; this leg covers the exercised paths beyond the
-  # catalogue. When a unit module gains a tools/ script as its
-  # subject, it joins this list.
-  floor:
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-          cache: pip
-          cache-dependency-path: |
-            requirements.txt
-            pyproject.toml
-      - run: pip install -r requirements.txt
-      - name: OpenCV extra (the image tools that need it; a test also covers it missing)
-        run: pip install "opencv-python-headless>=4.8"
-      - name: Tool tests on the floor interpreter (3.11)
-        run: >-
-          python -m unittest
-          tests.unit.test_affected_tests
-          tests.unit.test_build_app
-          tests.unit.test_check_pr
-          tests.unit.test_claims
-          tests.unit.test_docs_check
-          tests.unit.test_env_check
-          tests.unit.test_find_flagged
-          tests.unit.test_floor_check
-          tests.unit.test_index_doc
-          tests.unit.test_meshset
-          tests.unit.test_demo
-          tests.unit.test_pre_pr_gate
-          tests.unit.test_release_check
-          tests.unit.test_resolve_generated
-          tests.unit.test_showcase
-          tests.unit.test_verb_registration
-          tests.unit.test_vram
-
   # The two e2e suites are separate jobs so they run side by side instead
   # of one after the other; the wait is the slower suite, not both added.
   e2e-minigame:
