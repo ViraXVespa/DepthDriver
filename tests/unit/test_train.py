@@ -230,12 +230,15 @@ class MusubiDatasetConfig(unittest.TestCase):
 
 class JobScriptCapture(unittest.TestCase):
     """The generated script's capture form (issue #2673): each step
-    runs in its own pipeline to train.log, which runs to completion
-    before the step's exit check throws. The specimen's loss was the
-    old form — every step inside one piped block, the throw inside
-    it — tearing the pipeline down on a failed step and taking the
-    step's error output with it: the run's train.log held the first
-    banner and nothing else, and no record anywhere held the error."""
+    runs in its own pipeline to train.log, under a step-scoped
+    $ErrorActionPreference of 'Continue', and the pipeline runs to
+    completion before the step's exit check throws. The specimen's
+    loss was the old form — every step inside one piped block under
+    'Stop', the throw inside it: under 'Stop' the first error-stream
+    line ends a pipeline as a terminating error, so a failing
+    step's traceback never flowed at all, and the throw tore down
+    what had. The run's train.log held the first banner and nothing
+    else, and no record anywhere held the error."""
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -266,10 +269,19 @@ class JobScriptCapture(unittest.TestCase):
         # each, every one appending to train.log on its own.
         self.assertEqual(
             script.count("Tee-Object -FilePath $trainLog -Append"), 6)
-        # The old form's signatures are gone: no enclosing piped
-        # block, and no closing brace feeding one Tee for all steps.
-        self.assertNotIn("& {", script)
-        self.assertNotIn("} 2>&1 | Tee-Object", script)
+        # Each step's invocation runs in its own scope under
+        # 'Continue', its streams merged inside that scope, the one
+        # pipeline feeding Tee outside it — while the script's own
+        # discipline stays 'Stop', set once at the head.
+        self.assertEqual(
+            script.count("& { $ErrorActionPreference = 'Continue'; & "), 3)
+        self.assertEqual(
+            script.count("2>&1 } | ForEach-Object { \"$_\" } "
+                         "| Tee-Object -FilePath $trainLog -Append"), 3)
+        self.assertEqual(script.count("$ErrorActionPreference = 'Stop'"), 1)
+        # The old form's signature is gone: no single closing brace
+        # feeding one Tee the whole block's output at a literal path.
+        self.assertNotIn("} 2>&1 | Tee-Object -FilePath train.log", script)
 
     def test_a_single_step_route_pipes_twice(self):
         script = self._script("sdxl", "cap2")
