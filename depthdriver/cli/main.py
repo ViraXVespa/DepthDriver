@@ -17,6 +17,7 @@ from depthdriver import CONFIG_NAME, NAME, PKG_DIR, REPO_DIR, __version__
 from depthdriver.config.find import GameNotFound, find_game
 from depthdriver.config.host import host_path, load_host, who, write_template
 from depthdriver.config.load import load_game
+from depthdriver.config.uses import effective_uses
 from depthdriver.config.schema import validate
 from depthdriver.core import buildlist, catalog, profiles
 from depthdriver.core.check import run_check
@@ -552,7 +553,23 @@ def _doctor_route_read(args):
         return None
 
 
-def _doctor_machine(host, route_read=None) -> dict | None:
+def _doctor_uses_read(args, host):
+    """The game's resolved [uses] (issue #1779), taken silently before
+    the machine half prints, in _doctor_route_read's form: the machine
+    half's Blender and model-file verdicts are scoped by it. Returns
+    (game, uses), or None on any failure — no game there, a game that
+    will not load — and the machine half then judges as it always has;
+    the standing flow in cmd_doctor reproduces the load in its own
+    order and reports its problems there."""
+    try:
+        root, _how = find_game(args.game)
+        game = load_game(root)
+        return game, effective_uses(game, profiles.active(host))
+    except Exception:
+        return None
+
+
+def _doctor_machine(host, route_read=None, uses_read=None) -> dict | None:
     """The doctor's machine half: every check that needs no game folder.
     Returns the active hardware profile (the game half reads it).
 
@@ -561,7 +578,12 @@ def _doctor_machine(host, route_read=None) -> dict | None:
     the ComfyUI server and its model files — are fixes only for a
     game that runs on the local route, and read as notes for a game
     that declares another. No read (setup's no-game caller) judges
-    the local route as it always has."""
+    the local route as it always has.
+
+    `uses_read` is the game's resolved [uses] (issue #1779) when the
+    caller holds one: the model-file leg judges only the kinds the
+    project uses, and a missing Blender is a fix only for a project
+    whose uses ask Blender for anything."""
     print("This machine")
     _line(host["_exists"], f"host file: {host['_path']}" + ("" if host["_exists"] else "  (dd init writes one, or copy docs/CONFIG.md's example)"))
     for problem in host.get("_problems") or []:
@@ -588,7 +610,16 @@ def _doctor_machine(host, route_read=None) -> dict | None:
         _line(models.is_dir(), f"ComfyUI models folder: {models}")
         if models.is_dir():
             names = {p.name for p in models.rglob("*") if p.is_file()}
-            for w in catalog.workflows():
+            judged = catalog.workflows()
+            if uses_read is not None:
+                # The project's [uses] scope the leg (issue #1779):
+                # the files of a kind the project does not use, routes
+                # to an agent, or the active profile leaves out are
+                # not judged — setup never fetches them either.
+                game, uses = uses_read
+                judged = [w for w in judged
+                          if uses.kind_used(w["kind"], profiles.active(host), game.models)]
+            for w in judged:
                 spec = w.get("models") or {}
                 downloads = spec.get("download") or {}
                 for m in spec.get("files") or []:
@@ -606,7 +637,14 @@ def _doctor_machine(host, route_read=None) -> dict | None:
     _doctor_optional()
     _doctor_ops_host(host)
     blender = _blender(host["blender"].get("path") or "")
-    _line(bool(blender), f"Blender: {blender or 'not found (needed from M5: rigging and animation)'}")
+    if blender is None and uses_read is not None and not uses_read[1].uses_blender():
+        # The project's [uses] scope the verdict (issue #1779): a
+        # project with no 3D bodies and no 3D rig animation never asks
+        # Blender for anything, so its absence is a note, not a fix.
+        _line(None, "Blender: not found — this project uses no 3D bodies or 3D rig "
+                    "animation ([uses] bodies / animation), so it is not a fix here")
+    else:
+        _line(bool(blender), f"Blender: {blender or 'not found (needed from M5: rigging and animation)'}")
     _doctor_rig(host, bool(blender))
     # The detected card is a fact the fit checks below compare against
     # (issue #1849): doctor used to print memory.total and never read
@@ -656,7 +694,8 @@ def cmd_doctor(args) -> int:
     host = load_host()
     print(f"{NAME} {__version__} on Python {sys.version.split()[0]}")
     route_read = _doctor_route_read(args)
-    prof, detected_gb = _doctor_machine(host, route_read)
+    uses_read = _doctor_uses_read(args, host)
+    prof, detected_gb = _doctor_machine(host, route_read, uses_read)
     print("This game")
     try:
         root, how = find_game(args.game)
@@ -675,6 +714,11 @@ def cmd_doctor(args) -> int:
     if route_read is None:
         route_read = _doctor_route(game)
     _doctor_route_verdict(route_read)
+    # The [uses] clamps, in the resolver's plain words (issue #1779):
+    # a toggle the agent's declared capabilities turn off in effect is
+    # a note here, never a fix — the declaration is the project's own.
+    for clamp in effective_uses(game, prof).clamps:
+        _line(None, clamp)
     _doctor_picks(game, prof, detected_gb)
     _doctor_nodes(host, game, prof, route_read)
     _doctor_bricks(game)
@@ -765,7 +809,14 @@ def _doctor_picks(game, prof: dict | None, detected_gb: float | None = None) -> 
     if detected_gb is not None and int(detected_gb) < int(prof["vram_gb"]):
         fit_prof = {**prof, "vram_gb": int(detected_gb)}
     kinds = sorted({w["kind"] for w in catalog.workflows()}, key=profiles.KINDS.index)
+    uses = effective_uses(game, prof)
     for kind in kinds:
+        if not uses.gate_open(kind):
+            # The project's [uses] scope the leg (issue #1779): a kind
+            # the project does not use is a note naming the setting,
+            # never a fit verdict for a workflow it will not run.
+            _line(None, f"{kind}: {uses.gate_why(kind)}")
+            continue
         wid, by = profiles.pick(kind, game.models, prof)
         w = catalog.workflow(wid) if wid else None
         if w is None:
@@ -821,9 +872,12 @@ def _doctor_nodes(host: dict, game, prof: dict | None, route_read=None) -> None:
         _line(None, "node packs: ComfyUI is not answering, so the picked workflows' node classes were not checked")
         return
     kinds = sorted({w["kind"] for w in catalog.workflows()}, key=profiles.KINDS.index)
+    uses = effective_uses(game, prof) if game is not None else None
     seen: set[str] = set()
     missing = 0
     for kind in kinds:
+        if uses is not None and not uses.gate_open(kind):
+            continue  # a kind the project does not use (issue #1779): its packs are not judged
         wid, _by = profiles.pick(kind, game.models if game is not None else {}, prof)
         w = catalog.workflow(wid) if wid else None
         if w is None or wid in seen:
