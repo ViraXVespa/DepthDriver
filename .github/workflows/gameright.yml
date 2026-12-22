@@ -410,17 +410,18 @@ jobs:
         run: |
           gameright doc code-map check --root .
 
-  # No baselines job of its own (issue #873): the prove size
-  # baselines (design/file-cap-baseline.json, design/docs-baseline.json,
-  # design/script-cap-baseline.json) are derived from the tree's
-  # measurements and its recorded claims, so no PR-time job taxes a
-  # change for a branch copy's freshness — the change is judged against
-  # the base's baselines plus its own claims (the checks'
-  # --change-base form). The baselines are re-derived at commit
-  # time by the pre-commit hook (`gameright setup hooks`), and
-  # their committed copies' freshness is the generated-surfaces
-  # job's read (issue #1307): the one verify-only read renders
-  # every declared surface and fails a stale copy by name.
+  # No baselines job of its own (issue #873): a prove size
+  # baseline's decisions stand as append-only records under
+  # design/baseline-records/ and its JSON file is their generated
+  # fold (issue #1747) — unversioned, materialized wherever a
+  # reader stands — so no PR-time job taxes a change for a branch
+  # copy's freshness and no merge ever meets in the fold: the
+  # change is judged against the base's records plus its own
+  # claims (the checks' --change-base form). The baselines are
+  # re-derived at commit time by the pre-commit hook (`gameright
+  # setup hooks`), and the generated-surfaces job's read (issue
+  # #1307) renders the fold in a scratch tree and judges its
+  # settle.
 
   contracts:
     runs-on: ubuntu-latest
