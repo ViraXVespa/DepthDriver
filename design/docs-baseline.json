@@ -187,7 +187,7 @@
  },
  {
     "path": "design/code-map.md",
-    "bytes": 14667,
+    "bytes": 14678,
     "raises": [
       {
         "from": 12272,
@@ -392,6 +392,12 @@
         "to": 14643,
         "reason": "the code map's sync ticks the treatments system's two new modules (design/code-map.md)",
         "issue": "#2550"
+      },
+      {
+        "from": 14667,
+        "to": 14678,
+        "reason": "issue #1779: the code map gains the config/uses.py tick on the Config & host row and the suite record gains the test_uses row, growing design/code-map.md and design/suite-map.md by their lines",
+        "issue": "#1779"
       }
     ]
   },
@@ -731,7 +737,7 @@
   },
  {
     "path": "design/suite-map.md",
-    "bytes": 18232,
+    "bytes": 18290,
     "raises": [
       {
         "from": null,
@@ -774,6 +780,12 @@
         "to": 18232,
         "reason": "the suite record names the new unit module test_module_shadow (issue #1867, in-PR cure for the floor red), restated at the merge-up over the running-lock row: the merged record carries both rows",
         "issue": "#1867"
+      },
+      {
+        "from": 18232,
+        "to": 18290,
+        "reason": "issue #1779: the code map gains the config/uses.py tick on the Config & host row and the suite record gains the test_uses row, growing design/code-map.md and design/suite-map.md by their lines",
+        "issue": "#1779"
       }
     ]
   },
