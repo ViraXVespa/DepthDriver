@@ -1038,7 +1038,7 @@
       {
         "from": 50385,
         "to": 50547,
-        "reason": "docs/INDEX.md grows by the generator's new link line for the Grok Build setup page and the release-check confession it carries",
+        "reason": "docs/INDEX.md grows by the generator's new link line for the setup page this change adds, and the release-check confession that line carries",
         "issue": "#2650"
       }
     ]
