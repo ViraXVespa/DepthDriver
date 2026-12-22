@@ -233,6 +233,7 @@ line.
 | test_tune | Drivers | `tests/unit/test_tune.py` |
 | test_tuningcorpus | Smoke | `tests/unit/test_tuningcorpus.py` |
 | test_tween | Imaging | `tests/unit/test_tween.py` |
+| test_uses | Config & host | `tests/unit/test_uses.py` |
 | test_verb_registration | Repo tooling | `tests/unit/test_verb_registration.py` |
 | test_video_batch | Package shell | `tests/unit/test_video_batch.py` |
 | test_video_ingest | Package shell | `tests/unit/test_video_ingest.py` |
