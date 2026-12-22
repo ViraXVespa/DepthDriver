@@ -912,29 +912,35 @@
     ]
   },
  {
-  "path": "docs/EXPORT.md",
-  "bytes": 21339,
-  "raises": [
-   {
-    "from": 19554,
-    "to": 20220,
-    "reason": "issue #1952: EXPORT.md documents the data document's dialog lift and the retired dialog facet copy",
-    "issue": "#1952"
-   },
-   {
-    "from": 20220,
-    "to": 21177,
-    "reason": "the decision-name index lands in the data export (#1911): export_decisions and the export's decisions key in depthdriver/data/__init__.py, the export command/tool descriptions naming it, and the docs that state what data.json carries (docs/EXPORT.md, design/dialogue-choices.md, design/story-scenes.md, design/game-data.md, with the MCP inventory and docs index regenerated)",
-    "issue": "#1911"
-   },
-   {
-    "from": 21177,
-    "to": 21339,
-    "reason": "issue #2313: the delivery-target seam — the code-map row for the target module and the verb-registration exemption for export_send",
-    "issue": "#2313"
-   }
-  ]
- },
+    "path": "docs/EXPORT.md",
+    "bytes": 21817,
+    "raises": [
+      {
+        "from": 19554,
+        "to": 20220,
+        "reason": "issue #1952: EXPORT.md documents the data document's dialog lift and the retired dialog facet copy",
+        "issue": "#1952"
+      },
+      {
+        "from": 20220,
+        "to": 21177,
+        "reason": "the decision-name index lands in the data export (#1911): export_decisions and the export's decisions key in depthdriver/data/__init__.py, the export command/tool descriptions naming it, and the docs that state what data.json carries (docs/EXPORT.md, design/dialogue-choices.md, design/story-scenes.md, design/game-data.md, with the MCP inventory and docs index regenerated)",
+        "issue": "#1911"
+      },
+      {
+        "from": 21177,
+        "to": 21339,
+        "reason": "issue #2313: the delivery-target seam \u2014 the code-map row for the target module and the verb-registration exemption for export_send",
+        "issue": "#2313"
+      },
+      {
+        "from": 21339,
+        "to": 21817,
+        "reason": "the sound slice: the sound run's class resolution, length read and finishing record grow picchecks.py; the export lift's class enrichment grows store.py; the class guarantee stated in EXPORT.md (DD #2702, DD #2703)",
+        "issue": "#2702"
+      }
+    ]
+  },
  {
   "path": "docs/GAMERIGHT.md",
   "bytes": 35558,

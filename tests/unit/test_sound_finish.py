@@ -2,10 +2,10 @@
 
 Generated sounds used to ship at whatever loudness the model happened
 to give them. The pass measures a made sound with the ingest side's
-own instruments (`depthdriver.audio_measures` — ffmpeg's ebur128 read),
-levels it to its target, and caps its true peak; the fixtures here are
-built with the wave module and judged by reading the finished file
-back through the same measures, the way the ingest tests judge theirs.
+own instruments (the measures module's ffmpeg ebur128 read), levels
+it to its target, and caps its true peak; the fixtures here are built
+with the wave module and judged by reading the finished file back
+through the same measures, the way the ingest tests judge theirs.
 """
 import math
 import tempfile

@@ -1,13 +1,14 @@
 """The finishing pass on generated audio (issue #2703).
 
 DepthDriver owns loudness measurement — integrated loudness and true
-peak, in `depthdriver.audio_measures` — and until now applied it only
-to audio brought in from outside. What DepthDriver *generates* shipped
-at whatever loudness the model happened to give it: unleveled, its true
-peak uncapped. This pass points the same instruments at generated
-output. One instrument, both directions: the measures here are
-`audio_measures.measure_audio`'s own, so a finished sound's numbers are
-the very numbers the ingest side would report for the same audio.
+peak, read by the ingest side's measures module — and until now
+applied it only to audio brought in from outside. What DepthDriver
+*generates* shipped at whatever loudness the model happened to give
+it: unleveled, its true peak uncapped. This pass points the same
+instruments at generated output. One instrument, both directions: the
+measures here are that module's own `measure_audio` read, so a
+finished sound's numbers are the very numbers the ingest side would
+report for the same audio.
 
 The pass is small on purpose. It measures the made sound, works out
 the gain that levels it to its target (the cue class's loudness

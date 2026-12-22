@@ -715,7 +715,7 @@
   },
  {
     "path": "depthdriver/core/store.py",
-    "bytes": 87679,
+    "bytes": 88378,
     "raises": [
       {
         "from": 46812,
@@ -800,6 +800,12 @@
         "to": 87679,
         "reason": "approval keeps at save and the export's standing check (issue #2531): the keep fold and its picture resolution in core/store.py; the travel bundle's panel/view naming in data/travel.py",
         "issue": "#2531"
+      },
+      {
+        "from": 87679,
+        "to": 88378,
+        "reason": "the sound slice: the sound run's class resolution, length read and finishing record grow picchecks.py; the export lift's class enrichment grows store.py; the class guarantee stated in EXPORT.md (DD #2702, DD #2703)",
+        "issue": "#2702"
       }
     ]
   },
@@ -2408,7 +2414,7 @@
   },
  {
     "path": "depthdriver/studio/picchecks.py",
-    "bytes": 91952,
+    "bytes": 95107,
     "raises": [
       {
         "from": 88940,
@@ -2445,6 +2451,12 @@
         "to": 91952,
         "reason": "the lip-sync path lands (issue #2545): style/film.py's docstring gains the mouth-direction paragraph and the compile grows; the recorded excerpts and sizes are re-saved at size",
         "issue": "#2545"
+      },
+      {
+        "from": 91952,
+        "to": 95107,
+        "reason": "the sound slice: the sound run's class resolution, length read and finishing record grow picchecks.py; the export lift's class enrichment grows store.py; the class guarantee stated in EXPORT.md (DD #2702, DD #2703)",
+        "issue": "#2702"
       }
     ]
   },
