@@ -93,6 +93,7 @@ LIST_OPS = frozenset({
     # Paged since before the contract was audited.
     "find", "pairs", "links", "video_sources", "audio_sources",
     "catalog_actions", "catalog_workflows", "bricks", "packs",
+    "derivations",
     "scenarios", "build_section", "roadmap", "jobs", "verify",
     "feedback",
     # Paged by issue #1925.

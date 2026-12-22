@@ -2326,7 +2326,7 @@
  },
  {
     "path": "depthdriver/studio/film.py",
-    "bytes": 14017,
+    "bytes": 16578,
     "raises": [
       {
         "from": null,
@@ -2339,6 +2339,12 @@
         "to": 14017,
         "reason": "the treatments system grows the files it extends: the scene check, the imaging CLI op table, the panel composition call sites, the film compile and job; design/story-scenes.md gains the treatments section",
         "issue": "#2550"
+      },
+      {
+        "from": 14017,
+        "to": 16578,
+        "reason": "issue #2546: the studio film job resolves the run's backend before the compile and passes its model's derivation in; the run's negative and settings carry the derivation's additions and defaults, and each take's register entry names the derivation beside the model",
+        "issue": "#2546"
       }
     ]
   },
@@ -2708,13 +2714,19 @@
   },
  {
     "path": "depthdriver/style/treatments.py",
-    "bytes": 11910,
+    "bytes": 12440,
     "raises": [
       {
         "from": null,
         "to": 11910,
         "reason": "the treatments system grows the files it extends: the scene check, the imaging CLI op table, the panel composition call sites, the film compile and job; design/story-scenes.md gains the treatments section",
         "issue": "#2550"
+      },
+      {
+        "from": 11910,
+        "to": 12440,
+        "reason": "issue #2546: treatment_words and spoken_treatments take a derivation's treatment frames at the seam — the kind's frame spoken with the derivation's look and strength words standing in for the neutral ones",
+        "issue": "#2546"
       }
     ]
   },

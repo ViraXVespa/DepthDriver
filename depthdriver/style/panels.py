@@ -258,8 +258,8 @@ def panel_words(game, store, panel: str, row: dict, layer: str | None = None,
     as before.
 
     The keyword maps are a per-model derivation's phrasings
-    (issue #2546): `camera_moves` / `camera_speeds` ride into
-    camera_words, `treatment_frames` into the treatments' words.
+    (issue #2546): a derivation's phrasings ride into the camera
+    and treatment words at their seams.
     A caller composing for a run whose model carries a derivation
     passes them; every other caller composes the neutral words."""
     if layer and layer not in PANEL_LAYER_WORDS:
