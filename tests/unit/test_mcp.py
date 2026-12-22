@@ -7,7 +7,7 @@ import io
 import json
 import sys
 import tempfile
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
 
@@ -1082,6 +1082,98 @@ class McpCase(GameCase):
         words = rows[0]["error"]["message"]
         self.assertIn("not a DepthDriver store", words)
         self.assertIn("dd init", words)
+
+    def _startup_death(self, argv, text):
+        """Run one dying `dd mcp` startup against a protocol stream.
+
+        Returns (exit code, response rows, stderr text). An argparse
+        death raises SystemExit; a later startup death returns the code.
+        """
+        with mock.patch.object(sys, "stdin", io.StringIO(text)):
+            out, err = io.StringIO(), io.StringIO()
+            with redirect_stdout(out), redirect_stderr(err):
+                try:
+                    code = main(argv)
+                except SystemExit as exc:
+                    code = exc.code
+        rows = [json.loads(line) for line in out.getvalue().splitlines()]
+        return code, rows, err.getvalue()
+
+    def test_bad_mcp_arguments_answer_in_band_before_the_pipe_closes(self):
+        # Issue #2572: argparse used to print to stderr and exit, so a
+        # client on the protocol stream saw only a closed pipe.
+        text = "\n".join([
+            json.dumps(self.req(7, "initialize", {})),
+            json.dumps({"jsonrpc": "2.0", "method": "notifications/initialized"}),
+            json.dumps(self.req(8, "ping")),
+        ]) + "\n"
+        code, rows, err = self._startup_death(["mcp", "--not-a-flag"], text)
+        self.assertEqual(code, 2)
+        self.assertEqual([row["id"] for row in rows], [7, 8])
+        for row in rows:
+            self.assertEqual(row["error"]["code"], -32000)
+            self.assertIn("unrecognized arguments", row["error"]["message"])
+            self.assertIn("--not-a-flag", row["error"]["message"])
+        self.assertIn("unrecognized arguments", err)
+        self.assertIn("--not-a-flag", err)
+
+    def test_flags_before_the_mcp_command_name_where_they_go(self):
+        # The failure that stayed silent: --write (and --game) belong
+        # after the command, not before it. The reason has to say so.
+        text = json.dumps(self.req(1, "initialize", {})) + "\n"
+        code, rows, err = self._startup_death(
+            ["--write", "--game", str(self.root), "mcp"], text)
+        self.assertEqual(code, 2)
+        words = rows[0]["error"]["message"]
+        self.assertIn("--write", words)
+        self.assertIn("--game", words)
+        self.assertIn("dd mcp --game DIR --write", words)
+        self.assertIn("dd mcp --game DIR --write", err)
+
+    def test_a_session_that_exits_while_starting_answers_in_band(self):
+        text = json.dumps(self.req(1, "initialize", {})) + "\n"
+        with mock.patch("depthdriver.mcp.cli.load_game", side_effect=SystemExit("the session stopped")):
+            code, rows, err = self._startup_death(["mcp", "--game", str(self.root)], text)
+        self.assertEqual(code, 1)
+        self.assertEqual(rows[0]["error"]["message"], "the session stopped")
+        self.assertIn("the session stopped", err)
+
+    def test_a_session_that_exits_with_a_code_names_the_code(self):
+        text = json.dumps(self.req(1, "initialize", {})) + "\n"
+        with mock.patch("depthdriver.mcp.cli.load_game", side_effect=SystemExit(3)):
+            code, rows, _err = self._startup_death(["mcp", "--game", str(self.root)], text)
+        self.assertEqual(code, 3)
+        self.assertIn("exited while starting (3)", rows[0]["error"]["message"])
+
+    def test_any_other_startup_failure_answers_in_band(self):
+        text = json.dumps(self.req(1, "initialize", {})) + "\n"
+        with mock.patch("depthdriver.mcp.server.Server",
+                        side_effect=RuntimeError("the session could not start")):
+            code, rows, err = self._startup_death(["mcp", "--game", str(self.root)], text)
+        self.assertEqual(code, 1)
+        self.assertEqual(rows[0]["error"]["code"], -32000)
+        self.assertIn("the session could not start", rows[0]["error"]["message"])
+        self.assertIn("the session could not start", err)
+
+    def test_mcp_startup_failure_on_a_terminal_exits_without_the_protocol(self):
+        stdin = mock.Mock()
+        stdin.isatty.return_value = True
+        with mock.patch.object(sys, "stdin", stdin):
+            out = io.StringIO()
+            with redirect_stdout(out):
+                with self.assertRaises(SystemExit) as caught:
+                    main(["mcp", "--not-a-flag"])
+        self.assertEqual(caught.exception.code, 2)
+        self.assertEqual(out.getvalue(), "")
+
+    def test_another_command_still_exits_on_bad_arguments_without_the_protocol(self):
+        # The MCP startup path must not claim another command's argparse
+        # failure, or a piped `dd data` would wait on the protocol stream.
+        code, rows, _err = self._startup_death(
+            ["data", "--not-a-flag"],
+            json.dumps(self.req(1, "initialize", {})) + "\n")
+        self.assertEqual(code, 2)
+        self.assertEqual(rows, [])
 
     def test_serve_refusal_answers_every_request_with_the_diagnosis(self):
         # Issue #2061's refusal loop: every request is answered with
