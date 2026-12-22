@@ -2605,6 +2605,18 @@
     ]
   },
  {
+    "path": "depthdriver/style/derivations.py",
+    "bytes": 20524,
+    "raises": [
+      {
+        "from": null,
+        "to": 20524,
+        "reason": "issue #2546: the per-model derivations module lands — the layer's load and judgement, its application seams' data, and the tuning-finding act that writes findings into a model's game file",
+        "issue": "#2546"
+      }
+    ]
+  },
+ {
     "path": "depthdriver/style/film.py",
     "bytes": 21868,
     "raises": [

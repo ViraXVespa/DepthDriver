@@ -426,6 +426,18 @@
   ]
  },
  {
+  "path": "design/derivations.md",
+  "bytes": 6555,
+  "raises": [
+   {
+    "from": null,
+    "to": 6555,
+    "reason": "issue #2546: the derivations design doc lands whole — the layer's shape, its seams in the standing vocabulary, and the tuning-finding act",
+    "issue": "#2546"
+   }
+  ]
+ },
+ {
   "path": "design/dialogue-choices.md",
   "bytes": 32034,
   "raises": [
