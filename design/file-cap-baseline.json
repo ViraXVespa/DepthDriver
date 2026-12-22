@@ -999,7 +999,7 @@
   },
  {
     "path": "depthdriver/data/train.py",
-    "bytes": 26655,
+    "bytes": 27249,
     "raises": [
       {
         "from": null,
@@ -1012,6 +1012,12 @@
         "to": 26655,
         "reason": "the musubi dataset-config translation (issue #2668): the runner gains the flux2-klein run's dialect translation of the shared dataset config (the key sets it knows, the plain-words refusal on a drifted key, the TOML scalar form) applied at the run-folder copy; its growth record stands in design/baseline-growth.d/2668-2668-train-config-musubi.json",
         "issue": "#2668"
+      },
+      {
+        "from": 26655,
+        "to": 27249,
+        "reason": "DD #2673: train.py grows by the per-step capture form and its docstring",
+        "issue": "#2673"
       }
     ]
   },

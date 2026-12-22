@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":26655,"issue":"#2673","path":"depthdriver/data/train.py","reason":"the per-step capture form (issue #2673): the generated train.ps1 steps each run in their own pipeline to train.log so a failed step keeps its error output, with the form and its reason carried in job_script_text docstring","to":27249}]
