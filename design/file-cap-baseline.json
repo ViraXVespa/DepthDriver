@@ -75,7 +75,7 @@
  },
  {
     "path": "depthdriver/cli/main.py",
-    "bytes": 82871,
+    "bytes": 82866,
     "raises": [
       {
         "from": 51536,
