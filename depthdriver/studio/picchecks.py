@@ -931,10 +931,16 @@ class PictureChecksMixin:
         the job asked for, or the sound action's declared default (2 seconds —
         the length the workflow case proves) when it asked for none. Without
         that, the saved graph's default decided and a two-event cue came back
-        as an ~8-second file that was mostly silence (issue #610)."""
+        as an ~8-second file that was mostly silence (issue #610).
+
+        The cue's sound class rides the run (issue #2702): the class its row
+        in the sounds table names, or the class the job asked for, or the
+        table's stated default — and the made sound's own record, built by
+        `_sound_record`, states the class and names any defect it carries."""
         from depthdriver.studio.backend import ApiError
         from depthdriver.comfy.client import ComfyCancelled
         from depthdriver.drivers import run as runner
+        from depthdriver import sound_classes
 
         exclude = self._exclude_streams(args)
         doc = self._load_for_run(subject_id, exclude)
@@ -953,14 +959,17 @@ class PictureChecksMixin:
         if seconds <= 0:
             raise ApiError(400, "the sound's length must be more than zero seconds")
         fields = ((doc.get("sections") or {}).get(step) or {}).get("data") or {}
-        if not text:
-            for row in fields.get("sounds") or []:
-                if isinstance(row, dict) and str(row.get("cue") or "").strip() == cue:
-                    text = str(row.get("describe") or "").strip()
-                    break
+        row = next((r for r in fields.get("sounds") or []
+                    if isinstance(r, dict) and str(r.get("cue") or "").strip() == cue), None)
+        if not text and row is not None:
+            text = str(row.get("describe") or "").strip()
         if not text:
             raise ApiError(400, "say what it sounds like: write the description on the sheet, "
                                 "or give this cue one in the step's sounds table")
+        try:
+            class_key, class_rec = sound_classes.resolve(row, args.get("class"))
+        except ValueError as exc:
+            raise ApiError(400, str(exc)) from None
         over = self.overrides_for(subject_id, step)
         run_prompt, run_negative, for_this_run = self.run_words(subject_id, step, args)
         folder = self.wip() / "gen" / f"{subject_id}-{step}"
@@ -978,12 +987,43 @@ class PictureChecksMixin:
             job.emit("log", warning)
         made = Path(plan.dest)
         used = self._used_entry(plan, made, words="run" if for_this_run else None)
+        sound_rec = self._sound_record(job, made, cue, class_key, class_rec)
+        used["sound"] = sound_rec
         job.emit("log", f"sound: saved {made.name} for the {cue} cue")
         return {"ok": True, "cue": cue, "outs": [self.rel(made)],
                 "added": self.register(subject_id, [made], job,
                                        extras=[{"seed": used["seed"], "settings": used["settings"],
+                                                "sound": sound_rec,
                                                 **({"words": used["words"]} if used.get("words") else {})}]),
                 "used": [used]}
+
+    def _sound_record(self, job: Job, made: Path, cue: str, class_key: str, class_rec: dict) -> dict:
+        """The made sound's own record (issue #2702): the class it ran
+        under, and its measured length read against the class's length
+        range. A length outside the range is a named defect on the
+        record — the shape issue #610 shipped silently — never a
+        surprise discovered later; a sound that cannot be measured at
+        all names that instead. Every defect also stands on the job's
+        log."""
+        from depthdriver import audio_measures
+
+        record: dict = {"cue": cue, "class": class_key, "defects": []}
+        try:
+            seconds = audio_measures.audio_facts(made)["sec"]
+        except (ValueError, RuntimeError, OSError) as exc:
+            record["defects"].append(f"the made sound could not be measured ({exc})")
+            seconds = None
+        if seconds is not None:
+            record["seconds"] = seconds
+            span = class_rec.get("seconds") or {}
+            low, high = span.get("min"), span.get("max")
+            if (low is not None and seconds < low) or (high is not None and seconds > high):
+                record["defects"].append(
+                    f"the sound runs {seconds:g} seconds, outside the {class_key} class's "
+                    f"length range of {low:g}–{high:g} seconds")
+        for defect in record["defects"]:
+            job.emit("log", f"sound defect: {defect}")
+        return record
 
     def _row_picture(self, row: dict):
         """A still row's picture, loaded: the read both previews (real and
