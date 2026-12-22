@@ -999,7 +999,7 @@
   },
  {
     "path": "depthdriver/data/train.py",
-    "bytes": 27249,
+    "bytes": 27795,
     "raises": [
       {
         "from": null,
@@ -1017,6 +1017,12 @@
         "from": 26655,
         "to": 27249,
         "reason": "DD #2673: train.py grows by the per-step capture form and its docstring",
+        "issue": "#2673"
+      },
+      {
+        "from": 27249,
+        "to": 27795,
+        "reason": "DD #2673: train.py grows by the per-step capture form, its step-scoped preference, and its docstring",
         "issue": "#2673"
       }
     ]
