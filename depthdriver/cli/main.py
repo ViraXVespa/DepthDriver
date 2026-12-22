@@ -1440,7 +1440,10 @@ def cmd_version(args) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="dd", description=f"{NAME}: a phone studio and pipeline for game art made with ComfyUI.")
+    # StartupParser speaks an MCP startup failure on the protocol stream.
+    # Every other command keeps argparse's own error (issue #2572).
+    from depthdriver.mcp.cli import StartupParser
+    p = StartupParser(prog="dd", description=f"{NAME}: a phone studio and pipeline for game art made with ComfyUI.")
     sub = p.add_subparsers(dest="cmd", required=True)
     s = sub.add_parser("init", help="set up a game: depthdriver.toml, starter types, and a generated starter scenario per type")
     s.add_argument("path", nargs="?")
@@ -1593,11 +1596,16 @@ def build_parser() -> argparse.ArgumentParser:
     s.set_defaults(fn=cmd_telemetry)
     s = sub.add_parser("version", help="print the version")
     s.set_defaults(fn=cmd_version)
+    StartupParser.commands = set(sub.choices)
     return p
 
 
 def main(argv: list[str] | None = None) -> int:
-    args = build_parser().parse_args(argv)
+    # The argv stays visible to the parser so an MCP session that dies
+    # in argument parsing can name itself (issue #2572).
+    from depthdriver.mcp.cli import bound_argv
+    with bound_argv(argv):
+        args = build_parser().parse_args(argv)
     return int(args.fn(args) or 0)
 
 
