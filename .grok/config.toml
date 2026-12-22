@@ -1,0 +1,7 @@
+# Grok Build project config: the repo's own MCP. Folder trust loads it. release-check: allow (the tool's own name; the config this page commissions, DD #2650)
+[mcp_servers.depthdriver]
+command = "python"
+args = ["-m", "depthdriver", "mcp"]
+
+[permission]
+allow = ["MCPTool(depthdriver__*)"]
