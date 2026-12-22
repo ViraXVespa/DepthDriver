@@ -22,7 +22,7 @@ in plain words, instead of failing quietly.</p>
 <p align="center"><b>📱 Built for non-technical people first.</b> <!-- claim: readme-phone-first --> The studio is phone-first and speaks plain words:
 no nodes, no terminals, no file names on screen. If you can review photos on your phone, you can run it.</p>
 
-<p align="center"><b>Try it now: <a href="https://vincentv-laptop.tail34b98c.ts.net:8443/">live studio demo</a></b> —
+<p align="center"><b>Try it now: <a href="https://viraxvespa.github.io/DepthDriver/demo/">live studio demo</a></b> —
 <!-- claim: readme-demo --> the real studio in practice mode over a made-up game, nothing to install.</p>
 
 <p align="center"><b>Browse the showroom: <a href="https://viraxvespa.github.io/DepthDriver/showcase/">the feature showcase</a></b> —
@@ -30,6 +30,9 @@ what DepthDriver does, organised by the problem it solves, <!-- claim: readme-sh
 
 <p align="center"><b>The index: <a href="docs/INDEX.md">every command, feature, and MCP tool</a></b> —
 <!-- claim: readme-index --> generated from the tool, so the list cannot drift from what it actually does.</p>
+
+<p align="center"><b>Start with the concepts: <a href="docs/what-is-depthdriver.md">What is DepthDriver?</a></b> —
+what it is and why it is; then <a href="docs/how-it-works.md">How does DepthDriver work?</a> — its systems at a glance.</p>
 
 <p align="center">
   <a href="https://github.com/ViraXVespa/DepthDriver/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/ViraXVespa/DepthDriver/actions/workflows/ci.yml/badge.svg?branch=main"></a>
