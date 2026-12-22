@@ -114,10 +114,15 @@ def assess(vram_gb: float, all_profiles: dict[str, dict] | None = None) -> dict:
     }
 
 
-def profile_workflows(profile: dict) -> list[str]:
-    """The workflow ids a profile picks, one per kind, in kind order."""
+def profile_workflows(profile: dict, uses=None) -> list[str]:
+    """The workflow ids a profile picks, one per kind, in kind order.
+
+    With a project's resolved [uses] (issue #1779), the picks narrow
+    to the kinds the project uses and runs locally: a kind the project
+    turns off, or routes to an agent, is not downloaded."""
     picks = profile.get("models") or {}
-    return [picks[k] for k in profiles.KINDS if k in picks]
+    return [picks[k] for k in profiles.KINDS if k in picks
+            and (uses is None or (uses.gate_open(k) and uses.kind_routed_local(k)))]
 
 
 # ---- download plans ---------------------------------------------------------------

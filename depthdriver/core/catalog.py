@@ -9,6 +9,7 @@ from depthdriver import PKG_DIR, shared, yamlio
 ACTIONS_FILE = PKG_DIR / "catalog" / "actions.yaml"
 FIELDS_FILE = PKG_DIR / "catalog" / "fields.yaml"
 REF_FAMILIES_FILE = PKG_DIR / "catalog" / "ref_families.yaml"
+USES_FILE = PKG_DIR / "catalog" / "uses.yaml"
 WORKFLOWS_FILE = shared("workflows") / "catalog.yaml"
 
 
@@ -35,6 +36,17 @@ def ref_families() -> dict:
 @lru_cache(maxsize=None)
 def workflows() -> list[dict]:
     return list(yamlio.load(WORKFLOWS_FILE)["workflows"])  # type: ignore[index]
+
+
+@lru_cache(maxsize=None)
+def uses_map() -> dict:
+    """The [uses] mapping (issue #1779): which toggle gates each workflow
+    kind, and which plain media_for asset kinds each kind serves. The
+    resolver (depthdriver/config/uses.py) reads it; `dd check` guards it
+    (a catalog kind with no row here is a problem there)."""
+    doc = dict(yamlio.load(USES_FILE))  # type: ignore[arg-type]
+    doc.pop("schema", None)
+    return doc
 
 
 def read_catalog(name: str) -> dict:

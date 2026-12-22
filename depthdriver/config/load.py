@@ -16,6 +16,7 @@ from pathlib import Path
 
 from depthdriver import CONFIG_NAME, PKG_DIR, yamlio
 from depthdriver.catalog import bricks as bricks_mod
+from depthdriver.config import uses as uses_mod
 from depthdriver.config.schema import validate
 from depthdriver.core import catalog, chain
 from depthdriver.style import packs as packs_mod
@@ -797,6 +798,9 @@ def load_game(root: Path) -> Game:
     except (OSError, tomllib.TOMLDecodeError) as exc:
         return Game(root=root, config={"name": root.name}, problems=[f"{CONFIG_NAME}: {exc}"])
     problems += validate(config, "config", CONFIG_NAME)
+    # The [uses] refusal a schema cannot say (the reserved sprite_look
+    # value), in plain words beside the schema's own problems (#1779).
+    problems += uses_mod.config_problems(config)
     style = config.get("style") or {}
     for where, entries in [("[style]", style.get("loras"))] + [
             (f"[style.types.{t}]", (style.get("types") or {}).get(t, {}).get("loras"))

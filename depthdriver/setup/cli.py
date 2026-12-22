@@ -193,20 +193,20 @@ def _download_rows(rows: list[dict], models_dir: Path) -> dict[str, list[dict]]:
     return outcome
 
 
-def _pick_workflows_interactive(profile: dict) -> list[str] | None:
+def _pick_workflows_interactive(profile: dict, uses=None) -> list[str] | None:
     """The pick-and-choose list: every setup that has model files, numbered."""
     rows = []
     for w in catalog.workflows():
         files = (w.get("models") or {}).get("files") or []
         if files:
             rows.append(w)
-    picks = set(core.profile_workflows(profile))
+    picks = set(core.profile_workflows(profile, uses))
     print("Model setups (the ones your profile picks are marked *):")
     for i, w in enumerate(rows, 1):
         print(f"  {i:>2}. {'*' if w['id'] in picks else ' '} {w['label']} ({w['id']})")
     answer = _ask("Which setups? [comma numbers, 'profile' for the profile's picks, 'all'] ")
     if answer.lower() in ("profile", ""):
-        return core.profile_workflows(profile)
+        return core.profile_workflows(profile, uses)
     if answer.lower() == "all":
         return [w["id"] for w in rows]
     chosen = []
@@ -224,6 +224,22 @@ def _pick_workflows_interactive(profile: dict) -> list[str] | None:
 
 
 # ---- the command --------------------------------------------------------------------
+
+def _project_uses(profile: dict):
+    """The resolved [uses] of the game this run stands in, if any
+    (issue #1779): setup scopes its download plan to the project it
+    was run in. Outside a game — the canonical first run — there is
+    no project to read, and the plan is the profile's picks whole.
+    A game that will not load reads as no project here; the doctor's
+    finishing check below reproduces the load and reports it."""
+    try:
+        root, _how = find_game(None)
+        from depthdriver.config.load import load_game
+        from depthdriver.config.uses import effective_uses
+        return effective_uses(load_game(root), profile)
+    except Exception:
+        return None
+
 
 def cmd_setup(a) -> int:
     host_file = host_path()
@@ -258,12 +274,25 @@ def cmd_setup(a) -> int:
         _offer_telemetry(host_file, profile)
     host = load_host()
 
+    # The project this run stands in scopes the download plan to what
+    # it uses (issue #1779): kinds it turns off, or routes to an
+    # agent, are named here and never fetched.
+    uses = _project_uses(profile)
     if a.interactive:
-        workflow_ids = _pick_workflows_interactive(profile)
+        workflow_ids = _pick_workflows_interactive(profile, uses)
         if workflow_ids is None:
             return 1
     else:
-        workflow_ids = core.profile_workflows(profile)
+        workflow_ids = core.profile_workflows(profile, uses)
+    if uses is not None:
+        for kind in profiles.KINDS:
+            if kind not in (profile.get("models") or {}):
+                continue
+            if uses.gate_open(kind) and uses.kind_routed_local(kind):
+                continue
+            why = uses.gate_why(kind) or (
+                "the project's [uses] media routes it to an agent, so there are no files to download for it")
+            print(f"  not downloading the {kind} setup: {why}")
 
     models_dir = _models_dir(host)
     comfy_url = host["comfy"]["url"]
