@@ -2282,7 +2282,7 @@
   },
  {
   "path": "depthdriver/studio/hardware.py",
-  "bytes": 16169,
+  "bytes": 17124,
   "raises": [
    {
     "from": 14976,
@@ -2295,6 +2295,12 @@
     "to": 16169,
     "reason": "a hardware profile or download body of the wrong shape is refused in plain words instead of a 500 (issue #1860)",
     "issue": "#1860"
+   },
+   {
+    "from": 16169,
+    "to": 17124,
+    "reason": "the download's running flag is claimed under its own lock before planning, and given back if the start is refused",
+    "issue": "#1862"
    }
   ]
  },

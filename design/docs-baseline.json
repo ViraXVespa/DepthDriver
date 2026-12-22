@@ -731,7 +731,7 @@
   },
  {
     "path": "design/suite-map.md",
-    "bytes": 18075,
+    "bytes": 18156,
     "raises": [
       {
         "from": null,
@@ -762,6 +762,12 @@
         "to": 18959,
         "reason": "the treatments suite joins the suite record (design/suite-map.md names tests/unit/test_treatments.py)",
         "issue": "#2550"
+      },
+      {
+        "from": 18075,
+        "to": 18156,
+        "reason": "the suite record names the running-lock test module this change adds (issue #1862)",
+        "issue": "#1862"
       }
     ]
   },
