@@ -1,6 +1,6 @@
 name: Nightly
 
-# The full suite, once a night: every unit test on both Pythons, both e2e
+# The full suite, once a night: every unit test on the working Python, both e2e
 # runs, and the wheel build. PRs run only the tests they touch
 # (tools/check_pr.py), so this is the backstop that catches cross-cutting
 # breakage. A failure opens a tracking issue (label ci-nightly) so the
@@ -14,13 +14,14 @@ name: Nightly
 #   - the triggers are the schedule and a hand dispatch — no push, no
 #     pull_request, so nothing here is event-conditional;
 #   - every job runs the full, unscoped suite: ci.yml's push
-#     shape, on both Pythons, every night;
+#     shape, on the working Python, every night;
 #   - the e2e jobs carry no affected-gate — the nightly always runs
 #     both suites, which is what a backstop is for;
 #   - ci.yml's PR-only floor leg (the tool tests on 3.11, issue
-#     #1687) has no nightly counterpart: the test matrix above already
-#     runs the whole suite on 3.11 every night, the wider net the
-#     leg is a PR-time sample of;
+#     #1687) has no nightly counterpart: the wider net the leg is
+#     a PR-time sample of is the release test pass
+#     (.github/workflows/release.yml, issue #2692), which runs the
+#     whole suite on 3.11 at release time;
 #   - the smoke-cpu job below is nightly-only (issue #1756): the
 #     smoke suite's CPU-only selection, which no PR job can run
 #     because PR CI has no ComfyUI either and the selection only
@@ -53,19 +54,21 @@ permissions:
 jobs:
   # The unit phase is split four ways (issue #860), as in ci.yml:
   # check_pr's --shard partitions the suite deterministically, so the
-  # eight jobs together run exactly what one serial job ran — each
+  # four jobs together run exactly what one serial job ran — each
   # module in exactly one shard, the always-run cross-cutting set
   # whole in shard 0 — and the gate's wall time is the slowest shard,
   # not the whole suite. fail-fast is off: one shard's failure must
   # not cancel the others, whose results are still evidence (and the
-  # cancelled ones would have to be re-run anyway). Both Pythons run
-  # every night — ci.yml's push-to-main shape, not its PR shape.
+  # cancelled ones would have to be re-run anyway). The working
+  # Python runs every night — ci.yml's push-to-main shape, not its
+  # PR shape. The version spread is not paid for here: it is
+  # checked once, at release, in the release test pass
+  # (.github/workflows/release.yml, issue #2692).
   test:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        python: ["3.11", "3.13"]
         shard: [0, 1, 2, 3]
     steps:
       - uses: actions/checkout@v4
@@ -94,7 +97,7 @@ jobs:
           version: 1.0
       - uses: actions/setup-python@v5
         with:
-          python-version: ${{ matrix.python }}
+          python-version: "3.15"
           cache: pip
           cache-dependency-path: |
             requirements.txt
@@ -110,7 +113,7 @@ jobs:
   # cost ~45s together, and as a separate job a cheap red (file cap,
   # docs, roadmap) surfaces in about a minute instead of after the
   # whole unit phase. The guards are not Python-version-sensitive, so
-  # one 3.13 job serves the whole run.
+  # one job on the working version serves the whole run.
   guards:
     runs-on: ubuntu-latest
     # The roadmap guard derives from the board (issue #898): its
@@ -138,7 +141,7 @@ jobs:
           version: 1.0
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.13"
+          python-version: "3.15"
           cache: pip
           cache-dependency-path: |
             requirements.txt
@@ -213,7 +216,7 @@ jobs:
           version: 1.0
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.13"
+          python-version: "3.15"
           cache: pip
           cache-dependency-path: |
             requirements.txt
@@ -237,7 +240,7 @@ jobs:
           fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.13"
+          python-version: "3.15"
       # A hand-rolled pip cache, not setup-python's: that one's save
       # step fails the job when pip never ran and its cache folder was
       # never created (ci.yml gates this behind its affected check;
@@ -246,8 +249,8 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.cache/pip
-          key: pip-${{ runner.os }}-3.13-${{ hashFiles('requirements.txt', 'pyproject.toml') }}
-          restore-keys: pip-${{ runner.os }}-3.13-
+          key: pip-${{ runner.os }}-3.15-${{ hashFiles('requirements.txt', 'pyproject.toml') }}
+          restore-keys: pip-${{ runner.os }}-3.15-
       - name: Install Python packages
         run: pip install -r requirements.txt -e ".[e2e]"
       # Both e2e jobs cache the browser under this key. It hashes
@@ -281,13 +284,13 @@ jobs:
           fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.13"
+          python-version: "3.15"
       - name: Cache pip downloads
         uses: actions/cache@v4
         with:
           path: ~/.cache/pip
-          key: pip-${{ runner.os }}-3.13-${{ hashFiles('requirements.txt', 'pyproject.toml') }}
-          restore-keys: pip-${{ runner.os }}-3.13-
+          key: pip-${{ runner.os }}-3.15-${{ hashFiles('requirements.txt', 'pyproject.toml') }}
+          restore-keys: pip-${{ runner.os }}-3.15-
       - name: Install Python packages
         run: pip install -r requirements.txt -e ".[e2e]"
       - name: Cache Playwright Chromium
@@ -330,4 +333,4 @@ jobs:
           fi
           gh issue create --repo "$GITHUB_REPOSITORY" --label ci-nightly \
             --title "Nightly CI failed on $(date -u +%F)" \
-            --body "The nightly run failed: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}. Job results — test: ${{ needs.test.result }}, guards: ${{ needs.guards.result }}, smoke-cpu: ${{ needs.smoke-cpu.result }}, e2e-minigame: ${{ needs.e2e-minigame.result }}, e2e-starter: ${{ needs.e2e-starter.result }}. Every phase ran: the unit suite runs as four shards per Python and the guards as their own job, and check_pr tallies all its steps within each instead of stopping at the first failure (issue #997), so each job's log ends with a summary naming every failed step — a guard failure can no longer hide whether the unit suite passed. Fix the named steps, or the next PRs start from a broken main."
+            --body "The nightly run failed: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}. Job results — test: ${{ needs.test.result }}, guards: ${{ needs.guards.result }}, smoke-cpu: ${{ needs.smoke-cpu.result }}, e2e-minigame: ${{ needs.e2e-minigame.result }}, e2e-starter: ${{ needs.e2e-starter.result }}. Every phase ran: the unit suite runs as four shards and the guards as their own job, and check_pr tallies all its steps within each instead of stopping at the first failure (issue #997), so each job's log ends with a summary naming every failed step — a guard failure can no longer hide whether the unit suite passed. Fix the named steps, or the next PRs start from a broken main."

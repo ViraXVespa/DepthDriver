@@ -18,7 +18,7 @@ reason = "the generated job runs the tree's affected unit tests but never instal
 [[remainder]]
 file = ".github/workflows/nightly.yml"
 kind = "nightly form"
-reason = "the checks' jobs in scheduled full form, kept in sync with ci.yml by hand: schedule and hand dispatch only, the full unscoped suite on both Pythons, the e2e jobs ungated, no floor leg (the test matrix is the wider net the leg samples) and no test-verdict (no protection rides on a schedule), plus the nightly-only smoke-cpu job. Its header states the sync rule and each difference; drift between the two files was found once by hand (issue #1001), which is the cost this form carries knowingly."
+reason = "the checks' jobs in scheduled full form, kept in sync with ci.yml by hand: schedule and hand dispatch only, the full unscoped suite on the working Python, the e2e jobs ungated, no floor leg (the release test pass is the wider net the leg samples, issue #2692) and no test-verdict (no protection rides on a schedule), plus the nightly-only smoke-cpu job. Its header states the sync rule and each difference; drift between the two files was found once by hand (issue #1001), which is the cost this form carries knowingly."
 
 [[remainder]]
 file = ".github/workflows/ci.yml"
@@ -39,3 +39,8 @@ reason = "fires on pushes to main that move the studio app or its bundle generat
 file = ".github/workflows/triage.yml"
 kind = "install-route exception"
 reason = "the one GameRight-consuming workflow that does not install through the coupled checkout: it installs gameright-core and gameright-doc from GameRight main at the exact commit it resolves at run time, by git URL, because the triage surface (gameright doc roadmap list --triage) stands on GameRight's main line and no published release carries it. Exit condition, as its header states: the first release whose triage surface runs — then this workflow returns to the tree's standing route like the others."
+
+[[remainder]]
+file = ".github/workflows/release.yml"
+kind = "release form"
+reason = "the release test pass, dispatched by hand at release time in GameRight's publish form (hand dispatch, main only): the full unit suite on the two release versions (3.11, the floor; 3.13, the standing line) in one pass — the one standing run that tests the version spread, per the Author's direction (issue #2692). Per-PR, push and nightly CI carry no version matrix and run the working version only, so this pass is the release's version evidence (changelog/README, Releases). Hand-owned because the generator carries no release surface; its test job mirrors ci.yml's push shape."
