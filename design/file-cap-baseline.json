@@ -3168,7 +3168,7 @@
   },
  {
     "path": "tools/meshset/run.py",
-    "bytes": 61918,
+    "bytes": 63617,
     "raises": [
       {
         "from": 31963,
@@ -3229,6 +3229,12 @@
         "to": 61918,
         "reason": "the panel determination's judging wiring (issue #2666): the determination computed once per entry, its panel-check suspicion, and the panel_check record on every judged reading",
         "issue": "#2666"
+      },
+      {
+        "from": 61918,
+        "to": 63617,
+        "reason": "the fabrication-cache rename cure (issue #2676): _rename_staging_into_place \u2014 the bounded rename retry with backoff and the serve-the-standing-target fallthrough after a failed rename \u2014 with its module prose",
+        "issue": "#2676"
       }
     ]
   },

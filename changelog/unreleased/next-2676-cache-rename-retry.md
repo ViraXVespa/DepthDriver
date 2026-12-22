@@ -1,0 +1,5 @@
+bump: patch
+ship: no
+kind: fixed
+
+DD #2676: the meshset fabrication cache's filing rename now tolerates the Windows rename race that cost the DD #2666 proof bar its aggregate. `_write_cached_presentation` filed a fabricated presentation by renaming a sibling temp dir onto its fingerprint target, and on Windows that rename raises WinError 5 when the target has appeared in the meantime or a staged file is momentarily locked (a scanner, a reader) — the function had no retry and no fallthrough, so one transient failure in a 2h41m bar run killed its entry and, through the aggregate's all-or-nothing shape, the whole packet. The rename now runs through a bounded tolerance: after a failed rename the target is re-read, and a complete presentation another writer landed under the same fingerprint is served instead of raised over; otherwise the rename retries a bounded number of times with a short backoff before the failure is allowed to raise. Regression tests simulate the WinError 5 first-rename and the target appearing mid-write, and prove the entry survives both.

@@ -1874,6 +1874,97 @@ class FabricationCache(unittest.TestCase):
         self.assertEqual(len(self.fabrications), 4)
         self.assertTrue(all(r["fabrication"] == "fabricated" for r in rows))
 
+    def _write_direct(self, entry, fingerprint="fp-cache"):
+        picture = self.scratch / "sheet.png"
+        picture.write_bytes(b"clay sheet")
+        return run._write_cached_presentation(
+            self.home, fingerprint, entry=entry, rep="old",
+            prompt="source prompt", picture=picture,
+            prompt_text="assembled prompt")
+
+    def test_a_winerror5_first_rename_retries_and_files(self):
+        # #2676: the first rename onto the cache target raises
+        # PermissionError (the WinError 5 shape: a staged file
+        # momentarily locked). A momentary lock is not a verdict:
+        # the filing backs off, retries, and the entry is filed whole.
+        from unittest import mock
+        entry = self._entry("e1", b"mesh-one")
+        real_rename = Path.rename
+        attempts = []
+        sleeps = []
+
+        def flaky_rename(path, target):
+            attempts.append(path)
+            if len(attempts) == 1:
+                raise PermissionError(5, "Access is denied (simulated WinError 5)")
+            return real_rename(path, target)
+
+        with mock.patch.object(Path, "rename", flaky_rename), \
+                mock.patch.object(run.time, "sleep", sleeps.append):
+            sheet = self._write_direct(entry)
+        self.assertEqual(len(attempts), 2)
+        self.assertEqual(len(sleeps), 1)
+        cached = run._read_cached_presentation(self.home, "fp-cache")
+        self.assertIsNotNone(cached)
+        self.assertEqual(sheet, cached[0])
+        self.assertEqual(sheet.read_bytes(), b"clay sheet")
+
+    def test_a_target_appearing_mid_write_is_served(self):
+        # #2676: while our staging copy waits to rename, another
+        # writer lands a complete presentation under the same
+        # fingerprint and our rename raises. The standing target is
+        # served — its sheet, not ours — and our staging copy is
+        # dropped, not raised over.
+        import json
+        from unittest import mock
+        entry = self._entry("e1", b"mesh-one")
+        fingerprint = "fp-cache"
+        target = run._cache_dir(self.home, fingerprint)
+        attempts = []
+
+        def landing_rename(path, target_path):
+            attempts.append(path)
+            target.mkdir(parents=True)
+            (target / "sheet.png").write_bytes(b"the other writer's sheet")
+            (target / "prompt.txt").write_text("their prompt", encoding="utf-8")
+            (target / "provenance.json").write_text(
+                json.dumps({"fingerprint": fingerprint}), encoding="utf-8")
+            raise PermissionError(5, "Access is denied (simulated WinError 5)")
+
+        with mock.patch.object(Path, "rename", landing_rename), \
+                mock.patch.object(run.time, "sleep", lambda seconds: None):
+            sheet = self._write_direct(entry, fingerprint)
+        self.assertEqual(len(attempts), 1)  # served, never retried
+        self.assertEqual(sheet, target / "sheet.png")
+        self.assertEqual(sheet.read_bytes(), b"the other writer's sheet")
+        self.assertEqual(
+            run._read_cached_presentation(self.home, fingerprint)[1],
+            "their prompt")
+        leftovers = [p for p in target.parent.iterdir() if p != target]
+        self.assertEqual(leftovers, [])  # our staging copy was dropped
+
+    def test_a_persistent_rename_failure_raises_after_bounded_retries(self):
+        # #2676: a rename that never clears is still a failure — the
+        # filing retries its bounded count with backoff, then raises,
+        # and leaves neither a target nor a staging copy behind.
+        from unittest import mock
+        entry = self._entry("e1", b"mesh-one")
+        attempts = []
+        sleeps = []
+
+        def denied_rename(path, target):
+            attempts.append(path)
+            raise PermissionError(5, "Access is denied (simulated WinError 5)")
+
+        with mock.patch.object(Path, "rename", denied_rename), \
+                mock.patch.object(run.time, "sleep", sleeps.append):
+            with self.assertRaises(PermissionError):
+                self._write_direct(entry)
+        self.assertEqual(len(attempts), run._CACHE_RENAME_ATTEMPTS)
+        self.assertEqual(len(sleeps), run._CACHE_RENAME_ATTEMPTS - 1)
+        cache_root = self.home / "fabrication-cache"
+        self.assertEqual(list(cache_root.iterdir()), [])
+
 
 class Harvest(unittest.TestCase):
     """Enrolment records what a reading presents (issues #2156,
