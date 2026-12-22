@@ -998,14 +998,17 @@ class PictureChecksMixin:
                 "used": [used]}
 
     def _sound_record(self, job: Job, made: Path, cue: str, class_key: str, class_rec: dict) -> dict:
-        """The made sound's own record (issue #2702): the class it ran
-        under, and its measured length read against the class's length
-        range. A length outside the range is a named defect on the
-        record — the shape issue #610 shipped silently — never a
-        surprise discovered later; a sound that cannot be measured at
-        all names that instead. Every defect also stands on the job's
-        log."""
-        from depthdriver import audio_measures
+        """The made sound's own record (issues #2702, #2703): the class
+        it ran under, its measured length read against the class's
+        length range, and its finishing — the ingest side's loudness
+        instruments pointed at what was made, leveled to the class's
+        target under the true-peak cap, the delivered measures standing
+        on the record. A defect the record names is never silent: a
+        length outside the class's range (the shape issue #610 shipped
+        silently), a sound that cannot be leveled inside the cap, or a
+        measuring pass that could not run at all each stand on the
+        record in plain words and on the job's log."""
+        from depthdriver import audio_measures, sound_finish
 
         record: dict = {"cue": cue, "class": class_key, "defects": []}
         try:
@@ -1021,6 +1024,19 @@ class PictureChecksMixin:
                 record["defects"].append(
                     f"the sound runs {seconds:g} seconds, outside the {class_key} class's "
                     f"length range of {low:g}–{high:g} seconds")
+        try:
+            fin = sound_finish.finish(made, target_lufs=float(class_rec["loudness_lufs"]))
+        except (ValueError, RuntimeError, OSError) as exc:
+            record["defects"].append(f"the finishing pass could not run ({exc})")
+            fin = None
+        if fin is not None:
+            record.update({"loudness_lufs": fin["loudness_lufs"],
+                           "true_peak_dbtp": fin["true_peak_dbtp"],
+                           "target_lufs": fin["target_lufs"],
+                           "cap_dbtp": fin["cap_dbtp"],
+                           "gain_db": fin["gain_db"]})
+            if fin["defect"]:
+                record["defects"].append(fin["defect"])
         for defect in record["defects"]:
             job.emit("log", f"sound defect: {defect}")
         return record

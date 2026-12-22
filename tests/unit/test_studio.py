@@ -3247,6 +3247,33 @@ class Sound(LoadedGameCase):
         registered = [s for s in w.pics("gold", "stats") if s["kind"] == "sound"]
         self.assertEqual(registered[0]["sound"]["defects"], sound["defects"])
 
+    def test_a_generated_sound_is_finished_to_its_classs_target(self):
+        """#2703: the made sound does not ship at the loudness the fake
+        happened to give it (its tone measures about −12.6 LUFS). The
+        finishing pass levels it to the mechanism class's target with
+        the ingest side's own instruments, and the delivered loudness
+        and true peak stand on the sound's record — the run's and the
+        registered sound's alike."""
+        from depthdriver import clip
+        if not clip.have_ffmpeg():
+            self.skipTest("ffmpeg not installed")
+        api = make_api(self.game, False)
+        api.b.comfy_client = AudioFakeComfy()
+        w = Walk(api, "real")
+        self._stats_open(api, w)
+        self._set_cue_class(api, "mechanism")
+        job = w.run("gold", "sound", "stats", {"cue": "Cue sample"})
+        self.assertEqual(job["status"], "done", job)
+        sound = job["result"]["used"][0]["sound"]
+        self.assertEqual(sound["target_lufs"], -18.0)
+        self.assertAlmostEqual(sound["loudness_lufs"], -18.0, delta=0.75)
+        self.assertLessEqual(sound["true_peak_dbtp"], -1.0 + 0.15)
+        self.assertLess(sound["gain_db"], 0)  # the tone stood louder than the target
+        self.assertEqual(sound["defects"], [])
+        registered = [s for s in w.pics("gold", "stats") if s["kind"] == "sound"]
+        self.assertEqual(registered[0]["sound"]["loudness_lufs"], sound["loudness_lufs"])
+        self.assertEqual(registered[0]["sound"]["true_peak_dbtp"], sound["true_peak_dbtp"])
+
     def test_an_unknown_sound_class_is_refused_in_plain_words(self):
         api = make_api(self.game, False)
         api.b.comfy_client = AudioFakeComfy()
