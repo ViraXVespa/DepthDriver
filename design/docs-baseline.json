@@ -565,7 +565,7 @@
   },
   {
     "path": "design/mcp-server.md",
-    "bytes": 120345,
+    "bytes": 121559,
     "raises": [
       {
         "from": 99404,
@@ -713,9 +713,21 @@
       },
       {
         "from": 119500,
+        "to": 120714,
+        "reason": "DD #2720: the detached agent-route run \u2014 server.py's generate_start handoff and run_starter seam; design/mcp-server.md's ownership paragraph (growth record design/baseline-growth.d/2720-agent-run-detached.json)",
+        "issue": "#2720"
+      },
+      {
+        "from": 119500,
         "to": 120345,
         "reason": "issue #2561: refs pool tags land \u2014 the data layer (refs.py's verbs and assembly, the store's write-path check), the MCP and CLI surfaces, and the docs that state them (the MCP doc's refs_tag rows, the game-data design's record and selection sections, the regenerated index) grow by the change's own text; re-banked on the merged tree over the sound slice's landing",
         "issue": "#2561"
+      },
+      {
+        "from": 120714,
+        "to": 121559,
+        "reason": "DD #2720 merge-up re-bank: the merged tree's sizes are each side's banked size plus this change's own claimed delta (server.py 220348+1547=221895; design/mcp-server.md 120345+1214=121559; design/suite-map.md 18537+60=18597) \u2014 the deltas claimed by design/baseline-growth.d/2720-agent-run-detached.json and 2720-suite-map-row.json against their own bases",
+        "issue": "#2720"
       }
     ]
   },
@@ -785,7 +797,7 @@
   },
   {
     "path": "design/suite-map.md",
-    "bytes": 18537,
+    "bytes": 18597,
     "raises": [
       {
         "from": null,
@@ -846,6 +858,12 @@
         "to": 18537,
         "reason": "the sound slice's generated surfaces: the code-map sync records sound_classes.py and sound_finish.py on the Package shell row, and the suite record names the slice's two test modules (DD #2702, DD #2703)",
         "issue": "#2702"
+      },
+      {
+        "from": 18537,
+        "to": 18597,
+        "reason": "DD #2720: the suite record gains the test_agentrun row the SuiteMapAgreement pin requires (growth record design/baseline-growth.d/2720-suite-map-row.json)",
+        "issue": "#2720"
       }
     ]
   },
