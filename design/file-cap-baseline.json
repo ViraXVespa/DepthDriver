@@ -1519,7 +1519,7 @@
   },
   {
     "path": "depthdriver/mcp/server.py",
-    "bytes": 218358,
+    "bytes": 219905,
     "raises": [
       {
         "from": 177543,
@@ -1664,6 +1664,12 @@
         "to": 218358,
         "reason": "issue #2546: the MCP surface gains the derivations list operation beside packs, and the panel clip packet names the run's derivation and its negative additions",
         "issue": "#2546"
+      },
+      {
+        "from": 218358,
+        "to": 219905,
+        "reason": "DD #2720: the detached agent-route run \u2014 server.py's generate_start handoff and run_starter seam; design/mcp-server.md's ownership paragraph (growth record design/baseline-growth.d/2720-agent-run-detached.json)",
+        "issue": "#2720"
       }
     ]
   },

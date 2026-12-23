@@ -559,7 +559,7 @@
   },
   {
     "path": "design/mcp-server.md",
-    "bytes": 119500,
+    "bytes": 120714,
     "raises": [
       {
         "from": 99404,
@@ -704,6 +704,12 @@
         "to": 119500,
         "reason": "issue #2546: the MCP inventory gains the derivations operation \u2014 its registry row in the catalog operations and its group-section row beside packs",
         "issue": "#2546"
+      },
+      {
+        "from": 119500,
+        "to": 120714,
+        "reason": "DD #2720: the detached agent-route run \u2014 server.py's generate_start handoff and run_starter seam; design/mcp-server.md's ownership paragraph (growth record design/baseline-growth.d/2720-agent-run-detached.json)",
+        "issue": "#2720"
       }
     ]
   },
