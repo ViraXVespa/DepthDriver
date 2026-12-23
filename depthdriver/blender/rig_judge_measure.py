@@ -5,6 +5,14 @@ Run inside Blender:
 
 <cycle.json> is {"rows": [...]} — the animate stage's authored walk
 rows (drivers.animate.cycle), the same rows the line ships from.
+The optional frame height names the frame the head band is read
+in: a proportion is a comparison against a named base, so the
+bridge measures the base first and passes its height, and the band
+window (the top 22% of the frame, anchored at the artefact's top)
+is the same window on both sides of the comparison — what hangs
+below a body never stretches the frame it is compared in. Measured
+standalone the frame is the artefact's own height. The record
+names its frame as band_frame_height.
 The measurement is this script's own arithmetic over the artefact:
 counts, weight reads per vertex and per region (a vertex's region is
 its nearest bone segment's, rig_judge.REGION_BONES), posed travel on

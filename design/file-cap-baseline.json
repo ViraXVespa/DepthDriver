@@ -35,7 +35,7 @@
   },
   {
     "path": "depthdriver/blender/rig_judge_measure.py",
-    "bytes": 10193,
+    "bytes": 10685,
     "raises": [
       {
         "from": null,
@@ -47,6 +47,12 @@
         "from": 10359,
         "to": 10363,
         "reason": "the rig seat (DD #2709): the measure cure adds 4 bytes to the banked size",
+        "issue": "#2709"
+      },
+      {
+        "from": 10193,
+        "to": 10685,
+        "reason": "the rig seat (DD #2709): the measure header now states the band frame in full",
         "issue": "#2709"
       }
     ]
