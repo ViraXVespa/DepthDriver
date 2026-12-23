@@ -5,7 +5,7 @@
   ],
   "note": "The fingerprints the cases carried until the agent-surface friction slice (issues #2716, #2717): the agent backend's answer wait re-reads an answer file that does not parse yet instead of ending the job, and every MCP root tool's surface states each operation's arguments beside its purpose \u2014 depthdriver/drivers/backends.py and depthdriver/mcp/server.py stand in the exercised code the derivation reads, so the cases' fingerprints moved. The readings do not move: the cures change the wait's patience and the surface's statement, not any judge's verdict. Entries recorded under the old fingerprints read stale and are owed one re-run under the code as it now stands.",
   "pin": "PRE_2716_TERRITORY_ACTION_FINGERPRINTS",
-  "seq": null,
+  "seq": 120,
   "supersedes": {
     "action:animate": "b9281f975d7f7dde",
     "action:body@boss/model": "58d4f8d45b10a760",
