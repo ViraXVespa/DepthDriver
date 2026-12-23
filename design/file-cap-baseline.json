@@ -2930,7 +2930,7 @@
   },
   {
     "path": "tools/affected_tests.py",
-    "bytes": 27689,
+    "bytes": 31686,
     "raises": [
       {
         "from": 25726,
@@ -2985,6 +2985,12 @@
         "to": 27967,
         "reason": "the suite-record agreement pin's registry note (issue #2368): GUARD_INPUTS' header now states the agreement the SuiteMapAgreement pins check, and the dead scenarios/ pattern retires \u2014 the growth is the note",
         "issue": "#2368"
+      },
+      {
+        "from": 27689,
+        "to": 31686,
+        "reason": "the landing-head rule (issue #2317): the selector gains the --landing-head test, and its docstring carries the mechanism's statement of what the rule catches and what it does not \u2014 the statement the acceptance requires written where the next closure can check it",
+        "issue": "#2317"
       }
     ]
   },
