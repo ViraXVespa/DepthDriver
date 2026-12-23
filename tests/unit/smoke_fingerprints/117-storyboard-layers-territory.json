@@ -6,7 +6,7 @@
   ],
   "note": "The territory action cases' share of the same move (issues #2580, #2582, #2564): the panel composition gained the environment and placement layers and the run plan's lend gained the environment plate, and the change stands in the run path these cases travel (the panel packet the territory generate case composes, the lend that feeds it). Entries recorded under the old values read stale and are owed one re-run.",
   "pin": "PRE_STORYBOARD_LAYERS_TERRITORY_ACTION_FINGERPRINTS",
-  "seq": null,
+  "seq": 117,
   "supersedes": {
     "action:animate": "0f9985365de1b2bf",
     "action:body@boss/model": "a0ad1648cd54b2e6",

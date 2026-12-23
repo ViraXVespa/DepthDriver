@@ -6,7 +6,7 @@
   ],
   "note": "The fingerprints the action cases carried until a scene's panels gained their layers (issues #2580, #2582, #2564): a panel row names its environment from the scene's declared environments, its placements place each cast subject in the frame (position, depth plane, standing height as a share of the frame's height, and the authored scale of issue #2564), the one composition speaks the environment's words and each placement as direction, and the run plan lends the environment's art ahead of the cast. The composition and the lend stand in the run path these cases travel, so their derivations moved. Entries the laptop recorded under the old values read stale and are owed one re-run under the composition as it now stands.",
   "pin": "PRE_STORYBOARD_LAYERS_ACTION_FINGERPRINTS",
-  "seq": null,
+  "seq": 117,
   "supersedes": {
     "action:body": "7a73e124a9ca6f5e",
     "action:correct": "ce41d806d2cf4336",

@@ -6,7 +6,7 @@
   ],
   "note": "The workflow cases' share of the same move (issues #2580, #2582, #2564): the storyboard layers changed the panel composition and the run plan's lend in the code these cases' derivations read. Entries recorded under the old values read stale and are owed one re-run.",
   "pin": "PRE_STORYBOARD_LAYERS_WORKFLOW_FINGERPRINTS",
-  "seq": null,
+  "seq": 117,
   "supersedes": {
     "workflow:ace-step-1.5-turbo": "bd74d8821dd14076",
     "workflow:direct3d-v3-1536": "0b6df03a9891e460",
