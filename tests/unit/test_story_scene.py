@@ -98,9 +98,10 @@ class TemplateShape(RootCase):
         self.assertEqual(panels["kind"], "table")
         self.assertTrue(panels["required"])
         self.assertEqual([c["key"] for c in panels["columns"]],
-                         ["id", "description", "cast", "player", "framing",
-                          "shot_size", "angle", "camera_move", "camera_speed",
-                          "clip", "slot", "slot_x", "slot_y", "slot_scale"])
+                         ["id", "description", "cast", "environment", "player",
+                          "framing", "shot_size", "angle", "camera_move",
+                          "camera_speed", "clip", "slot", "slot_x", "slot_y",
+                          "slot_scale"])
         slot_cols = {c["key"]: c for c in panels["columns"]}
         self.assertEqual(slot_cols["clip"]["kind"], "bool")
         self.assertEqual(slot_cols["clip"]["default"], False)

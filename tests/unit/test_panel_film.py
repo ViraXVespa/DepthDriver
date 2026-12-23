@@ -231,5 +231,28 @@ class LipSyncCompile(FilmCase):
         self.assertIn("player character", notes)
         self.assertIn("not-a-line", notes)
 
+class LayeredSegment(FilmCase):
+    """A segment's prompt is the panel's own composition, so the
+    scene's layers ride the film leg's packets on the same words
+    (issues #2580, #2582, #2564)."""
+
+    def test_a_segment_prompt_carries_the_environment_and_placement(self):
+        row = dict(PANELS[1], environment="village")
+        fields = {"panels": [row],
+                  "environments": [{"id": "village",
+                                    "description": "A cobbled village "
+                                    "green at dawn."}],
+                  "placements": [{"panel": "caught",
+                                  "subject": "guild-receptionist",
+                                  "x": 0.8, "y": 0.5, "depth": "foreground",
+                                  "height": 0.6, "scale": 2}]}
+        prompt = film_comp.segment_prompt(self.game, self.store, "caught",
+                                          row, fields=fields)
+        self.assertIn("A cobbled village green at dawn.", prompt)
+        self.assertIn("guild-receptionist stands at the right of the "
+                      "frame", prompt)
+        self.assertIn("twice their standing height", prompt)
+
+
 if __name__ == "__main__":
     unittest.main()

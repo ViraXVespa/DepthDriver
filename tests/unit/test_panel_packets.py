@@ -289,5 +289,174 @@ class AnswerPath(PanelCase):
         self.assertEqual(doc["panel"], "caught")
 
 
+ENVIRONMENTS = [
+    {"id": "village", "description": "A cobbled village green at dawn, "
+     "cottages around a well.", "art": "village-green",
+     "horizon": 0.4, "depth_scale": 0.5},
+]
+LAYER_PANELS = [
+    {"id": "arrival", "description": "The receptionist crosses the green.",
+     "cast": ["guild-receptionist"], "player": "absent",
+     "framing": "wide establishing shot", "environment": "village"},
+    {"id": "well", "description": "The receptionist at the well, bucket in hand.",
+     "cast": ["guild-receptionist"], "player": "absent",
+     "framing": "medium shot", "environment": "village"},
+    {"id": "road", "description": "The road out of the village, empty.",
+     "cast": [], "player": "absent", "framing": "wide shot"},
+]
+
+
+class LayerCase(PanelCase):
+    """The PanelCase scene with one declared environment, two panels
+    standing in it, and an art subject to lend the place's picture."""
+
+    def setUp(self):
+        super().setUp()
+        self.store.create("area", "Village Green", "village-green")
+        doc = self.store.load("caught-at-the-bins")
+        doc["sections"]["panels"]["data"] = {
+            "panels": LAYER_PANELS, "environments": ENVIRONMENTS}
+        self.store.save(doc)
+        self.fields = {"panels": LAYER_PANELS, "environments": ENVIRONMENTS}
+
+    def approve_art(self, rel: str, *, when: float) -> Path:
+        path = _png(self.root / rel)
+        os.utime(path, (when, when))
+        doc = self.store.load("village-green")
+        picreg.add_picture(doc, {"file": rel, "state": "approved",
+                                 "step": "overview"})
+        self.store.save(doc)
+        return path
+
+    def words(self, panel, fields=None):
+        from depthdriver.style import panels as panel_comp
+        row = next(r for r in LAYER_PANELS if r["id"] == panel)
+        return panel_comp.panel_words(self.game, self.store, panel, row,
+                                      fields=self.fields if fields is None
+                                      else fields)
+
+
+class EnvironmentWords(LayerCase):
+    def test_the_environment_layer_rides_the_packet(self):
+        words = self.words("arrival")
+        self.assertIn("A cobbled village green at dawn, cottages around "
+                      "a well.", words)
+
+    def test_one_declaration_serves_every_panel_that_stands_in_it(self):
+        for panel in ("arrival", "well"):
+            self.assertIn("cobbled village green", self.words(panel))
+
+    def test_a_panel_naming_no_environment_carries_none(self):
+        self.assertNotIn("cobbled village green", self.words("road"))
+
+    def test_an_undeclared_environment_refuses_in_plain_words(self):
+        from depthdriver.style.panels import PanelError
+        row = dict(LAYER_PANELS[0], environment="nowhere")
+        from depthdriver.style import panels as panel_comp
+        with self.assertRaises(PanelError) as caught:
+            panel_comp.panel_words(self.game, self.store, "arrival", row,
+                                   fields=self.fields)
+        self.assertIn("nowhere", str(caught.exception))
+        self.assertIn("does not declare", str(caught.exception))
+
+
+class EnvironmentLend(LayerCase):
+    def test_the_plate_is_fed_ahead_of_the_cast_with_its_role_record(self):
+        plate = self.approve_art(
+            "subjects/area/village-green/overview.png", when=900)
+        portrait = self.approve(
+            "subjects/npc/guild-receptionist/portrait.png",
+            step="portrait", when=1000)
+        plan = self.plan("arrival")
+        self.assertEqual(plan.uploads[0], plate)
+        self.assertEqual(plan.uploads[1], portrait)
+        record = plan.refs_used[0]
+        self.assertEqual(record["chose"], "environment")
+        self.assertEqual(record["subject"], "village-green")
+        self.assertEqual(record["environment"], "village")
+        self.assertEqual(plan.refs_used[1]["chose"], "cast")
+
+    def test_an_environment_with_no_approved_picture_is_carried_by_words(self):
+        plan = self.plan("arrival")
+        self.assertTrue(any("village" in w and "carried by its words" in w
+                            for w in plan.warnings), plan.warnings)
+        self.assertIn("cobbled village green", plan.composed["prompt"])
+
+
+PLACEMENTS = [
+    {"panel": "caught", "subject": "guild-receptionist", "x": 0.8,
+     "y": 0.5, "depth": "foreground", "height": 0.6, "scale": 2},
+]
+
+
+class PlacementCase(PanelCase):
+    """The PanelCase scene with placement rows over its panels."""
+
+    def fields_with(self, placements):
+        return {"panels": PANELS, "placements": placements}
+
+    def words(self, panel, placements):
+        from depthdriver.style import panels as panel_comp
+        row = next(r for r in PANELS if r["id"] == panel)
+        return panel_comp.panel_words(self.game, self.store, panel, row,
+                                      fields=self.fields_with(placements))
+
+
+class PlacementWords(PlacementCase):
+    def test_a_placement_is_spoken_as_direction(self):
+        words = self.words("caught", PLACEMENTS)
+        self.assertIn("guild-receptionist stands at the right of the "
+                      "frame, midway down the frame, in the foreground",
+                      words)
+        self.assertIn("taking up 120% of the frame's height", words)
+        self.assertIn("twice their standing height", words)
+
+    def test_a_placement_at_scale_one_says_no_multiple(self):
+        rows = [dict(PLACEMENTS[0], scale=None)]
+        words = self.words("caught", rows)
+        self.assertIn("taking up 60% of the frame's height", words)
+        self.assertNotIn("standing height (", words)
+        self.assertNotIn("twice", words)
+
+    def test_the_same_subject_at_two_scales_in_one_panel(self):
+        rows = PLACEMENTS + [{"panel": "caught",
+                              "subject": "guild-receptionist", "x": 0.1,
+                              "y": 0.2, "depth": "background",
+                              "height": 0.6, "scale": 0.5}]
+        words = self.words("caught", rows)
+        self.assertIn("twice their standing height", words)
+        self.assertIn("half their standing height", words)
+        self.assertIn("in the background", words)
+
+    def test_a_scale_relation_is_stated_between_subjects(self):
+        self.store.create("npc", "Watcher", "watcher")
+        panels = [dict(PANELS[1], cast=["guild-receptionist", "watcher"])]
+        rows = PLACEMENTS + [{"panel": "caught", "subject": "watcher",
+                              "x": 0.2, "y": 0.5, "depth": "midground",
+                              "height": 0.06}]
+        from depthdriver.style import panels as panel_comp
+        words = panel_comp.panel_words(
+            self.game, self.store, "caught", panels[0],
+            fields={"panels": panels, "placements": rows})
+        self.assertIn("guild-receptionist stands 20 times the height "
+                      "of watcher", words)
+
+    def test_a_vacated_placement_speaks_the_empty_place(self):
+        rows = [{"panel": "bins", "subject": "guild-receptionist",
+                 "x": 0.5, "y": 0.8, "depth": "foreground",
+                 "vacated": True}]
+        words = self.words("bins", rows)
+        self.assertIn("guild-receptionist is gone from where they stood",
+                      words)
+        self.assertIn("the place stands empty", words)
+
+    def test_a_placement_naming_no_subject_record_refuses(self):
+        from depthdriver.style.panels import PanelError
+        rows = [{"panel": "caught", "subject": "ghost", "x": 0.5}]
+        with self.assertRaises(PanelError) as caught:
+            self.words("caught", rows)
+        self.assertIn("ghost", str(caught.exception))
+
+
 if __name__ == "__main__":
     unittest.main()

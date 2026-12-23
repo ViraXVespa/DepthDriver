@@ -3372,6 +3372,11 @@ def _scene_panel_problems(doc: dict) -> list[tuple[str, str]]:
     its problems is reported here. The write path is not changed:
     like duplicate decision ids, a broken panel graph is `dd check`'s
     to report, not the table machinery's to refuse at save time.
+
+    The scene's declared environments and its panels' references to
+    them are judged alongside (_scene_environment_problems, issue
+    #2580), and its placements against the panels and their casts
+    (_scene_placement_problems, issues #2582 and #2564).
     """
     out: list[tuple[str, str]] = []
     sections = doc.get("sections")
@@ -3459,6 +3464,215 @@ def _scene_panel_problems(doc: dict) -> list[tuple[str, str]]:
                     out.append((sec_name, f"{label} names panel {ref!r}, "
                                           f"which this scene does not declare"))
     out.extend(_scene_treatment_problems(doc, declared_set))
+    out.extend(_scene_environment_problems(doc))
+    out.extend(_scene_placement_problems(doc, declared_set))
+    return out
+
+
+def _table_number(row: dict, key: str, label: str, sec_name: str,
+                  out: list, *, range_words: str,
+                  in_range) -> float | None:
+    """One numeric table field judged in plain words: a value that
+    is not a number, and a number outside the field's range, are
+    each a problem; a blank names nothing and stands. Returns the
+    number read, or None. Shared by the environment and placement
+    judges below, in the form the treatments judge's strength read
+    established."""
+    value = row.get(key)
+    if value is None or (isinstance(value, str) and not value.strip()):
+        return None
+    if isinstance(value, bool):
+        out.append((sec_name, f"{label} names {key} {value!r}, which is "
+                              f"not a number — {range_words}"))
+        return None
+    try:
+        number = float(str(value).strip())
+    except (TypeError, ValueError):
+        out.append((sec_name, f"{label} names {key} {value!r}, which is "
+                              f"not a number — {range_words}"))
+        return None
+    if not in_range(number):
+        out.append((sec_name, f"{label} names {key} {value!r}, outside "
+                              f"its range — {range_words}"))
+        return None
+    return number
+
+
+def _scene_environment_problems(doc: dict) -> list[tuple[str, str]]:
+    """The declared environments of one record, and the panels'
+    references to them (issue #2580): the rows of any section data
+    carrying an `environments` table (the story-scene type's panels
+    step). Environment ids must be unique within the scene, a panel
+    naming an environment the scene does not declare is a problem,
+    and the perspective data (a horizon, a depth scale) is judged
+    as numbers in their ranges — the derivation that will read them
+    (issue #2577) reads data the check has stood behind. Like the
+    panel graph, a broken environment is `dd check`'s to report,
+    not the table machinery's to refuse at save time."""
+    out: list[tuple[str, str]] = []
+    sections = doc.get("sections")
+    if not isinstance(sections, dict):
+        return out
+    declared: set[str] = set()
+    for sec_name, section in sections.items():
+        if not isinstance(section, dict):
+            continue
+        data = section.get("data")
+        if not isinstance(data, dict):
+            continue
+        rows = data.get("environments")
+        if not isinstance(rows, list):
+            continue
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            eid = row.get("id")
+            label = (f"environment {eid.strip()!r}"
+                     if isinstance(eid, str) and eid.strip() else "an environment")
+            if not isinstance(eid, str) or not eid.strip():
+                out.append((sec_name, "an environment has no id"))
+                continue
+            eid = eid.strip()
+            if eid in declared:
+                out.append((sec_name, f"environment {eid!r} is listed twice"))
+            declared.add(eid)
+            _table_number(row, "horizon", label, sec_name, out,
+                          range_words="a horizon is a number from 0 to 1, "
+                                      "the share of the frame's height the "
+                                      "horizon stands down from the top",
+                          in_range=lambda n: 0.0 <= n <= 1.0)
+            _table_number(row, "depth_scale", label, sec_name, out,
+                          range_words="a depth scale is a number from 0 to 1, "
+                                      "the share of its foreground height a "
+                                      "subject keeps at the background plane",
+                          in_range=lambda n: 0.0 <= n <= 1.0)
+    for sec_name, section in sections.items():
+        if not isinstance(section, dict):
+            continue
+        data = section.get("data")
+        if not isinstance(data, dict):
+            continue
+        rows = data.get("panels")
+        if not isinstance(rows, list):
+            continue
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            env = row.get("environment")
+            if not isinstance(env, str) or not env.strip():
+                continue
+            pid = row.get("id")
+            label = (f"panel {pid.strip()!r}"
+                     if isinstance(pid, str) and pid.strip() else "a panel")
+            if env.strip() not in declared:
+                out.append((sec_name, f"{label} names environment "
+                                      f"{env.strip()!r}, which this scene "
+                                      "does not declare"))
+    return out
+
+
+def _scene_placement_problems(doc: dict,
+                              declared: set[str]) -> list[tuple[str, str]]:
+    """The authored placements of one record, judged against the
+    scene's panels and their casts (issues #2582, #2564): the rows
+    of any section data carrying a `placements` table (the
+    story-scene type's panels step). A placement's panel must be
+    declared; its subject must be in that panel's cast — a vacated
+    placement excepted, since its point is that the subject has
+    left the cast — its depth must stand in the placement
+    vocabulary (style/panels.py's, read the way the camera
+    vocabulary is read), and its numbers in their ranges: a
+    position as a share of the frame, a height and an authored
+    scale as numbers above 0. Like the panel graph, a broken
+    placement is `dd check`'s to report, not the table machinery's
+    to refuse at save time."""
+    from depthdriver.style.panels import PANEL_DEPTH_WORDS
+
+    out: list[tuple[str, str]] = []
+    sections = doc.get("sections")
+    if not isinstance(sections, dict):
+        return out
+    casts: dict[str, set[str]] = {}
+    for section in sections.values():
+        if not isinstance(section, dict):
+            continue
+        data = section.get("data")
+        if not isinstance(data, dict):
+            continue
+        rows = data.get("panels")
+        if not isinstance(rows, list):
+            continue
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            pid = row.get("id")
+            if not isinstance(pid, str) or not pid.strip():
+                continue
+            cast = row.get("cast")
+            if isinstance(cast, str):
+                cast = cast.splitlines()
+            casts[pid.strip()] = {str(c).strip() for c in cast or []
+                                  if str(c).strip()}
+    for sec_name, section in sections.items():
+        if not isinstance(section, dict):
+            continue
+        data = section.get("data")
+        if not isinstance(data, dict):
+            continue
+        rows = data.get("placements")
+        if not isinstance(rows, list):
+            continue
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            panel = row.get("panel")
+            if not isinstance(panel, str) or not panel.strip():
+                out.append((sec_name, "a placement names no panel"))
+                continue
+            panel = panel.strip()
+            label = f"the placement on panel {panel!r}"
+            if panel not in declared:
+                out.append((sec_name, f"a placement names panel {panel!r}, "
+                                      "which this scene does not declare"))
+                continue
+            subject = row.get("subject")
+            if not isinstance(subject, str) or not subject.strip():
+                out.append((sec_name, f"{label} names no subject"))
+            else:
+                subject = subject.strip()
+                if not row.get("vacated") \
+                        and subject not in casts.get(panel, set()):
+                    out.append((sec_name, f"{label} names {subject!r}, who is "
+                                          "not in that panel's cast — a "
+                                          "placement places a cast member (a "
+                                          "vacated placement may name someone "
+                                          "who has left the cast)"))
+            depth = row.get("depth")
+            if isinstance(depth, str) and depth.strip() \
+                    and depth.strip() not in PANEL_DEPTH_WORDS:
+                out.append((sec_name, f"{label} names depth {depth.strip()!r}, "
+                                      "which the placement vocabulary does "
+                                      "not hold — its depths are: "
+                                      f"{', '.join(PANEL_DEPTH_WORDS)}"))
+            for key, words in (
+                    ("x", "a position is a number from 0 to 1, the share "
+                          "of the frame's width from the left"),
+                    ("y", "a position is a number from 0 to 1, the share "
+                          "of the frame's height from the top")):
+                _table_number(row, key, label, sec_name, out,
+                              range_words=words,
+                              in_range=lambda n: 0.0 <= n <= 1.0)
+            _table_number(row, "height", label, sec_name, out,
+                          range_words="a standing height is a number above "
+                                      "0, the share of the frame's height "
+                                      "the subject stands at scale 1",
+                          in_range=lambda n: n > 0.0)
+            _table_number(row, "scale", label, sec_name, out,
+                          range_words="an authored scale is a number above "
+                                      "0, the multiple of the subject's "
+                                      "standing height the panel draws "
+                                      "them at",
+                          in_range=lambda n: n > 0.0)
     return out
 
 
