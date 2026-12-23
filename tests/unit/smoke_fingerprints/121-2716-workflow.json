@@ -5,7 +5,7 @@
   ],
   "note": "The fingerprints the cases carried until the agent-surface friction slice (issues #2716, #2717): the agent backend's answer wait re-reads an answer file that does not parse yet instead of ending the job, and every MCP root tool's surface states each operation's arguments beside its purpose \u2014 depthdriver/drivers/backends.py and depthdriver/mcp/server.py stand in the exercised code the derivation reads, so the cases' fingerprints moved. The readings do not move: the cures change the wait's patience and the surface's statement, not any judge's verdict. Entries recorded under the old fingerprints read stale and are owed one re-run under the code as it now stands. Recorded on the merged tree: the move first took 120 on its own branch, and DD #2745's landing took 120 for its workflow share in the same window, so this record stands re-derived over that landing \u2014 its superseded values are the merged chain's, its number the next.",
   "pin": "PRE_2716_WORKFLOW_FINGERPRINTS",
-  "seq": null,
+  "seq": 121,
   "supersedes": {
     "workflow:ace-step-1.5-turbo": "68c7cdfd8647d2a8",
     "workflow:direct3d-v3-1536": "31b2dfebfe423961",
