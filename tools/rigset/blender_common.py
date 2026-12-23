@@ -12,8 +12,8 @@ rested on them would be circular.
 """
 import math
 
-# The rig stage's skeleton (depthdriver/blender/rig_mesh.py's BONE_NAMES
-# form): the walk bones plus the jaw.
+# The skeleton the rig stage fits, as the pose specs name it: the
+# walk bones plus the jaw.
 BONES = ("thigh.L", "thigh.R", "shin.L", "shin.R", "foot.L", "foot.R",
          "upper_arm.L", "upper_arm.R", "jaw")
 
@@ -33,8 +33,8 @@ REGION_BONES = {
 }
 BONE_REGION = {bone: region for region, bones in REGION_BONES.items() for bone in bones}
 
-# The animate stage's walk-row keys against the bones they turn
-# (rig_mesh.py's ROW_TO_BONE).
+# The animate stage's walk-row keys against the bones they turn —
+# the same mapping the rig stage poses under.
 ROW_TO_BONE = (("thigh_l", "thigh.L"), ("thigh_r", "thigh.R"), ("shin_l", "shin.L"),
                ("shin_r", "shin.R"), ("foot_l", "foot.L"), ("foot_r", "foot.R"),
                ("arm_l", "upper_arm.L"), ("arm_r", "upper_arm.R"))

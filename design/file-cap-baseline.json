@@ -3599,6 +3599,18 @@
     "bytes": 13689
   },
   {
+    "path": "tools/rigset/verify.py",
+    "bytes": 17623,
+    "raises": [
+      {
+        "from": null,
+        "to": 17623,
+        "reason": "the rig set's tooling row added to design/code-map.md (DD #2708)",
+        "issue": "#2708"
+      }
+    ]
+  },
+  {
     "path": "tools/roadmap_check.py",
     "bytes": 19224,
     "raises": [

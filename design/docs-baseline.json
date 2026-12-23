@@ -193,7 +193,7 @@
   },
   {
     "path": "design/code-map.md",
-    "bytes": 14809,
+    "bytes": 14981,
     "raises": [
       {
         "from": 12272,
@@ -422,6 +422,12 @@
         "to": 14809,
         "reason": "the detached agent-route run (issue #2720): the code-map sync records the new module depthdriver/drivers/agentrun.py on the Drivers row \u2014 one tick added, the map's line grows by its own text",
         "issue": "#2720"
+      },
+      {
+        "from": 14809,
+        "to": 14981,
+        "reason": "the rig set's tooling row added to design/code-map.md (DD #2708)",
+        "issue": "#2708"
       }
     ]
   },
