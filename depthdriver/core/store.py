@@ -646,6 +646,10 @@ class Store:
                         or not isinstance(sup.get("replaced_by"), str):
                     raise ValueError("a ref's superseded mark needs its stamp (at) "
                                      "and the entry that replaced it (replaced_by)")
+            if "tags" in entry:
+                if not isinstance(entry["tags"], list) \
+                        or any(not isinstance(tag, str) for tag in entry["tags"]):
+                    raise ValueError("a ref's tags must be a list of words")
         for rule in refs["ref_rules"]:
             if not isinstance(rule, dict) or not isinstance(rule.get("when"), dict) \
                     or not isinstance(rule.get("use"), list) \

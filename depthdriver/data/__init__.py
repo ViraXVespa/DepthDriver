@@ -48,7 +48,7 @@ from depthdriver.data.refs import (  # noqa: F401  (the data layer's refs surfac
     remove_family, remove_ref, remove_ref_rule, remove_signature,
     rule_feed, rule_matches, rule_words, run_pool, seed_ref, set_family,
     set_ref_rules, subject_fills, subject_folder, subject_ref_rules,
-    subject_signatures,
+    subject_signatures, tag_ref,
     type_ref_rules, use_words, validate_family,
     validate_ref_declaration, validate_rule, workflow_ref_declaration,
 )

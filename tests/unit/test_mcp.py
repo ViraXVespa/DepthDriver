@@ -416,6 +416,25 @@ class McpCase(GameCase):
         self.assertEqual([(r["family"], r["slot"]) for r in packet["refs"]],
                          [("identity", "front")])
 
+    def test_refs_tags_record_a_sort_and_the_pick_selects_by_it(self):
+        # Issue #2561: tags filed at refs_add and recorded after the fact
+        # by refs_tag; a prompt packet picked by a tag is fed the tagged
+        # entries — the sort, applied as a selection.
+        self.call("refs_add", {"type": "coin", "id": "gold", "file": str(self.pic),
+                               "family": "identity", "slot": "front",
+                               "tags": ["film-design"]}, write=True)
+        self.call("refs_add", {"type": "coin", "id": "gold", "file": str(self.pic2)},
+                  write=True)
+        self.call("refs_tag", {"type": "coin", "id": "gold", "name": "blue.png",
+                               "add": ["film-design"]}, write=True)
+        packet = self.call("prompt", {"type": "coin", "id": "gold", "step": "art",
+                                      "kind": "still", "seed": 7,
+                                      "pick": ["film-design"]})
+        self.assertEqual([r["name"] for r in packet["refs"]],
+                         ["red.png", "blue.png"])
+        self.assertTrue(all(r["chose"] == "pick" for r in packet["refs"]))
+        self.assertTrue(all(r["tags"] == ["film-design"] for r in packet["refs"]))
+
     def test_prompt_packet_names_identity_declares_parts_and_states_premises(self):
         """Issue #2063: a fresh subject's packet names whose prompt it is,
         declares its portable parts against the local route's cargo, and

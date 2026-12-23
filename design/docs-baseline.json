@@ -475,7 +475,7 @@
   },
   {
     "path": "design/game-data.md",
-    "bytes": 78046,
+    "bytes": 79159,
     "raises": [
       {
         "from": 73842,
@@ -512,6 +512,12 @@
         "to": 78046,
         "reason": "the decision-name index lands in the data export (#1911): export_decisions and the export's decisions key in depthdriver/data/__init__.py, the export command/tool descriptions naming it, and the docs that state what data.json carries (docs/EXPORT.md, design/dialogue-choices.md, design/story-scenes.md, design/game-data.md, with the MCP inventory and docs index regenerated)",
         "issue": "#1911"
+      },
+      {
+        "from": 78046,
+        "to": 79159,
+        "reason": "issue #2561: refs pool tags land \u2014 the data layer (refs.py's verbs and assembly, the store's write-path check), the MCP and CLI surfaces, and the docs that state them (the MCP doc's refs_tag rows, the game-data design's record and selection sections, the regenerated index) grow by the change's own text; re-banked on the merged tree over the sound slice's landing",
+        "issue": "#2561"
       }
     ]
   },
@@ -559,7 +565,7 @@
   },
   {
     "path": "design/mcp-server.md",
-    "bytes": 120714,
+    "bytes": 120345,
     "raises": [
       {
         "from": 99404,
@@ -707,9 +713,9 @@
       },
       {
         "from": 119500,
-        "to": 120714,
-        "reason": "DD #2720: the detached agent-route run \u2014 server.py's generate_start handoff and run_starter seam; design/mcp-server.md's ownership paragraph (growth record design/baseline-growth.d/2720-agent-run-detached.json)",
-        "issue": "#2720"
+        "to": 120345,
+        "reason": "issue #2561: refs pool tags land \u2014 the data layer (refs.py's verbs and assembly, the store's write-path check), the MCP and CLI surfaces, and the docs that state them (the MCP doc's refs_tag rows, the game-data design's record and selection sections, the regenerated index) grow by the change's own text; re-banked on the merged tree over the sound slice's landing",
+        "issue": "#2561"
       }
     ]
   },
@@ -779,7 +785,7 @@
   },
   {
     "path": "design/suite-map.md",
-    "bytes": 18597,
+    "bytes": 18537,
     "raises": [
       {
         "from": null,
@@ -840,12 +846,6 @@
         "to": 18537,
         "reason": "the sound slice's generated surfaces: the code-map sync records sound_classes.py and sound_finish.py on the Package shell row, and the suite record names the slice's two test modules (DD #2702, DD #2703)",
         "issue": "#2702"
-      },
-      {
-        "from": 18537,
-        "to": 18597,
-        "reason": "DD #2720: the suite record gains the test_agentrun row the SuiteMapAgreement pin requires (growth record design/baseline-growth.d/2720-suite-map-row.json)",
-        "issue": "#2720"
       }
     ]
   },
@@ -997,7 +997,7 @@
   },
   {
     "path": "docs/INDEX.md",
-    "bytes": 50703,
+    "bytes": 50973,
     "raises": [
       {
         "from": 44717,
@@ -1124,6 +1124,12 @@
         "to": 50703,
         "reason": "issue #2546: the what-it-does index regenerates with the derivations design among its sources, re-derived on the merged tree over #2650's landed growth",
         "issue": "#2546"
+      },
+      {
+        "from": 50703,
+        "to": 50973,
+        "reason": "issue #2561: refs pool tags land \u2014 the data layer (refs.py's verbs and assembly, the store's write-path check), the MCP and CLI surfaces, and the docs that state them (the MCP doc's refs_tag rows, the game-data design's record and selection sections, the regenerated index) grow by the change's own text; re-banked on the merged tree over the sound slice's landing",
+        "issue": "#2561"
       }
     ]
   },
