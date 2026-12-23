@@ -1,7 +1,7 @@
 [
   {
     "path": "CONTRIBUTING.md",
-    "bytes": 36478,
+    "bytes": 36664,
     "raises": [
       {
         "from": 33873,
@@ -38,6 +38,12 @@
         "to": 36478,
         "reason": "DD #2712: the front doors state the standing forms whole and name the standing routes; the protocol's desk names corrected to the repos' names",
         "issue": "#2712"
+      },
+      {
+        "from": 36478,
+        "to": 36664,
+        "reason": "the landing-head form restated where the PR path is described (issue #2317): check_pr's CI paragraph and partition pin, and CONTRIBUTING's verify section, state the landing form beside the affected form, as the diff-stale judge required in the same change",
+        "issue": "#2317"
       }
     ]
   },
