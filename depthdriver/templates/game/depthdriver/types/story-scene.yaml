@@ -158,6 +158,11 @@ steps:
       label: Action (what happens)
       kind: long
       help: What happens in this panel, written as the action notation — one step per line, who moves, in your spelled-out words, ending where; props declared once by key and referred to as @key; a camera step and a hold step stand in the same text. It is the video leg's direction, kept distinct from the description above — the film compile renders it into the clip's prompt, and the still's packet never carries it — a still is made from the description alone, so a panel is directed twice, once as a picture and once as a moment. dd check judges it as the notation, so a broken step is caught there rather than silently dropped by the leg that animates the panel.
+    - key: seconds
+      label: Length (seconds)
+      kind: number
+      step: 0.5
+      help: How long this panel's clip runs, in seconds — the panel's hold, in the units the film leg consumes. The compiled segment carries it over the run's one length, and the panel's spoken lines fit to it. Leave blank to say nothing — the run's length stands, or the workflow's saved length where the run names none.
     - key: clip
       label: Make a clip
       kind: bool
@@ -369,6 +374,10 @@ steps:
       label: Dialogue keys
       kind: list
       help: The dialogue keys spoken on this beat, in order, one per line.
+    - key: sync
+      label: Sync (optional)
+      kind: text
+      help: What this beat's lines land against — a panel, a moment in the panel's action, a cue — in your own words. It rides the film plan on the beat's lines as data, so the legs that execute the scene land the lines on the moment named instead of a default; nothing speaks it in a prompt. Leave blank when the lines simply play over the beat's panel.
     - key: decision
       label: Decision (optional)
       kind: text

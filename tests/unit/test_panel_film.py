@@ -232,30 +232,79 @@ class LipSyncCompile(FilmCase):
         self.assertIn("player character", notes)
         self.assertIn("not-a-line", notes)
 
-class AuthoredAction(FilmCase):
-    """Issue #2541: the panel row's `action` field is the action
-    notation's home — its words composed into the clip's prompt,
-    never into the still's packet, which is made from the
-    description alone."""
+class AuthoredTiming(FilmCase):
+    """Issues #2541 and #2540: a panel row's action and timing stand
+    as authored data. The row's `action` field is the notation's
+    home — its words composed into the clip's prompt, never into
+    the still's packet. The row's length in seconds stands over
+    the run's one length on its segment, and the panel's spoken
+    lines fit to it. A beat's sync point rides the plan on its
+    lines, as data naming what they land against."""
 
     ACTION = ("receptionist: holds out the token "
               "[ends: the token held out, waiting]")
 
     def setUp(self):
         super().setUp()
+        doc = self.store.load("guild-receptionist")
+        doc["sections"]["dialog"]["data"] = {"lines": [
+            {"key": "warning", "text": "Put that back, right now."},
+            {"key": "claim", "text": "The bins are mine, keeper."},
+        ]}
+        self.store.save(doc)
         doc = self.store.load("caught-at-the-bins")
         panels = [dict(r) for r in PANELS]
+        panels[1]["seconds"] = 9
         panels[1]["action"] = self.ACTION
         doc["sections"]["panels"]["data"] = {"panels": panels}
+        doc["sections"]["script"]["data"] = {"beats": [
+            {"panel": "caught", "speaker": "guild-receptionist",
+             "lines": ["warning"], "sync": "as the token changes hands"},
+            {"panel": "", "speaker": "guild-receptionist",
+             "lines": ["claim"]},
+        ]}
         self.store.save(doc)
         self.doc = self.store.load("caught-at-the-bins")
         self.approve_picture("bins")
         self.approve_picture("caught")
 
+    def caught_segment(self, plan):
+        return next(s for s in plan["segments"] if s["panel"] == "caught")
+
+    def test_the_rows_length_stands_over_the_runs(self):
+        plan = film_comp.compile_scene(self.game, self.store, self.doc,
+                                       "panels", seconds=3)
+        by_panel = {s["panel"]: s for s in plan["segments"]}
+        self.assertEqual(by_panel["caught"]["seconds"], 9)
+        self.assertEqual(by_panel["bins"]["seconds"], 3)
+        one = film_comp.compile_panel(self.game, self.store, self.doc,
+                                      "panels", "caught", seconds=3)
+        self.assertEqual(one["segments"][0]["seconds"], 9)
+
+    def test_the_panels_lines_fit_to_its_authored_length(self):
+        plan = film_comp.compile_scene(self.game, self.store, self.doc,
+                                       "panels")
+        seg = self.caught_segment(plan)
+        self.assertEqual(seg["seconds"], 9)
+        self.assertTrue(seg["lines"])
+        for line in seg["lines"]:
+            self.assertEqual(line["track"]["fit"], "segment")
+        total = sum(l["track"]["seconds"] for l in seg["lines"])
+        self.assertAlmostEqual(total, 9, places=2)
+
+    def test_a_beats_sync_point_rides_its_lines(self):
+        plan = film_comp.compile_scene(self.game, self.store, self.doc,
+                                       "panels")
+        seg = self.caught_segment(plan)
+        by_key = {l["track"]["key"]: l for l in seg["lines"]}
+        self.assertEqual(by_key["warning"]["sync"],
+                         "as the token changes hands")
+        self.assertNotIn("sync", by_key["claim"])
+
     def test_the_action_stands_in_the_clip_prompt_and_not_the_stills(self):
         plan = film_comp.compile_scene(self.game, self.store, self.doc,
                                        "panels")
-        seg = next(s for s in plan["segments"] if s["panel"] == "caught")
+        seg = self.caught_segment(plan)
         self.assertIn("holds out the token", seg["prompt"])
         fields = self.doc["sections"]["panels"]["data"]
         row = next(r for r in fields["panels"] if r["id"] == "caught")
