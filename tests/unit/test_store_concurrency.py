@@ -107,6 +107,27 @@ class ContractOnBothBackends(unittest.TestCase):
             with self.subTest(backend=backend):
                 self.run_on(backend, body)
 
+    def test_a_merge_carries_the_stored_creation_stamp(self):
+        def body(a: Store, b: Store, c: Store) -> None:
+            a.create("slime", "Green Slime", by="first-writer")
+            mine = a.load("green-slime")
+            theirs = b.load("green-slime")
+            theirs["name"] = "Renamed By The Studio"
+            b.save(theirs)
+            # The stale writer's copy carries a false stamp; a merge is
+            # not its route onto the record (issue #2547).
+            mine["created"] = "1999-01-01T00:00:00+00:00"
+            mine["created_by"] = "an-impostor"
+            mine["prompts"]["detail"] = "written by the agent"
+            a.save(mine)
+            stored = c.load("green-slime")
+            self.assertEqual(stored["created_by"], "first-writer")
+            self.assertNotEqual(stored["created"], "1999-01-01T00:00:00+00:00")
+            self.assertEqual(stored["prompts"]["detail"], "written by the agent")
+        for backend in ("files", "sqlite"):
+            with self.subTest(backend=backend):
+                self.run_on(backend, body)
+
     def test_stale_save_same_field_is_refused_and_loses_nothing(self):
         def body(a: Store, b: Store, c: Store) -> None:
             a.create("slime", "Green Slime")

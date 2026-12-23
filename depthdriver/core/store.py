@@ -23,6 +23,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 
+from depthdriver.config.host import who
 from depthdriver.config.load import Game
 from depthdriver.config.schema import validate as validate_schema
 from depthdriver.core.backends import (INDEX_SCHEMA, RevisionConflict, _marks_rows, _read,
@@ -121,8 +122,12 @@ def _dig(doc: dict, dotted: str) -> object:
 # the revision is the save's own bookkeeping, `updated` is stamped at
 # write time, and the sign-off field carries the later writer's name
 # when they signed their edit (the _sign rule) — the other writer's
-# signature stands when the later writer signed nothing new.
-_SYSTEM_FIELDS = ("rev", "updated", "updated_by")
+# signature stands when the later writer signed nothing new. The
+# creation pair (`created`, `created_by`, issue #2547) is the same
+# shape pointed the other way: stamped once by create, and a merge
+# carries the stored stamp — a later save never moves a record's
+# creation.
+_SYSTEM_FIELDS = ("rev", "updated", "updated_by", "created", "created_by")
 
 
 def _merge_lists(base: list, mine: list, theirs: list) -> list:
@@ -544,6 +549,13 @@ class Store:
         project = doc.get("project")
         if project is not None and (not isinstance(project, str) or not project.strip()):
             raise ValueError("project must be the id of the project the record belongs to, or nothing")
+        # Creation provenance (#2547): the stamp create put on the
+        # record, or nothing — absent is a record written before the
+        # fields existed, unstated, loading as it always did.
+        for field in ("created", "created_by"):
+            stamp = doc.get(field)
+            if stamp is not None and (not isinstance(stamp, str) or not stamp.strip()):
+                raise ValueError(f"{field} must be words (the creation stamp), or nothing")
         if not isinstance(doc.get("id"), str) or not _ID.fullmatch(doc["id"]):
             raise ValueError(f"id must match {_ID.pattern}")
         if "chain" in doc:
@@ -899,6 +911,16 @@ class Store:
                 merged["updated_by"] = doc["updated_by"]
         elif stored.get("updated_by") is not None:
             merged["updated_by"] = stored["updated_by"]
+        # The creation stamp is the stored record's fact, never the
+        # incoming document's: a merge carries the stored stamp whole,
+        # and only a stored record carrying none (written before the
+        # fields existed) takes the incoming document's, if it has one.
+        for field in ("created", "created_by"):
+            stamp = stored.get(field)
+            if stamp is None:
+                stamp = doc.get(field)
+            if stamp is not None:
+                merged[field] = stamp
         return merged, stored_rev
 
     def _save_one(self, doc: dict) -> dict:
@@ -1081,7 +1103,8 @@ class Store:
                 self._flag_linked(doc)
         return docs
 
-    def create(self, type_name: str, name: str, subject_id: str | None = None, template: str | None = None) -> dict:
+    def create(self, type_name: str, name: str, subject_id: str | None = None, template: str | None = None,
+               by: str | None = None) -> dict:
         if type_name not in self.game.types:
             raise ValueError(f"unknown type {type_name!r}")
         if not name or not name.strip():
@@ -1103,6 +1126,28 @@ class Store:
                         "sent": [], "dirty": {"hard": [], "soft": []}, "review": {}, "pictures": {}})
         else:
             doc = self.blank(type_name, subject_id, name.strip())
+        # The creation stamp (issue #2547): when this record came to
+        # be, and whose act it was — the change record's at/by fact at
+        # the record's own level, so a read of the record answers who
+        # and when without the store's history. Stamped here, the one
+        # creation path every surface shares, on blank and template
+        # copies alike: a copy is a new record, so it sheds the
+        # template's stamp with its rev. The actor resolves the _sign
+        # rule's way (the caller's `by`, else the host file's [me]
+        # name); no name known, none recorded — the date always stands.
+        doc["created"] = now()
+        doc.pop("created_by", None)
+        # The creation is the record's first write, so its signature
+        # is the creator's too: the change record's creation entry
+        # takes its actor from `updated_by`, and an unsigned creation
+        # is why those entries named nobody. A template copy sheds the
+        # template's signature with its stamp — the copy's first write
+        # is this creation, signed by its creator or by nobody.
+        doc.pop("updated_by", None)
+        actor = (by or "").strip() or who()
+        if actor:
+            doc["created_by"] = actor
+            doc["updated_by"] = actor
         return self.save(doc, propagate=False)
 
     def remove(self, subject_id: str, *, by: str | None = None) -> dict:
