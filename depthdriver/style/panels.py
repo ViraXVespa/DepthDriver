@@ -47,9 +47,10 @@ in, so the location's continuity is the storyboard's data rather
 than prose repeated per panel; and a scene's *placements* place
 each cast subject in a panel — where in the frame, at what depth,
 at what size — the placement's height fed by the subject's standing
-dimension information and its authored scale (issue #2564) standing
-as the override on the derived default the perspective derivation
-(issue #2577) will compute. Both tables live on the panels step the
+dimension information, its size derived from where it stands under
+the environment's perspective (issue #2577) and its authored scale
+(issue #2564) standing as the override on that derived default.
+Both tables live on the panels step the
 way treatments do, and the composition speaks both: the
 environment's words as the panel's environment layer, ahead of the
 panel's own words, and each placement as direction after the cast's
@@ -144,6 +145,18 @@ PANEL_DEPTH_WORDS = {
     "foreground": "in the foreground",
     "midground": "in the midground",
     "background": "in the background",
+}
+
+# Where a depth plane stands on the depth reading the perspective
+# derivation (issue #2577) computes over: the foreground limit, the
+# midpoint, the background limit. The plane is the coarse form of a
+# placement's depth; where the placement states where it stands down
+# the frame and the environment states its horizon, the ground-plane
+# reading between the two is the finer form (derived_factor, below).
+PANEL_DEPTH_READINGS = {
+    "foreground": 1.0,
+    "midground": 0.5,
+    "background": 0.0,
 }
 
 # The layers a character-slot panel is made in (design/story-scenes.md):
@@ -302,6 +315,60 @@ def _scale_clause(multiple: float) -> str:
     return f"at {_multiple_phrase(multiple)} their standing height"
 
 
+def _derived_clause(multiple: float) -> str:
+    """A derived factor as its clause: the scale clause attributed
+    to the derivation — 'at half their standing height by the
+    place's depth' — so a packet's reader can tell the place's
+    dial from the author's (issue #2577)."""
+    return f"{_scale_clause(multiple)} by the place's depth"
+
+
+def derived_factor(env: dict | None, row: dict) -> float | None:
+    """The multiple the environment's perspective derives for one
+    placement (issue #2577): the share of its standing height a
+    subject keeps at the depth it stands, computed from the
+    environment's perspective data — or None when no derivation
+    stands (the panel names no environment, or the environment
+    states no depth scale), in which case a placement's size is
+    exactly what its height and authored scale state.
+
+    The depth reading t runs 0 at the background limit to 1 at the
+    foreground limit. Where the placement states where it stands
+    down the frame (`y`) and the environment states its horizon,
+    the reading is the ground plane's: the horizon is the far
+    limit, the frame's bottom the near one, and t is the share of
+    that span the placement has crossed. Where either is absent,
+    the named plane is the reading (PANEL_DEPTH_READINGS; a blank
+    depth reads as the type's declared default, midground; a depth
+    outside the vocabulary derives nothing — `dd check` reports it
+    on the scene).
+
+    Shrink across depth is multiplicative — a figure halves, then
+    halves again — so the factor crosses from 1 at the foreground
+    to the depth scale at the background geometrically:
+    depth_scale ** (1 - t). The midground keeps the square root of
+    the depth scale, the perspective midpoint, not the arithmetic
+    one."""
+    if env is None:
+        return None
+    depth_scale = _as_number(env.get("depth_scale"))
+    if depth_scale is None:
+        return None
+    y = _as_number(row.get("y"))
+    horizon = _as_number(env.get("horizon"))
+    if y is not None and horizon is not None and horizon < 1.0:
+        t = (y - horizon) / (1.0 - horizon)
+    else:
+        plane = str(row.get("depth") or "").strip() or "midground"
+        t = PANEL_DEPTH_READINGS.get(plane)
+        if t is None:
+            return None
+    t = min(1.0, max(0.0, t))
+    if t >= 1.0:
+        return 1.0
+    return depth_scale ** (1.0 - t)
+
+
 def _percent(share: float) -> str:
     """A share of the frame as a percent: '60%', '120%', '12.5%'."""
     return f"{share * 100:g}%"
@@ -331,7 +398,8 @@ def _down_phrase(y: float | None) -> str | None:
     return "low in the frame"
 
 
-def placement_words(store, panel: str, fields: dict | None) -> list[str]:
+def placement_words(store, panel: str, fields: dict | None,
+                    env: dict | None = None) -> list[str]:
     """The placement sentences of one panel (issues #2582, #2564):
     one per placement row naming the panel, in row order, then the
     panel's scale relation when its placements state one.
@@ -340,17 +408,24 @@ def placement_words(store, panel: str, fields: dict | None) -> list[str]:
     frame (its position in thirds, its depth plane by name) and the
     size they take up — the placement's height, the subject's
     standing dimension stated as a share of the frame's height,
-    multiplied by the row's authored scale (issue #2564: the
-    multiple that overrides the derived default), spoken as a share
-    of the frame and, where the scale moves it, as the multiple of
-    their standing height beside it. The exact numbers stand in the
-    table, the storyboard's data; the packet carries the phrases,
-    the way the camera's named values ride as phrases. A vacated
+    multiplied by the row's effective multiple, spoken as a share
+    of the frame and, where the multiple moves it, as the multiple
+    of their standing height beside it. The effective multiple is
+    the row's authored scale where the row states one (issue
+    #2564: the multiple that overrides the derived default) and
+    the perspective derivation's factor where it states none
+    (issue #2577: derived_factor, read against the environment the
+    panel names — the caller passes the row it resolved, `env`).
+    A derived multiple is attributed in its clause ('by the
+    place's depth'); an authored one stands bare, the author's
+    own dial. The exact numbers stand in the table, the
+    storyboard's data; the packet carries the phrases, the way the
+    camera's named values ride as phrases. A vacated
     placement speaks the empty place: the subject is gone from where
-    they stood. When two or more placed subjects carry heights that
+    they stood. When two or more placed subjects carry sizes that
     differ by half again or more, the relation is stated once, from
     the tallest to the shortest — scale relations are the panel's
-    authored facts, and the packet says them rather than leaving
+    facts as drawn, and the packet says them rather than leaving
     each panel's prose to imply them.
 
     A placement naming a subject with no record behind it is refused
@@ -388,16 +463,24 @@ def placement_words(store, panel: str, fields: dict | None) -> list[str]:
             continue
         height = _as_number(r.get("height"))
         scale = _as_number(r.get("scale"))
-        multiple = scale if scale is not None else 1.0
+        derived = derived_factor(env, r) if scale is None else None
+        multiple = scale if scale is not None else derived
+        if multiple is None:
+            clause = None
+        elif derived is not None:
+            clause = _derived_clause(multiple)
+        else:
+            clause = _scale_clause(multiple)
         sentence = f"{cid} stands" + (f" {place}" if place else "")
         if height is not None:
-            sentence += (f", taking up {_percent(height * multiple)} of the "
+            spoken = height * multiple if multiple is not None else height
+            sentence += (f", taking up {_percent(spoken)} of the "
                          "frame's height")
-            if scale is not None and abs(multiple - 1.0) > 1e-9:
-                sentence += f" ({_scale_clause(multiple)})"
-            heights.append((cid, height * multiple))
-        elif scale is not None and abs(multiple - 1.0) > 1e-9:
-            sentence += f", {_scale_clause(multiple)}"
+            if clause is not None and abs(multiple - 1.0) > 1e-9:
+                sentence += f" ({clause})"
+            heights.append((cid, spoken))
+        elif clause is not None and abs(multiple - 1.0) > 1e-9:
+            sentence += f", {clause}"
         bits.append(sentence)
     if len(heights) >= 2:
         tallest = max(heights, key=lambda h: h[1])
@@ -513,7 +596,7 @@ def panel_words(game, store, panel: str, row: dict, layer: str | None = None,
     if words:
         bits.append(words)
     if fields is not None:
-        bits.extend(placement_words(store, panel, fields))
+        bits.extend(placement_words(store, panel, fields, env=env))
         bits.extend(treat_mod.spoken_treatments(fields, panel, layer,
                                                 frames=treatment_frames))
     return ". ".join(bits) + "." if bits else None
