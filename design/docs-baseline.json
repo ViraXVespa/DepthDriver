@@ -577,7 +577,7 @@
   },
   {
     "path": "design/mcp-server.md",
-    "bytes": 122320,
+    "bytes": 122649,
     "raises": [
       {
         "from": 99404,
@@ -740,6 +740,12 @@
         "to": 122320,
         "reason": "DD #2570: catalog_type read \u2014 the MCP inventory and prose in design/mcp-server.md grow by the new operation's rows, and docs/INDEX.md regenerates with them",
         "issue": "#2570"
+      },
+      {
+        "from": 122320,
+        "to": 122649,
+        "reason": "DD #2573: art_needs states a scene's art state in the state's own terms \u2014 the empty-by-design state in _art_step, the gate stated only on a step with something outstanding, and steps_empty in the counts",
+        "issue": "#2573"
       }
     ]
   },
