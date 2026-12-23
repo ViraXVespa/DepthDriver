@@ -749,7 +749,7 @@
   },
   {
     "path": "design/story-scenes.md",
-    "bytes": 29653,
+    "bytes": 34485,
     "raises": [
       {
         "from": 20357,
@@ -780,6 +780,12 @@
         "to": 29653,
         "reason": "the treatments system grows the files it extends: the scene check, the imaging CLI op table, the panel composition call sites, the film compile and job; design/story-scenes.md gains the treatments section",
         "issue": "#2550"
+      },
+      {
+        "from": 29653,
+        "to": 34485,
+        "reason": "the storyboard layers land (issues #2580, #2582, #2564): style/panels.py gains the environment and placement composition, drivers/run.py the environment lend, data/__init__.py the two scene judgments, design/story-scenes.md their design sections",
+        "issue": "#2580"
       }
     ]
   },

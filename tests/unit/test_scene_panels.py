@@ -38,13 +38,18 @@ BEATS = [
 VARIANTS = [{"name": "with-bread", "when": "has_bread", "panels": ["bins", "caught"]}]
 
 
-def filled_store(root, panels=None, beats=None, variants=None) -> Store:
+def filled_store(root, panels=None, beats=None, variants=None,
+                 environments=None, placements=None) -> Store:
     game = load_game(root)
     store = Store(game, Layout.real(game))
     store.create("story-scene", "Caught at the Bins", "caught-at-the-bins")
     doc = store.load("caught-at-the-bins")
-    doc["sections"]["panels"]["data"] = {
-        "panels": PANELS if panels is None else panels}
+    panel_data = {"panels": PANELS if panels is None else panels}
+    if environments is not None:
+        panel_data["environments"] = environments
+    if placements is not None:
+        panel_data["placements"] = placements
+    doc["sections"]["panels"]["data"] = panel_data
     doc["sections"]["script"]["data"] = {
         "beats": BEATS if beats is None else beats}
     doc["sections"]["variants"]["data"] = {
@@ -133,6 +138,129 @@ class PanelGraph(RootCase):
         result = run_check(load_game(self.root), "test")
         self.assertTrue(any("panel 'caught' is listed twice" in p
                             for p in result["problems"]), result["problems"])
+
+
+ENVIRONMENTS = [
+    {"id": "village", "description": "A cobbled village green at dawn.",
+     "art": "village-green", "horizon": 0.4, "depth_scale": 0.5},
+]
+LAYER_PANELS = [
+    dict(PANELS[0], environment="village"),
+    PANELS[1],
+]
+PLACEMENTS = [
+    {"panel": "caught", "subject": "guild-receptionist", "x": 0.8,
+     "y": 0.5, "depth": "foreground", "height": 0.6, "scale": 2},
+]
+
+
+class EnvironmentGraph(RootCase):
+    """The environment declaration is judged like the panel graph
+    (issues #2580, #2582, #2564): ids unique, a panel's environment
+    declared, the perspective data in range."""
+
+    def setUp(self):
+        self.root = template_game("Scene environments")
+
+    def problems(self, **kw):
+        kw.setdefault("panels", LAYER_PANELS)
+        kw.setdefault("environments", ENVIRONMENTS)
+        return dialog_problems(filled_store(self.root, **kw))
+
+    def test_a_declared_environment_and_its_panels_are_clean(self):
+        self.assertEqual(self.problems(), [])
+
+    def test_no_environments_no_problems(self):
+        self.assertEqual(self.problems(panels=PANELS, environments=[]), [])
+
+    def test_duplicate_environment_id(self):
+        problems = self.problems(environments=ENVIRONMENTS * 2)
+        self.assertTrue(any("environment 'village' is listed twice" in p
+                            for p in problems), problems)
+
+    def test_environment_with_no_id(self):
+        problems = self.problems(
+            environments=[{"description": "Nowhere in particular."}])
+        self.assertTrue(any("an environment has no id" in p
+                            for p in problems), problems)
+
+    def test_panel_naming_an_undeclared_environment(self):
+        problems = self.problems(environments=[])
+        self.assertTrue(any("panel 'bins' names environment 'village', "
+                            "which this scene does not declare" in p
+                            for p in problems), problems)
+
+    def test_horizon_outside_its_range(self):
+        problems = self.problems(
+            environments=[dict(ENVIRONMENTS[0], horizon=1.4)])
+        self.assertTrue(any("names horizon" in p and "0 to 1" in p
+                            for p in problems), problems)
+
+    def test_depth_scale_outside_its_range(self):
+        problems = self.problems(
+            environments=[dict(ENVIRONMENTS[0], depth_scale=-0.2)])
+        self.assertTrue(any("names depth_scale" in p for p in problems),
+                        problems)
+
+
+class PlacementGraph(RootCase):
+    """The placement table is judged the same way: its panel declared,
+    its subject in that panel's cast (a vacated placement excepted),
+    its depth in the vocabulary, its numbers in range."""
+
+    def setUp(self):
+        self.root = template_game("Scene placements")
+
+    def problems(self, **kw):
+        kw.setdefault("placements", PLACEMENTS)
+        return dialog_problems(filled_store(self.root, **kw))
+
+    def test_a_well_formed_placement_is_clean(self):
+        self.assertEqual(self.problems(), [])
+
+    def test_placement_naming_an_undeclared_panel(self):
+        problems = self.problems(
+            placements=[dict(PLACEMENTS[0], panel="nowhere")])
+        self.assertTrue(any("names panel 'nowhere', which this scene "
+                            "does not declare" in p for p in problems),
+                        problems)
+
+    def test_placement_with_no_panel(self):
+        problems = self.problems(placements=[{"subject": "x"}])
+        self.assertTrue(any("a placement names no panel" in p
+                            for p in problems), problems)
+
+    def test_placement_subject_outside_the_panels_cast(self):
+        problems = self.problems(
+            placements=[dict(PLACEMENTS[0], subject="watcher")])
+        self.assertTrue(any("names 'watcher', who is not in that "
+                            "panel's cast" in p for p in problems), problems)
+
+    def test_a_vacated_placement_may_name_a_subject_outside_the_cast(self):
+        rows = [dict(PLACEMENTS[0], subject="watcher", vacated=True)]
+        self.assertEqual(self.problems(placements=rows), [])
+
+    def test_depth_outside_the_vocabulary(self):
+        problems = self.problems(
+            placements=[dict(PLACEMENTS[0], depth="upstage")])
+        self.assertTrue(any("names depth 'upstage'" in p
+                            and "foreground, midground, background" in p
+                            for p in problems), problems)
+
+    def test_position_outside_its_range(self):
+        problems = self.problems(placements=[dict(PLACEMENTS[0], x=1.2)])
+        self.assertTrue(any("names x" in p and "0 to 1" in p
+                            for p in problems), problems)
+
+    def test_height_must_be_positive(self):
+        problems = self.problems(placements=[dict(PLACEMENTS[0], height=0)])
+        self.assertTrue(any("names height" in p and "above 0" in p
+                            for p in problems), problems)
+
+    def test_scale_must_be_positive(self):
+        problems = self.problems(placements=[dict(PLACEMENTS[0], scale=0)])
+        self.assertTrue(any("names scale" in p and "above 0" in p
+                            for p in problems), problems)
 
 
 class PanelGraphShapes(unittest.TestCase):

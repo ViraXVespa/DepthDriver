@@ -38,6 +38,25 @@ The row's structured camera direction (issue #2539) leads the words
 when the row names it: its shot size, angle and one camera move as
 named values, rendered by camera_words below — the checkable part
 of the direction, beside the framing's own words.
+
+The scene's layers stand as data beside the row (the Author's layer
+model, issues #2580, #2582 and #2564): a scene declares its
+*environments* once — a location's identity words, its art, its
+perspective data — and a panel row names the environment it stands
+in, so the location's continuity is the storyboard's data rather
+than prose repeated per panel; and a scene's *placements* place
+each cast subject in a panel — where in the frame, at what depth,
+at what size — the placement's height fed by the subject's standing
+dimension information and its authored scale (issue #2564) standing
+as the override on the derived default the perspective derivation
+(issue #2577) will compute. Both tables live on the panels step the
+way treatments do, and the composition speaks both: the
+environment's words as the panel's environment layer, ahead of the
+panel's own words, and each placement as direction after the cast's
+identity words. The environment's art lends its subject's approved
+picture the way the cast's does (environment_lend, beside
+cast_lend), and the run plan feeds it ahead of the cast — it is
+the frame the cast stands in.
 """
 from __future__ import annotations
 
@@ -112,6 +131,21 @@ PANEL_CAMERA_FIELDS = {
     "camera_speed": PANEL_SPEED_WORDS,
 }
 
+# The depth planes a placement can name (issues #2582, #2564): where
+# in the environment's depth a placed subject stands. A named
+# vocabulary like the camera's — the type's placements table declares
+# these as its depth column's options, the composition renders them
+# as the phrases below, and the scene check (`dd check`, in
+# data/__init__.py) judges a row's depth against the same list, so
+# the three readings are one list. The perspective derivation
+# (issue #2577) reads the plane as the coarse form of the placement's
+# depth; the environment's depth scale says what the planes cost.
+PANEL_DEPTH_WORDS = {
+    "foreground": "in the foreground",
+    "midground": "in the midground",
+    "background": "in the background",
+}
+
 # The layers a character-slot panel is made in (design/story-scenes.md):
 # the scene art behind the character, the art in front of them, and the mask
 # that says where in the frame they may show. A slot panel's pictures are
@@ -148,6 +182,51 @@ def panel_rows(fields: dict | None) -> list[dict]:
 def panel_row(fields: dict | None, panel: str) -> dict | None:
     """The panel table's row for one panel id, or None."""
     return next((r for r in panel_rows(fields) if str(r.get("id") or "") == panel), None)
+
+
+def environment_rows(fields: dict | None) -> list[dict]:
+    """The environments table's rows, in row order (issue #2580): the
+    scene's declared locations, each named once and referenced by
+    every panel that stands in it."""
+    return [r for r in (fields or {}).get("environments") or []
+            if isinstance(r, dict)]
+
+
+def environment_row(fields: dict | None, env_id: str) -> dict | None:
+    """The environments table's row for one environment id, or None."""
+    return next((r for r in environment_rows(fields)
+                 if str(r.get("id") or "") == env_id), None)
+
+
+def placement_rows(fields: dict | None) -> list[dict]:
+    """The placements table's rows, in row order (issues #2582,
+    #2564): one row places one subject in one panel, so a subject
+    stands on two rows of one panel when the panel places them
+    twice — at two scales, say."""
+    return [r for r in (fields or {}).get("placements") or []
+            if isinstance(r, dict)]
+
+
+def panel_environment(panel: str, fields: dict | None, row: dict) -> dict | None:
+    """The environment row a panel row names, or None when it names
+    none. A row naming an environment the scene does not declare is
+    refused in plain words, the way a cast id with no subject behind
+    it is refused: composing the panel without its location would
+    silently drop the layer the row asked for."""
+    name = str((row or {}).get("environment") or "").strip()
+    if not name:
+        return None
+    if fields is None:
+        raise PanelError(f"panel {panel} names the environment {name}, but this "
+                         "run was given none of the step's data to read it "
+                         "from — pass the step's fields, or drop the panel")
+    env = environment_row(fields, name)
+    if env is None:
+        ids = ", ".join(str(r.get("id")) for r in environment_rows(fields)
+                        if r.get("id")) or "none yet"
+        raise PanelError(f"panel {panel} names environment {name!r}, but this "
+                         f"scene does not declare it. Its environments are: {ids}.")
+    return env
 
 
 def cast_subject(store, cid: str) -> dict | None:
@@ -191,6 +270,144 @@ def cast_words(game, store, panel: str, row: dict) -> str:
         if words:
             bits.append(words)
     return ". ".join(bits)
+
+
+def _as_number(value) -> float | None:
+    """A table value read as a number, or None: a blank, a bool or a
+    word is no number. The scene check judges what stands outside a
+    field's range; the composition reads what it can and speaks the
+    rest as nothing, the way it reads camera values."""
+    if isinstance(value, bool) or value is None:
+        return None
+    try:
+        return float(str(value).strip())
+    except (TypeError, ValueError):
+        return None
+
+
+def _multiple_phrase(multiple: float) -> str:
+    """A multiple as spoken words: twice and half carry their own
+    words; any other multiple is stated as a number of times."""
+    if abs(multiple - 2.0) < 1e-9:
+        return "twice"
+    if abs(multiple - 0.5) < 1e-9:
+        return "half"
+    return f"{multiple:g} times"
+
+
+def _scale_clause(multiple: float) -> str:
+    """An authored scale as its clause: 'at twice their standing
+    height', 'at half their standing height', 'at 3 times their
+    standing height'."""
+    return f"at {_multiple_phrase(multiple)} their standing height"
+
+
+def _percent(share: float) -> str:
+    """A share of the frame as a percent: '60%', '120%', '12.5%'."""
+    return f"{share * 100:g}%"
+
+
+def _across_phrase(x: float | None) -> str | None:
+    """Where across the frame a placement stands, as words: the
+    frame in thirds, the form a picture model stages."""
+    if x is None:
+        return None
+    if x < 1 / 3:
+        return "at the left of the frame"
+    if x < 2 / 3:
+        return "at the centre of the frame"
+    return "at the right of the frame"
+
+
+def _down_phrase(y: float | None) -> str | None:
+    """Where down the frame a placement stands, as words, in the
+    same thirds as _across_phrase."""
+    if y is None:
+        return None
+    if y < 1 / 3:
+        return "high in the frame"
+    if y < 2 / 3:
+        return "midway down the frame"
+    return "low in the frame"
+
+
+def placement_words(store, panel: str, fields: dict | None) -> list[str]:
+    """The placement sentences of one panel (issues #2582, #2564):
+    one per placement row naming the panel, in row order, then the
+    panel's scale relation when its placements state one.
+
+    A placement speaks as direction: where the subject stands in the
+    frame (its position in thirds, its depth plane by name) and the
+    size they take up — the placement's height, the subject's
+    standing dimension stated as a share of the frame's height,
+    multiplied by the row's authored scale (issue #2564: the
+    multiple that overrides the derived default), spoken as a share
+    of the frame and, where the scale moves it, as the multiple of
+    their standing height beside it. The exact numbers stand in the
+    table, the storyboard's data; the packet carries the phrases,
+    the way the camera's named values ride as phrases. A vacated
+    placement speaks the empty place: the subject is gone from where
+    they stood. When two or more placed subjects carry heights that
+    differ by half again or more, the relation is stated once, from
+    the tallest to the shortest — scale relations are the panel's
+    authored facts, and the packet says them rather than leaving
+    each panel's prose to imply them.
+
+    A placement naming a subject with no record behind it is refused
+    in plain words, as a cast entry is; a placement row naming no
+    subject says nothing. A value outside its field's range is not
+    spoken for what it is not — `dd check` reports it on the scene.
+    """
+    rows = [r for r in placement_rows(fields)
+            if str(r.get("panel") or "").strip() == panel]
+    if not rows:
+        return []
+    if store is None:
+        raise PanelError(f"panel {panel} names placements, but this run was given no "
+                         "store to read them from — pass the store and subject "
+                         "the run is for, or drop the panel")
+    bits: list[str] = []
+    heights: list[tuple[str, float]] = []
+    for r in rows:
+        cid = str(r.get("subject") or "").strip()
+        if not cid:
+            continue
+        if cast_subject(store, cid) is None:
+            raise PanelError(f"Panel {panel} places {cid}, but there is no subject "
+                             f"with that id. Fix the placement, or make the subject first.")
+        where = [p for p in (_across_phrase(_as_number(r.get("x"))),
+                             _down_phrase(_as_number(r.get("y")))) if p]
+        depth = PANEL_DEPTH_WORDS.get(str(r.get("depth") or "").strip())
+        if depth:
+            where.append(depth)
+        place = ", ".join(where)
+        if r.get("vacated"):
+            bits.append(f"{cid} is gone from where they stood"
+                        + (f" {place}" if place else "")
+                        + " — the place stands empty")
+            continue
+        height = _as_number(r.get("height"))
+        scale = _as_number(r.get("scale"))
+        multiple = scale if scale is not None else 1.0
+        sentence = f"{cid} stands" + (f" {place}" if place else "")
+        if height is not None:
+            sentence += (f", taking up {_percent(height * multiple)} of the "
+                         "frame's height")
+            if scale is not None and abs(multiple - 1.0) > 1e-9:
+                sentence += f" ({_scale_clause(multiple)})"
+            heights.append((cid, height * multiple))
+        elif scale is not None and abs(multiple - 1.0) > 1e-9:
+            sentence += f", {_scale_clause(multiple)}"
+        bits.append(sentence)
+    if len(heights) >= 2:
+        tallest = max(heights, key=lambda h: h[1])
+        shortest = min(heights, key=lambda h: h[1])
+        if tallest[0] != shortest[0] and shortest[1] > 0 \
+                and tallest[1] / shortest[1] >= 1.5:
+            bits.append(f"{tallest[0]} stands "
+                        f"{_multiple_phrase(tallest[1] / shortest[1])} "
+                        f"the height of {shortest[0]}")
+    return bits
 
 
 def camera_words(row: dict, *, moves: dict | None = None,
@@ -241,6 +458,12 @@ def panel_words(game, store, panel: str, row: dict, layer: str | None = None,
     description words, so the model draws the people the row names.
     The row's structured camera direction, when it names any, leads
     the words (camera_words, issue #2539).
+
+    The environment the row names (issue #2580) speaks next, as the
+    panel's environment layer — the location established before the
+    panel's own words elaborate it — and the panel's placements
+    (issues #2582, #2564) speak after the cast's words: who the
+    people are, then where they stand.
     They take the recipe text's place in a run; the step's style lock
     still goes in front of them (a caller's prompt never replaces the
     lock — compose joins the lock first). None when the row says
@@ -269,6 +492,11 @@ def panel_words(game, store, panel: str, row: dict, layer: str | None = None,
     camera = camera_words(row, moves=camera_moves, speeds=camera_speeds)
     if camera:
         bits.append(camera)
+    env = panel_environment(panel, fields, row)
+    if env is not None:
+        env_words = str(env.get("description") or "").strip().rstrip(".")
+        if env_words:
+            bits.append(env_words)
     for key in ("framing", "description"):
         text = str(row.get(key) or "").strip().rstrip(".")
         if text:
@@ -285,6 +513,7 @@ def panel_words(game, store, panel: str, row: dict, layer: str | None = None,
     if words:
         bits.append(words)
     if fields is not None:
+        bits.extend(placement_words(store, panel, fields))
         bits.extend(treat_mod.spoken_treatments(fields, panel, layer,
                                                 frames=treatment_frames))
     return ". ".join(bits) + "." if bits else None
@@ -357,3 +586,37 @@ def cast_lend(store, root, row: dict) -> tuple[list[tuple[str, Path]], list[str]
         else:
             lend.append((cid, Path(root) / str(crow.get("kept") or crow["path"])))
     return lend, silent
+
+
+def environment_lend(store, root, fields: dict | None, row: dict):
+    """(environment id, art subject id, lent picture or None) for the
+    environment a panel row names (issue #2580) — None when the row
+    names no environment, or the environment names no art (the place
+    is then carried by its words alone, and there is nothing to
+    lend). The lent picture is the art subject's, picked the way a
+    cast member's is (cast_picture): the place's approved portrait
+    of itself, so the same location looks like itself across a
+    scene's panels. A None picture in the tuple is the silent case:
+    the art subject holds no approved picture yet. An environment
+    the scene does not declare lends nothing here — the composition
+    refuses that panel first (panel_environment), so a lend read on
+    its own never has to. An art id with no subject behind it is
+    refused in plain words, as a cast entry is."""
+    name = str((row or {}).get("environment") or "").strip()
+    if not name:
+        return None
+    env = environment_row(fields, name)
+    if env is None:
+        return None
+    art = str(env.get("art") or "").strip()
+    if not art:
+        return None
+    doc = cast_subject(store, art)
+    if doc is None:
+        raise PanelError(f"the environment {name} names {art} for its art, but "
+                         "there is no subject with that id. Fix the "
+                         "environment's art, or make the subject first.")
+    crow = cast_picture(doc, root)
+    if crow is None:
+        return name, art, None
+    return name, art, Path(root) / str(crow.get("kept") or crow["path"])

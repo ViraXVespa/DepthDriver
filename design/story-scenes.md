@@ -398,6 +398,84 @@ panels the scene does not declare, a generative kind with no look —
 each is a problem in plain words. A treatment row is a preset: it is
 never edited into a different treatment; a variant is a new row.
 
+**Environments on a scene (issue #2580).** A scene may also declare
+its *environments*: the places its panels stand in, named once as
+rows of an environments table on the panels step — the Author's
+layer model (the storyboard scene is composited from an
+environment layer, a subject layer and a detail layer) given its
+data home. Before this, a panel's description was where its
+setting was authored, so the same village was written out in every
+panel that stood in it and its sameness across a film was nowhere
+in the data — the drive's layer-model reassessment named it the
+surface's largest single absence (one village authored seven
+times, one field nine). A row names the place (its id), states what
+it is (its identity words), names its art (a subject whose approved
+picture is the place's own, the way a cast member's portrait is
+theirs), and carries its perspective data — a horizon and a depth
+scale — as data for the subject layer's derivation (issue #2577),
+which nothing speaks in a packet. A panel row names its
+environment by id; the one panel composition speaks the
+environment's words as the panel's environment layer, ahead of the
+panel's own words, so the location is established once and every
+panel in it agrees; and the run plan lends the environment's art
+to the panel ahead of the cast's pictures, with its own role
+record (`chose: environment`), so the place stays itself across
+the scene the way a fixed cast member does. An art subject with no
+approved picture yet lends nothing, and the plan says the
+environment is carried by its words alone. `dd check` judges the
+table the way it judges the panel graph: ids unique within the
+scene, a panel naming an environment the scene does not declare,
+the perspective data as numbers in their ranges — each a problem
+in plain words. A panel naming no environment composes exactly as
+panels did before: the declaration is the scene's to grow into,
+panel by panel.
+
+**Placement on a scene (issues #2582 and #2564).** A scene may
+also author *placements*: rows of a placements table on the panels
+step, one row placing one subject in one panel — the subject layer
+as data, where before it a packet carried who a panel's people
+were and nothing of where they stood, at what depth, or at what
+size (the reassessment's NL-03: composition appended identity
+prose after a description of where everything was, and placement
+existed nowhere as storyboard data). A row names its panel, its
+subject (a cast member of that panel, named the way the cast names
+them), where they stand (across and down the frame, each as a
+share of the frame — placement is direction for generation, where
+the character slot's pixels serve the game's compositor exactly),
+the depth plane they stand on (foreground, midground, background —
+a named vocabulary in `style/panels.py`, read by the type's
+options, the composition's phrases and the scene check as one
+list), and their size: the placement's *height*, the subject's
+standing height as a share of the frame's height — the dimension
+information the placement is fed by, standing on the placement
+because the store carries no dimension field on a subject today —
+multiplied by the row's *authored scale* (issue #2564), the
+multiple of their standing height this panel draws them at: the
+gags, the deliberate violations, which before this stood only as
+adjectives in prose. The composition speaks each placement as
+direction after the cast's identity words — the position in frame
+thirds, the depth plane by name, the size they take up as a share
+of the frame's height with the authored multiple beside it where
+it moves — and, when a panel's placements state sizes that differ
+by half again or more, states the scale relation once, from the
+tallest to the shortest, so the relation is the packet's fact and
+not each panel's prose implying it. One subject stands on two rows
+of one panel when the panel places them twice, at two scales say.
+A row may instead stand *vacated*: the subject is gone from where
+they stood, and the packet speaks the empty place — a vacated
+placement may name someone who is not in the panel's cast, which
+is its point. `dd check` judges the table the same way: its panel
+declared, its subject in that panel's cast (a vacated placement
+excepted), its depth in the vocabulary, its numbers in their
+ranges. The player character's slot keeps its own columns and its
+own mechanism; placements are the cast's. What this data waits on:
+the perspective derivation (issue #2577) computes a placement's
+scale from its position under the environment's perspective — the
+derived default the authored scale stands as the override on, the
+same dial read from opposite ends. Until that derivation stands,
+a placement's size is exactly what its height and authored scale
+state, no more and no less.
+
 ## Delivery
 
 Scene content reaches the game through the export contract
