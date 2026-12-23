@@ -1253,7 +1253,7 @@
   },
   {
     "path": "depthdriver/drivers/proportion.py",
-    "bytes": 56878,
+    "bytes": 59532,
     "raises": [
       {
         "from": 52498,
@@ -1272,6 +1272,12 @@
         "to": 56878,
         "reason": "gates_for reads each authored bound and delta as a finite number, so a null, a non-number, and nan or inf are refused in plain words instead of crashing or leaving the gate unable to fail",
         "issue": "#1880"
+      },
+      {
+        "from": 56878,
+        "to": 59532,
+        "reason": "DD #2361: proportion.py grows by the panel verdict's per-file memo and bounded-conversion route (the weld on the loaded arrays, the shared raster fill)",
+        "issue": "#2361"
       }
     ]
   },
