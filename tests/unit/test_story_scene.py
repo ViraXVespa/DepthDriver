@@ -100,9 +100,17 @@ class TemplateShape(RootCase):
         self.assertEqual([c["key"] for c in panels["columns"]],
                          ["id", "description", "cast", "environment", "player",
                           "framing", "shot_size", "angle", "camera_move",
-                          "camera_speed", "clip", "slot", "slot_x", "slot_y",
-                          "slot_scale"])
+                          "camera_speed", "action", "seconds", "clip", "slot",
+                          "slot_x", "slot_y", "slot_scale"])
         slot_cols = {c["key"]: c for c in panels["columns"]}
+        # The action direction's home and the authored timing (issues
+        # #2541, #2540): the action is prose the notation structures,
+        # the length a number of seconds; neither carries a default —
+        # a blank field says nothing.
+        self.assertEqual(slot_cols["action"]["kind"], "long")
+        self.assertNotIn("default", slot_cols["action"])
+        self.assertEqual(slot_cols["seconds"]["kind"], "number")
+        self.assertNotIn("default", slot_cols["seconds"])
         self.assertEqual(slot_cols["clip"]["kind"], "bool")
         self.assertEqual(slot_cols["clip"]["default"], False)
         self.assertEqual(slot_cols["slot"]["kind"], "text")
@@ -138,7 +146,12 @@ class TemplateShape(RootCase):
         self.assertEqual(beats["kind"], "table")
         self.assertTrue(beats["required"])
         self.assertEqual([c["key"] for c in beats["columns"]],
-                         ["panel", "speaker", "player", "lines", "decision", "when", "variant"])
+                         ["panel", "speaker", "player", "lines", "sync",
+                          "decision", "when", "variant"])
+        # A beat's sync point (issue #2540): the author's words
+        # naming what its lines land against.
+        self.assertEqual(next(c for c in beats["columns"]
+                              if c["key"] == "sync")["kind"], "text")
         speaker = next(c for c in beats["columns"] if c["key"] == "speaker")
         self.assertEqual(speaker["kind"], "subject")
         self.assertEqual(speaker["of"], ["character", "npc"])

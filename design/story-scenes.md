@@ -96,6 +96,39 @@ The record a scene carries:
   tooling at assembly time. One move per shot, and a move's
   direction (a pan left, a track alongside) belongs in the framing
   words, not in another field.
+  The row also carries its **action** (issue #2541): what happens
+  in the panel — who moves, how, in what order, ending where —
+  as a field of its own, distinct from the description. The
+  description says what the picture shows; the action says what
+  the moment does, and a still has no use for it: the one panel
+  composition does not read the field, so the still's packet
+  never carries it, and a panel is art-directed twice — once as
+  a picture, once as a moment. The action's form is the action
+  notation (issue #2585): one step per line, the action in the
+  author's spelled-out words with its end state written, props
+  declared once by key, a camera step and a hold step standing
+  in the same text on the notation's clock. The film compile
+  renders the notation into the clip's prompt; `dd check`
+  judges it the way it judges camera values, so a broken step
+  is caught there rather than silently dropped by the leg that
+  animates the panel.
+  And the row carries its **timing** (issue #2540): a length in
+  seconds — the units the film leg consumes — standing over the
+  run's one length where the row states one. The compiled
+  segment carries the effective length, the executing leg runs
+  it, and the panel's spoken lines fit to it (see the lip-sync
+  passage above). A beat may also name a **sync point**: what
+  its lines land against — a panel, a moment in the panel's
+  action, a cue — in the author's words. It rides the film
+  plan on the beat's lines as data, so the legs that execute
+  the scene land the lines on the moment named instead of a
+  default; nothing speaks it in a prompt. The sync's forms are
+  words, so the check does not judge it: a cue and a mistyped
+  panel name are the same shape of text, and the author's words
+  stand. The action, the length and the sync ride the export as
+  the tables' own data, the way every authored column does;
+  whether game playback ever reads them is the game's
+  business — their home is the storyboard either way.
   The panel's picture itself is made on the panels step, one picture
   per row (see the pipeline section for what that needs).
 
@@ -138,8 +171,9 @@ track. The compile carries each filmed panel's tracks in its
 segment (`lines`) and speaks their direction in the segment's
 prompt — the speaker named, the shapes in order, only the
 speakers' mouths moving where other faces stand, and mouths closed
-before and after the lines. Where a segment's seconds stand (the
-timing data issue #2540 will author), the tracks fit to them; a
+before and after the lines. Where a segment's seconds stand (a
+panel's authored length, issue #2540, standing over the run's one
+length), the tracks fit to them; a
 measured duration for a line, where one stands, enters through the
 same fit. The sprite route reads the same track: a talk clip
 rendered with a line's track drives the blend's jaw from it and
@@ -338,10 +372,9 @@ gate, the compile's plain-words refusal as the compile gate, the
 seam's capability refusal unchanged. The kit's checklist files,
 verdict surfaces and host mechanics are not adopted; the record
 already holds what they would duplicate. What the compile names but
-does not invent: per-panel durations wait on authored timing data
-(issue #2540 — a run carries one length, or the workflow's own);
-action direction rides in the caller's adjust words until its field
-stands (issue #2541); clips are silent (sound cues are issue #2543's
+does not invent: a run carries one length where no panel authors
+its own (issue #2540's field stands over it, panel by panel);
+clips are silent (sound cues are issue #2543's
 design question); joining a scene's clips into one film is not wired
 here (issue #2544 — `dd clip join` stands as tooling). No paid or
 remote endpoint enters any of this (gate G-11): the chain is built
