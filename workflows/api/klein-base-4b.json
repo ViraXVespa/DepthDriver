@@ -125,6 +125,35 @@
    "type": "flux2"
   }
  },
+ "20": {
+  "class_type": "LoraLoaderModelOnly",
+  "inputs": {
+   "lora_name": [
+    "21",
+    0
+   ],
+   "model": [
+    "1",
+    0
+   ],
+   "strength_model": [
+    "22",
+    0
+   ]
+  }
+ },
+ "21": {
+  "class_type": "PrimitiveStringMultiline",
+  "inputs": {
+   "value": ""
+  }
+ },
+ "22": {
+  "class_type": "PrimitiveFloat",
+  "inputs": {
+   "value": 0.0
+  }
+ },
  "3": {
   "class_type": "VAELoader",
   "inputs": {
@@ -205,7 +234,7 @@
   "inputs": {
    "cfg": 5.0,
    "model": [
-    "1",
+    "20",
     0
    ],
    "negative": [

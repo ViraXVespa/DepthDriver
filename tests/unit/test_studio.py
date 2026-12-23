@@ -484,10 +484,16 @@ class PracticeWalk(GameCase):
         self.assertEqual(code, 200, out)
         job = w.run("gold", "generate", "art", {"count": 1})
         self.assertEqual(job["status"], "done", job)
+        # The settings carry the lock's LoRA too: the Klein still takes
+        # it since issue #2745, so the run records it.
         self.assertEqual(job["result"]["used"],
-                         [{"path": job["result"]["added"][0]["path"], "seed": 42, "settings": {"steps": 9}}])
+                         [{"path": job["result"]["added"][0]["path"], "seed": 42,
+                           "settings": {"steps": 9, "lora": "tiny-test-style.safetensors",
+                                        "lora_strength": 0.7}}])
         stills = [s for s in w.subject("gold")["stills"] if s.get("step") == "art"]
-        self.assertEqual([(s["seed"], s["settings"]) for s in stills], [(42, {"steps": 9})])
+        self.assertEqual([(s["seed"], s["settings"]) for s in stills],
+                         [(42, {"steps": 9, "lora": "tiny-test-style.safetensors",
+                                "lora_strength": 0.7})])
 
     def test_practice_generate_with_run_words_marks_the_record_and_keeps_the_step_words(self):
         w = Walk(make_api(load_game(self.root), True), "sim")
@@ -2824,15 +2830,20 @@ class Guards(LoadedGameCase):
         # result — and so is what was asked: the composed prompt and negative, verbatim,
         # with the workflow that ran (the smoke runner records exactly this). The
         # settings carry width/height too: no size was asked for, so the run went
-        # at Klein's native pool (#616) and the record says so.
+        # at Klein's native pool (#616) and the record says so. They carry the
+        # lock's LoRA as well: the Klein still takes it since issue #2745.
         self.assertEqual(job["result"]["used"],
                          [{"path": job["result"]["outs"][0], "seed": 42,
-                           "settings": {"steps": 9, "width": 1024, "height": 1024},
+                           "settings": {"steps": 9, "width": 1024, "height": 1024,
+                                        "lora": "tiny-test-style.safetensors",
+                                        "lora_strength": 0.7},
                            "prompt": "One shiny coin. One coin, centered. Look sample",
                            "negative": "text extra coins", "workflow": "klein-base-4b"}])
         stills = [s for s in w.subject("gold")["stills"] if s.get("step") == "art"]
         self.assertEqual([(s["seed"], s["settings"]) for s in stills],
-                         [(42, {"steps": 9, "width": 1024, "height": 1024})])
+                         [(42, {"steps": 9, "width": 1024, "height": 1024,
+                                "lora": "tiny-test-style.safetensors",
+                                "lora_strength": 0.7})])
 
     def test_generate_records_a_rolled_seed(self):
         api, fake = self._fake_api()
@@ -4905,8 +4916,10 @@ class StyleLoras(GameCase):
         w.fill("blob", w.row("blob", "look"))
         job = w.run("blob", "generate", "look", {"count": 1})
         self.assertEqual(job["status"], "done", job)
-        self.assertNotIn("lora", job["result"]["used"][0]["settings"],
-                         "the still setup takes no LoRA, so none is recorded")
+        self.assertEqual(job["result"]["used"][0]["settings"],
+                         {"lora": "tiny-test-style.safetensors", "lora_strength": 0.7},
+                         "the still setup takes the lock's LoRA since issue #2745, "
+                         "so the run records it")
         code, out = w.call("POST", "/models", {"kind": "edit", "workflow": "krea2-turbo-edit"})
         self.assertEqual(code, 200, out)
         pic = job["result"]["added"][0]["path"]
