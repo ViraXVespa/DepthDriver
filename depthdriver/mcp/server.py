@@ -1690,6 +1690,15 @@ def _art_step(server: "Server", type_id: str, subject_id: str, row: dict) -> dic
     if row["status"] in ("done", "bypassed") or code is None:
         state = "filled"
         needs_kind = None
+    elif code == "empty" and not row.get("needs"):
+        # A step that declares no need and asks for no required field
+        # can stand empty by design (issue #2573): a single-version
+        # film's variants step holds nothing and owes nothing, so its
+        # emptiness is its state — not a block, and no blocker stands.
+        # A step that declares a need and stands unwritten keeps the
+        # blocked read below: its emptiness is a cannot-proceed.
+        state = "empty"
+        needs_kind = None
     elif code in _GAP_BLOCKERS or (code == "rejected" and row["kind"] == "pictures"):
         state = "gap"
         needs_kind = needs_kind or "picture"
@@ -1727,6 +1736,13 @@ def _art_step(server: "Server", type_id: str, subject_id: str, row: dict) -> dic
                 packet = _prompt_packet(server, type_id, subject_id, row["id"], "still")
             except (ValueError, KeyError, OSError) as exc:
                 packet_problem = _plain(exc)
+    # The gate is stated only on a step with something outstanding
+    # (gap or blocked). A filled step, and one standing empty by
+    # design, is not stated as gated (issue #2573): the flow gate is
+    # the studio's edit language, and on an agent-authored scene it
+    # pins every step to the never-finished Start step, so the map
+    # read finished storyboards as blocked-by-start.
+    gated = state in ("gap", "blocked")
     out = {"id": row["id"], "label": row["label"], "kind": row["kind"],
            "status": row["status"], "state": state,
            "needs": ["pictures"] if row.get("route") == "sprite" else list(row.get("needs") or []),
@@ -1735,7 +1751,8 @@ def _art_step(server: "Server", type_id: str, subject_id: str, row: dict) -> dic
            "blocker": blocker, "packet": packet, "packet_problem": packet_problem,
            "pictures": row["pictures"], "pending": row["pending"],
            "approved": row["approved"], "available": row["available"],
-           "blocked_by": row["blocked_by"], "blocked_by_label": row["blocked_by_label"]}
+           "blocked_by": row["blocked_by"] if gated else None,
+           "blocked_by_label": row["blocked_by_label"] if gated else None}
     if packets is not None:
         out["packets"] = packets
     return out
@@ -1782,6 +1799,7 @@ def _h_art_needs(server: "Server", args: dict) -> dict:
     counts = {"steps_filled": sum(1 for s in steps if s["state"] == "filled"),
               "steps_gap": sum(1 for s in steps if s["state"] == "gap"),
               "steps_blocked": sum(1 for s in steps if s["state"] == "blocked"),
+              "steps_empty": sum(1 for s in steps if s["state"] == "empty"),
               "ref_slots_filled": refs["counts"]["filled"],
               "ref_slots_gap": refs["counts"]["gaps"],
               "ref_slots_proposed": refs["counts"]["proposed"],
