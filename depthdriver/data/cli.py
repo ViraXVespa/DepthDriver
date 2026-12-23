@@ -205,7 +205,7 @@ def cmd_get(args) -> int:
 def cmd_create(args) -> int:
     try:
         doc = create_subject(_store(args), args.type, args.name,
-                             subject_id=args.id, template=args.template)
+                             subject_id=args.id, template=args.template, by=args.by)
     except ValueError as exc:
         print(f"{NAME}: {exc}")
         return 1
@@ -1871,6 +1871,7 @@ def add_parser(sub) -> None:
     n.add_argument("name", help="the new subject's name (its id comes from the name unless --id says otherwise)")
     n.add_argument("--id", help="the new subject's id (default: the name as a slug)")
     n.add_argument("--template", help="the id of a subject of the same type to copy")
+    n.add_argument("--by", help="who wrote it (default: [me] name in the host file)")
     n.add_argument("--game", default=argparse.SUPPRESS)
     n.add_argument("--json", action="store_true", help="print the whole record")
     n.set_defaults(fn=cmd_create)

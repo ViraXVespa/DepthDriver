@@ -283,6 +283,19 @@ class McpCase(GameCase):
         out = self.call("set_many", {"type": "hero", "path": "tags", "value": "solo"}, write=True)
         self.assertEqual([r["id"] for r in out["applied"]], ["hero"])
 
+    def test_create_stamps_the_provenance_the_read_serves(self):
+        """Issue #2547: a subject's creation provenance stands on the
+        record itself — the create answers with it, and the read serves
+        it the way it serves every record fact, so one call answers who
+        created a subject and when."""
+        made = self.call("create", {"type": "hero", "name": "New Hero",
+                                    "by": "isekai-setup"}, write=True)
+        self.assertEqual(made["created_by"], "isekai-setup")
+        self.assertIn("created", made)
+        got = self.call("get", {"type": "hero", "id": "new-hero"})
+        self.assertEqual(got["created"], made["created"])
+        self.assertEqual(got["created_by"], "isekai-setup")
+
     def test_set_answers_the_flagged_list_marked_with_the_signer(self):
         """Issue #1919: MCP set/set_fields/set_many returned no flagged
         list at all, so an agent never learned which records its edit

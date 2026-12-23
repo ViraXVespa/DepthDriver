@@ -423,7 +423,8 @@ def _data_tools() -> list[_Tool]:
         _Tool("create", "Create a new subject of a type: blank, or copied from a template subject of the same type. Its id comes from the name unless id says otherwise. Needs --write. Not for uploading a lore file as a subject, use upload_lore; not for adding what a scenario brings, use apply_scenario.",
               _args("type", "name", type=_str("the subject type"), name=_str("the new subject's name"),
                      id=_opt(_str("the new subject's id (default: the name as a slug)")),
-                     template=_opt(_str("the id of a subject of the same type to copy"))),
+                     template=_opt(_str("the id of a subject of the same type to copy")),
+                     by=_opt(_str("who wrote it"))),
               _h_create),
         _Tool("set", "Set one facet field on one subject, for example lore.description or the tags facet; or one field of a step's own data as sections.<step>.<field>, for example sections.dialog.lines; or the subject's picture registry as pictures: the whole list of its picture rows, each row an object naming its file and its state — pending (registered, not yet judged; the state a row holds when it names none), approved (standing: the export, the dataset and the sheets read it), rejected (turned back, kept as the attempt record) or hidden (kept in the registry, off the standing lists) — with any keys the row keeps beside those, a note, its provenance, a pose; a picture the list does not name leaves the registry. Or the subject's chain edits as chain.edits: a list of change objects, each naming op and step — bypass, remove, move (to: the step to sit before, or null for the end), insert (step names the new step, of a kind; params, stage and label may ride along), params (the step's own settings), link (with: the step whose settings it takes) or unlink. The prompts block is legacy: it stays on the record and get shows it, but set does not write that block and a run does not read it. Needs --write. Not for changing everything a search matches, use set_many; not for the reference pool, use refs_add.",
               _args("type", "id", "path", "value", type=_str("the subject type"), id=_str("the subject id"),
@@ -987,7 +988,8 @@ def _h_pairs(server: "Server", args: dict) -> dict:
 def _h_create(server: "Server", args: dict) -> dict:
     server._need_write()
     return create_subject(server.backend.store, args["type"], args["name"],
-                          subject_id=args.get("id"), template=args.get("template"))
+                          subject_id=args.get("id"), template=args.get("template"),
+                          by=args.get("by") or server.by)
 
 
 def _signer(server: "Server", args: dict) -> str | None:
