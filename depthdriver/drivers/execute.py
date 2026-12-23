@@ -140,7 +140,8 @@ def register_back(game, store, subject: str, plan, *, route: str,
 
 def start_run(game, store, kind: str, *, backend_name: str | None = None,
               dest: Path | None = None, timeout: float = 1800,
-              registry: Registry | None = None, **plan_kw) -> Job:
+              registry: Registry | None = None, job_id: str | None = None,
+              **plan_kw) -> Job:
     """Start one step's run on a backend, as a job in the registry.
 
     The backend resolves from the game's `[generation]` declaration
@@ -150,7 +151,10 @@ def start_run(game, store, kind: str, *, backend_name: str | None = None,
     capability the route does not hold, a workflow not set up) fail
     the job with the refusal's own words. `registry` is the caller's
     own registry on the game's jobs file when it holds one (the MCP
-    server does); the file is the same either way."""
+    server does); the file is the same either way. `job_id` names the
+    job in advance when the start was announced before this process
+    took it up — a detached agent-route run's worker starts the job
+    under the id its `generate_start` already returned (issue #2720)."""
     backend = backends.for_game(game, backend_name)
     registry = registry or registry_for(game)
     subject = plan_kw.get("subject")
@@ -159,6 +163,8 @@ def start_run(game, store, kind: str, *, backend_name: str | None = None,
               {"kind": kind, "type": plan_kw.get("type_id"), "step": step,
                "backend": backend.id},
               gpu=backend.id == "comfyui", simulated=False)
+    if job_id:
+        job.id = job_id
     job.step = step or None
     session = session_dir(game, job.id)
 

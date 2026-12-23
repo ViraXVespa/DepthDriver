@@ -333,6 +333,16 @@ class Cli(GameCase):
         self.assertEqual(answer["artifacts"][0]["file"], str(made))
 
 
+def _in_process_starter(server, *, kind, backend_name, plan_kw):
+    """The tests' run-starter seam: start the run in this process —
+    the shape production took before issue #2720 detached the agent
+    route's runs to a worker. The detached path's own tests live in
+    test_agentrun.py."""
+    return execute.start_run(server.backend.store.game, server.backend.store,
+                             kind, backend_name=backend_name,
+                             registry=server.jobs, **plan_kw)
+
+
 class McpGenerate(GameCase):
     """The generate family over one Server: start on the declared
     agent route, read the standing request, answer it, and watch the
@@ -355,7 +365,8 @@ class McpGenerate(GameCase):
         self.backend = StudioBackend(self.game)
         self.store = self.backend.store
         self.store.create("coin", "Gold", "gold")
-        self.server = Server(self.backend, write=True)
+        self.server = Server(self.backend, write=True,
+                             run_starter=_in_process_starter)
 
     def call(self, name, args=None):
         from tests.helpers import mcp_route
