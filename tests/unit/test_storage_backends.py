@@ -54,7 +54,7 @@ def game_with(backend: str | None) -> Path:
 def scrub(node):
     """A document with its timestamps blanked, so two runs can be compared."""
     if isinstance(node, dict):
-        return {k: ("<ts>" if k in ("updated", "at") else scrub(v)) for k, v in node.items()}
+        return {k: ("<ts>" if k in ("updated", "at", "created") else scrub(v)) for k, v in node.items()}
     if isinstance(node, list):
         return [scrub(v) for v in node]
     if isinstance(node, tuple):
