@@ -2478,7 +2478,11 @@ def _generate_tools() -> list[_Tool]:
               "executed by the backend the game declares in its [generation] section, or "
               "the one backend names — comfyui (the local ComfyUI route) or agent (your "
               "own image/video tools: the run waits as a job while you generate from its "
-              "step request and answer with generate_answer). The run is a job of record "
+              "step request and answer with generate_answer). On the agent route the "
+              "run is owned by a worker process whose lifetime is the run's, not this "
+              "session's (issue #2720): the session that starts it may end and the run "
+              "stands, to be read back with generate_status or the jobs family from "
+              "any session. The run is a job of record "
               "in the same registry the jobs family reads, and when it lands its artifacts "
               "are registered on the subject's record with the step record (route, tool, "
               "sha256, references used, prompt, cost). A step the declared backend cannot "
@@ -2553,7 +2557,7 @@ def _h_generate_start(server: "Server", args: dict) -> dict:
     from pathlib import Path
 
     from depthdriver.config.host import load_host
-    from depthdriver.drivers import execute
+    from depthdriver.drivers import backends, execute
 
     store = server.backend.store
     doc = store.load(args["id"])
@@ -2568,15 +2572,29 @@ def _h_generate_start(server: "Server", args: dict) -> dict:
             size = (int(w), int(h or w))
         except ValueError:
             raise ValueError(f"size {args['size']!r} is not a size: write it as 1280x720") from None
-    job = execute.start_run(
-        store.game, store, args["kind"], backend_name=args.get("backend"),
-        registry=server.jobs,
+    plan_kw = dict(
         type_id=args["type"], step=args["step"], subject=args["id"], fields=fields,
         images=[Path(p) for p in args.get("image") or []], seed=args.get("seed"),
         workflow=args.get("workflow"), adjust=args.get("adjust") or "",
         prompt=args.get("prompt"), negative=args.get("negative"), size=size,
         host=load_host(), pick=args.get("pick") or None, drop=args.get("drop") or None,
         exclude_streams=args.get("exclude") or None, panel=args.get("panel"))
+    backend = backends.for_game(store.game, args.get("backend"))
+    if backend.id == backends.AgentBackend.id and not server.backend.simulated:
+        # The agent route's run waits on the caller's own tools, and
+        # the wait is the job's whole life: started in this process it
+        # would die with the session (issue #2720). The run is handed
+        # to a worker whose lifetime is the job's; practice mode keeps
+        # the in-process shape, as it does for every job.
+        from depthdriver.drivers import agentrun
+
+        starter = server.run_starter or agentrun.start_detached
+        job = starter(server, kind=args["kind"],
+                      backend_name=args.get("backend"), plan_kw=plan_kw)
+    else:
+        job = execute.start_run(
+            store.game, store, args["kind"], backend_name=args.get("backend"),
+            registry=server.jobs, **plan_kw)
     return _generate_view(server, job)
 
 
@@ -2856,16 +2874,23 @@ class Server:
     """One MCP session on one game: the tools, the read-only gate, the protocol."""
 
     def __init__(self, backend: Backend, write: bool = False, by: str | None = None,
-                 stamp=None, state=None) -> None:
+                 stamp=None, state=None, run_starter=None) -> None:
         self.backend = backend
         self.write = bool(write)
         self.by = by
+        # The starter an agent-route generate_start hands its run to
+        # (issue #2720): production leaves it None and the run is
+        # detached to a worker process whose lifetime is the job's
+        # (depthdriver.drivers.agentrun). `run_starter` is the tests'
+        # seam, a callable with agentrun.start_detached's shape that
+        # starts the run in this process instead.
         # The substrate this process serves from (issue #844): the checkout
         # stamp of the code it loaded, captured once here. A resident server
         # never reloads its code, so the stamp is a fact about the process,
         # not about the checkout, which may move under it. `stamp` is the
         # tests' seam, a callable like the watcher's own; production leaves
         # it None and the probe reads git.
+        self.run_starter = run_starter
         self._stamp = stamp if stamp is not None else _checkout_head
         self.loaded_stamp: str | None = self._stamp()
         # The checkout's currency (issue #1116): the same seam shape for

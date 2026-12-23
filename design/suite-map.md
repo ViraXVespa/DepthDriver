@@ -47,6 +47,7 @@ line.
 | --- | --- | --- |
 | test_affected_tests | Repo tooling | `tests/unit/test_affected_tests.py` |
 | test_agent_tune | Drivers | `tests/unit/test_agent_tune.py` |
+| test_agentrun | Drivers | `tests/unit/test_agentrun.py` |
 | test_anchors | Imaging | `tests/unit/test_anchors.py` |
 | test_animate | Drivers | `tests/unit/test_animate.py` |
 | test_animqa | Imaging | `tests/unit/test_animqa.py` |
