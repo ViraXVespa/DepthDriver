@@ -560,9 +560,12 @@ def plan(game, kind: str, *, type_id: str, step: str, subject: str | None = None
             and kind in ("still", "multi-ref-still") and w["kind"] in PICTURE_KINDS:
         # A panel's cast lend their approved pictures as references, so a
         # fixed cast member stays themselves across the scene (issue #229) —
-        # the studio's panel composition, spoken by the composer itself
-        # since issue #2512, so an agent-route plan carries the same lent
-        # pictures the studio's picture jobs feed. They go in ahead of the
+        # and the environment the panel stands in lends its art subject's
+        # approved picture ahead of them (issue #2580), so the location
+        # stays itself the same way. The studio's panel composition, spoken
+        # by the composer itself since issue #2512, so an agent-route plan
+        # carries the same lent pictures the studio's picture jobs feed.
+        # They go in ahead of the
         # style lock's own references, as far as the workflow the run will
         # use has picture slots for them; the lock's references keep the
         # slots that are theirs. What cannot be fed is said in the plan's
@@ -575,16 +578,35 @@ def plan(game, kind: str, *, type_id: str, step: str, subject: str | None = None
 
         try:
             lend, silent = panel_comp.cast_lend(store, game.root, panel_row_found)
+            env_lend = panel_comp.environment_lend(store, game.root, fields,
+                                                   panel_row_found)
         except panel_comp.PanelError as exc:
             raise RunError(str(exc)) from None
         for cid in silent:
             panel_notes.append(f"panel {panel}: {cid} has no approved picture yet, so no "
                                "reference picture goes in for them — their words in the "
                                "prompt carry them.")
-        if lend:
+        # The panel's lent pictures, in the order they go in: the
+        # environment's plate first (issue #2580 — it is the frame the
+        # cast stands in), then the cast's own, each carrying its role
+        # record. An environment whose art subject holds no approved
+        # picture yet lends nothing and is carried by its words, said
+        # here the way a silent cast member is.
+        wants: list[tuple[str, str, dict, Path]] = []
+        if env_lend is not None:
+            env_name, env_art, env_path = env_lend
+            if env_path is None:
+                panel_notes.append(f"panel {panel}: the {env_name} environment's art "
+                                   f"subject {env_art} has no approved picture yet, so "
+                                   "the environment is carried by its words alone.")
+            else:
+                wants.append(("environment", env_art,
+                              {"environment": env_name}, env_path))
+        wants += [("cast", cid, {}, path) for cid, path in lend]
+        if wants:
             lock_refs = [r for r in composed["refs"] if Path(r).is_file()]
             room = max(0, len(slots) - len(lock_refs))
-            fed, unfed = lend[:room], lend[room:]
+            fed, unfed = wants[:room], wants[room:]
             if not fed:
                 if len(slots) == 0:
                     panel_notes.append(f"panel {panel}: {w['label']} takes no reference "
@@ -596,11 +618,17 @@ def plan(game, kind: str, *, type_id: str, step: str, subject: str | None = None
                                        "has, so the cast is carried by their words in the "
                                        "prompt alone.")
             else:
-                for cid, _path in fed:
-                    panel_notes.append(f"panel {panel}: {cid}'s approved picture goes "
-                                       "in as a reference picture.")
+                for chose, subj, extra, _path in fed:
+                    if chose == "environment":
+                        panel_notes.append(f"panel {panel}: the "
+                                           f"{extra['environment']} environment's "
+                                           f"approved picture (from {subj}) goes "
+                                           "in as a reference picture.")
+                    else:
+                        panel_notes.append(f"panel {panel}: {subj}'s approved picture goes "
+                                           "in as a reference picture.")
                 if unfed:
-                    unfed_names = ", ".join(cid for cid, _path in unfed)
+                    unfed_names = ", ".join(subj for _c, subj, _e, _p in unfed)
                     panel_notes.append(f"panel {panel}: {w['label']} has room for {room} "
                                        f"reference picture(s) here, so {unfed_names} are "
                                        "carried by their words alone.")
@@ -608,10 +636,10 @@ def plan(game, kind: str, *, type_id: str, step: str, subject: str | None = None
                 cast_records = [
                     {"path": path.relative_to(root).as_posix()
                      if path.is_relative_to(root) else str(path),
-                     "name": path.name, "chose": "cast", "family": None,
-                     "slot": None, "subject": cid}
-                    for cid, path in fed]
-                pictures = [path for _cid, path in fed] + pictures
+                     "name": path.name, "chose": chose, "family": None,
+                     "slot": None, "subject": subj, **extra}
+                    for chose, subj, extra, path in fed]
+                pictures = [path for _c, _s, _e, path in fed] + pictures
     limit = len(slots) if picture_room is None else picture_room
     if len(pictures) > limit:
         raise RunError(f"{w['label']} takes {limit} picture(s), got {len(pictures)}")
