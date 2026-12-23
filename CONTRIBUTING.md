@@ -174,7 +174,9 @@ whose verdict depends on the tree as a whole — the roadmap source and its
 surfaces, the vocabularies, the golden archive, the demo snapshot, the selector's own
 expectations — which the import-based selection cannot be trusted to pick),
 plus the guards above, and the e2e runs only when the studio or the e2e run
-itself changed. The full unit suite (both Pythons) and both e2e runs happen
+itself changed. One PR shape runs more: a head that already contains the
+base tip (the landing head, issue #2317) runs the whole suite and every
+guard, the push form, on the exact tree that would land. The full unit suite (both Pythons) and both e2e runs happen
 on every push to main and once a night at about 2am Central
 (`.github/workflows/nightly.yml`); a nightly failure opens a tracking issue
 labelled `ci-nightly`, so a broken main is visible the next morning. A green

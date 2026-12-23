@@ -68,6 +68,9 @@ surface's freshness depends only on its inputs — running them all on
 every PR made any merge to main stale every open branch. The release
 check still always runs (its scope is the PR's own files). A push to
 main (--full) and a local run without --base run every guard, as before.
+A PR on its landing head (issue #2317) is passed --full by CI, so it
+runs every guard and the whole unit suite: the head already contains
+the base tip, and the tree judged is the tree that would land.
 
 The e2e suites are opt-in locally: they run here only with --e2e, as the
 last steps, and only when the change needs them (the studio or the e2e run
@@ -355,6 +358,9 @@ def shard_partition(modules: set[str], pinned: set[str], count: int) -> list[lis
     tree as a whole, the set is deliberately small, and duplicating it
     across every shard would pay its cost `count` times for no extra
     coverage, while splitting it would scatter one coherent verdict.
+    The pin holds under both run shapes — the affected selection, and
+    the full suite a landing head runs (issue #2317) — the set stands
+    whole in shard 0 either way.
     Shard 0's balancing weight includes the pinned set, so the remaining
     modules are dealt away from it. The rest are dealt heaviest-first
     (weight: file size) into the currently lightest shard, ties broken by
