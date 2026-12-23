@@ -468,13 +468,40 @@ is its point. `dd check` judges the table the same way: its panel
 declared, its subject in that panel's cast (a vacated placement
 excepted), its depth in the vocabulary, its numbers in their
 ranges. The player character's slot keeps its own columns and its
-own mechanism; placements are the cast's. What this data waits on:
-the perspective derivation (issue #2577) computes a placement's
-scale from its position under the environment's perspective — the
-derived default the authored scale stands as the override on, the
-same dial read from opposite ends. Until that derivation stands,
-a placement's size is exactly what its height and authored scale
-state, no more and no less.
+own mechanism; placements are the cast's.
+
+**The perspective derivation (issue #2577).** A placement's size
+is its standing height times an effective multiple, and the
+multiple is one dial read from two ends: where the row authors a
+scale, that multiple stands — the gag, the deliberate violation,
+a multiple *of their standing height* as the column states it —
+and where it authors none, the environment's perspective derives
+the multiple from where the subject stands. The derivation reads
+the environment the panel names, and stands only where that
+environment states a depth scale; a panel in no environment, or
+in one that states none, draws its placements at exactly the
+sizes their heights and authored scales state. The depth reading
+t runs from 0 at the background limit to 1 at the foreground
+limit: where the placement states where it stands down the frame
+and the environment states its horizon, the reading is the
+ground plane's — the horizon the far limit, the frame's bottom
+the near one, t the share of that span the placement has
+crossed; where either is absent, the named plane is the reading
+(foreground 1, midground ½, background 0, a blank depth reading
+as the type's declared default, midground). Shrink across depth
+is multiplicative, so the derived multiple crosses from 1 at the
+foreground to the depth scale at the background geometrically —
+depth_scale^(1−t) — and the midground keeps the square root of
+the depth scale, the perspective midpoint. The composition
+speaks the derived size the way it speaks an authored one, the
+share of the frame taken up, with the multiple beside it where
+it moves — an authored multiple bare, a derived one attributed
+("by the place's depth"), so the packet's reader can tell the
+author's dial from the derivation's — and the panel's scale
+relation reads the sizes as drawn, derived where derived. The
+derivation lives in `style/panels.py` (`derived_factor`), beside
+the words it feeds; the scene check already stands behind the
+perspective data's ranges, so it reads data that has been judged.
 
 ## Delivery
 
