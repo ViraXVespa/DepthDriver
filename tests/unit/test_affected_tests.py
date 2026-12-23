@@ -254,6 +254,39 @@ class Selector(unittest.TestCase):
         except (OSError, subprocess.CalledProcessError) as exc:
             self.skipTest(f"git not available: {exc}")
 
+    def test_landing_head_follows_the_base_tip(self):
+        # Issue #2317: the landing head is the head that already contains
+        # the base tip. The lifecycle, in a real repo: a branch off the
+        # tip is a landing head; the base advancing leaves it behind;
+        # merging the base up makes it one again.
+        git = ["git", "-c", "user.name=t", "-c", "user.email=t@t"]
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                subprocess.run(git + ["init", "-q"], cwd=root, check=True, capture_output=True)
+                subprocess.run(git + ["branch", "-m", "main"], cwd=root, check=True, capture_output=True)
+                (root / "a.py").write_text("x = 1\n", encoding="utf-8")
+                subprocess.run(git + ["add", "."], cwd=root, check=True, capture_output=True)
+                subprocess.run(git + ["commit", "-qm", "x"], cwd=root, check=True, capture_output=True)
+                subprocess.run(git + ["checkout", "-qb", "work"], cwd=root, check=True, capture_output=True)
+                (root / "a.py").write_text("x = 2\n", encoding="utf-8")
+                subprocess.run(git + ["commit", "-qam", "y"], cwd=root, check=True, capture_output=True)
+                with unittest.mock.patch.object(at, "REPO", root):
+                    self.assertTrue(at.is_ancestor("main", "work"))
+                    self.assertTrue(at.is_ancestor("main", "main"))
+                    subprocess.run(git + ["checkout", "-q", "main"], cwd=root, check=True, capture_output=True)
+                    (root / "b.py").write_text("y = 1\n", encoding="utf-8")
+                    subprocess.run(git + ["add", "."], cwd=root, check=True, capture_output=True)
+                    subprocess.run(git + ["commit", "-qm", "z"], cwd=root, check=True, capture_output=True)
+                    self.assertFalse(at.is_ancestor("main", "work"))
+                    subprocess.run(git + ["checkout", "-q", "work"], cwd=root, check=True, capture_output=True)
+                    subprocess.run(git + ["merge", "-q", "--no-edit", "main"], cwd=root, check=True, capture_output=True)
+                    self.assertTrue(at.is_ancestor("main", "work"))
+                    with self.assertRaises(RuntimeError):
+                        at.is_ancestor("no-such-ref", "work")
+        except (OSError, subprocess.CalledProcessError) as exc:
+            self.skipTest(f"git not available: {exc}")
+
 
 def _suite_map_sections() -> dict[str, list[list[str]]]:
     """design/suite-map.md's sections, each a list of table rows

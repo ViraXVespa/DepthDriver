@@ -1,7 +1,7 @@
 [
   {
     "path": "CONTRIBUTING.md",
-    "bytes": 34518,
+    "bytes": 36664,
     "raises": [
       {
         "from": 33873,
@@ -32,6 +32,18 @@
         "to": 34518,
         "reason": "the claim-form cure: on_closed frees the hold whole (tools/claims.py), and the unified claim form stated in CONTRIBUTING.md (issue #2649)",
         "issue": "#2649"
+      },
+      {
+        "from": 34518,
+        "to": 36478,
+        "reason": "DD #2712: the front doors state the standing forms whole and name the standing routes; the protocol's desk names corrected to the repos' names",
+        "issue": "#2712"
+      },
+      {
+        "from": 36478,
+        "to": 36664,
+        "reason": "the landing-head form restated where the PR path is described (issue #2317): check_pr's CI paragraph and partition pin, and CONTRIBUTING's verify section, state the landing form beside the affected form, as the diff-stale judge required in the same change",
+        "issue": "#2317"
       }
     ]
   },
@@ -439,7 +451,7 @@
   },
   {
     "path": "design/contributor-protocol.md",
-    "bytes": 30209,
+    "bytes": 30371,
     "raises": [
       {
         "from": 28639,
@@ -458,6 +470,12 @@
         "to": 30209,
         "reason": "the gather packet prescription in design/contributor-protocol.md \u00a78 step 4 restated to the address form (plan step 36, denominated on issue #431): resolution through the map first, the packet as the map's own assembly for the resolved address \u2014 the job's doc, the door's read_when, and the code-map row of every system the door declares",
         "issue": "#431"
+      },
+      {
+        "from": 30209,
+        "to": 30371,
+        "reason": "DD #2712: the front doors state the standing forms whole and name the standing routes; the protocol's desk names corrected to the repos' names",
+        "issue": "#2712"
       }
     ]
   },

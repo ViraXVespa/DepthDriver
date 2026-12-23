@@ -77,11 +77,26 @@ jobs:
       - name: OpenCV extra (the image tools that need it; a test also covers it missing)
         run: pip install "opencv-python-headless>=4.8"
       # A PR runs only the tests its change touches (plus the always-run
-      # cross-cutting set); a push runs everything. The guards and
-      # the wheel smoke are the separate guards job below, in parallel.
-      - name: Unit tests, shard ${{ matrix.shard }}/4 (PR, affected)
+      # cross-cutting set); a push runs everything — and so does a PR
+      # whose head is the landing head (issue #2317): a head that
+      # already contains the base tip is the exact tree that would
+      # land, so it is judged with the push form, the whole suite, and
+      # the selection stands down for it. The selector owns the shape
+      # test (tools/affected_tests.py --landing-head; its docstring
+      # carries the mechanism's statement, including what it does not
+      # catch). The guards job below applies the same rule to the
+      # guards. The guards and the wheel smoke are the separate guards
+      # job below, in parallel.
+      - name: Name the run's shape (PR)
+        id: shape
         if: github.event_name == 'pull_request'
+        run: echo "landing=$(python tools/affected_tests.py --landing-head --base ${{ github.event.pull_request.base.sha }} --head ${{ github.event.pull_request.head.sha }})" >> "$GITHUB_OUTPUT"
+      - name: Unit tests, shard ${{ matrix.shard }}/4 (PR, affected)
+        if: github.event_name == 'pull_request' && steps.shape.outputs.landing != 'true'
         run: python tools/check_pr.py --base ${{ github.event.pull_request.base.sha }} --only units --shard ${{ matrix.shard }}/4
+      - name: Unit tests, shard ${{ matrix.shard }}/4 (PR, landing head — full suite)
+        if: github.event_name == 'pull_request' && steps.shape.outputs.landing == 'true'
+        run: python tools/check_pr.py --full --only units --shard ${{ matrix.shard }}/4
       - name: Unit tests, shard ${{ matrix.shard }}/4 (push, full suite)
         if: github.event_name == 'push'
         run: python tools/check_pr.py --full --only units --shard ${{ matrix.shard }}/4
@@ -106,12 +121,22 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.15"
+      # The same shape test the test job runs (issue #2317), so the
+      # selection named below is the selection the shards executed:
+      # the full suite on a push or on a PR's landing head, the
+      # affected selection on any other PR head.
+      - name: Name the run's shape (PR)
+        id: shape
+        if: github.event_name == 'pull_request'
+        run: echo "landing=$(python tools/affected_tests.py --landing-head --base ${{ github.event.pull_request.base.sha }} --head ${{ github.event.pull_request.head.sha }})" >> "$GITHUB_OUTPUT"
       - name: Name the selection each shard executed
         run: |
           {
             echo "## The unit selection, shard by shard"
             echo
             if [ "${{ github.event_name }}" = "push" ]; then
+              python tools/ci_shard_verdict.py --full
+            elif [ "${{ steps.shape.outputs.landing }}" = "true" ]; then
               python tools/ci_shard_verdict.py --full
             else
               python tools/ci_shard_verdict.py --base ${{ github.event.pull_request.base.sha }}
@@ -200,19 +225,32 @@ jobs:
             echo "$dist $version"
             echo "$dist $version" >> "$GITHUB_STEP_SUMMARY"
           done
+      - name: Name the run's shape (PR)
+        id: shape
+        if: github.event_name == 'pull_request'
+        run: echo "landing=$(python tools/affected_tests.py --landing-head --base ${{ github.event.pull_request.base.sha }} --head ${{ github.event.pull_request.head.sha }})" >> "$GITHUB_OUTPUT"
       # On a PR the guards are scoped to the surfaces the change touches
       # (issue #894: check_pr scopes when --base is given without --full;
       # a guard whose inputs the change never touches cannot be staled
       # by it, and another branch's landing cannot redden this one
       # through it). The push-to-main step below passes --full and runs
       # every guard, as before.
+      # A PR on its landing head (issue #2317) takes the push form
+      # instead: every guard, unscoped, on the tree that would land.
       - name: Guards + wheel smoke (PR)
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' && steps.shape.outputs.landing != 'true'
         env:
           ROADMAP_CHECK_REQUIRED: "1"
           BASELINE_GR_REQUIRED: "1"
           GH_TOKEN: ${{ github.token }}
         run: python tools/check_pr.py --base ${{ github.event.pull_request.base.sha }} --only guards
+      - name: Guards + wheel smoke (PR, landing head — every guard)
+        if: github.event_name == 'pull_request' && steps.shape.outputs.landing == 'true'
+        env:
+          ROADMAP_CHECK_REQUIRED: "1"
+          BASELINE_GR_REQUIRED: "1"
+          GH_TOKEN: ${{ github.token }}
+        run: python tools/check_pr.py --full --only guards
       - name: Guards + wheel smoke (push)
         if: github.event_name == 'push'
         env:

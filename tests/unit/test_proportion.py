@@ -6,6 +6,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from tests.helpers import TempDirCase
 
@@ -534,6 +535,89 @@ class Mesh(unittest.TestCase):
             path = Path(tmp) / "body.glb"
             mannequin(path, 0.20)
             self.assertIsNone(P.panel_verdict(path))
+
+
+def dense_grid(path, cells=550):
+    """A solid front-facing sheet of cells x cells quads: past the
+    raster's face limit at the default, with a panel's silhouette."""
+    xs = np.linspace(-1.0, 1.0, cells + 1)
+    ys = np.linspace(0.0, 2.0, cells + 1)
+    verts = np.array([[x, y, 0.0] for y in ys for x in xs], dtype=np.float32)
+    idx = []
+    for r in range(cells):
+        for c in range(cells):
+            a = r * (cells + 1) + c
+            b, d, e = a + 1, a + cells + 1, a + cells + 2
+            idx.append((a, b, e))
+            idx.append((a, e, d))
+    glb.write_glb(path, verts, np.array(idx, dtype=np.int64))
+
+
+class PanelVerdictBound(unittest.TestCase):
+    """#2361: the path verdict's memo and bounded conversion."""
+
+    def setUp(self):
+        P._PANEL_VERDICT_MEMO.clear()
+
+    def tearDown(self):
+        P._PANEL_VERDICT_MEMO.clear()
+
+    def test_repeat_calls_collapse_into_one_load(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "plaque.glb"
+            plaque(path)
+            with mock.patch.object(glb, "load", wraps=glb.load) as load:
+                first = P.panel_verdict(path)
+                first["fill"] = 0.0
+                second = P.panel_verdict(path)
+            self.assertEqual(load.call_count, 1)
+            self.assertIsNotNone(second)
+            self.assertGreaterEqual(second["fill"], 0.9)
+
+    def test_a_rewritten_file_rereads(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "body.glb"
+            plaque(path)
+            with mock.patch.object(glb, "load", wraps=glb.load) as load:
+                self.assertIsNotNone(P.panel_verdict(path))
+                mannequin(path, 0.20)
+                self.assertIsNone(P.panel_verdict(path))
+            self.assertEqual(load.call_count, 2)
+
+    def test_the_bounded_route_reads_the_standing_verdict(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "sheet.glb"
+            dense_grid(path, cells=40)
+            pts, tris = glb.load(path)
+            points = [tuple(float(v) for v in p) for p in pts.tolist()]
+            faces = [tuple(int(v) for v in f) for f in tris.tolist()]
+            with mock.patch.object(P, "_RASTER_FACE_LIMIT", 500):
+                expected = P.panel_verdict_from_raster(P._raster(points, faces, 0), 180)
+                with mock.patch.object(P, "_cluster_faces",
+                                                wraps=P._cluster_faces) as weld:
+                    got = P.panel_verdict(path)
+            self.assertIsNotNone(expected)
+            self.assertEqual(got, expected)
+            welded_points = weld.call_args[0][0]
+            self.assertIsInstance(welded_points, np.ndarray)
+
+    def test_a_mesh_past_the_real_limit_reads_without_the_full_conversion(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "sheet.glb"
+            dense_grid(path)
+            pts, tris = glb.load(path)
+            self.assertGreater(len(tris), P._RASTER_FACE_LIMIT)
+            with mock.patch.object(glb, "load", wraps=glb.load) as load:
+                verdict = P.panel_verdict(path)
+                self.assertEqual(P.panel_verdict(path), verdict)
+            self.assertEqual(load.call_count, 1)
+            self.assertIsNotNone(verdict)
+            self.assertGreaterEqual(verdict["fill"], 0.9)
+
+    def test_the_welded_raster_splats_when_the_weld_leaves_no_faces(self):
+        points = [(0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (1.0, 1.0, 0.0)]
+        self.assertEqual(sum(P._raster(points, [], 0)), 0)
+        self.assertGreater(sum(P._raster_welded(points, [], 0)), 0)
 
 
 class KnownBodies(unittest.TestCase):

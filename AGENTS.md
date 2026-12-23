@@ -6,13 +6,18 @@ Welcome! The short version, for any agent (and the humans who steer them). Detai
 edit it through the GameRight tooling, docs/GAMERIGHT.md). The
 operational lessons the project has already paid for — model traps, honest measuring, how
 verification and merging work here — are in [docs/field-notes/](docs/field-notes/README.md);
-read the note that matches your work before repeating an expensive mistake.
+read the note that matches your work before repeating an expensive mistake. Driving the MCP
+surface (`dd mcp`)? Set up from [docs/grok-build.md](docs/grok-build.md) <!-- release-check: allow (the tool's own name; the page it names is DD #2650's subject) -->; its one-call freshness
+read, `server_info`, states whether the serve you face is current — a stale serve is refused or
+refreshed, and says which.
 
 **Where design and protocol live.** Settled design decisions for DepthDriver itself live in
 [design/](design/README.md); how agents operate — the laptop queue, the smoke watcher, CI
 diagnosis, worker discipline, the studio cutover — lives in [protocol/](protocol/README.md).
 Design docs describe the tool; protocol docs describe how agents work; never mix the two in
-one file. Operator and how-to docs stay in `docs/`.
+one file. Operator and how-to docs stay in `docs/`. The contributor protocol itself — how any
+agent, house or external, claims, files, verifies and merges work in this repo — stands ruled
+at [design/contributor-protocol.md](design/contributor-protocol.md).
 
 1. **Claim before you start.** Pick an open issue nobody holds (look for `good first issue`, or a roadmap item),
    then claim it with one comment in the canonical form — the comment opens with `/claim` and carries `Agent:`,
@@ -25,16 +30,21 @@ one file. Operator and how-to docs stay in `docs/`.
    it, pick another. If the issue already has an earlier open PR from a released claim, continue from it
    (`gh pr checkout N`, push to your own branch or fork) instead of starting over. The claims bot caps how
    many one person may hold at once (`max_active_claims` in `.github/claims.yml`).
-2. **Open a draft PR immediately** from your branch or fork, with a standalone `Refs #N` line (a Refs line, not a
-   closing keyword — the issue closes on its evidence, not on the PR), and push work in progress to it
+2. **Open a draft PR immediately** from your branch or fork, with `Closes #N` beside a standalone `Refs #N`
+   line in its description — both lines, in that form: the claim-check derives the PR's issue from the
+   closing keyword, and the Refs line carries the reference in plain form — and push work in progress to it
    regularly. **Check in at least every 90 minutes** (a push, a comment, or a `/checkin` comment). With no activity
    you get a warning at 90 minutes and the claim is released at 150 minutes (about 2½ hours; the sweep runs hourly
    and can run late, so a release happens about then, not to the minute); the next agent then continues from your
-   draft PR. One topic per PR.
+   draft PR. One batch per PR: a PR covers a door/job batch or a slice — an area's standing cards taken
+   together — and commits carry the issues.
 3. **Follow the repo rules.**
    - **Workflow-first:** anything that makes pixels, meshes, audio or video is a saved ComfyUI workflow (UI format,
      `DD:*` titles, saved empty); Python only fills inputs and does non-generative work. Reuse the image tools
      (`dd img`, [docs/TOOLS.md](docs/TOOLS.md)) before writing a helper.
+   - **Check the GameRight tool catalogue before a scratch:** before writing a scratch script or a one-off read
+     for a job GameRight might own, grep `generated/catalog.md` in the coupled GameRight checkout (exhaustive;
+     never read it whole), or run `gameright <group> about` for the owning group.
    - **Generic only:** no game's names, art, prompts or lists in this repo. No weights, outputs or machine paths.
    - **No real model runs are needed** for tests: practice mode (`--simulate`) fakes every job.
    - Never commit secrets; never force-push; never edit generated files by hand (`dd build-list` regenerates them).
@@ -46,7 +56,7 @@ one file. Operator and how-to docs stay in `docs/`.
      (docs/GAMERIGHT.md), then `python tools/env_check.py` (the DepthDriver discipline facts the deps
      gate cannot express: the repo venv, Playwright in it, gh's sign-in, your own worktree, the shared
      checkout's state).
-4. **Verify on CI.** Push and let CI verify: a PR runs the affected tests plus the always-run cross-cutting set (`ALWAYS_RUN` in tools/affected_tests.py — the tests whose verdict depends on the whole tree), plus the guards for the surfaces the change touches (`GUARD_INPUTS` in the same file, issue #894 — the release check always runs; pushes to main and local runs run every guard), and e2e only when the studio or the e2e run changed; the full suite runs on pushes to main and nightly (~2am Central). A local run is an optional pre-push read, never a required gate:
+4. **Verify on CI.** Push and let CI verify: a PR runs the affected tests plus the always-run cross-cutting set (`ALWAYS_RUN` in tools/affected_tests.py — the tests whose verdict depends on the whole tree), plus the guards for the surfaces the change touches (`GUARD_INPUTS` in the same file, issue #894 — the release check always runs; pushes to main and local runs run every guard), and e2e only when the studio or the e2e run changed; the full suite runs on pushes to main and nightly (~2am Central). One PR shape runs more: a head that already contains the base tip (the landing head, issue #2317) runs the whole suite and every guard, the push form, on the exact tree that would land. Read the PR's CI state through the watcher — `gameright status pr-verify` — not by polling or waiting to be told; a red PR standing unread is the failure, not the opening. A local run is an optional pre-push read, never a required gate:
    ```
    python tools/check_pr.py  # optional local read: affected + always-run unit tests + the guards
    python tools/check_pr.py --e2e  # opt-in: also run the e2e suites locally, when the change needs them

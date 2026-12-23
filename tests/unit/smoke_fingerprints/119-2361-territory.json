@@ -1,0 +1,23 @@
+{
+  "issues": [
+    "#2361"
+  ],
+  "note": "The territory action cases' share of the same move (issue #2361): the panel verdict's memo and bounded conversion changed the proportion code in the run path these cases travel. Entries recorded under the old values read stale and are owed one re-run.",
+  "pin": "PRE_2361_TERRITORY_ACTION_FINGERPRINTS",
+  "seq": 119,
+  "supersedes": {
+    "action:body@boss/model": "7dfa4299bdc53803",
+    "action:body@character/model": "3c00bebc1c833492",
+    "action:body@enemy/model": "5c6665c4912997f1",
+    "action:body@npc/body": "1b2563312fab53e0",
+    "action:body@sub-boss/model": "b8d907ea000b41f3",
+    "action:edit": "0e13dbcf6f57c965",
+    "action:edit@character/model": "3b941b19da7025b4",
+    "action:smooth@boss/model": "b312540d0c7ac666",
+    "action:smooth@enemy/model": "664b6403bb98fbd0",
+    "action:smooth@npc/body": "a5caedbe495b182a",
+    "action:smooth@sub-boss/model": "734fde8b84a29d59"
+  },
+  "values": {},
+  "values_unrecorded": true
+}

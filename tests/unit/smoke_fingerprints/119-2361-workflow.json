@@ -1,0 +1,18 @@
+{
+  "issues": [
+    "#2361"
+  ],
+  "note": "The workflow cases' share of the same move (issue #2361): the panel verdict's memo and bounded conversion changed the proportion code these cases' derivations read. Entries recorded under the old values read stale and are owed one re-run.",
+  "pin": "PRE_2361_WORKFLOW_FINGERPRINTS",
+  "seq": 119,
+  "supersedes": {
+    "workflow:direct3d-v3-1536": "35959b93c3a6cdae",
+    "workflow:hi3d-int8": "afb4854bff3dbe80",
+    "workflow:hunyuan-2.0-mv": "2b0deca7610c7b95",
+    "workflow:hunyuan-2.0-mv-turbo": "62284319ca443cf9",
+    "workflow:hunyuan-2.1": "62ab48b818c35fc3",
+    "workflow:pixal3d-mv": "9ad1f954163a08ea"
+  },
+  "values": {},
+  "values_unrecorded": true
+}

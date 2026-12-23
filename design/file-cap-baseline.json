@@ -1277,7 +1277,7 @@
   },
   {
     "path": "depthdriver/drivers/proportion.py",
-    "bytes": 56878,
+    "bytes": 59532,
     "raises": [
       {
         "from": 52498,
@@ -1296,6 +1296,12 @@
         "to": 56878,
         "reason": "gates_for reads each authored bound and delta as a finite number, so a null, a non-number, and nan or inf are refused in plain words instead of crashing or leaving the gate unable to fail",
         "issue": "#1880"
+      },
+      {
+        "from": 56878,
+        "to": 59532,
+        "reason": "DD #2361: proportion.py grows by the panel verdict's per-file memo and bounded-conversion route (the weld on the loaded arrays, the shared raster fill)",
+        "issue": "#2361"
       }
     ]
   },
@@ -2954,7 +2960,7 @@
   },
   {
     "path": "tools/affected_tests.py",
-    "bytes": 27689,
+    "bytes": 31686,
     "raises": [
       {
         "from": 25726,
@@ -3009,6 +3015,12 @@
         "to": 27967,
         "reason": "the suite-record agreement pin's registry note (issue #2368): GUARD_INPUTS' header now states the agreement the SuiteMapAgreement pins check, and the dead scenarios/ pattern retires \u2014 the growth is the note",
         "issue": "#2368"
+      },
+      {
+        "from": 27689,
+        "to": 31686,
+        "reason": "the landing-head rule (issue #2317): the selector gains the --landing-head test, and its docstring carries the mechanism's statement of what the rule catches and what it does not \u2014 the statement the acceptance requires written where the next closure can check it",
+        "issue": "#2317"
       }
     ]
   },
@@ -3108,7 +3120,7 @@
   },
   {
     "path": "tools/check_pr.py",
-    "bytes": 40518,
+    "bytes": 40896,
     "raises": [
       {
         "from": 29729,
@@ -3151,6 +3163,12 @@
         "to": 40518,
         "reason": "the check runner's output form (issue #2619): run_units captures each module's output instead of streaming it, parses the failure blocks into the bounded account the phase prints at its head, and returns failure records the closing summary names by test and assertion",
         "issue": "#2619"
+      },
+      {
+        "from": 40518,
+        "to": 40896,
+        "reason": "the landing-head form restated where the PR path is described (issue #2317): check_pr's CI paragraph and partition pin, and CONTRIBUTING's verify section, state the landing form beside the affected form, as the diff-stale judge required in the same change",
+        "issue": "#2317"
       }
     ]
   },
