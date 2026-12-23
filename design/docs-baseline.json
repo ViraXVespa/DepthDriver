@@ -193,7 +193,7 @@
   },
   {
     "path": "design/code-map.md",
-    "bytes": 14755,
+    "bytes": 14794,
     "raises": [
       {
         "from": 12272,
@@ -410,6 +410,12 @@
         "to": 14755,
         "reason": "issue #2546: the code map's Style row names derivations.py and the per-model derivations of the direction vocabulary",
         "issue": "#2546"
+      },
+      {
+        "from": 14755,
+        "to": 14794,
+        "reason": "the sound slice's generated surfaces: the code-map sync records sound_classes.py and sound_finish.py on the Package shell row, and the suite record names the slice's two test modules (DD #2702, DD #2703)",
+        "issue": "#2702"
       }
     ]
   },
@@ -767,7 +773,7 @@
   },
   {
     "path": "design/suite-map.md",
-    "bytes": 18387,
+    "bytes": 18537,
     "raises": [
       {
         "from": null,
@@ -822,6 +828,12 @@
         "to": 18387,
         "reason": "issue #2546: the suite map gains the test_derivations row \u2014 the derivations suite proves the Style, Core store & flow and MCP server rows",
         "issue": "#2546"
+      },
+      {
+        "from": 18387,
+        "to": 18537,
+        "reason": "the sound slice's generated surfaces: the code-map sync records sound_classes.py and sound_finish.py on the Package shell row, and the suite record names the slice's two test modules (DD #2702, DD #2703)",
+        "issue": "#2702"
       }
     ]
   },
