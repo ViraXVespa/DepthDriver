@@ -46,9 +46,13 @@ What the compile names but does not invent:
   segment carries the run's one `seconds` value, or None — the
   workflow's saved length stands. The field is per segment so authored
   timing can land on it.
-- Action direction has no field of its own yet (issue #2541): the
-  caller's adjust words carry the action, in the segment prompt's
-  adjust slot, until the field stands.
+- Action direction stands on the panel row (issue #2541): the type
+  declares the row's `action` field and the notation (issue #2585)
+  is its form; the compile renders it into the segment prompt
+  (action_words), beside the caller's adjust words — the adjust
+  slot no longer carries the action in the field's place. The
+  still's packet never carries it: the one panel composition does
+  not read the field.
 - A panel's spoken lines ride its segment as mouth direction
   (issue #2545): the compile walks the script step's beats — a
   beat with no panel named plays on the previous beat's panel, as

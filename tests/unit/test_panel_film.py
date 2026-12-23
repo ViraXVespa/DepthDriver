@@ -24,6 +24,7 @@ from depthdriver.core.jobs import Job
 from depthdriver.core.store import Layout, Store
 from depthdriver.studio.backend import Backend
 from depthdriver.style import film as film_comp
+from depthdriver.style import panels as panel_comp
 from tests.helpers import RootCase, template_game
 
 SUMMARY = ("A stern guild receptionist, silver-streaked dark hair in a "
@@ -230,6 +231,38 @@ class LipSyncCompile(FilmCase):
         notes = " ".join(plan["notes"])
         self.assertIn("player character", notes)
         self.assertIn("not-a-line", notes)
+
+class AuthoredAction(FilmCase):
+    """Issue #2541: the panel row's `action` field is the action
+    notation's home — its words composed into the clip's prompt,
+    never into the still's packet, which is made from the
+    description alone."""
+
+    ACTION = ("receptionist: holds out the token "
+              "[ends: the token held out, waiting]")
+
+    def setUp(self):
+        super().setUp()
+        doc = self.store.load("caught-at-the-bins")
+        panels = [dict(r) for r in PANELS]
+        panels[1]["action"] = self.ACTION
+        doc["sections"]["panels"]["data"] = {"panels": panels}
+        self.store.save(doc)
+        self.doc = self.store.load("caught-at-the-bins")
+        self.approve_picture("bins")
+        self.approve_picture("caught")
+
+    def test_the_action_stands_in_the_clip_prompt_and_not_the_stills(self):
+        plan = film_comp.compile_scene(self.game, self.store, self.doc,
+                                       "panels")
+        seg = next(s for s in plan["segments"] if s["panel"] == "caught")
+        self.assertIn("holds out the token", seg["prompt"])
+        fields = self.doc["sections"]["panels"]["data"]
+        row = next(r for r in fields["panels"] if r["id"] == "caught")
+        still = panel_comp.panel_words(self.game, self.store, "caught",
+                                       row, fields=fields)
+        self.assertNotIn("holds out the token", still)
+
 
 class LayeredSegment(FilmCase):
     """A segment's prompt is the panel's own composition, so the

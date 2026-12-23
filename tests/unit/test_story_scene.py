@@ -100,9 +100,14 @@ class TemplateShape(RootCase):
         self.assertEqual([c["key"] for c in panels["columns"]],
                          ["id", "description", "cast", "environment", "player",
                           "framing", "shot_size", "angle", "camera_move",
-                          "camera_speed", "clip", "slot", "slot_x", "slot_y",
-                          "slot_scale"])
+                          "camera_speed", "action", "clip", "slot", "slot_x",
+                          "slot_y", "slot_scale"])
         slot_cols = {c["key"]: c for c in panels["columns"]}
+        # The action direction's home (issue #2541): prose the
+        # notation structures, and no default — a blank field
+        # says nothing.
+        self.assertEqual(slot_cols["action"]["kind"], "long")
+        self.assertNotIn("default", slot_cols["action"])
         self.assertEqual(slot_cols["clip"]["kind"], "bool")
         self.assertEqual(slot_cols["clip"]["default"], False)
         self.assertEqual(slot_cols["slot"]["kind"], "text")

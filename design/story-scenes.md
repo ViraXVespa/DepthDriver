@@ -96,6 +96,22 @@ The record a scene carries:
   tooling at assembly time. One move per shot, and a move's
   direction (a pan left, a track alongside) belongs in the framing
   words, not in another field.
+  The row also carries its **action** (issue #2541): what happens
+  in the panel — who moves, how, in what order, ending where —
+  as a field of its own, distinct from the description. The
+  description says what the picture shows; the action says what
+  the moment does, and a still has no use for it: the one panel
+  composition does not read the field, so the still's packet
+  never carries it, and a panel is art-directed twice — once as
+  a picture, once as a moment. The action's form is the action
+  notation (issue #2585): one step per line, the action in the
+  author's spelled-out words with its end state written, props
+  declared once by key, a camera step and a hold step standing
+  in the same text on the notation's clock. The film compile
+  renders the notation into the clip's prompt; `dd check`
+  judges it the way it judges camera values, so a broken step
+  is caught there rather than silently dropped by the leg that
+  animates the panel.
   The panel's picture itself is made on the panels step, one picture
   per row (see the pipeline section for what that needs).
 
