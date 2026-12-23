@@ -29,12 +29,18 @@
   },
   {
     "path": "depthdriver/blender/rig_judge_measure.py",
-    "bytes": 10359,
+    "bytes": 10363,
     "raises": [
       {
         "from": null,
         "to": 10359,
         "reason": "the rig seat (DD #2709): two new files over the cap \u2014 the pure judge and its Blender-side measurement, each one cohesive act",
+        "issue": "#2709"
+      },
+      {
+        "from": 10359,
+        "to": 10363,
+        "reason": "the rig seat (DD #2709): the measure cure adds 4 bytes to the banked size",
         "issue": "#2709"
       }
     ]
