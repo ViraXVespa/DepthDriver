@@ -823,7 +823,7 @@
   },
   {
     "path": "depthdriver/data/__init__.py",
-    "bytes": 220133,
+    "bytes": 220134,
     "raises": [
       {
         "from": 161972,
@@ -937,6 +937,12 @@
         "from": 209867,
         "to": 220133,
         "reason": "the storyboard layers land (issues #2580, #2582, #2564): style/panels.py gains the environment and placement composition, drivers/run.py the environment lend, data/__init__.py the two scene judgments, design/story-scenes.md their design sections",
+        "issue": "#2580"
+      },
+      {
+        "from": 220133,
+        "to": 220134,
+        "reason": "the storyboard layers land (issues #2580, #2582, #2564): final sizes after the docstring insertions",
         "issue": "#2580"
       }
     ]
@@ -2788,7 +2794,7 @@
   },
   {
     "path": "depthdriver/style/panels.py",
-    "bytes": 29582,
+    "bytes": 29583,
     "raises": [
       {
         "from": null,
@@ -2818,6 +2824,12 @@
         "from": 17457,
         "to": 29582,
         "reason": "the storyboard layers land (issues #2580, #2582, #2564): style/panels.py gains the environment and placement composition, drivers/run.py the environment lend, data/__init__.py the two scene judgments, design/story-scenes.md their design sections",
+        "issue": "#2580"
+      },
+      {
+        "from": 29582,
+        "to": 29583,
+        "reason": "the storyboard layers land (issues #2580, #2582, #2564): final sizes after the docstring insertions",
         "issue": "#2580"
       }
     ]
