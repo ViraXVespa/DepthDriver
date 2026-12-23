@@ -186,6 +186,7 @@ line.
 | test_review | Drivers | `tests/unit/test_review.py` |
 | test_rewrite | Imaging | `tests/unit/test_rewrite.py` |
 | test_rig_driver | Drivers | `tests/unit/test_rig_driver.py` |
+| test_rig_judge | Blender scripts | `tests/unit/test_rig_judge.py` |
 | test_rig_math | Blender scripts | `tests/unit/test_rig_math.py` |
 | test_rig_stage | Drivers | `tests/unit/test_rig_stage.py` |
 | test_rigset | Repo tooling | `tests/unit/test_rigset.py` |

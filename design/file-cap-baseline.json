@@ -16,6 +16,30 @@
     "bytes": 15131
   },
   {
+    "path": "depthdriver/blender/rig_judge.py",
+    "bytes": 23563,
+    "raises": [
+      {
+        "from": null,
+        "to": 23563,
+        "reason": "the rig seat (DD #2709): two new files over the cap, at their final sizes \u2014 the pure judge and its Blender-side measurement, each one cohesive act",
+        "issue": "#2709"
+      }
+    ]
+  },
+  {
+    "path": "depthdriver/blender/rig_judge_measure.py",
+    "bytes": 10685,
+    "raises": [
+      {
+        "from": null,
+        "to": 10685,
+        "reason": "the rig seat (DD #2709): two new files over the cap, at their final sizes \u2014 the pure judge and its Blender-side measurement, each one cohesive act",
+        "issue": "#2709"
+      }
+    ]
+  },
+  {
     "path": "depthdriver/blender/rig_mesh.py",
     "bytes": 11252
   },
