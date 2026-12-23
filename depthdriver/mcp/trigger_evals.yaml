@@ -82,6 +82,7 @@ prompts:
 - {prompt: "List the actions a step can offer, with their labels and whether each one is wired", type: should, expect: [catalog_actions]}
 - {prompt: "List the saved ComfyUI workflows with their kind, state and how they fit this machine", type: should, expect: [catalog_workflows]}
 - {prompt: "List the game's subject types with their steps and facets", type: should, expect: [catalog_types]}
+- {prompt: "Show one subject type whole: every step's field schema, the fields' kinds and vocabularies, so I can author against it", type: should, expect: [catalog_type]}
 - {prompt: "Load a single brick file and show it in the new spelling", type: should, expect: [brick]}
 - {prompt: "List all the bricks available, the game's own first and then the built-in ones", type: should, expect: [bricks]}
 - {prompt: "Show one art style pack given its reference, like pixel-art at version 1", type: should, expect: [pack]}
