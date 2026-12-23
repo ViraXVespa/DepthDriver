@@ -4,7 +4,7 @@
   ],
   "note": "The Klein still workflow takes a LoRA (issue #2745): a LoRA loader stands in klein-base-4b's model chain and its catalog row declares DD:lora and DD:lora_strength, so the case's file and row parts move. Entries recorded under the old values read stale and are owed one re-run.",
   "pin": "PRE_2745_KLEIN_LORA_SLOT_WORKFLOW_FINGERPRINTS",
-  "seq": null,
+  "seq": 120,
   "supersedes": {
     "workflow:klein-base-4b": "8443edc8ac0bca9b"
   },
