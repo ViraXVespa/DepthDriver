@@ -151,6 +151,31 @@ class AudioFakeComfy(FakeComfy):
         return super().save_all(item, folder, keys)
 
 
+class LongAudioFakeComfy(AudioFakeComfy):
+    """An audio fake whose saved sound runs long: three seconds of the
+    same low sine, so a cue whose class states a shorter length range
+    can be caught by the range read (issue #2702)."""
+
+    def save_all(self, item, folder, keys=("images",)):
+        if "audio" in keys:
+            import math
+            import wave
+
+            folder.mkdir(parents=True, exist_ok=True)
+            self.runs += 1
+            path = folder / f"fake-long-{self.runs}.wav"
+            rate = 22050
+            with wave.open(str(path), "wb") as w:
+                w.setnchannels(1)
+                w.setsampwidth(2)
+                w.setframerate(rate)
+                w.writeframes(b"".join(
+                    int(12000 * math.sin(2 * math.pi * 220 * i / rate)).to_bytes(2, "little", signed=True)
+                    for i in range(rate * 3)))
+            return [path]
+        return super().save_all(item, folder, keys)
+
+
 class GuideComfy(FakeComfy):
     """Answers guide-redraw runs with drawings of the guide checker's test figure:
     `failures` displaced-limb drawings first (the checker refuses those), then the
@@ -3175,6 +3200,89 @@ class Sound(LoadedGameCase):
                     {"cue": "pickup", "text": "A bright coin chime.", "seconds": 0})
         self.assertEqual(job["status"], "error", job)
         self.assertIn("more than zero seconds", job["error"])
+
+    def _set_cue_class(self, api, class_key):
+        """State a class on the stats step's sampled cue row, the way a
+        person filling the sounds table would."""
+        doc = api.b.store.load("gold")
+        doc["sections"]["stats"]["data"]["sounds"][0]["class"] = class_key
+        api.b.store.save(doc)
+
+    def test_a_cues_class_rides_the_run_and_the_registered_sound(self):
+        """#2702: the class the cue's row names is the class the run
+        records — on the run's own record and on the registered sound's
+        record — and a length inside the class's range names no defect."""
+        api = make_api(self.game, False)
+        api.b.comfy_client = AudioFakeComfy()
+        w = Walk(api, "real")
+        self._stats_open(api, w)
+        self._set_cue_class(api, "mechanism")
+        job = w.run("gold", "sound", "stats", {"cue": "Cue sample"})
+        self.assertEqual(job["status"], "done", job)
+        sound = job["result"]["used"][0]["sound"]
+        self.assertEqual(sound["class"], "mechanism")
+        self.assertEqual(sound["seconds"], 0.5)
+        self.assertEqual(sound["defects"], [])
+        registered = [s for s in w.pics("gold", "stats") if s["kind"] == "sound"]
+        self.assertEqual(len(registered), 1, w.pics("gold", "stats"))
+        self.assertEqual(registered[0]["sound"]["class"], "mechanism")
+
+    def test_a_sound_outside_its_classs_length_range_names_the_defect(self):
+        """#2702, #610's shape made checkable: the made file runs three
+        seconds for a step cue, whose class states a one-second ceiling.
+        The generation stands, and the defect stands named on its
+        record — not a surprise, and not a silent pass."""
+        api = make_api(self.game, False)
+        api.b.comfy_client = LongAudioFakeComfy()
+        w = Walk(api, "real")
+        self._stats_open(api, w)
+        self._set_cue_class(api, "step")
+        job = w.run("gold", "sound", "stats", {"cue": "Cue sample"})
+        self.assertEqual(job["status"], "done", job)
+        sound = job["result"]["used"][0]["sound"]
+        self.assertEqual(sound["class"], "step")
+        self.assertEqual(sound["seconds"], 3.0)
+        self.assertEqual(len(sound["defects"]), 1, sound)
+        self.assertIn("outside the step class's length range", sound["defects"][0])
+        registered = [s for s in w.pics("gold", "stats") if s["kind"] == "sound"]
+        self.assertEqual(registered[0]["sound"]["defects"], sound["defects"])
+
+    def test_a_generated_sound_is_finished_to_its_classs_target(self):
+        """#2703: the made sound does not ship at the loudness the fake
+        happened to give it (its tone measures about −12.6 LUFS). The
+        finishing pass levels it to the mechanism class's target with
+        the ingest side's own instruments, and the delivered loudness
+        and true peak stand on the sound's record — the run's and the
+        registered sound's alike."""
+        from depthdriver import clip
+        if not clip.have_ffmpeg():
+            self.skipTest("ffmpeg not installed")
+        api = make_api(self.game, False)
+        api.b.comfy_client = AudioFakeComfy()
+        w = Walk(api, "real")
+        self._stats_open(api, w)
+        self._set_cue_class(api, "mechanism")
+        job = w.run("gold", "sound", "stats", {"cue": "Cue sample"})
+        self.assertEqual(job["status"], "done", job)
+        sound = job["result"]["used"][0]["sound"]
+        self.assertEqual(sound["target_lufs"], -18.0)
+        self.assertAlmostEqual(sound["loudness_lufs"], -18.0, delta=0.75)
+        self.assertLessEqual(sound["true_peak_dbtp"], -1.0 + 0.15)
+        self.assertLess(sound["gain_db"], 0)  # the tone stood louder than the target
+        self.assertEqual(sound["defects"], [])
+        registered = [s for s in w.pics("gold", "stats") if s["kind"] == "sound"]
+        self.assertEqual(registered[0]["sound"]["loudness_lufs"], sound["loudness_lufs"])
+        self.assertEqual(registered[0]["sound"]["true_peak_dbtp"], sound["true_peak_dbtp"])
+
+    def test_an_unknown_sound_class_is_refused_in_plain_words(self):
+        api = make_api(self.game, False)
+        api.b.comfy_client = AudioFakeComfy()
+        w = Walk(api, "real")
+        self._stats_open(api, w)
+        job = w.run("gold", "sound", "stats",
+                    {"cue": "pickup", "text": "A bright coin chime.", "class": "arcane"})
+        self.assertEqual(job["status"], "error", job)
+        self.assertIn("not a class DepthDriver ships", job["error"])
 
     def test_sound_without_sheet_words_uses_the_cues_table_description(self):
         api = make_api(self.game, False)

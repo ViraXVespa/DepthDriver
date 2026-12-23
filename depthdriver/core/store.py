@@ -1537,6 +1537,23 @@ def _section_data(doc: dict, name: str, chosen: list[str]) -> dict:
     return data if isinstance(data, dict) else {}
 
 
+def _audio_row(row: dict, section: str) -> dict:
+    """One sounds row as the contract carries it: the row itself, its
+    section, and its sound class stated with the class's fields (issue
+    #2702). A row that names no class states the table's default class,
+    so no delivered cue stands classless; a class DepthDriver does not
+    ship rides as the game stated it, with no fields invented for it."""
+    from depthdriver import sound_classes
+
+    out = {**row, "section": row.get("section", section)}
+    key = str(row.get("class") or sound_classes.default_key())
+    out["class"] = key
+    fields = sound_classes.stated_fields(key)
+    if fields is not None:
+        out["class_fields"] = fields
+    return out
+
+
 def pack_contract(doc: dict, exported: dict, chosen: list[str]) -> None:
     """Lift well-known field keys into the game contract. A value of the wrong type stays out.
 
@@ -1556,7 +1573,7 @@ def pack_contract(doc: dict, exported: dict, chosen: list[str]) -> None:
         data = _section_data(doc, name, chosen)
         sounds = data.get("sounds")
         if isinstance(sounds, list) and all(isinstance(i, dict) for i in sounds):
-            audio += [{**i, "section": i.get("section", name)} for i in sounds]
+            audio += [_audio_row(i, name) for i in sounds]
         found = data.get("rules")
         if isinstance(found, list) and all(isinstance(i, dict) for i in found):
             rules.extend(found)

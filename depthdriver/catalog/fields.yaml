@@ -22,6 +22,12 @@ sounds:
   help: Each cue the game plays. Placeholder until a recorded sound replaces it.
   columns:
   - {key: cue, label: Cue, kind: text}
+  - key: class
+    label: Class
+    kind: choice
+    help: The kind of sound this cue is (issue #2702). The class states how long a sound of its kind lasts and how loud it should sit when finished; both ride with the class as data, in the sound class table. A cue with no class named stands under the general class.
+    options: [general, step, swing, impact, mechanism, pickup, interface]
+    default: general
   - {key: describe, label: What it sounds like, kind: text}
   - {key: recorded, label: Recorded, kind: bool}
 rules:

@@ -115,8 +115,15 @@ in `sections`, untouched).
 - **`audio`** — every carried section's `sounds` list, concatenated. Each
   entry is the authored sound object, with a `section` key naming the
   section it came from (an entry that already carries `section` keeps
-  its own). What keys a sound object holds is the author's — this
-  contract guarantees the array and the `section` key, nothing more.
+  its own). Each entry also states its sound class (issue #2702): the
+  `class` the author named, or the class table's default class when the
+  entry names none, so no delivered cue stands classless — and, for a
+  class DepthDriver ships, a `class_fields` object stating the class's
+  fields (its length range, its loudness target, its variation
+  standing). A class DepthDriver does not ship rides as the author
+  stated it, with no `class_fields`. Beyond those keys, what a sound
+  object holds is the author's — this contract guarantees the array,
+  the `section` key, and the class statement, nothing more.
 - **`rules`** — every carried section's `rules` list, concatenated,
   verbatim.
 - **`paperdoll`** — the `equipment` section's `paperdoll` list plus the
