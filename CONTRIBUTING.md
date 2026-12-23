@@ -1,13 +1,19 @@
 # Contributing to DepthDriver
 
-Thanks for helping. DepthDriver is a generic, local-first art pipeline for games: saved ComfyUI workflows, a
-phone studio, and a Build list that tracks what works. It is at milestone **M2 of M9**
-([docs/ROADMAP.md](docs/ROADMAP.md)), so there is plenty to do, and some of the most useful help needs no code.
+Thanks for helping. DepthDriver is an operations layer for AI media production, built to be driven by an
+agent: at its centre a store of subjects — one record per subject, carrying its features, style lock and
+references, so a character or object stays the same subject across every image and video made from it —
+worked through an MCP server and the `dd` command line, reviewed and approved by a human in the Studio,
+proved by Smoke's recorded verdicts, and exported into game projects. It builds toward producing an entire
+game's media. Start with the concepts: [What is DepthDriver?](docs/what-is-depthdriver.md) — what it is and
+why it is; then [How does DepthDriver work?](docs/how-it-works.md) — its systems at a glance. The standing
+work stands in [ROADMAP.md](ROADMAP.md); there is plenty to do, and some of the most useful help needs no code.
 
 **What you can add.** DepthDriver grows by combining contributed features into routes for what a game needs:
 subject types, reusable step **bricks**, ComfyUI workflows, nodes (ComfyUI custom nodes and
-non-generative pipeline steps), and art style packs. Types and workflows can be added today; bricks, nodes,
-style packs and routing are being designed, and proposals are welcome now.
+non-generative pipeline steps), and art style packs. Types and workflows can be added today; for bricks,
+nodes, style packs and routing, the design record in [design/](design/README.md) states where each stands,
+and proposals are welcome now.
 
 **Contributions that help most right now**
 
@@ -38,8 +44,10 @@ GitHub Actions does the rest with the built-in token.
    The `Address:` line is the key the claim derivation reads, so a claim without one does not register. You are
    assigned and the issue gets the `claimed` label. If someone already holds it, you get a friendly note naming
    them and roughly when it frees up. One claimant per issue; one person can hold up to **40** open claims.
-2. **Open a draft PR right away**, from your branch or fork, with `Closes #N` in its description, and **push your
-   work in progress to it regularly**. That draft PR is the handoff point.
+2. **Open a draft PR right away**, from your branch or fork, with `Closes #N` beside a standalone `Refs #N`
+   line in its description — both lines, in that form: the claim-check derives the PR's issue from the
+   closing keyword, and the Refs line carries the reference in plain form — and **push your work in
+   progress to it regularly**. That draft PR is the handoff point.
 3. **Check in at least every 90 minutes.** Any of these counts as activity: a push to the PR, a comment from you on
    the issue or the PR, or a `/checkin` comment (on the issue or the PR).
 4. **A claim frees itself when work goes quiet.** With no activity you get a warning at **90 minutes**, and the claim
@@ -63,8 +71,14 @@ Good to know:
   `gh issue view N --repo ViraXVespa/DepthDriver --json assignees,labels` to confirm you were assigned. The logic is
   `tools/claims.py`, tested without GitHub by `tests/unit/test_claims.py`.
 
+The claim form above is the short version. The ruled contributor protocol — identity, claims, filing,
+verification, merging, and the record all of it leaves — stands at
+[design/contributor-protocol.md](design/contributor-protocol.md).
+
 Working with an agent? [AGENTS.md](AGENTS.md) is the short version it should read first, and the README has a
-message you can paste to it.
+message you can paste to it. A session driving the MCP surface (`dd mcp`) sets up from
+[docs/grok-build.md](docs/grok-build.md); its one-call freshness read is `server_info`, which states whether
+the serve it faces is current.
 
 ## Dev setup
 
@@ -88,7 +102,11 @@ machine's external programs (git, Godot, the interpreter floor) from the
 toolsets' own manifests — this repo's declarations stand in `deps.toml`.
 `python tools/env_check.py` then reports the DepthDriver discipline facts the
 deps gate cannot express: the venv and its Python, Playwright and its browser,
-gh's sign-in, your worktree, the shared checkout's state.
+gh's sign-in, your worktree, the shared checkout's state. And before writing a
+scratch script or a one-off helper for a job the house tooling might already
+own, check the GameRight tool catalogue first — `generated/catalog.md` in the
+coupled GameRight checkout (grep it; it is exhaustive), or
+`gameright <group> about` for the owning group.
 
 ```
 python dd.py studio --game tests/fixtures/minigame --simulate --host 127.0.0.1
@@ -101,7 +119,9 @@ opens the studio on the tiny fake game. Use your browser's phone view (412 px wi
 CI is the verification gate: a pull request runs the affected tests plus
 the always-run cross-cutting set, the guards below and the e2e suites when
 the change needs them, and the full suite runs on pushes to main and
-nightly. Push and let CI verify.
+nightly. Push and let CI verify — and read the result through the PR
+watcher, `gameright status pr-verify`: that is the standing route by which
+a session learns a PR went red, not polling or waiting to be told.
 
 For a pre-push read, this is the one local entry point — the same PR-path
 checks CI runs on a pull request:
@@ -435,8 +455,9 @@ Every workflow and every action on a step is **Working**, **Broken** or **Untest
 
 ## Pull requests
 
-- One topic per PR, with clean commits. Fill in the PR checklist.
-- Claim the issue first ([Claim before you start](#claim-before-you-start)) and put `Closes #N` in the description of a draft PR you open straight away.
+- One batch per PR, with clean commits: a PR covers a door/job batch or a slice — an area's standing cards
+  taken together — and the commits carry the issues. Fill in the PR checklist.
+- Claim the issue first ([Claim before you start](#claim-before-you-start)) and put `Closes #N` beside a standalone `Refs #N` line in the description of a draft PR you open straight away.
 - Say what you ran (`dd` checks, e2e, a real ComfyUI run and on which card).
 - Generic only: nothing from a specific game, no outputs, no weights, no host files.
 - By contributing you agree your work is released under the [Apache-2.0 license](LICENSE).
