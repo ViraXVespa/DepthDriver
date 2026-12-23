@@ -1,0 +1,14 @@
+{
+  "issues": [
+    "#2702"
+  ],
+  "note": "The fingerprint the action:sound case carried until the sound action gained its class. Issue #2702 puts SFX classification on the cue form as data, and the sound action (depthdriver/catalog/actions.yaml) gains a class choice field \u2014 the seven shipped classes named as the ask's options, so a sound can be requested by class and choice beside its free-text description. The action's definition is part of what the case's fingerprint composes, so the fingerprint moved though the case's fixture and judge did not. Entries the laptop recorded under the old fingerprint read stale and are owed one re-run under the action as it now stands.",
+  "pin": "PRE_2702_SOUND_CLASS_ACTION_FINGERPRINTS",
+  "seq": 115,
+  "supersedes": {
+    "action:sound": "10436cfb0b0ac310"
+  },
+  "values": {
+    "action:sound": "db93d36cf78880b9"
+  }
+}
