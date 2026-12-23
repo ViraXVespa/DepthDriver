@@ -81,7 +81,7 @@ for vert in mesh.data.vertices:
 region_of = []
 for point in points:
     best, best_d = None, None
-    for name, head, tail in segments.items():
+    for name, (head, tail) in segments.items():
         if name not in BONE_REGION:
             continue
         d = rig_math.segment_distance(point, head, tail)
@@ -143,7 +143,7 @@ largest = max(piece_size.items(), key=lambda item: item[1])[0] if piece_size els
 nearest = [None] * verts
 for i, point in enumerate(points):
     best, best_d = None, None
-    for name, head, tail in segments.items():
+    for name, (head, tail) in segments.items():
         if name not in BONE_REGION:
             continue
         d = rig_math.segment_distance(point, head, tail)
