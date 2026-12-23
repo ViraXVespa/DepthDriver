@@ -131,6 +131,79 @@ class McpSurface(PanelCase):
         self.assertIn("offered token", packets[2]["prompt"])
 
 
+class ArtNeedsStateLanguage(McpSurface):
+    """Issue #2573: the map states a scene's art state in the state's
+    own terms. On an agent-authored scene the Start step is never
+    finished, so the flow gate pinned every later step to it and the
+    map passed the gate through verbatim — filled steps carried
+    blocked_by "start" — and the variants step, which declares no
+    need and no required field, read as blocked / "empty" though its
+    standing empty is by design for a single-version film."""
+
+    def complete_the_storyboard(self):
+        """Fill the script step and approve one picture per panel row,
+        so the scene's storyboard stands complete and correct."""
+        doc = self.store.load("caught-at-the-bins")
+        doc["sections"]["details"]["data"] = {
+            "summary": "A receptionist catches a figure at the bins."}
+        doc["sections"]["script"]["data"] = {
+            "beats": [{"panel": "bins", "lines": ["bins.one"]},
+                      {"panel": "caught", "lines": ["caught.one"]},
+                      {"panel": "offer", "lines": ["offer.one"]}]}
+        self.store.save(doc)
+        for row in PANELS:
+            rel = f"subjects/story-scene/caught-at-the-bins/{row['id']}.png"
+            _png(self.root / rel)
+            doc = self.store.load("caught-at-the-bins")
+            picreg.add_picture(doc, {"file": rel, "state": "approved",
+                                     "step": "panels", "panel": row["id"]})
+            self.store.save(doc)
+
+    def needs(self, subject="caught-at-the-bins"):
+        return self.call("art_needs", {"type": "story-scene", "id": subject})
+
+    def test_filled_steps_carry_no_blocked_by(self):
+        self.complete_the_storyboard()
+        needs = self.needs()
+        for step_id in ("details", "panels", "script"):
+            step = next(s for s in needs["steps"] if s["id"] == step_id)
+            self.assertEqual(step["state"], "filled", step_id)
+            self.assertIsNone(step["blocked_by"], step_id)
+            self.assertIsNone(step["blocked_by_label"], step_id)
+        self.assertEqual(needs["counts"]["steps_blocked"], 0)
+
+    def test_an_optional_step_standing_empty_reads_empty_by_design(self):
+        self.complete_the_storyboard()
+        needs = self.needs()
+        variants = next(s for s in needs["steps"] if s["id"] == "variants")
+        self.assertEqual(variants["state"], "empty")
+        self.assertIsNone(variants["blocker"])
+        self.assertIsNone(variants["needs_kind"])
+        self.assertIsNone(variants["blocked_by"])
+        self.assertEqual(variants["finish_blocker"], "empty",
+                         "the flow's raw code still stands, stated as a code")
+        self.assertEqual(needs["counts"]["steps_empty"], 2,
+                         "variants and cast both stand empty by design")
+        total = sum(needs["counts"][k] for k in
+                    ("steps_filled", "steps_gap", "steps_blocked", "steps_empty"))
+        self.assertEqual(total, len(needs["steps"]))
+
+    def test_a_step_declaring_a_need_and_unwritten_still_reads_blocked(self):
+        # An area's overview step: two optional fields, and a declared
+        # pictures need. Standing unwritten its finish blocker is the
+        # same "empty" code the variants step carries — but the need
+        # makes its emptiness a genuine cannot-proceed.
+        self.store.create("area", "An Unwritten Area", "unwritten-area")
+        needs = self.call("art_needs", {"type": "area", "id": "unwritten-area"})
+        overview = next(s for s in needs["steps"] if s["id"] == "overview")
+        self.assertEqual(overview["finish_blocker"], "empty")
+        self.assertEqual(overview["needs"], ["pictures"])
+        self.assertEqual(overview["state"], "blocked",
+                         "a step that declares a need and stands unwritten "
+                         "is blocked, not empty-by-design")
+        self.assertIn("holds nothing yet", overview["blocker"])
+
+
 class AnswerPath(PanelCase):
     """The identity back (issue #2513): the agent-route run for a
     panels step names its panel row in the step request it serves and
