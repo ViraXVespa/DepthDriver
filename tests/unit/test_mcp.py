@@ -1391,6 +1391,69 @@ class ListPagingCase(McpCase):
                 self.assertIn("must be a whole number", out["error"]["message"])
 
 
+class CatalogTypeCase(McpCase):
+    """Issue #2570: no MCP read served a type's step field schema —
+    catalog_types returned step ids only, so an agent without disk
+    access to the store could not author against the contract at all.
+    catalog_type serves one type whole: every step's field definitions
+    and every facet's, resolved as the engine reads them."""
+
+    def test_step_fields_serve_resolved(self):
+        out = self.call("catalog_type", {"type": "hero"})["type"]
+        self.assertEqual((out["id"], out["label"]), ("hero", "Hero"))
+        steps = {s["id"]: s for s in out["steps"]}
+        # A preset `use` serves expanded, as the engine reads it.
+        self.assertEqual(steps["details"]["fields"],
+                         [{"key": "summary", "label": "What it is", "kind": "long",
+                           "help": "One or two sentences.", "required": True}])
+        # A vocabulary drawn from a game list serves as the closed list.
+        clips = steps["animation"]["fields"][0]
+        self.assertEqual(clips["key"], "clips")
+        self.assertEqual(clips["options"], ["idle", "walk", "jump"])
+        self.assertEqual(clips["must"], ["walk"])
+        self.assertEqual(clips["default"], ["idle", "walk"])
+        self.assertTrue(clips["required"])
+
+    def test_facets_serve_their_fields_and_tables_their_columns(self):
+        out = self.call("catalog_type", {"type": "hero"})["type"]
+        facets = {f["id"]: f for f in out["facets"]}
+        self.assertEqual([f["key"] for f in facets["lore"]["fields"]],
+                         ["description", "lore"])
+        lines = facets["dialog"]["fields"][0]
+        self.assertEqual(lines["kind"], "table")
+        self.assertEqual([c["key"] for c in lines["columns"]],
+                         ["key", "text", "once", "when"])
+        self.assertEqual(facets["tags"]["kind"], "list")
+        self.assertEqual(facets["tags"]["fields"], [])
+
+    def test_choice_labels_serve_with_the_vocabulary(self):
+        (self.game.content / "types" / "scene.yaml").write_text(
+            "schema: dd.type/1\n"
+            "id: scene\n"
+            "label: Scene\n"
+            "steps:\n"
+            "- id: panels\n"
+            "  fields:\n"
+            "  - key: framing\n"
+            "    label: Framing\n"
+            "    kind: choice\n"
+            "    options: [absent, slot]\n"
+            "    labels: {absent: Not in the picture, slot: Character slot}\n",
+            encoding="utf-8")
+        self.backend = Backend(load_game(self.root))
+        out = self.call("catalog_type", {"type": "scene"})["type"]
+        steps = {s["id"]: s for s in out["steps"]}
+        field = steps["panels"]["fields"][0]
+        self.assertEqual(field["options"], ["absent", "slot"])
+        self.assertEqual(field["labels"],
+                         {"absent": "Not in the picture", "slot": "Character slot"})
+
+    def test_unknown_type_refuses_in_plain_words(self):
+        out = self.call("catalog_type", {"type": "nope"})
+        self.assertTrue(out.get("isError"))
+        self.assertIn("no type 'nope'", out["text"])
+
+
 class SetFieldsCase(McpCase):
     """Issue #1211: writing one subject took a create plus a set per
     field — a long chain of independent calls with no atomicity, so

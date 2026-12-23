@@ -1587,7 +1587,7 @@
   },
   {
     "path": "depthdriver/mcp/server.py",
-    "bytes": 222005,
+    "bytes": 223369,
     "raises": [
       {
         "from": 177543,
@@ -1750,6 +1750,12 @@
         "to": 222005,
         "reason": "DD #2547: subject creation provenance \u2014 the stamp in Store.create, its by plumbing through the data layer, the MCP create tool and the CLI, and the design record's statement of the pair",
         "issue": "#2547"
+      },
+      {
+        "from": 222005,
+        "to": 223369,
+        "reason": "DD #2570: catalog_type read \u2014 the MCP inventory and prose in design/mcp-server.md grow by the new operation's rows, and docs/INDEX.md regenerates with them",
+        "issue": "#2570"
       }
     ]
   },
