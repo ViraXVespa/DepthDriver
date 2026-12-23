@@ -219,6 +219,17 @@ def t_fit(a):
     return {"before": list(im.size), "after": list(out.size), "outputs": [_save(out, _out(a, a.image, "fit"))]}
 
 
+def t_sparkle(a):
+    im = imgio.load(a.image).convert("RGBA")
+    px = im.load()
+    for y in range(im.height):
+        for x in range(im.width):
+            r, g, b, al = px[x, y]
+            if al and r >= a.floor and g >= a.floor and b >= a.floor:
+                px[x, y] = (255, 255, 255, al)
+    return {"outputs": [_save(im, _out(a, a.image, "sparkle"))]}
+
+
 def t_fit_like(a):
     from . import crop
     im = imgio.load(a.image)
@@ -1603,6 +1614,10 @@ def _setup_fit(p):
     _a(p, "--alpha-min", type=int, default=24, help="faint pixels below this alpha do not count as the subject"); _out_flag(p)
 
 
+def _setup_sparkle(p):
+    _image(p); _a(p, "--floor", type=int, default=240, help="channel floor a lit pixel must clear to be lifted to white (default 240)"); _out_flag(p)
+
+
 def _setup_fit_like(p):
     _image(p)
     _a(p, "--like", help="the picture to match: same canvas size, body size and position")
@@ -2015,6 +2030,7 @@ tool("Cut and fit", "crop", "cut out a box, optionally enlarged", t_crop, _setup
 tool("Cut and fit", "trim", "cut away empty margins", t_trim, _setup_trim)
 tool("Cut and fit", "pad", "add margins or place a picture on a bigger canvas", t_pad, _setup_pad)
 tool("Cut and fit", "fit", "scale the subject to fit a canvas, centred or standing on the bottom edge. Not for matching a reference picture, use fit-like", t_fit, _setup_fit)
+tool("Cut and fit", "sparkle", "lift near-white lit pixels to white and save the picture", t_sparkle, _setup_sparkle)
 tool("Cut and fit", "fit-like", "place a cut-out on a canvas exactly like a reference picture (size, body size, position). Not for cutting out a box, use crop; not for resizing, use scale", t_fit_like, _setup_fit_like)
 tool("Cut and fit", "despeckle", "keep only the main mass of a cut-out, or clear small specks", t_despeckle, _setup_despeckle)
 tool("Cut and fit", "flip", "mirror a picture", t_flip, _setup_flip)
