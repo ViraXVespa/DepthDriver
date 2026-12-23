@@ -1361,7 +1361,10 @@ def _run_via_backend(args, game, kw: dict, backend_name: str) -> int:
 
 def cmd_run_answer(args) -> int:
     """Answer one agent-route session (issue #1808): the artifacts an
-    agent made with its own tools, filed against the standing request."""
+    agent made with its own tools, filed against the standing request
+    — or the refusal (issue #2715), when the answering side's tools
+    declined the request: the refusal's kind and its own message,
+    carried back as the panel's standing state."""
     from depthdriver.drivers import backends, execute
 
     game, _how = _game(args)
@@ -1369,9 +1372,19 @@ def cmd_run_answer(args) -> int:
     if not session.is_dir():
         session = execute.session_dir(game, args.session)
     try:
-        path = backends.write_answer(session, [Path(f) for f in args.file or []],
-                                     tool=args.tool, cost=args.cost,
-                                     panel=getattr(args, "panel", None))
+        if getattr(args, "refuse", None):
+            path = backends.refuse_answer(session, kind=args.refuse,
+                                          message=args.message or "",
+                                          panel=getattr(args, "panel", None))
+        elif not args.file:
+            raise backends.BackendError(
+                "the answer names nothing: give --file per artifact you "
+                "made, or --refuse KIND --message TEXT when your tools "
+                "declined the request")
+        else:
+            path = backends.write_answer(session, [Path(f) for f in args.file or []],
+                                         tool=args.tool, cost=args.cost,
+                                         panel=getattr(args, "panel", None))
     except backends.BackendError as exc:
         print(f"{NAME}: {exc}")
         return 1
@@ -1584,10 +1597,12 @@ def build_parser() -> argparse.ArgumentParser:
                                      "[generation] section can declare the route instead")
     s.add_argument("--dry-run", action="store_true", help="print the filled workflow; contacts nothing")
     s.set_defaults(fn=cmd_run)
-    s = sub.add_parser("run-answer", help="answer an agent-route run's request with the artifacts you made (issue #1808)")
+    s = sub.add_parser("run-answer", help="answer an agent-route run's request with the artifacts you made (issue #1808), or with your route's refusal when your tools declined it (issue #2715)")
     s.add_argument("session", help="the session folder the run waits in, or its job id")
     s.add_argument("--game")
-    s.add_argument("--file", action="append", required=True, help="one artifact file you made (repeat per file)")
+    s.add_argument("--file", action="append", help="one artifact file you made (repeat per file)")
+    s.add_argument("--refuse", metavar="KIND", help="answer a refusal instead of artifacts: the refusal's error kind, in your route's own vocabulary (issue #2715); --message carries its words")
+    s.add_argument("--message", help="the refusal's own message, with --refuse")
     s.add_argument("--tool", help="the tool that made them (the step record names it; the game's declaration is the fallback)")
     s.add_argument("--cost", help="what the run cost, in your route's own terms, when it carries a cost")
     s.add_argument("--panel", help="the panel row this answer is for, when the run's step request names one (a panels step's run): the artifact files against that row")

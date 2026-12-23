@@ -2579,14 +2579,20 @@ def _generate_tools() -> list[_Tool]:
               "job files the artifacts and writes the step record itself (its sha256 is "
               "computed at filing, never reported). An answer naming a file that is not "
               "of the family the step makes is refused in plain words and the run keeps "
-              "waiting. Needs --write. Not for reading the run, use generate_status; not "
-              "for answering a tune session, use tune_answer.",
+              "waiting. If your tools refused the request — a safety check or any "
+              "refusal on your side — answer the refusal instead (issue #2715): "
+              "refusal_kind and refusal_message, the kind in your route's own "
+              "vocabulary and the refusal's own words; the run ends with the refusal "
+              "standing as the panel's state. Needs --write. Not for reading the run, "
+              "use generate_status; not for answering a tune session, use tune_answer.",
               _args("job",
                     job=_str("the job id generate_start returned"),
-                    files=_strs("the artifact files you made, one per output"),
+                    files=_opt(_strs("the artifact files you made, one per output")),
                     tool=_opt(_str("the tool that made them; the game's declaration is the fallback")),
                     cost=_opt(_str("what the run cost, in your route's own terms")),
-                    panel=_opt(_str("the panel row this answer is for, when the run's step request names one (a panels step's run): the artifact files against that row"))),
+                    panel=_opt(_str("the panel row this answer is for, when the run's step request names one (a panels step's run): the artifact files against that row")),
+                    refusal_kind=_opt(_str("answer a refusal instead of artifacts: the refusal's error kind, in your route's own vocabulary (issue #2715)")),
+                    refusal_message=_opt(_str("the refusal's own message, with refusal_kind"))),
               _h_generate_answer),
         _Tool("generate_status", "One generation run as it stands: its job, and — while "
               "an agent-route run waits — the step request it waits on (the composed "
@@ -2670,9 +2676,18 @@ def _h_generate_answer(server: "Server", args: dict) -> dict:
     if job is None or job.cmd != "generate":
         raise ValueError(f"no generation run {args['job']!r}")
     session = execute.session_dir(server.backend.store.game, job.id)
-    backends.write_answer(session, [Path(f) for f in args["files"]],
-                          tool=args.get("tool"), cost=args.get("cost"),
-                          panel=args.get("panel"))
+    if args.get("refusal_kind"):
+        backends.refuse_answer(session, kind=args["refusal_kind"],
+                               message=args.get("refusal_message") or "",
+                               panel=args.get("panel"))
+    elif args.get("files"):
+        backends.write_answer(session, [Path(f) for f in args["files"]],
+                              tool=args.get("tool"), cost=args.get("cost"),
+                              panel=args.get("panel"))
+    else:
+        raise ValueError("the answer names nothing: give files per artifact "
+                         "you made, or refusal_kind and refusal_message when "
+                         "your tools declined the request")
     return _generate_view(server, job)
 
 
