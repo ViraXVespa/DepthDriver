@@ -823,7 +823,7 @@
   },
   {
     "path": "depthdriver/data/__init__.py",
-    "bytes": 209867,
+    "bytes": 220133,
     "raises": [
       {
         "from": 161972,
@@ -932,6 +932,12 @@
         "to": 209867,
         "reason": "issue #2561: refs pool tags land \u2014 the data layer (refs.py's verbs and assembly, the store's write-path check), the MCP and CLI surfaces, and the docs that state them (the MCP doc's refs_tag rows, the game-data design's record and selection sections, the regenerated index) grow by the change's own text; re-banked on the merged tree over the sound slice's landing",
         "issue": "#2561"
+      },
+      {
+        "from": 209867,
+        "to": 220133,
+        "reason": "the storyboard layers land (issues #2580, #2582, #2564): style/panels.py gains the environment and placement composition, drivers/run.py the environment lend, data/__init__.py the two scene judgments, design/story-scenes.md their design sections",
+        "issue": "#2580"
       }
     ]
   },
@@ -1271,7 +1277,7 @@
   },
   {
     "path": "depthdriver/drivers/run.py",
-    "bytes": 49703,
+    "bytes": 51508,
     "raises": [
       {
         "from": 34375,
@@ -1332,6 +1338,12 @@
         "to": 49703,
         "reason": "issue #2561: refs pool tags land \u2014 the data layer (refs.py's verbs and assembly, the store's write-path check), the MCP and CLI surfaces, and the docs that state them (the MCP doc's refs_tag rows, the game-data design's record and selection sections, the regenerated index) grow by the change's own text; re-banked on the merged tree over the sound slice's landing",
         "issue": "#2561"
+      },
+      {
+        "from": 49703,
+        "to": 51508,
+        "reason": "the storyboard layers land (issues #2580, #2582, #2564): style/panels.py gains the environment and placement composition, drivers/run.py the environment lend, data/__init__.py the two scene judgments, design/story-scenes.md their design sections",
+        "issue": "#2580"
       }
     ]
   },
@@ -2776,7 +2788,7 @@
   },
   {
     "path": "depthdriver/style/panels.py",
-    "bytes": 17457,
+    "bytes": 29582,
     "raises": [
       {
         "from": null,
@@ -2801,6 +2813,12 @@
         "to": 17457,
         "reason": "issue #2546: camera_words and panel_words take a derivation's phrasings at their seams \u2014 the terms a derivation names are spoken its way, the rest from the standing maps",
         "issue": "#2546"
+      },
+      {
+        "from": 17457,
+        "to": 29582,
+        "reason": "the storyboard layers land (issues #2580, #2582, #2564): style/panels.py gains the environment and placement composition, drivers/run.py the environment lend, data/__init__.py the two scene judgments, design/story-scenes.md their design sections",
+        "issue": "#2580"
       }
     ]
   },
