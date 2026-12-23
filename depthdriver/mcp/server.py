@@ -344,6 +344,20 @@ def _op_gloss(description: str) -> str:
     return text.rstrip(".")
 
 
+def _op_arguments(tool: _Tool) -> str:
+    """One operation's arguments as its root tool's index states them
+    (issue #2716): the required names plain, the optional ones
+    bracketed — composed from the operation's own schema, so the
+    statement is the served shape, never a written list gone stale.
+    An operation taking no arguments says so."""
+    props = tool.schema.get("properties", {})
+    if not props:
+        return "no arguments"
+    required = set(tool.schema.get("required", []))
+    names = [name if name in required else f"[{name}]" for name in props]
+    return "arguments: " + ", ".join(names)
+
+
 def _make_root_handler(root: str, ops: dict[str, _Tool]):
     """One root tool's dispatch (issue #563): the op argument names the
     operation; the rest of the arguments are the operation's own, validated
@@ -369,8 +383,12 @@ def _make_root_tool(name: str, purpose: str, ops: dict[str, _Tool]) -> _Tool:
     """One root tool over a family's operations (issue #563): its schema
     declares only the op selector — the operation's own arguments are
     validated by the dispatch against the operation's schema — and its
-    description is the family's purpose plus the operation index."""
-    index = "; ".join(f"{op} — {_op_gloss(tool.description)}" for op, tool in ops.items())
+    description is the family's purpose plus the operation index, each
+    operation's line carrying its arguments beside its purpose
+    (issue #2716), so a caller can form the call from this surface
+    alone, without learning the shape from a refusal."""
+    index = "; ".join(f"{op} — {_op_gloss(tool.description)} ({_op_arguments(tool)})"
+                      for op, tool in ops.items())
     description = (f"{purpose} One root tool with {len(ops)} operations: call it with "
                    f"op naming the operation and the operation's own arguments beside "
                    f"it. Operations: {index}")

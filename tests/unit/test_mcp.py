@@ -1574,6 +1574,43 @@ class OrientationCase(McpCase):
         self.assertIn("orient", instructions)
 
 
+class RootSurfaceArguments(McpCase):
+    """Issue #2716: a root tool's surface states each operation's
+    arguments — the generate root named generate_status and its
+    purpose but no arguments, so the call's one argument (job) was
+    learnable only from the refusal text or a separate orientation
+    call the root never named."""
+
+    def _root_description(self, name):
+        req = {"jsonrpc": "2.0", "id": 7, "method": "tools/list"}
+        got = self.drive(req)
+        tools = {t["name"]: t for t in got[7]["result"]["tools"]}
+        return tools[name]["description"]
+
+    def _op_line(self, description, op):
+        start = description.find(f"{op} — ")
+        self.assertGreaterEqual(start, 0, description)
+        end = description.find("; ", start)
+        return description[start:] if end < 0 else description[start:end]
+
+    def test_the_generate_root_states_its_operations_arguments(self):
+        description = self._root_description("generate")
+        status = self._op_line(description, "generate_status")
+        self.assertIn("(arguments: job)", status)
+        start = self._op_line(description, "generate_start")
+        for name in ("type", "id", "step", "kind"):
+            self.assertIn(name, start)
+        self.assertIn("[backend]", start)
+        self.assertNotIn("[kind]", start)
+
+    def test_an_operation_with_no_arguments_says_so(self):
+        from depthdriver.mcp.server import _Tool, _op_arguments
+
+        tool = _Tool("bare", "Bare.", {"type": "object", "properties": {},
+                                       "required": []}, None)
+        self.assertEqual(_op_arguments(tool), "no arguments")
+
+
 class ServerSubstrate(GameCase):
     """Issue #844: the server names its substrate, and names a move.
 

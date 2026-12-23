@@ -198,6 +198,55 @@ class WorkerRoundTrip(DetachedGenerate):
         self.assertEqual(done["job"]["status"], "done", done["job"].get("error"))
 
 
+class OwningSession(DetachedGenerate):
+    """Issue #2716: the session that starts a run reads its standing
+    job back — generate_status answers from the owning session while
+    the job waits, carrying the request it waits on, and the same
+    session answers it and watches it land."""
+
+    def test_the_starting_session_reads_its_own_job_back(self):
+        with mock.patch.object(subprocess, "Popen",
+                               WorkerRoundTrip._thread_worker(self)):
+            server = self.server()
+            started = self._start(server)
+            job_id = started["job"]["id"]
+            box: dict = {}
+
+            def read_status():
+                box["view"] = self.call(server, "generate_status",
+                                        {"job": job_id})
+
+            # Each read is driven on its own thread under a bound: a
+            # hang fails this test in seconds instead of stalling.
+            view = None
+            deadline = time.time() + 30
+            while time.time() < deadline:
+                reader = threading.Thread(target=read_status, daemon=True)
+                reader.start()
+                reader.join(10)
+                self.assertFalse(
+                    reader.is_alive(),
+                    "generate_status did not answer from the session "
+                    "that started the run")
+                view = box.get("view")
+                if view and "request" in view:
+                    break
+                time.sleep(0.2)
+            self.assertIsNotNone(view)
+            self.assertIn("request", view)
+            self.assertEqual(view["request"]["subject"], "gold")
+            made = _png(self.root / "owning-session-made.png")
+            answered = self.call(server, "generate_answer",
+                                 {"job": job_id, "files": [str(made)],
+                                  "tool": "owning-session-stub"})
+            self.assertNotIn("isError", answered, answered)
+            done = self._wait_for(
+                server, job_id,
+                lambda v: v["job"]["status"] in ("done", "failed", "error"))
+            self.assertEqual(done["job"]["status"], "done",
+                             done["job"].get("error"))
+
+
 class WorkerFailure(DetachedGenerate):
     def test_a_worker_that_cannot_start_its_job_leaves_its_record(self):
         # The game's declaration names a capability outside the
