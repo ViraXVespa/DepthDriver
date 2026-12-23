@@ -193,7 +193,7 @@
   },
   {
     "path": "design/code-map.md",
-    "bytes": 14794,
+    "bytes": 14809,
     "raises": [
       {
         "from": 12272,
@@ -416,6 +416,12 @@
         "to": 14794,
         "reason": "the sound slice's generated surfaces: the code-map sync records sound_classes.py and sound_finish.py on the Package shell row, and the suite record names the slice's two test modules (DD #2702, DD #2703)",
         "issue": "#2702"
+      },
+      {
+        "from": 14794,
+        "to": 14809,
+        "reason": "the detached agent-route run (issue #2720): the code-map sync records the new module depthdriver/drivers/agentrun.py on the Drivers row \u2014 one tick added, the map's line grows by its own text",
+        "issue": "#2720"
       }
     ]
   },
