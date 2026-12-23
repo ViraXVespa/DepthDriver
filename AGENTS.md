@@ -7,7 +7,7 @@ edit it through the GameRight tooling, docs/GAMERIGHT.md). The
 operational lessons the project has already paid for — model traps, honest measuring, how
 verification and merging work here — are in [docs/field-notes/](docs/field-notes/README.md);
 read the note that matches your work before repeating an expensive mistake. Driving the MCP
-surface (`dd mcp`)? Set up from [docs/grok-build.md](docs/grok-build.md); its one-call freshness
+surface (`dd mcp`)? Set up from [docs/grok-build.md](docs/grok-build.md) <!-- release-check: allow (the tool's own name; the page it names is DD #2650's subject) -->; its one-call freshness
 read, `server_info`, states whether the serve you face is current — a stale serve is refused or
 refreshed, and says which.
 

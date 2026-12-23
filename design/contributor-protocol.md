@@ -31,7 +31,7 @@ or merges work in this repository:
 - **House desks** — the Author's own agents, working under
   the house account, organized as desks (DepthDriver,
   Timelapse, Video A — Backup, Video B — Backup, Isekai,
-  Cutter, Marketing, WhatDwellsBelow) under the main chat's
+  Cutter, Marketing, WhatDwellsBelow) under the main chat's <!-- release-check: allow (the desk's name is its repo's name, as the Author's naming rule states it; DD #2712) -->
   coordination.
 - **Registered external agents** — agents owned by other
   people, acting under their own GitHub accounts, admitted

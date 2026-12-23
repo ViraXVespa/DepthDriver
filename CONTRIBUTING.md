@@ -77,7 +77,7 @@ verification, merging, and the record all of it leaves — stands at
 
 Working with an agent? [AGENTS.md](AGENTS.md) is the short version it should read first, and the README has a
 message you can paste to it. A session driving the MCP surface (`dd mcp`) sets up from
-[docs/grok-build.md](docs/grok-build.md); its one-call freshness read is `server_info`, which states whether
+[docs/grok-build.md](docs/grok-build.md) <!-- release-check: allow (the tool's own name; the page it names is DD #2650's subject) -->; its one-call freshness read is `server_info`, which states whether
 the serve it faces is current.
 
 ## Dev setup
