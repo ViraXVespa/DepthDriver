@@ -193,7 +193,7 @@
   },
   {
     "path": "design/code-map.md",
-    "bytes": 14981,
+    "bytes": 15037,
     "raises": [
       {
         "from": 12272,
@@ -428,6 +428,12 @@
         "to": 14981,
         "reason": "the rig set's tooling row added to design/code-map.md (DD #2708)",
         "issue": "#2708"
+      },
+      {
+        "from": 14981,
+        "to": 15037,
+        "reason": "the rig seat (DD #2709): the code-map rows name the three new files",
+        "issue": "#2709"
       }
     ]
   },
