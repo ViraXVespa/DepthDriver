@@ -423,5 +423,77 @@ class JobTreatments(TreatmentCase):
                       str(box["error"]))
 
 
+class FilmGrammarKinds(unittest.TestCase):
+    """Issue #2718: the kinds the film grammar names — a block-
+    corruption glitch form, a posterise kind, a negative kind — and
+    a treat result that names its output by absolute path."""
+
+    def test_the_registry_and_the_applier_name_the_same_post_kinds(self):
+        post = {k for k, v in tm.TREATMENT_KINDS.items() if v["nature"] == "post"}
+        self.assertEqual(post, set(treat_mod.POST_KINDS))
+
+    def test_the_new_kinds_resolve_and_stand_in_application_order(self):
+        f = fields({"id": "n", "kind": "negative", "strength": 1.0, "span": "scene"},
+                   {"id": "p", "kind": "posterise", "strength": 0.8, "span": "scene"},
+                   {"id": "c", "kind": "block-glitch", "strength": 0.9, "span": "scene"})
+        self.assertEqual([t["kind"] for t in tm.post_treatments(f, "p1")],
+                         ["block-glitch", "posterise", "negative"])
+
+    def test_block_glitch_corrupts_in_blocks_and_keeps_monochrome_monochrome(self):
+        # Distinct flat grey blocks: corruption at block granularity
+        # leaves every output block flat (displaced whole, or
+        # flattened), where slice displacement would split a block
+        # into bands of two greys.
+        arr = np.zeros((64, 64, 3), dtype=np.float32)
+        for i, y in enumerate(range(0, 64, 8)):
+            for j, x in enumerate(range(0, 64, 8)):
+                arr[y:y + 8, x:x + 8] = ((i * 8 + j) * 4) % 256
+        out = treat_mod.treat_rgb(arr, "block-glitch", 1.0, seed=3)
+        self.assertTrue((out[..., 0] == out[..., 1]).all())
+        self.assertTrue((out[..., 1] == out[..., 2]).all())
+        self.assertFalse((out == arr).all())
+        for y in range(0, 64, 8):
+            for x in range(0, 64, 8):
+                block = out[y:y + 8, x:x + 8]
+                self.assertTrue((block == block[0, 0]).all())
+
+    def test_posterise_leaves_fewer_levels_as_strength_grows(self):
+        arr = np.asarray(_picture())[..., :3].astype(np.float32)
+        counts = [len(np.unique(treat_mod.treat_rgb(arr, "posterise", s)))
+                  for s in (0.3, 0.7, 1.0)]
+        self.assertLess(counts[2], counts[1])
+        self.assertLess(counts[1], counts[0])
+        self.assertLessEqual(counts[2], 2)
+
+    def test_negative_at_full_strength_is_the_complement(self):
+        arr = np.asarray(_picture())[..., :3].astype(np.float32)
+        self.assertTrue(np.allclose(treat_mod.treat_rgb(arr, "negative", 1.0),
+                                    255.0 - arr))
+        self.assertTrue(np.allclose(treat_mod.treat_rgb(arr, "negative", 0.5), 127.5))
+
+    def test_the_treat_result_names_its_output_by_absolute_path(self):
+        import argparse
+        import os
+        import tempfile
+
+        from depthdriver.imaging import cli as img_cli
+
+        with tempfile.TemporaryDirectory() as td:
+            src = Path(td) / "frame.png"
+            _picture().save(src)
+            a = argparse.Namespace(image=str(src), kind="negative", strength=1.0,
+                                   seed=0, look="", out=None)
+            old = os.getcwd()
+            os.chdir(td)
+            try:
+                result = img_cli.t_treat(a)
+            finally:
+                os.chdir(old)
+            (named,) = result["outputs"]
+            self.assertTrue(Path(named).is_absolute())
+            self.assertTrue(Path(named).is_file())
+            self.assertEqual(Path(named).parent.name, "dd-img-out")
+
+
 if __name__ == "__main__":
     unittest.main()

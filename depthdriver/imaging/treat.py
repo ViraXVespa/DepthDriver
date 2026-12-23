@@ -18,6 +18,18 @@ The kinds and their terms:
 - ``glitch`` — seeded horizontal slice displacement: a number of
   bands growing with strength, each rolled sideways by a seeded
   amount, some bands rolling the red channel further.
+- ``block-glitch`` — seeded block corruption (issue #2718): the
+  frame is cut into blocks, and a seeded share of them — growing
+  with strength — is destroyed, each either displaced (another
+  block's content takes its place) or flattened (its own mean
+  takes its place). The corruption works on whole blocks, never
+  per channel, so a monochrome frame stays monochrome; what a
+  block held is unrecoverable, which is the grammar the slice
+  form cannot speak.
+- ``posterise`` — each channel quantised to a count of levels
+  that shrinks as strength grows, down to two at full strength.
+- ``negative`` — the frame inverted, mixed in by strength: at
+  full strength every value stands at its complement.
 - ``vignette`` — a radial darkening that starts past the frame's
   middle and deepens with strength; the centre is untouched.
 - ``color-grade`` — a tint multiplied over the whole frame, mixed in
@@ -55,8 +67,9 @@ from PIL import Image, ImageFilter
 
 from depthdriver.style.treatments import DEFAULT_TINT, GRADE_TINTS
 
-POST_KINDS = ("blur", "chromatic-aberration", "glitch", "vignette",
-              "color-grade", "monochrome", "grain")
+POST_KINDS = ("blur", "chromatic-aberration", "glitch", "block-glitch",
+              "vignette", "color-grade", "monochrome", "posterise",
+              "negative", "grain")
 
 
 def _check(kind: str, strength: float) -> None:
@@ -113,6 +126,33 @@ def _glitch(arr: np.ndarray, strength: float, seed: int) -> np.ndarray:
     return out
 
 
+def _block_glitch(arr: np.ndarray, strength: float, seed: int) -> np.ndarray:
+    h, w, _ = arr.shape
+    rng = np.random.default_rng(seed)
+    out = arr.copy()
+    bs = max(4, min(h, w) // 8)
+    blocks = [(y, x) for y in range(0, h, bs) for x in range(0, w, bs)]
+    for y, x in blocks:
+        if rng.random() >= strength:
+            continue
+        hh, ww = min(bs, h - y), min(bs, w - x)
+        if rng.random() < 0.5:
+            # Displaced: another block's content takes this block's
+            # place — the block's own content is gone, not shifted.
+            sy, sx = blocks[int(rng.integers(0, len(blocks)))]
+            src = arr[sy:sy + hh, sx:sx + ww]
+            out[y:y + src.shape[0], x:x + src.shape[1]] = src
+        else:
+            # Flattened: the block's own mean takes its place.
+            out[y:y + hh, x:x + ww] = arr[y:y + hh, x:x + ww].mean(axis=(0, 1))
+    return out
+
+
+def _posterise(arr: np.ndarray, strength: float) -> np.ndarray:
+    levels = max(2, int(round(256 * (1.0 - strength) ** 2)))
+    return np.floor(arr / 255.0 * (levels - 1) + 0.5) / (levels - 1) * 255.0
+
+
 def _vignette(arr: np.ndarray, strength: float) -> np.ndarray:
     h, w, _ = arr.shape
     yy, xx = np.mgrid[0:h, 0:w]
@@ -139,6 +179,12 @@ def treat_rgb(arr: np.ndarray, kind: str, strength: float, *,
     out = arr.astype(np.float32)
     if kind == "glitch":
         out = _glitch(out, strength, seed)
+    elif kind == "block-glitch":
+        out = _block_glitch(out, strength, seed)
+    elif kind == "posterise":
+        out = _posterise(out, strength)
+    elif kind == "negative":
+        out = out * (1.0 - strength) + (255.0 - out) * strength
     elif kind == "vignette":
         out = _vignette(out, strength)
     elif kind == "color-grade":

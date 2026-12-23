@@ -923,8 +923,12 @@ def t_treat(a):
     im = imgio.load(a.image)
     out = treat_mod.treat_image(im, a.kind, a.strength, seed=a.seed, look=a.look or "")
     moved = int((np.asarray(out)[..., :3] != np.asarray(im)[..., :3]).any(-1).sum())
+    # The result names its output by the absolute path it landed at
+    # (issue #2718): the default output folder is relative to the
+    # caller's working directory, and a relative name sends the
+    # caller hunting for a file the tool already knows where it put.
     return {"moved_px": moved, "kind": a.kind, "strength": a.strength, "seed": a.seed,
-            "outputs": [_save(out, _out(a, a.image, "treat"))]}
+            "outputs": [str(Path(_save(out, _out(a, a.image, "treat"))).resolve())]}
 
 
 def _seq_outs(a, frames_in, out):
@@ -2025,7 +2029,7 @@ tool("Colour", "palette", "dominant colours and how many colours are used. Not f
 tool("Colour", "snap", "repaint to a palette, or reduce to N colours. Not for listing colours, use palette; not for a frame sequence, use snap-seq", t_snap, _setup_snap)
 tool("Colour", "ladder", "the stepped states between two graded states of one sprite — plain to finished — mixed at each t and snapped to the palette both states share, the two ends byte-identical to the inputs. Not for repainting one picture to a palette, use snap; not for a frame sequence, use snap-seq", t_ladder, _setup_ladder)
 tool("Colour", "hue-band", "rotate one hue band of a picture by a stated number of degrees: the band's colours move with their shading kept, every other colour is byte-untouched. Not for repainting to a palette, use snap; not for correcting locked colours onto their canon, use colour-fix", t_hue_band, _setup_hue_band)
-tool("Colour", "treat", "apply one deterministic post treatment to a picture (issue #2550): blur, chromatic-aberration, glitch, vignette, color-grade, monochrome or grain, at a strength of 0 to 1 — a pure function of the picture, the kind, the strength and the seed, so the same treatment of the same picture is byte-identical. The stills leg of a scene's authored treatments; a film take's treatments are applied by the film job itself. Not for repainting to a palette, use snap", t_treat, _setup_treat)
+tool("Colour", "treat", "apply one deterministic post treatment to a picture (issue #2550): blur, chromatic-aberration, glitch, block-glitch, vignette, color-grade, monochrome, posterise, negative or grain, at a strength of 0 to 1 — a pure function of the picture, the kind, the strength and the seed, so the same treatment of the same picture is byte-identical. The result names its output by absolute path. The stills leg of a scene's authored treatments; a film take's treatments are applied by the film job itself. Not for repainting to a palette, use snap", t_treat, _setup_treat)
 tool("Colour", "normal-map", "make a normal map from the picture itself (silhouette pillow plus shading relief)", t_normal_map, _setup_normal_map)
 tool("Colour", "material-maps", "make the normal map's companions from the picture itself (height, roughness, emissive) plus a lit preview under a few point lights", t_material_maps, _setup_material_maps)
 tool("Colour", "snap-seq", "quantize a frame sequence to one shared palette, holding each pixel's previous colour within an OKLab margin so it does not flicker", t_snap_seq, _setup_snap_seq)
