@@ -188,6 +188,7 @@ line.
 | test_rig_driver | Drivers | `tests/unit/test_rig_driver.py` |
 | test_rig_math | Blender scripts | `tests/unit/test_rig_math.py` |
 | test_rig_stage | Drivers | `tests/unit/test_rig_stage.py` |
+| test_rigset | Repo tooling | `tests/unit/test_rigset.py` |
 | test_roadmap_check | Repo tooling | `tests/unit/test_roadmap_check.py` |
 | test_route | Repo tooling | `tests/unit/test_route.py` |
 | test_run_batching | Repo tooling | `tests/unit/test_run_batching.py` |

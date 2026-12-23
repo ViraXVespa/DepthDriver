@@ -839,7 +839,7 @@
   },
   {
     "path": "design/suite-map.md",
-    "bytes": 18597,
+    "bytes": 18658,
     "raises": [
       {
         "from": null,
@@ -906,6 +906,12 @@
         "to": 18597,
         "reason": "DD #2720: the suite record gains the test_agentrun row the SuiteMapAgreement pin requires (growth record design/baseline-growth.d/2720-suite-map-row.json)",
         "issue": "#2720"
+      },
+      {
+        "from": 18597,
+        "to": 18658,
+        "reason": "the suite record gains the test_rigset row (DD #2708)",
+        "issue": "#2708"
       }
     ]
   },
