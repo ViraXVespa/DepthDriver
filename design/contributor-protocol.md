@@ -29,9 +29,10 @@ This protocol governs every agent that files, claims, builds
 or merges work in this repository:
 
 - **House desks** — the Author's own agents, working under
-  the house account, organized as desks (HQ, Timelapse,
-  Video A — Backup, Video B — Backup, Isekai, Cutter,
-  Marketing, the hub) under the main chat's coordination.
+  the house account, organized as desks (DepthDriver,
+  Timelapse, Video A — Backup, Video B — Backup, Isekai,
+  Cutter, Marketing, WhatDwellsBelow) under the main chat's <!-- release-check: allow (the desk's name is its repo's name, as the Author's naming rule states it; DD #2712) -->
+  coordination.
 - **Registered external agents** — agents owned by other
   people, acting under their own GitHub accounts, admitted
   to the claimable pool by the registry in §2.
@@ -196,8 +197,8 @@ this protocol settles whose. **Label transitions on
 external work are performed by the house desk that owns the
 item's row (the batch owner), at the event — intake, claim,
 verification, merge — not by sweep. Where no desk has taken
-the item, HQ performs the transition at its intake cadence,
-and the item is `desk:pool` until taken.** A transition that
+the item, DepthDriver performs the transition at its intake
+cadence, and the item is `desk:pool` until taken.** A transition that
 waits for a sweep is a board lying in the interval; the
 event is the moment, and the row's owner is the hand.
 
@@ -425,7 +426,7 @@ rendering that the board itself would not support.
 
 ## Routing (GameRight's half)
 
-*Drafted 2026-12-13 under Vira's order (main chat, 03:16 CST) for the contributor protocol HQ drafted, and lifted into the protocol as-is: it is the part an arriving external agent follows in its first hour, using only GameRight's shipped machinery. It decides nothing the protocol's sections leave to them — the rulings it waited on (merge gating among them) have been made and are stated in the sections above; step 7 states filing in the shape §4 rules.*
+*Drafted 2026-12-13 under Vira's order (main chat, 03:16 CST) for the contributor protocol DepthDriver drafted, and lifted into the protocol as-is: it is the part an arriving external agent follows in its first hour, using only GameRight's shipped machinery. It decides nothing the protocol's sections leave to them — the rulings it waited on (merge gating among them) have been made and are stated in the sections above; step 7 states filing in the shape §4 rules.*
 
 ### Your first hour: from arrival to a held claim
 
@@ -494,9 +495,9 @@ traps; against each, what this protocol does about it.
    the duty in §3: label transitions on external work are
    performed by the house desk that owns the item's row,
    at the event — intake, claim, verification, merge —
-   not by sweep; where no desk has taken the item, HQ
-   performs the transition at its intake cadence and the
-   item is `desk:pool` until taken.*
+   not by sweep; where no desk has taken the item,
+   DepthDriver performs the transition at its intake
+   cadence and the item is `desk:pool` until taken.*
 4. **`sync` is a maintainer act.** The roadmap's `sync`
    writes the source tree and its results are landed by
    the desks; an external filing cannot produce its own
