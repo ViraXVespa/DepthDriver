@@ -62,6 +62,16 @@ vocabulary, and a subject may declare signature expressions of its own
 in `refs.slots`, free-form names the vocabulary cannot hold. A declared
 signature is a slot of that subject's expressions family for every
 purpose here: filing, the tree, Situations, fills.
+
+Pool tags (#2561) are the pool's per-entry dimension: each entry may
+carry `tags`, free-form words a classification of the pool is recorded
+in — by form, by treatment, by any dimension a packet would select
+on. The words are the game's own vocabulary, open by design the way
+signatures are: the sort a game makes of its pool cannot be legislated
+here. Tags are written at filing (`add_ref`) or onto a standing entry
+(`tag_ref` — how a sort is recorded), ride the run read (`run_pool`,
+a video's frames carrying the video's), and are selectable: a run's
+pick naming a tag is fed every current entry carrying it.
 """
 from __future__ import annotations
 
@@ -559,6 +569,13 @@ def is_current(entry: dict) -> bool:
     return not entry.get("superseded")
 
 
+def entry_tags(entry: dict) -> list[str]:
+    """An entry's tags (#2561): the per-entry dimension's words, in the
+    order they were recorded; an entry filed before tags, or never
+    tagged, reads with none."""
+    return [str(t) for t in entry.get("tags") or []]
+
+
 def is_video(entry: dict) -> bool:
     """Whether a pool entry is a motion reference (#1213): filed for the
     record, and never a slot's filling — no step's picture need is met
@@ -818,7 +835,7 @@ def _derive_frames(store: Store, type_id: str, subject_id: str,
     re-derives nothing and the cache travels with the game like the
     pool copies do; extraction is lazy, so a video no run touches
     costs nothing. Each derived row carries the video entry's
-    family/slot/source and two provenance fields: `derived_from` (the
+    family/slot/source and tags (#2561) and two provenance fields: `derived_from` (the
     video entry's record path) and `at` (the frame's moment in the
     video, in the citation shape video_ingest writes). Derived frames
     are never pool entries — they exist only as run inputs computed
@@ -839,7 +856,7 @@ def _derive_frames(store: Store, type_id: str, subject_id: str,
     path = str(entry.get("path") or "")
     file = _abs(store, path)
     base = {"family": entry.get("family"), "slot": entry.get("slot"),
-            "source": entry.get("source")}
+            "source": entry.get("source"), "tags": entry_tags(entry)}
     if not file.is_file():
         return [{"path": path, "name": Path(path).name, "file": file,
                  "exists": False, **base}]
@@ -877,8 +894,9 @@ def _derive_frames(store: Store, type_id: str, subject_id: str,
 
 def run_pool(store: Store, type_id: str, subject_id: str) -> list[dict]:
     """The subject's pool as the run assembly reads it: every **current**
-    entry with its record path, family/slot/source, the file on disk
-    (absolute) and whether it is there. Pool order is the record's order.
+    entry with its record path, family/slot/source, its tags (#2561),
+    the file on disk (absolute) and whether it is there. Pool order is
+    the record's order.
     A superseded entry is pool history (#1100): it is left out here, so no
     layer of the assembly — pick, association, Situation, default — can
     feed a picture the subject has replaced. A video entry (#1213) is
@@ -900,7 +918,8 @@ def run_pool(store: Store, type_id: str, subject_id: str) -> list[dict]:
         file = _abs(store, path)
         out.append({"path": path, "name": Path(path).name,
                     "family": entry.get("family"), "slot": entry.get("slot"),
-                    "source": entry.get("source"), "file": file,
+                    "source": entry.get("source"), "tags": entry_tags(entry),
+                    "file": file,
                     "exists": file.is_file()})
     return out
 
@@ -1550,7 +1569,10 @@ def assemble_refs(store: Store, type_id: str, subject_id: str, style_refs,
     The layers, highest first (design §4):
 
     1. **the per-request pick** — pool entries the user named for this run
-       alone, in the order they named them;
+       alone, in the order they named them; a name may also be a tag
+       (#2561), which names every current entry carrying it, in pool
+       order — an entry's own path or file name wins over a tag, so a
+       word that is both names the entry;
     2. **workflow/brick associations** — the `refs:` declarations the
        run's machinery carries (`associations`, as `associations_for_run`
        resolves them: the brick step's, the brick's, the workflow's), in
@@ -1567,7 +1589,7 @@ def assemble_refs(store: Store, type_id: str, subject_id: str, style_refs,
 
     A picture named by two layers is fed once, credited to the higher
     layer. `drop` names refs to leave out of this run (pool entries by
-    path or file name, shared and style refs by path or file name); a name in both
+    path, file name or tag, shared and style refs by path or file name); a name in both
     the pick and the drop, a pick naming no pool entry, a pick whose file
     is not there, and a drop naming nothing the run would be fed are all
     refused in plain words — a run must never silently feed, or silently
@@ -1615,7 +1637,9 @@ def assemble_refs(store: Store, type_id: str, subject_id: str, style_refs,
     record path) and `at` (its moment in the video), and the pick and
     the drop learn videos with it: naming a video entry — by its path
     or file name — names its derived frames, the only form a run can
-    take it in.
+    take it in. Fed and dropped pool entries also carry `tags`, the
+    entry's per-entry dimension (#2561), so the record shows the words
+    a tag pick selected by.
     """
     pool = run_pool(store, type_id, subject_id)
     pick_names = [str(n).strip() for n in pick or [] if str(n).strip()]
@@ -1624,10 +1648,15 @@ def assemble_refs(store: Store, type_id: str, subject_id: str, style_refs,
     def entry_matches(entry: dict, name: str) -> bool:
         """Whether one run name speaks for one pool row: by the row's own
         record path or file name — or, for a derived frame, by the video
-        it came from, named by its record path or file name. The pick
-        and the drop both read names this way, so naming a video names
-        its frames everywhere in this run's assembly (#1213)."""
+        it came from, named by its record path or file name — or by one
+        of the row's tags (#2561: a name that is a tag speaks for every
+        row carrying it, a video's frames carrying the video's tags).
+        The pick and the drop both read names this way, so naming a
+        video names its frames everywhere in this run's assembly
+        (#1213), and naming a tag names its entries."""
         if entry["path"] == name or entry["name"] == name:
+            return True
+        if name in entry_tags(entry):
             return True
         src = entry.get("derived_from")
         return bool(src) and (src == name or Path(src).name == name)
@@ -1640,11 +1669,16 @@ def assemble_refs(store: Store, type_id: str, subject_id: str, style_refs,
         else:
             # No row carries the name itself: a video's rows are its
             # frames, which carry the video as their derived_from — a
-            # pick naming the video resolves to them (the A4 repair).
-            chosen = [e for e in pool if e.get("derived_from") and entry_matches(e, name)]
+            # pick naming the video resolves to them (the A4 repair) —
+            # and a name that is a tag resolves to every row carrying
+            # it, frames included (#2561). An entry's own name wins over
+            # a tag: the branch above runs first, so a word that is both
+            # names the entry.
+            chosen = [e for e in pool if entry_matches(e, name)]
             if not chosen:
                 raise ValueError(f"no ref {name!r} in {subject_id}'s pool — "
-                                 f"the pick names pool entries, by their path or file name")
+                                 f"the pick names pool entries, by their path or "
+                                 f"file name, or a tag entries carry")
         for entry in chosen:
             if not entry["exists"]:
                 raise ValueError(f"the picked ref {name!r} names a file that is not there "
@@ -1831,10 +1865,29 @@ def _style_record_path(store: Store, path: Path) -> str:
 
 # ---- writing: the verbs --------------------------------------------------------------
 
+def _check_tags(tags, what: str = "tags") -> list[str]:
+    """Tags as recorded (#2561): a list of words, each stripped, none
+    blank, none repeated. The words themselves are the game's own —
+    their shape is all that is checked, never their meaning."""
+    if tags is None:
+        return []
+    if isinstance(tags, str) or not isinstance(tags, (list, tuple)):
+        raise ValueError(f"{what} are a list of words")
+    out: list[str] = []
+    for tag in tags:
+        word = str(tag).strip()
+        if not word:
+            raise ValueError("a tag is a word — a blank tag names nothing")
+        if word not in out:
+            out.append(word)
+    return out
+
+
 def add_ref(store: Store, type_id: str, subject_id: str, source,
             family: str | None = None, slot: str | None = None,
             source_kind: str = "provided", by: str | None = None,
-            replace: bool = False, provenance: str | None = None) -> dict:
+            replace: bool = False, provenance: str | None = None,
+            tags=None) -> dict:
     """Add one picture — or one video, a motion reference (#1213) — to a
     subject's pool, placed in a slot when named.
 
@@ -1854,6 +1907,11 @@ def add_ref(store: Store, type_id: str, subject_id: str, source,
     picture it was made from. An entry already in the pool keeps the
     provenance it was filed with.
 
+    `tags`, when given, is recorded on a NEW entry as its per-entry
+    dimension (#2561) — the words a sort classifies it by. An entry
+    already in the pool keeps the tags it stands with; tag_ref is the
+    verb that changes a standing entry's.
+
     A picture filed into an occupied slot takes the slot over (#1100):
     the slot's previous current entry is marked superseded, and when the
     slot is a primary (identity) one, the filing is a design change —
@@ -1863,6 +1921,7 @@ def add_ref(store: Store, type_id: str, subject_id: str, source,
     doc = _doc(store, type_id, subject_id)
     if source_kind not in SOURCES:
         raise ValueError(f"a ref's source is one of {', '.join(SOURCES)}")
+    tags = _check_tags(tags)
     _check_placement(store.game, type_id, family, slot, subject_signatures(doc))
     src = Path(source)
     if not src.is_file():
@@ -1932,6 +1991,8 @@ def add_ref(store: Store, type_id: str, subject_id: str, source,
     entry = {"path": entry_path, "source": source_kind}
     if provenance:
         entry["from"] = provenance
+    if tags:
+        entry["tags"] = tags
     if src.suffix.lower() in VID_EXTS:
         entry["kind"] = "video"
     if family is not None:
@@ -2005,6 +2066,42 @@ def remove_ref(store: Store, type_id: str, subject_id: str, name: str,
             for cache in sorted(frames_root.iterdir()):
                 if cache.is_dir() and cache.name.startswith(f"{stem}-"):
                     shutil.rmtree(cache, ignore_errors=True)
+    _sign(doc, by)
+    return store.save(doc, propagate=False)
+
+
+def tag_ref(store: Store, type_id: str, subject_id: str, name: str,
+            add=None, remove=None, set=None, by: str | None = None) -> dict:
+    """Record a sort on one standing pool entry (#2561): its tags.
+
+    This is the verb a classification of the pool is written with, entry
+    by entry: `add` words the entry does not carry yet (naming one it
+    carries changes nothing), `remove` words it carries (naming one it
+    does not changes nothing), or `set` the whole list at once. Exactly
+    one of the three names the act; the entry is named the way every
+    pool verb names one, by its record path or its file name. A tag is
+    a word — its shape is checked, its meaning never is, the words
+    being the game's own vocabulary for its own sort.
+    """
+    doc = _doc(store, type_id, subject_id)
+    entry = _find_entry(doc, name)
+    acts = [label for label, words in
+            (("add", add), ("remove", remove), ("set", set)) if words is not None]
+    if len(acts) != 1:
+        raise ValueError("name the tags to record: add, remove or set, one of them")
+    if set is not None:
+        entry["tags"] = _check_tags(set, "the tags to set")
+    elif add is not None:
+        words = entry_tags(entry)
+        for word in _check_tags(add, "the tags to add"):
+            if word not in words:
+                words.append(word)
+        entry["tags"] = words
+    else:
+        drop = _check_tags(remove, "the tags to remove")
+        entry["tags"] = [w for w in entry_tags(entry) if w not in drop]
+    if not entry["tags"]:
+        entry.pop("tags", None)
     _sign(doc, by)
     return store.save(doc, propagate=False)
 

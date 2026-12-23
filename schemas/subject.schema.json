@@ -252,7 +252,7 @@
     },
     "refs": {
       "type": "object",
-      "description": "The subject's reference pictures: a pool of entries (each a content-relative path, its family and slot when placed, and where it came from), the subject's selection rules (ref_rules), its own added slots, the sample source the pool was seeded from, and the record of generated gap fills (fills) — each fill names its family and slot, the picture it made when one survived the ref-fill checks, and where it stands: proposed, approved, rejected, failed or unjudged — and the record of design changes (design_changes), against which pool entries carry their superseded and predates-design marks. The planned tree the pool is organised by is computed from the reference families, never stored.",
+      "description": "The subject's reference pictures: a pool of entries (each a content-relative path, its family and slot when placed, where it came from, and its tags — the per-entry dimension a sort is recorded in and a run's pick can select by), the subject's selection rules (ref_rules), its own added slots, the sample source the pool was seeded from, and the record of generated gap fills (fills) — each fill names its family and slot, the picture it made when one survived the ref-fill checks, and where it stands: proposed, approved, rejected, failed or unjudged — and the record of design changes (design_changes), against which pool entries carry their superseded and predates-design marks. The planned tree the pool is organised by is computed from the reference families, never stored.",
       "properties": {
         "pool": {
           "type": "array",
@@ -282,6 +282,13 @@
               },
               "from": {
                 "type": "string"
+              },
+              "tags": {
+                "type": "array",
+                "description": "The entry's per-entry dimension (#2561): free-form words a classification of the pool is recorded in — by form, by treatment, by any dimension a packet would select on — written at filing or after it through the tooling (refs_tag), carried by the run read, and selectable: a run's pick naming a tag is fed every current entry carrying it. The words are the game's own vocabulary; the set is open by design, the way signature expressions are free-form beside the core vocabulary.",
+                "items": {
+                  "type": "string"
+                }
               },
               "superseded": {
                 "type": "object",

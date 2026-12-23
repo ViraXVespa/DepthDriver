@@ -475,7 +475,7 @@
   },
   {
     "path": "design/game-data.md",
-    "bytes": 78046,
+    "bytes": 79159,
     "raises": [
       {
         "from": 73842,
@@ -512,6 +512,12 @@
         "to": 78046,
         "reason": "the decision-name index lands in the data export (#1911): export_decisions and the export's decisions key in depthdriver/data/__init__.py, the export command/tool descriptions naming it, and the docs that state what data.json carries (docs/EXPORT.md, design/dialogue-choices.md, design/story-scenes.md, design/game-data.md, with the MCP inventory and docs index regenerated)",
         "issue": "#1911"
+      },
+      {
+        "from": 78046,
+        "to": 79159,
+        "reason": "issue #2561: refs pool tags land \u2014 the data layer (refs.py's verbs and assembly, the store's write-path check), the MCP and CLI surfaces, and the docs that state them (the MCP doc's refs_tag rows, the game-data design's record and selection sections, the regenerated index) grow by the change's own text; re-banked on the merged tree over the sound slice's landing",
+        "issue": "#2561"
       }
     ]
   },
@@ -559,7 +565,7 @@
   },
   {
     "path": "design/mcp-server.md",
-    "bytes": 119500,
+    "bytes": 120345,
     "raises": [
       {
         "from": 99404,
@@ -704,6 +710,12 @@
         "to": 119500,
         "reason": "issue #2546: the MCP inventory gains the derivations operation \u2014 its registry row in the catalog operations and its group-section row beside packs",
         "issue": "#2546"
+      },
+      {
+        "from": 119500,
+        "to": 120345,
+        "reason": "issue #2561: refs pool tags land \u2014 the data layer (refs.py's verbs and assembly, the store's write-path check), the MCP and CLI surfaces, and the docs that state them (the MCP doc's refs_tag rows, the game-data design's record and selection sections, the regenerated index) grow by the change's own text; re-banked on the merged tree over the sound slice's landing",
+        "issue": "#2561"
       }
     ]
   },
@@ -985,7 +997,7 @@
   },
   {
     "path": "docs/INDEX.md",
-    "bytes": 50703,
+    "bytes": 50973,
     "raises": [
       {
         "from": 44717,
@@ -1112,6 +1124,12 @@
         "to": 50703,
         "reason": "issue #2546: the what-it-does index regenerates with the derivations design among its sources, re-derived on the merged tree over #2650's landed growth",
         "issue": "#2546"
+      },
+      {
+        "from": 50703,
+        "to": 50973,
+        "reason": "issue #2561: refs pool tags land \u2014 the data layer (refs.py's verbs and assembly, the store's write-path check), the MCP and CLI surfaces, and the docs that state them (the MCP doc's refs_tag rows, the game-data design's record and selection sections, the regenerated index) grow by the change's own text; re-banked on the merged tree over the sound slice's landing",
+        "issue": "#2561"
       }
     ]
   },
