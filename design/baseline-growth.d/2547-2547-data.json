@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":209867,"issue":"#2547","path":"depthdriver/data/__init__.py","reason":"DD #2547: create_subject takes the acting identity (by) and passes it to Store.create for the creation stamp","to":210091}]

@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":89719,"issue":"#2547","path":"depthdriver/core/store.py","reason":"DD #2547: Store.create stamps the creation pair (created / created_by), the pair joins _SYSTEM_FIELDS, _reconcile carries the stored stamp, and validate checks the pair's shape","to":92289}]
