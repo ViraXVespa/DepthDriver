@@ -281,6 +281,21 @@ closed vocabulary (text-to-image, image-edit, multi-reference, image-to-video, f
 audio) that its declaration does not hold — fails the job at planning time, in plain words,
 before anything executes.
 
+On the agent route the run is owned by a worker process whose lifetime is the run's (issue
+#2720): `generate_start` writes the run's spec into its session folder and starts the worker
+detached (`depthdriver/drivers/agentrun.py`), and the worker loads the game, starts the job in
+the one registry, and waits for the answer. The session that started the run may end —
+ordinarily, or in a restart — and the run stands: its step request, its heartbeat and its
+filing publish from the worker, and any later session reads the run through `generate_status`
+or the `jobs` family and answers it the same way. A worker that cannot be started is a refusal
+at `generate_start`, in plain words naming the lifetime binding, before any work is accepted;
+a worker that cannot start its job leaves the job's record as an error row carrying the
+reason; a worker killed mid-run leaves the registry's standing form — the job reads `lost`
+once its heartbeat stales, with the reason the registry itself states. The resident service
+(issue #2033, below) is not this route's answer: it stands optional, and the detachment stands
+whether or not a machine runs it. Practice mode keeps the in-process shape, as it does for
+every job.
+
 | tool | arguments | returns |
 |---|---|---|
 | `generate_start` | `type`, `id`, `step`, `kind`, `backend?`, `workflow?`, `prompt?`, `negative?`, `adjust?`, `seed?`, `size?`, `image?`, `pick?`, `drop?`, `exclude?` | `{job, request?, session?}` — the run as started: its job (the registry's own view), and, while an agent-route run waits, the step request it waits on and the session folder. Needs `--write`. |
