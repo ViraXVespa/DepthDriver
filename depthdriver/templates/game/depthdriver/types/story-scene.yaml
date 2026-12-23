@@ -55,6 +55,10 @@ steps:
       label: Who is in it
       kind: list
       help: Subject ids of the cast in this panel, one per line.
+    - key: environment
+      label: Environment
+      kind: text
+      help: The id of an environment from the Environments table below — the place this panel stands in. The environment's words ride the panel's packet as its environment layer, and its art is lent to the panel the way a cast member's picture is. Leave blank when the panel's own description carries its setting, as panels did before environments stood.
     - key: player
       label: Player character framing
       kind: choice
@@ -172,6 +176,84 @@ steps:
       kind: number
       step: 0.05
       help: Only for a character-slot panel — the size the game draws the character at, next to the panel's own art. Left blank, the character is drawn at 1.
+  - key: environments
+    label: Environments
+    kind: table
+    help: The scene's places, declared once (issue #2580) — one row per location, named by the panels that stand in it, so a location's continuity is the storyboard's data instead of the same place re-described in every panel's prose. A row's identity words ride every standing panel's packet as its environment layer; its art — a subject whose approved picture is the place's own — is lent to those panels the way a cast member's picture is lent. The horizon and depth scale are the place's perspective data: the subject layer's derivation (issue #2577) reads them to compute a placed subject's scale from where it stands; nothing speaks them in a packet.
+    columns:
+    - key: id
+      label: Environment id
+      kind: text
+      help: A short name the panels name, like village-green. Unique inside the scene.
+    - key: description
+      label: What the place is
+      kind: long
+      help: The place's identity words — what it is, its light, its look. These words ride the packet of every panel that stands here, ahead of the panel's own words, so the place is established once and every panel in it agrees.
+    - key: art
+      label: Art (subject)
+      kind: text
+      help: The subject whose approved picture is this place's art, named the way a panel's cast names a subject. It is lent to every panel that stands here, ahead of the cast's pictures. Leave blank to carry the place by its words alone.
+    - key: horizon
+      label: Horizon
+      kind: number
+      step: 0.05
+      help: Where the horizon stands, as a share of the frame's height down from the top (0 to 1). Perspective data for the derivation in issue #2577. Leave blank to say nothing.
+    - key: depth_scale
+      label: Depth scale
+      kind: number
+      step: 0.05
+      help: The share of its foreground height a subject keeps at the background plane (0 to 1) — how fast figures shrink with depth here. Perspective data for the same derivation. Leave blank to say nothing.
+  - key: placements
+    label: Placements
+    kind: table
+    help: Where each cast subject stands in a panel (issues #2582 and #2564) — one row places one subject in one panel, so the same subject stands on two rows of one panel when the panel places them twice, at two scales say. A placement is the panel's subject layer as data: its position in the frame, its depth, and its size — the height it is fed by and the authored scale that overrides the derived default. The packet speaks each placement as direction after the cast's identity words, and states the panel's scale relation from the placements' sizes. The player character's slot keeps its own columns on the panel row; placements are for the cast.
+    columns:
+    - key: panel
+      label: Panel
+      kind: text
+      help: A panel id from the Panels table above.
+    - key: subject
+      label: Subject
+      kind: text
+      help: A cast member of that panel, named the way the panel's cast names them.
+    - key: x
+      label: Across (0 to 1)
+      kind: number
+      step: 0.05
+      help: Where they stand across the frame, as a share of its width from the left — 0 is the left edge, 1 the right. Leave blank to say nothing.
+    - key: "y"
+      label: Down (0 to 1)
+      kind: number
+      step: 0.05
+      help: Where they stand down the frame, as a share of its height from the top — 0 is the top edge, 1 the bottom. Leave blank to say nothing.
+    - key: depth
+      label: Depth
+      kind: choice
+      options:
+      - foreground
+      - midground
+      - background
+      labels:
+        foreground: Foreground
+        midground: Midground
+        background: Background
+      default: midground
+      help: The depth plane they stand on. The packet speaks it by name; the perspective derivation (issue #2577) reads it against the environment's depth scale.
+    - key: height
+      label: Standing height
+      kind: number
+      step: 0.05
+      help: Their standing height as a share of the frame's height, at scale 1 — the dimension information the placement is fed by (a character's size, stated once per placement until the store carries it on the subject). The packet speaks the size they take up in the frame from it.
+    - key: scale
+      label: Authored scale
+      kind: number
+      step: 0.05
+      help: The multiple of their standing height this panel draws them at (issue #2564) — the gag, the deliberate violation. Blank is 1, their standing height itself. The perspective derivation (issue #2577) computes the default this stands as the override on.
+    - key: vacated
+      label: Vacated
+      kind: bool
+      default: false
+      help: Tick when the subject is gone from where they stood — the panel shows their empty place, and the packet says so. A vacated placement may name someone who is not in the panel's cast; that is its point.
   - key: treatments
     label: Treatments
     kind: table
