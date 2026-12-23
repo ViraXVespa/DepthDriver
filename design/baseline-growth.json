@@ -782,5 +782,45 @@
 {"baseline": "design/docs-baseline.json", "from": 29129, "issue": "#431", "path": "design/contributor-protocol.md", "reason": "the gather packet prescription in design/contributor-protocol.md §8 step 4 restated to the address form (plan step 36, denominated on issue #431): resolution through the map first, the packet as the map's own assembly for the resolved address — the job's doc, the door's read_when, and the code-map row of every system the door declares", "to": 30209},
 {"baseline": "design/file-cap-baseline.json", "from": 19176, "issue": "#945", "path": "tools/meshset/harvest.py", "reason": "the recreation record at enrolment — the enrolled run's full ask, its inputs' store paths and hashes, the enrolled mesh's store path — and the record-recreation verb that backfills the record from the ledger entry enrolment used, matched on the enrolled run's timestamp and refusing a ledger that has moved past it (issue #945)", "to": 25676},
 {"baseline": "design/file-cap-baseline.json", "from": 10329, "issue": "#945", "path": "tools/meshset/setlib.py", "reason": "the recreation contract: ASK_KEYS names the ask a recreation record carries, and recreation_problems validates a case entry's record against the entry it stands on — the ask's keys, the inputs naming the entry's reference pictures in order with store path and hash, no block on a construction (issue #945)", "to": 14328},
-{"baseline": "design/docs-baseline.json", "from": 13694, "issue": "#945", "path": "design/code-map.md", "reason": "the Repo tooling row names tools/meshset/recreate.py, the recreation path's plan and build verbs (issue #945)", "to": 13709}
+{"baseline": "design/docs-baseline.json", "from": 13694, "issue": "#945", "path": "design/code-map.md", "reason": "the Repo tooling row names tools/meshset/recreate.py, the recreation path's plan and build verbs (issue #945)", "to": 13709},
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "design/game-data.md",
+    "from": 79159,
+    "to": 79992,
+    "reason": "DD #2547: subject creation provenance — the stamp in Store.create, its by plumbing through the data layer, the MCP create tool and the CLI, and the design record's statement of the pair",
+    "issue": "#2547"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/core/store.py",
+    "from": 89719,
+    "to": 92289,
+    "reason": "DD #2547: subject creation provenance — the stamp in Store.create, its by plumbing through the data layer, the MCP create tool and the CLI, and the design record's statement of the pair",
+    "issue": "#2547"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/data/__init__.py",
+    "from": 220134,
+    "to": 220358,
+    "reason": "DD #2547: subject creation provenance — the stamp in Store.create, its by plumbing through the data layer, the MCP create tool and the CLI, and the design record's statement of the pair; re-based on the merged tree over the storyboard layers' landing, the entry re-recorded at its exact composed size",
+    "issue": "#2547"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/data/cli.py",
+    "from": 119414,
+    "to": 119512,
+    "reason": "DD #2547: subject creation provenance — the stamp in Store.create, its by plumbing through the data layer, the MCP create tool and the CLI, and the design record's statement of the pair",
+    "issue": "#2547"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/mcp/server.py",
+    "from": 221895,
+    "to": 222005,
+    "reason": "DD #2547: subject creation provenance — the stamp in Store.create, its by plumbing through the data layer, the MCP create tool and the CLI, and the design record's statement of the pair",
+    "issue": "#2547"
+  }
 ]
