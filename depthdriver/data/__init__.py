@@ -3366,13 +3366,14 @@ def _scene_panel_problems(doc: dict) -> list[tuple[str, str]]:
     silently dropped by the composer. A panel row's action notation
     is judged the same way again (issue #2585): the row's `action`
     text is read as the notation (style/notation.py), and each of
-    its problems is reported here. The scene's declared environments
-    and its panels' references to them are judged alongside
-    (_scene_environment_problems, issue #2580), and its placements
-    against the panels and their casts (_scene_placement_problems,
-    issues #2582 and #2564). The write path is not changed:
+    its problems is reported here. The write path is not changed:
     like duplicate decision ids, a broken panel graph is `dd check`'s
     to report, not the table machinery's to refuse at save time.
+
+    The scene's declared environments and its panels' references to
+    them are judged alongside (_scene_environment_problems, issue
+    #2580), and its placements against the panels and their casts
+    (_scene_placement_problems, issues #2582 and #2564).
     """
     out: list[tuple[str, str]] = []
     sections = doc.get("sections")

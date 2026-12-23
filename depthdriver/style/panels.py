@@ -457,12 +457,13 @@ def panel_words(game, store, panel: str, row: dict, layer: str | None = None,
     panel, the layer's own words), and each cast subject's own
     description words, so the model draws the people the row names.
     The row's structured camera direction, when it names any, leads
-    the words (camera_words, issue #2539). The environment the row
-    names (issue #2580) speaks next, as the panel's environment
-    layer — the location established before the panel's own words
-    elaborate it — and the panel's placements (issues #2582, #2564)
-    speak after the cast's words: who the people are, then where
-    they stand.
+    the words (camera_words, issue #2539).
+
+    The environment the row names (issue #2580) speaks next, as the
+    panel's environment layer — the location established before the
+    panel's own words elaborate it — and the panel's placements
+    (issues #2582, #2564) speak after the cast's words: who the
+    people are, then where they stand.
     They take the recipe text's place in a run; the step's style lock
     still goes in front of them (a caller's prompt never replaces the
     lock — compose joins the lock first). None when the row says
