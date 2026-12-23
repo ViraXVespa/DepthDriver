@@ -1056,6 +1056,21 @@ def _raster(points: list[tuple[float, float, float]], faces: list[tuple[int, int
     if len(faces) > _RASTER_FACE_LIMIT:
         points, faces = _cluster_faces(points, faces, horizontal, size)
         splat = not faces
+    return _fill_raster(points, faces, horizontal, size, splat)
+
+
+def _raster_welded(points: list[tuple[float, float, float]], faces: list[tuple[int, int, int]], horizontal: int, size: int = 180) -> bytearray:
+    """The raster of a mesh _cluster_faces has already welded: the
+    same fill _raster runs after its own weld, the same splat when
+    the weld left no faces. A caller that holds the weld (the panel
+    verdict's bounded route, issue #2361) skips _raster's weld step
+    instead of paying it on a second full conversion."""
+    if not points:
+        return bytearray(size * size)
+    return _fill_raster(points, faces, horizontal, size, not faces)
+
+
+def _fill_raster(points: list[tuple[float, float, float]], faces: list[tuple[int, int, int]], horizontal: int, size: int, splat: bool) -> bytearray:
     xs = [point[horizontal] for point in points]
     ys = [point[1] for point in points]
     min_x, max_x = min(xs), max(xs)
@@ -1157,16 +1172,53 @@ def panel_verdict_from_raster(mask: bytearray, size: int) -> dict | None:
     return {**reading, "reason": _panel_reason(reading)}
 
 
+# The panel verdict is a pure function of the mesh file, so repeat
+# calls on an unchanged file collapse into the first (issue #2361,
+# the path route's half of #2321's per-context memo): the memo is
+# keyed by path + the file's fingerprint (size and mtime), so a
+# rewritten file re-reads. The cap keeps a long-lived judge process
+# from holding every mesh it has ever seen; clearing costs a reload,
+# never a verdict.
+_PANEL_VERDICT_MEMO: dict[tuple[str, int, int], dict | None] = {}
+_PANEL_VERDICT_MEMO_LIMIT = 512
+_PANEL_VERDICT_UNSET = object()
+
+
 def panel_verdict(path: Path) -> dict | None:
     """One mesh file's panel verdict ({fill, cover, reason}), or None when it carries no panel.
 
     For judges that run without measure gates: a plaque is not a body,
     whatever would have been measured on it."""
+    path = Path(path)
+    stat = path.stat()
+    key = (str(path), stat.st_size, stat.st_mtime_ns)
+    verdict = _PANEL_VERDICT_MEMO.get(key, _PANEL_VERDICT_UNSET)
+    if verdict is _PANEL_VERDICT_UNSET:
+        verdict = _panel_verdict_uncached(path)
+        if len(_PANEL_VERDICT_MEMO) >= _PANEL_VERDICT_MEMO_LIMIT:
+            _PANEL_VERDICT_MEMO.clear()
+        _PANEL_VERDICT_MEMO[key] = verdict
+    return dict(verdict) if verdict is not None else None
+
+
+def _panel_verdict_uncached(path: Path) -> dict | None:
+    """The verdict computed from the file: the load, and only the
+    conversion the capped raster consumes. A mesh past the raster's
+    face limit is welded from the loaded arrays themselves — the
+    weld's input is the whole mesh either way, but the Python tuple
+    conversion the fill runs on is paid only on the welded subset
+    _cluster_faces returns, never on every face the file carries
+    (issue #2361: on a multi-million-face mesh the full conversion
+    alone was minutes per call). The weld's numbers are the arrays'
+    own, so the reading is the standing route's reading."""
     from depthdriver.mesh import glb
 
     pts, tris = glb.load(path)
     if not len(tris):
         return None
+    if len(tris) > _RASTER_FACE_LIMIT:
+        points, faces = _cluster_faces(pts, tris, 0, 180)
+        return panel_verdict_from_raster(_raster_welded(points, faces, 0), 180)
     points = [tuple(float(v) for v in p) for p in pts.tolist()]
     faces = [tuple(int(v) for v in f) for f in tris.tolist()]
     return panel_verdict_from_raster(_raster(points, faces, 0), 180)
