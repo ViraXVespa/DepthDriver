@@ -201,6 +201,27 @@ not a check.
   it. `laptop-queue.py staged` reads the registry and the feeder's
   state back; `unstage <entry-id>` marks an undispatched entry
   withdrawn.
+- **A job script's ending is conditional (#2335).** A feeder job
+  script that claims a completed run earns the claim: its
+  `RUN-COMPLETE` job-result stands only under the condition that
+  every denominated run produced — the run's exit was a judged
+  verdict (0 or 1, never 2, trouble), and the run's case entry
+  advanced past the job's own standing snapshot. The other branch
+  writes `RUN-TROUBLE` naming the state — the runs that did not
+  produce, and what the folded material is and is not — and the
+  script exits non-zero, so the queue's record tells the same
+  story as the job-result. A job-result never describes folded
+  standing material as a fresh run's. The type case is the
+  2026-12-17 night re-feed: two diagnosis scripts folded the
+  cases' standing entries, wrote `RUN-COMPLETE` over the fold and
+  exited 0 while their runs exited 2 — two non-results recorded
+  as succeeded jobs, citable as verdicts. The stage checks enforce
+  the standard's marks at the boundary (issue #2310's set, above):
+  a staged script whose text claims `RUN-COMPLETE` but carries no
+  `RUN-TROUBLE` branch, or no exit that can carry a non-zero code,
+  refuses at stage time with the missing mark named. A script
+  that claims no `RUN-COMPLETE` stands outside the check — the
+  standard binds the completion claim, not every staged script.
 - **An entry may declare its own prep check (#2334).** The stage
   checks judge an entry's shape; they cannot see inside a script
   job's own prep — the ledger reads and record lookups its script
@@ -289,7 +310,13 @@ not a check.
   and staged GPU-class work stands waiting, it writes the plan-ordered next
   entry into `pending\` as a job file in the runner's own shape
   (beside-then-move, like the client's staging), and marks the
-  entry dispatched with the job id. The runner picks the job up on
+  entry dispatched with the job id: the entry's record gains
+  `dispatched_job_id` — the job's own id — and `dispatched_at`,
+  written by the dispatch act itself, in the same registry write
+  that sets the entry's status to `dispatched` (#2560). A reader
+  walks entry → `dispatched_job_id` → the job's own outcome; the
+  feeder closes the loop on its later cycles, writing the job's
+  terminal state onto the entry as its `outcome`. The runner picks the job up on
   its poll; the watcher yields to it by design. A CPU-class entry
   dispatches the same way into `pending-cpu\` when the CPU lane
   has admission room (see "Job classes"), independently of the GPU
