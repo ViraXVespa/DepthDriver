@@ -1699,12 +1699,6 @@
       },
       {
         "from": 218358,
-        "to": 219905,
-        "reason": "DD #2720: the detached agent-route run \u2014 server.py's generate_start handoff and run_starter seam; design/mcp-server.md's ownership paragraph (growth record design/baseline-growth.d/2720-agent-run-detached.json)",
-        "issue": "#2720"
-      },
-      {
-        "from": 218358,
         "to": 220348,
         "reason": "issue #2561: refs pool tags land \u2014 the data layer (refs.py's verbs and assembly, the store's write-path check), the MCP and CLI surfaces, and the docs that state them (the MCP doc's refs_tag rows, the game-data design's record and selection sections, the regenerated index) grow by the change's own text; re-banked on the merged tree over the sound slice's landing",
         "issue": "#2561"
