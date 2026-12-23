@@ -205,7 +205,7 @@
   },
   {
     "path": "design/code-map.md",
-    "bytes": 14981,
+    "bytes": 15037,
     "raises": [
       {
         "from": 12272,
@@ -440,6 +440,12 @@
         "to": 14981,
         "reason": "the rig set's tooling row added to design/code-map.md (DD #2708)",
         "issue": "#2708"
+      },
+      {
+        "from": 14981,
+        "to": 15037,
+        "reason": "the rig seat (DD #2709): the code-map rows name the three new files",
+        "issue": "#2709"
       }
     ]
   },
@@ -863,7 +869,7 @@
   },
   {
     "path": "design/suite-map.md",
-    "bytes": 18658,
+    "bytes": 18728,
     "raises": [
       {
         "from": null,
@@ -936,6 +942,12 @@
         "to": 18658,
         "reason": "the suite record gains the test_rigset row (DD #2708)",
         "issue": "#2708"
+      },
+      {
+        "from": 18658,
+        "to": 18728,
+        "reason": "the rig seat (DD #2709): the suite record gains the test_rig_judge row",
+        "issue": "#2709"
       }
     ]
   },
