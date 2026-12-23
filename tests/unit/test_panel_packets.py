@@ -458,5 +458,121 @@ class PlacementWords(PlacementCase):
         self.assertIn("ghost", str(caught.exception))
 
 
+PERSPECTIVE_ENV = {"id": "village",
+                   "description": "A cobbled village green at dawn.",
+                   "horizon": 0.4, "depth_scale": 0.5}
+PERSPECTIVE_PANEL = {"id": "caught",
+                     "description": "The receptionist, arms folded, "
+                                    "looking down.",
+                     "cast": ["guild-receptionist"],
+                     "player": "over-shoulder",
+                     "framing": "close two-shot",
+                     "environment": "village"}
+
+
+class PerspectiveCase(PanelCase):
+    """The PanelCase scene with one panel standing in an environment
+    that carries perspective data (issue #2577)."""
+
+    def words(self, placements, env=None, panel=None):
+        from depthdriver.style import panels as panel_comp
+        row = PERSPECTIVE_PANEL if panel is None else panel
+        fields = {"panels": [row],
+                  "environments": [PERSPECTIVE_ENV if env is None else env],
+                  "placements": placements}
+        return panel_comp.panel_words(self.game, self.store, row["id"],
+                                      row, fields=fields)
+
+    def placement(self, **kw):
+        row = {"panel": "caught", "subject": "guild-receptionist",
+               "height": 0.6}
+        row.update(kw)
+        return row
+
+
+class PerspectiveWords(PerspectiveCase):
+    def test_the_background_keeps_the_depth_scale(self):
+        words = self.words([self.placement(depth="background")])
+        self.assertIn("taking up 30% of the frame's height", words)
+        self.assertIn("(at half their standing height by the place's "
+                      "depth)", words)
+
+    def test_the_foreground_keeps_the_standing_height(self):
+        words = self.words([self.placement(depth="foreground")])
+        self.assertIn("taking up 60% of the frame's height", words)
+        self.assertNotIn("by the place's depth", words)
+        self.assertNotIn("standing height (", words)
+
+    def test_the_midground_keeps_the_geometric_midpoint(self):
+        env = dict(PERSPECTIVE_ENV, depth_scale=0.25)
+        words = self.words([self.placement(depth="midground")], env=env)
+        self.assertIn("taking up 30% of the frame's height", words)
+        self.assertIn("(at half their standing height by the place's "
+                      "depth)", words)
+
+    def test_where_the_feet_stand_reads_against_the_horizon(self):
+        # At the horizon the ground-plane reading gives the background
+        # limit, whatever plane the row names; at the frame's bottom
+        # it gives the foreground limit.
+        words = self.words([self.placement(depth="foreground", y=0.4)])
+        self.assertIn("taking up 30% of the frame's height", words)
+        words = self.words([self.placement(depth="background", y=1.0)])
+        self.assertIn("taking up 60% of the frame's height", words)
+        self.assertNotIn("by the place's depth", words)
+
+    def test_the_span_between_horizon_and_bottom_reads_geometrically(self):
+        env = dict(PERSPECTIVE_ENV, depth_scale=0.25)
+        words = self.words([self.placement(y=0.7)], env=env)
+        self.assertIn("taking up 30% of the frame's height", words)
+        self.assertIn("(at half their standing height by the place's "
+                      "depth)", words)
+
+    def test_an_authored_scale_overrides_the_derivation(self):
+        words = self.words([self.placement(depth="background", scale=2)])
+        self.assertIn("taking up 120% of the frame's height", words)
+        self.assertIn("(at twice their standing height)", words)
+        self.assertNotIn("by the place's depth", words)
+
+    def test_no_depth_scale_no_derivation(self):
+        env = {"id": "village",
+               "description": "A cobbled village green at dawn.",
+               "horizon": 0.4}
+        words = self.words([self.placement(depth="background")], env=env)
+        self.assertIn("taking up 60% of the frame's height", words)
+        self.assertNotIn("by the place's depth", words)
+
+    def test_no_environment_no_derivation(self):
+        panel = {k: v for k, v in PERSPECTIVE_PANEL.items()
+                 if k != "environment"}
+        words = self.words([self.placement(depth="background")],
+                           panel=panel)
+        self.assertIn("taking up 60% of the frame's height", words)
+        self.assertNotIn("by the place's depth", words)
+
+    def test_a_derived_multiple_speaks_without_a_height(self):
+        row = self.placement(depth="background")
+        del row["height"]
+        words = self.words([row])
+        self.assertIn("at half their standing height by the place's "
+                      "depth", words)
+        self.assertNotIn("taking up", words)
+
+    def test_a_depth_outside_the_vocabulary_derives_nothing(self):
+        words = self.words([self.placement(depth="upstage")])
+        self.assertIn("taking up 60% of the frame's height", words)
+        self.assertNotIn("by the place's depth", words)
+
+    def test_the_scale_relation_reads_the_derived_sizes(self):
+        self.store.create("npc", "Watcher", "watcher")
+        panel = dict(PERSPECTIVE_PANEL,
+                     cast=["guild-receptionist", "watcher"])
+        rows = [self.placement(depth="foreground"),
+                {"panel": "caught", "subject": "watcher",
+                 "depth": "background", "height": 0.6}]
+        words = self.words(rows, panel=panel)
+        self.assertIn("guild-receptionist stands twice the height "
+                      "of watcher", words)
+
+
 if __name__ == "__main__":
     unittest.main()
