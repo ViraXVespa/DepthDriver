@@ -1,0 +1,82 @@
+[
+ {
+  "baseline": "design/docs-baseline.json",
+  "from": 119500,
+  "issue": "#2561",
+  "path": "design/mcp-server.md",
+  "reason": "issue #2561: the MCP server doc states the refs_tag operation \u2014 its group-section row beside refs_add and its name in the read-only section's write list \u2014 and refs_add's row gains the tags argument",
+  "to": 120345
+ },
+ {
+  "baseline": "design/docs-baseline.json",
+  "from": 78046,
+  "issue": "#2561",
+  "path": "design/game-data.md",
+  "reason": "issue #2561: the game-data design states pool tags in the record bullet (the per-entry dimension, its verbs, its run read) and in the selection section (the pick naming a tag, the record carrying tags)",
+  "to": 79159
+ },
+ {
+  "baseline": "design/docs-baseline.json",
+  "from": 50703,
+  "issue": "#2561",
+  "path": "docs/INDEX.md",
+  "reason": "issue #2561: the what-it-does index regenerates with the refs_tag operation and the pool-tags design among its sources",
+  "to": 50973
+ },
+ {
+  "baseline": "design/file-cap-baseline.json",
+  "from": 139316,
+  "issue": "#2561",
+  "path": "depthdriver/data/refs.py",
+  "reason": "issue #2561: refs.py gains the per-entry dimension \u2014 entry_tags, run_pool and the derived frames carrying tags, the assembly's pick and drop reading them, add_ref's tags and the tag_ref verb",
+  "to": 143881
+ },
+ {
+  "baseline": "design/file-cap-baseline.json",
+  "from": 218358,
+  "issue": "#2561",
+  "path": "depthdriver/mcp/server.py",
+  "reason": "issue #2561: the MCP surface gains the refs_tag operation and refs_add's tags argument, and the pick and drop descriptions name tags",
+  "to": 220348
+ },
+ {
+  "baseline": "design/file-cap-baseline.json",
+  "from": 117614,
+  "issue": "#2561",
+  "path": "depthdriver/data/cli.py",
+  "reason": "issue #2561: the dd data CLI gains refs-tag and refs-add's --tag, in the verb guard's three-surface agreement",
+  "to": 119414
+ },
+ {
+  "baseline": "design/file-cap-baseline.json",
+  "from": 88771,
+  "issue": "#2561",
+  "path": "depthdriver/core/store.py",
+  "reason": "issue #2561: the store's write-path check states a pool entry's tags shape \u2014 a list of words",
+  "to": 89020
+ },
+ {
+  "baseline": "design/file-cap-baseline.json",
+  "from": 49522,
+  "issue": "#2561",
+  "path": "depthdriver/drivers/run.py",
+  "reason": "issue #2561: the run record carries a fed entry's tags, so the record shows the dimension a tag pick chose by",
+  "to": 49703
+ },
+ {
+  "baseline": "design/file-cap-baseline.json",
+  "from": 209858,
+  "issue": "#2561",
+  "path": "depthdriver/data/__init__.py",
+  "reason": "issue #2561: the data layer exports tag_ref",
+  "to": 209867
+ },
+ {
+  "baseline": "design/file-cap-baseline.json",
+  "from": 32296,
+  "issue": "#2561",
+  "path": "tools/verb_registration.py",
+  "reason": "issue #2561: refs_tag joins the standing References-door exemption list for the studio surface",
+  "to": 32308
+ }
+]

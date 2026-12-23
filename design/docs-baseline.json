@@ -468,47 +468,53 @@
   ]
  },
  {
-  "path": "design/game-data.md",
-  "bytes": 78046,
-  "raises": [
-   {
-    "from": 73842,
-    "to": 74193,
-    "reason": "the prompts block marked legacy in the record spec and the MCP inventory",
-    "issue": "#2062"
-   },
-   {
-    "from": 74193,
-    "to": 74364,
-    "reason": "the fixed project id documented in the config key table and the game-data design record (issue #1959)",
-    "issue": "#1959"
-   },
-   {
-    "from": 74364,
-    "to": 74418,
-    "reason": "§3.5's worked dd data examples corrected to the forms that run; the bulk-form note points at set_many",
-    "issue": "#1913"
-   },
-   {
-    "from": 74418,
-    "to": 76153,
-    "reason": "the cross-process concurrency contract (issue #1947): the contract is stated in game-data.md and in STORAGE.md's two-writers-at-once section",
-    "issue": "#1947"
-   },
-   {
-    "from": 76153,
-    "to": 77761,
-    "reason": "the remove-subject operation and the referential sweep denominated in section 3.5",
-    "issue": "#1954"
-   },
-   {
-    "from": 77761,
-    "to": 78046,
-    "reason": "the decision-name index lands in the data export (#1911): export_decisions and the export's decisions key in depthdriver/data/__init__.py, the export command/tool descriptions naming it, and the docs that state what data.json carries (docs/EXPORT.md, design/dialogue-choices.md, design/story-scenes.md, design/game-data.md, with the MCP inventory and docs index regenerated)",
-    "issue": "#1911"
-   }
-  ]
- },
+    "path": "design/game-data.md",
+    "bytes": 79159,
+    "raises": [
+      {
+        "from": 73842,
+        "to": 74193,
+        "reason": "the prompts block marked legacy in the record spec and the MCP inventory",
+        "issue": "#2062"
+      },
+      {
+        "from": 74193,
+        "to": 74364,
+        "reason": "the fixed project id documented in the config key table and the game-data design record (issue #1959)",
+        "issue": "#1959"
+      },
+      {
+        "from": 74364,
+        "to": 74418,
+        "reason": "\u00a73.5's worked dd data examples corrected to the forms that run; the bulk-form note points at set_many",
+        "issue": "#1913"
+      },
+      {
+        "from": 74418,
+        "to": 76153,
+        "reason": "the cross-process concurrency contract (issue #1947): the contract is stated in game-data.md and in STORAGE.md's two-writers-at-once section",
+        "issue": "#1947"
+      },
+      {
+        "from": 76153,
+        "to": 77761,
+        "reason": "the remove-subject operation and the referential sweep denominated in section 3.5",
+        "issue": "#1954"
+      },
+      {
+        "from": 77761,
+        "to": 78046,
+        "reason": "the decision-name index lands in the data export (#1911): export_decisions and the export's decisions key in depthdriver/data/__init__.py, the export command/tool descriptions naming it, and the docs that state what data.json carries (docs/EXPORT.md, design/dialogue-choices.md, design/story-scenes.md, design/game-data.md, with the MCP inventory and docs index regenerated)",
+        "issue": "#1911"
+      },
+      {
+        "from": 78046,
+        "to": 79159,
+        "reason": "issue #2561: refs pool tags land \u2014 the data layer (refs.py's verbs and assembly, the store's write-path check), the MCP and CLI surfaces, and the docs that state them (the MCP doc's refs_tag rows, the game-data design's record and selection sections, the regenerated index) grow by the change's own text",
+        "issue": "#2561"
+      }
+    ]
+  },
  {
     "path": "design/issue-organization.md",
     "bytes": 25449,
@@ -553,7 +559,7 @@
   },
  {
     "path": "design/mcp-server.md",
-    "bytes": 119500,
+    "bytes": 120345,
     "raises": [
       {
         "from": 99404,
@@ -696,8 +702,14 @@
       {
         "from": 118894,
         "to": 119500,
-        "reason": "issue #2546: the MCP inventory gains the derivations operation — its registry row in the catalog operations and its group-section row beside packs",
+        "reason": "issue #2546: the MCP inventory gains the derivations operation \u2014 its registry row in the catalog operations and its group-section row beside packs",
         "issue": "#2546"
+      },
+      {
+        "from": 119500,
+        "to": 120345,
+        "reason": "issue #2561: refs pool tags land \u2014 the data layer (refs.py's verbs and assembly, the store's write-path check), the MCP and CLI surfaces, and the docs that state them (the MCP doc's refs_tag rows, the game-data design's record and selection sections, the regenerated index) grow by the change's own text",
+        "issue": "#2561"
       }
     ]
   },
@@ -967,7 +979,7 @@
  },
  {
     "path": "docs/INDEX.md",
-    "bytes": 50703,
+    "bytes": 50973,
     "raises": [
       {
         "from": 44717,
@@ -1094,6 +1106,12 @@
         "to": 50703,
         "reason": "issue #2546: the what-it-does index regenerates with the derivations design among its sources, re-derived on the merged tree over #2650's landed growth",
         "issue": "#2546"
+      },
+      {
+        "from": 50703,
+        "to": 50973,
+        "reason": "issue #2561: refs pool tags land \u2014 the data layer (refs.py's verbs and assembly, the store's write-path check), the MCP and CLI surfaces, and the docs that state them (the MCP doc's refs_tag rows, the game-data design's record and selection sections, the regenerated index) grow by the change's own text",
+        "issue": "#2561"
       }
     ]
   },

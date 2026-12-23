@@ -715,7 +715,7 @@
   },
  {
     "path": "depthdriver/core/store.py",
-    "bytes": 88771,
+    "bytes": 89020,
     "raises": [
       {
         "from": 46812,
@@ -806,12 +806,18 @@
         "to": 88771,
         "reason": "the timing lift: pack_contract lifts fps, loop and blend beside frames and sheets (DD #2699's G2), and docs/EXPORT.md states the three keys in the contract",
         "issue": "#2704"
+      },
+      {
+        "from": 88771,
+        "to": 89020,
+        "reason": "issue #2561: refs pool tags land \u2014 the data layer (refs.py's verbs and assembly, the store's write-path check), the MCP and CLI surfaces, and the docs that state them (the MCP doc's refs_tag rows, the game-data design's record and selection sections, the regenerated index) grow by the change's own text",
+        "issue": "#2561"
       }
     ]
   },
  {
     "path": "depthdriver/data/__init__.py",
-    "bytes": 209858,
+    "bytes": 209867,
     "raises": [
       {
         "from": 161972,
@@ -914,12 +920,18 @@
         "to": 209858,
         "reason": "load_relations and load_streams refuse an unreadable file in plain words (issue #1856)",
         "issue": "#1856"
+      },
+      {
+        "from": 209858,
+        "to": 209867,
+        "reason": "issue #2561: refs pool tags land \u2014 the data layer (refs.py's verbs and assembly, the store's write-path check), the MCP and CLI surfaces, and the docs that state them (the MCP doc's refs_tag rows, the game-data design's record and selection sections, the regenerated index) grow by the change's own text",
+        "issue": "#2561"
       }
     ]
   },
  {
     "path": "depthdriver/data/cli.py",
-    "bytes": 117614,
+    "bytes": 119414,
     "raises": [
       {
         "from": 103812,
@@ -986,6 +998,12 @@
         "to": 117614,
         "reason": "lore upload drops a leading byte-order mark before the name is read and the text is stored, and the upload command reads the file as utf-8-sig and refuses a file that is not UTF-8 in plain words (issue #1895)",
         "issue": "#1895"
+      },
+      {
+        "from": 117614,
+        "to": 119414,
+        "reason": "issue #2561: refs pool tags land \u2014 the data layer (refs.py's verbs and assembly, the store's write-path check), the MCP and CLI surfaces, and the docs that state them (the MCP doc's refs_tag rows, the game-data design's record and selection sections, the regenerated index) grow by the change's own text",
+        "issue": "#2561"
       }
     ]
   },
@@ -1020,9 +1038,17 @@
   ]
  },
  {
-  "path": "depthdriver/data/refs.py",
-  "bytes": 139316
- },
+    "path": "depthdriver/data/refs.py",
+    "bytes": 143881,
+    "raises": [
+      {
+        "from": 139316,
+        "to": 143881,
+        "reason": "issue #2561: refs pool tags land \u2014 the data layer (refs.py's verbs and assembly, the store's write-path check), the MCP and CLI surfaces, and the docs that state them (the MCP doc's refs_tag rows, the game-data design's record and selection sections, the regenerated index) grow by the change's own text",
+        "issue": "#2561"
+      }
+    ]
+  },
  {
   "path": "depthdriver/data/sheet.py",
   "bytes": 14160
@@ -1239,7 +1265,7 @@
   },
  {
     "path": "depthdriver/drivers/run.py",
-    "bytes": 49522,
+    "bytes": 49703,
     "raises": [
       {
         "from": 34375,
@@ -1294,6 +1320,12 @@
         "to": 49522,
         "reason": "the treatments system grows the files it extends: the scene check, the imaging CLI op table, the panel composition call sites, the film compile and job; design/story-scenes.md gains the treatments section",
         "issue": "#2550"
+      },
+      {
+        "from": 49522,
+        "to": 49703,
+        "reason": "issue #2561: refs pool tags land \u2014 the data layer (refs.py's verbs and assembly, the store's write-path check), the MCP and CLI surfaces, and the docs that state them (the MCP doc's refs_tag rows, the game-data design's record and selection sections, the regenerated index) grow by the change's own text",
+        "issue": "#2561"
       }
     ]
   },
@@ -1513,7 +1545,7 @@
  },
  {
     "path": "depthdriver/mcp/server.py",
-    "bytes": 218358,
+    "bytes": 220348,
     "raises": [
       {
         "from": 177543,
@@ -1658,6 +1690,12 @@
         "to": 218358,
         "reason": "issue #2546: the MCP surface gains the derivations list operation beside packs, and the panel clip packet names the run's derivation and its negative additions",
         "issue": "#2546"
+      },
+      {
+        "from": 218358,
+        "to": 220348,
+        "reason": "issue #2561: refs pool tags land \u2014 the data layer (refs.py's verbs and assembly, the store's write-path check), the MCP and CLI surfaces, and the docs that state them (the MCP doc's refs_tag rows, the game-data design's record and selection sections, the regenerated index) grow by the change's own text",
+        "issue": "#2561"
       }
     ]
   },
@@ -3520,7 +3558,7 @@
  },
  {
     "path": "tools/verb_registration.py",
-    "bytes": 32296,
+    "bytes": 32308,
     "raises": [
       {
         "from": 30432,
@@ -3551,6 +3589,12 @@
         "to": 32296,
         "reason": "issue #1013 piece C, the subject LoRA slot: register-lora (CLI + MCP twin + its doc rows), the subject tier in the style merge and composition, the run plan's subject-LoRA read, the verb-registration exemption, and the regenerated MCP/what-it-does inventories the new verb requires",
         "issue": "#1013"
+      },
+      {
+        "from": 32296,
+        "to": 32308,
+        "reason": "issue #2561: refs pool tags land \u2014 the data layer (refs.py's verbs and assembly, the store's write-path check), the MCP and CLI surfaces, and the docs that state them (the MCP doc's refs_tag rows, the game-data design's record and selection sections, the regenerated index) grow by the change's own text",
+        "issue": "#2561"
       }
     ]
   },
