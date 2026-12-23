@@ -1,8 +1,6 @@
 """The rig seat: a judge for rigged output, in the judging line (DD #2709).
 
-The rig stage's assurance is build-time proof — coverage and the
-motion-follow proof inside rig_mesh.py, judging at construction. This
-seat judges the finished artefact: a skinned .blend, measured directly
+This seat judges the finished artefact: a skinned .blend, measured directly
 (its weights per vertex and region, its surface's travel on the
 evaluated mesh under the animate stage's authored walk rows, the
 bones' own travel as the demand read), settled claim by claim in the
