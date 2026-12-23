@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":33286,"issue":"#2719","path":"depthdriver/style/panels.py","reason":"cast identity under its label (issue #2719): cast_words frames each cast member's identity words as 'Identity of <name>: <words>', set apart from the panel's staging sentences, with the separation and its ground stated in the function's own words","to":34074}]
