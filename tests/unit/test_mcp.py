@@ -541,7 +541,7 @@ class McpCase(GameCase):
         self.assertEqual(front["state"], "filled")
         self.assertEqual(needs["counts"]["ref_slots_filled"], 1)
         total = sum(needs["counts"][k] for k in
-                    ("steps_filled", "steps_gap", "steps_blocked"))
+                    ("steps_filled", "steps_gap", "steps_blocked", "steps_empty"))
         self.assertEqual(total, len(needs["steps"]))
 
     def test_art_needs_names_refs_stale_after_a_design_change(self):

@@ -1593,7 +1593,7 @@
   },
   {
     "path": "depthdriver/mcp/server.py",
-    "bytes": 223369,
+    "bytes": 224440,
     "raises": [
       {
         "from": 177543,
@@ -1762,6 +1762,12 @@
         "to": 223369,
         "reason": "DD #2570: catalog_type read \u2014 the MCP inventory and prose in design/mcp-server.md grow by the new operation's rows, and docs/INDEX.md regenerates with them",
         "issue": "#2570"
+      },
+      {
+        "from": 223369,
+        "to": 224440,
+        "reason": "DD #2573: art_needs states a scene's art state in the state's own terms \u2014 the empty-by-design state in _art_step, the gate stated only on a step with something outstanding, and steps_empty in the counts",
+        "issue": "#2573"
       }
     ]
   },
