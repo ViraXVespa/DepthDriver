@@ -2,7 +2,7 @@
 """Pick the unit tests a change touches, so a PR runs only those.
 
     python tools/affected_tests.py [--base REF] [--list] [--run] [--e2e-needed] [--all]
-                                   [--guard NAME | --guards]
+                                   [--guard NAME | --guards] [--landing-head] [--head REF]
 
 --base REF    diff base (default: the merge-base of HEAD with origin/main)
 --list        print the selected test modules, one per line (default action)
@@ -15,6 +15,12 @@
               (GUARD_INPUTS below; the GameRight workflow gates its jobs
               on this, one surface per job)
 --guards      print the guards the PR path runs for this change, one per line
+--landing-head
+              print true when the head (--head, default HEAD) already
+              contains the base tip: the landing head, which the PR
+              path judges with the full suite and every guard instead
+              of the selection (issue #2317; the statement below)
+--head REF    the head the landing-head test judges (default: HEAD)
 
 A change to CI, to this selector, to a shared test helper, or to anything
 unmapped selects the whole suite: that is the safe default, and it is also
@@ -52,6 +58,37 @@ test whose verdict depends on the tree as a whole rather than on the modules
 it imports. Those tests are ALWAYS_RUN: the PR path (tools/check_pr.py)
 unions them into every PR's selection, so a cross-cutting inconsistency is
 caught on the PR instead of by the full suite on main after the merge.
+
+The selection still cannot promise the whole verdict, and the union is a
+hand-kept list: a whole-tree test nobody added to ALWAYS_RUN, a guard
+whose declared inputs understate its subject, and two landings that break
+only together all escape it (issue #2317, re-filing #358's general gap on
+its specimens — #632, #907, #1751, #1762, #1937, #1969). The landing head
+is the PR path's answer. A PR head that already contains the base tip —
+the branch merged up, the head the exact tree that would land — is judged
+as the landing it is: CI runs the push form on it, the whole unit suite
+and every guard unscoped (check_pr --full), instead of the selection.
+During iteration the selection stands, so the full price is paid on the
+head that lands, not on every push. --landing-head names the shape: true
+when the base ref is an ancestor of the head ref.
+
+What the landing-head run catches is everything the full suite and the
+full guard set can catch on the exact tree that lands, the three escaped
+classes included. What it does not catch, stated for the next closure to
+check against it:
+
+- Content outside the tree. The roadmap render derives item states from
+  the live board (issue #898); a closure or a filing after the last
+  render stales it in a way no PR tree contains. Main's full run remains
+  that class's catch, by design (issue #2527 is its specimen).
+- A head verified as a landing head, then merged after main has moved
+  again with no fresh run on the new head. Branch protection's strict
+  up-to-date requirement is what forces the merge-up and the fresh run;
+  without it this rule degrades to the selection it replaces.
+- Verdicts that are not the unit suite's or the guards' to give: the
+  Python version spread (the release pass, issue #2692), the e2e
+  suites' own gating, and non-determinism — a flaky verdict passes and
+  fails on the same tree, and no selection shape cures that.
 """
 from __future__ import annotations
 
@@ -478,9 +515,28 @@ def changed_files(base: str | None = None) -> list[str]:
     return sorted(out)
 
 
+def is_ancestor(ancestor: str, descendant: str) -> bool:
+    """True when `ancestor` is an ancestor of `descendant`, or the same
+    commit: the descendant already contains everything the ancestor
+    names. The landing-head test (issue #2317): a PR head is the landing
+    head when the base tip it would land on is an ancestor of it."""
+    r = subprocess.run(["git", "merge-base", "--is-ancestor", ancestor, descendant],
+                       cwd=REPO, capture_output=True, text=True)
+    if r.returncode == 0:
+        return True
+    if r.returncode == 1:
+        return False
+    raise RuntimeError(
+        f"git merge-base --is-ancestor {ancestor} {descendant} failed: {r.stderr.strip()}")
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--base", default=None, help="diff base (default: merge-base with origin/main)")
+    ap.add_argument("--landing-head", action="store_true",
+                    help="print true when the head already contains the base tip")
+    ap.add_argument("--head", default="HEAD",
+                    help="the head the landing-head test judges (default: HEAD)")
     ap.add_argument("--list", action="store_true", help="print the selected test modules (default)")
     ap.add_argument("--run", action="store_true", help="run the selected tests instead of listing them")
     ap.add_argument("--e2e-needed", action="store_true", help="print true/false for the e2e gate")
@@ -492,6 +548,23 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--guards", action="store_true",
                     help="print the guards the PR path runs for this change, one per line")
     args = ap.parse_args(argv)
+    if args.landing_head:
+        base = args.base
+        if base is None:
+            r = subprocess.run(["git", "rev-parse", "origin/main"],
+                               cwd=REPO, capture_output=True, text=True)
+            if r.returncode != 0:
+                print(f"affected_tests: no origin/main to judge the head against "
+                      f"(fetch it, or pass --base REF): {r.stderr.strip()}",
+                      file=sys.stderr)
+                return 2
+            base = r.stdout.strip()
+        try:
+            print("true" if is_ancestor(base, args.head) else "false")
+        except RuntimeError as exc:
+            print(f"affected_tests: {exc}", file=sys.stderr)
+            return 2
+        return 0
     try:
         files = changed_files(args.base)
     except RuntimeError as exc:
