@@ -607,7 +607,7 @@
   },
   {
     "path": "design/mcp-server.md",
-    "bytes": 122649,
+    "bytes": 133900,
     "raises": [
       {
         "from": 99404,
@@ -776,6 +776,12 @@
         "to": 122649,
         "reason": "DD #2573: art_needs states a scene's art state in the state's own terms \u2014 the empty-by-design state in _art_step, the gate stated only on a step with something outstanding, and steps_empty in the counts",
         "issue": "#2573"
+      },
+      {
+        "from": 122649,
+        "to": 133900,
+        "reason": "the agent-surface friction slice (issues #2716, #2717): every MCP root tool's surface states each operation's arguments beside its purpose, composed from the operation's own schema (depthdriver/mcp/server.py; the generated inventory in design/mcp-server.md grows with the statements), and the agent backend's answer wait re-reads an answer file that does not parse yet instead of ending the job (depthdriver/drivers/backends.py)",
+        "issue": "#2716"
       }
     ]
   },
@@ -1093,7 +1099,7 @@
   },
   {
     "path": "docs/INDEX.md",
-    "bytes": 51284,
+    "bytes": 62535,
     "raises": [
       {
         "from": 44717,
@@ -1232,6 +1238,12 @@
         "to": 51284,
         "reason": "DD #2570: catalog_type read \u2014 the MCP inventory and prose in design/mcp-server.md grow by the new operation's rows, and docs/INDEX.md regenerates with them",
         "issue": "#2570"
+      },
+      {
+        "from": 51284,
+        "to": 62535,
+        "reason": "the agent-surface friction slice (issues #2716, #2717): every MCP root tool's surface states each operation's arguments beside its purpose, composed from the operation's own schema (depthdriver/mcp/server.py; the generated inventory in design/mcp-server.md grows with the statements), and the agent backend's answer wait re-reads an answer file that does not parse yet instead of ending the job (depthdriver/drivers/backends.py)",
+        "issue": "#2716"
       }
     ]
   },

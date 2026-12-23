@@ -91,6 +91,14 @@ class BackendError(ValueError):
     """A backend refused or failed a run, in plain words for the caller."""
 
 
+class _AnswerUnreadable(BackendError):
+    """The answer file stands but cannot be read or parsed yet
+    (issue #2717): the shape a file caught mid-write has — zero bytes,
+    or partial JSON. The agent backend's wait treats it as not yet
+    answered and keeps waiting; it is never the wait's own verdict on
+    a finished answer."""
+
+
 @dataclass
 class Outcome:
     """What a backend hands back from one run: the plan as executed
@@ -351,18 +359,32 @@ class AgentBackend(Backend):
                  request=request, session=str(session))
         answer_path = session / ANSWER_FILE
         deadline = time.time() + timeout
-        while not answer_path.is_file():
+        answer = None
+        unreadable: _AnswerUnreadable | None = None
+        while answer is None:
+            if answer_path.is_file():
+                try:
+                    answer = _read_answer(answer_path, request)
+                except _AnswerUnreadable as exc:
+                    # The file stands but does not parse yet — a write
+                    # caught mid-flight (issue #2717). Not an answer:
+                    # the wait goes on, the way it waits on a missing
+                    # file, and the read is tried again.
+                    unreadable = exc
+            if answer is not None:
+                break
             if cancelled is not None and cancelled():
                 raise ComfyCancelled("the run was cancelled while the agent "
                                      "route waited for its answer")
             if time.time() >= deadline:
+                if unreadable is not None:
+                    raise unreadable
                 raise BackendError(
                     f"the agent route waited {timeout:g} seconds and no answer "
                     f"landed in {session} — the request stands there "
                     f"({REQUEST_FILE}); answer it, or run the step on the "
                     f"local route")
             time.sleep(0.2)
-        answer = _read_answer(answer_path, request)
         if answer.get("panel"):
             # The answer's panel (validated against the request's in
             # _read_answer) rides the plan into the step record, so
@@ -406,11 +428,14 @@ def _read_answer(path: Path, request: dict) -> dict:
     """An agent session's answer, checked against its request: the
     shape is right, every named file stands, and each file is of the
     artifact family the step asked for. A bad answer is refused in
-    plain words and never filed."""
+    plain words and never filed. A file that cannot be read or parsed
+    yet raises _AnswerUnreadable instead (issue #2717): mid-write is
+    not a bad answer, and the caller's wait re-reads it."""
     try:
         doc = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
-        raise BackendError(f"the answer in {path} cannot be read: {exc}") from None
+        raise _AnswerUnreadable(
+            f"the answer in {path} cannot be read: {exc}") from None
     if not isinstance(doc, dict) or not isinstance(doc.get("artifacts"), list) \
             or not doc["artifacts"]:
         raise BackendError("the answer names no artifacts: write "

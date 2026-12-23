@@ -1201,7 +1201,7 @@
   },
   {
     "path": "depthdriver/drivers/backends.py",
-    "bytes": 24858,
+    "bytes": 26006,
     "raises": [
       {
         "from": null,
@@ -1232,6 +1232,12 @@
         "to": 24858,
         "reason": "the fingerprint's driver identity decomposes into named legs (issue #2601): the leg decomposition and its named extractions grow the five files the growth record declares",
         "issue": "#2601"
+      },
+      {
+        "from": 24858,
+        "to": 26006,
+        "reason": "the agent-surface friction slice (issues #2716, #2717): every MCP root tool's surface states each operation's arguments beside its purpose, composed from the operation's own schema (depthdriver/mcp/server.py; the generated inventory in design/mcp-server.md grows with the statements), and the agent backend's answer wait re-reads an answer file that does not parse yet instead of ending the job (depthdriver/drivers/backends.py)",
+        "issue": "#2716"
       }
     ]
   },
@@ -1623,7 +1629,7 @@
   },
   {
     "path": "depthdriver/mcp/server.py",
-    "bytes": 224440,
+    "bytes": 225297,
     "raises": [
       {
         "from": 177543,
@@ -1798,6 +1804,12 @@
         "to": 224440,
         "reason": "DD #2573: art_needs states a scene's art state in the state's own terms \u2014 the empty-by-design state in _art_step, the gate stated only on a step with something outstanding, and steps_empty in the counts",
         "issue": "#2573"
+      },
+      {
+        "from": 224440,
+        "to": 225297,
+        "reason": "the agent-surface friction slice (issues #2716, #2717): every MCP root tool's surface states each operation's arguments beside its purpose, composed from the operation's own schema (depthdriver/mcp/server.py; the generated inventory in design/mcp-server.md grows with the statements), and the agent backend's answer wait re-reads an answer file that does not parse yet instead of ending the job (depthdriver/drivers/backends.py)",
+        "issue": "#2716"
       }
     ]
   },

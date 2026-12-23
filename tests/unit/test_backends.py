@@ -186,6 +186,54 @@ class AgentSession(LoadedGameCase):
         self.assertEqual(plan.provenance, {"tool": "stub-image-tool", "cost": "1 credit"})
         self.assertEqual(plan.saved[0].read_bytes(), made.read_bytes())
 
+    def test_an_answer_caught_mid_write_is_waited_out(self):
+        # Issue #2717: the poll's first sight of the answer is a file
+        # a write has only begun — zero bytes, unparseable. That is
+        # not an answer yet: the wait goes on, and the completed
+        # write lands the run.
+        session_root = self.root / "sessions"
+        backend = B.AgentBackend(tool="declared-tool",
+                                 capabilities=B.CAPABILITIES,
+                                 session_root=session_root)
+        thread, box = self._run_in_thread(backend, type_id="coin", step="art",
+                                          seed=3)
+        request_path = self._wait_for_request(session_root)
+        made = _png(self.root / "made" / "coin.png", colour=(10, 120, 200))
+        answer_path = request_path.parent / B.ANSWER_FILE
+        answer_path.write_bytes(b"")
+
+        def finish_the_write():
+            time.sleep(0.6)
+            answer_path.write_text(json.dumps(
+                {"artifacts": [{"file": str(made)}],
+                 "tool": "stub-image-tool"}), encoding="utf-8")
+
+        writer = threading.Thread(target=finish_the_write, daemon=True)
+        writer.start()
+        thread.join(15)
+        writer.join(15)
+        self.assertNotIn("error", box)
+        self.assertEqual(box["plan"].saved[0].read_bytes(), made.read_bytes())
+
+    def test_an_answer_that_never_parses_ends_the_job_with_its_own_error(self):
+        # The wait is bounded: an answer still unparseable at the
+        # deadline ends the job, with the read's own error named —
+        # not the no-answer timeout's words.
+        session = self.root / "session"
+        session.mkdir()
+        plan = R.plan(self.game, "still", type_id="coin", step="art", seed=1)
+        request = B.request_from_plan(plan, type_id="coin", step="art",
+                                      subject=None)
+        (session / B.REQUEST_FILE).write_text(json.dumps(request),
+                                              encoding="utf-8")
+        (session / B.ANSWER_FILE).write_bytes(b"")
+        backend = B.AgentBackend(capabilities=B.CAPABILITIES)
+        with self.assertRaises(B.BackendError) as caught:
+            backend.execute(self.game, plan, kind="still", dest=None,
+                            timeout=1, cancelled=None, replan=None,
+                            emit=None, session_dir=session, request=request)
+        self.assertIn("cannot be read", str(caught.exception))
+
     def test_an_answer_of_the_wrong_family_is_refused(self):
         session = self.root / "session"
         session.mkdir()
