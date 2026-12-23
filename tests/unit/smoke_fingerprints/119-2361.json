@@ -1,0 +1,18 @@
+{
+  "issues": [
+    "#2361"
+  ],
+  "note": "The fingerprints the action cases carried until the panel verdict stopped paying the uncapped full-mesh load and conversion per call (issue #2361): proportion.panel_verdict now memoises per file, keyed by path and the file's fingerprint, and past the raster's face limit the weld runs on the loaded arrays, so the tuple conversion is paid only on the welded subset \u2014 proportion.py stands in the exercised code of the body, proportion and smooth judges, so these cases' fingerprints moved. The readings do not move: the weld's numbers are the arrays' own, and the bounded route's verdict is the standing route's verdict. Entries recorded under the old values read stale and are owed one re-run.",
+  "pin": "PRE_2361_ACTION_FINGERPRINTS",
+  "seq": 119,
+  "supersedes": {
+    "action:body": "7aed06423e0fbe6e",
+    "action:proportion": "75e30beaccf4c026",
+    "action:smooth": "96173a742b1197a0"
+  },
+  "values": {
+    "action:body": "5e7400a6ff3ad885",
+    "action:proportion": "9a875fbb245320f7",
+    "action:smooth": "e66430ed7edf4f89"
+  }
+}
