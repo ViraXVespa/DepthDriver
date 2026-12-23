@@ -568,7 +568,7 @@ def resolve_subject(store: Store, name: str, type_id: str | None = None,
 # ---- creating ----------------------------------------------------------------
 
 def create_subject(store: Store, type_id: str, name: str, subject_id: str | None = None,
-                   template: str | None = None) -> dict:
+                   template: str | None = None, by: str | None = None) -> dict:
     """A new subject of a type: blank, or copied from a template subject.
 
     The one creation path every surface shares (the CLI, the MCP server,
@@ -577,8 +577,11 @@ def create_subject(store: Store, type_id: str, name: str, subject_id: str | None
     in it, a reserved or taken id, an id that does not fit the id shape, or
     a template of another type are each refused in plain words, and a
     refusal writes nothing. With no id given, the id is the name's slug.
+    The store stamps the creation on the record (`created` / `created_by`,
+    issue #2547); `by` names the acting identity where the surface knows
+    it, the way the edit paths' `_sign` does.
     """
-    return store.create(type_id, name, subject_id, template)
+    return store.create(type_id, name, subject_id, template, by=by)
 
 
 # ---- values ------------------------------------------------------------------

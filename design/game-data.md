@@ -256,6 +256,15 @@ mostly prose in `design/`.
   writer queues for the check instead of failing on a locked database. Temp files are unique per
   writer, so no two writers ever write through one temp name. `save_many` reconciles every record
   before writing any, so one refusal leaves the whole batch unwritten.
+- **Creation provenance (issue #2547).** A record carries its creation on itself: `created`, the
+  timestamp `Store.create` stamped when the record came to be, and `created_by`, the acting
+  identity create resolved the `_sign` rule's way (the caller's `by`, else the host file's [me]
+  name; no name known, none recorded — the date always stands). It is the change record's at/by
+  fact at the record's own level, so a read of the record answers who created it and when in the
+  same call, without the store's history. The pair is a system field beside `rev`: stamped once
+  at creation — a template copy is a new record and takes a fresh stamp with its fresh revision —
+  and a merge carries the stored stamp, so no later save moves it. A record written before the
+  fields existed carries neither: unstated, never an error.
 - Localized text: the record holds the **source language** text and a stable key
   (`item.ash_bell.desc`); translations live in `.po` files that DepthDriver will read and write
   (`depthdriver/locale/<lang>.po`, or the game's own `scripts/data/locale/` via a path in `[locale]`) —

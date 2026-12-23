@@ -811,6 +811,14 @@
     "updated_by": {
       "type": "string"
     },
+    "created": {
+      "type": "string",
+      "description": "The record's creation stamp (issue #2547): when Store.create made the record, in the same timestamp form as updated. Stamped once at creation and never moved by a later save; a record written before the field existed carries none."
+    },
+    "created_by": {
+      "type": "string",
+      "description": "Whose act created the record (issue #2547): the acting identity Store.create resolved at creation, the _sign rule's way (the caller's by, else the host file's [me] name). Stands only where a name was known at creation."
+    },
     "studio": {
       "type": "object"
     },

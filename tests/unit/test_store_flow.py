@@ -1,4 +1,5 @@
 import unittest
+from unittest import mock
 
 from depthdriver.config.load import load_game
 from depthdriver.core import flow
@@ -245,6 +246,68 @@ class ProjectFieldTests(GameCase):
         del doc["project"]
         saved = self.store.save(doc, propagate=False)
         self.assertNotIn("project", saved)
+
+
+class CreationProvenanceTests(GameCase):
+    """#2547 at the store: the creation stamp — when, who, and its
+    stillness under everything that happens to the record afterwards."""
+
+    def setUp(self):
+        super().setUp()
+        self.game = load_game(self.root)
+        self.store = Store(self.game, Layout.real(self.game))
+
+    def test_create_stamps_when_and_who(self):
+        doc = self.store.create("coin", "Gold", "gold", by="isekai-setup")
+        self.assertEqual(doc["created_by"], "isekai-setup")
+        self.assertEqual(doc["created"], doc["updated"])
+        read = self.store.load("gold")
+        self.assertEqual(read["created"], doc["created"])
+        self.assertEqual(read["created_by"], "isekai-setup")
+
+    def test_create_with_no_name_known_records_none(self):
+        with mock.patch("depthdriver.core.store.who", return_value=None):
+            doc = self.store.create("coin", "Gold", "gold")
+        self.assertIn("created", doc)
+        self.assertNotIn("created_by", doc)
+
+    def test_create_falls_back_to_the_host_name(self):
+        with mock.patch("depthdriver.core.store.who", return_value="host-me"):
+            doc = self.store.create("coin", "Gold", "gold")
+        self.assertEqual(doc["created_by"], "host-me")
+
+    def test_a_template_copy_takes_a_fresh_stamp(self):
+        # The contrast with `project` is the point: a copy keeps the
+        # template's design home, but its creation is its own act.
+        base = self.store.create("coin", "Token", "token", by="first-writer")
+        base["created"] = "2020-01-01T00:00:00+00:00"
+        self.store.save(base, propagate=False)
+        copy_doc = self.store.create("coin", "Token Two", "token-two",
+                                     template="token", by="second-writer")
+        self.assertEqual(copy_doc["created_by"], "second-writer")
+        self.assertNotEqual(copy_doc["created"], "2020-01-01T00:00:00+00:00")
+
+    def test_a_template_copy_sheds_the_templates_actor_when_none_is_known(self):
+        self.store.create("coin", "Token", "token", by="first-writer")
+        with mock.patch("depthdriver.core.store.who", return_value=None):
+            copy_doc = self.store.create("coin", "Token Two", "token-two", template="token")
+        self.assertNotIn("created_by", copy_doc)
+
+    def test_validate_refuses_a_stamp_that_is_not_words(self):
+        doc = self.store.create("coin", "Gold", "gold")
+        doc["created_by"] = 5
+        with self.assertRaisesRegex(ValueError, "created_by must be"):
+            self.store.save(doc, propagate=False)
+
+    def test_a_record_written_before_the_fields_loads_and_gains_none(self):
+        doc = self.store.create("coin", "Gold", "gold", by="isekai-setup")
+        del doc["created"], doc["created_by"]
+        saved = self.store.save(doc, propagate=False)
+        self.assertNotIn("created", saved)
+        saved["name"] = "Gold Piece"
+        saved = self.store.save(saved, propagate=False)
+        self.assertNotIn("created", saved)
+        self.assertNotIn("created_by", saved)
 
 
 if __name__ == "__main__":
