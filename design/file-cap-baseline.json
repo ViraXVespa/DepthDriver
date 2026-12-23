@@ -21,14 +21,8 @@
     "raises": [
       {
         "from": null,
-        "to": 23181,
-        "reason": "the rig seat (DD #2709): two new files over the cap \u2014 the pure judge and its Blender-side measurement, each one cohesive act",
-        "issue": "#2709"
-      },
-      {
-        "from": 23181,
         "to": 23563,
-        "reason": "the rig seat (DD #2709): the proportion reframe resizes the two banked files",
+        "reason": "the rig seat (DD #2709): two new files over the cap, at their final sizes \u2014 the pure judge and its Blender-side measurement, each one cohesive act",
         "issue": "#2709"
       }
     ]
@@ -39,20 +33,8 @@
     "raises": [
       {
         "from": null,
-        "to": 10359,
-        "reason": "the rig seat (DD #2709): two new files over the cap \u2014 the pure judge and its Blender-side measurement, each one cohesive act",
-        "issue": "#2709"
-      },
-      {
-        "from": 10359,
-        "to": 10363,
-        "reason": "the rig seat (DD #2709): the measure cure adds 4 bytes to the banked size",
-        "issue": "#2709"
-      },
-      {
-        "from": 10193,
         "to": 10685,
-        "reason": "the rig seat (DD #2709): the measure header now states the band frame in full",
+        "reason": "the rig seat (DD #2709): two new files over the cap, at their final sizes \u2014 the pure judge and its Blender-side measurement, each one cohesive act",
         "issue": "#2709"
       }
     ]
