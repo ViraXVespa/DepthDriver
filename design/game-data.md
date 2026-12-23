@@ -643,7 +643,14 @@ refs they need, so a run through them configures itself; slice 6 (#770) complete
 custom families declared through the surfaces, the `image` field kind, and the facet lift, at the end:
 
 - **The record carries the pool**: `refs.pool` entries name a file by a content-relative path, the family
-  and slot the entry sits in when placed, and where it came from (`provided`, `generated`, `kept`, `external`).
+  and slot the entry sits in when placed, where it came from (`provided`, `generated`, `kept`, `external`),
+  and its `tags` (#2561) — the per-entry dimension: free-form words a classification of the pool is
+  recorded in, by form, by treatment, by any dimension a packet would select on. The words are the
+  game's own vocabulary, open by design the way signature expressions are free-form beside the core
+  vocabulary — the sort a game makes of its pool cannot be legislated here. Tags are written at filing
+  (`add_ref`) or onto a standing entry (`tag_ref`: add, remove, or set whole — the verb a sort is
+  recorded with, entry by entry), ride the run read (`run_pool`; a video entry's derived frames carry
+  the video's), and are selectable: a run's pick naming a tag is fed every current entry carrying it.
   `refs.sample` names the sample source; `refs.ref_rules` and `refs.slots` ride in the shape from the
   start, empty until their slices land; `refs.fills` records the generated fills (slice 4, below).
   Records written before refs existed heal an empty pool on load.
@@ -659,8 +666,8 @@ custom families declared through the surfaces, the `image` field kind, and the f
 - **Files live in the subject's folder**: a picture added from elsewhere is copied into
   `subjects/<type>/<id>/pool/` (Vira's ruling: copied; the studio's upload places it automatically
   through the same path). A picture already in the folder is named where it sits.
-- **Surfaces**: the data layer's verbs (`add_ref`, `place_ref`, `remove_ref`, `seed_ref`, `ref_tree`) are
-  reached as `dd data refs[-add|-place|-remove|-seed]`, the MCP `refs` tools, and the studio's References
+- **Surfaces**: the data layer's verbs (`add_ref`, `place_ref`, `remove_ref`, `seed_ref`, `tag_ref`, `ref_tree`) are
+  reached as `dd data refs[-add|-tag|-place|-remove|-seed]`, the MCP `refs` tools, and the studio's References
   door on the subject page. `dd check` sweeps the pools (#737): an entry naming a missing file is a
   problem; a picture in a pool folder no entry names is a note.
 - **Design changes** (#1100): a slot holds exactly one **current** entry — a slot names one depiction
@@ -688,7 +695,10 @@ from layers in order, and the run record says what happened:
 
 - **The layers**: (1) the run's working pictures (the caller's own inputs — not references, they keep
   their place first); (2) **the per-request pick** — pool entries the user named for this run alone
-  (`plan(pick=...)`, the studio run form's refs line, `dd run --pick`), spent with the run; (3) **the
+  (`plan(pick=...)`, the studio run form's refs line, `dd run --pick`), spent with the run — a name
+  may also be a tag (#2561), naming every current entry carrying it in pool order (a video's frames
+  carry its tags, so naming a tag a video carries feeds its frames); an entry's own path or file name
+  wins over a tag, so a word that is both names the entry; (3) **the
   associations** — the refs the run's own machinery declares (slice 5, below): the brick step's own
   declaration first, then the whole brick's, then the workflow's; (4) **subject rules** and (5) **type rules** — the
   Situations, below; (6) **the game default** — the subject's identity entries in the plan's own order (the
@@ -723,7 +733,9 @@ from layers in order, and the run record says what happened:
   `dd run`'s dry-run output) names each fed ref — its path, its file name, and **who chose it**
   (`pick`, `association`, `rule`, `default`, `style`; a rule's entries also carry `via` — `subject`
   or `type`, the level whose Situation chose them; an association's carry `via` naming who brought
-  them — `workflow:<id>` or `brick:<id>`, with `/<step>` for a brick step's own declaration) — with the refs
+  them — `workflow:<id>` or `brick:<id>`, with `/<step>` for a brick step's own declaration) — an entry's
+  tags (#2561) riding along when it carries any, so the record shows the dimension a tag pick chose
+  by — with the refs
   selected but not fed standing beside them as dropped. The pre-flight card shows the same assembly
   before the run (from `run-plan`, computed by the same `assemble_refs`), so what the card promises is
   what the run does.

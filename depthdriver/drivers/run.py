@@ -161,7 +161,8 @@ def _ref_record(entry: dict, game) -> dict:
     from a pooled video (#1213) also carries `derived_from` (the video
     entry's record path) and `at` (its moment in the video), so the
     record shows it as what it is — a frame of the named video, not an
-    independent picture."""
+    independent picture. A pool entry's tags (#2561) ride along when it
+    carries any, so the record shows the dimension a tag pick chose by."""
     path = str(entry["path"])
     if entry.get("chose") == "style" and Path(path).is_absolute():
         try:
@@ -170,6 +171,8 @@ def _ref_record(entry: dict, game) -> dict:
             pass
     out = {"path": path, "name": entry["name"], "chose": entry["chose"],
            "family": entry.get("family"), "slot": entry.get("slot")}
+    if entry.get("tags"):
+        out["tags"] = entry["tags"]
     if entry.get("via"):
         out["via"] = entry["via"]
     if entry.get("derived_from"):

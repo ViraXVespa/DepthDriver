@@ -36,7 +36,7 @@ from depthdriver.data import (LORE_EXTS, SOURCES, add_link, add_pair_record, add
                               remove_signature, remove_subject, rule_feed,
                               rule_words, seed_ref, set_family, set_field,
                               subject_fills, subject_ref_rules, subject_signatures,
-                              tag_pool, type_ref_rules,
+                              tag_pool, tag_ref, type_ref_rules,
                               update_link, upload_lore, use_words,
                               workflow_ref_declaration, write_data_export)
 from depthdriver.data.bodyroute import build_sprite_read, sprite_read_view
@@ -672,7 +672,7 @@ def cmd_refs_add(args) -> int:
         type_id, subject_id = _split(args.subject)
         doc = add_ref(_store(args), type_id, subject_id, Path(args.file).resolve(),
                       family=args.family, slot=args.slot, source_kind=args.source, by=args.by,
-                      replace=args.replace)
+                      replace=args.replace, tags=args.tag)
     except ValueError as exc:
         print(f"{NAME}: {exc}")
         return 1
@@ -686,6 +686,24 @@ def cmd_refs_add(args) -> int:
     where = f" in {entry['family']}/{entry['slot']}" if entry.get("family") else ""
     verb = "replaced" if args.replace and Path(entry["path"]).name == src.name else "added"
     print(f"{verb} {entry['path']} to {type_id}/{subject_id}'s pool{where}")
+    return 0
+
+
+def cmd_refs_tag(args) -> int:
+    try:
+        type_id, subject_id = _split(args.subject)
+        doc = tag_ref(_store(args), type_id, subject_id, args.name,
+                      add=args.add, remove=args.remove, set=args.set, by=args.by)
+    except ValueError as exc:
+        print(f"{NAME}: {exc}")
+        return 1
+    if args.json:
+        print(json.dumps(doc["refs"], indent=1))
+        return 0
+    entry = [e for e in doc["refs"]["pool"]
+             if e["path"] == args.name or Path(e["path"]).name == args.name][0]
+    words = ", ".join(entry.get("tags") or [])
+    print(f"{Path(entry['path']).name} now carries: {words or 'no tags'}")
     return 0
 
 
@@ -1997,10 +2015,22 @@ def add_parser(sub) -> None:
                     help="where the picture came from (default: provided)")
     ra.add_argument("--replace", action="store_true",
                     help="write the new bytes over the pool file of the same name")
+    ra.add_argument("--tag", action="append", metavar="WORD",
+                    help="a tag for the entry: a word a classification of the pool is recorded in, that a run's pick can select by (repeat)")
     ra.add_argument("--game", default=argparse.SUPPRESS)
     ra.add_argument("--by", help="who wrote it (default: [me] name in the host file)")
     ra.add_argument("--json", action="store_true", help="print the record's refs")
     ra.set_defaults(fn=cmd_refs_add)
+    rt = d.add_parser("refs-tag", help="record a sort on one standing pool entry: its tags — add words, remove words, or set the whole list (exactly one of --add, --remove, --set)")
+    rt.add_argument("subject", help="the subject, as type/id")
+    rt.add_argument("name", help="the ref's path in the record, or its file name")
+    rt.add_argument("--add", action="append", metavar="WORD", help="a tag to add (repeat)")
+    rt.add_argument("--remove", action="append", metavar="WORD", help="a tag to take off (repeat)")
+    rt.add_argument("--set", action="append", metavar="WORD", help="the whole tag list, replacing what stands (repeat)")
+    rt.add_argument("--game", default=argparse.SUPPRESS)
+    rt.add_argument("--by", help="who wrote it (default: [me] name in the host file)")
+    rt.add_argument("--json", action="store_true", help="print the record's refs")
+    rt.set_defaults(fn=cmd_refs_tag)
     rp = d.add_parser("refs-place", help="put one pool picture in a slot, or back in the loose pool (no --family)")
     rp.add_argument("subject", help="the subject, as type/id")
     rp.add_argument("name", help="the ref's path in the record, or its file name")

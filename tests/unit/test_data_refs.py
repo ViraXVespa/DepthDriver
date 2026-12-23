@@ -27,7 +27,7 @@ from depthdriver.data import (add_ref, add_ref_rule, add_signature, all_associat
                               ref_sets, ref_pool_problems, ref_tree, remove_family,
                               remove_ref, remove_ref_rule, remove_signature, rule_feed,
                               rule_words, run_pool,
-                              seed_ref, set_family, set_field, set_ref_rules,
+                              seed_ref, set_family, set_field, set_ref_rules, tag_ref,
                               subject_ref_rules, subject_signatures, validate_family,
                               validate_ref_declaration, validate_rule,
                               workflow_ref_declaration)
@@ -2049,6 +2049,114 @@ class SignatureSlotsSchema(unittest.TestCase):
     def test_an_entry_carrying_more_is_refused(self):
         self.assertTrue(validate_schema(self.doc(
             [{"family": "expressions", "id": "work-mode", "core": True}]), "subject"))
+
+
+class PoolTags(RefsBase):
+    """Issue #2561: a per-entry dimension on pool entries — tags a sort
+    records, the run read carries, and the pick selects by."""
+
+    def vid(self, name: str, body: bytes = b"a video, honestly") -> Path:
+        return self.pic(name, body)
+
+    def frames_of(self, rows):
+        return [e for e in rows if e.get("derived_from")]
+
+    def test_tags_filed_with_a_picture_survive_the_run_read(self):
+        add_ref(self.store, "hero", "hero", self.pic("front.png"),
+                "identity", "front", tags=["chibi", "film-design"])
+        (entry,) = self.pool()
+        self.assertEqual(entry["tags"], ["chibi", "film-design"])
+        (row,) = run_pool(self.store, "hero", "hero")
+        self.assertEqual(row["tags"], ["chibi", "film-design"])
+
+    def test_an_untagged_entry_reads_with_no_tags(self):
+        add_ref(self.store, "hero", "hero", self.pic("front.png"))
+        (row,) = run_pool(self.store, "hero", "hero")
+        self.assertEqual(row["tags"], [])
+
+    def test_tag_ref_records_a_sort_on_standing_entries(self):
+        add_ref(self.store, "hero", "hero", self.pic("a.png"))
+        add_ref(self.store, "hero", "hero", self.pic("b.png"))
+        tag_ref(self.store, "hero", "hero", "a.png", add=["film-design"])
+        tag_ref(self.store, "hero", "hero", "b.png", add=["film-design", "adult"])
+        rows = {r["name"]: r for r in run_pool(self.store, "hero", "hero")}
+        self.assertEqual(rows["a.png"]["tags"], ["film-design"])
+        self.assertEqual(rows["b.png"]["tags"], ["film-design", "adult"])
+        # Setting replaces whole; removing takes words back off.
+        tag_ref(self.store, "hero", "hero", "b.png", set=["chibi"])
+        tag_ref(self.store, "hero", "hero", "a.png", remove=["film-design"])
+        rows = {r["name"]: r for r in run_pool(self.store, "hero", "hero")}
+        self.assertEqual(rows["b.png"]["tags"], ["chibi"])
+        self.assertEqual(rows["a.png"]["tags"], [])
+
+    def test_tag_ref_is_idempotent_and_refuses_plainly(self):
+        add_ref(self.store, "hero", "hero", self.pic("a.png"))
+        tag_ref(self.store, "hero", "hero", "a.png", add=["chibi"])
+        tag_ref(self.store, "hero", "hero", "a.png", add=["chibi"])
+        (entry,) = self.pool()
+        self.assertEqual(entry["tags"], ["chibi"])
+        with self.assertRaisesRegex(ValueError, "no ref 'nope.png'"):
+            tag_ref(self.store, "hero", "hero", "nope.png", add=["chibi"])
+        with self.assertRaisesRegex(ValueError, "a tag is a word"):
+            tag_ref(self.store, "hero", "hero", "a.png", add=["  "])
+        with self.assertRaisesRegex(ValueError, "name the tags"):
+            tag_ref(self.store, "hero", "hero", "a.png")
+
+    def test_tags_are_words_checked_by_the_schema(self):
+        add_ref(self.store, "hero", "hero", self.pic("a.png"), tags=["chibi"])
+        doc = self.store.load("hero")
+        doc["refs"]["pool"][0]["tags"] = [7]
+        with self.assertRaises(ValueError):
+            self.store.save(doc, propagate=False)
+
+    def test_a_pick_by_tag_feeds_the_tagged_in_pool_order(self):
+        add_ref(self.store, "hero", "hero", self.pic("a.png"), tags=["film-design"])
+        add_ref(self.store, "hero", "hero", self.pic("b.png"), tags=["chibi"])
+        add_ref(self.store, "hero", "hero", self.pic("c.png"), tags=["film-design"])
+        packet = assemble_refs(self.store, "hero", "hero", [], pick=["film-design"])
+        self.assertEqual([e["name"] for e in packet["fed"]], ["a.png", "c.png"])
+        self.assertTrue(all(e["chose"] == "pick" for e in packet["fed"]))
+        self.assertTrue(all(e["tags"] == ["film-design"] for e in packet["fed"]))
+
+    def test_a_pick_by_tag_feeds_a_tagged_videos_frames(self):
+        doc = add_ref(self.store, "hero", "hero", self.vid("idle.mp4"),
+                      tags=["film-design"])
+        patcher, _calls = self.fake_frames()
+        with patcher:
+            packet = assemble_refs(self.store, "hero", "hero", [],
+                                    pick=["film-design"])
+        frames = self.frames_of(packet["fed"])
+        self.assertEqual(len(frames), 3)
+        self.assertTrue(all(e["chose"] == "pick" for e in frames))
+        self.assertTrue(all(e["tags"] == ["film-design"] for e in frames))
+        self.assertTrue(all(e["derived_from"] == doc["refs"]["pool"][-1]["path"]
+                            for e in frames))
+
+    def test_a_drop_by_tag_drops_the_tagged(self):
+        add_ref(self.store, "hero", "hero", self.pic("front.png"),
+                "identity", "front", tags=["chibi"])
+        add_ref(self.store, "hero", "hero", self.pic("side.png"),
+                "identity", "side")
+        packet = assemble_refs(self.store, "hero", "hero", [], drop=["chibi"])
+        self.assertEqual([e["name"] for e in packet["fed"]], ["side.png"])
+
+    def test_a_tag_pick_of_a_missing_file_refuses_like_a_named_pick(self):
+        add_ref(self.store, "hero", "hero", self.pic("a.png"), tags=["film-design"])
+        (row,) = run_pool(self.store, "hero", "hero")
+        row["file"].unlink()
+        with self.assertRaisesRegex(ValueError, "film-design"):
+            assemble_refs(self.store, "hero", "hero", [], pick=["film-design"])
+
+    def test_an_entry_name_wins_over_a_tag(self):
+        add_ref(self.store, "hero", "hero", self.pic("front.png"))
+        add_ref(self.store, "hero", "hero", self.pic("b.png"), tags=["front.png"])
+        packet = assemble_refs(self.store, "hero", "hero", [], pick=["front.png"])
+        self.assertEqual([e["name"] for e in packet["fed"]], ["front.png"])
+
+    def test_a_pick_naming_nothing_still_refuses(self):
+        add_ref(self.store, "hero", "hero", self.pic("a.png"), tags=["chibi"])
+        with self.assertRaisesRegex(ValueError, "no ref 'no-such-word'"):
+            assemble_refs(self.store, "hero", "hero", [], pick=["no-such-word"])
 
 
 if __name__ == "__main__":

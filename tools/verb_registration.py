@@ -355,7 +355,7 @@ EXEMPTIONS: dict[tuple[str, str], str] = {
                            "studio names the missing or stale read on "
                            "the step's finish line instead",
     **{(verb, "studio"): _STUDIO_REFS for verb in (
-        "refs", "refs_add", "refs_place", "refs_remove", "refs_seed",
+        "refs", "refs_add", "refs_tag", "refs_place", "refs_remove", "refs_seed",
         "refs_signature_add", "refs_signature_remove", "refs_families",
         "refs_family_set", "refs_family_remove", "refs_lift_facet",
         "refs_ingest", "refs_rules", "refs_rule_add", "refs_rule_remove",

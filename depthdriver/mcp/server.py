@@ -38,6 +38,7 @@ from depthdriver.data import (add_link, add_pair_record, add_ref, add_ref_rule,
                               rule_words,
                               seed_ref, set_family, set_field, set_fields,
                               set_many, subject_fills, subject_ref_rules, tag_pool,
+                              tag_ref,
                               type_ref_rules, update_link, upload_lore,
                               workflow_ref_declaration, write_data_export)
 from depthdriver.data.bodyroute import build_sprite_read, sprite_read_view
@@ -553,8 +554,8 @@ def _data_tools() -> list[_Tool]:
                     prompt=_opt(_str("replace the recipe prompt (the style lock still applies)")),
                     negative=_opt(_str("replace the recipe avoid-list")),
                     size=_opt(_str("WxH for workflows that take a size, for example 1280x720")),
-                    pick=_opt(_strs("references from the subject's pool to feed this run, by record path or file name; the pick leads the run's references")),
-                    drop=_opt(_strs("references to leave out of this run, by record path or file name")),
+                    pick=_opt(_strs("references from the subject's pool to feed this run, by record path, file name or a tag entries carry; the pick leads the run's references")),
+                    drop=_opt(_strs("references to leave out of this run, by record path, file name or a tag entries carry")),
                     exclude=_opt(_strs("stream names to leave out of the subject this run reads")),
                     panel=_opt(_str("the panel row this run is for, on a step that makes one picture per panel row (a story scene's panels step): the packet is that row's own composition"))),
               _h_prompt),
@@ -564,7 +565,7 @@ def _data_tools() -> list[_Tool]:
         _Tool("conditions", "The game's named compound conditions from progression.yaml: check trees (all/any/not over flag, history, picked and game-key checks) that content names by key and the game evaluates at runtime. Not for the flags themselves, use flags.",
               _args(**_paging({})),
               _h_conditions),
-        _Tool("refs", "One subject's reference pool against its planned tree: the families that plan for its type, each slot's state (filled, gap, proposed) and entries, the loose pool, and the sample source. The plan is computed from the reference families, never stored. Not for the subject's generated pictures, use get; not for changing the pool, use refs_add, refs_place, refs_remove or refs_seed.",
+        _Tool("refs", "One subject's reference pool against its planned tree: the families that plan for its type, each slot's state (filled, gap, proposed) and entries, the loose pool, and the sample source. The plan is computed from the reference families, never stored. Not for the subject's generated pictures, use get; not for changing the pool, use refs_add, refs_place, refs_remove, refs_seed or refs_tag.",
               _args("type", "id", type=_str("the subject type"), id=_str("the subject id")),
               lambda s, a: ref_tree(s.backend.store, a["type"], a["id"])),
         _Tool("refs_drift", "Measure one subject's reference pool — and any candidate pictures named — against its locked references (the sample source and the identity family): every current pool member and candidate is read on palette (colour-word shares), style register (the stylegate measures against the locked or derived profile), face identity (facereg reads against the master's) and — where the subject declares accessory regions — accessories (each region's colour, material-class shares and presence), and the report names where a picture departs, with the measures and bands, the classes no read can score named unmeasured (accessories among them, for a subject that declares no regions), and — with out, a folder path (needs --write) — a drift heatmap written for each drifting picture and cited in its row. Read-only without out. Not for the pool's planned tree, use refs; not for changing the pool, use refs_add, refs_place or refs_remove.",
@@ -684,8 +685,17 @@ def _data_tools() -> list[_Tool]:
                     slot=_opt(_str("the slot in the family, for example front")),
                     source=_opt(_str("where the picture came from: provided, generated, kept or external (default provided)")),
                     replace=_opt(_bool("write the new bytes over the pool file of the same name; otherwise a different picture with that name is filed beside it")),
+                    tags=_opt(_strs("the entry's tags: free-form words a classification of the pool is recorded in (by form, by treatment, by any dimension a run's pick can select by); change a standing entry's with refs_tag")),
                     by=_opt(_str("who wrote it"))),
               _h_refs_add),
+        _Tool("refs_tag", "Record a sort on one standing pool entry: its tags — the per-entry dimension a classification of the pool is written in, by form, by treatment, by any dimension a run's pick can then select by (a pick naming a tag is fed every current entry carrying it). Give exactly one of add (words the entry does not carry yet; naming one it carries changes nothing), remove (words it carries; naming one it does not changes nothing) or set (the whole list at once). The picture is named by its record path or its file name. The words are the game's own vocabulary — their shape is checked, their meaning never is. Needs --write. Not for filing a picture, use refs_add; not for the subject's prompt tags, use tag_pool.",
+              _args("type", "id", "name", type=_str("the subject type"), id=_str("the subject id"),
+                    name=_str("the ref's path in the record, or its file name"),
+                    add=_opt(_strs("tags to add to the entry")),
+                    remove=_opt(_strs("tags to take off the entry")),
+                    set=_opt(_strs("the entry's whole tag list, replacing what stands")),
+                    by=_opt(_str("who wrote it"))),
+              _h_refs_tag),
         _Tool("refs_place", "Move one pool picture into a family slot, or back into the loose pool (no family). The picture is named by its record path or its file name. Needs --write. Not for adding a new picture, use refs_add.",
               _args("type", "id", "name", type=_str("the subject type"), id=_str("the subject id"),
                     name=_str("the ref's path in the record, or its file name"),
@@ -1085,7 +1095,15 @@ def _h_refs_add(server: "Server", args: dict) -> dict:
                    family=args.get("family"), slot=args.get("slot"),
                    source_kind=args.get("source") or "provided",
                    by=args.get("by") or server.by,
-                   replace=bool(args.get("replace")))
+                   replace=bool(args.get("replace")),
+                   tags=args.get("tags"))
+
+
+def _h_refs_tag(server: "Server", args: dict) -> dict:
+    server._need_write()
+    return tag_ref(server.backend.store, args["type"], args["id"], args["name"],
+                   add=args.get("add"), remove=args.get("remove"),
+                   set=args.get("set"), by=args.get("by") or server.by)
 
 
 def _h_refs_place(server: "Server", args: dict) -> dict:
@@ -2481,8 +2499,8 @@ def _generate_tools() -> list[_Tool]:
                     seed=_opt(_int("the run's seed")),
                     size=_opt(_str("the output size as 512 or 512x768")),
                     image=_opt(_strs("input pictures, in order, for edit and video runs")),
-                    pick=_opt(_strs("references from the subject's pool to feed this run")),
-                    drop=_opt(_strs("references to leave out of this run")),
+                    pick=_opt(_strs("references from the subject's pool to feed this run, by record path, file name or a tag entries carry")),
+                    drop=_opt(_strs("references to leave out of this run, by record path, file name or a tag entries carry")),
                     exclude=_opt(_strs("stream names to leave out of the subject this run reads")),
                     panel=_opt(_str("the panel row this run makes, on a step that makes one picture per panel row (a story scene's panels step): the run is planned from that row — its words, its cast's lent pictures — and its step request names the row"))),
               _h_generate_start),
