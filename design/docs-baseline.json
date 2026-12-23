@@ -749,7 +749,7 @@
   },
   {
     "path": "design/story-scenes.md",
-    "bytes": 34485,
+    "bytes": 36135,
     "raises": [
       {
         "from": 20357,
@@ -786,6 +786,12 @@
         "to": 34485,
         "reason": "the storyboard layers land (issues #2580, #2582, #2564): style/panels.py gains the environment and placement composition, drivers/run.py the environment lend, data/__init__.py the two scene judgments, design/story-scenes.md their design sections",
         "issue": "#2580"
+      },
+      {
+        "from": 34485,
+        "to": 36135,
+        "reason": "the perspective derivation lands (issue #2577): design/story-scenes.md's waiting paragraph gives place to the derivation's own section \u2014 the depth reading, the geometric crossing against the depth scale, the dial the authored scale overrides, and the attributed speaking",
+        "issue": "#2577"
       }
     ]
   },

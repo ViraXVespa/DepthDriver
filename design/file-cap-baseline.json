@@ -2800,7 +2800,7 @@
   },
   {
     "path": "depthdriver/style/panels.py",
-    "bytes": 29583,
+    "bytes": 33286,
     "raises": [
       {
         "from": null,
@@ -2837,6 +2837,12 @@
         "to": 29583,
         "reason": "the storyboard layers land (issues #2580, #2582, #2564): final sizes after the docstring insertions",
         "issue": "#2580"
+      },
+      {
+        "from": 29583,
+        "to": 33286,
+        "reason": "the perspective derivation lands (issue #2577): design/story-scenes.md's waiting paragraph gives place to the derivation's own section \u2014 the depth reading, the geometric crossing against the depth scale, the dial the authored scale overrides, and the attributed speaking",
+        "issue": "#2577"
       }
     ]
   },
