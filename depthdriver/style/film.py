@@ -42,13 +42,20 @@ What the compile names but does not invent:
   beside it; a model with no derivation compiles exactly the
   plain rendering, and the authored scene never changes either
   way.
-- Per-panel durations do not stand as data (issue #2540, timing): a
-  segment carries the run's one `seconds` value, or None — the
-  workflow's saved length stands. The field is per segment so authored
-  timing can land on it.
-- Action direction has no field of its own yet (issue #2541): the
-  caller's adjust words carry the action, in the segment prompt's
-  adjust slot, until the field stands.
+- Per-panel durations stand as authored data (issue #2540, timing):
+  a panel row's `seconds` is its clip's length, standing over the
+  run's one `seconds` value where the row states one — the segment
+  carries the effective length, and the panel's spoken lines fit to
+  it, so authored timing fits them too. A beat's sync point — what
+  its lines land against, in the author's words — rides the plan
+  on the beat's lines as data; nothing speaks it in a prompt.
+- Action direction stands on the panel row (issue #2541): the type
+  declares the row's `action` field and the notation (issue #2585)
+  is its form; the compile renders it into the segment prompt
+  (action_words), beside the caller's adjust words — the adjust
+  slot no longer carries the action in the field's place. The
+  still's packet never carries it: the one panel composition does
+  not read the field.
 - A panel's spoken lines ride its segment as mouth direction
   (issue #2545): the compile walks the script step's beats — a
   beat with no panel named plays on the previous beat's panel, as
@@ -129,6 +136,22 @@ def row_wants_clip(row: dict) -> bool:
     if isinstance(value, str):
         return value.strip().lower() in ("true", "yes", "on", "1")
     return bool(value)
+
+
+def row_seconds(row: dict) -> float | None:
+    """A panel row's authored length in seconds (issue #2540), or
+    None when the row states none the compile can stand behind —
+    blank, a word, zero or less. The scene check reports those
+    standing as data; the compile reads what it can and lets the
+    run's length stand, the way it reads camera values."""
+    value = (row or {}).get("seconds")
+    if isinstance(value, bool) or value is None:
+        return None
+    try:
+        seconds = float(str(value).strip())
+    except (TypeError, ValueError):
+        return None
+    return seconds if seconds > 0 else None
 
 
 def panel_picture(doc: dict, root, step: str, panel: str) -> dict | None:
@@ -302,8 +325,11 @@ def panel_lines(store, doc: dict, panel: str, *, seconds: float | None) -> tuple
     key, and fitted to its share of the segment's seconds when the
     compile carries one (the shares are proportional to the lines'
     estimates, and each track's `at` is where it starts inside the
-    segment). A line that cannot be resolved is named in the notes
-    and derives nothing."""
+    segment). A beat's sync point (issue #2540) — what its lines
+    land against, in the author's words — rides each of the beat's
+    lines as their `sync`, data for the legs that execute the
+    scene; a beat naming none carries none. A line that cannot be
+    resolved is named in the notes and derives nothing."""
     lines: list[dict] = []
     notes: list[str] = []
     current = ""
@@ -316,6 +342,7 @@ def panel_lines(store, doc: dict, panel: str, *, seconds: float | None) -> tuple
         keys = _line_keys(beat)
         if not keys:
             continue
+        sync = str(beat.get("sync") or "").strip()
         if beat.get("player"):
             notes.append(f"beat {place} is spoken by the player character, whose "
                          f"lines have no dialog home in the store — no mouth "
@@ -344,9 +371,12 @@ def panel_lines(store, doc: dict, panel: str, *, seconds: float | None) -> tuple
             track = lipsync.track_for_line(text, key=key,
                                            speaker=str(speaker_doc.get("id") or ""),
                                            beat=place)
-            lines.append({"speaker": str(speaker_doc.get("name") or ref),
-                          "speaker_id": str(speaker_doc.get("id") or ""),
-                          "track": track, "at": 0.0})
+            line = {"speaker": str(speaker_doc.get("name") or ref),
+                    "speaker_id": str(speaker_doc.get("id") or ""),
+                    "track": track, "at": 0.0}
+            if sync:
+                line["sync"] = sync
+            lines.append(line)
     if seconds is not None and lines:
         total = sum(float(l["track"]["estimated_seconds"]) for l in lines)
         if total > 0:
@@ -370,6 +400,9 @@ def _segment(game, store, doc: dict, step: str, rows: list[dict], row: dict,
     tracks (panel_lines) and speaks their direction in its prompt;
     the lines it cannot resolve are named on the plan's `notes`."""
     panel = str(row.get("id") or "")
+    authored = row_seconds(row)
+    if authored is not None:
+        seconds = authored
     first = panel_picture(doc, game.root, step, panel)
     if first is None:
         raise FilmError(f"panel {panel} asks for a clip but holds no approved "

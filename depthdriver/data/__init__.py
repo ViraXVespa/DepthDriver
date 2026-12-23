@@ -3369,7 +3369,11 @@ def _scene_panel_problems(doc: dict) -> list[tuple[str, str]]:
     silently dropped by the composer. A panel row's action notation
     is judged the same way again (issue #2585): the row's `action`
     text is read as the notation (style/notation.py), and each of
-    its problems is reported here. The write path is not changed:
+    its problems is reported here. A panel row's authored length is
+    judged the same way (issue #2540): a `seconds` standing as data
+    that is no number, or no more than none, is a problem — the
+    compile would read it as nothing and the run's length would
+    stand in its place, silently. The write path is not changed:
     like duplicate decision ids, a broken panel graph is `dd check`'s
     to report, not the table machinery's to refuse at save time.
 
@@ -3411,6 +3415,23 @@ def _scene_panel_problems(doc: dict) -> list[tuple[str, str]]:
                 for problem in _action_notation_problems(action):
                     out.append((sec_name, f"{label}'s action notation: "
                                           f"{problem}"))
+            length = row.get("seconds")
+            if length is not None and not (isinstance(length, str)
+                                           and not length.strip()):
+                parsed = None
+                if not isinstance(length, bool):
+                    try:
+                        parsed = float(str(length).strip())
+                    except (TypeError, ValueError):
+                        parsed = None
+                if parsed is None or parsed <= 0:
+                    out.append((sec_name, f"{label} names length "
+                                          f"{length!r}, which is not a "
+                                          f"number of seconds more than "
+                                          f"none — the film leg reads a "
+                                          f"panel's length in seconds; "
+                                          f"name one, or leave the length "
+                                          f"blank for the run's length"))
             if not isinstance(pid, str) or not pid.strip():
                 out.append((sec_name, "a panel has no id"))
                 continue

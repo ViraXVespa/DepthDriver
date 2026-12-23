@@ -139,6 +139,28 @@ class SceneCheckCase(unittest.TestCase):
                             for p in problems))
         self.assertFalse(any("'fine'" in p for p in problems))
 
+    def test_dd_check_judges_a_rows_authored_length(self):
+        # Issue #2540: a panel's length stands as authored data in
+        # seconds; a standing value that is no number, or no more
+        # than none, is a problem — the film leg would read it as
+        # nothing and the run's length would stand in its place,
+        # silently. A blank length says nothing and is not judged.
+        doc = {"sections": {"panels": {"data": {"panels": [
+            {"id": "worded", "seconds": "a while"},
+            {"id": "zero", "seconds": 0},
+            {"id": "fine", "seconds": 6},
+            {"id": "blank", "seconds": ""},
+            {"id": "silent"},
+        ]}}}}
+        problems = [msg for _sec, msg in _scene_panel_problems(doc)]
+        self.assertTrue(any("'worded'" in p and "seconds" in p
+                            for p in problems))
+        self.assertTrue(any("'zero'" in p and "seconds" in p
+                            for p in problems))
+        self.assertFalse(any("'fine'" in p for p in problems))
+        self.assertFalse(any("'blank'" in p for p in problems))
+        self.assertFalse(any("'silent'" in p for p in problems))
+
 
 if __name__ == "__main__":
     unittest.main()

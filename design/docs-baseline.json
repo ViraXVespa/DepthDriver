@@ -767,7 +767,7 @@
   },
   {
     "path": "design/story-scenes.md",
-    "bytes": 36135,
+    "bytes": 38085,
     "raises": [
       {
         "from": 20357,
@@ -810,6 +810,12 @@
         "to": 36135,
         "reason": "the perspective derivation lands (issue #2577): design/story-scenes.md's waiting paragraph gives place to the derivation's own section \u2014 the depth reading, the geometric crossing against the depth scale, the dial the authored scale overrides, and the attributed speaking",
         "issue": "#2577"
+      },
+      {
+        "from": 36135,
+        "to": 38085,
+        "reason": "storyboard slice 4: the action field's home (DD #2541) and authored timing (DD #2540)",
+        "issue": "#2541"
       }
     ]
   },
