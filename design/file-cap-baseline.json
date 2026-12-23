@@ -715,7 +715,7 @@
   },
   {
     "path": "depthdriver/core/store.py",
-    "bytes": 89719,
+    "bytes": 92289,
     "raises": [
       {
         "from": 46812,
@@ -818,12 +818,18 @@
         "to": 89719,
         "reason": "issue #2561: refs pool tags land \u2014 the data layer (refs.py's verbs and assembly, the store's write-path check), the MCP and CLI surfaces, and the docs that state them (the MCP doc's refs_tag rows, the game-data design's record and selection sections, the regenerated index) grow by the change's own text; re-banked on the merged tree over the sound slice's landing",
         "issue": "#2561"
+      },
+      {
+        "from": 89719,
+        "to": 92289,
+        "reason": "DD #2547: subject creation provenance \u2014 the stamp in Store.create, its by plumbing through the data layer, the MCP create tool and the CLI, and the design record's statement of the pair",
+        "issue": "#2547"
       }
     ]
   },
   {
     "path": "depthdriver/data/__init__.py",
-    "bytes": 209867,
+    "bytes": 210091,
     "raises": [
       {
         "from": 161972,
@@ -932,12 +938,18 @@
         "to": 209867,
         "reason": "issue #2561: refs pool tags land \u2014 the data layer (refs.py's verbs and assembly, the store's write-path check), the MCP and CLI surfaces, and the docs that state them (the MCP doc's refs_tag rows, the game-data design's record and selection sections, the regenerated index) grow by the change's own text; re-banked on the merged tree over the sound slice's landing",
         "issue": "#2561"
+      },
+      {
+        "from": 209867,
+        "to": 210091,
+        "reason": "DD #2547: subject creation provenance \u2014 the stamp in Store.create, its by plumbing through the data layer, the MCP create tool and the CLI, and the design record's statement of the pair",
+        "issue": "#2547"
       }
     ]
   },
   {
     "path": "depthdriver/data/cli.py",
-    "bytes": 119414,
+    "bytes": 119512,
     "raises": [
       {
         "from": 103812,
@@ -1010,6 +1022,12 @@
         "to": 119414,
         "reason": "issue #2561: refs pool tags land \u2014 the data layer (refs.py's verbs and assembly, the store's write-path check), the MCP and CLI surfaces, and the docs that state them (the MCP doc's refs_tag rows, the game-data design's record and selection sections, the regenerated index) grow by the change's own text; re-banked on the merged tree over the sound slice's landing",
         "issue": "#2561"
+      },
+      {
+        "from": 119414,
+        "to": 119512,
+        "reason": "DD #2547: subject creation provenance \u2014 the stamp in Store.create, its by plumbing through the data layer, the MCP create tool and the CLI, and the design record's statement of the pair",
+        "issue": "#2547"
       }
     ]
   },
@@ -1551,7 +1569,7 @@
   },
   {
     "path": "depthdriver/mcp/server.py",
-    "bytes": 221895,
+    "bytes": 222005,
     "raises": [
       {
         "from": 177543,
@@ -1708,6 +1726,12 @@
         "to": 221895,
         "reason": "DD #2720 merge-up re-bank: the merged tree's sizes are each side's banked size plus this change's own claimed delta (server.py 220348+1547=221895; design/mcp-server.md 120345+1214=121559; design/suite-map.md 18537+60=18597) \u2014 the deltas claimed by design/baseline-growth.d/2720-agent-run-detached.json and 2720-suite-map-row.json against their own bases",
         "issue": "#2720"
+      },
+      {
+        "from": 221895,
+        "to": 222005,
+        "reason": "DD #2547: subject creation provenance \u2014 the stamp in Store.create, its by plumbing through the data layer, the MCP create tool and the CLI, and the design record's statement of the pair",
+        "issue": "#2547"
       }
     ]
   },

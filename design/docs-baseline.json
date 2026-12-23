@@ -481,7 +481,7 @@
   },
   {
     "path": "design/game-data.md",
-    "bytes": 79159,
+    "bytes": 79992,
     "raises": [
       {
         "from": 73842,
@@ -524,6 +524,12 @@
         "to": 79159,
         "reason": "issue #2561: refs pool tags land \u2014 the data layer (refs.py's verbs and assembly, the store's write-path check), the MCP and CLI surfaces, and the docs that state them (the MCP doc's refs_tag rows, the game-data design's record and selection sections, the regenerated index) grow by the change's own text; re-banked on the merged tree over the sound slice's landing",
         "issue": "#2561"
+      },
+      {
+        "from": 79159,
+        "to": 79992,
+        "reason": "DD #2547: subject creation provenance \u2014 the stamp in Store.create, its by plumbing through the data layer, the MCP create tool and the CLI, and the design record's statement of the pair",
+        "issue": "#2547"
       }
     ]
   },
