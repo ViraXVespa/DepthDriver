@@ -935,12 +935,6 @@
       },
       {
         "from": 21339,
-        "to": 21817,
-        "reason": "the sound slice: the sound run's class resolution, length read and finishing record grow picchecks.py; the export lift's class enrichment grows store.py; the class guarantee stated in EXPORT.md (DD #2702, DD #2703)",
-        "issue": "#2702"
-      },
-      {
-        "from": 21339,
         "to": 22304,
         "reason": "the timing lift: pack_contract lifts fps, loop and blend beside frames and sheets (DD #2699's G2), and docs/EXPORT.md states the three keys in the contract",
         "issue": "#2704"
