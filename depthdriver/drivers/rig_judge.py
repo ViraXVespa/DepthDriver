@@ -30,13 +30,17 @@ class RigJudgeError(RuntimeError):
     """The measurement could not be taken or read."""
 
 
-def measure_blend(blender: Path, blend: Path, rows: list[dict]) -> dict:
+def measure_blend(blender: Path, blend: Path, rows: list[dict],
+                  frame_height: float | None = None) -> dict:
     """Run rig_judge_measure.py on one blend and return its record.
 
     The animate harness pattern — inputs in a temp dir,
     ``blender --background`` — parsing the RIG_JUDGE_MEASURE line the
     script prints. No record at all is a harness failure and raises
     with the output's tail, as _run_rig does for the rig stage.
+    ``frame_height`` frames the head band (the base's height, when
+    the blend is measured for a proportion read against that base);
+    the record names the frame it was taken under.
     """
     from depthdriver.drivers.animate import SCRIPTS
 
@@ -44,11 +48,12 @@ def measure_blend(blender: Path, blend: Path, rows: list[dict]) -> dict:
         cycle_path = Path(tmp) / "cycle.json"
         cycle_path.write_text(json.dumps({"rows": rows}), encoding="utf-8")
         out_path = Path(tmp) / "measure.json"
-        proc = subprocess.run(
-            [str(blender), "--background", "--python",
-             str(SCRIPTS / "rig_judge_measure.py"), "--",
-             str(blend), str(cycle_path), str(out_path)],
-            capture_output=True, text=True, check=False)
+        argv = [str(blender), "--background", "--python",
+                str(SCRIPTS / "rig_judge_measure.py"), "--",
+                str(blend), str(cycle_path), str(out_path)]
+        if frame_height is not None:
+            argv.append(repr(float(frame_height)))
+        proc = subprocess.run(argv, capture_output=True, text=True, check=False)
     record = None
     for line in proc.stdout.splitlines():
         if line.startswith("RIG_JUDGE_MEASURE "):
@@ -72,8 +77,9 @@ def judge_blend(blend: Path, base: Path | None = None, *,
 
     blender = animate_driver.blender_bin(host)
     rows = animate_driver.cycle(8)
-    measure = measure_blend(blender, Path(blend), rows)
     base_measure = measure_blend(blender, Path(base), rows) if base is not None else None
+    frame = base_measure["height"] if base_measure is not None else None
+    measure = measure_blend(blender, Path(blend), rows, frame)
     verdict = rig_judge.judge_rig(measure, base_measure, lines)
     verdict["blend"] = str(blend)
     verdict["base"] = str(base) if base is not None else None

@@ -31,10 +31,11 @@ vocabulary (tools/rigset names them the seat's), in three groups:
   the rig fit's own states
     proportion              the head band's width share against the
                             rig's named base, beyond the margin —
-                            read over the body (the artefact's
-                            largest piece): a stray piece standing
-                            under a body is the grounding claim's
-                            ground, not a proportion
+                            the band read in the base's frame (the
+                            top 22% of the base's height, anchored
+                            at the artefact's top): what hangs below
+                            a body is the grounding claim's ground,
+                            not a proportion
     grounding               the body standing displaced against its
                             named base's floor — hanging over a lower
                             floor (float), or lowered whole (sunk)
@@ -377,31 +378,36 @@ def judge_rig(measure: dict, base: dict | None = None,
             "the surface's travel stands against the pose's demand"))
 
     # --- proportion ------------------------------------------------------
-    band = measure.get("body_head_band_width_share")
+    # The artefact's band stands in its record as measured in its
+    # base's frame (the bridge frames it; band_frame_height names
+    # the frame). The base's own band is its own-frame read of the
+    # same window, so the two shares are the same quantity.
+    band = measure.get("head_band_width_share")
     if base is None:
         determinations.append(_determination(
             "proportion", INDETERMINATE,
-            {"body_head_band_width_share": band},
+            {"head_band_width_share": band},
             "no base stands — a proportion reads only against the "
             "body the set names as its base"))
-    elif band is None or base.get("body_head_band_width_share") is None:
+    elif band is None or base.get("head_band_width_share") is None:
         determinations.append(_determination(
             "proportion", INDETERMINATE,
-            {"body_head_band_width_share": band},
-            "the body's own head band does not stand in the "
-            "measurement record"))
+            {"head_band_width_share": band},
+            "the head band does not stand in the measurement record"))
     else:
         band = float(band)
-        base_band = float(base["body_head_band_width_share"])
+        base_band = float(base["head_band_width_share"])
         ratio = band / base_band if base_band > 0 else 0.0
         outcome = CORROBORATED if band >= ln["proportion_margin"] * base_band \
             else REFUTED
         determinations.append(_determination(
             "proportion", outcome,
-            {"body_head_band_width_share": band, "base_share": base_band,
+            {"head_band_width_share": band, "base_share": base_band,
+             "band_frame_height": measure.get("band_frame_height"),
              "ratio": round(ratio, 4)},
-            f"the head band's width share reads {band:.4f} against "
-            f"its base's {base_band:.4f} ({ratio:.2f}×)"
+            f"the head band's width share, read in its base's frame, "
+            f"stands {band:.4f} against its base's {base_band:.4f} "
+            f"({ratio:.2f}×)"
             + (" — beyond the margin" if outcome == CORROBORATED
                else " — inside the margin")))
 

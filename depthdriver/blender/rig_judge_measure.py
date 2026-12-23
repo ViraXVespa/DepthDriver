@@ -1,7 +1,7 @@
 """Measure one rigged blend directly, for the rig seat (DD #2709).
 
 Run inside Blender:
-  blender --background --python rig_judge_measure.py -- <blend> <cycle.json> <out.json>
+  blender --background --python rig_judge_measure.py -- <blend> <cycle.json> <out.json> [frame_height]
 
 <cycle.json> is {"rows": [...]} — the animate stage's authored walk
 rows (drivers.animate.cycle), the same rows the line ships from.
@@ -33,6 +33,13 @@ import rig_math
 
 argv = sys.argv[sys.argv.index("--") + 1:]
 blend_path, cycle_path, out_path = Path(argv[0]), Path(argv[1]), Path(argv[2])
+# The optional fourth argument frames the head band: the band is
+# read as the top 22% of the frame height, anchored at the
+# artefact's top. A proportion reads against a named base, so the
+# bridge measures the artefact in its base's frame; measured
+# standalone, an artefact is framed by its own height, and the
+# record names the frame it was taken under.
+frame_height = float(argv[3]) if len(argv) > 3 else None
 rows = json.loads(cycle_path.read_text(encoding="utf-8"))["rows"]
 
 ROW_TO_BONE = (("thigh_l", "thigh.L"), ("thigh_r", "thigh.R"), ("shin_l", "shin.L"),
@@ -154,33 +161,21 @@ foot_idx = [i for i, name in enumerate(nearest)
             if name in ("foot.L", "foot.R") and _find(i) == largest]
 # The head band is the mesh line's proportion construction's
 # definition (tools/meshset's proportion_break): the vertices
-# standing in the top 22% of the body's height. Its width share is
-# that band's X extent over the body's whole X extent.
-band = [p for p in points if height > 0 and p[2] >= min(zs) + 0.78 * height]
+# standing in the top 22% of the height. The window is anchored at
+# the artefact's top and framed by the frame height — its own
+# height standalone, its named base's height when the bridge
+# measures it for a proportion read — so what hangs below a body
+# (the grounding claim's ground) never slides the window down into
+# the shoulders. The share is the band's X extent over the
+# artefact's whole X extent.
+band_frame = frame_height if frame_height else height
+band = ([p for p in points if p[2] >= max(zs) - 0.22 * band_frame]
+        if points and band_frame > 0 else [])
 body_width = (max(p[0] for p in points) - min(p[0] for p in points)) if points else 0.0
 if band and body_width > 0:
     head_band_width_share = (max(p[0] for p in band) - min(p[0] for p in band)) / body_width
 else:
     head_band_width_share = 0.0
-# The body's own band, over the largest piece alone: a proportion is
-# a property of the body, and a stray piece standing under a body
-# (the grounding claim's ground) must not re-denominate the band by
-# stretching the artefact's height. On a single-piece artefact the
-# two reads are the same read.
-body_points = [points[i] for i in range(verts) if _find(i) == largest]
-if body_points:
-    body_zs = [p[2] for p in body_points]
-    body_height = max(body_zs) - min(body_zs)
-    body_band = [p for p in body_points
-                 if body_height > 0 and p[2] >= min(body_zs) + 0.78 * body_height]
-    body_span = max(p[0] for p in body_points) - min(p[0] for p in body_points)
-    if body_band and body_span > 0:
-        body_head_band_width_share = (max(p[0] for p in body_band)
-                                      - min(p[0] for p in body_band)) / body_span
-    else:
-        body_head_band_width_share = 0.0
-else:
-    body_head_band_width_share = 0.0
 
 # --- Posed travel: the walk rows over the evaluated mesh ---------------
 base_quats = {}
@@ -249,7 +244,7 @@ record = {
     "max_z": round(max(zs), 4) if zs else 0.0,
     "foot_min_z": round(min((points[i][2] for i in foot_idx), default=min(zs) if zs else 0.0), 4),
     "head_band_width_share": round(head_band_width_share, 4),
-    "body_head_band_width_share": round(body_head_band_width_share, 4),
+    "band_frame_height": round(band_frame, 4),
 }
 out_path.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
 print("RIG_JUDGE_MEASURE " + json.dumps(record))
