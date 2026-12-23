@@ -829,7 +829,7 @@
   },
   {
     "path": "depthdriver/data/__init__.py",
-    "bytes": 220358,
+    "bytes": 221615,
     "raises": [
       {
         "from": 161972,
@@ -956,6 +956,12 @@
         "to": 220358,
         "reason": "DD #2547: subject creation provenance \u2014 the stamp in Store.create, its by plumbing through the data layer, the MCP create tool and the CLI, and the design record's statement of the pair; re-based on the merged tree over the storyboard layers' landing, the entry re-recorded at its exact composed size",
         "issue": "#2547"
+      },
+      {
+        "from": 220358,
+        "to": 221615,
+        "reason": "storyboard slice 4: the action field's home (DD #2541) and authored timing (DD #2540)",
+        "issue": "#2541"
       }
     ]
   },
@@ -2746,7 +2752,7 @@
   },
   {
     "path": "depthdriver/style/film.py",
-    "bytes": 26418,
+    "bytes": 27962,
     "raises": [
       {
         "from": null,
@@ -2771,6 +2777,12 @@
         "to": 26418,
         "reason": "issue #2546: the film compile renders through the run model's derivation \u2014 phrasing overrides at the seams, the notation time-scaled and rendered with the derivation's camera speaker, its lip-sync sentence standing in, and the segment and plan naming the derivation beside the model",
         "issue": "#2546"
+      },
+      {
+        "from": 26418,
+        "to": 27962,
+        "reason": "storyboard slice 4: the action field's home (DD #2541) and authored timing (DD #2540)",
+        "issue": "#2541"
       }
     ]
   },
