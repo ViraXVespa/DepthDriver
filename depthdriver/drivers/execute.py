@@ -154,7 +154,7 @@ def start_run(game, store, kind: str, *, backend_name: str | None = None,
     server does); the file is the same either way. `job_id` names the
     job in advance when the start was announced before this process
     took it up — a detached agent-route run's worker starts the job
-    under the id its `generate_start` already returned (issue #2720)."""
+    under the id its start call already returned (issue #2720)."""
     backend = backends.for_game(game, backend_name)
     registry = registry or registry_for(game)
     subject = plan_kw.get("subject")
