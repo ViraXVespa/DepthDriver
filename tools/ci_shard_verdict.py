@@ -16,6 +16,9 @@ functions — imported below, not copied — so the naming cannot disagree
 with the run it names: the change's files against the base, the
 selection (or the whole suite under --full), and the deterministic
 partition, the always-run set pinned whole to shard 0.
+On a PR's landing head (issue #2317) the run it names is the full
+suite, and ci.yml passes --full here under the same shape test, so
+the naming covers that shape too.
 A shard holding no modules is printed as holding none — the partition is
 the verdict's evidence, stated whole, never rounded up to a pass.
 """
