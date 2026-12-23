@@ -779,7 +779,7 @@
   },
   {
     "path": "design/suite-map.md",
-    "bytes": 18537,
+    "bytes": 18597,
     "raises": [
       {
         "from": null,
@@ -840,6 +840,12 @@
         "to": 18537,
         "reason": "the sound slice's generated surfaces: the code-map sync records sound_classes.py and sound_finish.py on the Package shell row, and the suite record names the slice's two test modules (DD #2702, DD #2703)",
         "issue": "#2702"
+      },
+      {
+        "from": 18537,
+        "to": 18597,
+        "reason": "DD #2720: the suite record gains the test_agentrun row the SuiteMapAgreement pin requires (growth record design/baseline-growth.d/2720-suite-map-row.json)",
+        "issue": "#2720"
       }
     ]
   },
