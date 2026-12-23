@@ -4,7 +4,7 @@
   ],
   "note": "The territory action cases' share of the same move (issue #2547): the creation provenance stamp changed the store code in the run path these cases travel. Entries recorded under the old values read stale and are owed one re-run.",
   "pin": "PRE_2547_TERRITORY_ACTION_FINGERPRINTS",
-  "seq": null,
+  "seq": 118,
   "supersedes": {
     "action:animate": "59bd54f4ccc280b1",
     "action:body@boss/model": "034273b4715f2197",

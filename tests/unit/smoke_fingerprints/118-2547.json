@@ -4,7 +4,7 @@
   ],
   "note": "The fingerprints the action cases carried until a subject record gained its creation provenance (issue #2547): Store.create stamps created / created_by on the record and signs it, the pair stands in the store's system fields, and the store's save and merge carry the stamp \u2014 the store is the record layer every run's path travels, so the driver identity's core leg moved and with it these cases' fingerprints. Entries recorded under the old values read stale and are owed one re-run.",
   "pin": "PRE_2547_ACTION_FINGERPRINTS",
-  "seq": null,
+  "seq": 118,
   "supersedes": {
     "action:body": "98b39cae9aa869ec",
     "action:correct": "f0ccecbf9edb3919",

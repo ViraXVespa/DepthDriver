@@ -4,7 +4,7 @@
   ],
   "note": "The workflow cases' share of the same move (issue #2547): the creation provenance stamp changed the store code in the code these cases' derivations read. Entries recorded under the old values read stale and are owed one re-run.",
   "pin": "PRE_2547_WORKFLOW_FINGERPRINTS",
-  "seq": null,
+  "seq": 118,
   "supersedes": {
     "workflow:ace-step-1.5-turbo": "506ef7435dad0bbf",
     "workflow:direct3d-v3-1536": "a802e74827c96259",
