@@ -1990,6 +1990,9 @@ def _catalog_tools() -> list[_Tool]:
               _h_catalog_workflows),
         _Tool("catalog_types", "The game's subject types: id, label, steps and facets.",
               _args(**_paging({})), _h_catalog_types),
+        _Tool("catalog_type", "One subject type whole: its facets and every step's field schema — each field's name, kind, required, default and help, a table field's columns, and a choice field's vocabulary with its labels — resolved as the engine reads them, so the type can be authored against from the surface alone. Not for listing all types, use catalog_types.",
+              _args("type", type=_str("the type id, for example story-scene")),
+              _h_catalog_type),
         _Tool("brick", "Load one brick file and return it in the new spelling. Not for listing all bricks, use bricks.",
               _args("path", path=_str("the brick file, for example bricks/paperdoll/brick.yaml")),
               lambda s, a: {"brick": bricks_mod.load_brick(a["path"])}),
@@ -2127,6 +2130,27 @@ def _h_catalog_types(server: "Server", args: dict) -> dict:
                     "facets": [f["id"] for f in spec.get("facets") or [] if f.get("id")]})
     page, total, limit, offset = _page(out, args)
     return {"types": page, "total": total, "limit": limit, "offset": offset}
+
+
+def _h_catalog_type(server: "Server", args: dict) -> dict:
+    game = server.backend.game
+    type_id = args["type"]
+    if type_id not in game.types:
+        raise ValueError(f"no type {type_id!r} — see the types in catalog_types")
+    spec = game.types[type_id]
+    facets = []
+    for f in spec.get("facets") or []:
+        if not f.get("id"):
+            continue
+        facet = {"id": f["id"], "label": f.get("label", "")}
+        if f.get("kind"):
+            facet["kind"] = f["kind"]
+        facet["fields"] = f.get("fields") or []
+        facets.append(facet)
+    steps = [{"id": row["id"], "label": row["label"], "kind": row["kind"],
+              "fields": row["fields"]} for row in flow.plan(game, type_id)]
+    return {"type": {"id": type_id, "label": spec.get("label", ""), "note": spec.get("note", ""),
+                     "facets": facets, "steps": steps}}
 
 
 def _build_tools() -> list[_Tool]:

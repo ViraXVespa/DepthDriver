@@ -577,7 +577,7 @@
   },
   {
     "path": "design/mcp-server.md",
-    "bytes": 121559,
+    "bytes": 122320,
     "raises": [
       {
         "from": 99404,
@@ -734,6 +734,12 @@
         "to": 121559,
         "reason": "DD #2720 merge-up re-bank: the merged tree's sizes are each side's banked size plus this change's own claimed delta (server.py 220348+1547=221895; design/mcp-server.md 120345+1214=121559; design/suite-map.md 18537+60=18597) \u2014 the deltas claimed by design/baseline-growth.d/2720-agent-run-detached.json and 2720-suite-map-row.json against their own bases",
         "issue": "#2720"
+      },
+      {
+        "from": 121559,
+        "to": 122320,
+        "reason": "DD #2570: catalog_type read \u2014 the MCP inventory and prose in design/mcp-server.md grow by the new operation's rows, and docs/INDEX.md regenerates with them",
+        "issue": "#2570"
       }
     ]
   },
@@ -1033,7 +1039,7 @@
   },
   {
     "path": "docs/INDEX.md",
-    "bytes": 50973,
+    "bytes": 51284,
     "raises": [
       {
         "from": 44717,
@@ -1166,6 +1172,12 @@
         "to": 50973,
         "reason": "issue #2561: refs pool tags land \u2014 the data layer (refs.py's verbs and assembly, the store's write-path check), the MCP and CLI surfaces, and the docs that state them (the MCP doc's refs_tag rows, the game-data design's record and selection sections, the regenerated index) grow by the change's own text; re-banked on the merged tree over the sound slice's landing",
         "issue": "#2561"
+      },
+      {
+        "from": 50973,
+        "to": 51284,
+        "reason": "DD #2570: catalog_type read \u2014 the MCP inventory and prose in design/mcp-server.md grow by the new operation's rows, and docs/INDEX.md regenerates with them",
+        "issue": "#2570"
       }
     ]
   },
