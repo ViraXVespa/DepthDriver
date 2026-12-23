@@ -37,7 +37,16 @@
     {
       "cue": "pick",
       "describe": "clink",
-      "section": "stats"
+      "section": "stats",
+      "class": "general",
+      "class_fields": {
+        "seconds": {
+          "min": 0.1,
+          "max": 10.0
+        },
+        "loudness_lufs": -18.0,
+        "varied": false
+      }
     }
   ],
   "stats": {

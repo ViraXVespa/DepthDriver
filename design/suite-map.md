@@ -208,6 +208,8 @@ line.
 | test_smoke_freshderive | Smoke | `tests/unit/test_smoke_freshderive.py` |
 | test_smoke_keptrun | Smoke | `tests/unit/test_smoke_keptrun.py` |
 | test_smoke_why | Smoke | `tests/unit/test_smoke_why.py` |
+| test_sound_classes | Package shell | `tests/unit/test_sound_classes.py` |
+| test_sound_finish | Package shell | `tests/unit/test_sound_finish.py` |
 | test_stageqa | Imaging | `tests/unit/test_stageqa.py` |
 | test_stale_start | Smoke | `tests/unit/test_stale_start.py` |
 | test_storage_backends | Core store & flow | `tests/unit/test_storage_backends.py` |

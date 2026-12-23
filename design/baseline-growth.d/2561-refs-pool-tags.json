@@ -49,11 +49,11 @@
  },
  {
   "baseline": "design/file-cap-baseline.json",
-  "from": 88771,
+  "from": 89470,
   "issue": "#2561",
   "path": "depthdriver/core/store.py",
-  "reason": "issue #2561: the store's write-path check states a pool entry's tags shape \u2014 a list of words",
-  "to": 89020
+  "reason": "issue #2561: the store write-path check states a pool entry tags shape \u2014 a list of words; re-recorded on the merged tree over the sound slices landed raise (88771 -> 89470), this changes own growth standing +249 to 89719",
+  "to": 89719
  },
  {
   "baseline": "design/file-cap-baseline.json",

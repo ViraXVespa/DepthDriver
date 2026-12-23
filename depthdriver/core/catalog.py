@@ -8,6 +8,7 @@ from depthdriver import PKG_DIR, shared, yamlio
 
 ACTIONS_FILE = PKG_DIR / "catalog" / "actions.yaml"
 FIELDS_FILE = PKG_DIR / "catalog" / "fields.yaml"
+SOUND_CLASSES_FILE = PKG_DIR / "catalog" / "sound_classes.yaml"
 REF_FAMILIES_FILE = PKG_DIR / "catalog" / "ref_families.yaml"
 USES_FILE = PKG_DIR / "catalog" / "uses.yaml"
 WORKFLOWS_FILE = shared("workflows") / "catalog.yaml"
@@ -23,6 +24,17 @@ def presets() -> dict:
     doc = dict(yamlio.load(FIELDS_FILE))  # type: ignore[arg-type]
     doc.pop("schema", None)
     return doc
+
+
+@lru_cache(maxsize=None)
+def sound_classes() -> dict:
+    """The sound classes (issue #2702), by key: each class's length range,
+    loudness target and variation standing, as data. The cue form states a
+    cue's class, the sound action reads the class's fields, and the
+    delivery lift states them on the delivered cue — all from this one
+    table (depthdriver/sound_classes.py is the reading of it)."""
+    doc = yamlio.load(SOUND_CLASSES_FILE)
+    return {str(c["key"]): dict(c) for c in doc["classes"]}  # type: ignore[index]
 
 
 @lru_cache(maxsize=None)

@@ -266,8 +266,30 @@ class LiftedKeyTests(unittest.TestCase):
             "stats": {"data": {"sounds": [{"cue": "pick"}]}},
             "art": {"data": {"sounds": [{"cue": "shine", "section": "elsewhere"}]}},
         })
-        self.assertEqual(out["audio"], [{"cue": "pick", "section": "stats"},
-                                        {"cue": "shine", "section": "elsewhere"}])
+        general = {"seconds": {"min": 0.1, "max": 10.0}, "loudness_lufs": -18.0, "varied": False}
+        self.assertEqual(out["audio"], [{"cue": "pick", "section": "stats",
+                                         "class": "general", "class_fields": general},
+                                        {"cue": "shine", "section": "elsewhere",
+                                         "class": "general", "class_fields": general}])
+
+    def test_audio_states_a_named_class_with_its_fields(self):
+        """#2702: a cue that names a shipped class is delivered stating
+        that class and the class's fields — its length range, its
+        loudness target, its variation standing."""
+        out = self.lift({
+            "stats": {"data": {"sounds": [{"cue": "creak", "class": "mechanism"}]}},
+        })
+        self.assertEqual(out["audio"], [{"cue": "creak", "section": "stats", "class": "mechanism",
+                                         "class_fields": {"seconds": {"min": 0.5, "max": 4.0},
+                                                          "loudness_lufs": -18.0, "varied": False}}])
+
+    def test_audio_carries_an_unshipped_class_as_stated(self):
+        """A class DepthDriver does not ship is the game's own word: it
+        rides as stated, and no fields are invented for it."""
+        out = self.lift({
+            "stats": {"data": {"sounds": [{"cue": "zap", "class": "arcane"}]}},
+        })
+        self.assertEqual(out["audio"], [{"cue": "zap", "section": "stats", "class": "arcane"}])
 
     def test_rules_concatenate_across_sections(self):
         out = self.lift({"a": {"data": {"rules": [{"when": "night"}]}},
@@ -335,7 +357,9 @@ class LiftedKeyTests(unittest.TestCase):
                          "art": {"data": {"sounds": [{"cue": "pick"}]}}},
                         chosen=["art"])
         self.assertEqual(out["stats"], {})
-        self.assertEqual(out["audio"], [{"cue": "pick", "section": "art"}])
+        self.assertEqual(out["audio"], [{"cue": "pick", "section": "art", "class": "general",
+                                         "class_fields": {"seconds": {"min": 0.1, "max": 10.0},
+                                                          "loudness_lufs": -18.0, "varied": False}}])
 
 
 class VfxTimingExportTests(unittest.TestCase):

@@ -1,0 +1,75 @@
+# The sound classes (issue #2702): the kinds of sound effect a cue can
+# belong to, carried as data. Each class states the fields a cue of its
+# kind runs under — how long a sound of the kind lasts, how loud it
+# should sit when it is finished, and whether its cues are the repeated
+# kind that wants designed variations. The cue form states a cue's class
+# (depthdriver/catalog/fields.yaml, the sounds table), the sound action
+# and the catalogue workflow read the class's fields from this one
+# table, and the delivery lift states them on the delivered cue. The
+# classes are DepthDriver's own, drawn from the sound line's own
+# material — the door cue of the workflow case, the coin's pickup, the
+# footsteps of the gait the animate side performs — not any outside
+# taxonomy. The numbers are DepthDriver's stated starting values; they
+# are data, and a person tunes them here, in one place.
+schema: dd.sound-classes/1
+classes:
+- key: general
+  label: General
+  about: >-
+    The stated default. A cue that names no class stands under this one
+    rather than standing classless; its range is wide on purpose — the
+    default is the migration floor, not a discipline.
+  default: true
+  seconds: {min: 0.1, max: 10.0}
+  loudness_lufs: -18.0
+  varied: false
+- key: step
+  label: Footsteps
+  about: >-
+    One footfall. Steps are the repeated kind par excellence — a walking
+    subject plays them in strings — so their cues want designed variations,
+    and they sit low under everything else.
+  seconds: {min: 0.15, max: 1.0}
+  loudness_lufs: -24.0
+  varied: true
+- key: swing
+  label: Swings
+  about: >-
+    A weapon or limb moving through air — the whoosh before the hit.
+    Repeated in combat, so its cues want variations.
+  seconds: {min: 0.2, max: 1.5}
+  loudness_lufs: -18.0
+  varied: true
+- key: impact
+  label: Impacts
+  about: >-
+    The hit itself — thuds, crashes, blows landing. The loudest of the short
+    kinds, and repeated in combat.
+  seconds: {min: 0.2, max: 2.5}
+  loudness_lufs: -14.0
+  varied: true
+- key: mechanism
+  label: Mechanisms
+  about: >-
+    Doors, latches, levers, chests — a made thing moving. The door cue of
+    issue #610 lives here: its proved ask is 2 seconds, and the ~8-second
+    file that failure shipped stands outside this range.
+  seconds: {min: 0.5, max: 4.0}
+  loudness_lufs: -18.0
+  varied: false
+- key: pickup
+  label: Pickups
+  about: >-
+    Coins, items, rewards taken — the coin's clink. Pickups repeat
+    constantly in play, so their cues want variations.
+  seconds: {min: 0.2, max: 2.0}
+  loudness_lufs: -16.0
+  varied: true
+- key: interface
+  label: Interface
+  about: >-
+    Clicks, chimes and confirmations — the game's own surface answering a
+    person. Short and even; one statement per cue is enough.
+  seconds: {min: 0.1, max: 1.5}
+  loudness_lufs: -20.0
+  varied: false

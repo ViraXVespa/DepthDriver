@@ -1,5 +1,5 @@
 [
- {
+  {
     "path": "CONTRIBUTING.md",
     "bytes": 34518,
     "raises": [
@@ -35,7 +35,7 @@
       }
     ]
   },
- {
+  {
     "path": "README.md",
     "bytes": 30704,
     "raises": [
@@ -89,31 +89,31 @@
       }
     ]
   },
- {
-  "path": "ROADMAP.md",
-  "bytes": 111971,
-  "raises": [
-   {
-    "from": 45915,
-    "to": 46029,
-    "reason": "ROADMAP.md,README.md,design/code-map.md",
-    "issue": "#1956"
-   },
-   {
-    "from": 46029,
-    "to": 111646,
-    "reason": "the roadmap re-cut: the roadmap's lines now hold the board's live programme — 302 items over 24 milestones; ROADMAP.md and the README block render that programme",
-    "issue": "#2497"
-   },
-   {
-    "from": 111330,
-    "to": 111971,
-    "reason": "the roadmap render carries DD #2517's new item (M17, studio-rebuild) and the code-map declares the GameRight prove row for the routes join (#2517, #2367)",
-    "issue": "#2517"
-   }
-  ]
- },
- {
+  {
+    "path": "ROADMAP.md",
+    "bytes": 111971,
+    "raises": [
+      {
+        "from": 45915,
+        "to": 46029,
+        "reason": "ROADMAP.md,README.md,design/code-map.md",
+        "issue": "#1956"
+      },
+      {
+        "from": 46029,
+        "to": 111646,
+        "reason": "the roadmap re-cut: the roadmap's lines now hold the board's live programme \u2014 302 items over 24 milestones; ROADMAP.md and the README block render that programme",
+        "issue": "#2497"
+      },
+      {
+        "from": 111330,
+        "to": 111971,
+        "reason": "the roadmap render carries DD #2517's new item (M17, studio-rebuild) and the code-map declares the GameRight prove row for the routes join (#2517, #2367)",
+        "issue": "#2517"
+      }
+    ]
+  },
+  {
     "path": "design/README.md",
     "bytes": 11010,
     "raises": [
@@ -179,21 +179,21 @@
       }
     ]
   },
- {
-  "path": "design/bricks.md",
-  "bytes": 17285,
-  "raises": [
-   {
-    "from": 16732,
-    "to": 17285,
-    "reason": "issue #1914: the shipped note in design/bricks.md §1.2 — a brick's requires, inputs and gates are read and enforced",
-    "issue": "#1914"
-   }
-  ]
- },
- {
+  {
+    "path": "design/bricks.md",
+    "bytes": 17285,
+    "raises": [
+      {
+        "from": 16732,
+        "to": 17285,
+        "reason": "issue #1914: the shipped note in design/bricks.md \u00a71.2 \u2014 a brick's requires, inputs and gates are read and enforced",
+        "issue": "#1914"
+      }
+    ]
+  },
+  {
     "path": "design/code-map.md",
-    "bytes": 14755,
+    "bytes": 14794,
     "raises": [
       {
         "from": 12272,
@@ -410,64 +410,70 @@
         "to": 14755,
         "reason": "issue #2546: the code map's Style row names derivations.py and the per-model derivations of the direction vocabulary",
         "issue": "#2546"
+      },
+      {
+        "from": 14755,
+        "to": 14794,
+        "reason": "the sound slice's generated surfaces: the code-map sync records sound_classes.py and sound_finish.py on the Package shell row, and the suite record names the slice's two test modules (DD #2702, DD #2703)",
+        "issue": "#2702"
       }
     ]
   },
- {
-  "path": "design/contributor-protocol.md",
-  "bytes": 30209,
-  "raises": [
-   {
-    "from": 28639,
-    "to": 28812,
-    "reason": "the pin ruling's last standing prescriptions come off design/contributor-protocol.md (issue #2294): the entry path and the appendix now name the coupled GameRight route instead of 'the version this repo pins', which grows the doc by 173 bytes over its recorded size",
-    "issue": "#2294"
-   },
-   {
-    "from": 28812,
-    "to": 29129,
-    "reason": "the claim key re-derived under the address: the claim convention restated in design/issue-organization.md and the claim form restated in design/contributor-protocol.md (issue #2472)",
-    "issue": "#2472"
-   },
-   {
-    "from": 29129,
-    "to": 30209,
-    "reason": "the gather packet prescription in design/contributor-protocol.md §8 step 4 restated to the address form (plan step 36, denominated on issue #431): resolution through the map first, the packet as the map's own assembly for the resolved address — the job's doc, the door's read_when, and the code-map row of every system the door declares",
-    "issue": "#431"
-   }
-  ]
- },
- {
-  "path": "design/derivations.md",
-  "bytes": 6555,
-  "raises": [
-   {
-    "from": null,
-    "to": 6555,
-    "reason": "issue #2546: the derivations design doc lands whole — the layer's shape, its seams in the standing vocabulary, and the tuning-finding act",
-    "issue": "#2546"
-   }
-  ]
- },
- {
-  "path": "design/dialogue-choices.md",
-  "bytes": 32034,
-  "raises": [
-   {
-    "from": 31695,
-    "to": 31700,
-    "reason": "the dialogue-choices design doc's export link now points at ../docs/EXPORT.md (issue #1865)",
-    "issue": "#1865"
-   },
-   {
-    "from": 31700,
-    "to": 32034,
-    "reason": "the decision-name index lands in the data export (#1911): export_decisions and the export's decisions key in depthdriver/data/__init__.py, the export command/tool descriptions naming it, and the docs that state what data.json carries (docs/EXPORT.md, design/dialogue-choices.md, design/story-scenes.md, design/game-data.md, with the MCP inventory and docs index regenerated)",
-    "issue": "#1911"
-   }
-  ]
- },
- {
+  {
+    "path": "design/contributor-protocol.md",
+    "bytes": 30209,
+    "raises": [
+      {
+        "from": 28639,
+        "to": 28812,
+        "reason": "the pin ruling's last standing prescriptions come off design/contributor-protocol.md (issue #2294): the entry path and the appendix now name the coupled GameRight route instead of 'the version this repo pins', which grows the doc by 173 bytes over its recorded size",
+        "issue": "#2294"
+      },
+      {
+        "from": 28812,
+        "to": 29129,
+        "reason": "the claim key re-derived under the address: the claim convention restated in design/issue-organization.md and the claim form restated in design/contributor-protocol.md (issue #2472)",
+        "issue": "#2472"
+      },
+      {
+        "from": 29129,
+        "to": 30209,
+        "reason": "the gather packet prescription in design/contributor-protocol.md \u00a78 step 4 restated to the address form (plan step 36, denominated on issue #431): resolution through the map first, the packet as the map's own assembly for the resolved address \u2014 the job's doc, the door's read_when, and the code-map row of every system the door declares",
+        "issue": "#431"
+      }
+    ]
+  },
+  {
+    "path": "design/derivations.md",
+    "bytes": 6555,
+    "raises": [
+      {
+        "from": null,
+        "to": 6555,
+        "reason": "issue #2546: the derivations design doc lands whole \u2014 the layer's shape, its seams in the standing vocabulary, and the tuning-finding act",
+        "issue": "#2546"
+      }
+    ]
+  },
+  {
+    "path": "design/dialogue-choices.md",
+    "bytes": 32034,
+    "raises": [
+      {
+        "from": 31695,
+        "to": 31700,
+        "reason": "the dialogue-choices design doc's export link now points at ../docs/EXPORT.md (issue #1865)",
+        "issue": "#1865"
+      },
+      {
+        "from": 31700,
+        "to": 32034,
+        "reason": "the decision-name index lands in the data export (#1911): export_decisions and the export's decisions key in depthdriver/data/__init__.py, the export command/tool descriptions naming it, and the docs that state what data.json carries (docs/EXPORT.md, design/dialogue-choices.md, design/story-scenes.md, design/game-data.md, with the MCP inventory and docs index regenerated)",
+        "issue": "#1911"
+      }
+    ]
+  },
+  {
     "path": "design/game-data.md",
     "bytes": 79159,
     "raises": [
@@ -510,12 +516,12 @@
       {
         "from": 78046,
         "to": 79159,
-        "reason": "issue #2561: refs pool tags land \u2014 the data layer (refs.py's verbs and assembly, the store's write-path check), the MCP and CLI surfaces, and the docs that state them (the MCP doc's refs_tag rows, the game-data design's record and selection sections, the regenerated index) grow by the change's own text",
+        "reason": "issue #2561: refs pool tags land \u2014 the data layer (refs.py's verbs and assembly, the store's write-path check), the MCP and CLI surfaces, and the docs that state them (the MCP doc's refs_tag rows, the game-data design's record and selection sections, the regenerated index) grow by the change's own text; re-banked on the merged tree over the sound slice's landing",
         "issue": "#2561"
       }
     ]
   },
- {
+  {
     "path": "design/issue-organization.md",
     "bytes": 25449,
     "raises": [
@@ -557,7 +563,7 @@
       }
     ]
   },
- {
+  {
     "path": "design/mcp-server.md",
     "bytes": 120345,
     "raises": [
@@ -708,28 +714,28 @@
       {
         "from": 119500,
         "to": 120345,
-        "reason": "issue #2561: refs pool tags land \u2014 the data layer (refs.py's verbs and assembly, the store's write-path check), the MCP and CLI surfaces, and the docs that state them (the MCP doc's refs_tag rows, the game-data design's record and selection sections, the regenerated index) grow by the change's own text",
+        "reason": "issue #2561: refs pool tags land \u2014 the data layer (refs.py's verbs and assembly, the store's write-path check), the MCP and CLI surfaces, and the docs that state them (the MCP doc's refs_tag rows, the game-data design's record and selection sections, the regenerated index) grow by the change's own text; re-banked on the merged tree over the sound slice's landing",
         "issue": "#2561"
       }
     ]
   },
- {
-  "path": "design/scenarios.md",
-  "bytes": 21287,
-  "raises": [
-   {
-    "from": 18909,
-    "to": 21287,
-    "reason": "docs/INDEX.md",
-    "issue": "#1935"
-   }
-  ]
- },
- {
-  "path": "design/signal-chain.md",
-  "bytes": 17288
- },
- {
+  {
+    "path": "design/scenarios.md",
+    "bytes": 21287,
+    "raises": [
+      {
+        "from": 18909,
+        "to": 21287,
+        "reason": "docs/INDEX.md",
+        "issue": "#1935"
+      }
+    ]
+  },
+  {
+    "path": "design/signal-chain.md",
+    "bytes": 17288
+  },
+  {
     "path": "design/story-scenes.md",
     "bytes": 29653,
     "raises": [
@@ -765,7 +771,7 @@
       }
     ]
   },
- {
+  {
     "path": "design/studio-rebuild.md",
     "bytes": 73404,
     "raises": [
@@ -777,9 +783,9 @@
       }
     ]
   },
- {
+  {
     "path": "design/suite-map.md",
-    "bytes": 18387,
+    "bytes": 18537,
     "raises": [
       {
         "from": null,
@@ -832,20 +838,26 @@
       {
         "from": 18290,
         "to": 18387,
-        "reason": "issue #2546: the suite map gains the test_derivations row — the derivations suite proves the Style, Core store & flow and MCP server rows",
+        "reason": "issue #2546: the suite map gains the test_derivations row \u2014 the derivations suite proves the Style, Core store & flow and MCP server rows",
         "issue": "#2546"
+      },
+      {
+        "from": 18387,
+        "to": 18537,
+        "reason": "the sound slice's generated surfaces: the code-map sync records sound_classes.py and sound_finish.py on the Package shell row, and the suite record names the slice's two test modules (DD #2702, DD #2703)",
+        "issue": "#2702"
       }
     ]
   },
- {
-  "path": "docs/ARCHITECTURE.md",
-  "bytes": 9088
- },
- {
-  "path": "docs/BENCHMARKS.md",
-  "bytes": 8510
- },
- {
+  {
+    "path": "docs/ARCHITECTURE.md",
+    "bytes": 9088
+  },
+  {
+    "path": "docs/BENCHMARKS.md",
+    "bytes": 8510
+  },
+  {
     "path": "docs/CONFIG.md",
     "bytes": 26689,
     "raises": [
@@ -918,14 +930,14 @@
       {
         "from": 25787,
         "to": 26689,
-        "reason": "issue #2546: CONFIG.md gains the per-model derivations entry beside the art style packs — the two file tiers, what a derivation carries, and where tuning findings land",
+        "reason": "issue #2546: CONFIG.md gains the per-model derivations entry beside the art style packs \u2014 the two file tiers, what a derivation carries, and where tuning findings land",
         "issue": "#2546"
       }
     ]
   },
- {
+  {
     "path": "docs/EXPORT.md",
-    "bytes": 22304,
+    "bytes": 22782,
     "raises": [
       {
         "from": 19554,
@@ -950,34 +962,40 @@
         "to": 22304,
         "reason": "the timing lift: pack_contract lifts fps, loop and blend beside frames and sheets (DD #2699's G2), and docs/EXPORT.md states the three keys in the contract",
         "issue": "#2704"
+      },
+      {
+        "from": 22304,
+        "to": 22782,
+        "reason": "the merge-up of origin/main (DD #2704's landing) into the sound slice: the two landings' growth unions on the shared files \u2014 EXPORT.md carries both the class guarantee and the timing lift's contract text; store.py carries both lifts (DD #2702, DD #2703, DD #2704)",
+        "issue": "#2702"
       }
     ]
   },
- {
-  "path": "docs/GAMERIGHT.md",
-  "bytes": 35558,
-  "raises": [
-   {
-    "from": 29126,
-    "to": 29366,
-    "reason": "the roadmap re-render for the current board, the GAMERIGHT.md install block rewritten for both platforms, and the code-map row naming tools/venv_paths.py (issues #1741, #1838, #1851)",
-    "issue": "#1851"
-   },
-   {
-    "from": 29321,
-    "to": 35539,
-    "reason": "the public-surface sweep adoption record (issue #2232): the dated section records the verdict-equivalence proof and the denomination that gameright sweep is the standing tool for GitHub-surface sweeps while the local guards stand",
-    "issue": "#2232"
-   },
-   {
-    "from": 35539,
-    "to": 35561,
-    "reason": "docs/GAMERIGHT.md grows by the coupling cure itself: gameright-signal joins the consumed-toolsets list and the count is corrected to seven (issue #2375)",
-    "issue": "#2375"
-   }
-  ]
- },
- {
+  {
+    "path": "docs/GAMERIGHT.md",
+    "bytes": 35558,
+    "raises": [
+      {
+        "from": 29126,
+        "to": 29366,
+        "reason": "the roadmap re-render for the current board, the GAMERIGHT.md install block rewritten for both platforms, and the code-map row naming tools/venv_paths.py (issues #1741, #1838, #1851)",
+        "issue": "#1851"
+      },
+      {
+        "from": 29321,
+        "to": 35539,
+        "reason": "the public-surface sweep adoption record (issue #2232): the dated section records the verdict-equivalence proof and the denomination that gameright sweep is the standing tool for GitHub-surface sweeps while the local guards stand",
+        "issue": "#2232"
+      },
+      {
+        "from": 35539,
+        "to": 35561,
+        "reason": "docs/GAMERIGHT.md grows by the coupling cure itself: gameright-signal joins the consumed-toolsets list and the count is corrected to seven (issue #2375)",
+        "issue": "#2375"
+      }
+    ]
+  },
+  {
     "path": "docs/INDEX.md",
     "bytes": 50973,
     "raises": [
@@ -1110,192 +1128,192 @@
       {
         "from": 50703,
         "to": 50973,
-        "reason": "issue #2561: refs pool tags land \u2014 the data layer (refs.py's verbs and assembly, the store's write-path check), the MCP and CLI surfaces, and the docs that state them (the MCP doc's refs_tag rows, the game-data design's record and selection sections, the regenerated index) grow by the change's own text",
+        "reason": "issue #2561: refs pool tags land \u2014 the data layer (refs.py's verbs and assembly, the store's write-path check), the MCP and CLI surfaces, and the docs that state them (the MCP doc's refs_tag rows, the game-data design's record and selection sections, the regenerated index) grow by the change's own text; re-banked on the merged tree over the sound slice's landing",
         "issue": "#2561"
       }
     ]
   },
- {
-  "path": "docs/ROADMAP-0.2.0.md",
-  "bytes": 13048
- },
- {
-  "path": "docs/SIZES.md",
-  "bytes": 8478
- },
- {
-  "path": "docs/SMOKE.md",
-  "bytes": 55189,
-  "raises": [
-   {
-    "from": 53412,
-    "to": 53477,
-    "reason": "the clay panel description updated for the five-side set drawn in one shared frame (issues #2009, #2012)",
-    "issue": "#2012"
-   },
-   {
-    "from": 53477,
-    "to": 53949,
-    "reason": "SMOKE.md documents the kept-run read in the command list and the reads list (#2037)",
-    "issue": "#2037"
-   },
-   {
-    "from": 53949,
-    "to": 55127,
-    "reason": "the review phase gains its bound (issue #2018): watch.py carries the review deadline, its set-aside record and the phase doc; cli.py carries the --review-timeout-seconds flag; SMOKE.md names the bound in the watch section",
-    "issue": "#2018"
-   },
-   {
-    "from": 53949,
-    "to": 54011,
-    "reason": "docs name the DD_* environment overrides the code already read (issue #1929)",
-    "issue": "#1929"
-   },
-   {
-    "from": 55127,
-    "to": 55189,
-    "reason": "the merged docs/SMOKE.md carries both this branch's review-bound bullet (issue #2018) and the DD_SMOKE_FILE sentence that landed on main under issue #1929 while this branch stood open; the join measures 55189 bytes",
-    "issue": "#2018"
-   }
-  ]
- },
- {
-  "path": "docs/STORAGE.md",
-  "bytes": 9855,
-  "raises": [
-   {
-    "from": null,
-    "to": 9131,
-    "reason": "the migration registry (issue #1948): the registry section in docs/STORAGE.md, the dd migrate row in docs/INDEX.md, and migrations.py in design/code-map.md",
-    "issue": "#1948"
-   },
-   {
-    "from": 9131,
-    "to": 9855,
-    "reason": "the cross-process concurrency contract (issue #1947): the contract is stated in game-data.md and in STORAGE.md's two-writers-at-once section",
-    "issue": "#1947"
-   }
-  ]
- },
- {
-  "path": "docs/TOOLS.md",
-  "bytes": 33341,
-  "raises": [
-   {
-    "from": 25883,
-    "to": 26004,
-    "reason": "the [ops] allow wording in CONTRIBUTING.md, docs/TOOLS.md and docs/CONFIG.md now states the pkg:op shape keyed by distribution name, as issue #1926 rules it",
-    "issue": "#1926"
-   },
-   {
-    "from": 26004,
-    "to": 28032,
-    "reason": "the TOOLS.md clip section gains the four missing tool rows, the audio-carry rule and the join manifest's audio disposition; docs_check.py gains the clip-tools guard",
-    "issue": "#1927"
-   },
-   {
-    "from": 28032,
-    "to": 28746,
-    "reason": "docs/TOOLS.md",
-    "issue": "#2077"
-   },
-   {
-    "from": 28746,
-    "to": 29609,
-    "reason": "issue #2091: the region-patch format lands — recomposed over the moved main, its doc surfaces re-raised at their composed sizes",
-    "issue": "#2091"
-   },
-   {
-    "from": 29609,
-    "to": 30623,
-    "reason": "TOOLS.md gains the master row in the Clips table, its example line and its Python-list name, as the clip-tools guard requires of a registered tool",
-    "issue": "#2073"
-   },
-   {
-    "from": 30623,
-    "to": 31336,
-    "reason": "the title-animation landing, refreshed over the #2073 master landing: edit.py, cli.py and docs/TOOLS.md grow by the dd clip title tool on the merged tree, denominated per file in design/baseline-growth.d/2078-clip-edit.json, 2078-clip-cli.json and 2078-docs-tools.json (re-drafted on the merged tree)",
-    "issue": "#2078"
-   },
-   {
-    "from": 31336,
-    "to": 32392,
-    "reason": "the TOOLS.md Clips section gains the colourmatch row, its example line and its name in the Python list, as the docs_check clip-tools guard holds the section to the registry Re-denominated at the third landing refresh onto 4d3125e26: #2078's and #2393's landed raises had moved the bases (cli 21876, edit 114882, TOOLS 31336); this change's growth composes additively on the merged tree (the TOOLS list line now also carries #2078's `title`).",
-    "issue": "#2076"
-   },
-   {
-    "from": 32392,
-    "to": 32987,
-    "reason": "issue #2074: clip moves take a named easing curve — edit.py gains the curve machinery (the generalised _ease and _curve_expr, _blend_boundary, join's curve validation and manifest field, verify_join's containment reading for curved boundaries) and cli.py gains the --curve flags and the curve in both tools' results",
-    "issue": "#2074"
-   },
-   {
-    "from": 32987,
-    "to": 33341,
-    "reason": "clip caption exports its cue list as .srt/.vtt sidecars (issue #2075)",
-    "issue": "#2075"
-   }
-  ]
- },
- {
-  "path": "docs/VRAM.md",
-  "bytes": 9558,
-  "raises": [
-   {
-    "from": 8744,
-    "to": 9342,
-    "reason": "design/file-cap-baseline.json,design/docs-baseline.json",
-    "issue": "#1950"
-   },
-   {
-    "from": 9342,
-    "to": 9558,
-    "reason": "the VRAM sync (issue #2110): vram_check gains the --write mode and the Fits judgement; VRAM.md's intro and the generated-files inventory row name the write",
-    "issue": "#2110"
-   }
-  ]
- },
- {
-  "path": "docs/decisions.md",
-  "bytes": 15923,
-  "raises": [
-   {
-    "from": 15222,
-    "to": 15923,
-    "reason": "the cutover's decision entry stands at the head of the log (#2477): the studio in one form, the legacy tree deleted, the bundle sentence carried forward",
-    "issue": "#2477"
-   },
-   {
-    "from": 13706,
-    "to": 14092,
-    "reason": "the decisions log records that articulation and identity are named checks, decided against the subject's reference pictures, and that they stay off the one-image review",
-    "issue": "#2113"
-   },
-   {
-    "from": 14092,
-    "to": 15222,
-    "reason": "the served demo (issue #2456), re-saved on the merged tree: the demo flag and its public-name declaration on the CLI and the serving shell; the front door, config and decision records of the same change",
-    "issue": "#2456"
-   }
-  ]
- },
- {
-  "path": "docs/design/design-questions.md",
-  "bytes": 18648
- },
- {
-  "path": "docs/field-notes/README.md",
-  "bytes": 4041,
-  "raises": [
-   {
-    "from": null,
-    "to": 4041,
-    "reason": "Issue #2109: the field-notes README index is membership-generated by tools/docs_gen.py and enters the docs baseline at its standing size; the raise is denominated in design/baseline-growth.d/2109-2109-field-notes-readme.json",
-    "issue": "#2109"
-   }
-  ]
- },
- {
+  {
+    "path": "docs/ROADMAP-0.2.0.md",
+    "bytes": 13048
+  },
+  {
+    "path": "docs/SIZES.md",
+    "bytes": 8478
+  },
+  {
+    "path": "docs/SMOKE.md",
+    "bytes": 55189,
+    "raises": [
+      {
+        "from": 53412,
+        "to": 53477,
+        "reason": "the clay panel description updated for the five-side set drawn in one shared frame (issues #2009, #2012)",
+        "issue": "#2012"
+      },
+      {
+        "from": 53477,
+        "to": 53949,
+        "reason": "SMOKE.md documents the kept-run read in the command list and the reads list (#2037)",
+        "issue": "#2037"
+      },
+      {
+        "from": 53949,
+        "to": 55127,
+        "reason": "the review phase gains its bound (issue #2018): watch.py carries the review deadline, its set-aside record and the phase doc; cli.py carries the --review-timeout-seconds flag; SMOKE.md names the bound in the watch section",
+        "issue": "#2018"
+      },
+      {
+        "from": 53949,
+        "to": 54011,
+        "reason": "docs name the DD_* environment overrides the code already read (issue #1929)",
+        "issue": "#1929"
+      },
+      {
+        "from": 55127,
+        "to": 55189,
+        "reason": "the merged docs/SMOKE.md carries both this branch's review-bound bullet (issue #2018) and the DD_SMOKE_FILE sentence that landed on main under issue #1929 while this branch stood open; the join measures 55189 bytes",
+        "issue": "#2018"
+      }
+    ]
+  },
+  {
+    "path": "docs/STORAGE.md",
+    "bytes": 9855,
+    "raises": [
+      {
+        "from": null,
+        "to": 9131,
+        "reason": "the migration registry (issue #1948): the registry section in docs/STORAGE.md, the dd migrate row in docs/INDEX.md, and migrations.py in design/code-map.md",
+        "issue": "#1948"
+      },
+      {
+        "from": 9131,
+        "to": 9855,
+        "reason": "the cross-process concurrency contract (issue #1947): the contract is stated in game-data.md and in STORAGE.md's two-writers-at-once section",
+        "issue": "#1947"
+      }
+    ]
+  },
+  {
+    "path": "docs/TOOLS.md",
+    "bytes": 33341,
+    "raises": [
+      {
+        "from": 25883,
+        "to": 26004,
+        "reason": "the [ops] allow wording in CONTRIBUTING.md, docs/TOOLS.md and docs/CONFIG.md now states the pkg:op shape keyed by distribution name, as issue #1926 rules it",
+        "issue": "#1926"
+      },
+      {
+        "from": 26004,
+        "to": 28032,
+        "reason": "the TOOLS.md clip section gains the four missing tool rows, the audio-carry rule and the join manifest's audio disposition; docs_check.py gains the clip-tools guard",
+        "issue": "#1927"
+      },
+      {
+        "from": 28032,
+        "to": 28746,
+        "reason": "docs/TOOLS.md",
+        "issue": "#2077"
+      },
+      {
+        "from": 28746,
+        "to": 29609,
+        "reason": "issue #2091: the region-patch format lands \u2014 recomposed over the moved main, its doc surfaces re-raised at their composed sizes",
+        "issue": "#2091"
+      },
+      {
+        "from": 29609,
+        "to": 30623,
+        "reason": "TOOLS.md gains the master row in the Clips table, its example line and its Python-list name, as the clip-tools guard requires of a registered tool",
+        "issue": "#2073"
+      },
+      {
+        "from": 30623,
+        "to": 31336,
+        "reason": "the title-animation landing, refreshed over the #2073 master landing: edit.py, cli.py and docs/TOOLS.md grow by the dd clip title tool on the merged tree, denominated per file in design/baseline-growth.d/2078-clip-edit.json, 2078-clip-cli.json and 2078-docs-tools.json (re-drafted on the merged tree)",
+        "issue": "#2078"
+      },
+      {
+        "from": 31336,
+        "to": 32392,
+        "reason": "the TOOLS.md Clips section gains the colourmatch row, its example line and its name in the Python list, as the docs_check clip-tools guard holds the section to the registry Re-denominated at the third landing refresh onto 4d3125e26: #2078's and #2393's landed raises had moved the bases (cli 21876, edit 114882, TOOLS 31336); this change's growth composes additively on the merged tree (the TOOLS list line now also carries #2078's `title`).",
+        "issue": "#2076"
+      },
+      {
+        "from": 32392,
+        "to": 32987,
+        "reason": "issue #2074: clip moves take a named easing curve \u2014 edit.py gains the curve machinery (the generalised _ease and _curve_expr, _blend_boundary, join's curve validation and manifest field, verify_join's containment reading for curved boundaries) and cli.py gains the --curve flags and the curve in both tools' results",
+        "issue": "#2074"
+      },
+      {
+        "from": 32987,
+        "to": 33341,
+        "reason": "clip caption exports its cue list as .srt/.vtt sidecars (issue #2075)",
+        "issue": "#2075"
+      }
+    ]
+  },
+  {
+    "path": "docs/VRAM.md",
+    "bytes": 9558,
+    "raises": [
+      {
+        "from": 8744,
+        "to": 9342,
+        "reason": "design/file-cap-baseline.json,design/docs-baseline.json",
+        "issue": "#1950"
+      },
+      {
+        "from": 9342,
+        "to": 9558,
+        "reason": "the VRAM sync (issue #2110): vram_check gains the --write mode and the Fits judgement; VRAM.md's intro and the generated-files inventory row name the write",
+        "issue": "#2110"
+      }
+    ]
+  },
+  {
+    "path": "docs/decisions.md",
+    "bytes": 15923,
+    "raises": [
+      {
+        "from": 15222,
+        "to": 15923,
+        "reason": "the cutover's decision entry stands at the head of the log (#2477): the studio in one form, the legacy tree deleted, the bundle sentence carried forward",
+        "issue": "#2477"
+      },
+      {
+        "from": 13706,
+        "to": 14092,
+        "reason": "the decisions log records that articulation and identity are named checks, decided against the subject's reference pictures, and that they stay off the one-image review",
+        "issue": "#2113"
+      },
+      {
+        "from": 14092,
+        "to": 15222,
+        "reason": "the served demo (issue #2456), re-saved on the merged tree: the demo flag and its public-name declaration on the CLI and the serving shell; the front door, config and decision records of the same change",
+        "issue": "#2456"
+      }
+    ]
+  },
+  {
+    "path": "docs/design/design-questions.md",
+    "bytes": 18648
+  },
+  {
+    "path": "docs/field-notes/README.md",
+    "bytes": 4041,
+    "raises": [
+      {
+        "from": null,
+        "to": 4041,
+        "reason": "Issue #2109: the field-notes README index is membership-generated by tools/docs_gen.py and enters the docs baseline at its standing size; the raise is denominated in design/baseline-growth.d/2109-2109-field-notes-readme.json",
+        "issue": "#2109"
+      }
+    ]
+  },
+  {
     "path": "docs/field-notes/practice/generated-files.md",
     "bytes": 10286,
     "raises": [
