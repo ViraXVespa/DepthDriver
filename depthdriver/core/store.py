@@ -1558,7 +1558,8 @@ def pack_contract(doc: dict, exported: dict, chosen: list[str]) -> None:
     """Lift well-known field keys into the game contract. A value of the wrong type stays out.
 
     Keys: stats (scalars), dialog.lines, any section's sounds and rules, equipment.paperdoll,
-    offsets.offsets, frames and sheets (animation first, then any section), views, panels.
+    offsets.offsets, frames and sheets (animation first, then any section), the timing —
+    fps, loop and blend (same source order) — views, panels.
     """
     stats = {k: v for k, v in _section_data(doc, "stats", chosen).items() if isinstance(v, (str, int, float))}
     if stats:
@@ -1598,6 +1599,22 @@ def pack_contract(doc: dict, exported: dict, chosen: list[str]) -> None:
         exported["frames"] = frames
     if isinstance(sheets, list):
         exported["sheets"] = sheets
+    # The timing the frames play by (issue #2704, DD #2699's G2): fps,
+    # loop and blend are stated by the type that states the frames —
+    # the VFX type states all three as fields of the section that
+    # carries its frames — and lift the same way, each key on its own:
+    # the animation section first, then the first carried section that
+    # states it in the right shape. The section's own statement stands
+    # untouched; the lift copies the keys up, it does not move them.
+    ok_fps = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool)  # noqa: E731
+    for key, ok in (("fps", ok_fps), ("loop", lambda v: isinstance(v, bool)),
+                    ("blend", lambda v: isinstance(v, str))):
+        value = _section_data(doc, "animation", chosen).get(key)
+        if not ok(value):
+            value = next((_section_data(doc, n, chosen)[key] for n in chosen
+                          if ok(_section_data(doc, n, chosen).get(key))), None)
+        if ok(value):
+            exported[key] = value
     views = _view_set(doc, chosen)
     if views is not None:
         exported["views"] = views

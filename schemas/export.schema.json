@@ -66,6 +66,18 @@
     "sheets": {
       "type": "array"
     },
+    "fps": {
+      "description": "The frame rate the subject's frames play at, lifted from the section that states it (the VFX type states it as a field of its art step). Present only when a carried section states it.",
+      "type": "number"
+    },
+    "loop": {
+      "description": "Whether the subject's clip loops, lifted from the section that states it. Present only when a carried section states it.",
+      "type": "boolean"
+    },
+    "blend": {
+      "description": "How the subject's frames blend with what is behind them (the VFX type's words: \"normal\", or \"add\" for additive), lifted from the section that states it. Present only when a carried section states it.",
+      "type": "string"
+    },
     "paperdoll": {
       "type": "array"
     },

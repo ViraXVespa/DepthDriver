@@ -74,6 +74,7 @@ names. `data.json` is written by `dd data export` (the MCP
 | `areas` | the section names this document carries |
 | `sections` | the sections themselves, below |
 | `frames`, `sheets`, `paperdoll`, `rules`, `dialog`, `audio`, `stats` | the lifted keys, below — always present, empty when nothing qualifies |
+| `fps`, `loop`, `blend` | **optional** — the timing the subject's frames play by, present only when a carried section states them; see the lifted keys, below |
 | `views` | **optional** — present only when the subject declares a linked view set (a building's exterior/interior pictures and its doors); see the lifted keys, below |
 | `panels` | **optional** — present only when the subject declares a panel set (a story scene's panels, with each panel's picture and any character slot's placement and layers); see the lifted keys, below |
 | `exported_at` | when this document was written (same stamp as its index row) |
@@ -131,6 +132,18 @@ in `sections`, untouched).
   object) and `sheets` (a list of strings and/or objects); if the
   animation section provides neither, the first carried section that
   provides each is used.
+- **`fps` / `loop` / `blend`** — the timing the subject's frames play
+  by: the frame rate, whether the clip loops, and how its frames
+  blend with what is behind them (`normal`, or `add` — additive
+  blending, where the effect's colours are added to whatever is
+  behind it). They are stated by the type that states the frames —
+  the VFX type states all three as fields of its art step — and lift
+  the same way as `frames`/`sheets`, each key on its own: the
+  `animation` section first, then the first carried section that
+  states it in the right shape (a number, a boolean, a word). Each
+  key is present only when a carried section states it; the whole
+  set is absent when none does. The sections' own statements stand
+  untouched — the lift copies the keys up, it does not move them.
 - **`views`** — the linked view set the first carried section declares
   in its `views` table (a building's exterior and interior pictures),
   with the same section's `entries` table (its doors). An object with
