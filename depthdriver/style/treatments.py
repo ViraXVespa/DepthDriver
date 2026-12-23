@@ -97,10 +97,13 @@ TREATMENT_KINDS = {
     "blur": {"nature": "post", "order": 10},
     "chromatic-aberration": {"nature": "post", "order": 20},
     "glitch": {"nature": "post", "order": 30},
+    "block-glitch": {"nature": "post", "order": 35},
     "vignette": {"nature": "post", "order": 40},
     "color-grade": {"nature": "post", "order": 50},
     "monochrome": {"nature": "post", "order": 60},
+    "posterise": {"nature": "post", "order": 65},
     "grain": {"nature": "post", "order": 70},
+    "negative": {"nature": "post", "order": 75},
 }
 
 # Which kinds read the row's `look`: a generative kind's look is its

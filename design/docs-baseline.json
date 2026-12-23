@@ -607,7 +607,7 @@
   },
   {
     "path": "design/mcp-server.md",
-    "bytes": 133900,
+    "bytes": 133935,
     "raises": [
       {
         "from": 99404,
@@ -782,6 +782,12 @@
         "to": 133900,
         "reason": "the agent-surface friction slice (issues #2716, #2717): every MCP root tool's surface states each operation's arguments beside its purpose, composed from the operation's own schema (depthdriver/mcp/server.py; the generated inventory in design/mcp-server.md grows with the statements), and the agent backend's answer wait re-reads an answer file that does not parse yet instead of ending the job (depthdriver/drivers/backends.py)",
         "issue": "#2716"
+      },
+      {
+        "from": 133900,
+        "to": 133935,
+        "reason": "DD #2718: the film-grammar treat kinds (block-glitch, posterise, negative) and the treat op's absolute output path grow treat.py, treatments.py and the imaging CLI",
+        "issue": "#2718"
       }
     ]
   },
@@ -1099,7 +1105,7 @@
   },
   {
     "path": "docs/INDEX.md",
-    "bytes": 62535,
+    "bytes": 62570,
     "raises": [
       {
         "from": 44717,
@@ -1244,6 +1250,12 @@
         "to": 62535,
         "reason": "the agent-surface friction slice (issues #2716, #2717): every MCP root tool's surface states each operation's arguments beside its purpose, composed from the operation's own schema (depthdriver/mcp/server.py; the generated inventory in design/mcp-server.md grows with the statements), and the agent backend's answer wait re-reads an answer file that does not parse yet instead of ending the job (depthdriver/drivers/backends.py)",
         "issue": "#2716"
+      },
+      {
+        "from": 62535,
+        "to": 62570,
+        "reason": "DD #2718: the film-grammar treat kinds (block-glitch, posterise, negative) and the treat op's absolute output path grow treat.py, treatments.py and the imaging CLI",
+        "issue": "#2718"
       }
     ]
   },

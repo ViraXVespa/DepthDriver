@@ -1475,7 +1475,7 @@
   },
   {
     "path": "depthdriver/imaging/cli.py",
-    "bytes": 123788,
+    "bytes": 124157,
     "raises": [
       {
         "from": 118368,
@@ -1488,6 +1488,12 @@
         "to": 123788,
         "reason": "the treatments system grows the files it extends: the scene check, the imaging CLI op table, the panel composition call sites, the film compile and job; design/story-scenes.md gains the treatments section",
         "issue": "#2550"
+      },
+      {
+        "from": 123788,
+        "to": 124157,
+        "reason": "DD #2718: the film-grammar treat kinds (block-glitch, posterise, negative) and the treat op's absolute output path grow treat.py, treatments.py and the imaging CLI",
+        "issue": "#2718"
       }
     ]
   },
@@ -1605,13 +1611,19 @@
   },
   {
     "path": "depthdriver/imaging/treat.py",
-    "bytes": 10234,
+    "bytes": 12362,
     "raises": [
       {
         "from": null,
         "to": 10234,
         "reason": "the treatments system grows the files it extends: the scene check, the imaging CLI op table, the panel composition call sites, the film compile and job; design/story-scenes.md gains the treatments section",
         "issue": "#2550"
+      },
+      {
+        "from": 10234,
+        "to": 12362,
+        "reason": "DD #2718: the film-grammar treat kinds (block-glitch, posterise, negative) and the treat op's absolute output path grow treat.py, treatments.py and the imaging CLI",
+        "issue": "#2718"
       }
     ]
   },
@@ -2944,7 +2956,7 @@
   },
   {
     "path": "depthdriver/style/treatments.py",
-    "bytes": 12440,
+    "bytes": 12592,
     "raises": [
       {
         "from": null,
@@ -2957,6 +2969,12 @@
         "to": 12440,
         "reason": "issue #2546: treatment_words and spoken_treatments take a derivation's treatment frames at the seam \u2014 the kind's frame spoken with the derivation's look and strength words standing in for the neutral ones",
         "issue": "#2546"
+      },
+      {
+        "from": 12440,
+        "to": 12592,
+        "reason": "DD #2718: the film-grammar treat kinds (block-glitch, posterise, negative) and the treat op's absolute output path grow treat.py, treatments.py and the imaging CLI",
+        "issue": "#2718"
       }
     ]
   },
