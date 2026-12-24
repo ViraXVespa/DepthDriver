@@ -163,6 +163,25 @@ steps:
       kind: number
       step: 0.5
       help: How long this panel's clip runs, in seconds — the panel's hold, in the units the film leg consumes. The compiled segment carries it over the run's one length, and the panel's spoken lines fit to it. Leave blank to say nothing — the run's length stands, or the workflow's saved length where the run names none.
+    - key: transition
+      label: Transition into this panel
+      kind: choice
+      options:
+      - cut
+      - dissolve
+      - fade
+      - match
+      labels:
+        cut: Cut
+        dissolve: Dissolve
+        fade: Fade (through black)
+        match: Match cut
+      help: How the film moves from the panel before this one into this one, when the scene is finished to film (issue #2544) — a dissolve for time passing, a fade to black at a scene's end, a match cut on the token changing hands, a hard cut for a shock. The assembly carries it in the film plan and the join leg executes it; a transition is composited in post, never drawn, so no packet speaks it. Leave blank for a plain cut — the first panel of a scene has nothing before it, and its transition names nothing. It rides the export as the table's own data, for consumers that play scenes.
+    - key: transition_seconds
+      label: Transition length (seconds)
+      kind: number
+      step: 0.5
+      help: How long this panel's transition runs, in seconds — only a dissolve or a fade takes one. Leave blank for a cut or a match cut, which are splices and take no length.
     - key: clip
       label: Make a clip
       kind: bool

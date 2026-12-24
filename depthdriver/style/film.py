@@ -138,6 +138,49 @@ def row_wants_clip(row: dict) -> bool:
     return bool(value)
 
 
+def row_transition(row: dict) -> dict:
+    """A panel row's authored transition into it (issue #2544), read
+    tolerantly as the film's data: {kind, seconds} — the kind one of
+    the vocabulary's (style/panels.py PANEL_TRANSITIONS), a row
+    naming none or one the vocabulary does not hold reading as a
+    plain cut, and the length standing only where the kind takes
+    one, as a number of seconds more than none. A row the check
+    would name — an unknown kind, a length standing on a splice, a
+    dissolve with no length — reads here as the nearest executable
+    form; naming it is `dd check`'s work. The transition is data the
+    assembly and the join leg read; it is never spoken in a packet —
+    transitions are composited in post, never rendered."""
+    from depthdriver.style.panels import PANEL_TRANSITIONS
+
+    kind = (row or {}).get("transition")
+    kind = kind.strip() if isinstance(kind, str) else kind
+    if kind not in PANEL_TRANSITIONS:
+        return {"kind": "cut", "seconds": None}
+    if not PANEL_TRANSITIONS[kind]:
+        return {"kind": kind, "seconds": None}
+    raw = (row or {}).get("transition_seconds")
+    seconds = None
+    if raw is not None and not isinstance(raw, bool):
+        try:
+            parsed = float(str(raw).strip())
+        except (TypeError, ValueError):
+            parsed = None
+        if parsed is not None and parsed > 0:
+            seconds = parsed
+    return {"kind": kind, "seconds": seconds}
+
+
+def plan_boundaries(plan: dict) -> list[dict]:
+    """A compiled plan's boundaries, in order (issue #2544): the
+    transition into each segment after the first, as {kind, seconds}
+    — the list the join leg executes, one boundary per splice
+    between the plan's segments. The first segment's own transition
+    names nothing (nothing stands before it in the plan) and does
+    not appear."""
+    return [dict(s.get("transition") or {"kind": "cut", "seconds": None})
+            for s in (plan or {}).get("segments") or []][1:]
+
+
 def row_seconds(row: dict) -> float | None:
     """A panel row's authored length in seconds (issue #2540), or
     None when the row states none the compile can stand behind —
@@ -446,6 +489,7 @@ def _segment(game, store, doc: dict, step: str, rows: list[dict], row: dict,
                "treatments": frame_post,
                "treatment_notes": treatment_notes,
                "seconds": seconds, "takes": takes,
+               "transition": row_transition(row),
                "lines": lines}
     if derivation:
         # The run record's naming (issue #2546): the segment names
@@ -493,6 +537,12 @@ def compile_scene(game, store, doc: dict, step: str, *, seconds: float | None = 
         segments.append(_segment(game, store, doc, step, rows, row,
                                  seconds=seconds, takes=takes, adjust=adjust,
                                  derivation=derivation, notes=notes))
+    if segments:
+        # The first filmed panel's transition names the move from
+        # the panel before it in the table, but in the plan nothing
+        # stands before it: it carries a cut, and the transitions
+        # that join the plan are the later segments' own.
+        segments[0]["transition"] = {"kind": "cut", "seconds": None}
     return {"schema": "dd.film-plan/1", "subject": doc.get("id"), "step": step,
             "model": model, "derivation": deriv_mod.record_name(derivation),
             "segments": segments, "notes": notes}
