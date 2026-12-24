@@ -379,6 +379,80 @@ class AuthoredTransitions(FilmCase):
             {"kind": "cut", "seconds": None})
 
 
+class CrossPanelState(FilmCase):
+    """Issues #2566, #2565: a panel row can stand as another row,
+    composed by inheritance with its stated difference applied; and
+    a scene's props carry state from panel to panel, the state
+    riding each segment as data."""
+
+    def setUp(self):
+        super().setUp()
+        doc = self.store.load("caught-at-the-bins")
+        panels = [dict(r) for r in PANELS]
+        panels[2] = {"id": "offer", "same_as": "caught",
+                     "changes": "Her arms are unfolded, and she is "
+                                "smiling.",
+                     "clip": True}
+        doc["sections"]["panels"]["data"] = {
+            "panels": panels,
+            "props": [
+                {"panel": "bins", "prop": "cards", "count": 21,
+                 "position": "spread across the table"},
+                {"panel": "offer", "prop": "cards", "count": 18},
+            ]}
+        self.store.save(doc)
+        self.doc = self.store.load("caught-at-the-bins")
+        for pid in ("bins", "caught", "offer"):
+            self.approve_picture(pid)
+
+    def test_the_referencing_panel_composes_by_inheritance(self):
+        plan = film_comp.compile_scene(self.game, self.store, self.doc,
+                                       "panels")
+        offer = next(s for s in plan["segments"]
+                     if s["panel"] == "offer")
+        # The source panel's own words stand in the segment...
+        self.assertIn("The receptionist, arms folded, looking down",
+                      offer["prompt"])
+        self.assertIn(SUMMARY, offer["prompt"])
+        # ...with the stated difference applied as its own sentence.
+        self.assertIn("Her arms are unfolded, and she is smiling.",
+                      offer["prompt"])
+
+    def test_the_effective_row_inherits_and_the_rows_own_words_win(self):
+        fields = self.doc["sections"]["panels"]["data"]
+        row = panel_comp.panel_row(fields, "offer")
+        eff = panel_comp.effective_row(fields, row)
+        self.assertEqual(eff["description"],
+                         "The receptionist, arms folded, looking down.")
+        self.assertEqual(eff["cast"], ["guild-receptionist"])
+        self.assertEqual(eff["framing"], "close two-shot")
+        own = panel_comp.effective_row(
+            fields, {"id": "offer", "same_as": "caught",
+                     "description": "Her hands, open on the table."})
+        self.assertEqual(own["description"],
+                         "Her hands, open on the table.")
+        plain = panel_comp.effective_row(fields, PANELS[0])
+        self.assertEqual(plain["description"], PANELS[0]["description"])
+
+    def test_prop_state_rides_each_segment_as_data(self):
+        plan = film_comp.compile_scene(self.game, self.store, self.doc,
+                                       "panels")
+        by_panel = {s["panel"]: s for s in plan["segments"]}
+        self.assertEqual(by_panel["bins"]["props"],
+                         [{"prop": "cards", "count": 21,
+                           "position": "spread across the table"}])
+        # Nothing restates the cards on 'caught': their state stands
+        # as the last panel set it.
+        self.assertEqual(by_panel["caught"]["props"],
+                         [{"prop": "cards", "count": 21,
+                           "position": "spread across the table"}])
+        # 'offer' changes the count; the position it does not
+        # restate carries forward.
+        self.assertEqual(by_panel["offer"]["props"],
+                         [{"prop": "cards", "count": 18,
+                           "position": "spread across the table"}])
+
+
 class LayeredSegment(FilmCase):
     """A segment's prompt is the panel's own composition, so the
     scene's layers ride the film leg's packets on the same words

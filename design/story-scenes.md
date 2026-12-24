@@ -414,6 +414,46 @@ boundary to its own recorded fade. The columns ride the export as
 the table's own data, like every panel field, for consumers that
 play scenes.
 
+**Panels that stand as other panels (issue #2566).** A panel row
+can name the panel it stands as (`same_as`) and state in its own
+words what changes (`changes`): the same frame again, minus the
+cards; the same lyric, in a new lock — the storyboard's form of
+the refrain. The composition resolves the row it composes from
+(the *effective row*, `style/panels.py`): the picture fields —
+description, cast, environment, player framing, the camera fields
+and the action — are inherited from the named panel, a reference
+resolving up its chain to the panel that stands alone, and the
+referencing row's own stated fields stand over the inherited
+ones. The production fields (a length, a transition, the clip
+ask, the slot geometry) are never inherited: a refrain returns as
+a new panel of the film, not as the same take. The stated
+difference speaks as the composition's closing sentence, after
+everything inherited — the sameness is the picture, the difference
+is said aloud. `dd check` judges the references like the rest of
+the panel graph: a source the scene does not declare, a panel
+standing as itself, a circle of references, and a stated
+difference standing with no panel it differs from are each a
+problem in plain words.
+
+**Prop states (issue #2565).** A scene's props stand as stateful
+elements in a table of their own on the panels step: a row sets
+one prop's state on one panel — its count, its position, its
+arrangement. A prop's state carries forward from the panel that
+set it until a later panel's row changes it, field by field: a
+row restating only the count leaves the position standing as it
+was. The state standing in a panel rides that panel's film
+segment as data (`props`), never as words the prompt speaks — the
+counts a shot's content turns on (cards dealt, re-dealt and
+counted) are held by the record exactly, so a miscount between
+panels is a difference in data the tooling can read, not a drift
+in prose it cannot. `dd check` judges the table like the
+placements: a row's panel declared, its prop named, one panel
+setting one prop once, and a count a whole number, none or more.
+The panel reference above is the mechanism the prop table's
+carry-forward stands beside: a referencing panel inherits its
+source's picture, and the props' state at that panel is read from
+the table in panel order, whichever panel's words composed it.
+
 **Treatments on a scene (issue #2550).** A scene may also author
 *treatments*: named effects over a span of the scene — a style shift,
 chromatic aberration, a colour grade, grain, glitch, monochrome,
