@@ -252,8 +252,15 @@ def run_check(game, how: str = "") -> dict:
         problem(exc)
     for p in recipe_tag_problems(game):
         problem(p)
+    # Duplicated material in a composed packet is a naming, not a
+    # breakage (issue #2777): the packet stands and sends as composed,
+    # the way a cross-register term stands — so the duplication check's
+    # namings ride as notes beside the warnings, where a problem would
+    # refuse games whose recipes restate the lock's words, the shipped
+    # template's own among them (its count stands as the check's first
+    # finding, on the landing record).
     for p in packet_duplication_problems(game):
-        problem(p)
+        note(p)
     try:
         store = Store(game, Layout.real(game))
 

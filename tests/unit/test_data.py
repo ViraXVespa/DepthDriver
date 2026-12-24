@@ -487,7 +487,11 @@ class DataLayer(GameCase):
         problems = [p for p in packet_duplication_problems(game) if "coin/art" in p]
         self.assertEqual(len(problems), 1, problems)
         self.assertIn("shiny and bright", problems[0])
-        self.assertTrue(any("shiny and bright" in p for p in run_check(game, "test")["problems"]))
+        # The naming rides in dd check as a note, not a problem: the
+        # packet stands as composed, so the check stays ok on it.
+        result = run_check(game, "test")
+        self.assertTrue(any("shiny and bright" in n for n in result["notes"]))
+        self.assertFalse(any("shiny and bright" in p for p in result["problems"]))
 
 
 class SetFieldsSingleSave(RootCase):
