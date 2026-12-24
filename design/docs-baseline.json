@@ -49,7 +49,7 @@
   },
   {
     "path": "README.md",
-    "bytes": 30704,
+    "bytes": 30734,
     "raises": [
       {
         "from": 28376,
@@ -98,12 +98,18 @@
         "to": 30704,
         "reason": "README grew by the concept-doc pointers and the public demo-link cure (issue #2674)",
         "issue": "#2674"
+      },
+      {
+        "from": 30704,
+        "to": 30734,
+        "reason": "Roadmap regeneration for DD #276: multi-angle-gen flips to done with the confirmation in its want text; ROADMAP.md and the README roadmap block grow by the item's confirmation text and the refreshed counts",
+        "issue": "#276"
       }
     ]
   },
   {
     "path": "ROADMAP.md",
-    "bytes": 111971,
+    "bytes": 112191,
     "raises": [
       {
         "from": 45915,
@@ -122,6 +128,12 @@
         "to": 111971,
         "reason": "the roadmap render carries DD #2517's new item (M17, studio-rebuild) and the code-map declares the GameRight prove row for the routes join (#2517, #2367)",
         "issue": "#2517"
+      },
+      {
+        "from": 111971,
+        "to": 112191,
+        "reason": "Roadmap regeneration for DD #276: multi-angle-gen flips to done with the confirmation in its want text; ROADMAP.md and the README roadmap block grow by the item's confirmation text and the refreshed counts",
+        "issue": "#276"
       }
     ]
   },

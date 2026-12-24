@@ -1620,11 +1620,19 @@ items:
     title: "Close out multi-angle-gen (M5): real-guide proof of the guide-render loop"
     milestone: M23
     issue: 276
-    status: planned
+    status: done
     group: vl-tuning-line
     want: >-
       Close out the roadmap item `multi-angle-gen` (M5) with its owed
-      real-guide proof.
+      real-guide proof. Done 2026-12-23: the proof stood as run — a real
+      subject built through the normal machinery, guide pictures from its own
+      mesh, the studio action run once per facing over its real guide, the
+      kept drawings viewed as the same subject from genuinely different
+      viewpoints — and the adherence leg clears on the earned line (MIN_IOU
+      0.80, weighed under issue #2687): all eight post-fix reads clear it,
+      descriptive 0.955 / 0.912 / 0.963 / 0.974 and no-words 0.957 / 0.881 /
+      0.960 / 0.985. Confirmation on main's weighing (issue #276, 2026-12-23);
+      `multi-angle-gen` stands done.
   - id: guide-redraw-adherence-on-real-mesh-guides-falls-short-of
     title: Guide-redraw adherence on real mesh guides falls short of the guide-check bar
     milestone: M23
