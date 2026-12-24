@@ -619,7 +619,7 @@
   },
   {
     "path": "design/mcp-server.md",
-    "bytes": 133935,
+    "bytes": 133970,
     "raises": [
       {
         "from": 99404,
@@ -800,6 +800,12 @@
         "to": 133935,
         "reason": "DD #2718: the film-grammar treat kinds (block-glitch, posterise, negative) and the treat op's absolute output path grow treat.py, treatments.py and the imaging CLI",
         "issue": "#2718"
+      },
+      {
+        "from": 133935,
+        "to": 133970,
+        "reason": "DD #2715: the refusal answer form grows the agent backend, the run-answer CLI, the MCP generate_answer surface and the generate job's record",
+        "issue": "#2715"
       }
     ]
   },
@@ -1117,7 +1123,7 @@
   },
   {
     "path": "docs/INDEX.md",
-    "bytes": 62570,
+    "bytes": 62677,
     "raises": [
       {
         "from": 44717,
@@ -1268,6 +1274,12 @@
         "to": 62570,
         "reason": "DD #2718: the film-grammar treat kinds (block-glitch, posterise, negative) and the treat op's absolute output path grow treat.py, treatments.py and the imaging CLI",
         "issue": "#2718"
+      },
+      {
+        "from": 62570,
+        "to": 62677,
+        "reason": "DD #2715: the refusal answer form grows the agent backend, the run-answer CLI, the MCP generate_answer surface and the generate job's record",
+        "issue": "#2715"
       }
     ]
   },

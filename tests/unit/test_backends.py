@@ -272,6 +272,104 @@ class AgentSession(LoadedGameCase):
             B.write_answer(self.root / "nowhere", [_png(self.root / "x.png")])
 
 
+class RefusalAnswer(AgentSession):
+    """Issue #2715: a refusal is an answer. The answering side whose
+    tools decline a request answers the refusal — kind and the
+    route's own message — and the run ends with the refusal standing
+    as structured panel-level state, not as a timeout or a malformed
+    answer."""
+
+    def _execute_with(self, session: Path, request: dict, timeout=5):
+        plan = R.plan(self.game, "still", type_id="coin", step="art", seed=1)
+        backend = B.AgentBackend(capabilities=B.CAPABILITIES)
+        return backend.execute(self.game, plan, kind="still", dest=None,
+                               timeout=timeout, cancelled=None, replan=None,
+                               emit=None, session_dir=session, request=request)
+
+    def _session_with_request(self, panel: str | None = None):
+        session = self.root / "session"
+        session.mkdir()
+        plan = R.plan(self.game, "still", type_id="coin", step="art", seed=1)
+        request = B.request_from_plan(plan, type_id="coin", step="art",
+                                      subject=None)
+        if panel:
+            request["panel"] = panel
+        (session / B.REQUEST_FILE).write_text(json.dumps(request),
+                                              encoding="utf-8")
+        return session, request
+
+    def test_a_refusal_answer_ends_the_run_as_structured_state(self):
+        session, request = self._session_with_request(panel="S26")
+        B.refuse_answer(session, kind="integrity_check_failed",
+                        message="The image request was blocked by a safety check.",
+                        panel="S26")
+        with self.assertRaises(B.RefusalError) as caught:
+            self._execute_with(session, request)
+        exc = caught.exception
+        self.assertEqual(exc.panel, "S26")
+        self.assertEqual(exc.kind, "integrity_check_failed")
+        self.assertEqual(exc.message,
+                         "The image request was blocked by a safety check.")
+        self.assertEqual(exc.record,
+                         {"panel": "S26", "route": "agent",
+                          "refusal": {"kind": "integrity_check_failed",
+                                      "message": "The image request was blocked "
+                                                 "by a safety check."}})
+        self.assertIn("S26", str(exc))
+        self.assertIn("integrity_check_failed", str(exc))
+
+    def test_the_step_request_names_the_refusal_answer(self):
+        session_root = self.root / "sessions"
+        backend = B.AgentBackend(tool="declared-tool",
+                                 capabilities=B.CAPABILITIES,
+                                 session_root=session_root)
+        thread, box = self._run_in_thread(backend, type_id="coin", step="art",
+                                          seed=3)
+        request_path = self._wait_for_request(session_root)
+        request = json.loads(request_path.read_text(encoding="utf-8"))
+        self.assertIn("refused", request["answer"])
+        self.assertIn("safety check", request["answer"])
+        B.refuse_answer(request_path.parent, kind="integrity_check_failed",
+                        message="blocked")
+        thread.join(15)
+        self.assertIsInstance(box.get("error"), B.RefusalError)
+
+    def test_a_refusal_naming_another_panel_is_refused_in_plain_words(self):
+        session, request = self._session_with_request(panel="S26")
+        B.refuse_answer(session, kind="integrity_check_failed",
+                        message="blocked", panel="S27")
+        with self.assertRaises(B.BackendError) as caught:
+            self._execute_with(session, request)
+        self.assertNotIsInstance(caught.exception, B.RefusalError)
+        self.assertIn("names panel S27", str(caught.exception))
+
+    def test_an_answer_naming_both_artifacts_and_a_refusal_is_refused(self):
+        session, request = self._session_with_request()
+        made = _png(self.root / "made" / "coin.png", colour=(10, 120, 200))
+        (session / B.ANSWER_FILE).write_text(json.dumps(
+            {"artifacts": [{"file": str(made)}],
+             "refused": {"kind": "integrity_check_failed", "message": "blocked"}}),
+            encoding="utf-8")
+        with self.assertRaises(B.BackendError) as caught:
+            self._execute_with(session, request)
+        self.assertIn("one or the other", str(caught.exception))
+
+    def test_a_refusal_without_its_kind_or_message_is_refused(self):
+        session, request = self._session_with_request()
+        (session / B.ANSWER_FILE).write_text(json.dumps(
+            {"refused": {"kind": "", "message": "blocked"}}), encoding="utf-8")
+        with self.assertRaises(B.BackendError) as caught:
+            self._execute_with(session, request)
+        self.assertIn("names its kind", str(caught.exception))
+
+    def test_refusing_a_folder_with_no_request_is_refused(self):
+        session = self.root / "empty"
+        session.mkdir()
+        with self.assertRaises(B.BackendError):
+            B.refuse_answer(session, kind="integrity_check_failed",
+                            message="blocked")
+
+
 class ScriptedBackend(B.Backend):
     """A route that makes its artifact in-process: the registry's
     stand-in for a future route, and this suite's execution layer."""
@@ -334,6 +432,52 @@ class JobOfRecord(LoadedGameCase):
         self.assertEqual(second.result["added"], [])
 
 
+class RefusingBackend(B.Backend):
+    """A route whose answering side refuses every request (issue
+    #2715's evidence shape, scripted): the run ends in a refusal."""
+
+    id = "refusing"
+    label = "the refusing route (tests)"
+    capabilities = None
+
+    def execute(self, game, plan, *, kind, dest, timeout, cancelled, replan,
+                emit, session_dir, request):
+        raise B.RefusalError(
+            panel="S26", kind="integrity_check_failed",
+            message="The image request was blocked by a safety check.",
+            route="refusing")
+
+
+class RefusalJobOfRecord(LoadedGameCase):
+    """The refusal stands on the generate job's record as structured
+    state (issue #2715): an event carrying the refusal record, and
+    the job in error with the refusal's own words."""
+
+    def setUp(self):
+        super().setUp()
+        self.store = Store(self.game, Layout.real(self.game))
+        self.store.create("coin", "Gold", "gold")
+        B.register(RefusingBackend())
+
+    def tearDown(self):
+        B._BACKENDS.pop("refusing", None)
+        super().tearDown()
+
+    def test_the_refusal_stands_on_the_job_record(self):
+        job = execute.run_to_end(self.game, self.store, "still",
+                                 backend_name="refusing", type_id="coin",
+                                 step="art", subject="gold", fields={}, seed=5)
+        self.assertEqual(job.status, "error")
+        self.assertIn("integrity_check_failed", job.error)
+        refusals = [e for e in job.events if e.get("kind") == "refusal"]
+        self.assertEqual(len(refusals), 1)
+        self.assertEqual(refusals[0]["refusal"],
+                         {"panel": "S26", "route": "refusing",
+                          "refusal": {"kind": "integrity_check_failed",
+                                      "message": "The image request was blocked "
+                                                 "by a safety check."}})
+
+
 class Cli(GameCase):
     def _declare_agent(self, capabilities: str) -> None:
         text = (self.root / "depthdriver.toml").read_text(encoding="utf-8")
@@ -379,6 +523,41 @@ class Cli(GameCase):
         answer = json.loads((session / B.ANSWER_FILE).read_text(encoding="utf-8"))
         self.assertEqual(answer["tool"], "cli-image")
         self.assertEqual(answer["artifacts"][0]["file"], str(made))
+
+    def test_run_answer_writes_a_refusal(self):
+        game_dir = self.root
+        from depthdriver.config.load import load_game
+        game = load_game(game_dir)
+        session = execute.session_dir(game, "job124")
+        session.mkdir(parents=True)
+        (session / B.REQUEST_FILE).write_text("{}", encoding="utf-8")
+        out = io.StringIO()
+        with redirect_stdout(out):
+            rc = main(["run-answer", "job124", "--game", str(game_dir),
+                       "--refuse", "integrity_check_failed",
+                       "--message", "The image request was blocked by a "
+                                    "safety check.",
+                       "--panel", "S26"])
+        self.assertEqual(rc, 0, out.getvalue())
+        answer = json.loads((session / B.ANSWER_FILE).read_text(encoding="utf-8"))
+        self.assertEqual(answer, {"refused": {"kind": "integrity_check_failed",
+                                              "message": "The image request was "
+                                                         "blocked by a safety "
+                                                         "check."},
+                                  "panel": "S26"})
+
+    def test_run_answer_with_neither_artifacts_nor_refusal_names_it(self):
+        game_dir = self.root
+        from depthdriver.config.load import load_game
+        game = load_game(game_dir)
+        session = execute.session_dir(game, "job125")
+        session.mkdir(parents=True)
+        (session / B.REQUEST_FILE).write_text("{}", encoding="utf-8")
+        out = io.StringIO()
+        with redirect_stdout(out):
+            rc = main(["run-answer", "job125", "--game", str(game_dir)])
+        self.assertEqual(rc, 1)
+        self.assertIn("names nothing", out.getvalue())
 
 
 def _in_process_starter(server, *, kind, backend_name, plan_kw):
