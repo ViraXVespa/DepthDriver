@@ -316,6 +316,41 @@ steps:
       label: Arrangement
       kind: text
       help: How the prop is arranged, in your own words — fanned face-down, stacked by suit. Leave blank to leave it standing as it was.
+  - key: parts
+    label: Panel parts
+    kind: table
+    help: A panel's sub-compositions (issues #2562 and #2563) — one row per part: a named composition standing inside the panel, of one of two kinds. An inset is a second framed composition inside the panel's frame (picture-in-picture), with its own content, framing and register; the composition speaks it in the panel's packet as structure, the way it speaks a placement. A cut is the shot's second composition in sequence — an internal cut inside the one shot, distinct from a transition between panels — spoken in the film segment's prompt and carried in its data; a still cannot show a sequence, so a cut part never enters a still's words. A part is named once on its panel; the panel's own description stays the frame the parts stand in.
+    columns:
+    - key: panel
+      label: Panel
+      kind: text
+      help: A panel id from the Panels table above.
+    - key: name
+      label: Part name
+      kind: text
+      help: A short name for the part, unique on its panel — monitor, hands. The packets and the film plan cite it.
+    - key: kind
+      label: Kind
+      kind: choice
+      options:
+      - inset
+      - cut
+      labels:
+        inset: Inset (inside the frame)
+        cut: Cut (inside the shot)
+      help: An inset stands inside the panel's frame; a cut follows the panel's composition inside the same shot.
+    - key: description
+      label: What the part shows
+      kind: long
+      help: The part's own content, in your own words.
+    - key: framing
+      label: Framing
+      kind: text
+      help: The part's own framing, in your own words — tight on the door, a detail close-up. Leave blank to say nothing.
+    - key: register
+      label: Register
+      kind: text
+      help: The part's own register, in your own words — security footage, a child's drawing. Leave blank to say nothing.
   - key: treatments
     label: Treatments
     kind: table

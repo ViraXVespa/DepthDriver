@@ -282,6 +282,87 @@ def effective_row(fields: dict | None, row: dict) -> dict:
     return merged
 
 
+# The kinds a panel part can be (issues #2562, #2563): an inset
+# stands inside the panel's frame; a cut follows the panel's
+# composition inside the same shot. The type declares these as its
+# parts table's kind options and the scene check judges a row's
+# value against the same list — one list read three ways, like the
+# camera's.
+PART_KINDS = ("inset", "cut")
+
+
+def part_rows(fields: dict | None) -> list[dict]:
+    """The panel-parts table's rows, in row order (issues #2562,
+    #2563): one row per sub-composition, on one panel."""
+    return [r for r in (fields or {}).get("parts") or []
+            if isinstance(r, dict)]
+
+
+def panel_parts(fields: dict | None, panel: str,
+                kind: str | None = None) -> list[dict]:
+    """One panel's parts, in row order — of one kind, when a kind
+    is named."""
+    return [r for r in part_rows(fields)
+            if str(r.get("panel") or "").strip() == panel
+            and (kind is None
+                 or str(r.get("kind") or "").strip() == kind)]
+
+
+def _part_sentence(row: dict, lead: str) -> str | None:
+    """One part spoken as a sentence of the packet: its name under
+    the caller's lead, then its own content, framing and register
+    as the clauses it states. A part that states nothing beyond its
+    name speaks as its name alone."""
+    name = str(row.get("name") or "").strip()
+    if not name:
+        return None
+    clauses = [str(row.get(key) or "").strip().rstrip(".")
+               for key in ("description", "framing", "register")]
+    clauses = [c for c in clauses if c]
+    head = f"{lead} {name}"
+    return f"{head}: {', '.join(clauses)}" if clauses else head
+
+
+def inset_words(fields: dict | None, panel: str) -> list[str]:
+    """A panel's insets spoken as sentences (issue #2562): a second
+    framed composition inside the panel's frame is part of the
+    picture the still draws, so it speaks in the panel's words as
+    structure — its name, its content, its framing, its register —
+    not as prose inside the panel's description."""
+    return [s for s in (_part_sentence(r, "Inset")
+                        for r in panel_parts(fields, panel, "inset"))
+            if s]
+
+
+def cut_part_words(fields: dict | None, panel: str) -> list[str]:
+    """A panel's internal cuts spoken as sentences (issue #2563):
+    the shot's second composition in sequence, spoken for the film
+    leg to execute — a still cannot show a sequence, so these words
+    stand only in a film segment's prompt, never in a still's."""
+    return [s for s in (_part_sentence(r, "Internal cut to")
+                        for r in panel_parts(fields, panel, "cut"))
+            if s]
+
+
+def cut_parts(fields: dict | None, panel: str) -> list[dict]:
+    """A panel's internal cuts as data (issue #2563): each cut's
+    name, kind and the fields it states, carried in the film
+    segment beside its spoken words — the authored structure an
+    assembly leg reads exactly."""
+    out = []
+    for row in panel_parts(fields, panel, "cut"):
+        name = str(row.get("name") or "").strip()
+        if not name:
+            continue
+        part = {"name": name, "kind": "cut"}
+        for key in ("description", "framing", "register"):
+            value = row.get(key)
+            if isinstance(value, str) and value.strip():
+                part[key] = value.strip()
+        out.append(part)
+    return out
+
+
 def prop_rows(fields: dict | None) -> list[dict]:
     """The prop-state table's rows, in row order (issue #2565): one
     row sets one prop's state on one panel."""
@@ -756,6 +837,7 @@ def panel_words(game, store, panel: str, row: dict, layer: str | None = None,
         bits.extend(placement_words(store, panel, fields, env=env))
         bits.extend(treat_mod.spoken_treatments(fields, panel, layer,
                                                 frames=treatment_frames))
+        bits.extend(inset_words(fields, panel))
         changes = str(row.get("changes") or "").strip().rstrip(".")
         if changes:
             bits.append(changes)
