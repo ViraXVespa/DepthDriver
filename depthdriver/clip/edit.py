@@ -1215,7 +1215,7 @@ def _join_frame_checks(path, parts, splices, got, fades, window: float) -> dict:
         aframes, na = fa
         bframes, nb = fb
         a0 = round(float(parts[i]["start"]) * fps)
-        if fade:
+        if fades[i]:
             a_from = max(a0, round(float(parts[i + 1]["start"]) * fps) - half)
             a_to = round(float(parts[i + 1]["start"]) * fps)
             b_from, b_to = round(float(parts[i]["end"]) * fps), round(float(parts[i]["end"]) * fps) + half
@@ -1226,7 +1226,7 @@ def _join_frame_checks(path, parts, splices, got, fades, window: float) -> dict:
             sample(k, i, k - a0, aframes)
         for k in range(b_from, min(b_to, total_frames)):
             sample(k, i + 1, k - b, bframes)
-        if fade:
+        if fades[i]:
             entry["note"] = ("the boundary is a claimed crossfade; its frames are blends by claim, "
                              "so no classification is read there — the frames either side are diffed "
                              "against their sources above")

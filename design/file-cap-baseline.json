@@ -279,7 +279,7 @@
   },
   {
     "path": "depthdriver/clip/edit.py",
-    "bytes": 139177,
+    "bytes": 139185,
     "raises": [
       {
         "from": 95995,
@@ -327,6 +327,12 @@
         "from": 132614,
         "to": 139177,
         "reason": "DD #2544: authored panel transitions \u2014 the transition vocabulary in style/panels.py, its scene check in data/__init__.py, the film compile's plan data in style/film.py, the clip join's per-boundary execution and verify in clip/edit.py and clip/cli.py, and the design record's passage in design/story-scenes.md",
+        "issue": "#2544"
+      },
+      {
+        "from": 139177,
+        "to": 139185,
+        "reason": "DD #2544: the verify frame checks' per-boundary fade reads completed in clip/edit.py (the board's CI caught two standing fade references the local VM's ffmpeg could not reach)",
         "issue": "#2544"
       }
     ]
