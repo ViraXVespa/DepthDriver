@@ -78,7 +78,7 @@ class TemplateShape(RootCase):
             self.assertEqual(step["actions"], [], f"step {step['id']} must not generate")
         panels_step = next(s for s in spec["steps"] if s["id"] == "panels")
         self.assertEqual(panels_step["actions"],
-                         ["generate", "variant", "tune", "review", "film"])
+                         ["generate", "variant", "tune", "review", "film", "sound"])
         self.assertEqual(panels_step["needs"], ["panels"])
 
         def field(step_id, key):
@@ -161,8 +161,13 @@ class TemplateShape(RootCase):
         self.assertEqual(beats["kind"], "table")
         self.assertTrue(beats["required"])
         self.assertEqual([c["key"] for c in beats["columns"]],
-                         ["panel", "speaker", "player", "lines", "sync",
+                         ["panel", "speaker", "player", "lines", "cues", "sync",
                           "decision", "when", "variant"])
+        # A beat's sound cues (issue #2543): the names of the sounds
+        # the film carries as data beside the beat's lines, declared
+        # on the panels step's sounds brick.
+        self.assertEqual(next(c for c in beats["columns"]
+                              if c["key"] == "cues")["kind"], "list")
         # A beat's sync point (issue #2540): the author's words
         # naming what its lines land against.
         self.assertEqual(next(c for c in beats["columns"]
