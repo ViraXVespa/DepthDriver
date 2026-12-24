@@ -646,6 +646,54 @@ class PracticeWalk(GameCase):
         self.assertEqual(w.bad, [])
 
 
+class StepSettingsReachTheJob(GameCase):
+    """DD #1896: a step's saved settings are the base of the job that runs the step.
+
+    Practice mode: a params edit on a step changes the next job's recorded
+    settings; the step's effective settings (after links) sit under the job's
+    explicit args, which win for that run only."""
+
+    def _edits(self, w: Walk, sid: str, edits: list) -> None:
+        code, out = w.call("POST", f"/subjects/{sid}/chain", {"edits": edits})
+        self.assertEqual(code, 200, out)
+
+    def _insert_pixel(self, w: Walk, sid: str, size: int) -> list:
+        steps = w.subject(sid)["steps"]
+        anchor = next(s["id"] for s in steps if s["id"] not in ("start", "export", "pixel-a"))
+        return [{"op": "insert", "step": "pixel-a", "kind": "pixelate", "to": anchor,
+                 "params": {"to": size}}]
+
+    def test_a_params_edit_changes_the_jobs_recorded_settings(self):
+        w = Walk(make_api(load_game(self.root), True), "params")
+        w.call("POST", "/subjects", {"type": "coin", "name": "Gold"})
+        w.finish("gold", "start")
+        self._edits(w, "gold", self._insert_pixel(w, "gold", 32))
+        job = w.run("gold", "pixel", "pixel-a", {"image": "x.png"})
+        self.assertEqual(job["args"].get("to"), 32, job)
+        self._edits(w, "gold", self._insert_pixel(w, "gold", 32)
+                    + [{"op": "params", "step": "pixel-a", "params": {"to": 48}}])
+        job = w.run("gold", "pixel", "pixel-a", {"image": "x.png"})
+        self.assertEqual(job["args"].get("to"), 48, job)
+        job = w.run("gold", "pixel", "pixel-a", {"image": "x.png", "to": 64})
+        self.assertEqual(job["args"].get("to"), 64, job)
+        job = w.run("gold", "pixel", "pixel-a", {"image": "x.png"})
+        self.assertEqual(job["args"].get("to"), 48, job)
+        self.assertEqual(w.bad, [])
+
+    def test_a_linked_step_runs_with_its_sources_settings(self):
+        from depthdriver.studio.sim import SimBackend
+        backend = SimBackend(load_game(self.root))
+        doc = backend.store.create("coin", "Gold")
+        backend.set_chain(doc["id"], {"edits": [
+            {"op": "insert", "step": "pixel-a", "kind": "pixelate", "params": {"to": 32}},
+            {"op": "insert", "step": "pixel-b", "kind": "pixelate", "params": {"to": 99}},
+            {"op": "link", "step": "pixel-b", "with": "pixel-a"},
+        ]})
+        self.assertEqual(backend.step_args(doc["id"], "pixel-b", {}), {"to": 32})
+        self.assertEqual(backend.step_args(doc["id"], "pixel-b", {"to": 64}), {"to": 64})
+        self.assertEqual(backend.step_args(doc["id"], "pixel-a", {}), {"to": 32})
+
+
 class MarkContract(GameCase):
     """Issue #1840: the mark endpoint's error paths answer in contract.
 
