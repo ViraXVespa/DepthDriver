@@ -907,7 +907,7 @@
   },
   {
     "path": "depthdriver/data/__init__.py",
-    "bytes": 235210,
+    "bytes": 242580,
     "raises": [
       {
         "from": 161972,
@@ -1064,6 +1064,12 @@
         "to": 235210,
         "reason": "DD #2562 + DD #2563: panel parts \u2014 the parts table's rows, sentences and cut data in style/panels.py, the film segment's cut words and parts data in style/film.py, the parts judge in data/__init__.py, and the design record's passage in design/story-scenes.md",
         "issue": "#2562"
+      },
+      {
+        "from": 235210,
+        "to": 242580,
+        "reason": "DD #2568 + DD #2569: the cast's edges \u2014 the form and entity reads and composition in style/panels.py, the form and entity judges in data/__init__.py, and the design record's passage in design/story-scenes.md",
+        "issue": "#2568"
       }
     ]
   },
@@ -3084,7 +3090,7 @@
   },
   {
     "path": "depthdriver/style/panels.py",
-    "bytes": 43986,
+    "bytes": 48122,
     "raises": [
       {
         "from": null,
@@ -3151,6 +3157,12 @@
         "to": 43986,
         "reason": "DD #2562 + DD #2563: panel parts \u2014 the parts table's rows, sentences and cut data in style/panels.py, the film segment's cut words and parts data in style/film.py, the parts judge in data/__init__.py, and the design record's passage in design/story-scenes.md",
         "issue": "#2562"
+      },
+      {
+        "from": 43986,
+        "to": 48122,
+        "reason": "DD #2568 + DD #2569: the cast's edges \u2014 the form and entity reads and composition in style/panels.py, the form and entity judges in data/__init__.py, and the design record's passage in design/story-scenes.md",
+        "issue": "#2568"
       }
     ]
   },
