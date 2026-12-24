@@ -119,6 +119,43 @@ class Compose(Base):
         self.assertEqual([lora["name"] for lora in c["loras"]],
                          ["tiny-test-style.safetensors"])
 
+    def test_a_looks_named_view_stands_down_the_recipes_view(self):
+        # Issue #2493: the enemy description recipe stages "front view" (a
+        # design sheet) while a pest's look names the side view its sprite
+        # delivery needs; the packet carried both and a hand resolved the
+        # contradiction. When the subject's own words name a view, the
+        # recipe's view phrase stands down, the subject's view rides in its
+        # own words, and the swap stands on the scoped record — never silent.
+        self.game.recipes["coin/art"] = dict(
+            self.game.recipes["coin/art"],
+            prompt="The full design of this creature, front view, full body.")
+        c = compose(self.game, "coin", "art",
+                    fields={"look": "Side view facing left. Gold, worn edge."})
+        self.assertNotIn("front view", c["prompt"])
+        self.assertIn("The full design of this creature, full body.", c["prompt"])
+        self.assertIn("Side view facing left.", c["prompt"])
+        self.assertEqual(c["scoped"], {"view": {"recipe": "front view", "subject": "side view"}})
+
+    def test_a_recipes_view_stands_when_the_look_names_none_or_the_same(self):
+        # No contradiction, no stand-down: a look that names no view keeps
+        # the recipe's staging whole, a look naming the recipe's own view
+        # keeps it too, and a caller's own prompt is the caller's ask, not
+        # the recipe's staging, and stands either way (issue #2493).
+        self.game.recipes["coin/art"] = dict(
+            self.game.recipes["coin/art"],
+            prompt="The full design of this creature, front view, full body.")
+        plain = compose(self.game, "coin", "art", fields={"look": "Gold, worn edge."})
+        self.assertIn("front view", plain["prompt"])
+        self.assertNotIn("scoped", plain)
+        same = compose(self.game, "coin", "art",
+                       fields={"look": "Front view, full design. Gold, worn edge."})
+        self.assertIn("front view", same["prompt"])
+        self.assertNotIn("scoped", same)
+        own = compose(self.game, "coin", "art", prompt="My own ask, front view.",
+                      fields={"look": "Side view facing left."})
+        self.assertIn("front view", own["prompt"])
+        self.assertNotIn("scoped", own)
+
     def test_subject_framing_full_stands_down_the_type_layer_and_recipe_prompt(self):
         # A subject whose ask fills the whole frame declares `framing: full`
         # in its step's record (issue #2390): the type layer's staging and
