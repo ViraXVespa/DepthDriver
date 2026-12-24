@@ -99,6 +99,33 @@ class _AnswerUnreadable(BackendError):
     a finished answer."""
 
 
+class RefusalError(BackendError):
+    """The answering side refused the request (issue #2715): the
+    route's own answer to the step, carried as structured state —
+    the panel the run was for, the refusal's kind in the route's
+    own vocabulary, and the route's own message. A refusal is an
+    answer, not a failure of the run machinery: before the refusal
+    answer form stood, a refused panel could only surface as a
+    wait that timed out or an answer that read malformed, and the
+    scene had no state to carry. `record` is the refusal as data,
+    the shape a scene's record carries it in."""
+
+    def __init__(self, *, panel: str | None, kind: str, message: str,
+                 route: str = "agent") -> None:
+        self.panel = panel or None
+        self.kind = kind
+        self.message = message
+        self.route = route
+        where = f"panel {panel}" if panel else "the step"
+        super().__init__(f"the {route} route refused {where}: "
+                         f"{kind} — {message}")
+
+    @property
+    def record(self) -> dict:
+        return {"panel": self.panel, "route": self.route,
+                "refusal": {"kind": self.kind, "message": self.message}}
+
+
 @dataclass
 class Outcome:
     """What a backend hands back from one run: the plan as executed
@@ -353,6 +380,14 @@ class AgentBackend(Backend):
             "your route carries a cost>\"} — or answer through DepthDriver "
             "(dd run-answer, the MCP generate_answer). DepthDriver files the "
             "artifacts and writes the step record itself." + panel_words)
+        request["answer"] += (
+            " If your tools refuse the request — a safety check or any "
+            "refusal on your side — answer the refusal instead: write "
+            "answer.json as {\"refused\": {\"kind\": \"<the refusal's "
+            "error kind, in your route's own vocabulary>\", \"message\": "
+            "\"<the refusal's own message>\"}} (or dd run-answer "
+            "--refuse, the MCP generate_answer's refusal). A refusal "
+            "answered stands as the step's answer, not as its failure.")
         _write_json(session / REQUEST_FILE, request)
         if emit is not None:
             emit("request", f"the {self.id} route waits on the agent's tools",
@@ -385,6 +420,15 @@ class AgentBackend(Backend):
                     f"({REQUEST_FILE}); answer it, or run the step on the "
                     f"local route")
             time.sleep(0.2)
+        if answer.get("refused"):
+            # A refusal is the route's answer (issue #2715): it ends
+            # the run as structured state the caller can carry — the
+            # panel, the kind, the route's own message — never as a
+            # timeout or a malformed answer.
+            refused = answer["refused"]
+            raise RefusalError(panel=answer.get("panel") or request.get("panel"),
+                               kind=refused["kind"], message=refused["message"],
+                               route=self.id)
         if answer.get("panel"):
             # The answer's panel (validated against the request's in
             # _read_answer) rides the plan into the step record, so
@@ -436,6 +480,8 @@ def _read_answer(path: Path, request: dict) -> dict:
     except (OSError, ValueError) as exc:
         raise _AnswerUnreadable(
             f"the answer in {path} cannot be read: {exc}") from None
+    if isinstance(doc, dict) and doc.get("refused") is not None:
+        return _read_refusal(doc, request)
     if not isinstance(doc, dict) or not isinstance(doc.get("artifacts"), list) \
             or not doc["artifacts"]:
         raise BackendError("the answer names no artifacts: write "
@@ -457,6 +503,17 @@ def _read_answer(path: Path, request: dict) -> dict:
     # refused — it is never filed against a row it was not made for —
     # and the effective panel (the answer's when it names one, else the
     # request's) is stated on the returned answer for the step record.
+    effective = _answer_panel(doc, request)
+    if effective:
+        doc["panel"] = effective
+    return doc
+
+
+def _answer_panel(doc: dict, request: dict) -> str:
+    """The panel an answer stands for (issue #2513): the answer's own
+    when it names one, else the request's — and an answer naming a
+    different panel than its request is refused in plain words,
+    whichever form the answer takes."""
     asked = str(request.get("panel") or "").strip()
     named = str(doc.get("panel") or "").strip()
     if asked and named and named != asked:
@@ -464,10 +521,35 @@ def _read_answer(path: Path, request: dict) -> dict:
                            f"names panel {named} — an answer is filed against "
                            f"the panel its request named; answer for {asked}, "
                            f"or start a run for {named} instead")
-    effective = named or asked
-    if effective:
-        doc["panel"] = effective
-    return doc
+    return named or asked
+
+
+def _read_refusal(doc: dict, request: dict) -> dict:
+    """An answer that refuses the request (issue #2715): the answering
+    side's own tools declined — a safety check is the evidence's case —
+    and the refusal is the answer. It names its kind in the route's own
+    vocabulary and the route's own message, carries no artifacts (an
+    answer is one or the other), and is panel-validated the way an
+    artifact answer is. The returned shape is the refusal whole:
+    {refused: {kind, message}, panel}."""
+    refused = doc.get("refused")
+    if not isinstance(refused, dict):
+        raise BackendError("the answer's refusal is not a record: write "
+                           "{\"refused\": {\"kind\": \"<the refusal's error "
+                           "kind>\", \"message\": \"<the refusal's own "
+                           "message>\"}}")
+    kind = str(refused.get("kind") or "").strip()
+    message = str(refused.get("message") or "").strip()
+    if not kind or not message:
+        raise BackendError("a refusal answer names its kind and the route's "
+                           "own message: write {\"refused\": {\"kind\": "
+                           "\"<the refusal's error kind>\", \"message\": "
+                           "\"<the refusal's own message>\"}}")
+    if doc.get("artifacts"):
+        raise BackendError("the answer names both artifacts and a refusal — "
+                           "an answer is one or the other")
+    return {"refused": {"kind": kind, "message": message},
+            "panel": _answer_panel(doc, request) or None}
 
 
 def write_answer(session: Path, files: list[Path], *, tool: str | None = None,
@@ -490,6 +572,32 @@ def write_answer(session: Path, files: list[Path], *, tool: str | None = None,
         doc["tool"] = tool
     if cost not in (None, ""):
         doc["cost"] = cost
+    if panel:
+        doc["panel"] = panel
+    _write_json(session / ANSWER_FILE, doc)
+    return session / ANSWER_FILE
+
+
+def refuse_answer(session: Path, *, kind: str, message: str,
+                  panel: str | None = None) -> Path:
+    """Write one agent session's refusal answer (issue #2715) — the
+    surface `dd run-answer --refuse` and the MCP `generate_answer`'s
+    refusal share, the way `write_answer` is the artifact answer's
+    one surface. The answering side's tools refused the request:
+    `kind` is the refusal's error kind in the route's own vocabulary
+    and `message` the route's own words for it. A panel names the
+    panel row the refusal is for, on a run whose request names one.
+    The waiting backend raises the refusal as structured state; the
+    cure carries the refusal, it never contests it."""
+    session = Path(session)
+    if not (session / REQUEST_FILE).is_file():
+        raise BackendError(f"no step request stands in {session} — there is "
+                           f"nothing to answer there")
+    if not str(kind or "").strip() or not str(message or "").strip():
+        raise BackendError("a refusal names its kind and the route's own "
+                           "message — an unnamed refusal is no answer")
+    doc: dict = {"refused": {"kind": str(kind).strip(),
+                             "message": str(message).strip()}}
     if panel:
         doc["panel"] = panel
     _write_json(session / ANSWER_FILE, doc)

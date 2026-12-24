@@ -169,10 +169,18 @@ def start_run(game, store, kind: str, *, backend_name: str | None = None,
     session = session_dir(game, job.id)
 
     def body(job: Job) -> dict:
-        plan = runner.run(game, kind, backend=backend, dest=dest, timeout=timeout,
-                          cancelled=lambda: job.cancel_requested,
-                          emit=job.emit, session_dir=session,
-                          store=store, **plan_kw)
+        try:
+            plan = runner.run(game, kind, backend=backend, dest=dest, timeout=timeout,
+                              cancelled=lambda: job.cancel_requested,
+                              emit=job.emit, session_dir=session,
+                              store=store, **plan_kw)
+        except backends.RefusalError as exc:
+            # The route refused the step (issue #2715): the refusal
+            # stands on the job's record as structured state — the
+            # panel, the kind, the route's own message — before the
+            # job fails with the refusal's own words.
+            job.emit("refusal", str(exc), refusal=exc.record)
+            raise
         for warning in plan.warnings:
             job.emit("log", warning)
         added = register_back(game, store, subject, plan, route=backend.id,
