@@ -907,7 +907,7 @@
   },
   {
     "path": "depthdriver/data/__init__.py",
-    "bytes": 225857,
+    "bytes": 228931,
     "raises": [
       {
         "from": 161972,
@@ -1052,6 +1052,12 @@
         "to": 225857,
         "reason": "DD #2544: authored panel transitions \u2014 the transition vocabulary in style/panels.py, its scene check in data/__init__.py, the film compile's plan data in style/film.py, the clip join's per-boundary execution and verify in clip/edit.py and clip/cli.py, and the design record's passage in design/story-scenes.md",
         "issue": "#2544"
+      },
+      {
+        "from": 225857,
+        "to": 228931,
+        "reason": "sound cues get a home on the story scene (issue #2543): the film compile's cue carriage (panel_cues beside panel_lines, the segment's cues) in style/film.py, and the scene cue check (_scene_cue_problems) beside the panel judge in data",
+        "issue": "#2543"
       }
     ]
   },
@@ -2944,7 +2950,7 @@
   },
   {
     "path": "depthdriver/style/film.py",
-    "bytes": 30362,
+    "bytes": 33804,
     "raises": [
       {
         "from": null,
@@ -2981,6 +2987,12 @@
         "to": 30362,
         "reason": "DD #2544: authored panel transitions \u2014 the transition vocabulary in style/panels.py, its scene check in data/__init__.py, the film compile's plan data in style/film.py, the clip join's per-boundary execution and verify in clip/edit.py and clip/cli.py, and the design record's passage in design/story-scenes.md",
         "issue": "#2544"
+      },
+      {
+        "from": 30362,
+        "to": 33804,
+        "reason": "sound cues get a home on the story scene (issue #2543): the film compile's cue carriage (panel_cues beside panel_lines, the segment's cues) in style/film.py, and the scene cue check (_scene_cue_problems) beside the panel judge in data",
+        "issue": "#2543"
       }
     ]
   },

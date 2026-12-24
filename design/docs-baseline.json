@@ -827,7 +827,7 @@
   },
   {
     "path": "design/story-scenes.md",
-    "bytes": 39978,
+    "bytes": 41298,
     "raises": [
       {
         "from": 20357,
@@ -882,6 +882,12 @@
         "to": 39978,
         "reason": "DD #2544: authored panel transitions \u2014 the transition vocabulary in style/panels.py, its scene check in data/__init__.py, the film compile's plan data in style/film.py, the clip join's per-boundary execution and verify in clip/edit.py and clip/cli.py, and the design record's passage in design/story-scenes.md",
         "issue": "#2544"
+      },
+      {
+        "from": 39978,
+        "to": 41298,
+        "reason": "sound cues get a home on the story scene (issue #2543): the film compile's cue carriage (panel_cues beside panel_lines, the segment's cues) in style/film.py, and the scene cue check (_scene_cue_problems) beside the panel judge in data",
+        "issue": "#2543"
       }
     ]
   },
@@ -899,7 +905,7 @@
   },
   {
     "path": "design/suite-map.md",
-    "bytes": 18818,
+    "bytes": 18904,
     "raises": [
       {
         "from": null,
@@ -984,6 +990,12 @@
         "to": 18818,
         "reason": "the dd check sweep guards (issue #1897): the suite map names the new test module \u2014 growth declared in design/baseline-growth.d/1897-check-sweep-guards.json",
         "issue": "#1897"
+      },
+      {
+        "from": 18818,
+        "to": 18904,
+        "reason": "sound cues get a home on the story scene (issue #2543): the film compile's cue carriage (panel_cues beside panel_lines, the segment's cues) in style/film.py, and the scene cue check (_scene_cue_problems) beside the panel judge in data",
+        "issue": "#2543"
       }
     ]
   },
