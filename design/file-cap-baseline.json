@@ -907,7 +907,7 @@
   },
   {
     "path": "depthdriver/data/__init__.py",
-    "bytes": 232174,
+    "bytes": 235210,
     "raises": [
       {
         "from": 161972,
@@ -1058,6 +1058,12 @@
         "to": 232174,
         "reason": "DD #2566 + DD #2565: cross-panel state \u2014 the effective-row resolution and prop-state read in style/panels.py, the film segment's resolution and props data in style/film.py, the reference and prop judges in data/__init__.py, and the design record's two passages in design/story-scenes.md",
         "issue": "#2566"
+      },
+      {
+        "from": 232174,
+        "to": 235210,
+        "reason": "DD #2562 + DD #2563: panel parts \u2014 the parts table's rows, sentences and cut data in style/panels.py, the film segment's cut words and parts data in style/film.py, the parts judge in data/__init__.py, and the design record's passage in design/story-scenes.md",
+        "issue": "#2562"
       }
     ]
   },
@@ -2964,7 +2970,7 @@
   },
   {
     "path": "depthdriver/style/film.py",
-    "bytes": 30978,
+    "bytes": 31547,
     "raises": [
       {
         "from": null,
@@ -3007,6 +3013,12 @@
         "to": 30978,
         "reason": "DD #2566 + DD #2565: cross-panel state \u2014 the effective-row resolution and prop-state read in style/panels.py, the film segment's resolution and props data in style/film.py, the reference and prop judges in data/__init__.py, and the design record's two passages in design/story-scenes.md",
         "issue": "#2566"
+      },
+      {
+        "from": 30978,
+        "to": 31547,
+        "reason": "DD #2562 + DD #2563: panel parts \u2014 the parts table's rows, sentences and cut data in style/panels.py, the film segment's cut words and parts data in style/film.py, the parts judge in data/__init__.py, and the design record's passage in design/story-scenes.md",
+        "issue": "#2562"
       }
     ]
   },
@@ -3072,7 +3084,7 @@
   },
   {
     "path": "depthdriver/style/panels.py",
-    "bytes": 40550,
+    "bytes": 43986,
     "raises": [
       {
         "from": null,
@@ -3133,6 +3145,12 @@
         "to": 40550,
         "reason": "DD #2566 + DD #2565: cross-panel state \u2014 the effective-row resolution and prop-state read in style/panels.py, the film segment's resolution and props data in style/film.py, the reference and prop judges in data/__init__.py, and the design record's two passages in design/story-scenes.md",
         "issue": "#2566"
+      },
+      {
+        "from": 40550,
+        "to": 43986,
+        "reason": "DD #2562 + DD #2563: panel parts \u2014 the parts table's rows, sentences and cut data in style/panels.py, the film segment's cut words and parts data in style/film.py, the parts judge in data/__init__.py, and the design record's passage in design/story-scenes.md",
+        "issue": "#2562"
       }
     ]
   },
