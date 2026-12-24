@@ -355,7 +355,7 @@
   },
   {
     "path": "depthdriver/config/host.py",
-    "bytes": 14435,
+    "bytes": 14595,
     "raises": [
       {
         "from": 12180,
@@ -374,6 +374,12 @@
         "to": 14435,
         "reason": "piece B (issue #1013): the train_lora tool joins design/mcp-server.md's generated inventory and its group-section row; depthdriver/data/cli.py and depthdriver/mcp/server.py grow by the train-lora command and tool, depthdriver/config/host.py by the [train] section, and depthdriver/data/train.py lands as the runner module \u2014 the per-file growth records stand in design/baseline-growth.d/1013-piece-b-train-lora.json",
         "issue": "#1013"
+      },
+      {
+        "from": 14435,
+        "to": 14595,
+        "reason": "the job-execution pair (issues #1896, #1878): growth declared per path in design/baseline-growth.d/1896-1878-job-execution-pair.json",
+        "issue": "#1878"
       }
     ]
   },
