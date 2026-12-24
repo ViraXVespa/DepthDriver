@@ -907,7 +907,7 @@
   },
   {
     "path": "depthdriver/data/__init__.py",
-    "bytes": 225857,
+    "bytes": 232174,
     "raises": [
       {
         "from": 161972,
@@ -1052,6 +1052,12 @@
         "to": 225857,
         "reason": "DD #2544: authored panel transitions \u2014 the transition vocabulary in style/panels.py, its scene check in data/__init__.py, the film compile's plan data in style/film.py, the clip join's per-boundary execution and verify in clip/edit.py and clip/cli.py, and the design record's passage in design/story-scenes.md",
         "issue": "#2544"
+      },
+      {
+        "from": 225857,
+        "to": 232174,
+        "reason": "DD #2566 + DD #2565: cross-panel state \u2014 the effective-row resolution and prop-state read in style/panels.py, the film segment's resolution and props data in style/film.py, the reference and prop judges in data/__init__.py, and the design record's two passages in design/story-scenes.md",
+        "issue": "#2566"
       }
     ]
   },
@@ -2956,7 +2962,7 @@
   },
   {
     "path": "depthdriver/style/film.py",
-    "bytes": 30362,
+    "bytes": 30978,
     "raises": [
       {
         "from": null,
@@ -2993,6 +2999,12 @@
         "to": 30362,
         "reason": "DD #2544: authored panel transitions \u2014 the transition vocabulary in style/panels.py, its scene check in data/__init__.py, the film compile's plan data in style/film.py, the clip join's per-boundary execution and verify in clip/edit.py and clip/cli.py, and the design record's passage in design/story-scenes.md",
         "issue": "#2544"
+      },
+      {
+        "from": 30362,
+        "to": 30978,
+        "reason": "DD #2566 + DD #2565: cross-panel state \u2014 the effective-row resolution and prop-state read in style/panels.py, the film segment's resolution and props data in style/film.py, the reference and prop judges in data/__init__.py, and the design record's two passages in design/story-scenes.md",
+        "issue": "#2566"
       }
     ]
   },
@@ -3058,7 +3070,7 @@
   },
   {
     "path": "depthdriver/style/panels.py",
-    "bytes": 35107,
+    "bytes": 40550,
     "raises": [
       {
         "from": null,
@@ -3113,6 +3125,12 @@
         "to": 35107,
         "reason": "DD #2544: authored panel transitions \u2014 the transition vocabulary in style/panels.py, its scene check in data/__init__.py, the film compile's plan data in style/film.py, the clip join's per-boundary execution and verify in clip/edit.py and clip/cli.py, and the design record's passage in design/story-scenes.md",
         "issue": "#2544"
+      },
+      {
+        "from": 35107,
+        "to": 40550,
+        "reason": "DD #2566 + DD #2565: cross-panel state \u2014 the effective-row resolution and prop-state read in style/panels.py, the film segment's resolution and props data in style/film.py, the reference and prop judges in data/__init__.py, and the design record's two passages in design/story-scenes.md",
+        "issue": "#2566"
       }
     ]
   },
