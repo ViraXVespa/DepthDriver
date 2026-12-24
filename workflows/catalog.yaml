@@ -152,7 +152,7 @@ workflows:
   label: Change a picture (Z-Image Turbo)
   file: edit/zimage-turbo-edit.json
   port: M3
-  models: {plain: Z-Image Turbo int8, files: [z_image_turbo_int8_convrot.safetensors, qwen_3_4b_fp8_mixed.safetensors, ae.safetensors, Z-Image-Turbo-Fun-Controlnet-Union.safetensors]}
+  models: {plain: Z-Image Turbo int8, files: [z_image_turbo_int8_convrot.safetensors, qwen_3_4b_fp8_mixed.safetensors, ae.safetensors]}
   family: zimage
   vram_mib: 12616   # measured 2026-12-07 on the 16 GB card at 512x512 (the still run; the edit variant shares the model and settings)
   vram_est_mib: null

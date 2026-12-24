@@ -54,6 +54,12 @@ RECIPE_SETTINGS: dict[str, tuple[str, ...]] = {
 # measured one-sided file must appear here, and every entry must name one:
 # workflow_pair_problems fails on either direction of mismatch.
 PAIR_EXEMPTIONS: dict[tuple[str, str], str] = {
+    ("zimage-turbo", "Z-Image-Turbo-Fun-Controlnet-Union.safetensors"):
+        "the still steers composition through the Fun ControlNet patch; the edit "
+        "twin's picture travels the Omni encoders' picture tokens instead (issue "
+        "#870): the patch's conditioning printed grid texture into flat regions, "
+        "carried none of the picture's content, and the server refuses its chain "
+        "once the encoders carry picture tokens — the two cannot stand together",
     ("krea2-turbo", "krea2_style_reference.safetensors"):
         "the edit twin ships the model's style-reference LoRA as its default (its "
         "catalog row says so): a style-lock LoRA the game names replaces it at run "

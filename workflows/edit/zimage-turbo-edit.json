@@ -2,7 +2,7 @@
  "id": "zimage-turbo-edit",
  "revision": 0,
  "last_node_id": 9000,
- "last_link_id": 15,
+ "last_link_id": 19,
  "nodes": [
   {
    "id": 1,
@@ -313,6 +313,16 @@
      "widget": {
       "name": "auto_resize_images"
      }
+    },
+    {
+     "name": "vae",
+     "type": "VAE",
+     "link": 16
+    },
+    {
+     "name": "image1",
+     "type": "IMAGE",
+     "link": 17
     }
    ],
    "outputs": [
@@ -374,6 +384,16 @@
      "widget": {
       "name": "auto_resize_images"
      }
+    },
+    {
+     "name": "vae",
+     "type": "VAE",
+     "link": 18
+    },
+    {
+     "name": "image1",
+     "type": "IMAGE",
+     "link": 19
     }
    ],
    "outputs": [
@@ -418,7 +438,7 @@
     {
      "name": "model",
      "type": "MODEL",
-     "link": 4
+     "link": 12
     },
     {
      "name": "nag_scale",
@@ -713,114 +733,6 @@
    "title": "DD:image"
   },
   {
-   "id": 13,
-   "type": "ModelPatchLoader",
-   "pos": [
-    40,
-    880
-   ],
-   "size": [
-    320,
-    160
-   ],
-   "flags": {},
-   "order": 12,
-   "mode": 0,
-   "inputs": [
-    {
-     "name": "name",
-     "type": "STRING",
-     "link": null,
-     "widget": {
-      "name": "name"
-     }
-    }
-   ],
-   "outputs": [
-    {
-     "name": "MODEL_PATCH",
-     "type": "MODEL_PATCH",
-     "slot_index": 0,
-     "links": []
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "ModelPatchLoader",
-    "dd_widgets": [
-     "name"
-    ]
-   },
-   "widgets_values": [
-    "Z-Image-Turbo-Fun-Controlnet-Union.safetensors"
-   ],
-   "title": "ModelPatchLoader"
-  },
-  {
-   "id": 14,
-   "type": "QwenImageDiffsynthControlnet",
-   "pos": [
-    380,
-    880
-   ],
-   "size": [
-    320,
-    160
-   ],
-   "flags": {},
-   "order": 13,
-   "mode": 0,
-   "inputs": [
-    {
-     "name": "model",
-     "type": "MODEL",
-     "link": 12
-    },
-    {
-     "name": "model_patch",
-     "type": "MODEL_PATCH",
-     "link": 13
-    },
-    {
-     "name": "vae",
-     "type": "VAE",
-     "link": 14
-    },
-    {
-     "name": "image",
-     "type": "IMAGE",
-     "link": 15
-    },
-    {
-     "name": "strength",
-     "type": "FLOAT",
-     "link": null,
-     "widget": {
-      "name": "strength"
-     }
-    }
-   ],
-   "outputs": [
-    {
-     "name": "MODEL",
-     "type": "MODEL",
-     "slot_index": 0,
-     "links": [
-      4
-     ]
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "QwenImageDiffsynthControlnet",
-    "dd_widgets": [
-     "strength"
-    ]
-   },
-   "widgets_values": [
-    0.9
-   ],
-   "title": "QwenImageDiffsynthControlnet"
-  },
-  {
    "id": 9000,
    "type": "MarkdownNote",
    "pos": [
@@ -840,7 +752,7 @@
     "Node name for S&R": "MarkdownNote"
    },
    "widgets_values": [
-    "Converted from a graph the old tool built in code. Up to 1 reference picture; unused slots are dropped at run time."
+    "Converted from a graph the old tool built in code. Up to 1 reference picture; unused slots are dropped at run time.\n\nThe picture feeds both TextEncodeZImageOmni encoders (image1, with the VAE): the Omni picture tokens are the edit's conditioning. The Fun ControlNet patch stands removed (issue #870): its conditioning printed grid and checkerboard texture into flat regions, carried none of the picture's content, and the server refuses its chain outright once the encoders carry picture tokens."
    ],
    "title": "How this workflow runs"
   }
@@ -869,14 +781,6 @@
    16,
    0,
    "CLIP"
-  ],
-  [
-   4,
-   14,
-   0,
-   15,
-   0,
-   "MODEL"
   ],
   [
    5,
@@ -938,32 +842,40 @@
    12,
    4,
    0,
-   14,
+   15,
    0,
    "MODEL"
   ],
   [
-   13,
-   13,
-   0,
-   14,
-   1,
-   "MODEL_PATCH"
-  ],
-  [
-   14,
+   16,
    3,
    0,
-   14,
-   2,
+   6,
+   3,
    "VAE"
   ],
   [
-   15,
+   17,
    11,
    0,
-   14,
+   6,
+   4,
+   "IMAGE"
+  ],
+  [
+   18,
    3,
+   0,
+   16,
+   3,
+   "VAE"
+  ],
+  [
+   19,
+   11,
+   0,
+   16,
+   4,
    "IMAGE"
   ]
  ],
