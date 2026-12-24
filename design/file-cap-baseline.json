@@ -342,6 +342,18 @@
     "bytes": 28750
   },
   {
+    "path": "depthdriver/comfy/pairs.py",
+    "bytes": 10483,
+    "raises": [
+      {
+        "from": null,
+        "to": 10483,
+        "reason": "the pair guard's exemption table gains the zimage pair's recorded difference, with its reason (DD #870)",
+        "issue": "#870"
+      }
+    ]
+  },
+  {
     "path": "depthdriver/comfy/variants.py",
     "bytes": 13535,
     "raises": [
