@@ -15,7 +15,7 @@ from pathlib import Path
 
 DEFAULTS: dict = {
     "comfy": {"url": "http://127.0.0.1:8188", "root": "", "output": "", "models": ""},
-    "blender": {"path": ""},
+    "blender": {"path": "", "timeout_seconds": 1800},
     "godot": {"path": ""},
     "rig": {"make_it_animatable": "", "skintokens": ""},
     "train": {"sd_scripts": "", "sd_scripts_commit": "", "musubi": "", "musubi_commit": "",
@@ -58,6 +58,7 @@ _COMMENTS = {
     ("comfy", "output"): "ComfyUI output folder, if it is not <root>/output",
     ("comfy", "models"): "Only if models live outside <root>/models",
     ("blender", "path"): "blender executable; empty means look on PATH and in the usual install folders",
+    ("blender", "timeout_seconds"): "a Blender run's ceiling in seconds; a run that overruns it is killed and refused in plain words",
     ("godot", "path"): "godot executable (4.x); empty means look on PATH and in the usual install folders",
     ("rig", "make_it_animatable"): "optional: a Make-It-Animatable v2 checkout (dd checks it can run; it is not shipped)",
     ("rig", "skintokens"): "optional: a SkinTokens checkout",

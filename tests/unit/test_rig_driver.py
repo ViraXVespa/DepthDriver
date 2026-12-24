@@ -208,3 +208,23 @@ class RunRig(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RunRigTimeout(unittest.TestCase):
+    """DD #1878: the rig run is bounded the same way as the animate run."""
+
+    def _proc(self, stdout: str, stderr: str = "", returncode: int = 0):
+        return subprocess.CompletedProcess(args=[], returncode=returncode, stdout=stdout, stderr=stderr)
+
+    def test_a_timeout_raises_in_plain_words(self):
+        with mock.patch.object(RIG.subprocess, "run",
+                               side_effect=subprocess.TimeoutExpired(cmd=["blender"], timeout=5)):
+            with self.assertRaises(RIG.RigError) as caught:
+                RIG._run_rig(Path("blender"), {"dest": "x"}, timeout=5)
+        self.assertIn("took too long", str(caught.exception))
+
+    def test_the_ceiling_reaches_the_run(self):
+        with mock.patch.object(RIG.subprocess, "run",
+                               return_value=self._proc('RIG_RESULT {"ok": true}\n')) as run:
+            RIG._run_rig(Path("blender"), {"dest": "x"}, timeout=9)
+        self.assertEqual(run.call_args.kwargs["timeout"], 9)

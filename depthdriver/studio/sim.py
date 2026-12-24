@@ -704,7 +704,9 @@ class SimBackend(Backend):
         return {"ok": True, "added": self.register(sid, [self._still(job, sid, "front", f"{job.step}-{tag}")], job), "simulated": True}
 
     def _sim_pixel(self, job: Job, sid: str, args: dict) -> dict:
-        size = int(self.game.export.get("canvas_px") or 128)
+        from depthdriver.studio.tiles import pixel_size
+
+        size = pixel_size(self.game, args)
         return self._sim_one_still(job, sid, f"Shrink to {size} and keep the palette", "pixel")
 
     def _sim_palette_snap(self, job: Job, sid: str, args: dict) -> dict:

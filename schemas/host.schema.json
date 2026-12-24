@@ -29,6 +29,9 @@
       "properties": {
         "path": {
           "type": "string"
+        },
+        "timeout_seconds": {
+          "type": "integer"
         }
       }
     },

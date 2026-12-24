@@ -2,7 +2,10 @@
 from __future__ import annotations
 
 import json
+import os
+import subprocess
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -339,3 +342,38 @@ class Keyframes(unittest.TestCase):
         sheet, _spec = finish.strip(frames * 4)
         with self.assertRaises(ValueError):
             A.pick_keyframes(frames + [sheet])
+
+
+class BlenderTimeout(unittest.TestCase):
+    """DD #1878: a Blender run is bounded, and the ceiling is the host file's to set."""
+
+    def test_the_fallback_agrees_with_the_host_defaults(self):
+        from depthdriver.config.host import DEFAULTS
+
+        self.assertEqual(A.BLENDER_TIMEOUT, DEFAULTS["blender"]["timeout_seconds"])
+
+    def test_the_ceiling_comes_from_the_host_file(self):
+        self.assertEqual(A.blender_timeout({"blender": {"timeout_seconds": 7}}), 7)
+        self.assertEqual(A.blender_timeout({"blender": {"timeout_seconds": "30"}}), 30)
+        self.assertEqual(A.blender_timeout({}), A.BLENDER_TIMEOUT)
+        self.assertEqual(A.blender_timeout({"blender": {"timeout_seconds": -5}}), A.BLENDER_TIMEOUT)
+        self.assertEqual(A.blender_timeout({"blender": {"timeout_seconds": "soon"}}), A.BLENDER_TIMEOUT)
+
+    def test_a_timeout_raises_in_plain_words_and_the_ceiling_reaches_the_run(self):
+        with mock.patch.object(A.subprocess, "run",
+                               side_effect=subprocess.TimeoutExpired(cmd=["blender"], timeout=5)) as run:
+            with self.assertRaises(A.AnimateError) as caught:
+                A._run_blender(Path("blender"), "pose.py", {}, "POSE_RESULT", timeout=5)
+        self.assertIn("took too long", str(caught.exception))
+        self.assertEqual(run.call_args.kwargs["timeout"], 5)
+
+    @unittest.skipUnless(os.name == "posix", "the stand-in blender is a shell script")
+    def test_a_hung_blender_is_stopped(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fake = Path(tmp) / "blender"
+            fake.write_text("#!/bin/sh\nsleep 60\n")
+            fake.chmod(0o755)
+            started = time.time()
+            with self.assertRaises(A.AnimateError):
+                A._run_blender(fake, "pose.py", {}, "POSE_RESULT", timeout=1)
+            self.assertLess(time.time() - started, 30)
