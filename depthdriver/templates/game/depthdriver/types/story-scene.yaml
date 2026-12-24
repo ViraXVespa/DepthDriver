@@ -351,6 +351,63 @@ steps:
       label: Register
       kind: text
       help: The part's own register, in your own words — security footage, a child's drawing. Leave blank to say nothing.
+  - key: animations
+    label: Animations
+    kind: table
+    help: A panel's authored animation (issues #2579 and #2567) — one row per element that moves, or holds, inside one panel's shot. The storyboard still authors a still; this table declares what the shot does over its time, per layer, the way the layer model splits a picture — the frame itself, the environment, a subject, the detail. A row names the element, the layer it stands on, and its timing shape — a hold, a ramp, a step sequence, a loop. A change states its ends, the state it starts in and the state it ends in; an in-place change inside a held composition (issue #2567) is exactly that, one row whose from and to both stand. The film leg stages the declaration — the panel's still packet never carries it, because a still cannot show a change over time. What a subject does in the action notation is one species of subject-layer animation; this table is the general declaration it rides on.
+    columns:
+    - key: panel
+      label: Panel
+      kind: text
+      help: A panel id from the Panels table above.
+    - key: element
+      label: Element
+      kind: text
+      help: The element that moves or holds, named the way the panel's description names it — the counter, her grin, the cloud. One row animates one element on its panel.
+    - key: layer
+      label: Layer
+      kind: choice
+      options:
+      - frame
+      - environment
+      - subject
+      - detail
+      labels:
+        frame: The frame (whole composite)
+        environment: Environment layer
+        subject: Subject layer
+        detail: Detail layer
+      help: The layer the element stands on — animation is per-layer, the declaration belongs on the layer whose content moves.
+    - key: shape
+      label: Timing shape
+      kind: choice
+      options:
+      - hold
+      - ramp
+      - steps
+      - loop
+      labels:
+        hold: Hold (stays as it stands)
+        ramp: Ramp (changes gradually)
+        steps: Steps (changes in steps)
+        loop: Loop (cycles between its ends)
+      help: How the element's change is shaped over the shot. A hold states no ends — the element stays as it stands while the rest of the shot moves. Every other shape states both of its ends below.
+    - key: from
+      label: From
+      kind: text
+      help: The state the change starts in, in your own words — closed, yellow, 0. A change states both ends; leave both blank only for a hold.
+    - key: to
+      label: To
+      kind: text
+      help: The state the change ends in, in your own words — wide, red, 9. A change states both ends; leave both blank only for a hold.
+    - key: words
+      label: Words
+      kind: long
+      help: The change in your own words, beyond its ends — how it moves, what drives it. Leave blank to say nothing beyond the shape and its ends.
+    - key: at
+      label: At
+      kind: text
+      help: When in the shot the change falls, in your own words — midway, at the end, second 2. The panel's seconds price the shot's length; this names the change's place inside it. Leave blank to leave the timing to the shape alone.
   - key: forms
     label: Cast forms
     kind: table

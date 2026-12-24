@@ -508,6 +508,36 @@ judges the entities like the scene's other declared things:
 names unique, a description standing, at least one panel stood
 in, and every panel named declared.
 
+**Animation as authored data (issues #2579, #2567).** A panel
+still authors a still; what the shot does over its time stands
+in an *animations* table on the panels step — one row per
+element that moves, or holds, inside one panel's shot. A row
+names the element, the layer it stands on (the frame, the
+environment, a subject, the detail — animation is per-layer,
+the declaration belonging on the layer whose content moves),
+and its timing shape: a hold, a ramp, a step sequence, a loop.
+A change states both of its ends — the state it starts in and
+the state it ends in; a hold states neither. An in-place change
+inside a held composition (issue #2567) is exactly one such row
+whose from and to both stand on a panel whose own composition
+does not change — the counting field ticking through its
+numbers, the grin widening, the cloud darkening — distinct from
+the action notation (what a subject does, one species of
+subject-layer animation), from a transition (between panels),
+and from an internal cut (two compositions in sequence). The
+row's `at` names when in the shot the change falls, priced
+against the panel's authored seconds at design time. The film
+compile speaks a panel's animations in its segment's prompt and
+carries them in the segment as data, the declaration the
+execution leg stages; a still's packet never carries them,
+because a still cannot show a change over time. `dd check`
+judges the table like the scene's other declarations: the panel
+declared, the element named and animated once on its panel, the
+layer and shape in their vocabularies, and a change stating
+both of its ends — a moving shape with an end missing, or one
+end standing without the other, is a change the execution leg
+cannot stage.
+
 **Treatments on a scene (issue #2550).** A scene may also author
 *treatments*: named effects over a span of the scene — a style shift,
 chromatic aberration, a colour grade, grain, glitch, monochrome,

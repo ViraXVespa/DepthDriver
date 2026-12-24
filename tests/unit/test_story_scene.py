@@ -139,6 +139,29 @@ class TemplateShape(RootCase):
                          ["cut", "inset"])
         self.assertNotIn("default", part_cols["kind"])
         self.assertEqual(part_cols["description"]["kind"], "long")
+        # Authored animation (issues #2579, #2567): an animations
+        # table of its own — a panel, an element, the layer it
+        # stands on, its timing shape, the change's two ends, its
+        # own words, and when in the shot the change falls.
+        animations = field("panels", "animations")
+        self.assertEqual(animations["kind"], "table")
+        self.assertEqual([c["key"] for c in animations["columns"]],
+                         ["panel", "element", "layer", "shape",
+                          "from", "to", "words", "at"])
+        anim_cols = {c["key"]: c for c in animations["columns"]}
+        self.assertEqual(anim_cols["layer"]["kind"], "choice")
+        self.assertEqual(anim_cols["layer"]["options"],
+                         ["frame", "environment", "subject", "detail"])
+        self.assertEqual(sorted(anim_cols["layer"]["labels"]),
+                         sorted(anim_cols["layer"]["options"]))
+        self.assertNotIn("default", anim_cols["layer"])
+        self.assertEqual(anim_cols["shape"]["kind"], "choice")
+        self.assertEqual(anim_cols["shape"]["options"],
+                         ["hold", "ramp", "steps", "loop"])
+        self.assertEqual(sorted(anim_cols["shape"]["labels"]),
+                         sorted(anim_cols["shape"]["options"]))
+        self.assertNotIn("default", anim_cols["shape"])
+        self.assertEqual(anim_cols["words"]["kind"], "long")
         # The cast's edges (issues #2568, #2569): a forms table
         # naming the form of a cast subject on a panel, and an
         # entities table declaring the scene's panel-local
