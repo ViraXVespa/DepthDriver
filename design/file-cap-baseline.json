@@ -559,7 +559,7 @@
   },
   {
     "path": "depthdriver/core/check.py",
-    "bytes": 16643,
+    "bytes": 17616,
     "raises": [
       {
         "from": 11150,
@@ -650,6 +650,12 @@
         "to": 16643,
         "reason": "issue #2546: dd check names a game's broken derivation files beside the broken packs, in the same plain-words form",
         "issue": "#2546"
+      },
+      {
+        "from": 16643,
+        "to": 17616,
+        "reason": "the dd check sweep guards (issue #1897): per-sweep guards in run_check, the export-as-authored fallback in export_problems, and validate_conditions on export_data/export_progression \u2014 growth declared in design/baseline-growth.d/1897-check-sweep-guards.json",
+        "issue": "#1897"
       }
     ]
   },
@@ -871,7 +877,7 @@
   },
   {
     "path": "depthdriver/data/__init__.py",
-    "bytes": 221615,
+    "bytes": 222130,
     "raises": [
       {
         "from": 161972,
@@ -1004,6 +1010,12 @@
         "to": 221615,
         "reason": "storyboard slice 4: the action field's home (DD #2541) and authored timing (DD #2540)",
         "issue": "#2541"
+      },
+      {
+        "from": 221615,
+        "to": 222130,
+        "reason": "the dd check sweep guards (issue #1897): per-sweep guards in run_check, the export-as-authored fallback in export_problems, and validate_conditions on export_data/export_progression \u2014 growth declared in design/baseline-growth.d/1897-check-sweep-guards.json",
+        "issue": "#1897"
       }
     ]
   },
@@ -1105,7 +1117,7 @@
   },
   {
     "path": "depthdriver/data/progression.py",
-    "bytes": 15576,
+    "bytes": 15870,
     "raises": [
       {
         "from": 15309,
@@ -1118,6 +1130,12 @@
         "to": 15576,
         "reason": "load_progression refuses an unreadable progression.yaml in plain words (issue #1856)",
         "issue": "#1856"
+      },
+      {
+        "from": 15576,
+        "to": 15870,
+        "reason": "the dd check sweep guards (issue #1897): per-sweep guards in run_check, the export-as-authored fallback in export_problems, and validate_conditions on export_data/export_progression \u2014 growth declared in design/baseline-growth.d/1897-check-sweep-guards.json",
+        "issue": "#1897"
       }
     ]
   },

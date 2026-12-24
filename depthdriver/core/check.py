@@ -220,6 +220,32 @@ def run_check(game, how: str = "") -> dict:
         problem(p)
     try:
         store = Store(game, Layout.real(game))
+
+        # Each store sweep under its own guard (issue #1897): a sweep
+        # that refuses contributes its refusal once — never a second
+        # printing of a problem already standing — and the sweeps after
+        # it still run, where one shared guard let a single refusal skip
+        # the rest and, for a problem an earlier pass had named, print
+        # it twice.
+        def refusal(exc: ValueError) -> None:
+            text = str(exc)
+            if not any(e["kind"] == "problem" and e["text"] == text for e in entries):
+                problem(text)
+
+        def sweep(fn, *args) -> list:
+            try:
+                return fn(*args)
+            except ValueError as exc:
+                refusal(exc)
+                return []
+
+        def sweep_pair(fn, *args) -> tuple[list, list]:
+            try:
+                return fn(*args)
+            except ValueError as exc:
+                refusal(exc)
+                return [], []
+
         # One pass over the records for all fifteen sweeps (issue #1960):
         # the snapshot reads each record once and every sweep reads
         # from it, where each sweep used to read the whole store again.
@@ -229,64 +255,60 @@ def run_check(game, how: str = "") -> dict:
             # disagreements are named first, before they can colour
             # another sweep's read. The sweep reads the backend's files
             # directly, not the snapshot — the index is what it judges.
-            for p in store.index_problems():
+            for p in sweep(store.index_problems):
                 problem(p)
-            for p in progression_problems(store):
+            for p in sweep(progression_problems, store):
                 problem(p)
-            for p in dialog_problems(store):
+            for p in sweep(dialog_problems, store):
                 problem(p)
-            for p in marker_home_problems(store):
+            for p in sweep(marker_home_problems, store):
                 problem(p)
             # Content condition keys (#2121): a key naming no declared
             # condition is the game's own and legal, and a declared key
             # is exact — but a key one letter from a declared condition
             # is that condition mistyped, and silence would leave the
             # content unable to ever fire on it. A note, not a problem.
-            for n in condition_key_notes(store):
+            for n in sweep(condition_key_notes, store):
                 note(n)
-            for p in subject_reference_problems(store):
+            for p in sweep(subject_reference_problems, store):
                 problem(p)
             # Referential integrity (#1954): the store's own references —
             # a stored link's target, a copy's template, an approval's kept
             # file — named when the thing they point at is gone; a file in a
             # subject's folder no record names is a note.
-            ref_problems, ref_notes = referential_problems(store)
+            ref_problems, ref_notes = sweep_pair(referential_problems, store)
             for p in ref_problems:
                 problem(p)
             for n in ref_notes:
                 note(n)
             # Reference pools (#737): an entry naming a file that is not there
             # is a problem; a picture in a pool folder no entry names is a note.
-            for p in ref_pool_problems(store):
+            for p in sweep(ref_pool_problems, store):
                 problem(p)
-            for n in ref_pool_notes(store):
+            for n in sweep(ref_pool_notes, store):
                 note(n)
             # Primary references (#1245): a subject with refs but none seated
             # in the identity family is pool-only — a note here, at filing
             # time, instead of a surprise at generation time.
-            for n in ref_primary_notes(store):
+            for n in sweep(ref_primary_notes, store):
                 note(n)
             # Image fields: the write path judges the value's shape (words
             # that name a picture); a named picture that is not there is this
             # sweep's problem, the same division as the pools above.
-            for p in image_field_problems(store):
+            for p in sweep(image_field_problems, store):
                 problem(p)
-            for p in subject_chain_problems(store):
+            for p in sweep(subject_chain_problems, store):
                 problem(p)
-            for p in subject_schema_problems(store):
+            for p in sweep(subject_schema_problems, store):
                 problem(p)
-            try:
-                mirrored = find_mirrored_links(store)
-            except ValueError as exc:
-                # The relations file itself is reported by the load above.
-                # Any other refusal still stops this sweep, as before.
-                if not str(exc).startswith("relations.yaml:"):
-                    raise
-                mirrored = []
+            # The relations file itself is reported by the load above;
+            # the guard's dedupe keeps its refusal there from printing
+            # a second time here (issue #1897).
+            mirrored = sweep(find_mirrored_links, store)
             for pair in mirrored:
                 problem(f"{pair['drop']} holds a mirrored copy of the {pair['rel']} link "
                         f"from {pair['keep']} — run dd migrate")
-            fit_problems, fit_notes = stored_link_fit(store)
+            fit_problems, fit_notes = sweep_pair(stored_link_fit, store)
             for p in fit_problems:
                 problem(p)
             for n in fit_notes:
@@ -294,7 +316,7 @@ def run_check(game, how: str = "") -> dict:
             # Pair records (#838): the sweep's pair-record pass — shape,
             # vocabulary, and the contradiction rule (a record beside a link
             # asserting the pair names both; neither is trumped).
-            pair_problems, pair_notes = stored_pair_fit(store)
+            pair_problems, pair_notes = sweep_pair(stored_pair_fit, store)
             for p in pair_problems:
                 problem(p)
             for n in pair_notes:
@@ -302,17 +324,17 @@ def run_check(game, how: str = "") -> dict:
             # Link qualifiers (#839): the sweep's qualifier pass — a stored
             # link's `about` naming a missing subject or one of the link's
             # own ends is a problem; aboutness is well-formed or it isn't.
-            qualifier_problems, qualifier_notes = stored_qualifier_fit(store)
+            qualifier_problems, qualifier_notes = sweep_pair(stored_qualifier_fit, store)
             for p in qualifier_problems:
                 problem(p)
             for n in qualifier_notes:
                 note(n)
-            for p in export_problems(store):
+            for p in sweep(export_problems, store):
                 problem(p)
             # Per-subject exports (#1955): a sent subject edited since its
             # send is out of date on the surfaces that present the send —
             # the document the game reads and the export index row.
-            for p in store.stale_export_problems():
+            for p in sweep(store.stale_export_problems):
                 problem(p)
         # Schema upgrades (#1948): check offers, never applies. A pending
         # upgrade is a note naming the run that applies it; a document the
