@@ -4,7 +4,7 @@
   ],
   "note": "The fingerprints the cases carried until the route-refusal change (issue #2715): the agent route's answer protocol gains a refusal answer form \u2014 RefusalError carrying the panel, the refusal's kind and the route's own message as structured state, refuse_answer as its writing surface, and the step request's answer instructions naming the form \u2014 and depthdriver/drivers/backends.py stands in the exercised code the derivation reads, so the cases' fingerprints moved. The readings do not move: the change gives a refused request a state to land in, it changes no judge's verdict. Entries recorded under the old fingerprints read stale and are owed one re-run under the code as it now stands.",
   "pin": "PRE_2715_WORKFLOW_FINGERPRINTS",
-  "seq": null,
+  "seq": 122,
   "supersedes": {
     "workflow:ace-step-1.5-turbo": "f3b4210e24986307",
     "workflow:direct3d-v3-1536": "c343f340720d5e21",

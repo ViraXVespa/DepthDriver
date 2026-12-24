@@ -4,7 +4,7 @@
   ],
   "note": "The fingerprints the cases carried until the route-refusal change (issue #2715): the agent route's answer protocol gains a refusal answer form \u2014 RefusalError carrying the panel, the refusal's kind and the route's own message as structured state, refuse_answer as its writing surface, and the step request's answer instructions naming the form \u2014 and depthdriver/drivers/backends.py stands in the exercised code the derivation reads, so the cases' fingerprints moved. The readings do not move: the change gives a refused request a state to land in, it changes no judge's verdict. Entries recorded under the old fingerprints read stale and are owed one re-run under the code as it now stands.",
   "pin": "PRE_2715_ACTION_FINGERPRINTS",
-  "seq": null,
+  "seq": 122,
   "supersedes": {
     "action:body": "56f81bbdc3f311d5",
     "action:correct": "53d03ac070cb3190",
