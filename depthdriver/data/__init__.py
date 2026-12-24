@@ -3628,6 +3628,172 @@ def _scene_panel_problems(doc: dict) -> list[tuple[str, str]]:
     out.extend(_scene_cue_problems(doc))
     out.extend(_scene_prop_problems(doc, declared_set))
     out.extend(_scene_part_problems(doc, declared_set))
+    out.extend(_scene_form_problems(doc, declared_set))
+    out.extend(_scene_entity_problems(doc, declared_set))
+    return out
+
+
+def _scene_casts(doc: dict) -> dict[str, set[str]]:
+    """Each declared panel's cast, as the placement and form judges
+    read it: panel id → the subject ids its cast names."""
+    casts: dict[str, set[str]] = {}
+    sections = doc.get("sections")
+    if not isinstance(sections, dict):
+        return casts
+    for section in sections.values():
+        if not isinstance(section, dict):
+            continue
+        data = section.get("data")
+        if not isinstance(data, dict):
+            continue
+        rows = data.get("panels")
+        if not isinstance(rows, list):
+            continue
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            pid = row.get("id")
+            if not isinstance(pid, str) or not pid.strip():
+                continue
+            cast = row.get("cast")
+            if isinstance(cast, str):
+                cast = cast.splitlines()
+            casts[pid.strip()] = {str(c).strip() for c in cast or []
+                                  if str(c).strip()}
+    return casts
+
+
+def _scene_form_problems(doc: dict,
+                         declared: set[str]) -> list[tuple[str, str]]:
+    """A panel's per-subject form namings, judged against the
+    panels and their casts (issue #2568): the rows of any section
+    data carrying a `forms` table (the story-scene type's panels
+    step). A form row's panel must be declared, its subject must
+    be in that panel's cast — a form names a form OF a subject the
+    panel draws — its form must be named, and one subject carries
+    one form on one panel. Whether the name resolves is the
+    packet's to name, not the check's: resolution reads the
+    subject's pool at composition time."""
+    out: list[tuple[str, str]] = []
+    sections = doc.get("sections")
+    if not isinstance(sections, dict):
+        return out
+    casts = _scene_casts(doc)
+    seen: set[tuple[str, str]] = set()
+    for sec_name, section in sections.items():
+        if not isinstance(section, dict):
+            continue
+        data = section.get("data")
+        if not isinstance(data, dict):
+            continue
+        rows = data.get("forms")
+        if not isinstance(rows, list):
+            continue
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            panel = row.get("panel")
+            if not isinstance(panel, str) or not panel.strip():
+                out.append((sec_name, "a form naming names no panel"))
+                continue
+            panel = panel.strip()
+            label = f"the form naming on panel {panel!r}"
+            if panel not in declared:
+                out.append((sec_name, f"a form naming names panel "
+                                      f"{panel!r}, which this scene "
+                                      f"does not declare"))
+                continue
+            subject = row.get("subject")
+            if not isinstance(subject, str) or not subject.strip():
+                out.append((sec_name, f"{label} names no subject"))
+                continue
+            subject = subject.strip()
+            if subject not in casts.get(panel, set()):
+                out.append((sec_name, f"{label} names {subject!r}, "
+                                      f"who is not in that panel's "
+                                      f"cast — a form names the form "
+                                      f"of a subject the panel draws"))
+                continue
+            form = row.get("form")
+            if not isinstance(form, str) or not form.strip():
+                out.append((sec_name, f"{label} names no form for "
+                                      f"{subject!r} — the row stands "
+                                      f"to name the form this panel "
+                                      f"draws them in"))
+                continue
+            if (panel, subject) in seen:
+                out.append((sec_name, f"panel {panel!r} names two "
+                                      f"forms for {subject!r} — one "
+                                      f"subject carries one form on "
+                                      f"one panel"))
+                continue
+            seen.add((panel, subject))
+    return out
+
+
+def _scene_entity_problems(doc: dict,
+                           declared: set[str]) -> list[tuple[str, str]]:
+    """The scene's panel-local entities, judged against its panels
+    (issue #2569): the rows of any section data carrying an
+    `entities` table (the story-scene type's panels step). An
+    entity's name must stand and be unique in the scene — the
+    packets cite it by name — its description must stand (an
+    entity is its description; without one it composes nothing),
+    it must stand in at least one panel, and every panel it names
+    must be declared."""
+    out: list[tuple[str, str]] = []
+    sections = doc.get("sections")
+    if not isinstance(sections, dict):
+        return out
+    seen: set[str] = set()
+    for sec_name, section in sections.items():
+        if not isinstance(section, dict):
+            continue
+        data = section.get("data")
+        if not isinstance(data, dict):
+            continue
+        rows = data.get("entities")
+        if not isinstance(rows, list):
+            continue
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            name = row.get("name")
+            if not isinstance(name, str) or not name.strip():
+                out.append((sec_name, "an entity names no name"))
+                continue
+            name = name.strip()
+            label = f"entity {name!r}"
+            if name in seen:
+                out.append((sec_name, f"the scene holds two "
+                                      f"entities named {name!r} — an "
+                                      f"entity's name stands once in "
+                                      f"its scene"))
+                continue
+            seen.add(name)
+            description = row.get("description")
+            if not isinstance(description, str) \
+                    or not description.strip():
+                out.append((sec_name, f"{label} carries no "
+                                      f"description — an entity is "
+                                      f"its description, spoken in "
+                                      f"every panel it stands in"))
+            panels = row.get("panels")
+            if isinstance(panels, str):
+                panels = panels.splitlines()
+            named = [str(p).strip() for p in panels or []
+                     if str(p).strip()]
+            if not named:
+                out.append((sec_name, f"{label} stands in no panel "
+                                      f"— an entity is declared for "
+                                      f"the panels it stands in; "
+                                      f"name them, or remove the "
+                                      f"entity"))
+            for ref in named:
+                if ref not in declared:
+                    out.append((sec_name, f"{label} names panel "
+                                          f"{ref!r}, which this "
+                                          f"scene does not declare"))
     return out
 
 

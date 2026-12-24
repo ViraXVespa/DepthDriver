@@ -504,6 +504,60 @@ class SubCompositions(FilmCase):
         self.assertNotIn("parts", bins)
 
 
+class CastEdges(FilmCase):
+    """Issues #2568, #2569: a panel can name the form of a cast
+    subject it uses — the name resolving against the subject's
+    reference pool by its tags (issue #2561's dimension), an
+    unresolvable name named by the packet itself — and a scene's
+    panel-local entities, declared once, speak in the packets of
+    the panels they stand in, like cast."""
+
+    def setUp(self):
+        super().setUp()
+        doc = self.store.load("caught-at-the-bins")
+        doc["sections"]["panels"]["data"] = {
+            "panels": PANELS,
+            "forms": [{"panel": "caught",
+                       "subject": "guild-receptionist",
+                       "form": "film-design"}],
+            "entities": [{"name": "the blue van",
+                          "description": "A battered blue van, its "
+                                         "left headlight hanging "
+                                         "loose",
+                          "panels": ["bins", "caught"]}]}
+        self.store.save(doc)
+        self.doc = self.store.load("caught-at-the-bins")
+        self.fields = self.doc["sections"]["panels"]["data"]
+
+    def words(self, panel):
+        row = panel_comp.panel_row(self.fields, panel)
+        return panel_comp.panel_words(self.game, self.store, panel,
+                                      row, fields=self.fields)
+
+    def test_a_resolved_form_is_selected_and_named(self):
+        from depthdriver.data import add_ref
+        add_ref(self.store, "npc", "guild-receptionist",
+                _png(self.root / "wip" / "design.png"),
+                "identity", "front", tags=["film-design"])
+        self.assertIn("Identity of Guild Receptionist, in the "
+                      "film-design form:", self.words("caught"))
+
+    def test_an_unresolvable_form_is_named_by_the_packet(self):
+        self.assertIn("names the form 'film-design' for Guild "
+                      "Receptionist, but no entry in Guild "
+                      "Receptionist's reference pool carries that "
+                      "name", self.words("caught"))
+        self.assertIn("Identity of Guild Receptionist:",
+                      self.words("caught"))
+
+    def test_the_entity_speaks_where_it_stands_and_nowhere_else(self):
+        self.assertIn("Entity the blue van: A battered blue van, "
+                      "its left headlight hanging loose",
+                      self.words("bins"))
+        self.assertIn("Entity the blue van", self.words("caught"))
+        self.assertNotIn("blue van", self.words("offer"))
+
+
 class LayeredSegment(FilmCase):
     """A segment's prompt is the panel's own composition, so the
     scene's layers ride the film leg's packets on the same words

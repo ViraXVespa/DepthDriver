@@ -479,6 +479,39 @@ execute, and rides the segment as data beside its words.
 declared, its name named and unique on its panel, and its kind in
 the vocabulary the type declares.
 
+**The cast's edges: forms and entities (issues #2568, #2569).**
+Two tables on the panels step hold what the cast field alone
+cannot. A *forms* table names the form of a cast subject a panel
+uses — the costume, the variant, the design this panel draws them
+in (issue #2568). The naming is declarative: the subject's
+reference pool resolves it by its tags, the per-entry dimension
+issue #2561 built — the entries carrying the name are the form's
+entries, and a resolved form's identity stands in the packet as
+the form's, the packet saying which form it drew. A name nothing
+in the pool carries is named by the packet itself, in plain
+words, beside the general identity that stands in its place —
+never silently dropped, never silently honoured. `dd check`
+judges the table like the placements: the panel declared, the
+subject in that panel's cast, the form named, one form per
+subject on a panel; whether a name resolves is the packet's to
+name at composition time, not the check's, because resolution
+reads the pool as it stands when the panel composes.
+
+An *entities* table holds the scene's panel-local entities
+(issue #2569): the figures and things that recur across panels
+and need one consistent description, but are not cast subjects —
+a rival vehicle, a pair of hand-drawn figures, a one-off party
+member. An entity is declared once — a name, a description block,
+the panels it stands in — and the composition speaks it in those
+panels' packets under its own label, like cast, identically in
+every panel, so its continuity is the record's rather than a
+restatement's. It carries none of a subject record's weight or
+canon claims; when an entity earns a life beyond the scene, it
+graduates to a subject record and leaves the table. `dd check`
+judges the entities like the scene's other declared things:
+names unique, a description standing, at least one panel stood
+in, and every panel named declared.
+
 **Treatments on a scene (issue #2550).** A scene may also author
 *treatments*: named effects over a span of the scene — a style shift,
 chromatic aberration, a colour grade, grain, glitch, monochrome,

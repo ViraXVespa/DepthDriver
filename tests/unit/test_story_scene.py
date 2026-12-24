@@ -139,6 +139,21 @@ class TemplateShape(RootCase):
                          ["cut", "inset"])
         self.assertNotIn("default", part_cols["kind"])
         self.assertEqual(part_cols["description"]["kind"], "long")
+        # The cast's edges (issues #2568, #2569): a forms table
+        # naming the form of a cast subject on a panel, and an
+        # entities table declaring the scene's panel-local
+        # entities once, with the panels they stand in.
+        forms = field("panels", "forms")
+        self.assertEqual(forms["kind"], "table")
+        self.assertEqual([c["key"] for c in forms["columns"]],
+                         ["panel", "subject", "form"])
+        entities = field("panels", "entities")
+        self.assertEqual(entities["kind"], "table")
+        self.assertEqual([c["key"] for c in entities["columns"]],
+                         ["name", "description", "panels"])
+        entity_cols = {c["key"]: c for c in entities["columns"]}
+        self.assertEqual(entity_cols["description"]["kind"], "long")
+        self.assertEqual(entity_cols["panels"]["kind"], "list")
         # The authored transition into the panel (issue #2544): a
         # choice over the transition vocabulary, and its length in
         # seconds beside it; neither carries a default — a blank
