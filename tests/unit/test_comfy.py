@@ -646,6 +646,75 @@ class SentValues(unittest.TestCase):
         self.assertEqual(W.sent_values(ui, api)["prompt"], "the caller's override")
 
 
+class LoraSlot(unittest.TestCase):
+    """The LoRA slot's fill (issue #2751): a loader that takes DD:lora as
+    its own setting. A composed name stands on the node as a set value —
+    lora_name takes the server's file-list type, and a STRING link
+    feeding it is refused whole. A run that composes none splices the
+    loader out: an empty name stands in no file list, and the model
+    passes through on the graph that stood before the slot. The
+    unfilled variant build keeps the slot standing, as it keeps every
+    input."""
+
+    @staticmethod
+    def _doc() -> dict:
+        nodes = [
+            {"id": 1, "type": "UNETLoader", "title": "UNETLoader",
+             "inputs": [{"name": "unet_name", "type": "STRING", "link": None,
+                         "widget": {"name": "unet_name"}},
+                        {"name": "weight_dtype", "type": "STRING", "link": None,
+                         "widget": {"name": "weight_dtype"}}],
+             "outputs": [{"name": "MODEL", "type": "MODEL", "slot_index": 0, "links": [3]}],
+             "properties": {"dd_widgets": ["unet_name", "weight_dtype"]},
+             "widgets_values": ["model.safetensors", "default"]},
+            {"id": 20, "type": "LoraLoaderModelOnly", "title": "LoraLoaderModelOnly",
+             "inputs": [{"name": "model", "type": "MODEL", "link": 3},
+                        {"name": "lora_name", "type": "STRING", "link": None,
+                         "widget": {"name": "lora_name"}},
+                        {"name": "strength_model", "type": "FLOAT", "link": None,
+                         "widget": {"name": "strength_model"}}],
+             "outputs": [{"name": "MODEL", "type": "MODEL", "slot_index": 0, "links": [27]}],
+             "properties": {"dd_widgets": ["lora_name", "strength_model"],
+                            "dd_inputs": {"DD:lora": "lora_name",
+                                          "DD:lora_strength": "strength_model"}},
+             "widgets_values": ["", 0.0]},
+            {"id": 6, "type": "CFGGuider", "title": "CFGGuider",
+             "inputs": [{"name": "model", "type": "MODEL", "link": 27}],
+             "outputs": [{"name": "GUIDER", "type": "GUIDER", "slot_index": 0, "links": []}],
+             "properties": {"dd_widgets": ["cfg"]}, "widgets_values": [5.0]},
+        ]
+        return {"id": "w", "revision": 0, "last_node_id": 20, "last_link_id": 27,
+                "nodes": nodes,
+                "links": [[3, 1, 0, 20, 0, "MODEL"], [27, 20, 0, 6, 0, "MODEL"]],
+                "groups": [], "config": {}, "extra": {}, "version": 0.4}
+
+    def test_a_composed_name_stands_as_a_set_value(self):
+        ui = self._doc()
+        values = {"lora": "subject.safetensors", "lora_strength": 0.5}
+        api = W.to_api(ui, values)
+        loader = W.by_class(api, "LoraLoaderModelOnly")[0][1]
+        self.assertEqual(loader["inputs"]["lora_name"], "subject.safetensors")
+        self.assertEqual(loader["inputs"]["strength_model"], 0.5)
+        self.assertEqual(loader["inputs"]["model"], ["1", 0])
+        self.assertEqual(W.sent_values(ui, api), values)
+        self.assertEqual(W.fill_problems(ui, api, values), [])
+
+    def test_an_unfilled_slot_is_spliced_out_of_a_run_fill(self):
+        ui = self._doc()
+        api = W.to_api(ui, {})
+        self.assertFalse(W.by_class(api, "LoraLoaderModelOnly"))
+        guider = W.by_class(api, "CFGGuider")[0][1]
+        self.assertEqual(guider["inputs"]["model"], ["1", 0])
+        self.assertEqual(W.sent_values(ui, api), {})
+
+    def test_the_unfilled_variant_keeps_the_slot_standing(self):
+        ui = self._doc()
+        api = W.to_api(ui, {}, keep_unfilled_pictures=True)
+        loader = W.by_class(api, "LoraLoaderModelOnly")[0][1]
+        self.assertEqual(loader["inputs"]["lora_name"], "")
+        self.assertEqual(loader["inputs"]["strength_model"], 0.0)
+
+
 class SavedWorkflows(unittest.TestCase):
     def test_every_catalog_file_loads_and_fills(self):
         for w in catalog.workflows():

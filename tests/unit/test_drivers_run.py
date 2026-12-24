@@ -581,34 +581,37 @@ class Plan(Base):
     def test_lock_lora_reaches_klein(self):
         # Issue #2745: the Klein still takes DD:lora — the lock's LoRA
         # reaches its loader, between the model loader and the guider.
-        # The loader's name and strength arrive on titled inputs
-        # (DD:lora, DD:lora_strength), the flux3-klein form.
+        # The loader takes the name and strength as its own settings
+        # (DD:lora, DD:lora_strength in its dd_inputs), the
+        # krea2-turbo-edit form: lora_name takes the server's file-list
+        # type, so the value stands as a set value on the node — a
+        # STRING link feeding it is refused by the server whole
+        # (issue #2751).
         p = R.plan(self.game, "still", type_id="coin", step="art", seed=1)
         self.assertEqual(p.workflow["id"], "klein-base-4b")
         loader_id, loader = W.by_class(p.api, "LoraLoaderModelOnly")[0]
         self.assertEqual(loader["inputs"]["model"], ["1", 0])
-        name_id, name = W.by_class(p.api, "PrimitiveStringMultiline")[0]
-        strength_id, strength = W.by_class(p.api, "PrimitiveFloat")[0]
-        self.assertEqual(loader["inputs"]["lora_name"], [name_id, 0])
-        self.assertEqual(loader["inputs"]["strength_model"], [strength_id, 0])
-        self.assertEqual(name["inputs"]["value"], "tiny-test-style.safetensors")
-        self.assertEqual(strength["inputs"]["value"], 0.7)
+        self.assertEqual(loader["inputs"]["lora_name"], "tiny-test-style.safetensors")
+        self.assertEqual(loader["inputs"]["strength_model"], 0.7)
         guider = W.by_class(p.api, "CFGGuider")[0][1]
         self.assertEqual(guider["inputs"]["model"], [loader_id, 0])
         self.assertEqual(p.used["lora"], "tiny-test-style.safetensors")
         self.assertEqual(p.used["lora_strength"], 0.7)
         self.assertEqual(p.sent["lora"], "tiny-test-style.safetensors")
 
-    def test_no_lock_leaves_kleins_saved_default(self):
-        # The saved default is no LoRA: the titled inputs stand empty
-        # and 0, so a run that composes none passes the model through.
+    def test_no_lock_splices_kleins_loader_out(self):
+        # The saved default is no LoRA: the loader's name stands empty,
+        # so the fill splices the loader out and the model passes
+        # through — the graph that stood before the slot (issue #2751:
+        # an empty name stands in no file list the server holds, and a
+        # loader left standing on one refuses the whole prompt).
         self.game.config["style"] = {k: v for k, v in self.game.config["style"].items() if k != "loras"}
         p = R.plan(self.game, "still", type_id="coin", step="art", seed=1)
-        name = W.by_class(p.api, "PrimitiveStringMultiline")[0][1]
-        strength = W.by_class(p.api, "PrimitiveFloat")[0][1]
-        self.assertEqual(name["inputs"]["value"], "")
-        self.assertEqual(strength["inputs"]["value"], 0.0)
+        self.assertFalse(W.by_class(p.api, "LoraLoaderModelOnly"))
+        guider = W.by_class(p.api, "CFGGuider")[0][1]
+        self.assertEqual(guider["inputs"]["model"], ["1", 0])
         self.assertNotIn("lora", p.used)
+        self.assertNotIn("lora", p.sent)
 
     def test_subject_lora_reaches_klein(self):
         # The acceptance's shape (issues #1013, #2745): a subject with a
@@ -623,10 +626,9 @@ class Plan(Base):
         store.save(doc, propagate=False)
         p = R.plan(self.game, "still", type_id="coin", step="art", subject="gold",
                    seed=7, store=store)
-        name = W.by_class(p.api, "PrimitiveStringMultiline")[0][1]
-        strength = W.by_class(p.api, "PrimitiveFloat")[0][1]
-        self.assertEqual(name["inputs"]["value"], "gold-lora.safetensors")
-        self.assertEqual(strength["inputs"]["value"], 1.0)
+        loader = W.by_class(p.api, "LoraLoaderModelOnly")[0][1]
+        self.assertEqual(loader["inputs"]["lora_name"], "gold-lora.safetensors")
+        self.assertEqual(loader["inputs"]["strength_model"], 1.0)
         self.assertEqual(p.used["lora"], "gold-lora.safetensors")
         self.assertEqual(p.sent["lora"], "gold-lora.safetensors")
         self.assertEqual(p.sent["lora_strength"], 1.0)
