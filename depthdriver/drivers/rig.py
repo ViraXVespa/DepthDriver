@@ -84,7 +84,7 @@ def _name(value: str, what: str) -> str:
     return value
 
 
-def _run_rig(blender: Path, spec: dict) -> dict:
+def _run_rig(blender: Path, spec: dict, timeout: int | None = None) -> dict:
     """Run blender/rig_mesh.py and return its RIG_RESULT verdict as data.
 
     The animate harness pattern — spec JSON in a temp dir, ``blender --background`` — with one
@@ -93,14 +93,26 @@ def _run_rig(blender: Path, spec: dict) -> dict:
     plain-words reason, then exits nonzero — measured on Blender 4.0: exit 1, the verdict on
     stdout). Parsing the verdict keeps the reason the script measured instead of a traceback tail.
     No verdict at all is the harness failure _run_blender guards against, and raises the same way.
-    """
-    from depthdriver.drivers.animate import SCRIPTS
 
+    Bounded like the animate run (#1878): `timeout` (default:
+    ``animate.blender_timeout()`` — the host file's [blender]
+    timeout_seconds or BLENDER_TIMEOUT); on expiry subprocess.run kills
+    the child and the run raises RigError in plain words.
+    """
+    from depthdriver.drivers.animate import SCRIPTS, blender_timeout
+
+    if timeout is None:
+        timeout = blender_timeout()
     with tempfile.TemporaryDirectory(prefix="dd-rig-") as tmp:
         spec_path = Path(tmp) / "spec.json"
         spec_path.write_text(json.dumps(spec), encoding="utf-8")
-        proc = subprocess.run([str(blender), "--background", "--python", str(SCRIPTS / "rig_mesh.py"),
-                               "--", str(spec_path)], capture_output=True, text=True, check=False)
+        try:
+            proc = subprocess.run([str(blender), "--background", "--python", str(SCRIPTS / "rig_mesh.py"),
+                                   "--", str(spec_path)], capture_output=True, text=True, check=False,
+                                  timeout=timeout)
+        except subprocess.TimeoutExpired:
+            raise RigError(f"Blender took too long and was stopped (over {timeout} seconds); "
+                           "the run was killed") from None
     verdict = None
     for line in proc.stdout.splitlines():
         if line.startswith("RIG_RESULT "):

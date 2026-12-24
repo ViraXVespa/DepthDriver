@@ -40,6 +40,26 @@ _GUIDE_FACING_VIEWS = {
 }
 
 
+def pixel_size(game, args: dict) -> int:
+    """The pixel finish's output size for one run (#1896).
+
+    The run's `to` setting — a whole number, or the name of a game export
+    size (`canvas_px` / `source_px`, the symbols the style packs write,
+    which the chain resolves before a plan row carries them) — else the
+    game's canvas size, the standing default."""
+    from depthdriver.studio.backend import ApiError
+
+    to = args.get("to")
+    if isinstance(to, str) and to in ("canvas_px", "source_px"):
+        return int(game.export.get(to) or 128)
+    if to in (None, ""):
+        return int(game.export.get("canvas_px") or 128)
+    try:
+        return int(to)
+    except (TypeError, ValueError):
+        raise ApiError(400, "pixel size (to) must be a whole number") from None
+
+
 class TilesMixin:
     """The tiles surface of the studio backend, held as a mixin so
     backend.py stays the one façade (Backend, ApiError, NotWired)
@@ -555,12 +575,16 @@ class TilesMixin:
         from PIL import Image
 
         from depthdriver.drivers import finish
+        from depthdriver.studio.backend import ApiError
 
         job.emit("stage", "Shrinking to game size", 30)
         src = self.resolve_file(str(args.get("image") or ""))
         doc = self._load(subject_id) if subject_id else None
         palette = (self.game.style_for(doc["type"]).get("palette") if doc else None) or None
-        size = int(self.game.export.get("canvas_px") or 128)
+        size = pixel_size(self.game, args)
+        method = str(args.get("method") or "nearest")
+        if method != "nearest":
+            raise ApiError(400, f"the pixel finish shrinks by nearest neighbour, not {method}")
         out = finish.pixel(Image.open(src), size, palette=palette)
         dest = self.wip() / "gen" / f"{subject_id or 'pixel'}-pixel-{job.id[:6]}.png"
         dest.parent.mkdir(parents=True, exist_ok=True)

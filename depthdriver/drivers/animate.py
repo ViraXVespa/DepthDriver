@@ -193,7 +193,37 @@ def blender_bin(host: dict | None = None) -> Path:
     return Path(found)
 
 
-def _run_blender(blender: Path, script: str, spec: dict, marker: str, blend: Path | None = None) -> str:
+# A Blender run's ceiling in seconds (#1878): generous, because a real render
+# is minutes — and finite, because a hung Blender otherwise blocks its job
+# forever, past the reach of Cancel, which is only read between steps. The
+# host file's [blender] timeout_seconds overrides it.
+BLENDER_TIMEOUT = 1800
+
+
+def blender_timeout(host: dict | None = None) -> int:
+    """The Blender ceiling: the host file's [blender] timeout_seconds, else BLENDER_TIMEOUT.
+
+    A value that is not a positive whole number falls back to the default
+    rather than refusing a run over a host-file typo."""
+    from depthdriver.config.host import load_host
+
+    host = host if host is not None else load_host()
+    try:
+        seconds = int((host.get("blender") or {}).get("timeout_seconds"))
+    except (TypeError, ValueError):
+        return BLENDER_TIMEOUT
+    return seconds if seconds > 0 else BLENDER_TIMEOUT
+
+
+def _run_blender(blender: Path, script: str, spec: dict, marker: str, blend: Path | None = None,
+                 timeout: int | None = None) -> str:
+    """Run one Blender script and return its stdout.
+
+    Bounded by `timeout` (default: blender_timeout()): on expiry
+    subprocess.run kills the child, and the run raises AnimateError in
+    plain words instead of leaving the calling job blocked forever (#1878)."""
+    if timeout is None:
+        timeout = blender_timeout()
     with tempfile.TemporaryDirectory(prefix="dd-blender-") as tmp:
         spec_path = Path(tmp) / "spec.json"
         spec_path.write_text(json.dumps(spec), encoding="utf-8")
@@ -203,7 +233,11 @@ def _run_blender(blender: Path, script: str, spec: dict, marker: str, blend: Pat
             shutil.copy2(blend, copy)
             args.append(str(copy))
         args += ["--python", str(SCRIPTS / script), "--", str(spec_path)]
-        proc = subprocess.run(args, capture_output=True, text=True, check=False)
+        try:
+            proc = subprocess.run(args, capture_output=True, text=True, check=False, timeout=timeout)
+        except subprocess.TimeoutExpired:
+            raise AnimateError(f"Blender took too long and was stopped (over {timeout} seconds); "
+                               "the run was killed") from None
     if proc.returncode != 0 or marker not in proc.stdout:
         raise AnimateError((proc.stderr or proc.stdout or "blender failed")[-800:])
     return proc.stdout
@@ -424,7 +458,8 @@ def stand_match(folder: Path, frames: int = 3) -> list[str]:
     return bad
 
 
-__all__ = ["FACINGS", "MOTION_FLOOR", "STANCES", "TALK_FPS", "WALK_BONES", "AnimateError", "blend_for", "cameras_for", "clip_spec",
+__all__ = ["BLENDER_TIMEOUT", "FACINGS", "MOTION_FLOOR", "STANCES", "TALK_FPS", "WALK_BONES", "AnimateError", "blend_for",
+           "blender_timeout", "cameras_for", "clip_spec",
            "cycle", "finish_frame", "frame_motion", "pose_spec", "render_clip", "render_stand_in", "stance_of",
            "stand_match", "talk_cycle", "write_pose"]
 

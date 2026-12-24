@@ -1,0 +1,5 @@
+bump: patch
+ship: yes
+kind: fixed
+
+A step's saved settings now reach the job that runs the step (issue #1896). When a job starts on a step, the step's effective settings — its plan row's, after links — are merged under the job's own arguments, so the job's explicit values win for that run and the step's stand otherwise; a settings edit on a step changes what the next job records. The pixel finish honours its `to` setting (a whole number, or the pack symbols `canvas_px` / `source_px`) and its `method` instead of always shrinking to the game's canvas size, and the other flat-finish bodies (majority vote, lone cleanup, shade steps) now receive the `block`, `spare_contrast`, `amount` and `to` values their steps carry. And Blender runs are bounded (issue #1878): the animate and rig drivers run Blender under a generous timeout — the host file's `[blender] timeout_seconds`, or 1800 seconds — and a run that overruns is killed and refused in plain words, instead of leaving its job blocked forever where Cancel cannot reach it.

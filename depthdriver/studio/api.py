@@ -346,6 +346,8 @@ class Api:
         if self.b.game.protected(sid, cmd):
             raise ApiError(403, f"{flow.action_labels().get(cmd, cmd)} does not run on this subject from the studio.")
         step = self.b.check_step_job(cmd, sid, body.get("step"), args) if sid else None
+        if sid and step:
+            args = self.b.step_args(sid, step, args)
         self.b.precheck(cmd, sid, args)
         if not sid and not self.b.simulated and not self.b.commands[cmd].get("wired"):
             raise NotWired(f"action:{cmd}", f"{flow.action_labels().get(cmd, cmd)} is not set up yet.")

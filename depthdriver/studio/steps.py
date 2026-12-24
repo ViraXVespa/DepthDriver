@@ -343,6 +343,22 @@ class StepsMixin:
                 raise ApiError(400, block)
         return step
 
+    def step_args(self, subject_id: str, step: str, args: dict) -> dict:
+        """A job's settings on a step: the step's own settings under the job's (#1896).
+
+        The step's effective params — the plan row's, after links — are the
+        base; the job's explicit args win, so a value typed for one run
+        overrides the step's saved setting for that run only (the Author's
+        ruling, 2026-12-13). A step carrying no settings hands the args
+        back untouched."""
+        doc = self._load(subject_id)
+        rows = flow.plan(self.game, doc["type"], (doc.get("chain") or {}).get("edits"))
+        row = next((r for r in rows if r["id"] == step), None)
+        params = (row or {}).get("params") or {}
+        if not params:
+            return args
+        return {**params, **args}
+
     def _cable_block(self, doc: dict, step: str, cmd: str, args: dict, stills: list[dict] | None = None) -> str | None:
         """Why one action cannot run on one step (S4): what it takes is nowhere to be found —
         not in the job's own fields, not in the subject's approved pictures and models, and not
