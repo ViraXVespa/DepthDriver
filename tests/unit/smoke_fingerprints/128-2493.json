@@ -4,7 +4,7 @@
   ],
   "note": "The fingerprints the cases carried until the recipe-view stand-down (issue #2493): when the subject's spoken words name a view the recipe's prompt names differently, the recipe's view phrase now stands down and the swap stands on the scoped record (named_view in depthdriver/style/compose.py, carried on the composition's scoped record as its view entry) \u2014 compose.py stands in the exercised code the derivation reads, so the cases' fingerprints moved. The composed prompt itself changes exactly where a recipe's view phrase stood against the subject's named view \u2014 that change is the cure working; no judge's read changes. Entries recorded under the old fingerprints read stale and are owed one re-run under the code as it now stands.",
   "pin": "PRE_2493_ACTION_FINGERPRINTS",
-  "seq": 127,
+  "seq": 128,
   "supersedes": {
     "action:body": "b2e78f9f0ef2aead",
     "action:correct": "49f1e1e79e2dbcd3",
