@@ -454,6 +454,27 @@ carry-forward stands beside: a referencing panel inherits its
 source's picture, and the props' state at that panel is read from
 the table in panel order, whichever panel's words composed it.
 
+**Sub-compositions: insets and internal cuts (issues #2562,
+#2563).** A panel is no longer atomic. A parts table on the panels
+step holds a panel's sub-compositions — one row per part, named
+once on its panel, of one of two kinds. An *inset* is a second
+framed composition inside the panel's frame (picture-in-picture):
+its own content, framing and register, composed into the panel's
+packet as structure — spoken as its own sentence of the panel's
+words, the way a placement is spoken — rather than as prose
+inside the panel's description, where it read as scene content
+instead of composition. A *cut* is the shot's second composition
+in sequence: an internal cut inside the one shot, distinct from a
+transition between panels (issue #2544, which joins two panels'
+clips) and from an in-place state change inside one composition
+(a treatment's span, or a prop's carried state). A still cannot
+show a sequence, so a cut part never enters a still's words: it
+speaks in the film segment's prompt, for the video leg to
+execute, and rides the segment as data beside its words.
+`dd check` judges the parts like the placements: a part's panel
+declared, its name named and unique on its panel, and its kind in
+the vocabulary the type declares.
+
 **Treatments on a scene (issue #2550).** A scene may also author
 *treatments*: named effects over a span of the scene — a style shift,
 chromatic aberration, a colour grade, grain, glitch, monochrome,
