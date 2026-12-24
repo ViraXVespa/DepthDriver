@@ -347,6 +347,11 @@ class Keyframes(unittest.TestCase):
 class BlenderTimeout(unittest.TestCase):
     """DD #1878: a Blender run is bounded, and the ceiling is the host file's to set."""
 
+    def test_the_fallback_agrees_with_the_host_defaults(self):
+        from depthdriver.config.host import DEFAULTS
+
+        self.assertEqual(A.BLENDER_TIMEOUT, DEFAULTS["blender"]["timeout_seconds"])
+
     def test_the_ceiling_comes_from_the_host_file(self):
         self.assertEqual(A.blender_timeout({"blender": {"timeout_seconds": 7}}), 7)
         self.assertEqual(A.blender_timeout({"blender": {"timeout_seconds": "30"}}), 30)
