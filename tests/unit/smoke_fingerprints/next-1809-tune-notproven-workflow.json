@@ -1,0 +1,19 @@
+{
+  "issues": [
+    "#1811",
+    "#1812"
+  ],
+  "note": "The workflow fingerprints the tune-notproven move carries (issues #1811, #1812): these workflows' exercised code runs the tune step, whose report gained its notProven list, so their fingerprints moved with the same change. Entries recorded under the old fingerprints read stale and are owed one re-run under the workflows as they now stand.",
+  "pin": "PRE_1809_TUNE_NOTPROVEN_WORKFLOW_FINGERPRINTS",
+  "seq": null,
+  "supersedes": {
+    "workflow:frames-2d": "c0f6a278ccc6236c",
+    "workflow:guide-redraw": "136dbcf2e11d8c32",
+    "workflow:guide-redraw-img2img": "67f179fa7d19e135",
+    "workflow:klein-base-4b": "3a321bee0e187465",
+    "workflow:krea2-turbo": "c9b73b7d9875ec2d",
+    "workflow:zimage-turbo": "903c71a2dc6cf456"
+  },
+  "values": {},
+  "values_unrecorded": true
+}

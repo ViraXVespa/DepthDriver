@@ -1,0 +1,17 @@
+{
+  "issues": [
+    "#1811",
+    "#1812"
+  ],
+  "note": "The territory fingerprints the tune-notproven move carries (issues #1811, #1812): the tune driver and the checkers' notProven lists stand in these cases' exercised code \u2014 the tune case directly, the guide-redraw, review and sheet cases through the drivers they share \u2014 so their fingerprints moved with the same change. Entries recorded under the old fingerprints read stale and are owed one re-run under the code as it now stands.",
+  "pin": "PRE_1809_TUNE_NOTPROVEN_TERRITORY_ACTION_FINGERPRINTS",
+  "seq": null,
+  "supersedes": {
+    "action:guide-redraw": "51541bf65f79e813",
+    "action:review": "f82125a505c8f90b",
+    "action:sheet": "8a273e3e2ae38560",
+    "action:tune": "eed686599dc69ac3"
+  },
+  "values": {},
+  "values_unrecorded": true
+}

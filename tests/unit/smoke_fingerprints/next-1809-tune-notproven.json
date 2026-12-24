@@ -1,0 +1,15 @@
+{
+  "issues": [
+    "#1811",
+    "#1812"
+  ],
+  "note": "The fingerprint action:flatanim carried until the auto-tune report learned to carry its notProven list (issues #1811, #1812): the tune driver stands in the case's exercised code, and its report gained the list \u2014 in the report dict and as report.md's Not proven section \u2014 so the action case's fingerprint moved. Entries recorded under the old fingerprint read stale and are owed one re-run under the tune report as it now stands.",
+  "pin": "PRE_1809_TUNE_NOTPROVEN_ACTION_FINGERPRINTS",
+  "seq": null,
+  "supersedes": {
+    "action:flatanim": "ba25c5b17d7608f4"
+  },
+  "values": {
+    "action:flatanim": "3da8c42f12125de5"
+  }
+}
