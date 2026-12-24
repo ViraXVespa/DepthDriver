@@ -2930,12 +2930,6 @@
       },
       {
         "from": 14539,
-        "to": 16981,
-        "reason": "the recipe-view stand-down: compose drops the recipe's view phrase when the subject's words name a different view (issue #2493)",
-        "issue": "#2493"
-      },
-      {
-        "from": 14539,
         "to": 18345,
         "reason": "the negative-composition cure (issue #2574): entry-level dedupe and the cross-register read in style/compose.py; pack_records and register_terms in style/packs.py",
         "issue": "#2574"
