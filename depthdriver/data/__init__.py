@@ -3623,6 +3623,72 @@ def _scene_panel_problems(doc: dict) -> list[tuple[str, str]]:
     out.extend(_scene_environment_problems(doc))
     out.extend(_scene_placement_problems(doc, declared_set))
     out.extend(_scene_prop_problems(doc, declared_set))
+    out.extend(_scene_part_problems(doc, declared_set))
+    return out
+
+
+def _scene_part_problems(doc: dict,
+                         declared: set[str]) -> list[tuple[str, str]]:
+    """A panel's sub-compositions, judged against the scene's
+    panels (issues #2562, #2563): the rows of any section data
+    carrying a `parts` table (the story-scene type's panels step).
+    A part's panel must be declared, its name named and unique on
+    its panel — the packets and the film plan cite a part by name —
+    and its kind in the part vocabulary (style/panels.py's, read
+    the way the camera vocabulary is read): an inset inside the
+    frame, or a cut inside the shot."""
+    from depthdriver.style.panels import PART_KINDS
+
+    out: list[tuple[str, str]] = []
+    sections = doc.get("sections")
+    if not isinstance(sections, dict):
+        return out
+    seen: set[tuple[str, str]] = set()
+    for sec_name, section in sections.items():
+        if not isinstance(section, dict):
+            continue
+        data = section.get("data")
+        if not isinstance(data, dict):
+            continue
+        rows = data.get("parts")
+        if not isinstance(rows, list):
+            continue
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            panel = row.get("panel")
+            if not isinstance(panel, str) or not panel.strip():
+                out.append((sec_name, "a panel part names no panel"))
+                continue
+            panel = panel.strip()
+            label = f"the part on panel {panel!r}"
+            if panel not in declared:
+                out.append((sec_name, f"a panel part names panel "
+                                      f"{panel!r}, which this scene "
+                                      f"does not declare"))
+                continue
+            name = row.get("name")
+            if not isinstance(name, str) or not name.strip():
+                out.append((sec_name, f"{label} names no name — a "
+                                      f"part is cited by its name in "
+                                      f"the packets and the film plan"))
+                continue
+            name = name.strip()
+            if (panel, name) in seen:
+                out.append((sec_name, f"panel {panel!r} holds two "
+                                      f"parts named {name!r} — a "
+                                      f"part's name stands once on "
+                                      f"its panel"))
+                continue
+            seen.add((panel, name))
+            kind = row.get("kind")
+            if isinstance(kind, str) and kind.strip() \
+                    and kind.strip() not in PART_KINDS:
+                out.append((sec_name, f"{label} names kind "
+                                      f"{kind.strip()!r}, which the "
+                                      f"part vocabulary does not "
+                                      f"hold — its values are: "
+                                      f"{', '.join(PART_KINDS)}"))
     return out
 
 
