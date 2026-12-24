@@ -2920,7 +2920,7 @@
   },
   {
     "path": "depthdriver/style/compose.py",
-    "bytes": 14539,
+    "bytes": 18345,
     "raises": [
       {
         "from": null,
@@ -2933,6 +2933,12 @@
         "to": 14621,
         "reason": "issue #1013 piece C, the subject LoRA slot: register-lora (CLI + MCP twin + its doc rows), the subject tier in the style merge and composition, the run plan's subject-LoRA read, the verb-registration exemption, and the regenerated MCP/what-it-does inventories the new verb requires",
         "issue": "#1013"
+      },
+      {
+        "from": 14539,
+        "to": 18345,
+        "reason": "the negative-composition cure (issue #2574): entry-level dedupe and the cross-register read in style/compose.py; pack_records and register_terms in style/packs.py",
+        "issue": "#2574"
       }
     ]
   },
@@ -3034,7 +3040,7 @@
   },
   {
     "path": "depthdriver/style/packs.py",
-    "bytes": 14789,
+    "bytes": 16675,
     "raises": [
       {
         "from": 11208,
@@ -3047,6 +3053,12 @@
         "to": 14789,
         "reason": "issue #1905: a pack's second step of a kind stands in the chain \u2014 numbered pack instances, the satisfaction skip removed, the overlap flag where the pack is chosen and in dd check",
         "issue": "#1905"
+      },
+      {
+        "from": 14789,
+        "to": 16675,
+        "reason": "the negative-composition cure (issue #2574): entry-level dedupe and the cross-register read in style/compose.py; pack_records and register_terms in style/packs.py",
+        "issue": "#2574"
       }
     ]
   },
@@ -3598,7 +3610,15 @@
   },
   {
     "path": "tools/meshset/construct.py",
-    "bytes": 10045
+    "bytes": 11387,
+    "raises": [
+      {
+        "from": 10045,
+        "to": 11387,
+        "reason": "DD #945: the meshset variant recreation form \u2014 recreate.py crosses the file cap newly, setlib.py and construct.py grow on their baselined debt",
+        "issue": "#945"
+      }
+    ]
   },
   {
     "path": "tools/meshset/harvest.py",
@@ -3651,6 +3671,18 @@
         "to": 34809,
         "reason": "DD #2640: the voiding leg's substance read \u2014 the piece-form read behind the declaration gate in corroborate.py and the counting rules' substance rescue in protocol.py, with their tests",
         "issue": "#2640"
+      }
+    ]
+  },
+  {
+    "path": "tools/meshset/recreate.py",
+    "bytes": 10621,
+    "raises": [
+      {
+        "from": null,
+        "to": 10621,
+        "reason": "DD #945: the meshset variant recreation form \u2014 recreate.py crosses the file cap newly, setlib.py and construct.py grow on their baselined debt",
+        "issue": "#945"
       }
     ]
   },
@@ -3728,7 +3760,7 @@
   },
   {
     "path": "tools/meshset/setlib.py",
-    "bytes": 14936,
+    "bytes": 15689,
     "raises": [
       {
         "from": null,
@@ -3747,6 +3779,12 @@
         "to": 14936,
         "reason": "the detachment determination re-homed to the measurement layer and its wiring (issue #2599): five baselined files grow by the build's own steps, each raise recorded per entry in design/baseline-growth.d/2599-detachment-determination.json",
         "issue": "#2599"
+      },
+      {
+        "from": 14936,
+        "to": 15689,
+        "reason": "DD #945: the meshset variant recreation form \u2014 recreate.py crosses the file cap newly, setlib.py and construct.py grow on their baselined debt",
+        "issue": "#945"
       }
     ]
   },
