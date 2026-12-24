@@ -907,7 +907,7 @@
   },
   {
     "path": "depthdriver/data/__init__.py",
-    "bytes": 247514,
+    "bytes": 250588,
     "raises": [
       {
         "from": 161972,
@@ -1073,8 +1073,14 @@
       },
       {
         "from": 242580,
-        "to": 247514,
-        "reason": "Grouping 14 slice 5: the animations table, its composition and scene check, and the design record (DD #2579, DD #2567)",
+        "to": 245654,
+        "reason": "DD #2543's sound cues on the third merged pair: sizes re-derived from the merged tree against the two landings' recorded claims",
+        "issue": "#2543"
+      },
+      {
+        "from": 245654,
+        "to": 250588,
+        "reason": "Grouping 14 slice 5 re-banked on the merged tree over DD #2543's landing: the animations table, its composition and scene check, and the design record (DD #2579, DD #2567)",
         "issue": "#2579"
       }
     ]
@@ -2974,7 +2980,7 @@
   },
   {
     "path": "depthdriver/style/film.py",
-    "bytes": 32272,
+    "bytes": 35636,
     "raises": [
       {
         "from": null,
@@ -3026,8 +3032,14 @@
       },
       {
         "from": 31547,
-        "to": 32272,
-        "reason": "Grouping 14 slice 5: the animations table, its composition and scene check, and the design record (DD #2579, DD #2567)",
+        "to": 34911,
+        "reason": "DD #2543's sound cues on the third merged pair: sizes re-derived from the merged tree against the two landings' recorded claims",
+        "issue": "#2543"
+      },
+      {
+        "from": 34911,
+        "to": 35636,
+        "reason": "Grouping 14 slice 5 re-banked on the merged tree over DD #2543's landing: the animations table, its composition and scene check, and the design record (DD #2579, DD #2567)",
         "issue": "#2579"
       }
     ]
@@ -3171,7 +3183,7 @@
       {
         "from": 48122,
         "to": 51876,
-        "reason": "Grouping 14 slice 5: the animations table, its composition and scene check, and the design record (DD #2579, DD #2567)",
+        "reason": "Grouping 14 slice 5 re-banked on the merged tree over DD #2543's landing: the animations table, its composition and scene check, and the design record (DD #2579, DD #2567)",
         "issue": "#2579"
       }
     ]

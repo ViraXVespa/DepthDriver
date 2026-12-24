@@ -519,12 +519,14 @@ steps:
       label: Look
       kind: text
       help: What a kind reads its words or tint from. A style shift names its target look in your own words (a watercolor wash, black-and-pink neon line art) — those words ride every panel of the span unchanged. A colour grade or monochrome names a tint instead — cool, warm, sepia or faded (cool when blank). Other kinds read no look.
+  - use: sounds
   actions:
   - generate
   - variant
   - tune
   - review
   - film
+  - sound
   needs:
   - panels
 - id: script
@@ -553,6 +555,10 @@ steps:
       label: Dialogue keys
       kind: list
       help: The dialogue keys spoken on this beat, in order, one per line.
+    - key: cues
+      label: Sound cues
+      kind: list
+      help: The sound cues that land on this beat, one per line — names from the scene's Sounds table on the Panels step, where each cue is declared with its class and what it sounds like. A cue is placed data for the legs that assemble the film — the film compile carries each beat's declared cues on its panel's segment, beside its lines, and nothing speaks a cue in a prompt. A cue the scene does not declare is named by dd check; a declared cue no beat names is not a problem — it is game-side data the export carries. Leave blank for a beat with no cue on it.
     - key: sync
       label: Sync (optional)
       kind: text

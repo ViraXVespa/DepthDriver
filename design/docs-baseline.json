@@ -827,7 +827,7 @@
   },
   {
     "path": "design/story-scenes.md",
-    "bytes": 47250,
+    "bytes": 48570,
     "raises": [
       {
         "from": 20357,
@@ -903,8 +903,14 @@
       },
       {
         "from": 45511,
-        "to": 47250,
-        "reason": "Grouping 14 slice 5: the animations table, its composition and scene check, and the design record (DD #2579, DD #2567)",
+        "to": 46831,
+        "reason": "DD #2543's sound cues on the third merged pair: sizes re-derived from the merged tree against the two landings' recorded claims",
+        "issue": "#2543"
+      },
+      {
+        "from": 46831,
+        "to": 48570,
+        "reason": "Grouping 14 slice 5 re-banked on the merged tree over DD #2543's landing: the animations table, its composition and scene check, and the design record (DD #2579, DD #2567)",
         "issue": "#2579"
       }
     ]
@@ -923,7 +929,7 @@
   },
   {
     "path": "design/suite-map.md",
-    "bytes": 18818,
+    "bytes": 18904,
     "raises": [
       {
         "from": null,
@@ -1008,6 +1014,12 @@
         "to": 18818,
         "reason": "the dd check sweep guards (issue #1897): the suite map names the new test module \u2014 growth declared in design/baseline-growth.d/1897-check-sweep-guards.json",
         "issue": "#1897"
+      },
+      {
+        "from": 18818,
+        "to": 18904,
+        "reason": "DD #2543's sound cues on the third merged pair: sizes re-derived from the merged tree against the two landings' recorded claims",
+        "issue": "#2543"
       }
     ]
   },
