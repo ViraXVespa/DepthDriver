@@ -231,7 +231,7 @@
   },
   {
     "path": "depthdriver/clip/cli.py",
-    "bytes": 24433,
+    "bytes": 25616,
     "raises": [
       {
         "from": 16211,
@@ -268,12 +268,18 @@
         "to": 24433,
         "reason": "clip caption exports its cue list as .srt/.vtt sidecars (issue #2075)",
         "issue": "#2075"
+      },
+      {
+        "from": 24433,
+        "to": 25616,
+        "reason": "DD #2544: authored panel transitions \u2014 the transition vocabulary in style/panels.py, its scene check in data/__init__.py, the film compile's plan data in style/film.py, the clip join's per-boundary execution and verify in clip/edit.py and clip/cli.py, and the design record's passage in design/story-scenes.md",
+        "issue": "#2544"
       }
     ]
   },
   {
     "path": "depthdriver/clip/edit.py",
-    "bytes": 132614,
+    "bytes": 139177,
     "raises": [
       {
         "from": 95995,
@@ -316,6 +322,12 @@
         "to": 132614,
         "reason": "clip caption exports its cue list as .srt/.vtt sidecars (issue #2075)",
         "issue": "#2075"
+      },
+      {
+        "from": 132614,
+        "to": 139177,
+        "reason": "DD #2544: authored panel transitions \u2014 the transition vocabulary in style/panels.py, its scene check in data/__init__.py, the film compile's plan data in style/film.py, the clip join's per-boundary execution and verify in clip/edit.py and clip/cli.py, and the design record's passage in design/story-scenes.md",
+        "issue": "#2544"
       }
     ]
   },
@@ -877,7 +889,7 @@
   },
   {
     "path": "depthdriver/data/__init__.py",
-    "bytes": 222130,
+    "bytes": 225857,
     "raises": [
       {
         "from": 161972,
@@ -1016,6 +1028,12 @@
         "to": 222130,
         "reason": "the dd check sweep guards (issue #1897): per-sweep guards in run_check, the export-as-authored fallback in export_problems, and validate_conditions on export_data/export_progression \u2014 growth declared in design/baseline-growth.d/1897-check-sweep-guards.json",
         "issue": "#1897"
+      },
+      {
+        "from": 222130,
+        "to": 225857,
+        "reason": "DD #2544: authored panel transitions \u2014 the transition vocabulary in style/panels.py, its scene check in data/__init__.py, the film compile's plan data in style/film.py, the clip join's per-boundary execution and verify in clip/edit.py and clip/cli.py, and the design record's passage in design/story-scenes.md",
+        "issue": "#2544"
       }
     ]
   },
@@ -2908,7 +2926,7 @@
   },
   {
     "path": "depthdriver/style/film.py",
-    "bytes": 27962,
+    "bytes": 30362,
     "raises": [
       {
         "from": null,
@@ -2939,6 +2957,12 @@
         "to": 27962,
         "reason": "storyboard slice 4: the action field's home (DD #2541) and authored timing (DD #2540)",
         "issue": "#2541"
+      },
+      {
+        "from": 27962,
+        "to": 30362,
+        "reason": "DD #2544: authored panel transitions \u2014 the transition vocabulary in style/panels.py, its scene check in data/__init__.py, the film compile's plan data in style/film.py, the clip join's per-boundary execution and verify in clip/edit.py and clip/cli.py, and the design record's passage in design/story-scenes.md",
+        "issue": "#2544"
       }
     ]
   },
@@ -2998,7 +3022,7 @@
   },
   {
     "path": "depthdriver/style/panels.py",
-    "bytes": 34074,
+    "bytes": 35107,
     "raises": [
       {
         "from": null,
@@ -3047,6 +3071,12 @@
         "to": 34074,
         "reason": "DD #2719: cast identity stands under its label in the composed panel words",
         "issue": "#2719"
+      },
+      {
+        "from": 34074,
+        "to": 35107,
+        "reason": "DD #2544: authored panel transitions \u2014 the transition vocabulary in style/panels.py, its scene check in data/__init__.py, the film compile's plan data in style/film.py, the clip join's per-boundary execution and verify in clip/edit.py and clip/cli.py, and the design record's passage in design/story-scenes.md",
+        "issue": "#2544"
       }
     ]
   },
