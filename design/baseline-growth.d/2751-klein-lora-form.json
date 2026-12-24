@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":39611,"issue":"#2751","path":"depthdriver/comfy/workflows.py","reason":"the Klein still's LoRA slot cure grows the file: the fill splices an empty-named LoraLoaderModelOnly out of a run fill and re-points the model chain at its source, so a run composing no LoRA generates exactly as before the slot (issue #2751)","to":41517}]

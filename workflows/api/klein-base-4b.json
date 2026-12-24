@@ -128,30 +128,12 @@
  "20": {
   "class_type": "LoraLoaderModelOnly",
   "inputs": {
-   "lora_name": [
-    "21",
-    0
-   ],
+   "lora_name": "",
    "model": [
     "1",
     0
    ],
-   "strength_model": [
-    "22",
-    0
-   ]
-  }
- },
- "21": {
-  "class_type": "PrimitiveStringMultiline",
-  "inputs": {
-   "value": ""
-  }
- },
- "22": {
-  "class_type": "PrimitiveFloat",
-  "inputs": {
-   "value": 0.0
+   "strength_model": 0.0
   }
  },
  "3": {

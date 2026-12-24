@@ -80,12 +80,18 @@
     {
      "name": "lora_name",
      "type": "STRING",
-     "link": 28
+     "link": null,
+     "widget": {
+      "name": "lora_name"
+     }
     },
     {
      "name": "strength_model",
      "type": "FLOAT",
-     "link": 29
+     "link": null,
+     "widget": {
+      "name": "strength_model"
+     }
     }
    ],
    "outputs": [
@@ -101,9 +107,16 @@
     "dd_widgets": [
      "lora_name",
      "strength_model"
-    ]
+    ],
+    "dd_inputs": {
+     "DD:lora": "lora_name",
+     "DD:lora_strength": "strength_model"
+    }
    },
-   "widgets_values": [],
+   "widgets_values": [
+    "",
+    0.0
+   ],
    "title": "LoraLoaderModelOnly"
   },
   {
@@ -1181,92 +1194,6 @@
     "Converted from a graph the old tool built in code. Up to 3 reference pictures; unused slots are dropped at run time."
    ],
    "title": "How this workflow runs"
-  },
-  {
-   "id": 21,
-   "type": "PrimitiveStringMultiline",
-   "pos": [
-    40,
-    200
-   ],
-   "size": [
-    320,
-    160
-   ],
-   "flags": {},
-   "order": 20,
-   "mode": 0,
-   "inputs": [
-    {
-     "name": "value",
-     "type": "STRING",
-     "link": null,
-     "widget": {
-      "name": "value"
-     }
-    }
-   ],
-   "outputs": [
-    {
-     "name": "STRING",
-     "type": "STRING",
-     "slot_index": 0,
-     "links": []
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "PrimitiveStringMultiline",
-    "dd_widgets": [
-     "value"
-    ]
-   },
-   "widgets_values": [
-    ""
-   ],
-   "title": "DD:lora"
-  },
-  {
-   "id": 22,
-   "type": "PrimitiveFloat",
-   "pos": [
-    40,
-    400
-   ],
-   "size": [
-    320,
-    160
-   ],
-   "flags": {},
-   "order": 21,
-   "mode": 0,
-   "inputs": [
-    {
-     "name": "value",
-     "type": "FLOAT",
-     "link": null,
-     "widget": {
-      "name": "value"
-     }
-    }
-   ],
-   "outputs": [
-    {
-     "name": "FLOAT",
-     "type": "FLOAT",
-     "slot_index": 0,
-     "links": []
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "PrimitiveFloat",
-    "dd_widgets": [
-     "value"
-    ]
-   },
-   "widgets_values": [
-    0.0
-   ],
-   "title": "DD:lora_strength"
   }
  ],
  "links": [
@@ -1485,22 +1412,6 @@
    6,
    0,
    "MODEL"
-  ],
-  [
-   28,
-   21,
-   0,
-   20,
-   0,
-   "STRING"
-  ],
-  [
-   29,
-   22,
-   0,
-   20,
-   1,
-   "FLOAT"
   ]
  ],
  "groups": [],

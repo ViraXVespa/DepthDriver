@@ -12,6 +12,12 @@ The fill is by title only:
   (the studio's "More settings"). Titles are stable; node ids never matter.
 * A picture slot (``DD:image``, ``DD:image2``... or ``DD:mask``) on a LoadImage node that gets no value is
   dropped with every link to it, so one saved file serves "no reference" and "four references".
+* A LoRA slot — a ``LoraLoaderModelOnly`` taking ``DD:lora`` as its own setting, standing empty — is
+  spliced out of a run fill the same way: an empty name is no file the server can be asked to load
+  (its ``lora_name`` takes the server's file-list type, never an empty string), and the loader with
+  no name passes the model through, so the nodes that read its model are re-pointed at its own model
+  source and the run's graph is the graph that stood before the slot. The unfilled variant build
+  keeps the slot standing, as it keeps every input.
   The drop takes the readers the picture stranded with it: a VAEEncode left with no pixels is
   dropped too, and a ReferenceLatent left with no latent is spliced out of its conditioning
   chain (the chain runs on without that reference), so a chained-reference file like the Klein
@@ -203,6 +209,8 @@ def to_api(ui: dict, values: dict | None = None, *, set_widgets: dict | None = N
     if drop:
         _drop(api, drop)
         _drop_stranded(api)
+    if not keep_unfilled_pictures:
+        _splice_empty_lora(api)
     return api
 
 
@@ -405,6 +413,34 @@ def _drop_stranded(api: dict) -> None:
         if not dead:
             return
         _drop(api, dead)
+
+
+def _splice_empty_lora(api: dict) -> None:
+    """Splice out a LoRA loader whose name stands empty, on a run fill.
+
+    The loader is a model pass-through carrying nothing: its ``lora_name``
+    holds the saved empty default because the run composed no LoRA (a name
+    arriving as a set value, or on a link, leaves the loader standing).
+    Left in the graph it asks the server to load a file named "" — and the
+    server refuses the whole prompt, since ``lora_name`` takes its
+    file-list type and an empty string stands in no list (issue #2751).
+    The nodes that read its model are re-pointed at its own model source,
+    so the filled graph is the graph that stood before the slot."""
+    for nid, node in list(api.items()):
+        if node.get("class_type") != "LoraLoaderModelOnly":
+            continue
+        inputs = node.get("inputs") or {}
+        name = inputs.get("lora_name")
+        if name is not None and name != "":
+            continue
+        through = inputs.get("model")
+        if not isinstance(through, list):
+            continue
+        for other in api.values():
+            for key, value in list(other["inputs"].items()):
+                if _link(value) == nid:
+                    other["inputs"][key] = list(through)
+        _drop(api, {nid})
 
 
 def by_class(api: dict, class_type: str) -> list[tuple[str, dict]]:
