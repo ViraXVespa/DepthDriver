@@ -4,7 +4,7 @@
   ],
   "note": "The fingerprints the cases carried until the Klein still's LoRA slot took its server-accepted form (issue #2751): the loader in klein-base-4b takes DD:lora and DD:lora_strength as its own settings, so the composed name stands on the node as a set value instead of arriving on a STRING link ComfyUI's graph validation refuses, and the fill splices an empty-named loader out of a run fill \u2014 depthdriver/comfy/workflows.py and the workflow's own file stand in the exercised code the derivation reads, so the cases' fingerprints moved. The readings do not move: the cure changes how a composed LoRA reaches the model and what an empty slot leaves standing, not any judge's verdict. Entries recorded under the old fingerprints read stale and are owed one re-run under the code as it now stands. Recorded on the merged tree: the move was first drafted against the chain as it stood before DD #2715's landing took 122 in the same window, so this record stands re-derived over that landing \u2014 its superseded values are the merged chain's, its number the next.",
   "pin": "PRE_2751_KLEIN_LORA_FORM_WORKFLOW_ACTION_FINGERPRINTS",
-  "seq": null,
+  "seq": 123,
   "supersedes": {
     "action:body": "28fb7f53377210b1",
     "action:correct": "dc99147a41a3c58a",
