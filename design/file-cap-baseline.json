@@ -733,7 +733,7 @@
   },
   {
     "path": "depthdriver/core/notproven.py",
-    "bytes": 23448,
+    "bytes": 25317,
     "raises": [
       {
         "from": 21162,
@@ -746,6 +746,12 @@
         "to": 23448,
         "reason": "issue #2403 (the banned-word scrub 3/5): the remaining code's accounting word is renamed in plain words; the longer plain words grow two files past their recorded sizes; the growth stands as recorded debt",
         "issue": "#2403"
+      },
+      {
+        "from": 23448,
+        "to": 25317,
+        "reason": "the #1807 family's gap write-downs: the checkers' notProven lists gain the standing gaps (issues #1809, #1811, #1812, #1814)",
+        "issue": "#1809"
       }
     ]
   },
@@ -1487,13 +1493,19 @@
   },
   {
     "path": "depthdriver/drivers/tune.py",
-    "bytes": 12758,
+    "bytes": 13349,
     "raises": [
       {
         "from": 11285,
         "to": 12758,
         "reason": "the agent-route tune exposure (#2065): run_tune's standing lines in tune.py, and the MCP tune family (tune_start/tune_answer/tune_status) in server.py",
         "issue": "#2065"
+      },
+      {
+        "from": 12758,
+        "to": 13349,
+        "reason": "the #1807 family's gap write-downs: the checkers' notProven lists gain the standing gaps (issues #1809, #1811, #1812, #1814)",
+        "issue": "#1809"
       }
     ]
   },
