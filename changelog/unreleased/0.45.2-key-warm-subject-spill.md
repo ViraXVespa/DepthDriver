@@ -1,0 +1,5 @@
+bump: patch
+ship: yes
+kind: fixed
+
+The staged chroma keyer no longer rewrites a saturated warm subject on a drifted magenta plate (issue #2505). On Attempt 003's board frame the generated plate's border read (193, 0, 109), not the flat (255, 0, 255): the drifted plate's blue channel falls under the keyer's strong-channel line, so its spill measure becomes red-over-green, and the plate-tinted test read the wood's own red-over-green as key spill across the whole subject — the spill cut then subtracted the subject's own excess from its red channel (the frame came out olive, red channel mean |delta| 65) and most of the subject's alpha solved away against a colour field that held no subject colour. A plate-tinted pixel now also stands near the plate's hue, and the spill cut reaches only pixels the alpha solver judged part plate, so a pixel judged fully subject keeps its own colour. On the Attempt 003 plate the subject's colours now read unchanged (mean |delta| 0) with its alpha standing, and the silhouette's mixed pixels still lose their magenta fringe (issue #2505).
