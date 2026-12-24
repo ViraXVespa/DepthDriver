@@ -239,6 +239,7 @@ models = ""      # if models live outside <root>/models
 
 [blender]
 path = ""        # Blender, for captures (walk/rest clips, piece layers); empty means PATH and the usual folders
+timeout_seconds = 1800   # a Blender run's ceiling: a run that overruns it is killed and refused in plain words, so a hung Blender cannot wedge its job
 
 [godot]
 path = ""        # Godot 4, for preview runs (a copy of the game, filmed); empty means PATH and the usual folders

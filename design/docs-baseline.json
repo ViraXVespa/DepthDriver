@@ -985,7 +985,7 @@
   },
   {
     "path": "docs/CONFIG.md",
-    "bytes": 26689,
+    "bytes": 26841,
     "raises": [
       {
         "from": 16885,
@@ -1058,6 +1058,12 @@
         "to": 26689,
         "reason": "issue #2546: CONFIG.md gains the per-model derivations entry beside the art style packs \u2014 the two file tiers, what a derivation carries, and where tuning findings land",
         "issue": "#2546"
+      },
+      {
+        "from": 26689,
+        "to": 26841,
+        "reason": "the job-execution pair (issues #1896, #1878): growth declared per path in design/baseline-growth.d/1896-1878-job-execution-pair.json",
+        "issue": "#1896"
       }
     ]
   },

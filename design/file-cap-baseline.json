@@ -1201,13 +1201,19 @@
   },
   {
     "path": "depthdriver/drivers/animate.py",
-    "bytes": 22753,
+    "bytes": 24313,
     "raises": [
       {
         "from": 18439,
         "to": 22753,
         "reason": "the lip-sync path lands (issue #2545): style/film.py's docstring gains the mouth-direction paragraph and the compile grows; the recorded excerpts and sizes are re-saved at size",
         "issue": "#2545"
+      },
+      {
+        "from": 22753,
+        "to": 24313,
+        "reason": "the job-execution pair (issues #1896, #1878): growth declared per path in design/baseline-growth.d/1896-1878-job-execution-pair.json",
+        "issue": "#1896"
       }
     ]
   },
@@ -1356,6 +1362,18 @@
         "to": 34348,
         "reason": "prompt repair matches a whole tag or whole words instead of a raw substring, so a fix inside a longer word or tag is still added",
         "issue": "#1884"
+      }
+    ]
+  },
+  {
+    "path": "depthdriver/drivers/rig.py",
+    "bytes": 10123,
+    "raises": [
+      {
+        "from": null,
+        "to": 10123,
+        "reason": "the job-execution pair (issues #1896, #1878): growth declared per path in design/baseline-growth.d/1896-1878-job-execution-pair.json",
+        "issue": "#1896"
       }
     ]
   },
@@ -2462,7 +2480,7 @@
   },
   {
     "path": "depthdriver/studio/api.py",
-    "bytes": 25228,
+    "bytes": 25306,
     "raises": [
       {
         "from": 23790,
@@ -2487,6 +2505,12 @@
         "to": 25228,
         "reason": "the seen stamp and its route: the jobs record and the studio API grew by the record they now carry",
         "issue": "#1903"
+      },
+      {
+        "from": 25228,
+        "to": 25306,
+        "reason": "the job-execution pair (issues #1896, #1878): growth declared per path in design/baseline-growth.d/1896-1878-job-execution-pair.json",
+        "issue": "#1896"
       }
     ]
   },
@@ -2656,7 +2680,7 @@
   },
   {
     "path": "depthdriver/studio/sim.py",
-    "bytes": 48600,
+    "bytes": 48639,
     "raises": [
       {
         "from": 46348,
@@ -2669,6 +2693,12 @@
         "to": 48600,
         "reason": "the panels step executes video (issue #2542): the storyboard compiler (style/film.py) and the film job family (studio/film.py) land new, and the build's growth in the seam's picture room (drivers/run.py), the film counting (core/flow.py, studio/steps.py), the practice film body (studio/sim.py), the art-needs film packets (mcp/server.py) and the design record's filming-a-panel section (design/story-scenes.md) is banked with it",
         "issue": "#2542"
+      },
+      {
+        "from": 48600,
+        "to": 48639,
+        "reason": "the job-execution pair (issues #1896, #1878): growth declared per path in design/baseline-growth.d/1896-1878-job-execution-pair.json",
+        "issue": "#1896"
       }
     ]
   },
@@ -2716,7 +2746,7 @@
   },
   {
     "path": "depthdriver/studio/steps.py",
-    "bytes": 22897,
+    "bytes": 23704,
     "raises": [
       {
         "from": 21244,
@@ -2747,6 +2777,12 @@
         "to": 22897,
         "reason": "the panels step executes video (issue #2542): the storyboard compiler (style/film.py) and the film job family (studio/film.py) land new, and the build's growth in the seam's picture room (drivers/run.py), the film counting (core/flow.py, studio/steps.py), the practice film body (studio/sim.py), the art-needs film packets (mcp/server.py) and the design record's filming-a-panel section (design/story-scenes.md) is banked with it",
         "issue": "#2542"
+      },
+      {
+        "from": 22897,
+        "to": 23704,
+        "reason": "the job-execution pair (issues #1896, #1878): growth declared per path in design/baseline-growth.d/1896-1878-job-execution-pair.json",
+        "issue": "#1896"
       }
     ]
   },
@@ -2788,7 +2824,7 @@
   },
   {
     "path": "depthdriver/studio/tiles.py",
-    "bytes": 49060,
+    "bytes": 50072,
     "raises": [
       {
         "from": 48056,
@@ -2807,6 +2843,12 @@
         "to": 49065,
         "reason": "recipe chains and review prepare pass the subject's type to Context.for_game (issue #1924)",
         "issue": "#1924"
+      },
+      {
+        "from": 49060,
+        "to": 50072,
+        "reason": "the job-execution pair (issues #1896, #1878): growth declared per path in design/baseline-growth.d/1896-1878-job-execution-pair.json",
+        "issue": "#1896"
       }
     ]
   },
