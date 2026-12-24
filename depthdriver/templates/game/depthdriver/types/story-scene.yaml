@@ -351,6 +351,40 @@ steps:
       label: Register
       kind: text
       help: The part's own register, in your own words — security footage, a child's drawing. Leave blank to say nothing.
+  - key: forms
+    label: Cast forms
+    kind: table
+    help: The form of a cast subject a panel uses (issue #2568) — one row names one subject's form on one panel: the costume, the variant, the design this panel draws them in. The name is declarative; the subject's reference pool resolves it by its tags (issue #2561's per-entry dimension) — the entries carrying the name are the form's entries. A name nothing in the pool carries is named by the packet itself, so an unresolvable form is never silently dropped. One form per subject on a panel; a panel with no row for a subject draws their general identity.
+    columns:
+    - key: panel
+      label: Panel
+      kind: text
+      help: A panel id from the Panels table above.
+    - key: subject
+      label: Subject
+      kind: text
+      help: A cast member of that panel, named the way the panel's cast names them.
+    - key: form
+      label: Form
+      kind: text
+      help: The form's name, the way the subject's record and pool name it — reference design, riding-hood, the variant body. It resolves against the tags on the subject's reference pool entries.
+  - key: entities
+    label: Entities
+    kind: table
+    help: The scene's panel-local entities (issue #2569) — the figures and things that recur across panels and need one consistent description, but are not cast subjects: a rival vehicle, a pair of hand-drawn figures, a one-off party member. One row declares an entity once — its name, its description block, and the panels it stands in — and the composition speaks it in those panels' packets like cast, without the weight or the canon claims of a subject record. When an entity earns a life beyond the scene, it graduates to a subject record and leaves this table.
+    columns:
+    - key: name
+      label: Name
+      kind: text
+      help: The entity's name, the way the panels' descriptions name it — the blue van. Unique inside the scene.
+    - key: description
+      label: Description
+      kind: long
+      help: The entity's description block — what it is and how it reads, stated once for every panel it stands in.
+    - key: panels
+      label: Panels it stands in
+      kind: list
+      help: Panel ids from the Panels table above, one per line.
   - key: treatments
     label: Treatments
     kind: table
