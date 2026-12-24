@@ -2902,7 +2902,7 @@
   },
   {
     "path": "depthdriver/style/panels.py",
-    "bytes": 33286,
+    "bytes": 34074,
     "raises": [
       {
         "from": null,
@@ -2945,6 +2945,12 @@
         "to": 33286,
         "reason": "the perspective derivation lands (issue #2577): design/story-scenes.md's waiting paragraph gives place to the derivation's own section \u2014 the depth reading, the geometric crossing against the depth scale, the dial the authored scale overrides, and the attributed speaking",
         "issue": "#2577"
+      },
+      {
+        "from": 33286,
+        "to": 34074,
+        "reason": "DD #2719: cast identity stands under its label in the composed panel words",
+        "issue": "#2719"
       }
     ]
   },
