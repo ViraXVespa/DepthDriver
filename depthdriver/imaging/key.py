@@ -26,6 +26,7 @@ from .imgio import hex_of
 NOISE_K = 3.0   # plate = within NOISE_K sigma of the clean plate
 MIN_T = 8.0     # floor of the plate distance threshold (YCrCb units)
 TINT = 0.15     # plate-tinted: key excess at least this share of the local plate's
+TINT_HUE = 30.0  # ...and the pixel's hue within this many degrees of the plate's (issue #2505)
 RING_K = 2.0    # noise floor multiplier close to solid paint, outside tinted (glow) regions
 POCKET = 4e-3   # a shadowed-plate patch at most this share of the picture is plate (an armpit), larger is paint
 DEEP = 6        # pixels farther than DEEP x band from the plate are subject, even when they match the key hue
@@ -244,16 +245,21 @@ def key_staged(im: Image.Image, colour=None, band: int | None = None, hue: float
     if colour is None:
         plate, _hue, spread = detect_colour(rgb, hue=hue, hue_tol=hue_tol)
     else:
-        plate, spread = tuple(int(v) for v in colour), 2.0
+        plate, _hue, spread = tuple(int(v) for v in colour), hue, 2.0
     if plate is None:
         return src, {"method": "staged", "plate": None}
+    plate_hue = _hue if _hue is not None else float(C.hsv(np.array([[plate]], np.uint8))[0].reshape(-1)[0])
     excess = excess_fn(plate)
     if band is None:
         band = max(3, min(rgb.shape[:2]) // 120)
     bg, B, sig = _background(rgb, plate, spread, clear=arr[..., 3] < 8)
     p = rgb.astype(np.float32)
     dist = cv2.distanceTransform((~bg).astype(np.uint8), cv2.DIST_L2, 5)
-    tinted = ~bg & (excess(p) >= TINT * np.maximum(excess(B), 1.0))
+    # plate-tinted: key excess at TINT of the local plate's, with the pixel's hue standing near the plate's.
+    # Excess alone also matches warm subjects (wood, skin, fire) whose red-over-green the measure reads as
+    # spill when the plate's blue channel drifts under the strong-channel line (issue #2505).
+    hues = C.hsv(rgb.reshape(-1, 1, 3))[0].reshape(rgb.shape[:2])
+    tinted = ~bg & (excess(p) >= TINT * np.maximum(excess(B), 1.0)) & (C.hue_gap(hues, plate_hue) <= TINT_HUE)
     deep = dist > DEEP * band
     seed = bg | (tinted & (_plate_dist(rgb, B) <= 4.0 * NOISE_K * sig))
     cand = ~bg & ~deep & ((dist <= band) | tinted)
@@ -278,8 +284,10 @@ def key_staged(im: Image.Image, colour=None, band: int | None = None, hue: float
     col = np.clip((p - (1.0 - a3) * B) / np.maximum(a3, 1e-3), 0, 255)
     w = np.clip(1.0 - alpha / 0.25, 0.0, 1.0)[..., None]
     col = w * F0 + (1 - w) * col
-    # spill: mixed pixels and the edge band keep no more key excess than the subject's own colour
-    mask = unknown | (~bg & (dist <= band + 2))
+    # spill: mixed pixels and the edge band keep no more key excess than the subject's own colour.
+    # Only a pixel the solver judged part plate (alpha < 1) carries spill to remove; a pixel judged
+    # fully subject keeps its own colour — its excess is its own, not spill (issue #2505).
+    mask = (unknown | (~bg & (dist <= band + 2))) & (alpha < 1.0)
     hi = [i for i in range(3) if np.array(plate)[i] >= 0.6 * max(plate)]
     cut = np.clip(excess(col) - np.maximum(excess(F0), 0.0), 0.0, None) * mask
     for i in hi:

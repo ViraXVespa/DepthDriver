@@ -539,6 +539,56 @@ class Key(unittest.TestCase):
         r, g, b = (out[..., i].astype(int) for i in range(3))
         self.assertLess(float(np.clip(g - np.maximum(r, b), 0, None)[edge].mean()), 12.0)   # no green fringe left
 
+    @needs_cv
+    def test_staged_keeps_a_warm_subjects_colours_on_a_drifted_magenta(self):
+        # Issue #2505: on a plate whose magenta drifted to (193, 0, 109) the
+        # staged keyer's spill measure reads a saturated warm subject's own
+        # red-over-green as key spill and rewrites the whole subject (Attempt
+        # 003's board frame: wood (176, 77, 21) came out olive, the red
+        # channel's mean |delta| 65 over the subject). The subject is a thin
+        # frame around a dark board, the board frame's shape: no pixel of it
+        # stands deep enough to escape the tinted classification, and the
+        # board inside keeps the colour field from standing in for the wood.
+        # Its colours and alpha survive.
+        n, rail = 512, 26
+        big = Image.new("RGBA", (n * 4, n * 4), (0, 0, 0, 0))
+        d = ImageDraw.Draw(big)
+        d.rectangle((256, 256, (n - 65) * 4, (n - 65) * 4), fill=(176, 77, 21, 255))
+        d.rectangle(((64 + rail) * 4, (64 + rail) * 4, (n - 65 - rail) * 4, (n - 65 - rail) * 4), fill=(34, 32, 38, 255))
+        sp = big.resize((n, n), Image.Resampling.LANCZOS)
+        im, truth = on_plate(sp, (193, 0, 109))
+        out, stats = key.key(im, method="staged")
+        a = np.asarray(out)
+        src = np.asarray(im)
+        yy, xx = np.mgrid[0:n, 0:n]
+        ring = (xx >= 64) & (xx < n - 64) & (yy >= 64) & (yy < n - 64) & ~(
+            (xx >= 64 + rail) & (xx < n - 64 - rail) & (yy >= 64 + rail) & (yy < n - 64 - rail))
+        dist = key.cv2.distanceTransform(ring.astype(np.uint8), key.cv2.DIST_L2, 5)
+        inner = ring & (dist >= 4) & (truth == 255)
+        self.assertGreater(int(inner.sum()), 500)
+        self.assertTrue(bool((a[..., 3][inner] == 255).all()), "the warm subject's interior lost alpha")
+        dd = np.abs(a[..., :3].astype(int) - src[..., :3].astype(int))[inner]
+        self.assertLessEqual(int(dd.max()), 4, f"the warm subject's colours moved: mean |delta| {dd.mean(axis=0)}")
+
+    @needs_cv
+    def test_staged_edges_carry_no_magenta_fringe(self):
+        # The silhouette's mixed pixels still lose their plate tint under the
+        # #2505 cure: on the same frame-and-board plate as the warm-subject
+        # test, the edge band's magenta excess (min(R, B) - G) stays low.
+        n, rail = 512, 26
+        big = Image.new("RGBA", (n * 4, n * 4), (0, 0, 0, 0))
+        d = ImageDraw.Draw(big)
+        d.rectangle((256, 256, (n - 65) * 4, (n - 65) * 4), fill=(176, 77, 21, 255))
+        d.rectangle(((64 + rail) * 4, (64 + rail) * 4, (n - 65 - rail) * 4, (n - 65 - rail) * 4), fill=(34, 32, 38, 255))
+        sp = big.resize((n, n), Image.Resampling.LANCZOS)
+        im, truth = on_plate(sp, (193, 0, 109))
+        out = np.asarray(key.key(im, method="staged")[0])
+        self.assertEqual(int(out[0, 0, 3]), 0, "plate left behind")
+        edge = (out[..., 3] > 0) & (out[..., 3] < 255)
+        self.assertGreater(int(edge.sum()), 100)
+        r, g, b = (out[..., i].astype(int) for i in range(3))
+        self.assertLess(float(np.clip(np.minimum(r, b) - g, 0, None)[edge].mean()), 12.0)   # no magenta fringe left
+
     def test_explicit_colour_and_plate_free_picture(self):
         im, _ = on_plate(figure(64), (0, 200, 60))
         out, stats = key.key_simple(im, colour=(0, 200, 60))
