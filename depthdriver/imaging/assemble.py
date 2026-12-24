@@ -141,6 +141,7 @@ def assemble_frames(layers, frames: int, *, size=None, fit: str = "clip",
     out_frames: list[Image.Image] = []
     for f in range(frames):
         canvas = Image.new("RGBA", size)
+        fresh = True  # nothing drawn yet: the canvas is still clear
         tops: dict[str, tuple[float, float]] = {}
         for e in stack:
             pic, stated, att = e["pics"][f], e["place"](f), e["attach"]
@@ -169,9 +170,19 @@ def assemble_frames(layers, frames: int, *, size=None, fit: str = "clip",
             x, y = int(round(top[0])), int(round(top[1]))
             if fit == "strict" and not (0 <= x and 0 <= y and x + pic.width <= size[0] and y + pic.height <= size[1]):
                 raise ValueError(f"layer {e['name']!r} at frame {f} reaches past the {size[0]}x{size[1]} canvas — fit strict refuses it")
-            stage = Image.new("RGBA", size)
-            stage.paste(pic, (x, y))
-            canvas = Image.alpha_composite(canvas, stage)
+            if pic.size == size and x == 0 and y == 0:
+                # The picture covers the canvas at its corner, so the
+                # stage and its composite are the picture itself: over
+                # a still-clear canvas, its own copy; over what stands,
+                # one composite. The native leg's ordinary case — one
+                # full-frame layer — pays neither a stage buffer nor a
+                # composite for an identity placement (issue #2767).
+                canvas = pic.copy() if fresh else Image.alpha_composite(canvas, pic)
+            else:
+                stage = Image.new("RGBA", size)
+                stage.paste(pic, (x, y))
+                canvas = Image.alpha_composite(canvas, stage)
+            fresh = False
         out_frames.append(canvas)
 
     for a in att_rows:
@@ -186,21 +197,46 @@ def assemble_frames(layers, frames: int, *, size=None, fit: str = "clip",
 
 def encode_clip(frames, out, *, fps: int = 12) -> dict:
     """Encode frames to an H.264 MP4 through the clip tools' own
-    path (their runner, codec settings and probe read)."""
-    from depthdriver.clip import ClipError, run
+    path (their codec settings and probe read). The frames stream
+    to ffmpeg as raw pixels over its stdin — no PNG temp round-trip
+    between the assembly and the encode (issue #2767)."""
+    import subprocess
+
+    from depthdriver.clip import ClipError, ffmpeg_path
     from depthdriver.clip.edit import H264, frame_count, info
 
     if not frames:
         raise ValueError("there are no frames to encode")
     if fps < 1:
         raise ValueError("fps must be at least 1")
+    frames = [frame.convert("RGBA") for frame in frames]
+    size = frames[0].size
+    for i, frame in enumerate(frames):
+        if frame.size != size:
+            raise ValueError(f"frame {i} is {frame.width}x{frame.height}, not the "
+                             f"{size[0]}x{size[1]} of the frames before it — one clip keeps one size")
     out = Path(out)
     out.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory() as td:
-        for i, frame in enumerate(frames):
-            frame.save(Path(td) / f"frame-{i:04d}.png")
-        run(["-framerate", str(fps), "-i", str(Path(td) / "frame-%04d.png"),
-             "-vf", "pad=ceil(iw/2)*2:ceil(ih/2)*2", *H264, str(out)])
+    args = [ffmpeg_path(), "-hide_banner", "-loglevel", "error", "-y",
+            "-framerate", str(fps), "-f", "rawvideo", "-pix_fmt", "rgba",
+            "-s", f"{size[0]}x{size[1]}", "-i", "-",
+            "-vf", "pad=ceil(iw/2)*2:ceil(ih/2)*2", *H264, str(out)]
+    with tempfile.TemporaryFile() as errlog:
+        proc = subprocess.Popen(args, stdin=subprocess.PIPE,
+                                stdout=subprocess.DEVNULL, stderr=errlog)
+        try:
+            for frame in frames:
+                proc.stdin.write(frame.tobytes())
+        except BrokenPipeError:
+            pass  # ffmpeg has already gone; its own message names why
+        try:
+            proc.stdin.close()
+        except BrokenPipeError:
+            pass
+        if proc.wait() != 0:
+            errlog.seek(0)
+            lines = errlog.read().decode("utf-8", "replace").strip().splitlines()
+            raise ClipError(f"ffmpeg failed: {(lines or ['no message'])[-1]}")
     inf, got = info(out), frame_count(out)
     if got != len(frames):
         raise ClipError(f"the encoded clip holds {got} frames, not the {len(frames)} that were assembled")

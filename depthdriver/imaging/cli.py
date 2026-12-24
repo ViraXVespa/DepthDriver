@@ -1262,9 +1262,11 @@ def t_tween(a):
         out, report = tween.tween_frame(layer, keys, a.frame, **kw)
         return {**report, "outputs": [_save(out, _out(a, a.layer, "tween"))]}
     first, last = keys[0]["frame"], keys[-1]["frame"]
+    travel = tween.prepare_tween(layer, keys, anchor=kw["anchor"],
+                                 easing=kw["easing"], move=kw["move"], bob=kw["bob"])
     frames, report = [], None
     for f in range(first, last + 1):
-        out, report = tween.tween_frame(layer, keys, f, **kw)
+        out, report = travel.frame(f, base=base, size=kw["size"])
         frames.append((f, out))
     d = Path(a.out_dir) if a.out_dir else Path(OUT_DIR) / f"{Path(a.layer).stem}-tween"
     outs = [_save(im, d / f"{Path(a.layer).stem}-tween-{f:02d}.png") for f, im in frames]
@@ -1298,6 +1300,8 @@ def t_assemble(a):
         raise ValueError(f"the assembly spec {a.spec} is not JSON: {e}") from None
     if not isinstance(spec, dict) or not isinstance(spec.get("layers"), list):
         raise ValueError("the assembly spec must be a JSON object with a layers list")
+    if a.frames_only and a.clip_only:
+        raise ValueError("--frames-only and --clip-only name opposite halves of the assembly — give one, or neither for both")
     layers = _assemble_layers(a.spec, spec["layers"])
     frames_n = a.frames if a.frames is not None else spec.get("frames")
     if frames_n is None:
@@ -1307,6 +1311,10 @@ def t_assemble(a):
     frames, report = assemble.assemble_frames(layers, int(frames_n), size=size,
                                               fit=a.fit, tolerance=a.tolerance)
     stem = Path(a.spec).stem
+    if a.clip_only:
+        clip_path = Path(a.out) if a.out else Path(OUT_DIR) / f"{stem}-assemble.mp4"
+        return {**report, "outputs": [str(clip_path)], "fail": not report["ok"],
+                "clip": assemble.encode_clip(frames, clip_path, fps=fps)}
     d = Path(a.out_dir) if a.out_dir else Path(OUT_DIR) / f"{stem}-assemble"
     outs = [_save(f, d / f"{stem}-assemble-{k:02d}.png") for k, f in enumerate(frames)]
     result = {**report, "outputs": outs, "fail": not report["ok"]}
@@ -1970,6 +1978,7 @@ def _setup_assemble(p):
     _a(p, "--fit", choices=["clip", "strict"], default="clip", help="clip: a layer may reach past the canvas and is cut at its edge; strict: a layer that does not fit the canvas refuses the assembly (default clip)")
     _a(p, "--tolerance", type=float, default=1.0, help="how far apart an attachment's two anchors may sit, in pixels, before the report names it (default 1)")
     _a(p, "--frames-only", action="store_true", help="write the frames only, no clip (the clip encode needs ffmpeg)")
+    _a(p, "--clip-only", action="store_true", help="write the clip only, no frame set — the frames stay in memory on their way to the encode")
     _a(p, "--out-dir", help="the folder the frames land in")
     _a(p, "--out", help=f"where to write the clip (default {OUT_DIR}/SPEC-assemble.mp4)")
 
