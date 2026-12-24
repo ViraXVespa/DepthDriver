@@ -3,9 +3,9 @@
     "#1896",
     "#1878"
   ],
-  "note": "The fingerprints the cases carried until step settings reached the job that runs the step (issues #1896, #1878): a job started on a chain step now begins from the step's effective settings — the plan row's params after links, merged under the run's explicit arguments in depthdriver/studio/api.py and depthdriver/studio/steps.py — the pixel finish reads its size from those settings in depthdriver/studio/tiles.py, and Blender runs carry a host-set ceiling in depthdriver/drivers/animate.py and depthdriver/drivers/rig.py; those files stand in the exercised code the derivation reads, so the cases' fingerprints moved. The readings do not move: the merge delivers the settings the step already carried and the ceiling bounds a run without judging it — no judge's verdict changes. Entries recorded under the old fingerprints read stale and are owed one re-run under the code as it now stands.",
+  "note": "The fingerprints the cases carried until step settings reached the job that runs the step (issues #1896, #1878): a job started on a chain step now begins from the step's effective settings \u2014 the plan row's params after links, merged under the run's explicit arguments in depthdriver/studio/api.py and depthdriver/studio/steps.py \u2014 the pixel finish reads its size from those settings in depthdriver/studio/tiles.py, and Blender runs carry a host-set ceiling in depthdriver/drivers/animate.py and depthdriver/drivers/rig.py; those files stand in the exercised code the derivation reads, so the cases' fingerprints moved. The readings do not move: the merge delivers the settings the step already carried and the ceiling bounds a run without judging it \u2014 no judge's verdict changes. Entries recorded under the old fingerprints read stale and are owed one re-run under the code as it now stands.",
   "pin": "PRE_1896_1878_JOB_EXECUTION_TERRITORY_ACTION_FINGERPRINTS",
-  "seq": null,
+  "seq": 124,
   "supersedes": {
     "action:animate": "23717bd486cb4f26",
     "action:body@boss/model": "a38287c30d6c22e5",
