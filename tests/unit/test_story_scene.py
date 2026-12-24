@@ -98,12 +98,31 @@ class TemplateShape(RootCase):
         self.assertEqual(panels["kind"], "table")
         self.assertTrue(panels["required"])
         self.assertEqual([c["key"] for c in panels["columns"]],
-                         ["id", "description", "cast", "environment", "player",
+                         ["id", "description", "same_as", "changes", "cast",
+                          "environment", "player",
                           "framing", "shot_size", "angle", "camera_move",
                           "camera_speed", "action", "seconds", "transition",
                           "transition_seconds", "clip", "slot",
                           "slot_x", "slot_y", "slot_scale"])
         slot_cols = {c["key"]: c for c in panels["columns"]}
+        # The panel-to-panel reference (issue #2566): a row names the
+        # panel it stands as, and states in its own words what
+        # changes; neither carries a default.
+        self.assertEqual(slot_cols["same_as"]["kind"], "text")
+        self.assertNotIn("default", slot_cols["same_as"])
+        self.assertEqual(slot_cols["changes"]["kind"], "long")
+        self.assertNotIn("default", slot_cols["changes"])
+        # The scene's prop states (issue #2565): a table of their
+        # own on the panels step — a panel, a prop, and the state a
+        # row sets on it.
+        props = field("panels", "props")
+        self.assertEqual(props["kind"], "table")
+        self.assertEqual([c["key"] for c in props["columns"]],
+                         ["panel", "prop", "count", "position",
+                          "arrangement"])
+        prop_cols = {c["key"]: c for c in props["columns"]}
+        self.assertEqual(prop_cols["count"]["kind"], "number")
+        self.assertNotIn("default", prop_cols["count"])
         # The authored transition into the panel (issue #2544): a
         # choice over the transition vocabulary, and its length in
         # seconds beside it; neither carries a default — a blank

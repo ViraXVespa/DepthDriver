@@ -39,7 +39,7 @@ VARIANTS = [{"name": "with-bread", "when": "has_bread", "panels": ["bins", "caug
 
 
 def filled_store(root, panels=None, beats=None, variants=None,
-                 environments=None, placements=None) -> Store:
+                 environments=None, placements=None, props=None) -> Store:
     game = load_game(root)
     store = Store(game, Layout.real(game))
     store.create("story-scene", "Caught at the Bins", "caught-at-the-bins")
@@ -49,6 +49,8 @@ def filled_store(root, panels=None, beats=None, variants=None,
         panel_data["environments"] = environments
     if placements is not None:
         panel_data["placements"] = placements
+    if props is not None:
+        panel_data["props"] = props
     doc["sections"]["panels"]["data"] = panel_data
     doc["sections"]["script"]["data"] = {
         "beats": BEATS if beats is None else beats}
@@ -210,6 +212,131 @@ class TransitionGraph(RootCase):
         self.assertTrue(any("names a transition length" in p
                             and "no transition" in p
                             for p in problems), problems)
+
+
+class ReferenceGraph(RootCase):
+    """A panel row's reference to another row (issue #2566) is
+    judged like the rest of the panel graph: the source must be a
+    panel the scene declares, a row cannot stand as itself, the
+    chain of references cannot circle, and a stated difference with
+    no source names nothing."""
+
+    def setUp(self):
+        self.roots = []
+
+    def tearDown(self):
+        for root in self.roots:
+            cleanup(root)
+        super().tearDown()
+
+    def problems(self, **kw):
+        root = template_game(f"Scene references {len(self.roots) + 1}")
+        self.roots.append(root)
+        self.root = root
+        return dialog_problems(filled_store(root, **kw))
+
+    def test_a_reference_to_a_declared_panel_is_clean(self):
+        panels = [PANELS[0],
+                  dict(PANELS[1], same_as="bins",
+                       changes="the figure has gone; the bins stand "
+                               "as they were")]
+        self.assertEqual(self.problems(panels=panels), [])
+
+    def test_a_reference_chain_is_clean(self):
+        panels = [PANELS[0],
+                  dict(PANELS[1], same_as="bins"),
+                  {"id": "offer", "same_as": "caught",
+                   "changes": "her arms are unfolded now"}]
+        self.assertEqual(self.problems(panels=panels), [])
+
+    def test_a_reference_to_an_undeclared_panel_is_a_problem(self):
+        panels = [PANELS[0], dict(PANELS[1], same_as="doorway")]
+        problems = self.problems(panels=panels)
+        self.assertTrue(any("panel 'caught' stands as 'doorway'" in p
+                            and "does not declare" in p
+                            for p in problems), problems)
+
+    def test_a_row_cannot_stand_as_itself(self):
+        panels = [PANELS[0], dict(PANELS[1], same_as="caught")]
+        problems = self.problems(panels=panels)
+        self.assertTrue(any("panel 'caught' stands as itself" in p
+                            for p in problems), problems)
+
+    def test_a_reference_circle_is_a_problem(self):
+        panels = [dict(PANELS[0], same_as="caught"),
+                  dict(PANELS[1], same_as="bins")]
+        problems = self.problems(panels=panels)
+        self.assertTrue(any("circle" in p and "'bins'" in p
+                            for p in problems), problems)
+
+    def test_a_difference_with_no_source_names_nothing(self):
+        panels = [PANELS[0], dict(PANELS[1],
+                                  changes="the light has changed")]
+        problems = self.problems(panels=panels)
+        self.assertTrue(any("states what changes" in p
+                            and "names no panel it stands as" in p
+                            for p in problems), problems)
+
+
+PROPS = [
+    {"panel": "bins", "prop": "cards", "count": 21,
+     "position": "spread across the table"},
+    {"panel": "caught", "prop": "cards", "count": 18},
+]
+
+
+class PropGraph(RootCase):
+    """The scene's prop states (issue #2565) are judged like its
+    placements: a state row's panel must be declared, its prop
+    named, one panel setting one prop once, and a count a whole
+    number, none or more."""
+
+    def setUp(self):
+        self.roots = []
+
+    def tearDown(self):
+        for root in self.roots:
+            cleanup(root)
+        super().tearDown()
+
+    def problems(self, **kw):
+        root = template_game(f"Scene props {len(self.roots) + 1}")
+        self.roots.append(root)
+        self.root = root
+        return dialog_problems(filled_store(root, **kw))
+
+    def test_well_formed_prop_states_are_clean(self):
+        self.assertEqual(self.problems(props=PROPS), [])
+
+    def test_a_prop_state_on_an_undeclared_panel_is_a_problem(self):
+        problems = self.problems(
+            props=[{"panel": "doorway", "prop": "cards", "count": 3}])
+        self.assertTrue(any("a prop state names panel 'doorway'" in p
+                            and "does not declare" in p
+                            for p in problems), problems)
+
+    def test_a_prop_state_with_no_panel_is_a_problem(self):
+        problems = self.problems(props=[{"prop": "cards", "count": 3}])
+        self.assertTrue(any("a prop state names no panel" in p
+                            for p in problems), problems)
+
+    def test_a_prop_state_with_no_prop_is_a_problem(self):
+        problems = self.problems(props=[{"panel": "bins", "count": 3}])
+        self.assertTrue(any("names no prop" in p for p in problems),
+                        problems)
+
+    def test_one_panel_setting_one_prop_twice_is_a_problem(self):
+        problems = self.problems(props=PROPS + [
+            {"panel": "bins", "prop": "cards", "count": 24}])
+        self.assertTrue(any("panel 'bins' sets the state of 'cards' "
+                            "twice" in p for p in problems), problems)
+
+    def test_a_count_that_is_no_whole_number_is_a_problem(self):
+        for bad in ("several", -1, 2.5):
+            problems = self.problems(props=[
+                {"panel": "bins", "prop": "cards", "count": bad}])
+            self.assertTrue(any("count" in p and "whole number" in p
+                                for p in problems), (bad, problems))
 
 
 ENVIRONMENTS = [

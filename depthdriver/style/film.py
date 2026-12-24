@@ -459,6 +459,11 @@ def _segment(game, store, doc: dict, step: str, rows: list[dict], row: dict,
         if nxt is not None:
             last, last_panel = nxt, following
     fields = ((doc.get("sections") or {}).get(step) or {}).get("data") or {}
+    # A row that stands as another panel (issue #2566) films from
+    # its effective row: the source's picture under its own stated
+    # fields — its length and transition are production fields and
+    # stand as the row's own either way.
+    row = panel_comp.effective_row(fields, row)
     resolved = treat_mod.post_treatments(fields, panel)
     frame_post = [t for t in resolved if t["layer"] == "frame"]
     treatment_notes = [
@@ -491,6 +496,13 @@ def _segment(game, store, doc: dict, step: str, rows: list[dict], row: dict,
                "seconds": seconds, "takes": takes,
                "transition": row_transition(row),
                "lines": lines}
+    props = panel_comp.prop_state(fields, panel)
+    if props:
+        # The scene's prop state standing in this panel (issue
+        # #2565), carried as data: the counts and arrangements the
+        # shot's content turns on, held by the record — never words
+        # the prompt speaks.
+        segment["props"] = props
     if derivation:
         # The run record's naming (issue #2546): the segment names
         # the derivation it was rendered under, the failure modes
