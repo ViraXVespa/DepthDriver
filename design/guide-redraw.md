@@ -140,7 +140,7 @@ SpriteKiln is GPL v3.0 — the patterns are ideas only, nothing is copied):
 - **Unchanged:** `multi-angle-gen` and `flatanim`/`i2v` stay open. This
   design is the route they will take; they close when the real workflow
   runs on a real card, not when the design lands.
-- **The adherence gap, closed (2026-12-07, issue #289):** the first
+- **The adherence gap (2026-12-07, issue #289):** the first
   real-mesh proof (issue #276) met the checker's bar on only 1 of 16
   facing-runs, and the gap was recorded against the redraw model's
   conditioning grip. Re-measured on that proof's own rig, the model was
@@ -162,8 +162,17 @@ SpriteKiln is GPL v3.0 — the patterns are ideas only, nothing is copied):
   no words at all (0.88–0.98); the kept drawing's finish follows the
   words and the game's style lock, as it should. Qwen-Image-Edit also
   clears the bar as a raw route (8 of 8 tries, 0.82–0.93); the FLUX
-  Klein edit routes do not (0 of 8, 0.50–0.67). `multi-angle-gen`
-  closes on this record.
+  Klein edit routes do not (0 of 8, 0.50–0.67). This bullet first
+  closed `multi-angle-gen` on this record; that closure was
+  invalidated on 2026-12-17 (issue #276), because the checker's
+  silhouette line it rested on had never been tuned against
+  known-verdict material — the done state fell, and the measured
+  IoU values above stand as geometry facts. On the earned line —
+  MIN_IOU 0.80, tuned and weighed under issue #2687 (2026-12-23) —
+  all eight post-fix reads clear it (descriptive words 0.955 /
+  0.912 / 0.963 / 0.974; no words 0.957 / 0.881 / 0.960 / 0.985),
+  and `multi-angle-gen` stands done on that basis (main's weighing,
+  2026-12-23, issue #276).
 
 ## Confirmation still needed (a real PC with a GPU)
 
@@ -178,4 +187,4 @@ SpriteKiln is GPL v3.0 — the patterns are ideas only, nothing is copied):
   #276/#289): a real enemy subject's own mesh guides at four yaws fed
   the action end-to-end, and every facing's redraw met the guide
   check's bar on the first try once the run's words named the facing —
-  see "The adherence gap, closed" above.
+  see the adherence-gap bullet above.
