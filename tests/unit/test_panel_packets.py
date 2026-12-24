@@ -647,5 +647,54 @@ class PerspectiveWords(PerspectiveCase):
                       "of watcher", words)
 
 
+class IdentitySeparation(PanelCase):
+    """Issue #2719: a cast member's identity prose stands in the
+    composed words under its identity label, set apart from the
+    panel's staging sentences — the two carried as different kinds
+    of text, so an answering seat can tell who a person is from
+    what the panel stages."""
+
+    def test_cast_words_carry_each_member_under_its_identity_label(self):
+        from depthdriver.style import panels as panel_comp
+
+        row = next(r for r in PANELS if r["id"] == "caught")
+        words = panel_comp.cast_words(self.game, self.store, "caught", row)
+        self.assertTrue(words.startswith("Identity of Guild Receptionist: "))
+        self.assertIn("silver-streaked dark hair", words)
+
+    def test_the_panel_words_stage_first_and_label_the_identity(self):
+        from depthdriver.style import panels as panel_comp
+
+        row = next(r for r in PANELS if r["id"] == "caught")
+        words = panel_comp.panel_words(self.game, self.store, "caught", row,
+                                       fields=self.fields)
+        self.assertIn("The receptionist, arms folded, looking down", words)
+        self.assertIn("Identity of Guild Receptionist: A stern guild "
+                      "receptionist", words)
+        self.assertLess(words.index("arms folded"),
+                        words.index("Identity of Guild Receptionist"))
+        # The identity prose stands nowhere bare: its only occurrence
+        # in the composed words is the labelled one.
+        self.assertEqual(words.count("A stern guild receptionist"), 1)
+
+    def test_two_cast_members_carry_two_labels(self):
+        from depthdriver.style import panels as panel_comp
+
+        self.store.create("npc", "Cheese Officer", "cheese-officer")
+        doc = self.store.load("cheese-officer")
+        doc["sections"]["details"]["data"] = {
+            "summary": "A round officer who delivers the reversed verdict "
+                       "after one bite of bribe.", "role": "officer"}
+        self.store.save(doc)
+        row = {"id": "duo", "description": "Two figures at the counter.",
+               "cast": ["guild-receptionist", "cheese-officer"],
+               "player": "absent", "framing": "close two-shot"}
+        words = panel_comp.cast_words(self.game, self.store, "duo", row)
+        self.assertIn("Identity of Guild Receptionist:", words)
+        self.assertIn("Identity of Cheese Officer:", words)
+        self.assertLess(words.index("Identity of Guild Receptionist"),
+                        words.index("Identity of Cheese Officer"))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -262,7 +262,19 @@ def cast_words(game, store, panel: str, row: dict) -> str:
     a panel's prompt carries for its people, beside the reference
     pictures their approved art lends the run (cast_lend). A cast id
     with no subject behind it is refused in plain words: silently
-    dropping a named person would make a panel of the wrong people."""
+    dropping a named person would make a panel of the wrong people.
+
+    Each member's words stand under a standing identity label naming
+    the subject — `Identity of <name>: <words>` — set apart from the
+    panel's staging sentences (issue #2719). Identity prose is who a
+    person is, and it carries narrative beats written as character
+    colour; composed wholesale into the staging flow, a beat that
+    describes something the character *does* reads as something to
+    *show*, and a face close-up gains the props of a story the panel
+    never stages. The label is the surface's separation: an answering
+    seat can tell the identity text apart from what the panel stages,
+    because the composition itself carries them as different kinds of
+    text."""
     bits = []
     cast = [str(c).strip() for c in row.get("cast") or [] if str(c).strip()]
     if cast and store is None:
@@ -281,7 +293,8 @@ def cast_words(game, store, panel: str, row: dict) -> str:
         keys = spoken_keys(game, str(cdoc.get("type") or ""), "details", details)
         words = subject_words(details, keys)
         if words:
-            bits.append(words)
+            name = str(cdoc.get("name") or "").strip() or cid
+            bits.append(f"Identity of {name}: {words}")
     return ". ".join(bits)
 
 
