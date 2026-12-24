@@ -3401,12 +3401,7 @@ def _scene_panel_problems(doc: dict) -> list[tuple[str, str]]:
     The scene's declared environments and its panels' references to
     them are judged alongside (_scene_environment_problems, issue
     #2580), and its placements against the panels and their casts
-    (_scene_placement_problems, issues #2582 and #2564). A panel
-    row's reference to another panel is judged the same way (issue
-    #2566): its source declared, no panel standing as itself, no
-    circle of references, and no stated difference standing without
-    the panel it differs from. The scene's prop states are judged
-    alongside (_scene_prop_problems, issue #2565).
+    (_scene_placement_problems, issues #2582 and #2564).
     """
     out: list[tuple[str, str]] = []
     sections = doc.get("sections")

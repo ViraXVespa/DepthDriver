@@ -907,7 +907,7 @@
   },
   {
     "path": "depthdriver/data/__init__.py",
-    "bytes": 232499,
+    "bytes": 232174,
     "raises": [
       {
         "from": 161972,
