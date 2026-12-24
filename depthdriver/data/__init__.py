@@ -3346,6 +3346,18 @@ def _panel_camera_fields() -> dict:
     return PANEL_CAMERA_FIELDS
 
 
+def _panel_transitions() -> dict:
+    """The story-scene panel transition vocabulary (issue #2544):
+    the kinds a panel row's `transition` can name and whether each
+    takes a length, read from the one list the legs read
+    (style/panels.py), so the type's declared options, the film
+    compile, the join leg and the scene check are one list read
+    four ways."""
+    from depthdriver.style.panels import PANEL_TRANSITIONS
+
+    return PANEL_TRANSITIONS
+
+
 def _action_notation_problems(text: str) -> list[str]:
     """The problems in a panel row's action notation (issue #2585):
     the notation is the structured form an action is written in
@@ -3441,6 +3453,59 @@ def _scene_panel_problems(doc: dict) -> list[tuple[str, str]]:
                                           f"panel's length in seconds; "
                                           f"name one, or leave the length "
                                           f"blank for the run's length"))
+            transition = row.get("transition")
+            transition = (transition.strip()
+                          if isinstance(transition, str) else transition)
+            tlength = row.get("transition_seconds")
+            tlength_stands = tlength is not None and not (
+                isinstance(tlength, str) and not tlength.strip())
+            kinds = _panel_transitions()
+            if transition is not None and transition != "":
+                if transition not in kinds:
+                    out.append((sec_name, f"{label} names transition "
+                                          f"{transition!r}, which the "
+                                          f"transition vocabulary does "
+                                          f"not hold — its values are: "
+                                          f"{', '.join(kinds)}"))
+                elif kinds[transition]:
+                    if not tlength_stands:
+                        out.append((sec_name, f"{label} names transition "
+                                              f"{transition!r} with no "
+                                              f"length — a {transition} "
+                                              f"reads its length in "
+                                              f"seconds; name one in the "
+                                              f"transition length, or "
+                                              f"name a cut"))
+                    else:
+                        parsed = None
+                        if not isinstance(tlength, bool):
+                            try:
+                                parsed = float(str(tlength).strip())
+                            except (TypeError, ValueError):
+                                parsed = None
+                        if parsed is None or parsed <= 0:
+                            out.append((sec_name,
+                                        f"{label} names transition length "
+                                        f"{tlength!r}, which is not a "
+                                        f"number of seconds more than "
+                                        f"none — the join leg reads a "
+                                        f"transition's length in seconds; "
+                                        f"name one"))
+                elif tlength_stands:
+                    out.append((sec_name, f"{label} names a transition "
+                                          f"length, but transition "
+                                          f"{transition!r} takes no "
+                                          f"length — a {transition} is a "
+                                          f"splice; leave the length "
+                                          f"blank, or name a dissolve or "
+                                          f"a fade"))
+            elif tlength_stands:
+                out.append((sec_name, f"{label} names a transition "
+                                      f"length with no transition — the "
+                                      f"length belongs to a dissolve or "
+                                      f"a fade; name the transition it "
+                                      f"lengthens, or leave the length "
+                                      f"blank"))
             if not isinstance(pid, str) or not pid.strip():
                 out.append((sec_name, "a panel has no id"))
                 continue

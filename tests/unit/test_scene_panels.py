@@ -18,7 +18,7 @@ from depthdriver.core.check import run_check
 from depthdriver.core.store import Layout, Store
 from depthdriver.data import dialog_problems
 from depthdriver.data import _scene_panel_problems
-from tests.helpers import RootCase, template_game
+from tests.helpers import RootCase, cleanup, template_game
 
 
 PANELS = [
@@ -138,6 +138,78 @@ class PanelGraph(RootCase):
         result = run_check(load_game(self.root), "test")
         self.assertTrue(any("panel 'caught' is listed twice" in p
                             for p in result["problems"]), result["problems"])
+
+
+class TransitionGraph(RootCase):
+    """A panel row's authored transition into it (issue #2544) is
+    judged the way its camera values are: a kind outside the
+    vocabulary, a length standing on a kind that takes none, and a
+    dissolve or fade with no length the join leg can read are each
+    a problem in plain words."""
+
+    def setUp(self):
+        self.roots = []
+
+    def tearDown(self):
+        for root in self.roots:
+            cleanup(root)
+        super().tearDown()
+
+    def problems(self, **kw):
+        # A fresh root per call: several cases in one test each build
+        # their own scene, and a subject id stands once per game.
+        root = template_game(f"Scene transitions {len(self.roots) + 1}")
+        self.roots.append(root)
+        self.root = root
+        return dialog_problems(filled_store(root, **kw))
+
+    def test_authored_transitions_in_the_vocabulary_are_clean(self):
+        panels = [PANELS[0],
+                  dict(PANELS[1], transition="dissolve",
+                       transition_seconds=0.5)]
+        self.assertEqual(self.problems(panels=panels), [])
+        panels = [dict(PANELS[0], transition="match"),
+                  dict(PANELS[1], transition="fade", transition_seconds=1)]
+        self.assertEqual(self.problems(panels=panels), [])
+        panels = [dict(PANELS[0], transition="cut"), PANELS[1]]
+        self.assertEqual(self.problems(panels=panels), [])
+
+    def test_a_transition_outside_the_vocabulary_is_a_problem(self):
+        panels = [PANELS[0], dict(PANELS[1], transition="swirl")]
+        problems = self.problems(panels=panels)
+        self.assertTrue(any("panel 'caught' names transition 'swirl'" in p
+                            and "transition vocabulary does not hold" in p
+                            for p in problems), problems)
+
+    def test_a_length_on_a_kind_that_takes_none_is_a_problem(self):
+        for kind in ("cut", "match"):
+            panels = [PANELS[0], dict(PANELS[1], transition=kind,
+                                      transition_seconds=0.5)]
+            problems = self.problems(panels=panels)
+            self.assertTrue(any(f"transition {kind!r} takes no length" in p
+                                for p in problems), (kind, problems))
+
+    def test_a_dissolve_or_fade_with_no_length_is_a_problem(self):
+        for kind in ("dissolve", "fade"):
+            panels = [PANELS[0], dict(PANELS[1], transition=kind)]
+            problems = self.problems(panels=panels)
+            self.assertTrue(any(f"names transition {kind!r} with no length"
+                                in p for p in problems), (kind, problems))
+
+    def test_a_transition_length_that_is_no_number_is_a_problem(self):
+        for bad in ("soon", 0, -1):
+            panels = [PANELS[0], dict(PANELS[1], transition="dissolve",
+                                      transition_seconds=bad)]
+            problems = self.problems(panels=panels)
+            self.assertTrue(any("is not a number of seconds more than none"
+                                in p for p in problems), (bad, problems))
+
+    def test_a_length_with_no_transition_names_nothing(self):
+        panels = [PANELS[0], dict(PANELS[1], transition_seconds=0.5)]
+        problems = self.problems(panels=panels)
+        self.assertTrue(any("names a transition length" in p
+                            and "no transition" in p
+                            for p in problems), problems)
 
 
 ENVIRONMENTS = [

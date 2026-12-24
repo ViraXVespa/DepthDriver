@@ -313,6 +313,72 @@ class AuthoredTiming(FilmCase):
         self.assertNotIn("holds out the token", still)
 
 
+class AuthoredTransitions(FilmCase):
+    """Issue #2544: a panel row's authored transition into it rides
+    its segment as data — the kind and, where the kind takes one,
+    its length in seconds — and the plan's boundaries are those
+    transitions, in order, for the join leg to execute. The first
+    filmed panel carries a cut: nothing stands before it to move
+    from. A kind the vocabulary does not hold reads as a cut here;
+    `dd check` is where it is named."""
+
+    def setUp(self):
+        super().setUp()
+        doc = self.store.load("caught-at-the-bins")
+        panels = [dict(r) for r in PANELS]
+        panels[2]["clip"] = True
+        panels[1]["transition"] = "dissolve"
+        panels[1]["transition_seconds"] = 0.5
+        panels[2]["transition"] = "fade"
+        panels[2]["transition_seconds"] = 1
+        doc["sections"]["panels"]["data"] = {"panels": panels}
+        self.store.save(doc)
+        self.doc = self.store.load("caught-at-the-bins")
+        for pid in ("bins", "caught", "offer"):
+            self.approve_picture(pid)
+
+    def test_each_segment_carries_the_transition_into_it(self):
+        plan = film_comp.compile_scene(self.game, self.store, self.doc,
+                                       "panels")
+        by_panel = {s["panel"]: s for s in plan["segments"]}
+        self.assertEqual(by_panel["bins"]["transition"],
+                         {"kind": "cut", "seconds": None})
+        self.assertEqual(by_panel["caught"]["transition"],
+                         {"kind": "dissolve", "seconds": 0.5})
+        self.assertEqual(by_panel["offer"]["transition"],
+                         {"kind": "fade", "seconds": 1.0})
+
+    def test_the_plans_boundaries_are_the_segments_transitions(self):
+        plan = film_comp.compile_scene(self.game, self.store, self.doc,
+                                       "panels")
+        self.assertEqual(film_comp.plan_boundaries(plan),
+                         [{"kind": "dissolve", "seconds": 0.5},
+                          {"kind": "fade", "seconds": 1.0}])
+
+    def test_a_named_panels_segment_carries_its_own_rows_transition(self):
+        one = film_comp.compile_panel(self.game, self.store, self.doc,
+                                      "panels", "offer")
+        self.assertEqual(one["segments"][0]["transition"],
+                         {"kind": "fade", "seconds": 1.0})
+
+    def test_row_transition_reads_tolerantly(self):
+        self.assertEqual(film_comp.row_transition({}),
+                         {"kind": "cut", "seconds": None})
+        self.assertEqual(film_comp.row_transition(
+            {"transition": "swirl", "transition_seconds": 2}),
+            {"kind": "cut", "seconds": None})
+        self.assertEqual(film_comp.row_transition(
+            {"transition": "match"}), {"kind": "match", "seconds": None})
+        self.assertEqual(film_comp.row_transition(
+            {"transition": "dissolve", "transition_seconds": "0.5"}),
+            {"kind": "dissolve", "seconds": 0.5})
+        # A length standing on a cut is data the leg does not read;
+        # the check names it, the compile reads the kind alone.
+        self.assertEqual(film_comp.row_transition(
+            {"transition": "cut", "transition_seconds": 2}),
+            {"kind": "cut", "seconds": None})
+
+
 class LayeredSegment(FilmCase):
     """A segment's prompt is the panel's own composition, so the
     scene's layers ride the film leg's packets on the same words
