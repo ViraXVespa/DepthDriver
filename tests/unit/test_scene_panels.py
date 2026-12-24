@@ -40,7 +40,7 @@ VARIANTS = [{"name": "with-bread", "when": "has_bread", "panels": ["bins", "caug
 
 def filled_store(root, panels=None, beats=None, variants=None,
                  environments=None, placements=None, props=None,
-                 parts=None) -> Store:
+                 parts=None, forms=None, entities=None) -> Store:
     game = load_game(root)
     store = Store(game, Layout.real(game))
     store.create("story-scene", "Caught at the Bins", "caught-at-the-bins")
@@ -54,6 +54,10 @@ def filled_store(root, panels=None, beats=None, variants=None,
         panel_data["props"] = props
     if parts is not None:
         panel_data["parts"] = parts
+    if forms is not None:
+        panel_data["forms"] = forms
+    if entities is not None:
+        panel_data["entities"] = entities
     doc["sections"]["panels"]["data"] = panel_data
     doc["sections"]["script"]["data"] = {
         "beats": BEATS if beats is None else beats}
@@ -405,6 +409,120 @@ class PartGraph(RootCase):
             {"panel": "bins", "name": "monitor", "kind": "overlay"}])
         self.assertTrue(any("names kind 'overlay'" in p
                             and "part vocabulary does not hold" in p
+                            for p in problems), problems)
+
+
+class FormGraph(RootCase):
+    """A panel's per-subject form naming (issue #2568) is judged
+    like its placements: the panel declared, the subject in that
+    panel's cast, the form named, and one form per subject on a
+    panel."""
+
+    def setUp(self):
+        self.roots = []
+
+    def tearDown(self):
+        for root in self.roots:
+            cleanup(root)
+        super().tearDown()
+
+    def problems(self, **kw):
+        root = template_game(f"Scene forms {len(self.roots) + 1}")
+        self.roots.append(root)
+        self.root = root
+        return dialog_problems(filled_store(root, **kw))
+
+    def test_a_well_formed_form_row_is_clean(self):
+        self.assertEqual(self.problems(forms=[
+            {"panel": "caught", "subject": "guild-receptionist",
+             "form": "reference design"}]), [])
+
+    def test_a_form_on_an_undeclared_panel_is_a_problem(self):
+        problems = self.problems(forms=[
+            {"panel": "doorway", "subject": "guild-receptionist",
+             "form": "reference design"}])
+        self.assertTrue(any("a form naming names panel 'doorway'" in p
+                            and "does not declare" in p
+                            for p in problems), problems)
+
+    def test_a_form_for_a_subject_outside_the_cast_is_a_problem(self):
+        problems = self.problems(forms=[
+            {"panel": "bins", "subject": "guild-receptionist",
+             "form": "reference design"}])
+        self.assertTrue(any("not in that panel's cast" in p
+                            for p in problems), problems)
+
+    def test_a_form_row_with_no_form_named_is_a_problem(self):
+        problems = self.problems(forms=[
+            {"panel": "caught", "subject": "guild-receptionist"}])
+        self.assertTrue(any("names no form" in p for p in problems),
+                        problems)
+
+    def test_two_forms_for_one_subject_on_one_panel_is_a_problem(self):
+        problems = self.problems(forms=[
+            {"panel": "caught", "subject": "guild-receptionist",
+             "form": "reference design"},
+            {"panel": "caught", "subject": "guild-receptionist",
+             "form": "riding-hood"}])
+        self.assertTrue(any("two forms" in p for p in problems),
+                        problems)
+
+
+ENTITIES = [
+    {"name": "the blue van",
+     "description": "A battered blue van, its left headlight "
+                    "hanging loose.",
+     "panels": ["bins", "caught"]},
+]
+
+
+class EntityGraph(RootCase):
+    """The scene's panel-local entities (issue #2569) are judged
+    like its other declared things: names unique, a description
+    standing, and every panel an entity names declared — an entity
+    standing in no panel is declared for nothing."""
+
+    def setUp(self):
+        self.roots = []
+
+    def tearDown(self):
+        for root in self.roots:
+            cleanup(root)
+        super().tearDown()
+
+    def problems(self, **kw):
+        root = template_game(f"Scene entities {len(self.roots) + 1}")
+        self.roots.append(root)
+        self.root = root
+        return dialog_problems(filled_store(root, **kw))
+
+    def test_a_well_formed_entity_is_clean(self):
+        self.assertEqual(self.problems(entities=ENTITIES), [])
+
+    def test_an_entity_naming_an_undeclared_panel_is_a_problem(self):
+        problems = self.problems(entities=[
+            dict(ENTITIES[0], panels=["bins", "doorway"])])
+        self.assertTrue(any("'the blue van' names panel 'doorway'" in p
+                            and "does not declare" in p
+                            for p in problems), problems)
+
+    def test_two_entities_sharing_a_name_is_a_problem(self):
+        problems = self.problems(entities=ENTITIES + [
+            dict(ENTITIES[0], panels=["bins"])])
+        self.assertTrue(any("two entities named 'the blue van'" in p
+                            for p in problems), problems)
+
+    def test_an_entity_with_no_description_is_a_problem(self):
+        problems = self.problems(entities=[
+            {"name": "the blue van", "panels": ["bins"]}])
+        self.assertTrue(any("carries no description" in p
+                            for p in problems), problems)
+
+    def test_an_entity_standing_in_no_panel_is_a_problem(self):
+        problems = self.problems(entities=[
+            {"name": "the blue van",
+             "description": "A battered blue van."}])
+        self.assertTrue(any("stands in no panel" in p
                             for p in problems), problems)
 
 
