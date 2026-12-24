@@ -2990,7 +2990,7 @@
       },
       {
         "from": 30362,
-        "to": 33804,
+        "to": 33726,
         "reason": "sound cues get a home on the story scene (issue #2543): the film compile's cue carriage (panel_cues beside panel_lines, the segment's cues) in style/film.py, and the scene cue check (_scene_cue_problems) beside the panel judge in data",
         "issue": "#2543"
       }
