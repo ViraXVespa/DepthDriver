@@ -8,6 +8,15 @@ is verified by the checks at enrolment, never asserted from the recipe.
 `verify_construction` is that gate; harvest refuses a construction
 whose check does not corroborate.
 
+One construction stands outside the recipes: the corpus v2 harvest's
+good-side variant (#945) — the head region scaled at a stated factor
+to land inside its band, where proportion_break searches for a factor
+that breaks it. It proves no claim class, so it carries no
+EXPECTED_CLASS entry and `verify_construction` does not gate it; its
+enrolment check was the settle's own read reproducing its denominated
+target with the entry's gates clean. recreate.py dispatches it as
+`head_scaled` for a source in the variant form.
+
 Axes: points are (x, y, z), y up. A vertex's top fraction is
 (ymax - y) / height — 0 at the crown, 1 at the feet — the same frame
 corroborate.py's part regions are written in.
@@ -146,6 +155,22 @@ def proportion_break(pts: np.ndarray, faces: np.ndarray, gates: dict
     raise ValueError("no scale factor made the head measure read wide")
 
 
+def head_scaled(pts: np.ndarray, faces: np.ndarray, factor: float
+                ) -> tuple[np.ndarray, np.ndarray]:
+    """Scale the head region around its own centre by a stated factor
+    — the corpus v2 variant construction (#945): proportion_break's
+    frame (the top 22% of the figure's height, x/z about the head's
+    centre) with the factor given, landing the head measure at the
+    entry's denominated place inside its band rather than past it.
+    The factor is the entry's own record; nothing is searched."""
+    frac = _top_frac(pts)
+    head = frac < 0.22
+    centre = pts[head].mean(axis=0)
+    out = pts.copy()
+    out[head] = centre + (pts[head] - centre) * np.array([factor, 1.0, factor])
+    return out, faces
+
+
 def duplicated_part(pts: np.ndarray, faces: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """Append a copy of the head band as a second mass beside the
     first. The copy is also a second component — the manifest says
@@ -189,6 +214,7 @@ BUILDERS = {
     "limb_removed": lambda pts, faces, **kw: limb_removed(pts, faces, kw.get("side", "right")),
     "fragmented": lambda pts, faces, **kw: fragmented(pts, faces),
     "proportion_break": lambda pts, faces, **kw: proportion_break(pts, faces, kw["gates"]),
+    "head_scaled": lambda pts, faces, **kw: head_scaled(pts, faces, kw["factor"]),
     "duplicated_part": lambda pts, faces, **kw: duplicated_part(pts, faces),
     "panel": lambda pts, faces, **kw: panel(pts, faces),
 }

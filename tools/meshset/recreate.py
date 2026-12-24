@@ -18,7 +18,9 @@ What recreation takes, per entry:
                   copies a case mesh and calls it recreated.
   constructions   a rebuild: construct.py's deterministic edits over
                   the base entry's mesh, stated by the entry's
-                  own source (recipe, base, side). The rebuild is
+                  own source (recipe, base, side — or, in the corpus
+                  v2 variant form, the stated construction factor
+                  over the base, #945). The rebuild is
                   exact — the written mesh must carry the manifest's
                   sha256 and read back its enrolment measurements.
 
@@ -106,6 +108,18 @@ def plan_rows(doc: dict, case_ids: set[str] | None = None) -> list[dict]:
                 problems.append(f"base {base!r} is not in the set")
             if recipe == "proportion_break" and not entry.get("gates"):
                 problems.append("proportion_break carries no gates to break against")
+        elif source.get("constructed") == "good-variant":
+            mode = "construct"
+            base = source.get("base")
+            if not base:
+                problems.append("the variant construction names no base entry")
+            elif base not in ids:
+                problems.append(f"base {base!r} is not in the set")
+            factor = source.get("construction_factor")
+            if (not isinstance(factor, (int, float))
+                    or isinstance(factor, bool) or factor <= 0):
+                problems.append("the variant construction states no "
+                                "construction factor")
         else:
             mode = "rerun"
             case_id = source.get("case")
@@ -140,7 +154,8 @@ def build(doc: dict, from_home: Path, home: Path) -> tuple[list[str], list[str]]
     owed: list[str] = []
     for entry in _order(doc):
         source = entry.get("source") or {}
-        if not source.get("recipe"):
+        if (not source.get("recipe")
+                and source.get("constructed") != "good-variant"):
             owed.append(entry["id"])
             continue
         base = by_id.get(source.get("base") or "")
@@ -168,12 +183,16 @@ def build(doc: dict, from_home: Path, home: Path) -> tuple[list[str], list[str]]
                 problems.append(f"{entry['id']}: reference {ref['path']} is "
                                 f"not in the standing home")
         kw: dict = {}
-        if source["recipe"] == "limb_removed":
+        builder = source.get("recipe")
+        if builder == "limb_removed":
             kw["side"] = source.get("side", "right")
-        if source["recipe"] == "proportion_break":
+        if builder == "proportion_break":
             kw["gates"] = base.get("gates")
+        if builder is None:
+            builder = "head_scaled"
+            kw["factor"] = float(source["construction_factor"])
         (home / "meshes").mkdir(parents=True, exist_ok=True)
-        construct_mod.build(source["recipe"], base_mesh,
+        construct_mod.build(builder, base_mesh,
                             home / entry["mesh"], **kw)
         problems.extend(setlib.verify_entry(entry, home))
     return problems, owed
