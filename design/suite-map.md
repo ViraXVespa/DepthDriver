@@ -197,6 +197,7 @@ line.
 | test_scenarios | Catalog | `tests/unit/test_scenarios.py` |
 | test_scene_decisions | Game data | `tests/unit/test_scene_decisions.py` |
 | test_scene_panels | Game data | `tests/unit/test_scene_panels.py` |
+| test_scene_sound_cues | Game data + Style | `tests/unit/test_scene_sound_cues.py` |
 | test_schema_ids | the whole tree — it ranges over the tree's schema set as a set (the schemas/ folder), which no one row claims | `tests/unit/test_schema_ids.py` |
 | test_screen_scan | no row — it proves the shared screen scan (tests/screen_scan.py) the two e2e suites below stand on; test support, claimed by no row under #590 | `tests/unit/test_screen_scan.py` |
 | test_seam_proof | Imaging | `tests/unit/test_seam_proof.py` |

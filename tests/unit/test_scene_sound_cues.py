@@ -1,0 +1,200 @@
+"""Story scenes: sound cues have a home (issue #2543).
+
+A scene declares its cues once — the sounds brick's table on the
+panels step, each cue named with its class and what it sounds
+like — and its beats place them by name, the way beats place
+dialogue keys. Three surfaces are pinned here: the film compile
+carries each panel's resolved cues on its segment as data beside
+its lines and names an undeclared cue in the plan's notes;
+`dd check` judges a cue name declared twice and a beat naming a
+cue the scene does not declare, and does not judge a declared cue
+no beat names; and the type itself carries the brick, the `sound`
+action and the beats table's `cues` column, with the export lift
+carrying the panels section's sounds into the contract's `audio`.
+"""
+from __future__ import annotations
+
+import os
+import unittest
+from pathlib import Path
+
+import yaml
+from PIL import Image
+
+from depthdriver.config.load import load_game
+from depthdriver.core import pictures as picreg
+from depthdriver.core.store import Layout, Store, pack_contract
+from depthdriver.data import dialog_problems
+from depthdriver.style import film as film_comp
+from tests.helpers import REPO, RootCase, template_game
+
+PANELS = [
+    {"id": "bins", "description": "A figure crouched by the refuse bins at dawn.",
+     "cast": [], "player": "from-behind", "framing": "wide establishing shot",
+     "clip": True},
+    {"id": "caught", "description": "The receptionist, arms folded, looking down.",
+     "cast": [], "player": "over-shoulder", "framing": "close two-shot",
+     "clip": True},
+]
+SOUNDS = [
+    {"cue": "door-slam", "class": "impact",
+     "describe": "a heavy door slamming", "recorded": False},
+    {"cue": "low-strings", "describe": "strings swelling under the scene",
+     "recorded": False},
+]
+BEATS = [
+    {"panel": "caught", "speaker": "", "player": False,
+     "lines": [], "cues": ["door-slam"]},
+    {"panel": "", "speaker": "", "player": False,
+     "lines": [], "cues": ["low-strings"]},
+    {"panel": "bins", "speaker": "", "player": False,
+     "lines": [], "cues": ["not-declared"]},
+]
+
+
+def _png(path: Path) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    Image.new("RGB", (8, 8), (200, 40, 40)).save(path)
+    return path
+
+
+def filled_store(root, panels=None, beats=None, sounds=None) -> Store:
+    game = load_game(root)
+    store = Store(game, Layout.real(game))
+    store.create("story-scene", "Caught at the Bins", "caught-at-the-bins")
+    doc = store.load("caught-at-the-bins")
+    panel_data = {"panels": PANELS if panels is None else panels}
+    if sounds is not None:
+        panel_data["sounds"] = sounds
+    doc["sections"]["panels"]["data"] = panel_data
+    doc["sections"]["script"]["data"] = {
+        "beats": BEATS if beats is None else beats}
+    store.save(doc)
+    return store
+
+
+class FilmCarriage(RootCase):
+    """The compile resolves a filmed panel's beat-named cues
+    against the scene's declared sounds and carries them on the
+    segment as data; a name the scene does not declare is named
+    in the plan's notes and carried nowhere."""
+
+    def setUp(self):
+        self.root = template_game("Scene sound cues")
+        self.store = filled_store(self.root, sounds=SOUNDS)
+        self.game = load_game(self.root)
+        for panel in ("bins", "caught"):
+            rel = f"wip/panels/{panel}.png"
+            path = _png(self.root / rel)
+            os.utime(path, (1000.0, 1000.0))
+            doc = self.store.load("caught-at-the-bins")
+            picreg.add_picture(doc, {"file": rel, "state": "approved",
+                                     "step": "panels", "panel": panel})
+            self.store.save(doc)
+        self.doc = self.store.load("caught-at-the-bins")
+
+    def test_a_segment_carries_its_panels_resolved_cues(self):
+        plan = film_comp.compile_scene(self.game, self.store, self.doc,
+                                       "panels")
+        seg = next(s for s in plan["segments"] if s["panel"] == "caught")
+        self.assertEqual(seg["cues"], [
+            {"cue": "door-slam", "beat": 1, "class": "impact",
+             "describe": "a heavy door slamming"},
+            {"cue": "low-strings", "beat": 2,
+             "describe": "strings swelling under the scene"},
+        ])
+
+    def test_an_undeclared_cue_is_named_in_the_notes_and_not_carried(self):
+        plan = film_comp.compile_scene(self.game, self.store, self.doc,
+                                       "panels")
+        seg = next(s for s in plan["segments"] if s["panel"] == "bins")
+        self.assertEqual(seg["cues"], [])
+        notes = " ".join(plan["notes"])
+        self.assertIn("beat 3 names cue 'not-declared'", notes)
+        self.assertIn("does not declare", notes)
+
+    def test_panel_cues_reads_the_newline_form(self):
+        doc = {"sections": {
+            "panels": {"data": {"sounds": SOUNDS}},
+            "script": {"data": {"beats": [
+                {"panel": "caught", "cues": "door-slam\nlow-strings"}]}}}}
+        cues, notes = film_comp.panel_cues(doc, "panels", "caught")
+        self.assertEqual([c["cue"] for c in cues],
+                         ["door-slam", "low-strings"])
+        self.assertEqual(notes, [])
+
+
+class CheckJudgement(RootCase):
+    def setUp(self):
+        self.root = template_game("Scene cue checks")
+
+    def problems(self, **kw):
+        return dialog_problems(filled_store(self.root, **kw))
+
+    def test_clean_scene_has_no_problems(self):
+        self.assertEqual(self.problems(sounds=SOUNDS, beats=BEATS[:2]), [])
+
+    def test_a_cue_name_declared_twice(self):
+        problems = self.problems(sounds=SOUNDS + [dict(SOUNDS[0])])
+        self.assertTrue(any("cue 'door-slam' is listed twice" in p
+                            and p.startswith(
+                                "story-scene/caught-at-the-bins: panels: ")
+                            for p in problems), problems)
+
+    def test_a_beat_naming_an_undeclared_cue(self):
+        problems = self.problems(sounds=SOUNDS)
+        self.assertTrue(any("beat 3 names cue 'not-declared'" in p
+                            and "does not declare" in p
+                            and ": script: " in p
+                            for p in problems), problems)
+
+    def test_an_undeclared_cue_with_no_sounds_table_at_all(self):
+        problems = self.problems()
+        self.assertTrue(any("names cue 'door-slam'" in p
+                            for p in problems), problems)
+
+    def test_a_declared_cue_no_beat_names_is_not_a_problem(self):
+        sounds = SOUNDS + [{"cue": "distant-bell", "class": "general",
+                            "describe": "a bell far off", "recorded": True}]
+        beats = [dict(b, cues=[]) for b in BEATS]
+        self.assertEqual(self.problems(sounds=sounds, beats=beats), [])
+
+
+class TypeAndExportShape(unittest.TestCase):
+    """The type declares the home, and the export lift — which
+    already carries any section's sounds into the contract's
+    `audio` — carries the scene's declared cues under their
+    section's name, with their class's fields stated."""
+
+    def type_doc(self):
+        path = (REPO / "depthdriver" / "templates" / "game" / "depthdriver"
+                / "types" / "story-scene.yaml")
+        return yaml.safe_load(path.read_text(encoding="utf-8"))
+
+    def test_the_panels_step_carries_the_sounds_brick_and_sound_action(self):
+        doc = self.type_doc()
+        step = next(s for s in doc["steps"] if s["id"] == "panels")
+        self.assertIn({"use": "sounds"}, step["fields"])
+        self.assertIn("sound", step["actions"])
+
+    def test_the_beats_table_carries_a_cues_column(self):
+        doc = self.type_doc()
+        step = next(s for s in doc["steps"] if s["id"] == "script")
+        beats = next(f for f in step["fields"] if f["key"] == "beats")
+        cues = next(c for c in beats["columns"] if c["key"] == "cues")
+        self.assertEqual(cues["kind"], "list")
+
+    def test_the_export_lifts_the_scenes_declared_cues_as_audio(self):
+        doc = {"sections": {"panels": {"data": {"sounds": SOUNDS}}}}
+        exported = {"frames": {}, "sheets": [], "paperdoll": [], "rules": [],
+                    "dialog": [], "audio": [], "stats": {}}
+        pack_contract(doc, exported, ["panels"])
+        by_cue = {row["cue"]: row for row in exported["audio"]}
+        self.assertEqual(set(by_cue), {"door-slam", "low-strings"})
+        self.assertEqual(by_cue["door-slam"]["section"], "panels")
+        self.assertEqual(by_cue["door-slam"]["class"], "impact")
+        self.assertEqual(by_cue["low-strings"]["class"], "general")
+
+
+if __name__ == "__main__":
+    unittest.main()
