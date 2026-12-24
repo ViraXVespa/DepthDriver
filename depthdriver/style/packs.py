@@ -171,6 +171,49 @@ def resolve_pack(game_root: str | Path, ref: object) -> dict | None:
     return None
 
 
+def pack_records(game_root: str | Path) -> list[dict]:
+    """Every pack DepthDriver can list, as its full record in public form.
+
+    `list_packs`' sibling: the same two tiers in the same order (the game's
+    own packs first, the in-repo packs filling the ids the game does not
+    name), but the loaded packs themselves — prompt, negative and all —
+    where the summary list keeps only the list row's fields. A pack file
+    that will not load is not a record; `list_packs` is where its break
+    is reported."""
+    game_root = Path(game_root)
+    packs: list[dict] = []
+    broken: list[dict] = []
+    seen: set[str] = set()
+    _scan(game_root / "depthdriver" / "styles", "game", "depthdriver/styles", seen, packs, broken)
+    _scan(shared("styles"), "builtin", "styles", seen, packs, broken)
+    return [public_pack(p) for p in packs]
+
+
+def register_terms(pack: dict) -> list[str]:
+    """The terms that name one pack's register, lowercased, in standing order.
+
+    A pack is a register — a medium the game's art is made in — and the
+    terms that name it are the pack's own declarations: its label, its id
+    read as words, and the phrases of its prompt (a phrase's closing
+    sentence period is punctuation, not part of the term). A prompt phrase
+    carrying a `{template}` names the game's sizes, not the register, and
+    is skipped. Composition reads these to name a recipe negative's
+    cross-register terms (issue #2574)."""
+    terms: list[str] = []
+
+    def add(term: object) -> None:
+        text = " ".join(str(term or "").split()).lower().rstrip(".")
+        if text and text not in terms:
+            terms.append(text)
+
+    add(pack.get("label"))
+    add(str(pack.get("id") or "").replace("-", " ").replace("_", " "))
+    for phrase in str(pack.get("prompt") or "").split(","):
+        if "{" not in phrase:
+            add(phrase)
+    return terms
+
+
 def validate_pack(pack: dict, where: str = "pack") -> list[str]:
     """Semantic problems in one loaded pack, in plain words (empty list = the pack is usable).
 

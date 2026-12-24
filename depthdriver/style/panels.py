@@ -218,6 +218,115 @@ def panel_row(fields: dict | None, panel: str) -> dict | None:
     return next((r for r in panel_rows(fields) if str(r.get("id") or "") == panel), None)
 
 
+# The fields a referencing panel inherits from the panel it stands
+# as (issue #2566): the picture itself — what it shows, who stands
+# in it, where, and how it is framed, directed and moved. The
+# production fields (a length, a transition, the clip ask, the slot
+# geometry) are the row's own: a refrain returns as a new panel of
+# the film, not as the same take.
+PANEL_INHERITED_FIELDS = ("description", "cast", "environment",
+                          "player", "framing", "shot_size", "angle",
+                          "camera_move", "camera_speed", "action")
+
+
+def _stated(row: dict, key: str) -> bool:
+    """Whether a row states a field: not blank, in the table's own
+    terms — an empty string or an empty list states nothing."""
+    value = row.get(key)
+    if value is None:
+        return False
+    if isinstance(value, str):
+        return bool(value.strip())
+    if isinstance(value, (list, tuple)):
+        return len(value) > 0
+    return True
+
+
+def effective_row(fields: dict | None, row: dict) -> dict:
+    """The row a panel is composed from (issue #2566): the row
+    itself, with each picture field it leaves blank inherited from
+    the panel its `same_as` names — and that panel's own blanks
+    inherited on up the chain, so a reference resolves to its root.
+    The row's own stated fields always stand over the inherited
+    ones; the production fields and the reference's own words
+    (`same_as`, `changes`) are the row's own throughout. A chain
+    that circles or names a panel the table does not hold resolves
+    as far as it honestly can and stops — naming the break is
+    `dd check`'s work, the way a camera value outside the
+    vocabulary is not spoken here and is named there."""
+    chain = [row]
+    seen = {str(row.get("id") or "")}
+    cursor = row
+    while True:
+        source_id = cursor.get("same_as")
+        source_id = source_id.strip() if isinstance(source_id, str) \
+            else source_id
+        if not source_id or source_id in seen:
+            break
+        source = panel_row(fields, str(source_id))
+        if source is None:
+            break
+        chain.append(source)
+        seen.add(str(source_id))
+        cursor = source
+    if len(chain) == 1:
+        return row
+    merged = dict(row)
+    for key in PANEL_INHERITED_FIELDS:
+        if _stated(row, key):
+            continue
+        for source in chain[1:]:
+            if _stated(source, key):
+                merged[key] = source[key]
+                break
+    return merged
+
+
+def prop_rows(fields: dict | None) -> list[dict]:
+    """The prop-state table's rows, in row order (issue #2565): one
+    row sets one prop's state on one panel."""
+    return [r for r in (fields or {}).get("props") or []
+            if isinstance(r, dict)]
+
+
+def prop_state(fields: dict | None, panel: str) -> list[dict]:
+    """The prop state standing in one panel (issue #2565): every
+    prop any row has set on that panel or an earlier one, in panel
+    order, each field carrying the value the last row at or before
+    the panel stated for it — a row restating only the count leaves
+    the position standing as it was. Each state is {prop, count,
+    position, arrangement} with only the fields that stand; a count
+    reads as a whole number where it parses as one. The state is
+    data the packets carry, never words they speak."""
+    order = [str(r.get("id") or "") for r in panel_rows(fields)]
+    if panel not in order:
+        return []
+    upto = order.index(panel)
+    standing: dict[str, dict] = {}
+    for row in prop_rows(fields):
+        pid = str(row.get("panel") or "").strip()
+        name = str(row.get("prop") or "").strip()
+        if not name or pid not in order or order.index(pid) > upto:
+            continue
+        state = standing.setdefault(name, {"prop": name})
+        count = row.get("count")
+        if count is not None and not (isinstance(count, str)
+                                      and not count.strip()):
+            if not isinstance(count, bool):
+                try:
+                    number = float(str(count).strip())
+                except (TypeError, ValueError):
+                    number = None
+                if number is not None and number == int(number):
+                    state["count"] = int(number)
+        for key in ("position", "arrangement"):
+            value = row.get(key)
+            if isinstance(value, str) and value.strip():
+                state[key] = value.strip()
+    return [s for s in standing.values()
+            if any(k in s for k in ("count", "position", "arrangement"))]
+
+
 def environment_rows(fields: dict | None) -> list[dict]:
     """The environments table's rows, in row order (issue #2580): the
     scene's declared locations, each named once and referenced by
@@ -597,6 +706,13 @@ def panel_words(game, store, panel: str, row: dict, layer: str | None = None,
     them. A caller without the step's data composes the panel alone,
     as before.
 
+    With `fields`, a row that stands as another panel (issue #2566)
+    composes from its effective row (effective_row): the source
+    panel's picture under this row's own stated fields, with the
+    row's stated difference spoken as the words' closing sentence —
+    the storyboard's refrain, the same frame returning with what
+    changed said aloud.
+
     The keyword maps are a per-model derivation's phrasings
     (issue #2546): a derivation's phrasings ride into the camera
     and treatment words at their seams.
@@ -605,6 +721,13 @@ def panel_words(game, store, panel: str, row: dict, layer: str | None = None,
     if layer and layer not in PANEL_LAYER_WORDS:
         raise PanelError(f"There is no layer called {layer} on a slot panel. "
                          "Its layers are: behind, front and mask.")
+    if fields is not None:
+        # A row that stands as another panel (issue #2566) composes
+        # from its effective row — the inheritance resolved against
+        # the step's table — and its stated difference closes the
+        # words below. A caller without the step's data composes
+        # the row as it stands, as before.
+        row = effective_row(fields, row)
     bits: list[str] = []
     camera = camera_words(row, moves=camera_moves, speeds=camera_speeds)
     if camera:
@@ -633,6 +756,9 @@ def panel_words(game, store, panel: str, row: dict, layer: str | None = None,
         bits.extend(placement_words(store, panel, fields, env=env))
         bits.extend(treat_mod.spoken_treatments(fields, panel, layer,
                                                 frames=treatment_frames))
+        changes = str(row.get("changes") or "").strip().rstrip(".")
+        if changes:
+            bits.append(changes)
     return ". ".join(bits) + "." if bits else None
 
 
