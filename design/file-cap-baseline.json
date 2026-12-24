@@ -1639,7 +1639,15 @@
   },
   {
     "path": "depthdriver/imaging/key.py",
-    "bytes": 17660
+    "bytes": 18506,
+    "raises": [
+      {
+        "from": 17660,
+        "to": 18506,
+        "reason": "the warm-subject spill cure: the staged keyer reads the plate's hue and limits its spill cut to part-plate pixels (issue #2505)",
+        "issue": "#2505"
+      }
+    ]
   },
   {
     "path": "depthdriver/imaging/keycal.py",
