@@ -827,7 +827,7 @@
   },
   {
     "path": "design/story-scenes.md",
-    "bytes": 38085,
+    "bytes": 39978,
     "raises": [
       {
         "from": 20357,
@@ -876,6 +876,12 @@
         "to": 38085,
         "reason": "storyboard slice 4: the action field's home (DD #2541) and authored timing (DD #2540)",
         "issue": "#2541"
+      },
+      {
+        "from": 38085,
+        "to": 39978,
+        "reason": "DD #2544: authored panel transitions \u2014 the transition vocabulary in style/panels.py, its scene check in data/__init__.py, the film compile's plan data in style/film.py, the clip join's per-boundary execution and verify in clip/edit.py and clip/cli.py, and the design record's passage in design/story-scenes.md",
+        "issue": "#2544"
       }
     ]
   },

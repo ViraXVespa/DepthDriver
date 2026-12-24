@@ -204,6 +204,56 @@ class Clips(TempDirCase):
         self.assertFalse(res["ok"])
         self.assertTrue(any(p.startswith("part 2") for p in res["problems"]), res["problems"])
 
+    def test_join_with_per_boundary_transitions(self):
+        # Issue #2544: a scene's authored transitions differ per
+        # boundary — a dissolve into one panel, a plain cut into the
+        # next — and the join leg executes them as authored, the
+        # manifest recording each boundary's own kind and length.
+        c = make_clip(self.dir / "c.mp4", sec=3)
+        out = edit.join([self.a, self.b, c], self.dir / "jb.mp4",
+                        boundaries=[{"kind": "dissolve", "seconds": 0.5},
+                                    {"kind": "cut"}])
+        ia, ib, ic = (edit.info(p)["sec"] for p in (self.a, self.b, c))
+        self.assertAlmostEqual(edit.info(out)["sec"], ia + ib + ic - 0.5,
+                               delta=0.25)
+        data = json.loads(edit.join_manifest_path(out).read_text())
+        self.assertEqual([b["kind"] for b in data["boundaries"]],
+                         ["dissolve", "cut"])
+        self.assertEqual(data["boundaries"][0]["transition"], "dissolve")
+        self.assertIsNone(data["boundaries"][1]["transition"])
+        self.assertEqual([p["fade_in"] for p in data["parts"]],
+                         [0.0, 0.5, 0.0])
+        self.assertEqual([p["fade_out"] for p in data["parts"]],
+                         [0.5, 0.0, 0.0])
+        res = edit.verify_join(out)
+        self.assertTrue(res["ok"], res["problems"])
+
+    def test_join_boundaries_refusals(self):
+        with self.assertRaises(ValueError):  # a length on a cut
+            edit.join([self.a, self.b], self.dir / "x.mp4",
+                      boundaries=[{"kind": "cut", "seconds": 0.5}])
+        with self.assertRaises(ValueError):  # a dissolve with no length
+            edit.join([self.a, self.b], self.dir / "x.mp4",
+                      boundaries=[{"kind": "dissolve"}])
+        with self.assertRaises(ValueError):  # a kind the vocabulary lacks
+            edit.join([self.a, self.b], self.dir / "x.mp4",
+                      boundaries=[{"kind": "swirl", "seconds": 0.5}])
+        with self.assertRaises(ValueError):  # one boundary per splice
+            edit.join([self.a, self.b], self.dir / "x.mp4",
+                      boundaries=[{"kind": "cut"}, {"kind": "cut"}])
+        with self.assertRaises(ValueError):  # the two forms do not mix
+            edit.join([self.a, self.b], self.dir / "x.mp4", fade=0.5,
+                      boundaries=[{"kind": "cut"}])
+
+    def test_join_cli_reads_a_transitions_list(self):
+        out, _ = cli("join", str(self.a), str(self.b),
+                     "--transitions", "dissolve:0.5",
+                     "--out", str(self.dir / "jcli.mp4"))
+        data = json.loads(edit.join_manifest_path(
+            self.dir / "jcli.mp4").read_text())
+        self.assertEqual([b["kind"] for b in data["boundaries"]],
+                         ["dissolve"])
+
     def test_verify_measures_the_cut_in_the_clip(self):
         # Issue #1377: a manifest that lies about a boundary — self-consistent, the total kept — must
         # fail against the clip itself, not verify green on its own arithmetic. The sources are removed
