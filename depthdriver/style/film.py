@@ -509,10 +509,8 @@ def _segment(game, store, doc: dict, step: str, rows: list[dict], row: dict,
     """One panel row's segment, or None — with the problem recorded on
     `problems` — when the row cannot be filmed as it stands. The
     segment carries the panel's spoken lines with their mouth
-    tracks (panel_lines) and speaks their direction in its prompt,
-    and the panel's sound cues as data beside them (panel_cues);
-    the lines and cues it cannot resolve are named on the plan's
-    `notes`."""
+    tracks (panel_lines) and speaks their direction in its prompt;
+    the lines it cannot resolve are named on the plan's `notes`."""
     panel = str(row.get("id") or "")
     authored = row_seconds(row)
     if authored is not None:

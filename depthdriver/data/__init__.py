@@ -3401,10 +3401,10 @@ def _scene_panel_problems(doc: dict) -> list[tuple[str, str]]:
     The scene's declared environments and its panels' references to
     them are judged alongside (_scene_environment_problems, issue
     #2580), and its placements against the panels and their casts
-    (_scene_placement_problems, issues #2582 and #2564). Its sound
-    cues are judged alongside too (_scene_cue_problems, issue
-    #2543): a cue name declared twice, and a beat naming a cue the
-    scene does not declare.
+    (_scene_placement_problems, issues #2582 and #2564).
+    Its sound cues are judged alongside too (_scene_cue_problems,
+    issue #2543): a cue name declared twice, and a beat naming a
+    cue the scene does not declare.
     """
     out: list[tuple[str, str]] = []
     sections = doc.get("sections")
