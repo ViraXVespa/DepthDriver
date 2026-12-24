@@ -4,7 +4,7 @@
   ],
   "note": "The territory cases' half of the packet duplication check's fingerprint move (issue #2777): see next-2777.json. The cases' fingerprints moved because the exercised code they derive from gained the check; no composed text changes.",
   "pin": "PRE_2777_TERRITORY_ACTION_FINGERPRINTS",
-  "seq": null,
+  "seq": 127,
   "supersedes": {
     "action:animate": "7e5f8b2bc792dcf5",
     "action:body@boss/model": "9a489db06908e410",

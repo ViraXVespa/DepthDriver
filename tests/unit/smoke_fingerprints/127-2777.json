@@ -4,7 +4,7 @@
   ],
   "note": "The fingerprints the cases carried until the packet duplication check (issue #2777): composition now also names a composed string's repeated terms and repeated blocks (duplicated_entries in depthdriver/style/compose.py, on the shared entry grammar) and carries them on the compose result as a duplicated record, and dd check names the same accretion over each recipe's composed packet (packet_duplication_problems in depthdriver/core/check.py) \u2014 both modules stand in the exercised code the derivation reads, so the cases' fingerprints moved. No composed text changes: the check counts and names only. Entries recorded under the old fingerprints read stale and are owed one re-run under the code as it now stands.",
   "pin": "PRE_2777_ACTION_FINGERPRINTS",
-  "seq": null,
+  "seq": 127,
   "supersedes": {
     "action:body": "b2e78f9f0ef2aead",
     "action:correct": "49f1e1e79e2dbcd3",
