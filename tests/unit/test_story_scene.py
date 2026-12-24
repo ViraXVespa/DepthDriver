@@ -78,7 +78,7 @@ class TemplateShape(RootCase):
             self.assertEqual(step["actions"], [], f"step {step['id']} must not generate")
         panels_step = next(s for s in spec["steps"] if s["id"] == "panels")
         self.assertEqual(panels_step["actions"],
-                         ["generate", "variant", "tune", "review", "film"])
+                         ["generate", "variant", "tune", "review", "film", "sound"])
         self.assertEqual(panels_step["needs"], ["panels"])
 
         def field(step_id, key):
@@ -139,6 +139,21 @@ class TemplateShape(RootCase):
                          ["cut", "inset"])
         self.assertNotIn("default", part_cols["kind"])
         self.assertEqual(part_cols["description"]["kind"], "long")
+        # The cast's edges (issues #2568, #2569): a forms table
+        # naming the form of a cast subject on a panel, and an
+        # entities table declaring the scene's panel-local
+        # entities once, with the panels they stand in.
+        forms = field("panels", "forms")
+        self.assertEqual(forms["kind"], "table")
+        self.assertEqual([c["key"] for c in forms["columns"]],
+                         ["panel", "subject", "form"])
+        entities = field("panels", "entities")
+        self.assertEqual(entities["kind"], "table")
+        self.assertEqual([c["key"] for c in entities["columns"]],
+                         ["name", "description", "panels"])
+        entity_cols = {c["key"]: c for c in entities["columns"]}
+        self.assertEqual(entity_cols["description"]["kind"], "long")
+        self.assertEqual(entity_cols["panels"]["kind"], "list")
         # The authored transition into the panel (issue #2544): a
         # choice over the transition vocabulary, and its length in
         # seconds beside it; neither carries a default — a blank
@@ -196,8 +211,13 @@ class TemplateShape(RootCase):
         self.assertEqual(beats["kind"], "table")
         self.assertTrue(beats["required"])
         self.assertEqual([c["key"] for c in beats["columns"]],
-                         ["panel", "speaker", "player", "lines", "sync",
+                         ["panel", "speaker", "player", "lines", "cues", "sync",
                           "decision", "when", "variant"])
+        # A beat's sound cues (issue #2543): the names of the sounds
+        # the film carries as data beside the beat's lines, declared
+        # on the panels step's sounds brick.
+        self.assertEqual(next(c for c in beats["columns"]
+                              if c["key"] == "cues")["kind"], "list")
         # A beat's sync point (issue #2540): the author's words
         # naming what its lines land against.
         self.assertEqual(next(c for c in beats["columns"]
