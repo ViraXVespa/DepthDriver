@@ -827,7 +827,7 @@
   },
   {
     "path": "design/story-scenes.md",
-    "bytes": 45511,
+    "bytes": 46831,
     "raises": [
       {
         "from": 20357,
@@ -900,6 +900,12 @@
         "to": 45511,
         "reason": "DD #2568 + DD #2569: the cast's edges \u2014 the form and entity reads and composition in style/panels.py, the form and entity judges in data/__init__.py, and the design record's passage in design/story-scenes.md",
         "issue": "#2568"
+      },
+      {
+        "from": 45511,
+        "to": 46831,
+        "reason": "DD #2543's sound cues on the third merged pair: sizes re-derived from the merged tree against the two landings' recorded claims",
+        "issue": "#2543"
       }
     ]
   },
@@ -923,7 +929,7 @@
   },
   {
     "path": "design/suite-map.md",
-    "bytes": 18818,
+    "bytes": 18904,
     "raises": [
       {
         "from": null,
@@ -1008,6 +1014,12 @@
         "to": 18818,
         "reason": "the dd check sweep guards (issue #1897): the suite map names the new test module \u2014 growth declared in design/baseline-growth.d/1897-check-sweep-guards.json",
         "issue": "#1897"
+      },
+      {
+        "from": 18818,
+        "to": 18904,
+        "reason": "DD #2543's sound cues on the third merged pair: sizes re-derived from the merged tree against the two landings' recorded claims",
+        "issue": "#2543"
       }
     ]
   },
