@@ -331,13 +331,19 @@
   },
   {
     "path": "depthdriver/comfy/workflows.py",
-    "bytes": 39611,
+    "bytes": 41517,
     "raises": [
       {
         "from": 38374,
         "to": 39611,
         "reason": "splicing a subject's steps refuses a middle step that hands on a 3D model, a clip, a sound, or no picture",
         "issue": "#1928"
+      },
+      {
+        "from": 39611,
+        "to": 41517,
+        "reason": "DD #2751: the fill splices an empty-named LoRA loader out of a run fill (depthdriver/comfy/workflows.py)",
+        "issue": "#2751"
       }
     ]
   },
