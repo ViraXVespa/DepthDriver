@@ -4,7 +4,7 @@
   ],
   "note": "The fingerprint workflow:zimage-turbo-edit carried until the edit's picture reached its encoders (issue #870): the workflow file's wiring stands in the case's exercised code \u2014 the picture now feeds both TextEncodeZImageOmni encoders (image1, with the VAE) and the Fun ControlNet patch stands removed from the graph \u2014 so the case's fingerprint moved. Entries recorded under the old fingerprint read stale and are owed one re-run under the workflow as it now stands; the re-run's verdict is read on its own evidence (the change-not-taking remainder is issue #2763's).",
   "pin": "PRE_870_ZIMAGE_OMNI_WIRING_WORKFLOW_FINGERPRINTS",
-  "seq": null,
+  "seq": 125,
   "supersedes": {
     "workflow:zimage-turbo-edit": "513d325d4a4da6f3"
   },

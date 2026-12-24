@@ -4,7 +4,7 @@
   ],
   "note": "The fingerprint action:variant carried until the zimage-turbo-edit generated variant changed (issue #870): the variant is the saved workflow's API conversion, and the wiring change rewrote it \u2014 the encoders gained the picture and VAE links and the ControlNet patch nodes left the graph \u2014 so the action case's fingerprint moved. Entries recorded under the old fingerprint read stale and are owed one re-run under the variant as it now stands.",
   "pin": "PRE_870_ZIMAGE_OMNI_WIRING_ACTION_FINGERPRINTS",
-  "seq": null,
+  "seq": 125,
   "supersedes": {
     "action:variant": "a76ac584079e6a6c"
   },
