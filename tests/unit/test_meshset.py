@@ -2321,6 +2321,101 @@ class Recreation(unittest.TestCase):
             self.assertEqual(
                 setlib.sha256_of(clean / built["mesh"]), built["sha256"])
 
+    def _variant(self, home, base_entry, *, factor=0.75, target=1.85,
+                 entry_id="good-variant-head-185"):
+        """Fabricate a corpus v2 variant entry the way the harvest did
+        (#945): the base's head region scaled at a stated factor, the
+        reference the base's own picture copied, the source in the
+        variant form the harvest wrote."""
+        import copy
+        import shutil
+        mesh_rel = f"meshes/{entry_id}.glb"
+        construct.build("head_scaled", home / base_entry["mesh"],
+                        home / mesh_rel, factor=factor)
+        ref_rel = f"refs/{entry_id}.png"
+        shutil.copyfile(home / base_entry["reference"], home / ref_rel)
+        entry = copy.deepcopy(base_entry)
+        entry["id"] = entry_id
+        entry["mesh"] = mesh_rel
+        entry["reference"] = ref_rel
+        entry["sha256"] = setlib.sha256_of(home / mesh_rel)
+        entry["source"] = {"case": base_entry["source"]["case"],
+                           "constructed": "good-variant",
+                           "base": base_entry["id"],
+                           "target_side_head_ratio": target,
+                           "construction_factor": factor}
+        entry["enrolment"] = setlib.measure_glb(home / mesh_rel,
+                                                home / ref_rel)
+        entry.pop("recreation", None)
+        if entry.get("references"):
+            first = dict(entry["references"][0])
+            first["path"] = ref_rel
+            entry["references"] = [first]
+        return entry
+
+    def test_plan_reads_a_variant_entry_ready_by_derivation(self):
+        base = _entry()
+        variant = _entry("good-variant-head-185")
+        variant["source"] = {"case": "workflow:figure",
+                             "constructed": "good-variant",
+                             "base": "good-figure",
+                             "target_side_head_ratio": 1.85,
+                             "construction_factor": 0.75}
+        rows = recreate.plan_rows(_doc(base, variant), {"workflow:figure"})
+        row = [r for r in rows if r["id"] == "good-variant-head-185"][0]
+        self.assertEqual(row["mode"], "construct")
+        self.assertTrue(row["ready"], row)
+
+    def test_plan_names_a_variant_whose_derivation_is_incomplete(self):
+        base = _entry()
+        no_factor = _entry("good-variant-head-185")
+        no_factor["source"] = {"case": "workflow:figure",
+                               "constructed": "good-variant",
+                               "base": "good-figure",
+                               "target_side_head_ratio": 1.85}
+        rows = recreate.plan_rows(_doc(base, no_factor), {"workflow:figure"})
+        row = [r for r in rows if r["id"] == "good-variant-head-185"][0]
+        self.assertFalse(row["ready"])
+        self.assertTrue(any("construction factor" in p
+                            for p in row["problems"]), row)
+        no_base = _entry("good-variant-head-210")
+        no_base["source"] = {"case": "workflow:figure",
+                             "constructed": "good-variant",
+                             "base": "not-in-the-set",
+                             "target_side_head_ratio": 2.1,
+                             "construction_factor": 0.87}
+        rows = recreate.plan_rows(_doc(base, no_base), {"workflow:figure"})
+        row = [r for r in rows if r["id"] == "good-variant-head-210"][0]
+        self.assertFalse(row["ready"])
+        self.assertTrue(any("not in the set" in p
+                            for p in row["problems"]), row)
+
+    def test_a_recreation_block_on_a_variant_is_named(self):
+        variant = _entry("good-variant-head-185", recreation={
+            "ask": None, "inputs": [], "mesh_source": None})
+        variant["source"] = {"case": "workflow:figure",
+                             "constructed": "good-variant",
+                             "base": "good-figure",
+                             "target_side_head_ratio": 1.85,
+                             "construction_factor": 0.75}
+        problems = setlib.validate_manifest(_doc(_entry(), variant))
+        self.assertTrue(any("a construction carries a recreation block" in p
+                            for p in problems), problems)
+
+    def test_build_reproduces_a_variant_in_a_clean_home(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            _ledger, home, manifest, base = self._enrol(tmp)
+            variant = self._variant(home, base)
+            doc = setlib.load_manifest(manifest)
+            doc["entries"].append(variant)
+            clean = Path(tmp) / "clean-home"
+            problems, owed = recreate.build(doc, home, clean)
+            self.assertEqual(problems, [])
+            self.assertEqual(owed, ["good-body-test"])
+            self.assertEqual(setlib.verify_entry(variant, clean), [])
+            self.assertEqual(
+                setlib.sha256_of(clean / variant["mesh"]), variant["sha256"])
+
 
 if __name__ == "__main__":
     unittest.main()
