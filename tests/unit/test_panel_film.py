@@ -453,6 +453,57 @@ class CrossPanelState(FilmCase):
                            "position": "spread across the table"}])
 
 
+class SubCompositions(FilmCase):
+    """Issues #2562, #2563: a panel's parts compose as structure —
+    an inset speaks in the panel's words (it stands inside the
+    frame the still draws), and an internal cut speaks in the film
+    segment's prompt and rides it as data (a still cannot show a
+    sequence; the shot's second composition is the film's to
+    execute)."""
+
+    def setUp(self):
+        super().setUp()
+        doc = self.store.load("caught-at-the-bins")
+        doc["sections"]["panels"]["data"] = {
+            "panels": PANELS,
+            "parts": [
+                {"panel": "bins", "name": "monitor", "kind": "inset",
+                 "description": "The same room from the monitor's "
+                                "camera",
+                 "framing": "tight on the door",
+                 "register": "security footage"},
+                {"panel": "caught", "name": "hands", "kind": "cut",
+                 "description": "Her hands, flat on the table",
+                 "framing": "detail close-up"},
+            ]}
+        self.store.save(doc)
+        self.doc = self.store.load("caught-at-the-bins")
+        for pid in ("bins", "caught"):
+            self.approve_picture(pid)
+
+    def test_the_inset_speaks_in_the_panels_words(self):
+        words = panel_comp.panel_words(
+            self.game, self.store, "bins", PANELS[0],
+            fields=self.doc["sections"]["panels"]["data"])
+        self.assertIn("Inset monitor: The same room from the "
+                      "monitor's camera, tight on the door, "
+                      "security footage", words)
+
+    def test_the_internal_cut_speaks_and_rides_the_segment(self):
+        plan = film_comp.compile_scene(self.game, self.store, self.doc,
+                                       "panels")
+        caught = next(s for s in plan["segments"]
+                      if s["panel"] == "caught")
+        self.assertIn("Internal cut to hands: Her hands, flat on "
+                      "the table, detail close-up", caught["prompt"])
+        self.assertEqual(caught["parts"],
+                         [{"name": "hands", "kind": "cut",
+                           "description": "Her hands, flat on the table",
+                           "framing": "detail close-up"}])
+        bins = next(s for s in plan["segments"] if s["panel"] == "bins")
+        self.assertNotIn("parts", bins)
+
+
 class LayeredSegment(FilmCase):
     """A segment's prompt is the panel's own composition, so the
     scene's layers ride the film leg's packets on the same words
