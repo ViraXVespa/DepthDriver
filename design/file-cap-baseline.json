@@ -3580,7 +3580,15 @@
   },
   {
     "path": "tools/meshset/construct.py",
-    "bytes": 10045
+    "bytes": 11387,
+    "raises": [
+      {
+        "from": 10045,
+        "to": 11387,
+        "reason": "DD #945: the meshset variant recreation form \u2014 recreate.py crosses the file cap newly, setlib.py and construct.py grow on their baselined debt",
+        "issue": "#945"
+      }
+    ]
   },
   {
     "path": "tools/meshset/harvest.py",
@@ -3633,6 +3641,18 @@
         "to": 34809,
         "reason": "DD #2640: the voiding leg's substance read \u2014 the piece-form read behind the declaration gate in corroborate.py and the counting rules' substance rescue in protocol.py, with their tests",
         "issue": "#2640"
+      }
+    ]
+  },
+  {
+    "path": "tools/meshset/recreate.py",
+    "bytes": 10621,
+    "raises": [
+      {
+        "from": null,
+        "to": 10621,
+        "reason": "DD #945: the meshset variant recreation form \u2014 recreate.py crosses the file cap newly, setlib.py and construct.py grow on their baselined debt",
+        "issue": "#945"
       }
     ]
   },
@@ -3710,7 +3730,7 @@
   },
   {
     "path": "tools/meshset/setlib.py",
-    "bytes": 14936,
+    "bytes": 15689,
     "raises": [
       {
         "from": null,
@@ -3729,6 +3749,12 @@
         "to": 14936,
         "reason": "the detachment determination re-homed to the measurement layer and its wiring (issue #2599): five baselined files grow by the build's own steps, each raise recorded per entry in design/baseline-growth.d/2599-detachment-determination.json",
         "issue": "#2599"
+      },
+      {
+        "from": 14936,
+        "to": 15689,
+        "reason": "DD #945: the meshset variant recreation form \u2014 recreate.py crosses the file cap newly, setlib.py and construct.py grow on their baselined debt",
+        "issue": "#945"
       }
     ]
   },
