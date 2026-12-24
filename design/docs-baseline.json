@@ -827,7 +827,7 @@
   },
   {
     "path": "design/story-scenes.md",
-    "bytes": 45511,
+    "bytes": 47250,
     "raises": [
       {
         "from": 20357,
@@ -900,6 +900,12 @@
         "to": 45511,
         "reason": "DD #2568 + DD #2569: the cast's edges \u2014 the form and entity reads and composition in style/panels.py, the form and entity judges in data/__init__.py, and the design record's passage in design/story-scenes.md",
         "issue": "#2568"
+      },
+      {
+        "from": 45511,
+        "to": 47250,
+        "reason": "Grouping 14 slice 5: the animations table, its composition and scene check, and the design record (DD #2579, DD #2567)",
+        "issue": "#2579"
       }
     ]
   },
