@@ -363,6 +363,64 @@ def cut_parts(fields: dict | None, panel: str) -> list[dict]:
     return out
 
 
+def form_rows(fields: dict | None) -> list[dict]:
+    """The cast-forms table's rows, in row order (issue #2568): one
+    row names one cast subject's form on one panel."""
+    return [r for r in (fields or {}).get("forms") or []
+            if isinstance(r, dict)]
+
+
+def panel_form(fields: dict | None, panel: str,
+               subject: str) -> str | None:
+    """The form a panel names for one of its cast (issue #2568), or
+    None: the declarative naming the subject's reference pool
+    resolves (see cast_words)."""
+    for row in form_rows(fields):
+        if str(row.get("panel") or "").strip() == panel \
+                and str(row.get("subject") or "").strip() == subject:
+            form = row.get("form")
+            if isinstance(form, str) and form.strip():
+                return form.strip()
+    return None
+
+
+def entity_rows(fields: dict | None) -> list[dict]:
+    """The entities table's rows, in row order (issue #2569): the
+    scene's panel-local entities, each declared once."""
+    return [r for r in (fields or {}).get("entities") or []
+            if isinstance(r, dict)]
+
+
+def panel_entities(fields: dict | None, panel: str) -> list[dict]:
+    """The entities standing in one panel (issue #2569), in table
+    order: the rows whose panels list names this panel."""
+    out = []
+    for row in entity_rows(fields):
+        panels = row.get("panels")
+        if isinstance(panels, str):
+            panels = panels.splitlines()
+        named = {str(p).strip() for p in panels or [] if str(p).strip()}
+        if panel in named:
+            out.append(row)
+    return out
+
+
+def entity_words(fields: dict | None, panel: str) -> list[str]:
+    """A panel's entities spoken as sentences (issue #2569): each
+    entity standing in the panel speaks under its own label, set
+    apart from the staging sentences the way a cast member's
+    identity is — the description the scene declared once, spoken
+    identically in every panel the entity stands in, so its
+    continuity is the record's and not a restatement's."""
+    bits = []
+    for row in panel_entities(fields, panel):
+        name = str(row.get("name") or "").strip()
+        words = str(row.get("description") or "").strip().rstrip(".")
+        if name and words:
+            bits.append(f"Entity {name}: {words}")
+    return bits
+
+
 def prop_rows(fields: dict | None) -> list[dict]:
     """The prop-state table's rows, in row order (issue #2565): one
     row sets one prop's state on one panel."""
@@ -467,7 +525,23 @@ def cast_subject(store, cid: str) -> dict | None:
     return None
 
 
-def cast_words(game, store, panel: str, row: dict) -> str:
+def _form_resolves(store, cdoc: dict, form: str) -> bool:
+    """Whether a named form resolves for a subject (issues #2568,
+    #2561): the subject's reference pool carries at least one
+    current entry tagged with the name — the pool's per-entry
+    dimension is the selection the panel's naming reads."""
+    from depthdriver.data import refs
+
+    try:
+        pool = refs.run_pool(store, str(cdoc.get("type") or ""),
+                             str(cdoc.get("id") or ""))
+    except Exception:
+        return False
+    return any(form in refs.entry_tags(entry) for entry in pool)
+
+
+def cast_words(game, store, panel: str, row: dict,
+               fields: dict | None = None) -> str:
     """The identity words of a panel's cast: each cast subject's own
     description (its details section's words), in cast order — the words
     a panel's prompt carries for its people, beside the reference
@@ -505,7 +579,27 @@ def cast_words(game, store, panel: str, row: dict) -> str:
         words = subject_words(details, keys)
         if words:
             name = str(cdoc.get("name") or "").strip() or cid
-            bits.append(f"Identity of {name}: {words}")
+            form = panel_form(fields, panel, cid) \
+                if fields is not None else None
+            if form and _form_resolves(store, cdoc, form):
+                # The panel's named form, selected (issue #2568):
+                # the identity stands as the form's, and the
+                # packet says which form it drew.
+                bits.append(f"Identity of {name}, in the {form} "
+                            f"form: {words}")
+            else:
+                bits.append(f"Identity of {name}: {words}")
+                if form:
+                    # An unresolvable name is named by the packet
+                    # itself (issue #2568's corollary, from
+                    # #2561): never silently dropped, never
+                    # silently honoured — the general identity
+                    # stands, and the packet says so.
+                    bits.append(f"Panel {panel} names the form "
+                                f"{form!r} for {name}, but no entry "
+                                f"in {name}'s reference pool carries "
+                                f"that name — the general identity "
+                                f"stands")
     return ". ".join(bits)
 
 
@@ -830,10 +924,11 @@ def panel_words(game, store, panel: str, row: dict, layer: str | None = None,
         phrase = PANEL_PLAYER_WORDS.get(str(row.get("player") or "absent"))
         if phrase:
             bits.append(phrase)
-    words = cast_words(game, store, panel, row)
+    words = cast_words(game, store, panel, row, fields=fields)
     if words:
         bits.append(words)
     if fields is not None:
+        bits.extend(entity_words(fields, panel))
         bits.extend(placement_words(store, panel, fields, env=env))
         bits.extend(treat_mod.spoken_treatments(fields, panel, layer,
                                                 frames=treatment_frames))
