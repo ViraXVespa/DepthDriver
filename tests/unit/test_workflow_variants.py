@@ -165,6 +165,25 @@ class RepresentativeWorkflows(unittest.TestCase):
         save = W.by_class(api, "SaveImage")[0][1]
         self.assertEqual(save["inputs"]["images"], [scale_id, 0])
 
+    def test_zimage_edit_picture_feeds_both_omni_encoders(self):
+        # Issue #870: the edit's picture is the Omni encoders' conditioning —
+        # each TextEncodeZImageOmni takes image1 from the DD:image loader and
+        # the vae from the VAE loader — and no ControlNet patch node stands in
+        # the graph (its conditioning corrupted flat regions and the server
+        # refuses its chain once the encoders carry picture tokens).
+        ui = W.load(WF / "edit/zimage-turbo-edit.json")
+        api = V.build_variant(ui)
+        load_id = W.by_class(api, "LoadImage")[0][0]
+        vae_id = W.by_class(api, "VAELoader")[0][0]
+        encoders = W.by_class(api, "TextEncodeZImageOmni")
+        self.assertEqual(len(encoders), 2)
+        for _nid, node in encoders:
+            self.assertEqual(node["inputs"]["image1"], [load_id, 0])
+            self.assertEqual(node["inputs"]["vae"], [vae_id, 0])
+        classes = {n["class_type"] for n in api.values()}
+        self.assertNotIn("QwenImageDiffsynthControlnet", classes)
+        self.assertNotIn("ModelPatchLoader", classes)
+
     def test_audio_seconds_and_mesh_inputs_land(self):
         ui = W.load(WF / "audio/stable-audio-3.json")
         api = V.build_variant(ui)

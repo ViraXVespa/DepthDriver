@@ -23,39 +23,11 @@
    "image": "dd-input.png"
   }
  },
- "13": {
-  "class_type": "ModelPatchLoader",
-  "inputs": {
-   "name": "Z-Image-Turbo-Fun-Controlnet-Union.safetensors"
-  }
- },
- "14": {
-  "class_type": "QwenImageDiffsynthControlnet",
-  "inputs": {
-   "image": [
-    "11",
-    0
-   ],
-   "model": [
-    "4",
-    0
-   ],
-   "model_patch": [
-    "13",
-    0
-   ],
-   "strength": 0.9,
-   "vae": [
-    "3",
-    0
-   ]
-  }
- },
  "15": {
   "class_type": "NAGuidance",
   "inputs": {
    "model": [
-    "14",
+    "4",
     0
    ],
    "nag_alpha": 0.5,
@@ -71,7 +43,15 @@
     "1",
     0
    ],
-   "prompt": ""
+   "image1": [
+    "11",
+    0
+   ],
+   "prompt": "",
+   "vae": [
+    "3",
+    0
+   ]
   }
  },
  "2": {
@@ -113,7 +93,15 @@
     "1",
     0
    ],
-   "prompt": ""
+   "image1": [
+    "11",
+    0
+   ],
+   "prompt": "",
+   "vae": [
+    "3",
+    0
+   ]
   }
  },
  "8": {

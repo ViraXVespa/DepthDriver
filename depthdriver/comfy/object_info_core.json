@@ -834,7 +834,10 @@
    }
   },
   "TextEncodeZImageOmni": {
-   "optional": {},
+   "optional": {
+    "image1": "IMAGE",
+    "vae": "VAE"
+   },
    "outputs": [
     "CONDITIONING"
    ],
