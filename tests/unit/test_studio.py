@@ -2886,7 +2886,7 @@ class Guards(LoadedGameCase):
                                         "lora": "tiny-test-style.safetensors",
                                         "lora_strength": 0.7},
                            "prompt": "One shiny coin. One coin, centered. Look sample",
-                           "negative": "text extra coins", "workflow": "klein-base-4b"}])
+                           "negative": "text, extra coins", "workflow": "klein-base-4b"}])
         stills = [s for s in w.subject("gold")["stills"] if s.get("step") == "art"]
         self.assertEqual([(s["seed"], s["settings"]) for s in stills],
                          [(42, {"steps": 9, "width": 1024, "height": 1024,

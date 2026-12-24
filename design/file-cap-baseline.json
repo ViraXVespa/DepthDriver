@@ -2922,7 +2922,7 @@
   },
   {
     "path": "depthdriver/style/compose.py",
-    "bytes": 14539,
+    "bytes": 18345,
     "raises": [
       {
         "from": null,
@@ -2935,6 +2935,12 @@
         "to": 14621,
         "reason": "issue #1013 piece C, the subject LoRA slot: register-lora (CLI + MCP twin + its doc rows), the subject tier in the style merge and composition, the run plan's subject-LoRA read, the verb-registration exemption, and the regenerated MCP/what-it-does inventories the new verb requires",
         "issue": "#1013"
+      },
+      {
+        "from": 14539,
+        "to": 18345,
+        "reason": "the negative-composition cure (issue #2574): entry-level dedupe and the cross-register read in style/compose.py; pack_records and register_terms in style/packs.py",
+        "issue": "#2574"
       }
     ]
   },
@@ -3030,7 +3036,7 @@
   },
   {
     "path": "depthdriver/style/packs.py",
-    "bytes": 14789,
+    "bytes": 16675,
     "raises": [
       {
         "from": 11208,
@@ -3043,6 +3049,12 @@
         "to": 14789,
         "reason": "issue #1905: a pack's second step of a kind stands in the chain \u2014 numbered pack instances, the satisfaction skip removed, the overlap flag where the pack is chosen and in dd check",
         "issue": "#1905"
+      },
+      {
+        "from": 14789,
+        "to": 16675,
+        "reason": "the negative-composition cure (issue #2574): entry-level dedupe and the cross-register read in style/compose.py; pack_records and register_terms in style/packs.py",
+        "issue": "#2574"
       }
     ]
   },
