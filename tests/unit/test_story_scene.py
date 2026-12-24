@@ -100,9 +100,24 @@ class TemplateShape(RootCase):
         self.assertEqual([c["key"] for c in panels["columns"]],
                          ["id", "description", "cast", "environment", "player",
                           "framing", "shot_size", "angle", "camera_move",
-                          "camera_speed", "action", "seconds", "clip", "slot",
+                          "camera_speed", "action", "seconds", "transition",
+                          "transition_seconds", "clip", "slot",
                           "slot_x", "slot_y", "slot_scale"])
         slot_cols = {c["key"]: c for c in panels["columns"]}
+        # The authored transition into the panel (issue #2544): a
+        # choice over the transition vocabulary, and its length in
+        # seconds beside it; neither carries a default — a blank
+        # transition is a plain cut, the way the film has always
+        # joined.
+        transition = slot_cols["transition"]
+        self.assertEqual(transition["kind"], "choice")
+        self.assertEqual(transition["options"],
+                         ["cut", "dissolve", "fade", "match"])
+        self.assertEqual(sorted(transition["labels"]),
+                         sorted(transition["options"]))
+        self.assertNotIn("default", transition)
+        self.assertEqual(slot_cols["transition_seconds"]["kind"], "number")
+        self.assertNotIn("default", slot_cols["transition_seconds"])
         # The action direction's home and the authored timing (issues
         # #2541, #2540): the action is prose the notation structures,
         # the length a number of seconds; neither carries a default —

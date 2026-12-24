@@ -23,6 +23,66 @@ H264 = ["-c:v", "libx264", "-preset", "medium", "-crf", "20", "-pix_fmt", "yuv42
 
 TRANSITIONS = ("fade", "dissolve", "fadeblack", "fadewhite", "wipeleft", "wiperight", "wipeup", "wipedown", "slideleft",
                "slideright", "slideup", "slidedown", "smoothleft", "smoothright", "circleopen", "circleclose", "radial", "pixelize")
+
+# The authored transitions a scene's panel rows name (issue #2544),
+# as this leg executes them: each kind's xfade name — None for a
+# splice — and whether the kind takes a length. The kinds are the
+# panel vocabulary's (style/panels.py PANEL_TRANSITIONS); a match
+# cut executes as a plain splice here — what makes it a match is
+# the panels' own composition (the same shape standing in both),
+# which the stills carry, not a blend the join can apply.
+AUTHORED_TRANSITIONS = {
+    "cut": (None, False),
+    "dissolve": ("dissolve", True),
+    "fade": ("fadeblack", True),
+    "match": (None, False),
+}
+
+
+def _boundary_fades(boundaries: list, count: int) -> list[tuple[str, str | None, float]]:
+    """The per-boundary account a `boundaries` argument names for a
+    join of `count` clips (issue #2544): [(kind, xfade name or None,
+    fade seconds)] — one entry per splice, in order. Refusals in
+    plain words: the wrong count of boundaries, a kind the authored
+    vocabulary does not hold, a length standing on a kind that takes
+    none, and a dissolve or fade with no length to run."""
+    if len(boundaries) != count - 1:
+        raise ValueError(f"a join of {count} clips has {count - 1} "
+                         f"boundaries, but {len(boundaries)} transitions "
+                         f"were named — name one transition per boundary, "
+                         f"in order")
+    spec = []
+    for i, entry in enumerate(boundaries):
+        kind = (entry or {}).get("kind")
+        if kind not in AUTHORED_TRANSITIONS:
+            raise ValueError(f"boundary {i + 1} names transition "
+                             f"{kind!r}, which the authored vocabulary "
+                             f"does not hold — its kinds are: "
+                             f"{', '.join(AUTHORED_TRANSITIONS)}")
+        xfade, takes = AUTHORED_TRANSITIONS[kind]
+        raw = (entry or {}).get("seconds")
+        if takes:
+            seconds = None
+            if raw is not None and not isinstance(raw, bool):
+                try:
+                    seconds = float(raw)
+                except (TypeError, ValueError):
+                    seconds = None
+            if seconds is None or seconds <= 0:
+                raise ValueError(f"boundary {i + 1}: transition {kind!r} "
+                                 f"takes a length in seconds, and "
+                                 f"{raw!r} is not one — name the length "
+                                 f"the {kind} runs")
+            spec.append((kind, xfade, seconds))
+        else:
+            if raw is not None and raw != 0:
+                raise ValueError(f"boundary {i + 1}: transition {kind!r} "
+                                 f"takes no length, but a length of "
+                                 f"{raw!r} was named — a {kind} is a "
+                                 f"splice; name a dissolve or a fade "
+                                 f"for a transition that runs")
+            spec.append((kind, xfade, 0.0))
+    return spec
 SIZES = {"x": (1280, 720), "x-square": (720, 720), "x-portrait": (720, 1280)}
 
 # Limits of an export target. A target that is not video-sized (gif) names its own size cap in MB.
@@ -686,7 +746,8 @@ def trim(src, start: float, end: float, out) -> Path:
     return Path(out)
 
 
-def join(srcs: list, out, fade: float = 0.0, transition: str = "fade", curve: str = "linear") -> Path:
+def join(srcs: list, out, fade: float = 0.0, transition: str = "fade", curve: str = "linear",
+         boundaries: list | None = None) -> Path:
     """Join clips in order. With `fade` > 0 each cut is a `transition` of that many seconds. Every clip is fitted to the
     first one's size and frame rate. The soundtrack is joined with the picture: every part's audio is normalised
     to one rate and layout, crossfaded where the picture is, and a part with no audio is padded with silence so
@@ -699,7 +760,14 @@ def join(srcs: list, out, fade: float = 0.0, transition: str = "fade", curve: st
     arithmetic is unchanged, so the manifest's arithmetic reads as before, and the manifest's verify
     reads a curved boundary by containment (its weak ends run under the splice measure's floor — the
     verify section below names the reading); the manifest names the curve it used. The soundtrack's acrossfade keeps its standing tri/tri shape whatever the curve — the
-    curve shapes the picture's motion, and ffmpeg's audio curve names are a different vocabulary."""
+    curve shapes the picture's motion, and ffmpeg's audio curve names are a different vocabulary.
+
+    `boundaries` (issue #2544) names the join's transitions one per splice instead — a scene's authored
+    transitions, which differ per boundary where the uniform form's cannot: a list of {kind, seconds}
+    over the authored vocabulary (AUTHORED_TRANSITIONS), one entry per boundary, in order. A boundary
+    whose kind takes a length crossfades by it; a cut or a match cut splices plain. The two forms do not
+    mix — a join names its transitions one way or the other — and the manifest records the boundaries it
+    executed, each boundary's own kind, xfade and length standing beside the parts' fade_in/fade_out."""
     if len(srcs) < 2:
         raise ValueError("join needs at least two clips")
     if transition not in TRANSITIONS:
@@ -710,6 +778,12 @@ def join(srcs: list, out, fade: float = 0.0, transition: str = "fade", curve: st
             raise ValueError(f"curve {curve!r} shapes the fade transition's blend only, not {transition!r}")
         if fade <= 0:
             raise ValueError(f"curve {curve!r} shapes a crossfade, but fade is 0 — there is no crossfade to shape")
+    spec = None
+    if boundaries is not None:
+        if fade or transition != "fade" or curve != "linear":
+            raise ValueError("a join names its transitions one way or the other: the per-boundary "
+                             "list (boundaries) or the uniform fade/transition, not both")
+        spec = _boundary_fades(boundaries, len(srcs))
     infos = [info(s) for s in srcs]
     auds = [audio_info(s) for s in srcs]
     any_audio = any(a["present"] for a in auds)
@@ -729,22 +803,42 @@ def join(srcs: list, out, fade: float = 0.0, transition: str = "fade", curve: st
         for i, (inf, au) in enumerate(zip(infos, auds)):
             src_leg = f"{i}:a" if au["present"] else f"{silent_at[i]}:a"
             parts.append(f"[{src_leg}]{anorm},atrim=0:{inf['sec']:.3f},asetpts=PTS-STARTPTS[a{i}]")
-    if fade > 0:
-        for i, inf in enumerate(infos):
-            if fade >= inf["sec"]:
-                raise ValueError(f"the fade ({fade} s) must be shorter than clip {i + 1} ({inf['sec']} s)")
+    fades = ([f for _, _, f in spec] if spec is not None
+             else [fade] * (len(srcs) - 1))
+    if any(f > 0 for f in fades):
+        if spec is None:
+            for i, inf in enumerate(infos):
+                if fade >= inf["sec"]:
+                    raise ValueError(f"the fade ({fade} s) must be shorter than clip {i + 1} ({inf['sec']} s)")
+        else:
+            built = 0.0
+            for j, f in enumerate(fades):
+                built += infos[j]["sec"]
+                if f >= infos[j + 1]["sec"] or f > built:
+                    raise ValueError(f"boundary {j + 1}'s transition ({f} s) must be shorter than "
+                                     f"clip {j + 2} ({infos[j + 1]['sec']} s) and no longer than the "
+                                     f"{built:.3f} s of film standing before it")
+                built -= f
         last, at = "v0", 0.0
         for i in range(1, len(srcs)):
-            at += infos[i - 1]["sec"] - fade
-            if curve == "linear":
-                parts.append(f"[{last}][v{i}]xfade=transition={transition}:duration={fade:.3f}:offset={at:.3f}[x{i}]")
+            at += infos[i - 1]["sec"] - fades[i - 1]
+            if fades[i - 1] > 0:
+                if spec is not None:
+                    parts.append(f"[{last}][v{i}]xfade=transition={spec[i - 1][1]}:duration={fades[i - 1]:.3f}:offset={at:.3f}[x{i}]")
+                elif curve == "linear":
+                    parts.append(f"[{last}][v{i}]xfade=transition={transition}:duration={fade:.3f}:offset={at:.3f}[x{i}]")
+                else:
+                    _blend_boundary(parts, last, f"v{i}", i, at, fade, first["fps"], curve)
             else:
-                _blend_boundary(parts, last, f"v{i}", i, at, fade, first["fps"], curve)
+                parts.append(f"[{last}][v{i}]concat=n=2:v=1:a=0[x{i}]")
             last = f"x{i}"
         alast = "a0"
         if any_audio:
             for i in range(1, len(srcs)):
-                parts.append(f"[{alast}][a{i}]acrossfade=d={fade:.3f}:c1=tri:c2=tri[xa{i}]")
+                if fades[i - 1] > 0:
+                    parts.append(f"[{alast}][a{i}]acrossfade=d={fades[i - 1]:.3f}:c1=tri:c2=tri[xa{i}]")
+                else:
+                    parts.append(f"[{alast}][a{i}]concat=n=2:v=0:a=1[xa{i}]")
                 alast = f"xa{i}"
     elif any_audio:
         parts.append("".join(f"[v{i}][a{i}]" for i in range(len(srcs))) + f"concat=n={len(srcs)}:v=1:a=1[xo][ao]")
@@ -759,9 +853,12 @@ def join(srcs: list, out, fade: float = 0.0, transition: str = "fade", curve: st
         aargs = ["-c:a", "aac", "-b:a", "160k"]  # the chain resamples and mixes, so the join re-encodes its audio
     run([*inputs, "-filter_complex", ";".join(parts), *maps, *aargs, *H264, str(_out(out))])
     out_path = Path(out)
-    plan = join_plan(srcs, infos, fade, auds)
+    plan = join_plan(srcs, infos, fades if spec is not None else fade, auds)
     manifest = {"tool": "join", "version": 1, "output": out_path.name, "fade": fade, "transition": transition,
                 "curve": curve, **plan}
+    if spec is not None:
+        manifest["boundaries"] = [{"kind": kind, "transition": xfade, "seconds": f}
+                                   for kind, xfade, f in spec]
     join_manifest_path(out_path).write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     return out_path
 
@@ -823,24 +920,29 @@ def audio_account(auds: list) -> dict:
                     f"the mix is recorded here, not normalised away"}
 
 
-def join_plan(srcs: list, infos: list, fade: float, auds: list | None = None) -> dict:
+def join_plan(srcs: list, infos: list, fade, auds: list | None = None) -> dict:
     """The interval map of a join: each part's [start, end] in the output and the output's total. Part i starts
-    where part i-1 ends, less the crossfade the two share; with no fade the parts simply abut. When `auds`
+    where part i-1 ends, less the crossfade the two share; with no fade the parts simply abut. `fade` is
+    the uniform crossfade, or — a per-boundary join (issue #2544) — the list of each boundary's own
+    fade, one per splice, which the parts' fade_in/fade_out then carry individually. When `auds`
     (each part's audio_info) is given, each part also records its audio disposition — 'present-reencoded'
     when its soundtrack is in the output (the join resamples and mixes its parts' audio and re-encodes
     it — never a stream copy; see join), 'absent' when it has none — and the plan carries the join's
     audio account (see audio_account). Manifests written before issue #1723 say 'present-copied' for
     the same disposition; verify_join still reads that word."""
+    fades = (list(fade) if isinstance(fade, (list, tuple))
+             else [fade] * max(0, len(infos) - 1))
     parts, at = [], 0.0
     for i, inf in enumerate(infos):
         start, end = at, at + inf["sec"]
+        fade_out = fades[i] if i < len(infos) - 1 else 0.0
         part = {"index": i + 1, "source": str(srcs[i]), "sec": inf["sec"],
                 "start": round(start, 3), "end": round(end, 3),
-                "fade_in": fade if i else 0.0, "fade_out": fade if i < len(infos) - 1 else 0.0}
+                "fade_in": fades[i - 1] if i else 0.0, "fade_out": fade_out}
         if auds is not None:
             part["audio"] = "present-reencoded" if auds[i]["present"] else "absent"
         parts.append(part)
-        at = end - fade
+        at = end - fade_out
     plan = {"total": round(parts[-1]["end"], 3), "parts": parts}
     if auds is not None:
         plan["audio"] = audio_account(auds)
@@ -1020,12 +1122,15 @@ def _frame_diff(a, b) -> tuple[float, float]:
     return float(d.mean()), float((d.max(axis=2) > 8).mean() * 100.0)
 
 
-def _join_frame_checks(path, parts, splices, got, fade: float, window: float) -> dict:
+def _join_frame_checks(path, parts, splices, got, fades, window: float) -> dict:
     """The frame-content checks of verify_join (see the section note): per boundary, the window
     frames' source diffs and — at a claimed plain cut — their classification; plus the clip's first
     and last frames against the first and last parts' sources. Returns the report's `samples` and
     `boundaries`, with problems and notes keyed by part index for verify_join to fold in. A boundary
-    whose parts' sources are not both on disk is noted unchecked, not measured."""
+    whose parts' sources are not both on disk is noted unchecked, not measured. `fades` is the
+    join's crossfade — one number for a uniform join, or each boundary's own (issue #2544)."""
+    if not isinstance(fades, (list, tuple)):
+        fades = [fades] * max(0, len(parts) - 1)
     fps = got["fps"]
     w, h = got["w"], got["h"]
     half = max(2, round(window * fps))
@@ -1041,14 +1146,14 @@ def _join_frame_checks(path, parts, splices, got, fade: float, window: float) ->
     anchors: list[int] = []
     for i in range(len(parts) - 1):
         meas = splices.get(i)
-        if fade == 0 and meas and meas[0] == meas[1]:
+        if fades[i] == 0 and meas and meas[0] == meas[1]:
             anchors.append(round(meas[0] * fps))  # the cut the frames show: its first next-part frame
         else:
             anchors.append(round(float(parts[i + 1]["start"]) * fps))
     keep: set[int] = {0}
     for i, b in enumerate(anchors):
-        lo = round(float(parts[i + 1]["start"]) * fps) if fade else b
-        hi = round(float(parts[i]["end"]) * fps) if fade else b
+        lo = round(float(parts[i + 1]["start"]) * fps) if fades[i] else b
+        hi = round(float(parts[i]["end"]) * fps) if fades[i] else b
         keep.update(range(max(0, min(lo, b) - half), min(lo, b)))
         keep.update(range(max(0, b), hi + half))
     try:
@@ -1110,7 +1215,7 @@ def _join_frame_checks(path, parts, splices, got, fade: float, window: float) ->
         aframes, na = fa
         bframes, nb = fb
         a0 = round(float(parts[i]["start"]) * fps)
-        if fade:
+        if fades[i]:
             a_from = max(a0, round(float(parts[i + 1]["start"]) * fps) - half)
             a_to = round(float(parts[i + 1]["start"]) * fps)
             b_from, b_to = round(float(parts[i]["end"]) * fps), round(float(parts[i]["end"]) * fps) + half
@@ -1121,7 +1226,7 @@ def _join_frame_checks(path, parts, splices, got, fade: float, window: float) ->
             sample(k, i, k - a0, aframes)
         for k in range(b_from, min(b_to, total_frames)):
             sample(k, i + 1, k - b, bframes)
-        if fade:
+        if fades[i]:
             entry["note"] = ("the boundary is a claimed crossfade; its frames are blends by claim, "
                              "so no classification is read there — the frames either side are diffed "
                              "against their sources above")
@@ -1199,6 +1304,17 @@ def verify_join(path, manifest=None, tol: float = VERIFY_TOL, exit_frame=None, w
     fade, total = float(data.get("fade") or 0.0), float(data.get("total") or 0.0)
     curve = str(data.get("curve") or "linear")
     curved = fade > 0 and curve != "linear"
+    # A per-boundary join (issue #2544) records its boundaries in the
+    # manifest; each boundary's own fade — its recorded length where
+    # it crossfades, none where it splices — is what its parts'
+    # overlap and its frame checks are held to. A manifest without
+    # the record is the uniform join's: every boundary at `fade`.
+    recorded = data.get("boundaries")
+    if isinstance(recorded, list) and len(recorded) == len(parts) - 1:
+        bfades = [float(b.get("seconds") or 0.0) if isinstance(b, dict)
+                  and b.get("transition") else 0.0 for b in recorded]
+    else:
+        bfades = [fade] * max(0, len(parts) - 1)
     got = info(path)
     problems: list[str] = []
     if abs(got["sec"] - total) > tol:
@@ -1218,7 +1334,7 @@ def verify_join(path, manifest=None, tol: float = VERIFY_TOL, exit_frame=None, w
                           if hi - lo > 2 / got["fps"] else None)
     # The frame-content checks, measured once against the parts' sources (see _join_frame_checks);
     # their problems and notes fold into each part's entry in the loop below.
-    fchecks = (_join_frame_checks(path, parts, splices, got, fade, window)
+    fchecks = (_join_frame_checks(path, parts, splices, got, bfades, window)
                if got["fps"] > 0 else {"samples": [], "boundaries": [], "last_frame": None,
                                        "problems_by": {}, "notes_by": {}})
     checked = []
@@ -1232,8 +1348,8 @@ def verify_join(path, manifest=None, tol: float = VERIFY_TOL, exit_frame=None, w
             errs.append(f"its span is {round(end - start, 3)} s, not its recorded length of {sec} s")
         if i + 1 < len(parts):
             overlap = end - float(parts[i + 1]["start"])
-            if abs(overlap - fade) > tol:
-                errs.append(f"it overlaps the next part by {round(overlap, 3)} s, not the {fade} s fade")
+            if abs(overlap - bfades[i]) > tol:
+                errs.append(f"it overlaps the next part by {round(overlap, 3)} s, not the {bfades[i]} s fade")
         elif abs(end - total) > tol:
             errs.append(f"it ends at {end} s, not at the manifest's total of {total} s")
         # The clip's own account of this part: where its splices are in the frames, and the span they give it.
@@ -1256,7 +1372,7 @@ def verify_join(path, manifest=None, tol: float = VERIFY_TOL, exit_frame=None, w
                                  "span, and a curved blend's weak ends run under the splice measure's "
                                  "floor, so the span's edges are unmeasured")
             elif abs(meas[0] - float(parts[i + 1]["start"])) > tol or abs(meas[1] - end) > tol:
-                if fade == 0 and meas[0] == meas[1]:
+                if bfades[i] == 0 and meas[0] == meas[1]:
                     errs.append(f"the clip cuts to the next part at {round(meas[0], 3)} s, "
                                 f"not the {float(parts[i + 1]['start'])} s the manifest records")
                 else:
