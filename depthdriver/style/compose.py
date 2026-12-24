@@ -47,6 +47,16 @@ ids and prompt phrases are the terms that name them, `style/packs.py`), the lock
 in the recipe's negative is a carry-over from another register's declaration. The terms stand —
 the lock's own negative may argue against another register on purpose — the naming is the
 record, so a cross-register composition is never a silent one either.
+
+Duplicated material inside one composed string is named on the result under ``duplicated``
+(issue #2777): an entry standing more than once in the string, and a block of entries
+repeating as a block, read on the same entry grammar (`duplicated_entries`). Composition's
+own negative is deduped at entry grain by construction, so the accretion this names enters
+downstream of composition — a packet assembled from the composed text, a derivation's
+additions joined whole — or inside a single authored part, and until this check only a
+reader's eye caught it (Attempt 5's leg-1 packets all carried the same eight-term block
+twice in one negative). The check counts and names only: the text stands exactly as
+composed, and the naming is the record, so a duplicated packet is never a silent one either.
 """
 from __future__ import annotations
 
@@ -158,6 +168,64 @@ def dedupe_negative(*parts: object) -> str:
     return ", ".join(out)
 
 
+def _repeated_blocks(keys: list[str]) -> list[tuple[int, tuple[str, ...]]]:
+    """The maximal blocks of entries that stand more than once in `keys`:
+    (first position, block) pairs in first-position order.
+
+    At each position the longest run that stands again later is the
+    candidate; a candidate that stands inside a longer one is dropped —
+    the longest naming carries its parts. A block of one entry is a
+    repeated term, not a block, and is not named here."""
+    found: dict[tuple[str, ...], int] = {}
+    for i in range(len(keys)):
+        best = 0
+        for j in range(i + 1, len(keys)):
+            run = 0
+            while j + run < len(keys) and keys[i + run] == keys[j + run]:
+                run += 1
+            best = max(best, run)
+        if best >= 2:
+            found.setdefault(tuple(keys[i:i + best]), i)
+    blocks = [(at, block) for block, at in found.items()
+              if not any(block != other and block == other[k:k + len(block)]
+                         for other in found for k in range(len(other) - len(block) + 1))]
+    return sorted(blocks, key=lambda pair: (pair[0], -len(pair[1])))
+
+
+def duplicated_entries(text: object) -> dict:
+    """The duplicated material in one composed string (issue #2777).
+
+    Read on the entry grammar (`_entries`): ``terms`` names each entry
+    that stands more than once — the entry as first written, and its
+    count — and ``blocks`` each maximal run of two or more entries that
+    repeats as a block, with the count of its standings. Matching is
+    whole-entry and case-insensitive, the grammar every negative read
+    in this module judges by. An empty dict when nothing repeats. The
+    check counts and names only; the string is never altered by it."""
+    entries = _entries(text)
+    keys = [entry.lower() for entry in entries]
+    counts: dict[str, int] = {}
+    for key in keys:
+        counts[key] = counts.get(key, 0) + 1
+    terms: list[dict] = []
+    named: set[str] = set()
+    for entry, key in zip(entries, keys):
+        if counts[key] > 1 and key not in named:
+            named.add(key)
+            terms.append({"entry": entry, "count": counts[key]})
+    blocks: list[dict] = []
+    for at, block in _repeated_blocks(keys):
+        standings = sum(1 for p in range(len(keys) - len(block) + 1)
+                        if tuple(keys[p:p + len(block)]) == block)
+        blocks.append({"entries": entries[at:at + len(block)], "count": standings})
+    found: dict[str, list] = {}
+    if terms:
+        found["terms"] = terms
+    if blocks:
+        found["blocks"] = blocks
+    return found
+
+
 def cross_register_entries(game, avoid: object, words: dict) -> list[dict]:
     """The recipe negative's entries that name a register the lock does not use (issue #2574).
 
@@ -263,6 +331,11 @@ def compose(game, type_id: str, step: str, *, kind: str = "still", fields: dict 
     belongs to (see the module note). With the style layer stood down (`lock: false`) there
     is no lock in the packet for a term to be cross against, and no record stands.
 
+    Duplicated material in the composed text — an entry standing more than once, a block
+    of entries repeating as a block — is carried on the result as a `duplicated` record,
+    per field (issue #2777, see the module note): the repeated terms and blocks, named.
+    The text itself is never altered by the naming.
+
     Tag-pool names (`{tags}`, `{tags: <relation>}`) in the recipe text — or in a `prompt` /
     `negative` written in its place — are filled in from `tags_pool` (the subject's pool, as
     `data.tag_pool` returns it); the style lock's prompt and the subject's own words are not
@@ -319,4 +392,11 @@ def compose(game, type_id: str, step: str, *, kind: str = "still", fields: dict 
         out["scoped"] = scoped
     if cross:
         out["cross_register"] = cross
+    duplicated: dict[str, dict] = {}
+    for field in ("prompt", "negative"):
+        found = duplicated_entries(out[field])
+        if found:
+            duplicated[field] = found
+    if duplicated:
+        out["duplicated"] = duplicated
     return out
