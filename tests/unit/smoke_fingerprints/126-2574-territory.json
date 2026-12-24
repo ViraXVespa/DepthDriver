@@ -2,9 +2,9 @@
   "issues": [
     "#2574"
   ],
-  "note": "The fingerprints the cases carried until the negative-composition cure (issue #2574): composition now dedupes the composed negative at entry grain (dedupe_negative in depthdriver/style/compose.py, on the one entry grammar the scoped drops already judged by) and names a recipe negative's cross-register terms on the packet (cross_register_entries, judging by pack_records and register_terms in depthdriver/style/packs.py) — both modules stand in the exercised code the derivation reads, so the cases' fingerprints moved. The composed negative itself changes where the tiers accreted duplicates or fused the seam — that change is the cure working; no judge's read changes. Entries recorded under the old fingerprints read stale and are owed one re-run under the code as it now stands.",
+  "note": "The fingerprints the cases carried until the negative-composition cure (issue #2574): composition now dedupes the composed negative at entry grain (dedupe_negative in depthdriver/style/compose.py, on the one entry grammar the scoped drops already judged by) and names a recipe negative's cross-register terms on the packet (cross_register_entries, judging by pack_records and register_terms in depthdriver/style/packs.py) \u2014 both modules stand in the exercised code the derivation reads, so the cases' fingerprints moved. The composed negative itself changes where the tiers accreted duplicates or fused the seam \u2014 that change is the cure working; no judge's read changes. Entries recorded under the old fingerprints read stale and are owed one re-run under the code as it now stands.",
   "pin": "PRE_2574_TERRITORY_ACTION_FINGERPRINTS",
-  "seq": null,
+  "seq": 126,
   "supersedes": {
     "action:animate": "63047301039b6fdf",
     "action:body@boss/model": "ec62d11f9deb0576",
