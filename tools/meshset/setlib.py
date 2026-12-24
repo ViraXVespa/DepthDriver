@@ -42,7 +42,9 @@ checked by content, not by presence; `mesh_source` is the store path
 the enrolled mesh was copied from. A construction entry carries no
 such record: its recreation derives from its `source` (recipe over a
 named base, rebuilt by construct.py's deterministic edits), and a
-block standing on one is a contract break. The record's absence is
+block standing on one is a contract break. The corpus v2 variant form
+(`source.constructed: good-variant` — a stated construction factor
+over a named base, #945) is a construction in the same sense. The record's absence is
 not a contract break either — the standing set's entries predate it —
 it is a readiness fact, and recreate.py's plan is what names it.
 """
@@ -119,6 +121,15 @@ def validate_manifest(doc: dict) -> list[str]:
             problems.append(f"{where}: source names neither a ledger case nor a recipe")
         if source.get("recipe") and not source.get("base"):
             problems.append(f"{where}: a construction names no base entry")
+        if source.get("constructed") == "good-variant":
+            if not source.get("base"):
+                problems.append(f"{where}: the variant construction names "
+                                f"no base entry")
+            factor = source.get("construction_factor")
+            if (not isinstance(factor, (int, float))
+                    or isinstance(factor, bool) or factor <= 0):
+                problems.append(f"{where}: the variant construction states "
+                                f"no construction factor")
         if "prompt" in source and not isinstance(source.get("prompt"), str):
             problems.append(f"{where}: source.prompt is not text")
         references = entry.get("references")
@@ -177,7 +188,8 @@ def recreation_problems(entry: dict, where: str | None = None) -> list[str]:
     rec = entry.get("recreation")
     if rec is None:
         return []
-    if (entry.get("source") or {}).get("recipe"):
+    source = entry.get("source") or {}
+    if source.get("recipe") or source.get("constructed") == "good-variant":
         return [f"{where}: a construction carries a recreation block — "
                 f"its recreation derives from its source"]
     if not isinstance(rec, dict):
