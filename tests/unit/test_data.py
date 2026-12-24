@@ -472,6 +472,23 @@ class DataLayer(GameCase):
         self.assertIn("no relation with that name", problems[0])
         self.assertTrue(any("worn_by" in p for p in run_check(game, "test")["problems"]))
 
+    def test_check_names_duplicated_material_in_a_composed_packet(self):
+        # Issue #2777: the packet a recipe composes is read for material
+        # standing twice inside one string — the accretion a reader's eye
+        # caught on the drive's packets — and named in plain words.
+        from depthdriver.core.check import packet_duplication_problems, run_check
+
+        self.assertEqual(packet_duplication_problems(self.game), [])
+        recipe = self.root / "depthdriver/recipes/coin/art.yaml"
+        recipe.write_text("schema: dd.recipe/1\nrole: isolated\n"
+                          "prompt: \"One coin, shiny and bright, shiny and bright\"\n"
+                          "negative: extra coins\nmodel: null\n", encoding="utf-8")
+        game = load_game(self.root)
+        problems = [p for p in packet_duplication_problems(game) if "coin/art" in p]
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn("shiny and bright", problems[0])
+        self.assertTrue(any("shiny and bright" in p for p in run_check(game, "test")["problems"]))
+
 
 class SetFieldsSingleSave(RootCase):
     """Issue #1964: a `set_fields` batch applies every item to one
