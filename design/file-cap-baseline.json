@@ -907,7 +907,7 @@
   },
   {
     "path": "depthdriver/data/__init__.py",
-    "bytes": 228931,
+    "bytes": 232174,
     "raises": [
       {
         "from": 161972,
@@ -1055,9 +1055,9 @@
       },
       {
         "from": 225857,
-        "to": 228931,
-        "reason": "sound cues get a home on the story scene (issue #2543): the film compile's cue carriage (panel_cues beside panel_lines, the segment's cues) in style/film.py, and the scene cue check (_scene_cue_problems) beside the panel judge in data",
-        "issue": "#2543"
+        "to": 232174,
+        "reason": "DD #2566 + DD #2565: cross-panel state \u2014 the effective-row resolution and prop-state read in style/panels.py, the film segment's resolution and props data in style/film.py, the reference and prop judges in data/__init__.py, and the design record's two passages in design/story-scenes.md",
+        "issue": "#2566"
       }
     ]
   },
@@ -2920,7 +2920,7 @@
   },
   {
     "path": "depthdriver/style/compose.py",
-    "bytes": 14539,
+    "bytes": 18345,
     "raises": [
       {
         "from": null,
@@ -2933,6 +2933,12 @@
         "to": 14621,
         "reason": "issue #1013 piece C, the subject LoRA slot: register-lora (CLI + MCP twin + its doc rows), the subject tier in the style merge and composition, the run plan's subject-LoRA read, the verb-registration exemption, and the regenerated MCP/what-it-does inventories the new verb requires",
         "issue": "#1013"
+      },
+      {
+        "from": 14539,
+        "to": 18345,
+        "reason": "the negative-composition cure (issue #2574): entry-level dedupe and the cross-register read in style/compose.py; pack_records and register_terms in style/packs.py",
+        "issue": "#2574"
       }
     ]
   },
@@ -2950,7 +2956,7 @@
   },
   {
     "path": "depthdriver/style/film.py",
-    "bytes": 33726,
+    "bytes": 30978,
     "raises": [
       {
         "from": null,
@@ -2990,9 +2996,9 @@
       },
       {
         "from": 30362,
-        "to": 33726,
-        "reason": "sound cues get a home on the story scene (issue #2543): the film compile's cue carriage (panel_cues beside panel_lines, the segment's cues) in style/film.py, and the scene cue check (_scene_cue_problems) beside the panel judge in data",
-        "issue": "#2543"
+        "to": 30978,
+        "reason": "DD #2566 + DD #2565: cross-panel state \u2014 the effective-row resolution and prop-state read in style/panels.py, the film segment's resolution and props data in style/film.py, the reference and prop judges in data/__init__.py, and the design record's two passages in design/story-scenes.md",
+        "issue": "#2566"
       }
     ]
   },
@@ -3034,7 +3040,7 @@
   },
   {
     "path": "depthdriver/style/packs.py",
-    "bytes": 14789,
+    "bytes": 16675,
     "raises": [
       {
         "from": 11208,
@@ -3047,12 +3053,18 @@
         "to": 14789,
         "reason": "issue #1905: a pack's second step of a kind stands in the chain \u2014 numbered pack instances, the satisfaction skip removed, the overlap flag where the pack is chosen and in dd check",
         "issue": "#1905"
+      },
+      {
+        "from": 14789,
+        "to": 16675,
+        "reason": "the negative-composition cure (issue #2574): entry-level dedupe and the cross-register read in style/compose.py; pack_records and register_terms in style/packs.py",
+        "issue": "#2574"
       }
     ]
   },
   {
     "path": "depthdriver/style/panels.py",
-    "bytes": 35107,
+    "bytes": 40550,
     "raises": [
       {
         "from": null,
@@ -3107,6 +3119,12 @@
         "to": 35107,
         "reason": "DD #2544: authored panel transitions \u2014 the transition vocabulary in style/panels.py, its scene check in data/__init__.py, the film compile's plan data in style/film.py, the clip join's per-boundary execution and verify in clip/edit.py and clip/cli.py, and the design record's passage in design/story-scenes.md",
         "issue": "#2544"
+      },
+      {
+        "from": 35107,
+        "to": 40550,
+        "reason": "DD #2566 + DD #2565: cross-panel state \u2014 the effective-row resolution and prop-state read in style/panels.py, the film segment's resolution and props data in style/film.py, the reference and prop judges in data/__init__.py, and the design record's two passages in design/story-scenes.md",
+        "issue": "#2566"
       }
     ]
   },

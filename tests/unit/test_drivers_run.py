@@ -163,6 +163,80 @@ class Compose(Base):
         self.assertEqual(c["scoped"], {"negative_dropped": ["text", "letters"],
                                        "negative_drop_absent": ["smoke"]})
 
+    def test_composed_negative_dedupes_entries_across_the_tiers(self):
+        # Issue #2574, half one: the lock negative and the recipe negative
+        # are joined whole, so an entry both carry — or one tier repeats —
+        # rides into the packet twice and buries the terms that matter.
+        # Composition dedupes at entry grain: first occurrence wins, in
+        # its own words and place, matched whole and case-insensitively —
+        # the entry grammar the negative_drop form already judges by.
+        self.game.config["style"]["negative"] = "text, blurry, Text"
+        self.game.recipes["coin/art"] = dict(
+            self.game.recipes["coin/art"], negative="extra coins, blurry, text")
+        c = compose(self.game, "coin", "art", fields={"look": "Gold, worn edge."})
+        self.assertEqual(c["negative"], "text, blurry, extra coins")
+
+    def test_cross_register_recipe_terms_are_named_in_the_packet(self):
+        # Issue #2574, half two: a recipe negative carried over from
+        # another register's declaration argues against a register the
+        # scene's lock never uses, and nothing said so (the drive's F6:
+        # "pixel art" in a cinematic film scene's negative). The packet
+        # now names each such entry with the register it belongs to.
+        # The terms themselves stand — the naming is the cure, the way
+        # the lock's own cross-register avoids stand on purpose.
+        self.game.recipes["coin/art"] = dict(
+            self.game.recipes["coin/art"],
+            negative="extra coins, pixel art, dark outline")
+        c = compose(self.game, "coin", "art", fields={"look": "Gold, worn edge."})
+        self.assertEqual(c["cross_register"],
+                         [{"entry": "pixel art", "register": "Pixel art"},
+                          {"entry": "dark outline", "register": "Pixel art"}])
+
+    def test_a_register_the_lock_itself_speaks_is_not_named(self):
+        # The lock's own words claim the term (a flat-finish lock argues
+        # against pixel art on purpose): a recipe repeating it is the
+        # lock's register speaking, deduped like any other entry and
+        # named as nothing.
+        self.game.config["style"]["negative"] = "pixel art, text"
+        self.game.recipes["coin/art"] = dict(
+            self.game.recipes["coin/art"], negative="extra coins, pixel art")
+        c = compose(self.game, "coin", "art", fields={"look": "Gold, worn edge."})
+        self.assertEqual(c["negative"], "pixel art, text, extra coins")
+        self.assertNotIn("cross_register", c)
+
+    def test_the_locks_own_pack_is_not_named_against_itself(self):
+        # A game on the flat-finish pack: a recipe term naming that very
+        # register is the lock's own vocabulary, not a carry-over — its
+        # label stands in no lock word, so only the used-pack exclusion
+        # holds it back — while another register's term the lock never
+        # speaks still names.
+        text = (self.root / "depthdriver.toml").read_text()
+        (self.root / "depthdriver.toml").write_text(text.replace(
+            '[style]\nprompt = "Tiny test sprite."',
+            '[style]\npack = "flat-finish@1"\nprompt = "Tiny test sprite."'))
+        game = load_game(self.root)
+        game.recipes["coin/art"] = dict(
+            game.recipes["coin/art"],
+            negative="flat finish, dark outline, extra coins")
+        c = compose(game, "coin", "art", fields={"look": "Gold, worn edge."})
+        self.assertEqual(c["cross_register"],
+                         [{"entry": "dark outline", "register": "Pixel art"}])
+
+    def test_a_clean_composition_carries_no_cross_register_record(self):
+        c = compose(self.game, "coin", "art", fields={"look": "Gold, worn edge."})
+        self.assertNotIn("cross_register", c)
+
+    def test_recipe_lock_false_dedupes_but_names_nothing(self):
+        # With the style layer stood down there is no lock in the packet
+        # for a term to be cross against: the recipe's negative dedupes
+        # and stands as its author's own.
+        self.game.recipes["coin/art"] = dict(
+            self.game.recipes["coin/art"], lock=False,
+            negative="extra coins, pixel art, extra coins")
+        c = compose(self.game, "coin", "art", fields={"look": "Gold, worn edge."})
+        self.assertEqual(c["negative"], "extra coins, pixel art")
+        self.assertNotIn("cross_register", c)
+
     def test_framing_full_under_recipe_lock_false_stands_the_recipe_prompt_down(self):
         # The two declarations compose (issue #2390): `lock: false` already
         # stands the whole style layer down, so the subject's framing adds

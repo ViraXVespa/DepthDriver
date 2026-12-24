@@ -51,6 +51,14 @@ steps:
     - key: description
       label: What the picture shows
       kind: long
+    - key: same_as
+      label: Stands as (panel id)
+      kind: text
+      help: The panel this one stands as (issue #2566): the same frame again — a refrain returning, a caption completing. The composition inherits the named panel's picture — its description, cast, environment, framing, camera and action — and this row's own stated fields stand over the inherited ones. A panel the reference names may itself stand as another; the chain resolves to its root. Leave blank when the panel stands as itself alone.
+    - key: changes
+      label: What changes
+      kind: long
+      help: What changes from the panel this one stands as, in your own words — the difference applied after the inheritance, as in "the same frame, minus the cards" or "the same lyric, in this lock". The composition speaks it as the panel's closing sentence. It names nothing without Stands as beside it.
     - key: cast
       label: Who is in it
       kind: list
@@ -282,6 +290,32 @@ steps:
       kind: bool
       default: false
       help: Tick when the subject is gone from where they stood — the panel shows their empty place, and the packet says so. A vacated placement may name someone who is not in the panel's cast; that is its point.
+  - key: props
+    label: Prop states
+    kind: table
+    help: The scene's props as stateful elements (issue #2565) — one row sets one prop's state on one panel, its count, its position and its arrangement. A prop's state carries forward from the panel that set it until a later panel's row changes it, field by field — a row that restates only the count leaves the position standing as it was. The state rides each panel's packet as data, so a count the shot's content turns on is held by the record, not restated in prose panel by panel where a miscount could hide. One panel sets one prop once; a change is a later panel's row.
+    columns:
+    - key: panel
+      label: Panel
+      kind: text
+      help: A panel id from the Panels table above — the panel this state stands from.
+    - key: prop
+      label: Prop
+      kind: text
+      help: The prop's name, the way the panels' descriptions name it — cards, the token, the loaf. The same name on later panels is the same prop.
+    - key: count
+      label: Count
+      kind: number
+      step: 1
+      help: How many of the prop stand in the panel — a whole number, none or more. Leave blank to leave the count as the last panel set it.
+    - key: position
+      label: Position
+      kind: text
+      help: Where the prop stands in the panel, in your own words — spread across the table, in her left hand. Leave blank to leave it standing as it was.
+    - key: arrangement
+      label: Arrangement
+      kind: text
+      help: How the prop is arranged, in your own words — fanned face-down, stacked by suit. Leave blank to leave it standing as it was.
   - key: treatments
     label: Treatments
     kind: table

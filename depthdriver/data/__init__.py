@@ -3411,6 +3411,7 @@ def _scene_panel_problems(doc: dict) -> list[tuple[str, str]]:
     if not isinstance(sections, dict):
         return out
     declared: list[str] = []
+    references: dict[str, tuple[str, str, str, bool]] = {}
     for sec_name, section in sections.items():
         if not isinstance(section, dict):
             continue
@@ -3509,6 +3510,19 @@ def _scene_panel_problems(doc: dict) -> list[tuple[str, str]]:
                                       f"a fade; name the transition it "
                                       f"lengthens, or leave the length "
                                       f"blank"))
+            same_as = row.get("same_as")
+            same_as = (same_as.strip()
+                       if isinstance(same_as, str) else same_as)
+            changes = row.get("changes")
+            changes_stands = isinstance(changes, str) \
+                and bool(changes.strip())
+            if isinstance(pid, str) and pid.strip() \
+                    and (same_as or changes_stands):
+                # Judged after the loop, against the whole table:
+                # a reference may name a panel declared below it.
+                references[pid.strip()] = (sec_name, label,
+                                           same_as or "",
+                                           changes_stands)
             if not isinstance(pid, str) or not pid.strip():
                 out.append((sec_name, "a panel has no id"))
                 continue
@@ -3517,6 +3531,53 @@ def _scene_panel_problems(doc: dict) -> list[tuple[str, str]]:
                 out.append((sec_name, f"panel {pid!r} is listed twice"))
             declared.append(pid)
     declared_set = set(declared)
+    # The panel-to-panel references (issue #2566), judged against
+    # the whole table: a reference's source must be declared, a
+    # panel cannot stand as itself, a stated difference with no
+    # source names nothing, and the chains cannot circle — a
+    # reference resolves to a panel that stands as itself alone.
+    chains: dict[str, str] = {}
+    for pid, (sec_name, label, same_as, changes_stands) \
+            in references.items():
+        if not same_as:
+            if changes_stands:
+                out.append((sec_name, f"{label} states what changes "
+                                      f"but names no panel it stands "
+                                      f"as — a difference names "
+                                      f"nothing without the panel it "
+                                      f"differs from; name one in "
+                                      f"Stands as, or state the panel "
+                                      f"in full"))
+            continue
+        if same_as == pid:
+            out.append((sec_name, f"{label} stands as itself — a "
+                                  f"panel that stands as another "
+                                  f"names that panel; leave Stands "
+                                  f"as blank for a panel that "
+                                  f"stands alone"))
+        elif same_as not in declared_set:
+            out.append((sec_name, f"{label} stands as {same_as!r}, "
+                                  f"which this scene does not "
+                                  f"declare — name a panel from the "
+                                  f"panels table"))
+        else:
+            chains[pid] = same_as
+    for pid, (sec_name, label, _same_as, _changes) \
+            in references.items():
+        seen: set[str] = set()
+        cursor = pid
+        while cursor in chains:
+            if cursor in seen:
+                out.append((sec_name, f"{label} stands in a "
+                                      f"reference circle — its "
+                                      f"chain of Stands as returns "
+                                      f"to {cursor!r}, and a "
+                                      f"reference resolves to a "
+                                      f"panel that stands as itself "
+                                      f"alone; break the circle"))
+                break
+            seen.add(cursor)
+            cursor = chains[cursor]
     for data in _scene_data_of(doc):
         beats = data.get("beats")
         if not isinstance(beats, list):
@@ -3565,6 +3626,7 @@ def _scene_panel_problems(doc: dict) -> list[tuple[str, str]]:
     out.extend(_scene_environment_problems(doc))
     out.extend(_scene_placement_problems(doc, declared_set))
     out.extend(_scene_cue_problems(doc))
+    out.extend(_scene_prop_problems(doc, declared_set))
     return out
 
 
@@ -3634,6 +3696,71 @@ def _scene_cue_problems(doc: dict) -> list[tuple[str, str]]:
                     out.append(("script", f"beat {place} names cue "
                                           f"{ref!r}, which this scene "
                                           f"does not declare"))
+    return out
+
+
+def _scene_prop_problems(doc: dict,
+                         declared: set[str]) -> list[tuple[str, str]]:
+    """The scene's prop states, judged against its panels (issue
+    #2565): the rows of any section data carrying a `props` table
+    (the story-scene type's panels step). A state row's panel must
+    be declared and its prop named; one panel sets one prop once —
+    a change is a later panel's row, the carry-forward's whole
+    mechanism; and a count, where one stands, is a whole number,
+    none or more — the counts are the shot's content, and a state
+    the tooling cannot read exactly is a state it cannot carry."""
+    out: list[tuple[str, str]] = []
+    sections = doc.get("sections")
+    if not isinstance(sections, dict):
+        return out
+    seen: set[tuple[str, str]] = set()
+    for sec_name, section in sections.items():
+        if not isinstance(section, dict):
+            continue
+        data = section.get("data")
+        if not isinstance(data, dict):
+            continue
+        rows = data.get("props")
+        if not isinstance(rows, list):
+            continue
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            panel = row.get("panel")
+            if not isinstance(panel, str) or not panel.strip():
+                out.append((sec_name, "a prop state names no panel"))
+                continue
+            panel = panel.strip()
+            label = f"the prop state on panel {panel!r}"
+            if panel not in declared:
+                out.append((sec_name, f"a prop state names panel "
+                                      f"{panel!r}, which this scene "
+                                      f"does not declare"))
+                continue
+            prop = row.get("prop")
+            if not isinstance(prop, str) or not prop.strip():
+                out.append((sec_name, f"{label} names no prop"))
+                continue
+            prop = prop.strip()
+            if (panel, prop) in seen:
+                out.append((sec_name, f"panel {panel!r} sets the "
+                                      f"state of {prop!r} twice — one "
+                                      f"panel sets one prop once; a "
+                                      f"change is a later panel's row"))
+                continue
+            seen.add((panel, prop))
+            count = _table_number(
+                row, "count", label, sec_name, out,
+                range_words="a prop's count is a whole number, "
+                            "none or more",
+                in_range=lambda n: n >= 0)
+            if count is not None and count != int(count):
+                out.append((sec_name, f"{label} names count "
+                                      f"{row.get('count')!r}, which "
+                                      f"is not a whole number — a "
+                                      f"count of a prop is whole: name "
+                                      f"how many stand, or leave the "
+                                      f"count blank"))
     return out
 
 
