@@ -37,6 +37,16 @@ REVIEW_NOT_PROVEN = [
     "Whether the picture faces the way the game needs, beyond what the checklist itself asks.",
     "Whether the picture matches its neighbours — the other views, frames and subjects around it.",
     "Whether the style matches beyond the traits the checklist lists.",
+    "Which of several passing pictures is the best one — the review passes or fails each picture against its own list and never ranks the ones that pass, so the pick among passing takes is a person's act, not this check's.",
+]
+
+# The auto-tune loop (drivers/tune.py run_tune): review one still and
+# edit it until it passes. Its turns are correction edits of that one
+# still; the judgments the loop's shape cannot make stand here, and
+# the loop's report carries the list the way a check result does.
+TUNE_NOT_PROVEN = [
+    "Whether a frame the edits cannot save should have been redrawn against its guide — the loop's only turn is a correction edit with a fix sentence; it has no redraw-against-the-guide turn, so a frame no edit can save is edited to the turn limit, not redrawn.",
+    "Whether an edited still still agrees with the pictures around it — the loop edits and reviews one still at a time; the frames before and after it in a sequence are not in the room, and no sequence context is read.",
 ]
 
 # The studio Verify list (studio/backend.py Backend.verify): a Working mark is
@@ -60,6 +70,7 @@ GUIDE_CHECK_NOT_PROVEN = [
     "Whether the held item is the right item, or reads correctly — the check sees the silhouette it makes, not what it is.",
     "Whether the drawing matches the style, palette or neighbouring frames and facings.",
     "Whether the guide itself was the right pose — the check measures agreement with the guide it was given, not whether that guide was correct.",
+    "Whether the drawing is the guide's own handedness or its mirror — the fit reads silhouette, box and centroid agreement, and a mirrored drawing of a near-symmetric pose can agree on all three; nothing here reads left from right, so a direction is mirrored on a person's word, never on this check's.",
 ]
 
 # The deterministic animation QA checks (imaging/animqa.py check_animation):
@@ -68,6 +79,8 @@ ANIM_QA_NOT_PROVEN = [
     "Whether the animation looks good, or its timing and easing feel right — the checks measure frame-to-frame agreement, never the motion's quality.",
     "Whether a planted foot's steady ground speed is the right speed for the body's travel — the foot-slide check catches jumps and teleports of the contact patch; a strip carries no intended ground speed to compare a steady slide against.",
     "Whether a detached blob the island check counts is a mistake — a thrown item, a projectile or a companion is legitimately separate from the body; the check counts and sizes islands, a person judges them.",
+    "Whether the motion is the action that was asked for — the checks measure agreement between frames and with the clip's own reference frame, never what action the frames show; a clip of the wrong action, consistently drawn, passes every check here.",
+    "Whether a dressed layer's pixels stay on the body they dress — the drift checks compare a layer against its own reference frame; nothing measures a layer's coverage against the base body's silhouette, so a layer that leaks off the body, or leaves part of it bare, is not caught here.",
     "Whether the subject is the right subject, drawn well — the drift checks measure agreement with the clip's own reference frame, so a clip that is wrong the same way in every frame passes them.",
     "Whether the art reads at game size beyond contrast and silhouette survival — the readability check measures those two at the downscaled size, not whether a player can tell what the sprite is.",
 ]

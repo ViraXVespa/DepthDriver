@@ -14,6 +14,11 @@ source's silhouette — lean, leg gap, body centre — and a turn that drifted e
 sentence in the report. A sentence is said once per run, and never for a reading the checklist
 already failed on that turn: it names the drift, it does not drive an edit.
 
+The report carries the loop's `notProven` list (core/notproven.py's
+TUNE_NOT_PROVEN): what a tune's pass did not establish — the loop has
+no redraw-against-the-guide turn, and it reads no frame-in-sequence
+context — stated on the record the way a check result states its own.
+
 ``review(path) -> {verdict, failed, checks, [clauses], [proportion]}`` and
 ``edit(prompt, negatives, turn, current_path, target_path) -> path`` are callables, so the loop runs without a
 model; ``comfy_editor`` builds the real edit from the catalog's edit workflow (drivers/run.py).
@@ -35,6 +40,7 @@ from pathlib import Path
 from typing import Callable
 
 from depthdriver.comfy.client import ComfyCancelled
+from depthdriver.core.notproven import TUNE_NOT_PROVEN, not_proven
 from depthdriver.drivers import proportion
 from depthdriver.drivers import review as vision
 
@@ -90,7 +96,7 @@ def run_tune(checks_doc: dict, image: Path, role: str, dest: Path, review: Calla
     current = dest / "turn-0.png"
     shutil.copy2(image, current)
     report: dict = {"schema": "dd.tune/1", "role": role, "status": "error", "turns": 0, "limit": turns,
-                    "image": "turn-0.png", "steps": [],
+                    "image": "turn-0.png", "steps": [], "notProven": not_proven(TUNE_NOT_PROVEN),
                     **({"seed": seed} if seed is not None else {}),
                     **({"locked": [str(line) for line in locked]} if locked else {}),
                     **({"restate": [str(line) for line in restate]} if restate else {})}
@@ -242,5 +248,11 @@ def _write_report(dest: Path, report: dict) -> None:
         note = step.get("note") or ""
         if action or note:
             lines.append(f"Action: {action}. {note}".rstrip())
+        lines.append("")
+    if report.get("notProven"):
+        lines.append("## Not proven")
+        lines.append("")
+        for entry in report["notProven"]:
+            lines.append(f"- {entry}")
         lines.append("")
     (dest / "report.md").write_text("\n".join(lines), encoding="utf-8")

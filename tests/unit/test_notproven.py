@@ -38,6 +38,48 @@ class Helper(unittest.TestCase):
         self.assertEqual(NP.attach({})["notProven"], [NP.GENERIC])
 
 
+class GapWriteDowns(unittest.TestCase):
+    """The #1807 family's standing gaps, written down in the owning
+    checkers' lists (issues #1809, #1811, #1812, #1814): a gap a check
+    cannot judge stands in that check's `notProven`, in plain words,
+    until a check exists for it."""
+
+    def test_review_states_passing_takes_are_never_ranked(self):
+        self.assertTrue(any("never ranks" in entry for entry in NP.REVIEW_NOT_PROVEN))
+
+    def test_guide_check_states_handedness_is_not_read(self):
+        self.assertTrue(any("handedness" in entry and "mirror" in entry
+                            for entry in NP.GUIDE_CHECK_NOT_PROVEN))
+
+    def test_anim_qa_states_action_intent_and_layer_coverage(self):
+        self.assertTrue(any("the action that was asked for" in entry
+                            for entry in NP.ANIM_QA_NOT_PROVEN))
+        self.assertTrue(any("layer" in entry and "coverage" in entry
+                            for entry in NP.ANIM_QA_NOT_PROVEN))
+
+    def test_tune_report_carries_its_own_list(self):
+        from depthdriver.drivers import tune as T
+
+        doc = {"schema": "dd.checks/1",
+               "fix_library": {"no_nose": {"add": "No nose.", "negative": "nose"}},
+               "roles": {"side": {"flow": "prompt",
+                                  "checks": [{"id": "no_nose", "fail_if": "A nose."}]}}}
+        fake = {"verdict": "pass", "failed": [],
+                "checks": [{"id": "no_nose", "pass": True, "reason": ""}]}
+        with tempfile.TemporaryDirectory() as tmp:
+            pic = Path(tmp) / "still.png"
+            Image.new("RGB", (8, 8), (255, 0, 255)).save(pic)
+            report = T.run_tune(doc, pic, "side", Path(tmp) / "t",
+                                lambda _p: fake, lambda *a: pic)
+            self.assertEqual(report["status"], "pass")
+            self.assertTrue(any("redrawn against its guide" in entry
+                                for entry in report["notProven"]))
+            self.assertTrue(any("frames before and after" in entry
+                                for entry in report["notProven"]))
+            written = (Path(tmp) / "t" / "report.md").read_text(encoding="utf-8")
+            self.assertIn("## Not proven", written)
+
+
 class RunCheck(LoadedGameCase):
     def test_run_check_carries_what_it_does_not_prove(self):
         result = run_check(self.game, "test")
