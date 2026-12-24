@@ -123,6 +123,22 @@ class TemplateShape(RootCase):
         prop_cols = {c["key"]: c for c in props["columns"]}
         self.assertEqual(prop_cols["count"]["kind"], "number")
         self.assertNotIn("default", prop_cols["count"])
+        # The panel's sub-compositions (issues #2562, #2563): a
+        # parts table of its own — a panel, a name, a kind (an inset
+        # inside the frame, or a cut inside the shot), and the
+        # part's own content, framing and register.
+        parts = field("panels", "parts")
+        self.assertEqual(parts["kind"], "table")
+        self.assertEqual([c["key"] for c in parts["columns"]],
+                         ["panel", "name", "kind", "description",
+                          "framing", "register"])
+        part_cols = {c["key"]: c for c in parts["columns"]}
+        self.assertEqual(part_cols["kind"]["kind"], "choice")
+        self.assertEqual(part_cols["kind"]["options"], ["inset", "cut"])
+        self.assertEqual(sorted(part_cols["kind"]["labels"]),
+                         ["cut", "inset"])
+        self.assertNotIn("default", part_cols["kind"])
+        self.assertEqual(part_cols["description"]["kind"], "long")
         # The authored transition into the panel (issue #2544): a
         # choice over the transition vocabulary, and its length in
         # seconds beside it; neither carries a default — a blank

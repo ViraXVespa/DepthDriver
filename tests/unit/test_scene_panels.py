@@ -39,7 +39,8 @@ VARIANTS = [{"name": "with-bread", "when": "has_bread", "panels": ["bins", "caug
 
 
 def filled_store(root, panels=None, beats=None, variants=None,
-                 environments=None, placements=None, props=None) -> Store:
+                 environments=None, placements=None, props=None,
+                 parts=None) -> Store:
     game = load_game(root)
     store = Store(game, Layout.real(game))
     store.create("story-scene", "Caught at the Bins", "caught-at-the-bins")
@@ -51,6 +52,8 @@ def filled_store(root, panels=None, beats=None, variants=None,
         panel_data["placements"] = placements
     if props is not None:
         panel_data["props"] = props
+    if parts is not None:
+        panel_data["parts"] = parts
     doc["sections"]["panels"]["data"] = panel_data
     doc["sections"]["script"]["data"] = {
         "beats": BEATS if beats is None else beats}
@@ -337,6 +340,72 @@ class PropGraph(RootCase):
                 {"panel": "bins", "prop": "cards", "count": bad}])
             self.assertTrue(any("count" in p and "whole number" in p
                                 for p in problems), (bad, problems))
+
+
+PARTS = [
+    {"panel": "bins", "name": "monitor", "kind": "inset",
+     "description": "The same room from the monitor's camera.",
+     "framing": "tight on the door", "register": "security footage"},
+    {"panel": "caught", "name": "hands", "kind": "cut",
+     "description": "Her hands, flat on the table."},
+]
+
+
+class PartGraph(RootCase):
+    """A panel's sub-compositions (issues #2562, #2563) are judged
+    like its other authored structure: a part's panel declared, its
+    name named and unique on its panel, and its kind in the
+    vocabulary — an inset inside the frame, or a cut inside the
+    shot."""
+
+    def setUp(self):
+        self.roots = []
+
+    def tearDown(self):
+        for root in self.roots:
+            cleanup(root)
+        super().tearDown()
+
+    def problems(self, **kw):
+        root = template_game(f"Scene parts {len(self.roots) + 1}")
+        self.roots.append(root)
+        self.root = root
+        return dialog_problems(filled_store(root, **kw))
+
+    def test_well_formed_parts_are_clean(self):
+        self.assertEqual(self.problems(parts=PARTS), [])
+
+    def test_a_part_on_an_undeclared_panel_is_a_problem(self):
+        problems = self.problems(parts=[
+            {"panel": "doorway", "name": "monitor", "kind": "inset"}])
+        self.assertTrue(any("a panel part names panel 'doorway'" in p
+                            and "does not declare" in p
+                            for p in problems), problems)
+
+    def test_a_part_with_no_panel_is_a_problem(self):
+        problems = self.problems(parts=[{"name": "monitor",
+                                         "kind": "inset"}])
+        self.assertTrue(any("a panel part names no panel" in p
+                            for p in problems), problems)
+
+    def test_a_part_with_no_name_is_a_problem(self):
+        problems = self.problems(parts=[{"panel": "bins",
+                                          "kind": "inset"}])
+        self.assertTrue(any("names no name" in p for p in problems),
+                        problems)
+
+    def test_two_parts_of_one_panel_sharing_a_name_is_a_problem(self):
+        problems = self.problems(parts=PARTS + [
+            {"panel": "bins", "name": "monitor", "kind": "cut"}])
+        self.assertTrue(any("panel 'bins' holds two parts named "
+                            "'monitor'" in p for p in problems), problems)
+
+    def test_a_kind_outside_the_vocabulary_is_a_problem(self):
+        problems = self.problems(parts=[
+            {"panel": "bins", "name": "monitor", "kind": "overlay"}])
+        self.assertTrue(any("names kind 'overlay'" in p
+                            and "part vocabulary does not hold" in p
+                            for p in problems), problems)
 
 
 ENVIRONMENTS = [
