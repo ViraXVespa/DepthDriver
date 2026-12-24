@@ -1851,7 +1851,7 @@
   },
   {
     "path": "depthdriver/mesh/corroborate.py",
-    "bytes": 103174,
+    "bytes": 104418,
     "raises": [
       {
         "from": 38074,
@@ -1936,6 +1936,12 @@
         "to": 103174,
         "reason": "the panel determination lands in the measurement layer (issue #2666): panel_determination \u2014 the run's own panel verdict raised as a counted suspicion \u2014 with its module-head prose",
         "issue": "#2666"
+      },
+      {
+        "from": 103174,
+        "to": 104418,
+        "reason": "the arm-extent check's signal-band read (issue #830)",
+        "issue": "#830"
       }
     ]
   },

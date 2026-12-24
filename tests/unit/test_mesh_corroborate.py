@@ -716,6 +716,60 @@ class Corroborate(unittest.TestCase):
                 self.assertEqual(r["outcome"], cor.CORROBORATED, r)
                 self.assertEqual(r["measurements"]["ratio"], 0.0)
 
+    # -- a removed arm against an input-silhouette reference (#830) ----
+
+    def _input_silhouette_pair(self, mesh_right_reach, mesh_right_third):
+        """The #830 specimen in its filed numbers: the reference is the
+        input silhouette (the picture the mesh was built from), whose
+        arm occupies ONE of the arm's bands (band 2, reach 0.322
+        against the torso line's 0.114), while the generated torso
+        sits wider than the reference in every other band. Reaches
+        stand at bands 1–5, the arm's region; the thirds carry the
+        presence story (the removed mesh's region reads 0.285 of the
+        reference's on the claim's side)."""
+        ref_reach = ([(0.30, 0.114)] + [(0.30, 0.114), (0.30, 0.322),
+                                        (0.30, 0.114), (0.30, 0.114),
+                                        (0.30, 0.114)]
+                     + [(0.30, 0.114)] * 4)
+        mesh_reach = ([(0.30, 0.134)] + [(0.30, mesh_right_reach[0]),
+                                         (0.30, mesh_right_reach[1]),
+                                         (0.30, mesh_right_reach[2]),
+                                         (0.30, mesh_right_reach[3]),
+                                         (0.30, mesh_right_reach[4])]
+                      + [(0.30, 0.134)] * 4)
+        ref_thirds = [(0.1, 0.5, 0.40)] * 10
+        mesh_thirds = ([(0.1, 0.5, 0.40)] + [(0.1, 0.5, mesh_right_third)] * 5
+                       + [(0.1, 0.5, 0.40)] * 4)
+        return (self._profile(mesh_thirds, mesh_reach),
+                self._profile(ref_thirds, ref_reach))
+
+    def test_a_whole_mesh_refutes_a_missing_arm_against_its_input(self):
+        # The whole generated mesh reaches past the reference in the
+        # arm's one band (0.354 against 0.322): the claim is refuted.
+        mesh, ref = self._input_silhouette_pair(
+            [0.134, 0.354, 0.354, 0.146, 0.146], 0.40)
+        ctx = {"front": mesh, "reference": {"profile": ref}}
+        r = cor.check_claim(
+            {"class": "missing_part", "part": "arm", "side": "right",
+             "direction": None, "view": None, "text": ""}, ctx)
+        self.assertEqual(r["outcome"], cor.REFUTED, r)
+
+    def test_a_removed_arm_corroborates_against_its_input_silhouette(self):
+        # The arm removed by a plane cut at the torso's own edge: the
+        # reach in the reference's arm band falls 0.354 → 0.159 while
+        # the torso bands stand as they stood. The standing quartile
+        # read lands on a torso band (−0.020) and refutes; the claim
+        # must corroborate — a missing arm on a real workflow mesh,
+        # judged against the picture it was built from.
+        mesh, ref = self._input_silhouette_pair(
+            [0.134, 0.159, 0.159, 0.146, 0.146], 0.114)
+        ctx = {"front": mesh, "reference": {"profile": ref}}
+        r = cor.check_claim(
+            {"class": "missing_part", "part": "arm", "side": "right",
+             "direction": None, "view": None, "text": ""}, ctx)
+        self.assertEqual(r["outcome"], cor.CORROBORATED, r)
+        self.assertEqual(r["measurements"]["reach_gap"], 0.163)
+
     # -- the panel verdict rides the context (#2321) -------------------
 
     _PANEL_CLAIM = {"class": "panel", "part": None, "side": None,

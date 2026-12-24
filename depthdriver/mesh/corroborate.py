@@ -1138,15 +1138,34 @@ def _check_side_extent(claim: dict, ctx: dict, ref: dict) -> dict:
     worst = None
     for side_name in sides:
         key = f"{side_name}_reach"
-        gaps = [round(ref["bands"][b][key] - ctx["front"]["bands"][b][key], 4)
-                for b in range(lo_b, min(hi_b, BANDS))]
+        band_ids = list(range(lo_b, min(hi_b, BANDS)))
+        gaps = {b: round(ref["bands"][b][key] - ctx["front"]["bands"][b][key], 4)
+                for b in band_ids}
         if not gaps:
             continue
-        gaps.sort()
-        # The part's own bands carry the signal; the rest of the region
-        # is torso. The upper quartile reads the part's bands without
-        # letting one stray band speak alone.
-        upper = gaps[(3 * len(gaps)) // 4]
+        # The read is taken over the part's signal bands (issue #830):
+        # the bands where the reference's own reach stands out from
+        # its median through the region — where the reference itself
+        # places the part beyond its torso line. Against an input-
+        # silhouette reference the part may occupy a single band while
+        # the generated torso sits wider than the reference in every
+        # other band; an aggregate over the whole region then lands
+        # on a torso band, and a one-band part can never carry its
+        # reading however completely it is removed. Where the
+        # reference stands out nowhere — its reach uniform through
+        # the region — every band is the part's band and the whole
+        # region reads, as it stood. The upper quartile reads the
+        # signal bands without letting one stray band speak alone;
+        # where the reference places the whole part in one band, that
+        # band's gap is the reading, and it is not a stray.
+        reaches = sorted(ref["bands"][b][key] for b in band_ids)
+        mid = len(reaches) // 2
+        median_ref = (reaches[mid] if len(reaches) % 2
+                      else round((reaches[mid - 1] + reaches[mid]) / 2, 4))
+        signal = sorted(g for b, g in gaps.items()
+                        if ref["bands"][b][key] > median_ref)
+        read = signal if signal else sorted(gaps.values())
+        upper = read[(3 * len(read)) // 4]
         worst = (upper, side_name) if worst is None or upper > worst[0] else worst
     if worst is None:
         return _result(INDETERMINATE, "no band in the part's region reads on both silhouettes")
