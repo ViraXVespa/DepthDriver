@@ -132,6 +132,27 @@ PANEL_CAMERA_FIELDS = {
     "camera_speed": PANEL_SPEED_WORDS,
 }
 
+# The transitions a panel row can name into itself (issue #2544):
+# how the film moves from the panel before it into this one, as a
+# named value the assembly and join legs read — the checkable part
+# of the join, the way the camera values are the checkable part of
+# the direction. The value each kind carries is whether it takes a
+# length: a dissolve and a fade run for a stated number of seconds;
+# a cut and a match cut are splices and take none. A transition is
+# never spoken in a packet — transitions are composited in post,
+# never rendered (the kit's rule) — so the vocabulary carries no
+# words, only the kinds and their lengths' standing. The type's
+# panels table declares these as its transition column's options,
+# the scene check (`dd check`, in data/__init__.py) judges a row's
+# value against the same list, and the film compile and the clip
+# join read it — one list read three ways, like the camera's.
+PANEL_TRANSITIONS = {
+    "cut": False,
+    "dissolve": True,
+    "fade": True,
+    "match": False,
+}
+
 # The depth planes a placement can name (issues #2582, #2564): where
 # in the environment's depth a placed subject stands. A named
 # vocabulary like the camera's — the type's placements table declares

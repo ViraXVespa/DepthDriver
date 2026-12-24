@@ -375,11 +375,44 @@ already holds what they would duplicate. What the compile names but
 does not invent: a run carries one length where no panel authors
 its own (issue #2540's field stands over it, panel by panel);
 clips are silent (sound cues are issue #2543's
-design question); joining a scene's clips into one film is not wired
-here (issue #2544 — `dd clip join` stands as tooling). No paid or
+design question); joining a scene's clips into one film carries the
+scene's authored transitions (issue #2544, below). No paid or
 remote endpoint enters any of this (gate G-11): the chain is built
 against the local tooling that stands, and the kit's endpoint
 material stays quarantined in the harvest.
+
+**Transitions between panels (issue #2544).** A panel row can name
+how the film moves into it from the panel before it: a
+`transition` over a small vocabulary — *cut*, *dissolve*, *fade*
+(through black), *match* — and, where the kind takes one, its
+length in seconds (`transition_seconds`; a dissolve and a fade run
+for a stated length, a cut and a match cut are splices and take
+none). A blank transition is a plain cut, the way the film has
+always joined. The vocabulary stands in one place
+(`style/panels.py`), read the way the camera vocabulary is: the
+type declares it as the column's options, `dd check` judges a
+row's values against it — a kind it does not hold, a length
+standing on a splice, a dissolve or fade with no length the join
+can read — and the legs read it without judging.
+
+A transition is never spoken in a packet: transitions are
+composited in post, never rendered (the kit's rule — the harvest
+record is `h3-harvest/dd-2544-transitions.md` in the drive's
+working files). The film compile carries each segment's incoming
+transition as plan data, and the plan's boundaries are those
+transitions in order. The join leg executes them as authored:
+`dd clip join` takes a per-boundary list (`--transitions`) beside
+its standing uniform fade, the two forms never mixing in one join;
+a dissolve crossfades by ffmpeg's dissolve, a fade goes through
+black, and a cut or a match cut splices plain — what makes a match
+cut a match is the panels' own composition (the same shape
+standing in both frames), which the stills carry, not a blend the
+join can apply. The join's manifest records each boundary it
+executed — its kind, its crossfade and its length — beside the
+parts' own fade spans, and `dd clip verify-join` holds each
+boundary to its own recorded fade. The columns ride the export as
+the table's own data, like every panel field, for consumers that
+play scenes.
 
 **Treatments on a scene (issue #2550).** A scene may also author
 *treatments*: named effects over a span of the scene — a style shift,

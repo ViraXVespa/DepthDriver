@@ -41,8 +41,31 @@ def t_trim(a):
     return _done(out, audio=edit.audio_report(a.clip, out))
 
 
+def _boundaries_arg(text):
+    """The --transitions list's entries: `kind` or `kind:seconds`,
+    comma-separated, one per boundary (issue #2544)."""
+    entries = []
+    for item in (text or "").split(","):
+        kind, _, secs = item.strip().partition(":")
+        if not kind:
+            continue
+        seconds = None
+        if secs:
+            try:
+                seconds = float(secs)
+            except ValueError:
+                raise ValueError(f"--transitions entry {item.strip()!r}: "
+                                 f"{secs!r} is not a length in seconds") \
+                    from None
+        entries.append({"kind": kind, "seconds": seconds})
+    return entries
+
+
 def t_join(a):
-    out = edit.join(a.clip, _out(a, "join"), a.fade, a.transition, a.curve)
+    boundaries = (_boundaries_arg(a.transitions)
+                  if getattr(a, "transitions", None) else None)
+    out = edit.join(a.clip, _out(a, "join"), a.fade, a.transition, a.curve,
+                    boundaries=boundaries)
     manifest = edit.join_manifest_path(out)
     res = _done(out)
     res["manifest"] = str(manifest)
@@ -252,6 +275,7 @@ def _s_join(p):
     p.add_argument("--fade", type=float, default=0.0, help="seconds of crossfade at each cut (default 0: a plain cut)")
     p.add_argument("--transition", default="fade", choices=edit.TRANSITIONS, help="the crossfade look (default fade)")
     p.add_argument("--curve", default="linear", choices=EASINGS, help="the easing curve the fade transition's picture blend travels (default linear)")
+    p.add_argument("--transitions", help="the join's transitions named per boundary instead of one fade for all: a comma list of kind or kind:seconds over the authored kinds (cut, dissolve, fade, match — issue #2544), one entry per boundary, in order")
     _out_flag(p)
 
 
@@ -420,7 +444,7 @@ def _s_export(p):
 TOOLS = [
     ("info", "size, frame rate, length, file size and codec of a clip", t_info, _s_info),
     ("trim", "keep part of a clip", t_trim, _s_trim),
-    ("join", "join clips in order, with a plain cut or a crossfade whose picture blend can travel a named easing curve, soundtracks joined too; writes the join's interval manifest (with each part's audio disposition and the curve it used) beside the output", t_join, _s_join),
+    ("join", "join clips in order, with a plain cut or a crossfade whose picture blend can travel a named easing curve, or with each boundary's own authored transition named per boundary (--transitions), soundtracks joined too; writes the join's interval manifest (with each part's audio disposition and the curve it used) beside the output", t_join, _s_join),
     ("verify", "check a joined clip against the interval manifest its join published", t_verify, _s_verify),
     ("audiocheck", "prove a clip's soundtrack sits where its picture says: a source template's offset in the delivered audio, the attack peak against a claimed frame, RMS continuity and the closing fade", t_audiocheck, _s_audiocheck),
     ("mix", "lay a music bed under a clip's voice: the bed ducks by --duck dB where the voice speaks (its attack and release timed), takes a hit at each --hit cut point, and loops or trims to the clip's length; the picture is carried untouched and the result carries the mix's measured account", t_mix, _s_mix),
