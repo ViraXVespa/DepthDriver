@@ -1247,7 +1247,7 @@
       },
       {
         "from": 26006,
-        "to": 31838,
+        "to": 31673,
         "reason": "DD #2715: the refusal answer form grows the agent backend, the run-answer CLI, the MCP generate_answer surface and the generate job's record",
         "issue": "#2715"
       }
