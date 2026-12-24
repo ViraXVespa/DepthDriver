@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":null,"issue":"#870","path":"depthdriver/comfy/pairs.py","reason":"the pair guard's exemption table gains the zimage pair's recorded difference, with its reason (DD #870)","to":10483}]
