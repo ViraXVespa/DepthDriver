@@ -481,8 +481,10 @@ A sheet (§6) that states the whole commitment before its button:
   the rest behind "Show all"; "Change the words" opens the words panel
   (§7.6) *here*, and saving returns to this card with the scope stated as a
   choice: "For this run only / For this step from now on."
-- **With what setup:** "Flux 2 Klein · 256 × 256 · about 20 seconds each" —
-  model, size, time expectation, from the same record the run will use.
+- **With what setup:** "Flux 2 Klein · 256 × 256" — model and size only,
+  from the same record the run will use. No time segment stands on the
+  card until a measured record of run durations exists to carry it
+  (the Author's ruling on #493, 2026-12-08 21:53 CST; landed as #2318).
 - **The button** completes the sentence and is the card's only primary:
   "Make 2 pictures."
 
