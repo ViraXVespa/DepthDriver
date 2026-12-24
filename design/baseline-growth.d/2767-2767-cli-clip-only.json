@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":124157,"issue":"#2767","path":"depthdriver/imaging/cli.py","reason":"img assemble --clip-only (issue #2767): the flag, its plain-words refusal beside --frames-only, and the clip-only report form; the tween range run rides the prepared form","to":124886}]

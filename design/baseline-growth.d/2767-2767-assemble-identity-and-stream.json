@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":null,"issue":"#2767","path":"depthdriver/imaging/assemble.py","reason":"the identity fast path and the streamed raw-frame encode (issue #2767): a picture covering the canvas at its corner is its own composite, and encode_clip streams frames to ffmpeg over stdin instead of a PNG temp round-trip","to":11838}]
