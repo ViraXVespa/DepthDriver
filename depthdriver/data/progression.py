@@ -287,7 +287,7 @@ def progression_problems(store) -> list[str]:
     return out
 
 
-def export_progression(store) -> dict:
+def export_progression(store, validate_conditions: bool = True) -> dict:
     """The flags, conditions and relations the data export carries.
 
     The definitions as authored, deep-copied. Condition trees are
@@ -296,14 +296,19 @@ def export_progression(store) -> dict:
     options a picked check points at, are `dd check`'s to refuse, since
     the export must still be writable for a game mid-edit) so a
     malformed condition never reaches the game's reader silently.
+    `validate_conditions=False` carries the definitions unvalidated —
+    the staleness comparison in `export_problems` reads the export as
+    authored when a broken condition refuses the export itself
+    (issue #1897).
     """
     from depthdriver.data import load_relations
 
     game = store.game
     progression = load_progression(game)
     relations = load_relations(game)
-    for definition in progression["conditions"]:
-        check_condition(game, definition, progression, relations)
+    if validate_conditions:
+        for definition in progression["conditions"]:
+            check_condition(game, definition, progression, relations)
     return {"flags": copy.deepcopy(progression["flags"]),
             "conditions": copy.deepcopy(progression["conditions"]),
             "relations": copy.deepcopy(relations.get("relations") or [])}

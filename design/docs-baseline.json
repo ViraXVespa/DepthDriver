@@ -893,7 +893,7 @@
   },
   {
     "path": "design/suite-map.md",
-    "bytes": 18728,
+    "bytes": 18818,
     "raises": [
       {
         "from": null,
@@ -972,6 +972,12 @@
         "to": 18728,
         "reason": "the rig seat (DD #2709): the suite record gains the test_rig_judge row",
         "issue": "#2709"
+      },
+      {
+        "from": 18728,
+        "to": 18818,
+        "reason": "the dd check sweep guards (issue #1897): the suite map names the new test module \u2014 growth declared in design/baseline-growth.d/1897-check-sweep-guards.json",
+        "issue": "#1897"
       }
     ]
   },
