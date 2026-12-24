@@ -44,11 +44,24 @@ a hand to resolve. When the subject's spoken words name a view the recipe's prom
 different one, the recipe's view phrase stands down and the subject's view rides in its own
 words; the swap stands on the ``scoped`` record. A caller's own prompt is the caller's ask, not
 the recipe's staging, and stands either way.
+
+The composed negative is kept at entry grain (issue #2574). The lock's negative and the recipe's
+are deduped against each other entry by entry — first occurrence wins, in its own words and
+place — where whole-part joining accreted duplicates across the tiers and fused the seam's two
+entries into one. And a recipe negative entry that names a register the lock does not use is
+named on the result under ``cross_register``: the registers are the style packs (their labels,
+ids and prompt phrases are the terms that name them, `style/packs.py`), the lock uses the pack
+`style_for` names and whatever registers its own words speak, and any other pack's term standing
+in the recipe's negative is a carry-over from another register's declaration. The terms stand —
+the lock's own negative may argue against another register on purpose — the naming is the
+record, so a cross-register composition is never a silent one either.
 """
 from __future__ import annotations
 
 import re
 from pathlib import Path
+
+from depthdriver.style import packs as packs_mod
 
 PICTURE_KINDS = ("edit", "still", "multi-ref-still", "inpaint", "wang-tile", "frames", "video")
 
@@ -160,6 +173,59 @@ def scoping(fields: dict | None) -> tuple[bool, list[str]]:
     return full, drops
 
 
+def _entries(text: object) -> list[str]:
+    """A negative's entries: its comma-separated parts, stripped, the empties dropped.
+
+    The one entry grammar every negative read in this module judges by."""
+    return [part.strip() for part in str(text or "").split(",") if part.strip()]
+
+
+def dedupe_negative(*parts: object) -> str:
+    """The parts' entries as one negative, duplicates removed (issue #2574).
+
+    Entries are matched whole and case-insensitively; the first occurrence
+    wins, in its own words and place. The parts are read entry by entry and
+    joined with ", " — joining the parts whole first would fuse the seam's
+    two entries into one phantom entry and bury the duplicates inside it."""
+    seen: set[str] = set()
+    out: list[str] = []
+    for part in parts:
+        for entry in _entries(part):
+            if entry.lower() not in seen:
+                seen.add(entry.lower())
+                out.append(entry)
+    return ", ".join(out)
+
+
+def cross_register_entries(game, avoid: object, words: dict) -> list[dict]:
+    """The recipe negative's entries that name a register the lock does not use (issue #2574).
+
+    One record per such entry — the entry as written, and the register it
+    belongs to, by the pack's label. A register is a style pack, and its
+    terms are the pack's own declarations (`packs.register_terms`). The
+    lock uses the pack `style_for` names, and a register whose term the
+    lock's own words (its prompt or its negative) already speak is the
+    lock's own vocabulary, not a carry-over. A game with no root names no
+    registers and reads as none."""
+    root = getattr(game, "root", None)
+    if root is None:
+        return []
+    used = (words.get("pack") or {}).get("id")
+    lock_text = " ".join(str(words.get(key) or "") for key in ("prompt", "negative")).lower()
+    out: list[dict] = []
+    for entry in _entries(avoid):
+        low = entry.lower()
+        for pack in packs_mod.pack_records(root):
+            if pack.get("id") == used:
+                continue
+            if any(term in low and term not in lock_text
+                   for term in packs_mod.register_terms(pack)):
+                out.append({"entry": entry,
+                            "register": pack.get("label") or pack.get("id") or ""})
+                break
+    return out
+
+
 def drop_negative_entries(negative: str, drops: list[str]) -> tuple[str, list[str], list[str]]:
     """One composed negative with the named entries removed: (kept, dropped, named-but-absent).
 
@@ -170,9 +236,7 @@ def drop_negative_entries(negative: str, drops: list[str]) -> tuple[str, list[st
     wanted = {d.lower() for d in drops}
     kept: list[str] = []
     dropped: list[str] = []
-    for entry in (part.strip() for part in str(negative or "").split(",")):
-        if not entry:
-            continue
+    for entry in _entries(negative):
         (dropped if entry.lower() in wanted else kept).append(entry)
     absent = [d for d in drops if d.lower() not in {e.lower() for e in dropped}]
     return ", ".join(kept), dropped, absent
@@ -232,6 +296,12 @@ def compose(game, type_id: str, step: str, *, kind: str = "still", fields: dict 
     staging, and stands — and `negative_drop` removes named entries from the composed negative.
     When either fires, the result carries a `scoped` record of what stood down and what dropped.
 
+    The composed negative is deduped at entry grain across the lock and the recipe (issue
+    #2574), and when the lock stands, a recipe entry naming a register the lock does not use
+    is carried on the result as a `cross_register` record — the entry and the register it
+    belongs to (see the module note). With the style layer stood down (`lock: false`) there
+    is no lock in the packet for a term to be cross against, and no record stands.
+
     Tag-pool names (`{tags}`, `{tags: <relation>}`) in the recipe text — or in a `prompt` /
     `negative` written in its place — are filled in from `tags_pool` (the subject's pool, as
     `data.tag_pool` returns it); the style lock's prompt and the subject's own words are not
@@ -271,7 +341,8 @@ def compose(game, type_id: str, step: str, *, kind: str = "still", fields: dict 
             body = _drop_phrase(body, recipe_view)
             view_swap = {"recipe": recipe_view, "subject": subject_view}
     avoid = expand_tags(negative if negative is not None else recipe.get("negative"), tags_pool, known_rels)
-    negative = _join(words.get("negative") if locked else "", avoid)
+    negative = dedupe_negative(words.get("negative") if locked else "", avoid)
+    cross = cross_register_entries(game, avoid, words) if locked else []
     dropped: list[str] = []
     absent: list[str] = []
     if drops:
@@ -297,4 +368,6 @@ def compose(game, type_id: str, step: str, *, kind: str = "still", fields: dict 
         if view_swap:
             scoped.update({"view": view_swap})
         out["scoped"] = scoped
+    if cross:
+        out["cross_register"] = cross
     return out

@@ -2914,7 +2914,7 @@
   },
   {
     "path": "depthdriver/style/compose.py",
-    "bytes": 16981,
+    "bytes": 20787,
     "raises": [
       {
         "from": null,
@@ -2932,6 +2932,18 @@
         "from": 14539,
         "to": 16981,
         "reason": "the recipe-view stand-down: compose drops the recipe's view phrase when the subject's words name a different view (issue #2493)",
+        "issue": "#2493"
+      },
+      {
+        "from": 14539,
+        "to": 18345,
+        "reason": "the negative-composition cure (issue #2574): entry-level dedupe and the cross-register read in style/compose.py; pack_records and register_terms in style/packs.py",
+        "issue": "#2574"
+      },
+      {
+        "from": 18345,
+        "to": 20787,
+        "reason": "the recipe-view stand-down (issue #2493): compose reads the view a recipe's prompt and the subject's own words name (VIEW_PHRASES, named_view) and drops the recipe's view phrase when the subject's differs, recording the swap on the scoped record \u2014 re-banked at the merge-up over #2574's landed raise under the current pair",
         "issue": "#2493"
       }
     ]
@@ -3028,7 +3040,7 @@
   },
   {
     "path": "depthdriver/style/packs.py",
-    "bytes": 14789,
+    "bytes": 16675,
     "raises": [
       {
         "from": 11208,
@@ -3041,6 +3053,12 @@
         "to": 14789,
         "reason": "issue #1905: a pack's second step of a kind stands in the chain \u2014 numbered pack instances, the satisfaction skip removed, the overlap flag where the pack is chosen and in dd check",
         "issue": "#1905"
+      },
+      {
+        "from": 14789,
+        "to": 16675,
+        "reason": "the negative-composition cure (issue #2574): entry-level dedupe and the cross-register read in style/compose.py; pack_records and register_terms in style/packs.py",
+        "issue": "#2574"
       }
     ]
   },
