@@ -69,6 +69,18 @@ What the compile names but does not invent:
   dialog home in the store — derives no track and is named in the
   plan's notes, never silently dropped and never filled with
   invented text.
+- A panel's sound cues ride its segment as placed data (issue
+  #2543): a beat may name cues from the scene's declared sounds
+  (the sounds brick's table on the panels step), and the compile
+  resolves each beat's names against that table and carries them
+  on the segment as its `cues`, beside its lines — each cue's
+  name, its declared class and description where the declaration
+  states them, and its beat's place. Nothing speaks a cue in a
+  prompt: a cue is data for the legs that assemble the film, the
+  way a beat's sync is. A cue name the scene does not declare is
+  named in the plan's notes and carried nowhere; a declared cue
+  no beat names is not a problem — it is game-side data the
+  export carries.
 - The last frame is the next panel's approved picture, when the next
   panel in table order holds one — the strongest continuity instrument
   the video leg has (the issue's own words). Whether it is *fed* is the
@@ -433,6 +445,63 @@ def panel_lines(store, doc: dict, panel: str, *, seconds: float | None) -> tuple
     return lines, notes
 
 
+def _cue_names(beat: dict) -> list[str]:
+    """A beat's cue names, in order: the table's list form, or
+    the newline form a hand-authored table may carry — the
+    reading _line_keys gives a beat's dialogue keys."""
+    raw = beat.get("cues")
+    if isinstance(raw, str):
+        raw = raw.splitlines()
+    return [str(k).strip() for k in raw or [] if str(k).strip()]
+
+
+def panel_cues(doc: dict, step: str, panel: str) -> tuple[list[dict], list[str]]:
+    """(the sound cues a panel carries, the notes naming the ones
+    it cannot) for one panel of a scene (issue #2543): every beat
+    that plays on the panel — its own panel named, or the panel
+    carried forward over a beat that names none — contributes its
+    named cues in script order, resolved against the cues the
+    scene declares in the step section's sounds table (the sounds
+    brick's home on the type). Each carried cue stands as data —
+    its name, its declared class and description where the
+    declaration states them, and its beat's place — for the legs
+    that assemble the film; nothing speaks a cue in a prompt. A
+    cue a beat names that the scene does not declare is named in
+    the notes and carried nowhere. A declared cue no beat names
+    is not a problem: it is game-side data the export carries."""
+    declared: dict[str, dict] = {}
+    section = (doc.get("sections") or {}).get(step) or {}
+    data = section.get("data") or {}
+    for row in data.get("sounds") or []:
+        if isinstance(row, dict):
+            name = str(row.get("cue") or "").strip()
+            if name and name not in declared:
+                declared[name] = row
+    cues: list[dict] = []
+    notes: list[str] = []
+    current = ""
+    for place, beat in enumerate(_beat_rows(doc), start=1):
+        named = str(beat.get("panel") or "").strip()
+        if named:
+            current = named
+        if current != panel:
+            continue
+        for name in _cue_names(beat):
+            row = declared.get(name)
+            if row is None:
+                notes.append(f"beat {place} names cue {name!r}, which this "
+                             f"scene does not declare — no cue is carried "
+                             f"for it")
+                continue
+            cue = {"cue": name, "beat": place}
+            if row.get("class"):
+                cue["class"] = str(row["class"])
+            if row.get("describe"):
+                cue["describe"] = str(row["describe"])
+            cues.append(cue)
+    return cues, notes
+
+
 def _segment(game, store, doc: dict, step: str, rows: list[dict], row: dict,
              *, seconds: float | None, takes: int, adjust: str,
              derivation: dict | None = None,
@@ -440,8 +509,10 @@ def _segment(game, store, doc: dict, step: str, rows: list[dict], row: dict,
     """One panel row's segment, or None — with the problem recorded on
     `problems` — when the row cannot be filmed as it stands. The
     segment carries the panel's spoken lines with their mouth
-    tracks (panel_lines) and speaks their direction in its prompt;
-    the lines it cannot resolve are named on the plan's `notes`."""
+    tracks (panel_lines) and speaks their direction in its prompt,
+    and the panel's sound cues as data beside them (panel_cues);
+    the lines and cues it cannot resolve are named on the plan's
+    `notes`."""
     panel = str(row.get("id") or "")
     authored = row_seconds(row)
     if authored is not None:
@@ -470,6 +541,9 @@ def _segment(game, store, doc: dict, step: str, rows: list[dict], row: dict,
     lines, line_notes = panel_lines(store, doc, panel, seconds=seconds)
     if notes is not None:
         notes.extend(line_notes)
+    cues, cue_notes = panel_cues(doc, step, panel)
+    if notes is not None:
+        notes.extend(cue_notes)
     speakers = {l["speaker_id"] for l in lines}
     others = False
     if store is not None:
@@ -490,7 +564,7 @@ def _segment(game, store, doc: dict, step: str, rows: list[dict], row: dict,
                "treatment_notes": treatment_notes,
                "seconds": seconds, "takes": takes,
                "transition": row_transition(row),
-               "lines": lines}
+               "lines": lines, "cues": cues}
     if derivation:
         # The run record's naming (issue #2546): the segment names
         # the derivation it was rendered under, the failure modes

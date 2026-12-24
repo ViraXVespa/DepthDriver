@@ -374,8 +374,12 @@ verdict surfaces and host mechanics are not adopted; the record
 already holds what they would duplicate. What the compile names but
 does not invent: a run carries one length where no panel authors
 its own (issue #2540's field stands over it, panel by panel);
-clips are silent (sound cues are issue #2543's
-design question); joining a scene's clips into one film carries the
+clips are rendered silent, but they are not cue-less: a beat may
+name sound cues from the scene's declared sounds, and the compile
+carries each filmed panel's resolved cues on its segment as data,
+beside its lines (issue #2543, below) — the cues stand as placed
+data for the legs that assemble the film, and nothing speaks a cue
+in a prompt; joining a scene's clips into one film carries the
 scene's authored transitions (issue #2544, below). No paid or
 remote endpoint enters any of this (gate G-11): the chain is built
 against the local tooling that stands, and the kit's endpoint
@@ -666,8 +670,24 @@ from an export (the game's, against the contract as it stands).
   guessing wrong is low either way.
 - Whether a scene's script may name sound and music cues the way the
   npc dialog step names sounds today, or whether scene audio stays
-  entirely game-side. The record shape has room for a cue column;
-  this design does not presume it.
+  entirely game-side. **Settled (issue #2543): the script may name
+  them.** The layout is the declaration/placement split every
+  sibling feature on this type uses: the sounds brick stands on
+  the panels step with the `sound` action — the npc dialog step's
+  exact form — declaring each cue by name with its class,
+  description and recorded standing, and a `cues` column on the
+  beats table places declared cues on beats, one name per line,
+  mirroring `lines`. The film compile resolves each panel's
+  beat-named cues against the declared table and carries them on
+  the segment as data, beside its lines; a cue name the scene does
+  not declare is named in the plan's notes, never silently
+  dropped, and `dd check` judges an undeclared name and a cue name
+  declared twice. A declared cue no beat names is not a problem —
+  it is game-side data, and the export already carries any
+  section's sounds into the contract's `audio`. Game-side playback
+  stays the game's, as the boundary above rules; what changed is
+  that the cues are authored DepthDriver data, so a film made from
+  a scene no longer inherits silence by default.
 - How much framing vocabulary a panel row needs beyond anonymous /
   slot (named shot sizes are in the panel table as authored words
   either way; a fixed option list is a build-time choice for

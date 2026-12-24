@@ -3401,7 +3401,10 @@ def _scene_panel_problems(doc: dict) -> list[tuple[str, str]]:
     The scene's declared environments and its panels' references to
     them are judged alongside (_scene_environment_problems, issue
     #2580), and its placements against the panels and their casts
-    (_scene_placement_problems, issues #2582 and #2564).
+    (_scene_placement_problems, issues #2582 and #2564). Its sound
+    cues are judged alongside too (_scene_cue_problems, issue
+    #2543): a cue name declared twice, and a beat naming a cue the
+    scene does not declare.
     """
     out: list[tuple[str, str]] = []
     sections = doc.get("sections")
@@ -3561,6 +3564,76 @@ def _scene_panel_problems(doc: dict) -> list[tuple[str, str]]:
     out.extend(_scene_treatment_problems(doc, declared_set))
     out.extend(_scene_environment_problems(doc))
     out.extend(_scene_placement_problems(doc, declared_set))
+    out.extend(_scene_cue_problems(doc))
+    return out
+
+
+def _scene_cue_problems(doc: dict) -> list[tuple[str, str]]:
+    """A scene's sound cues, as (section, plain-words problem) pairs
+    (issue #2543).
+
+    The declared cues are the rows of any section data carrying a
+    `sounds` table of rows (the sounds brick's home on the story-
+    scene type's panels step): a cue name declared twice is a
+    problem, in the environments judge's unique-id form — two rows
+    standing under one name leave a beat's name pointing at
+    whichever the reader meets first. The references are the beats'
+    `cues` lists (cue names, one per entry — or, as authored in a
+    list field, one per line of a plain string): a beat naming a
+    cue the scene does not declare is a problem, in the
+    undeclared-decision form, whether or not any sounds table
+    exists at all. A declared cue no beat names is *not* a problem:
+    unlike a decision, which exists only to be offered, a cue is
+    game-side data the export carries — a scene may declare the
+    sounds its game plays over it without placing every one on a
+    beat."""
+    out: list[tuple[str, str]] = []
+    sections = doc.get("sections")
+    if not isinstance(sections, dict):
+        return out
+    declared: list[str] = []
+    for sec_name, section in sections.items():
+        if not isinstance(section, dict):
+            continue
+        data = section.get("data")
+        if not isinstance(data, dict):
+            continue
+        rows = data.get("sounds")
+        if not isinstance(rows, list):
+            continue
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            name = row.get("cue")
+            if not isinstance(name, str) or not name.strip():
+                continue
+            name = name.strip()
+            if name in declared:
+                out.append((sec_name, f"cue {name!r} is listed twice"))
+            declared.append(name)
+    declared_set = set(declared)
+    for data in _scene_data_of(doc):
+        beats = data.get("beats")
+        if not isinstance(beats, list):
+            continue
+        for place, beat in enumerate(beats, start=1):
+            if not isinstance(beat, dict):
+                continue
+            cues = beat.get("cues")
+            if isinstance(cues, list):
+                refs: list[object] = list(cues)
+            elif isinstance(cues, str):
+                refs = cues.splitlines()
+            else:
+                continue
+            for ref in refs:
+                if not isinstance(ref, str) or not ref.strip():
+                    continue
+                ref = ref.strip()
+                if ref not in declared_set:
+                    out.append(("script", f"beat {place} names cue "
+                                          f"{ref!r}, which this scene "
+                                          f"does not declare"))
     return out
 
 
