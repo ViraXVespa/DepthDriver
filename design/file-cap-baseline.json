@@ -1207,7 +1207,7 @@
   },
   {
     "path": "depthdriver/drivers/backends.py",
-    "bytes": 31838,
+    "bytes": 31673,
     "raises": [
       {
         "from": null,

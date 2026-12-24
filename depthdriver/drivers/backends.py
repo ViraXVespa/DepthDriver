@@ -379,15 +379,15 @@ class AgentBackend(Backend):
             "\"tool\": \"<the tool you used>\", \"cost\": \"<what it cost, when "
             "your route carries a cost>\"} — or answer through DepthDriver "
             "(dd run-answer, the MCP generate_answer). DepthDriver files the "
-            "artifacts and writes the step record itself. If your tools "
-            "refuse the request — a safety check or any refusal on your "
-            "side — answer the refusal instead: write answer.json as "
-            "{\"refused\": {\"kind\": \"<the refusal's error kind, in your "
-            "route's own vocabulary>\", \"message\": \"<the refusal's own "
-            "message>\"}} (or dd run-answer --refuse, the MCP "
-            "generate_answer's refusal). A refusal answered stands as the "
-            "panel's state; a refusal left unanswered reads as a run that "
-            "never landed." + panel_words)
+            "artifacts and writes the step record itself." + panel_words)
+        request["answer"] += (
+            " If your tools refuse the request — a safety check or any "
+            "refusal on your side — answer the refusal instead: write "
+            "answer.json as {\"refused\": {\"kind\": \"<the refusal's "
+            "error kind, in your route's own vocabulary>\", \"message\": "
+            "\"<the refusal's own message>\"}} (or dd run-answer "
+            "--refuse, the MCP generate_answer's refusal). A refusal "
+            "answered stands as the step's answer, not as its failure.")
         _write_json(session / REQUEST_FILE, request)
         if emit is not None:
             emit("request", f"the {self.id} route waits on the agent's tools",
@@ -474,9 +474,7 @@ def _read_answer(path: Path, request: dict) -> dict:
     artifact family the step asked for. A bad answer is refused in
     plain words and never filed. A file that cannot be read or parsed
     yet raises _AnswerUnreadable instead (issue #2717): mid-write is
-    not a bad answer, and the caller's wait re-reads it. An answer
-    may instead refuse the request (issue #2715, _read_refusal): the
-    refusal is a finished answer, checked and returned as one."""
+    not a bad answer, and the caller's wait re-reads it."""
     try:
         doc = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
