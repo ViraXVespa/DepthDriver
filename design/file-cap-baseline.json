@@ -139,7 +139,7 @@
   },
   {
     "path": "depthdriver/cli/main.py",
-    "bytes": 91338,
+    "bytes": 92458,
     "raises": [
       {
         "from": 51536,
@@ -296,6 +296,12 @@
         "to": 91338,
         "reason": "the merge composition at piece 2's landing: piece 1's landed growth and this piece's stated-form paths compose in cli/main.py and test_config.py (DD #1785 piece 2)",
         "issue": "#1785"
+      },
+      {
+        "from": 91338,
+        "to": 92458,
+        "reason": "dd skills: the generator, the verb, suite-map row, CLI and index rows (issue #1802)",
+        "issue": "#1802"
       }
     ]
   },
@@ -575,7 +581,7 @@
   },
   {
     "path": "depthdriver/config/uses.py",
-    "bytes": 18556,
+    "bytes": 18872,
     "raises": [
       {
         "from": null,
@@ -588,6 +594,12 @@
         "to": 18556,
         "reason": "suite-map row for the Studio use-gating tests (issue #1780)",
         "issue": "#1780"
+      },
+      {
+        "from": 18556,
+        "to": 18872,
+        "reason": "dd skills: the generator, the verb, suite-map row, CLI and index rows (issue #1802)",
+        "issue": "#1802"
       }
     ]
   },
@@ -899,7 +911,7 @@
   },
   {
     "path": "depthdriver/core/store.py",
-    "bytes": 92289,
+    "bytes": 92423,
     "raises": [
       {
         "from": 46812,
@@ -1008,6 +1020,12 @@
         "to": 92289,
         "reason": "DD #2547: subject creation provenance \u2014 the stamp in Store.create, its by plumbing through the data layer, the MCP create tool and the CLI, and the design record's statement of the pair",
         "issue": "#2547"
+      },
+      {
+        "from": 92289,
+        "to": 92423,
+        "reason": "dd skills: the generator, the verb, suite-map row, CLI and index rows (issue #1802)",
+        "issue": "#1802"
       }
     ]
   },
