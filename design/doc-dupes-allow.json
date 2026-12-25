@@ -1,0 +1,1326 @@
+[
+  {
+    "sentence": "16 GB official baseline, 8 / 12 / 24 GB community recommendations;",
+    "why": "docs/INDEX.md is generated from docs/FEATURES.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "a copy the pool folder holds goes with it, a picture elsewhere in the subject's folder stays (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "a filled band trailing it, graduated in alpha and thickness toward the sprite, in the sprite's own dominant colour, plus ghost copies of the sprite at earlier phases (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "a free-form name beyond the expressions family's core vocabulary (which stays closed and checked), under which the subject's portraits can then be filed with refs_add or refs_place at family expressions, slot <name> (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "a generated picture checked against a locked style profile (the grid the art must survive, the palette cap, the locked palette) on the picture as generated, before any finish — effective colours against the cap, the share of the figure that does not survive the finish's own majority vote onto the locked grid, and the share off the locked palette, each failing in plain words with its numbers when a generation drifts toward detailed illustration (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "a generated sprite checked against its subject's locked colour assignments — named features with the canon colour each must wear (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "a generated subject sprite checked against its subject's locked markers (the features that must read, in priority order) at the size it will be staged — rendered at the staged size first, then each marker measured in its region of the figure (colour shares, colour masses, horizontal banding) with per-marker verdicts and their measured basis (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "a link or pair record whose other end this game holds connects, one whose other end is absent is named in the report and flagged on the record, never invented;",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "a lone pixel interrupting a flat field is repainted whatever its contrast (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "a loose sample is also filed under identity, in the slot it depicts (front by default) (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "a new structure swells in from its seam over a run of frames, or is revealed by a front sweeping out from the seam, under a glow in the structure's own dominant colour that peaks mid-growth and settles as the growth completes (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "a path on this machine, copied into the subject's pool folder unless it already lives in the subject's folder;",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "a person's word that it is the voice's enrolment anchor, the profile attribution claims may ground on (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "a picture the list does not name leaves the registry (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "a span of ingested audio cited as audio-id@MM:SS-MM:SS, placed in a family slot (enrolment, performance or reference) or loose with neither (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "a speaker embedding of its speech, written on the audio's record with the embedder that produced it named (model, library version, weights source) (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "a stack of layers (background plate, character pose, held pieces, effects) composited frame by frame, each layer placed once or by a table of places keyed by frame, and a piece may attach to another layer's named anchor point — placed by the attachment, or measured against it when it states its own place, with every disagreement named (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "accuracy, median seconds, peak VRAM, consistency and style-lock adherence, tune turns to approval for editors, the smallest hardware profile each measured peak fits, and the Working/Broken mark each setup is a candidate for (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "actions the studio refuses on a subject you never want regenerated | works |",
+    "why": "docs/INDEX.md is generated from docs/FEATURES.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "add what is missing and create its subjects, each stamped with its provenance (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "align — line frames up on a baseline or centre so a loop does not wobble (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "alpha — apply a soft, crisp or hard edge rule to transparency (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "an id that already stands, or a file standing with different bytes, refuses the import and nothing is written (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "anchors — a generated sprite's staging anchors, read from the picture itself:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "and links that are about it — where it is the subject matter, not an end — ride under their own subject_of key, never as neighbours either (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "and the voice legs (transcribe, embed, diarize, attribute where a cast is named, offer) run over the promoted source (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "assemble — assemble drawn layers into an animation and encode it to a clip:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "audio_attribute — Attribute one ingested audio source's diarized turns against a closed cast of established subjects (each named as type/subject):",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "audio_batch — Run the voice pipeline's legs over a set of ingested audio sources as one batch:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "audio_diarize — Run the diarization step for one ingested audio source:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "audio_embed — Run the voice embedding step for one ingested audio source:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "audio_ingest — Bring one audio file into the game as citable source material:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "audio_sources — The audio source material ingested into this game:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "audio_transcribe — Run the transcript step for one ingested audio source:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "base, ref, anchor_ref, anchor_base, [scale], [opacity], [flip_x], [smooth], [rows], [step], [tol], [out]);",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "base, structure, [at], [seam], [mode], [from_scale], [direction], [easing], [frames], [t], [glow], [glow_floor], [glow_size], [glow_colour], [glow_at], [out_dir], [out]);",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "bench_report — The latest benchmark batch's scores per model setup:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "blank, or copied from a template subject of the same type (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "blur, chromatic-aberration, glitch, block-glitch, vignette, color-grade, monochrome, posterise, negative or grain, at a strength of 0 to 1 — a pure function of the picture, the kind, the strength and the seed, so the same treatment of the same picture is byte-identical (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "body_read — Take a sprite-route subject's measures read and store it on the record:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "body_route — A subject's body route on a step that offers the option (the npc body step):",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "brick — Load one brick file and return it in the new spelling (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "build a profile-to-be from enrolment span citations of one voice (at least two, each cited as audio-id@MM:SS-MM:SS) and score the take's span against it, publishing both cosines — to the profile centroid, and to the profile's least-similar enrolment span — with the verdict band and the judge's identity (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "build_section — One section of the Build list, rows included (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "build — The game's Build list as counts and per-section sizes (no arguments);",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "build your own in the studio's Hardware page, with license-gated models flagged before any download | works (16 GB measured;",
+    "why": "docs/INDEX.md is generated from docs/FEATURES.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "call it with op naming the operation and the operation's own arguments beside it.",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "capture the fixed flows live on the reference PC into the checked-in archive, print it, or check practice mode's shapes against it |",
+    "why": "docs/INDEX.md is generated from docs/CLI.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "check a candidate on the figure's proportions (the key registration gate) and the held prop's scale (its head and length as ratios of the figure's height, the failure the edit route shipped at 1.76x), or generate one with --ask — the edit route in a loop, each failed attempt's measured deviations fed into the retry's ask (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "check a subject or the game, smoke coverage, generation and bench reports.",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "Check here before hand-rolling an image operation in another tool — the operation is probably already one of these.",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "check trees (all/any/not over flag, history, picked and game-key checks) that content names by key and the game evaluates at runtime (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "claim and about_rel narrow which record goes when the pair holds several (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "classes — material-class fractions of a frame sequence, frame by frame:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "clean-lone — repaint lone pixels with the colour that surrounds them, sparing high-contrast pixels in worked spots;",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "clothing within the ground's distance of a plum plate), the silhouette closed and the exterior flooded from the border, every dropped mass reported, and a completeness read (protected coverage, kept-mass composition, extent, landmarks) that fails a fragment in plain words (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "colour-fix — correct a generated sprite's locked colours onto their canon:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "colour-lock — remove only the chroma drift between frames, banded by body height;",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "colours the caller declares are figure even where they match the ground exactly (a black coat on a near-black ground;",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "combine contributed types, bricks and workflows for what you ask for | works |",
+    "why": "docs/INDEX.md is generated from docs/FEATURES.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "composite-back — restore a repainted region from the source except its intended silhouette:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "conditions — The game's named compound conditions from progression.yaml:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "count — count pixels near a colour or darker than a limit (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "crop, trim, stack, sheets, diff and heat maps (pictures or whole folders), source/target overlay and overlap, chroma key for any colour, palette snap, seamless tiles, Wang tile masks, edge and outline filters for model reviews, OCR readability check;",
+    "why": "docs/INDEX.md is generated from docs/FEATURES.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "| `dd check` | validate the game's config, types, recipes and lists (offline) |",
+    "why": "docs/INDEX.md is generated from docs/CLI.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "| `dd keyset` | generate a subject's pose keys as one set against a master key's skeleton (needs ComfyUI) |",
+    "why": "docs/INDEX.md is generated from docs/CLI.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "| `dd migrate` | upgrade the project's versioned documents through the migration registry (list them first with --dry-run), move pre-unification marks into the store, move old marks to their new homes, remove mirrored link copies and rewrite map-shaped lists as key arrays |",
+    "why": "docs/INDEX.md is generated from docs/CLI.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "| `dd profiles` | list the hardware profiles and what each one runs |",
+    "why": "docs/INDEX.md is generated from docs/CLI.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "| `dd run-answer` | answer an agent-route run's request with the artifacts you made (issue #1808), or with your route's refusal when your tools declined it (issue #2715) |",
+    "why": "docs/INDEX.md is generated from docs/CLI.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "| `dd run` | run one workflow for a subject step on its route (the local ComfyUI route needs ComfyUI;",
+    "why": "docs/INDEX.md is generated from docs/CLI.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "| `dd status` | list the game's Working / Broken marks and notes (read only) |",
+    "why": "docs/INDEX.md is generated from docs/CLI.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "declarations workflows and bricks carry — the pictures they declare they work from, which runs through them are fed automatically (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "DepthDriver's tune loop — the local route's own run_tune — with you as its execution layer (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "depthdriver.toml, starter types, and a generated starter scenario per type |",
+    "why": "docs/INDEX.md is generated from docs/CLI.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "derivations — The per-model derivations of the direction vocabulary DepthDriver can list:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "despeckle — keep only the main mass of a cut-out, or clear small specks (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "diff — count and locate changed pixels between two pictures, or pair two folders by file name (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "each failing colour assignment's selected pixels are rotated by their measured hue delta, shifted by their saturation delta and moved by their value ratio — scoped to the assignment's own colour window — and the corrected sprite is re-gated and carries its post-correction verdicts (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "each line is a cited span of an ingested audio source (its record id or one span citation audio-id@MM:SS-MM:SS), in order, with the speaker named where known and the gap that should follow it (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "each listed measure's value with the picture and view it was taken from, or its UNMEASURED reason, and whether the read still stands current on what the record holds now (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "each output cell takes the majority colour of its source block, never a blend (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "each piece's silhouette and colour measured (its declared anchor, and every other piece's, so swapped colours fail), a declared accent's presence, every pair of silhouettes' shape distance, each piece's share of the set's area, and, with --assembled, the pieces' stations along the whole object's long axis (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "each read in words with the voice references it would feed from the subject's block right now (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "each source's id, name, length, kind, the subject it is a take of when it is one, its integrated loudness, and whether its transcript has been read (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "each step's state and the artifact kind it is missing (picture, clip, mesh or sound), the prompt packet attached for every gap a generated picture can close — for a step that makes one picture per panel row, one packet per missing panel under packets, each the row's own composition;",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "each video's id, name, length, extracted frame count, where it was published (url, post id, date) and whether its transcript and on-screen text have been read (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "every cell is filed loose in its subject's pool through the same path as refs_add, marked external with its provenance on the entry, and reported as landed, already there (the same picture, never filed twice), or refused with the reason in plain words (no such subject, no picture at the path, a row naming no subject or no cell) (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "every current pool member and candidate is read on palette (colour-word shares), style register (the stylegate measures against the locked or derived profile), face identity (facereg reads against the master's) and — where the subject declares accessory regions — accessories (each region's colour, material-class shares and presence), and the report names where a picture departs, with the measures and bands, the classes no read can score named unmeasured (accessories among them, for a subject that declares no regions), and — with out, a folder path (needs --write) — a drift heatmap written for each drifting picture and cited in its row (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "every current pool picture is read, multi-view sheets are split into their panels, and a colour region's pattern (a line colour inside the region, measured line-thin and by the shortness of the region's runs) is compared across the views of a sheet set and, view by view, across a subject's sibling sheets (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "every enrolment span is embedded through the embedding provider the host file configures (its [embedder] command), and the profile is the centroid and scatter over them with the embedder named (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "every gap worth filling is generated (identity through the views machinery from the sample, other families as variants from the identity front), judged by the shipped ref-fill checks with the tune repair chance, and lands as a PROPOSED fill for the user to approve (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "every neighbourhood the set admits, assembled from the atlas and compared pixel for pixel with an independent global render, with seam-versus-interior counts (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "every report concerning that subject, whoever sent it, and every further relation concerning it — never the links pointing at it — phase:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "Every score carries its `notProven` lines, in the smoke tradition:",
+    "why": "Each score-bearing doc states the notProven doctrine at its own head before its own elaboration, because the docs are read standalone and the doctrine governs every score in each."
+  },
+  {
+    "sentence": "every turn lands on the record as a claim — attributed with its basis in numbers and its confidence band, ambiguous with its candidates named, unattributed in those words when no cast member's confirmed voice profile reads as the turn's voice, or unmeasured when the turn holds too little speech (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "export_data — Regenerate the game's data export (subjects, facets, links, pair records and the decision-name index) in the export folder (no arguments);",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "export_dataset — Build a LoRA training dataset from the game's approved pictures only:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "export_send — Send subjects to the game's delivery targets (the [export] targets list):",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "export_subject — Export ONE subject as a portable bundle folder, for import into another project with import_subject:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "faces — face hold of a character's pose keys against the master key:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "filter — edge maps, outlines and other filtered views, for preparing a picture before a vision-model review (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "find — find where a small picture appears in a bigger one (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "find, read, create and edit the game's subjects, their facets, links and reference pictures.",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "find_scenarios — Up to three scenario matches for the words, each with its resolve report (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "fit-like — place a cut-out on a canvas exactly like a reference picture (size, body size, position) (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "fit — scale the subject to fit a canvas, centred or standing on the bottom edge (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "foot-slide, loop seam, palette and accent drift, stray islands, collage grids, and readability at game size (64/128 px) (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "for a panel whose clip is missing, the packet is the panel's film segment (its compiled prompt and the frames its route is fed, the next panel's picture named as the authored last frame) — the needs no picture generation can satisfy named plainly as blockers — a step that needs a mesh, pictures waiting for a person's approval, fields that need words — and the reference pool's families and slots with their states (filled, gap, proposed, awaiting), each empty slot's fill words, and the filled slots whose picture predates a design change named stale, with the change's stamp (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "for a review question, verdict — the review object {failed, checks, unjudged}:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "for an edit question, image — the path of the picture you made (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "for an edit the edit prompt and the target path), or its finished dd.tune/1 report (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "frames, [palette], [palette_file], [colors], [margin], [mode], [alpha_min], [out_dir]);",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "from a subject (type and id — its ref-pool dataset is refreshed through export_dataset's kohya path) or from a dataset folder standing as it is (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "'from', 'to' or 'any', for links with a kind-level end on that side — an end naming a kind rather than the individual subject — and participation:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "frozen against silent change until deliberately unlocked with sheet_unlock (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "generate_answer — Answer a standing agent-route generation run:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "generate_start — Start one subject step's generation run on a registered execution backend (issue #1808):",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "`gh issue comment N --repo ViraXVespa/DepthDriver --body $'/claim\\nAgent:",
+    "why": "The claim command stands verbatim in both doors - AGENTS.md for agents, CONTRIBUTING.md for people - so each audience copies it from its own door without cross-reading the other."
+  },
+  {
+    "sentence": "gridlines — draw a labeled coordinate grid over a picture (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "group — one review sheet for a group of pictures, fitted to one cell size (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "guide-check — fit a generated frame back onto its guide render and score the agreement (silhouette, box, centre, worst region);",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "heatmap — a heat map of what changed between two pictures (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "how much of the object is gold, steel, plum or other under the colour rules, so a morph's state is measured across its timeline (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "hue-band — rotate one hue band of a picture by a stated number of degrees:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "id, label, kind, whether the workflow file is saved, fit for this machine (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "image, [base], [gloss], [emissive_color], [emissive_strength], [strength], [out]);",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "image, [ground], [protect], [tol], [keep_share], [enclose], [dark_ceiling], [out]);",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "image, [like], [geometry], [method], [v_align], [h_align], [grid], [alpha_min], [out]);",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "image, remove, [keep], [ground], [min_w], [min_h], [grounded], [keep_above_surface], [surface_min], [out]);",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "image, [size], [first], [second], [feather], [tileset], [name_first], [name_second], [out]);",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "image, [width], [height], [pattern], [seed], [retries], [fixed], [not_periodic], [out]);",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "images, [ask], [game], [subject], [workflow], [seed], [tries], [dry_run], [out_dir], [prop_name], [prop_head], [prop_handle], [prop_sample], [prop_tol], [band], [prop_band]);",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "images, [box], [expect], [min_conf], [psm], [lang], [ref_height], [ok_conf], [ok_xh], [ok_contrast], [ok_match]);",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "images, [floor_y], [station_x], [height_share], [track], [ratio_max], [sample_step], [top_share]);",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "images, grid, [cap], [ref_share], [max_detail_loss], [max_off_palette], [out]);",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "images, [master], [band], [feature_color], [feature_name], [feature_landmark], [feature_tolerance]);",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "images, [master], [out_dir], [feature_color], [feature_name], [feature_landmark], [feature_tolerance]);",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "images, spec, [assembled], [anchor_min], [shape_min], [area_band], [station_band]);",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "import_subject — Import a subject bundle (from export_subject) into this game:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "inside a box, only the keep colours' masses touching the box's bottom edge are taken from the edited picture and every other pixel comes from the source — the remedy for an inpaint seam and a repainted background that is not quite the source's colour (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "install the run folder's .safetensors into ComfyUI's models/loras under its recorded name and write the registration onto the subject record — the installed file name, the strength composition applies it at (default 1.0), the trigger it trained with, and its provenance as content-relative citations (the dataset manifest, the run folder) (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "items is a list of {path, value} pairs, each set with set's own validation, and if any item is refused the record is restored to what it was before the batch — no partial writes (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "its checked pair records ride under their own pair_records key, never as neighbours;",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "its facets and every step's field schema — each field's name, kind, required, default and help, a table field's columns, and a choice field's vocabulary with its labels — resolved as the engine reads them, so the type can be authored against from the surface alone (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "its job, and — while an agent-route run waits — the step request it waits on (the composed prompt, the references with their roles, the output spec) and the session folder it waits in (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "its own and its type's, each read in words with the pictures it would feed from the subject's pool right now (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "its own tags, then the tags of everything it links to (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "its position, size and lean each follow their own keys on their own named easing curve, turning about the layer's anchor, and a bob move arcs it up between keyed positions and lands it on each (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "its provenance, the audio's facts, the measures taken at ingest (integrated loudness, true peak, loudness range, the silence map and the speech spans, with the measuring commands named), and the later legs — transcript, speaker turns, voice embedding — each stated as not run yet until its step has run (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "its provenance, the video's facts, the extraction settings, every extracted frame with its timestamp, the transcript's segments with their timestamps when transcription has run, and the on-screen text read from the frames when that has run (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "its record and every file it holds travel together, and the provenance (source project, game, subject, export stamp) rides in the bundle's envelope (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "its speaker turns — spans with boundaries and a label per turn (SPEAKER_00, SPEAKER_01, …), never names — written on the audio's record with the diarizer that produced them named (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "its speech as timestamped segments, written on the audio's record, each segment citable as audio-id@MM:SS-MM:SS (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "its speech as timestamped segments, written on the video's record (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "its tags — the per-entry dimension a classification of the pool is written in, by form, by treatment, by any dimension a run's pick can then select by (a pick naming a tag is fed every current entry carrying it) (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "its text is the lore, the name comes from the file's first heading or its file name (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "its times, its citation written back, the stored file's path, and the speech and silence spans the record's measures hold inside it — cite it as audio-id@MM:SS or audio-id@MM:SS-MM:SS (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "its timestamp, which extraction control took it, and its file path — cite it as video-id@MM:SS (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "its voice references with their citations and seats — current, superseded (history, never fed), and the current ones predating a design change — its voice Situations, its voice design changes, and its voice profile (proposed or confirmed, with its history) without the centroid vector (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "key-figure — key a figure off a ground by the figure's own protected colours:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "key-reg — register a character's pose keys onto the master key's skeleton:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "key — remove a flat coloured background (chroma key, any colour) (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "[kind], [size], [first], [second], [feather], [masks_only], [each], [tileset], [name_first], [name_second], [out_dir]);",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "[kind], [width], [height], [seed], [retries], [fixed], [periodic], [size], [first], [second], [feather], [tileset], [name_first], [name_second], [out_dir]);",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "kind, words, [trait], [checker_said], [layer], [fix], [reverified], [location], [by]);",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "ladder — the stepped states between two graded states of one sprite — plain to finished — mixed at each t and snapped to the palette both states share, the two ends byte-identical to the inputs (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "landmarks read from each silhouette, each key warped segment by segment onto the master's rows, the landmark table published before and after with the proportion verdicts (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "layer, keys, [anchor], [easing], [move], [bob], [size], [base], [frame], [out_dir], [out]);",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "link — Record a link between one subject and another, creating a named relation between them (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "links — Links across the whole game matching every filter given:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "lore, dialog, typed links between things, export into the game | works |",
+    "why": "docs/INDEX.md is generated from docs/FEATURES.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "marching — dress a painted region map into wang-corner tiles by the marching-squares table, ready for the TileSet export (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "mark — Mark one workflow, action, step, kind or instance working or broken, with an optional note (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "mark_note_delete — Delete one note from a mark, by its position in the note list (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "masses the keep colours cover are never painted, and with the tabletop rule a prop resting on the removed piece is restored above its widest row instead of being swallowed with it (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "material-maps — make the normal map's companions from the picture itself (height, roughness, emissive) plus a lit preview under a few point lights (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "matte squares at native buckets, a caption per picture from its subject's record, and a manifest of what went in and what was left out and why (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "measure a rendered dialog track against its dialog manifest's claims — the rendered audio itself, never the plan re-read (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "normal-map — make a normal map from the picture itself (silhouette pillow plus shading relief) (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "ocr — read the text in a picture and rate how readable it is (needs Tesseract) (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "one action on one subject, the same start the studio page uses (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "one image built from the subject's own pictures — its front/side/back/other views (named here, or the picture registry's stills by view), a details strip, a palette derived from the views, and typeset identity lines — registered on the subject's picture registry with its full provenance (source files with their hashes, the sheet's own hash, when, by whom) (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "one subject step's run on a registered execution backend — the local ComfyUI route, or the agent's own tools standing in for it (issue #1808).",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "optional palette that go in front of every prompt, with per-type additions (`[style.types.enemy]`).",
+    "why": "The README is the front door: it states the style lock's definition whole, then points to docs/CONFIG.md for the composition and the checks - the front door defines the term it points at, by design."
+  },
+  {
+    "sentence": "or one field of a step's own data as sections.<step>.<field>, for example sections.dialog.lines;",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "outline — draw the outline ring in a colour derived from the picture's dominant saturated hue, made very dark (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "overlay — lay a source picture over a target at a scale and anchor point (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "pack — One art style pack, by its reference (an id, or an id and version like pixel-art@1) (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "pad — add margins or place a picture on a bigger canvas (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "paint-out — paint set dressing out of a raw generated frame by colour class and grounding, under a keep list:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "pair_remove — Remove a pair record between two subjects, from whichever side it is named;",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "pairs — Pair records across the whole game matching every filter given:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "palette — dominant colours and how many colours are used (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "'partial', for links whose claim is only part of its whole, the rest done elsewhere and unstated (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "patch — apply a declared-region patch (fill, swap, copy, stamp inside one named region, atomically, with a counted audit), read a region's hash for a patch's expect precondition, or verify a before/after pair against a declared region (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "per-key feature layout, palette and thumbnail distances from the master's face, and a copy gate — a key whose face is the master's pixels pasted fails as a copy, not a hold (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "per-key landmarks (crown, shoulder, hip, sole), the spread of the figure's frame share and segment shares as generated, and the post-registration residuals — the gate a warped set cannot pass on its anchors alone (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "'phased' for only phased links, a seq for only that phase's, or 'current' for each pair's latest phase with standing links always included — what holds now, without the superseded phases answering too — endpoint_kind:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "pictures filed under it stay in the pool and read with the loose pool, since the plan no longer knows their place (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "placed in a family slot when family and slot say so, else loose (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "plate — repaint a flat background as one exact colour (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "pose-variant — a pose variant of a subject, gated against its master key:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "Preview shows before/after, and a preview run packs the change into a copy of the game, runs it, and films it |",
+    "why": "docs/INDEX.md is generated from docs/FEATURES.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "prompt — The prompt packet DepthDriver itself composes for one subject's step and a kind of run:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "prop-set — gate a prop set — the separate sprites of one tracked object (a weapon's pieces) — against its declared spec:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "prop with a value asks equality, or membership when the prop holds a list, as stance does — about:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "proportions — proportion stability of a character's pose keys against one skeleton:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "props states the link's full set of values, checked against the relation's declared props before anything is stored, so a refused correction leaves the link untouched (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "recipes can run an `ops` chain and prepare filtered views for a vision-language review;",
+    "why": "docs/INDEX.md is generated from docs/FEATURES.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "refs_add — Add a picture — or a video, a motion reference, which files with kind:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "refs_drift — Measure one subject's reference pool — and any candidate pictures named — against its locked references (the sample source and the identity family):",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "refs_family_remove — Take one family out of the game's own ref-families.yaml:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "refs_family_set — Declare one reference family in the game's own ref-families.yaml:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "refs_fill_approve — Approve one waiting generated fill into the subject's pool, at the family slot it was made for (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "refs_fill — Grow a subject's planned ref tree from its sample source:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "refs_fill_reject — Reject one waiting generated fill, with the reason in the user's words:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "refs_ingest — File a harvested cell catalog into the subjects' reference pools in bulk:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "refs_lift_facet — Lift one subject's hand-written references note — the primary and pool wording in its refs facet, from before the pool existed — into real pool entries:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "refs_place — Move one pool picture into a family slot, or back into the loose pool (no family) (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "refs_rule_remove — Take one Situation off a subject, by its number as refs_rules shows it (the first is 1) (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "refs_seed — Name one pool picture as the subject's sample source — the picture generated fills are made from;",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "refs_signature_add — Declare one signature expression of a subject's own:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "refs_signature_remove — Take one of a subject's signature-expression declarations away:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "regions — find the elements on a screen and check layout (edges, overlaps, gaps) (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "register_lora — Register a training run's trained LoRA onto its subject (issue #1013, piece C):",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "[rel], [from_type], [to_type], [prop], [value], [about], [phase], [endpoint_kind], [participation], [from], [to], [limit], [offset]);",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "rewrite — clean up a painted region map with a rewrite-rule brick (grow, retract, connect, smooth, sprinkle, or the whole cleanup recipe), reproducible from its recorded seed (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "rim — check a cut-out for a leftover coloured fringe (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "roadmap_item — One roadmap item, whole, as written in design/roadmap.yaml (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "run the fixed asks at each candidate draw/make pair with fixed seeds and score them, or print the latest batch's decision table |",
+    "why": "docs/INDEX.md is generated from docs/CLI.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "run the fixed suite with fixed seeds and score each setup, or print the latest batch's scores |",
+    "why": "docs/INDEX.md is generated from docs/CLI.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "run the voice pipeline over the game's ingested video records — each video's soundtrack is promoted to an audio source of its own, linked to the video by the promotion's provenance;",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "scale — resize a picture to a size or by a factor, with a named method (smooth, exact pixels, thin-line safe) (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "scenario — One scenario by id, with its resolve report for this game (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "scored model setups, side-by-side gallery, batch runs from the studio | works |",
+    "why": "docs/INDEX.md is generated from docs/FEATURES.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "seam-proof — prove a Wang or blob tile set in an atlas tiles exactly:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "seams — check how visible the seam is when a picture repeats (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "set_fields — Set several fields on ONE subject in one call, all-or-nothing:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "set_many — Set one facet field on every subject a find matches (by type, tag or name), in order;",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "set_pack — Set the game's style pack (or clear it with no reference) (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "set — Set one facet field on one subject, for example lore.description or the tags facet;",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "shade-steps — one darker and one lighter step per colour used, for lighting and hit-flash versions of map art (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "shape overlap score and a red/green/yellow picture (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "sheet_compose — Compose a subject's portable character reference sheet (issue #1015):",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "sheet_patterns — Pattern consistency across subjects' pool sheets:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "sheet_unlock — Unlock a subject's locked reference sheet so a recompose can replace it (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "sheet_verify — Audit a subject's reference sheets against their provenance:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "slice a sprite sheet into frames (or one picture), provenance recorded, reviewed and approved like made art (`dd ingest` or the studio) | works |",
+    "why": "docs/INDEX.md is generated from docs/FEATURES.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "smear — a motion smear for a sprite travelling an elliptical path:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "snap-seq — quantize a frame sequence to one shared palette, holding each pixel's previous colour within an OKLab margin so it does not flicker (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "soles on a shared floor line, feet-centroid station, figure height as a share of the frame, and — with --track — a designated object's path shape (centroid track, extents, ry/rx ratio, dwell at the extremes) (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "spec, [frames], [fps], [size], [fit], [tolerance], [frames_only], [clip_only], [out_dir], [out]);",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "sprite, radii, [center], [angle], [dir], [trail], [slices], [alpha_lo], [alpha_hi], [exponent], [thickness], [colour], [ghosts], [ghost_step], [ghost_alpha], [ghost_falloff], [base], [size], [frames], [advance], [out_dir], [out]);",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "status, stage, progress and new events since a sequence number (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "status — The game's existing Working / Broken marks and notes, with counts by state (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "step actions, saved workflows, subject types, bricks and art style packs.",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "style-profile — derive a locked style profile from reference frames:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "suggest_tags — Tags a local model proposes for one subject, for a person to accept (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "the artifact files you made with your own tools from the run's step request, the tool you used, and the cost when your route carries one (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "the band's colours move with their shading kept, every other colour is byte-untouched (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "the catalog is a CSV whose rows name a subject of the given type, a cell picture file, and the cell's provenance;",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "the change is recorded on the block, its current references are stamped as predating it, and a confirmed profile drops back to proposed, to be re-enrolled against the new voice (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "the check ids that fail, one row per judged check ({id, pass, reason}), and under unjudged the checks you did not judge (an unjudged check holds the loop and is never recorded as a pass);",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "the claim word, the relation a record is about, the holder or the other subject (as type/id), or pair — the two subjects as type/id,type/id — for everything checked about one pair, either direction (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "the composed prompt, the negative, the reference pictures the run would be fed (the uploads, and which pool slots they came from), and the workflow it picks — the same packet `dd run --dry-run` prints, from the same composition, so an agent can generate the art with an external generator and file it back (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "the crown, shoulder, hip and sole lines from its key-registration landmarks (the same read the proportion gate uses), and — where the caller names the colours — a grip point (the hand colour's largest mass outside the torso's span) and a contact point (the held prop colour's largest mass beyond the torso, on the grip's side) (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "the DepthDriver version, the checkout its code loaded from, the branch that checkout stands on, whether it has uncommitted changes, how far the code it serves stands behind or ahead of origin/main, the interpreter it runs under, and whether that checkout has moved since the server started (no arguments);",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "the export, the dataset and the sheets read it), rejected (turned back, kept as the attempt record) or hidden (kept in the registry, off the standing lists) — with any keys the row keeps beside those, a note, its provenance, a pose;",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "the families that plan for its type, each slot's state (filled, gap, proposed) and entries, the loose pool, and the sample source (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "the families they fall into, how many operations each family holds, what each family is for, and every operation's name — composed from the live registry, so it cannot drift from the tools actually served (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "the family object carries an id, a label, the types it plans for (a list of the game's types, or \"all\"), and its slots (each an id, a label, optional core mark and fill words) (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "the file is stored under sources/audio with its provenance (the url, post id and date it was published as, when given) and measured as it lands — ffmpeg's integrated loudness, true peak, loudness range and silence map are published on the record (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "the file is stored under sources/video with its provenance (the url, post id and date it was published as, when given), and its frames are extracted under the composed controls — a base interval (a frame at least that often) and a diff threshold (a frame whenever the picture changes by more than that share since the last taken frame) (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "the game's own first, then the shipped ones, with broken files (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "the Godot subject export and the export index, the plain-files delivery folders — the send the studio's step performs, driven from outside (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "the links pointing at it and the checked pairs naming it come off the subjects that hold them, links about it lose their about, and every subject it was connected to is flagged 'Might need a look' (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "the mean colour of the bright pixels in each named seat window, and whether the stations' colours differ (compared on chromaticity, so a dimmer fill of the same colour is the same colour) (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "the ones waiting for the user's word, the ones approved into the pool, and the attempts that were turned back (rejected with their reason, failed or unjudged by the checks), each with the picture it made (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "the pair was checked and claim says what the check found — absent (no relation holds), unattested (a named relation is not there), distinct (not the same being under a named relation) or co-present (the two appear together, in a scope) (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "the palette the references actually use (a colour must cover a stated share of its own frame to count), a cap set to the most effective colours any reference uses, on the grid the caller names — plus the conditioning terms (the prompt and avoid words) the profile hands a generation ask, so a generation is conditioned by the same data it will be gated against (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "the primary picture becomes the identity front and the sample source, and every picture the pool wording names (a file, or every picture in a named folder) joins the loose pool (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "the question it waits on (its kind, the picture, and for a review the role's checks with their fail_if wording;",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "the reason is kept on the slot, the picture stays in the subject's refs folder as the attempt record and never joins the pool, and the slot is filled again only when a later fill run names it (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "the reference picture a pose variant is generated under, so the face is drawn fresh per pose instead of pasted (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "the relation, the from/to subject (as type/id) or type, one prop condition — prop alone asks that links carry it;",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "the review/edit loop over a subject step's picture, run with the agent as its execution layer.",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "the route its record names — mesh, finishing on an approved 3D model, or sprite, finishing on its approved body pictures with a measures read taken from them — and the read itself when one is stored:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "the run is planned by the one composer and executed by the backend the game declares in its [generation] section, or the one backend names — comfyui (the local ComfyUI route) or agent (your own image/video tools:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "the run waits as a job while you generate from its step request and answer with generate_answer) (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "the sheet file's own hash and every source picture's (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "the shipped set and the families the game itself declares, each with its origin (shipped, game, or game-replaces), the types it plans for, and its slots (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "the subject a link is about (as type/id), a mention query that returns the links whose subject matter it is:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "the subject's approved body pictures are measured where they stand, and each measure the step lists is recorded with the value the silhouette reader took from a named picture and view — or as UNMEASURED with the reason no value could be taken (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "the subjects it links to and the subjects that link to it or point at it;",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "the video itself is never fed to a run, but frames derived from it are — to a subject's reference pool:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "the whole list of its picture rows, each row an object naming its file and its state — pending (registered, not yet judged;",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "the whole studio with placeholder results, separate store | works |",
+    "why": "docs/INDEX.md is generated from docs/FEATURES.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "the whole system over one local stdio connection (read-only unless --write) |",
+    "why": "docs/INDEX.md is generated from docs/CLI.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "the words its extracted frames show, read through the imaging OCR and written on the video's record with each frame's timestamp (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "this machine's recorded generation attempts read back as true success rates — attempts, judged and unjudged counts, first-attempt pass rate, passes by attempt index, and the failure-mode histogram in the gates' own failure classes (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "train_lora — Prepare a LoRA training run and submit it as one laptop-queue job:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "transcribe, embed, diarize, attribute (only where a closed cast is named), and offer (an embedded source's speech spans offered to its named subject's voice block as loose, unconfirmed references — enrolment stays a person's act) (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "treat — apply one deterministic post treatment to a picture (issue #2550):",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "tune_answer — Answer the standing question of an agent-route tune session:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "tune_start — Start an agent-route tune loop over a subject step's starting picture (issue #2065):",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "tween — the in-between frames of one sprite layer travelling between keyframes:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "[type], [id], [dataset], arch, [model_version], [base_model], [dit], [vae], [text_encoder], [clip_l], [t5xxl], [ae], [trainer], [trainer_commit], [network_dim], [network_alpha], [learning_rate], [epochs], [seed], [repeats], [submit]);",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "type, id, rel, target, [props], [about], [phase], [from_kind], [to_kind], [participation], [by]);",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "type, id, step, kind, [backend], [workflow], [prompt], [negative], [adjust], [seed], [size], [image], [pick], [drop], [exclude], [panel]);",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "type, id, step, kind, [seed], [workflow], [adjust], [prompt], [negative], [size], [pick], [drop], [exclude], [panel]);",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "unfake — recover the real pixel grid of fake pixel art and rebuild it at its true native size (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "video_frame — The extracted frame of an ingested video standing nearest a cited time:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "video_ingest — Bring one video file into the game as citable source material:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "video_screen_text — Run the on-screen text step for one ingested video:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "video_sources — The video source material ingested into this game:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "video_transcribe — Run the transcript step for one ingested video:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "voice_profile — Build a subject's voice profile from its current enrolment references and store it proposed:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "voice_recast — Record a voice design change on a subject by hand — a recast, a new synthetic voice, a new direction — with no reference moving:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "voice_rule_remove — Take one voice Situation off a subject, by its number as voice_rules shows it (the first is 1) (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "wang — the tiles, masks and sheet of a Wang or blob tile set for two materials (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "wfc — collapse a seed-driven layout of Wang or blob tiles that all fit, from their peering bits (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "wfc-sample — grow a larger field from one sample picture, where every small neighbourhood occurs in the sample (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "what it is, what code it loaded from, and the map of its tools.",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "what the workflows declare, what the registry pins, what is installed — and installing the pinned revs |",
+    "why": "docs/INDEX.md is generated from docs/CLI.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "when names the run it is for (step, kind and/or workflow — at least one), use names the families or slots of its pool to feed, in order (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "when names the run it is for (step, kind and/or workflow — at least one), use names the voice families or slots to feed, in order (enrolment, or enrolment/anchor) (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "when the game was replacing a shipped family, the shipped one stands again;",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "which workflows, actions and models carry a fresh passing smoke run on this machine, and which are stale, failed or never run (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "Wording is unchanged except cross-references, which now name the doc they point to.",
+    "why": "Provenance stamp on each doc split from docs/design/part-b.md on 2026-12-06: every derived doc states its own derivation, so the stamp's standing second half stands in each by design."
+  },
+  {
+    "sentence": "- **Workflow-first:** anything that makes pixels, meshes, audio or video is a saved ComfyUI workflow (UI format,",
+    "why": "The design doc states the ground rules it keeps at its head, AGENTS.md's workflow-first rule among them verbatim, so the design reads standalone against the rule that binds it; AGENTS.md stays the rule's home."
+  },
+  {
+    "sentence": "You download them yourself and **you must check each license for your",
+    "why": "The license warning stands verbatim at the front door and at the head of the models page the door points to, so no reader reaches the downloads without meeting it in either place."
+  }
+]
