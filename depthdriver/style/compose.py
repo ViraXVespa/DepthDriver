@@ -37,6 +37,14 @@ A subject that declares neither composes exactly as before. When a declaration f
 carries a ``scoped`` record — what stood down, what was dropped, what was named but absent — and
 the run plan carries it beside the prompt, so a scoped composition is never a silent one.
 
+The subject's view stands down the recipe's (issue #2493): a recipe's staging names the type's
+usual view — the enemy description recipe's front view is a design sheet's — while the subject's
+own words may name the view the delivery needs, and joined as written the packet carried both for
+a hand to resolve. When the subject's spoken words name a view the recipe's prompt names a
+different one, the recipe's view phrase stands down and the subject's view rides in its own
+words; the swap stands on the ``scoped`` record. A caller's own prompt is the caller's ask, not
+the recipe's staging, and stands either way.
+
 The composed negative is kept at entry grain (issue #2574). The lock's negative and the recipe's
 are deduped against each other entry by entry — first occurrence wins, in its own words and
 place — where whole-part joining accreted duplicates across the tiers and fused the seam's two
@@ -113,6 +121,37 @@ def subject_words(fields: dict | None, keys: list[str] | None = None) -> str:
     fields = fields or {}
     keys = keys if keys is not None else [k for k, v in fields.items() if isinstance(v, str)]
     return _join(*(fields.get(k) for k in keys if isinstance(fields.get(k), str)))
+
+
+# The views a staging text can name (issue #2493): the phrases a recipe or a
+# subject's own words use to say which way the subject faces the reader.
+VIEW_PHRASES = ("three-quarter view", "three quarter view", "front view", "side view",
+                "back view", "rear view", "top-down view", "top down view", "profile view")
+
+
+def named_view(text: object) -> str | None:
+    """The view a text names, as the phrase stands in VIEW_PHRASES, or None."""
+    low = str(text or "").lower()
+    for phrase in VIEW_PHRASES:
+        if phrase in low:
+            return phrase
+    return None
+
+
+def _drop_phrase(text: str, phrase: str) -> str:
+    """One text with a named phrase removed and the punctuation tidied: the gap
+    it leaves closes up, and a doubled comma or a comma before a full stop goes
+    with it."""
+    i = text.lower().find(phrase)
+    if i < 0:
+        return text
+    cut = text[:i] + text[i + len(phrase):]
+    cut = re.sub(r"\s+", " ", cut)
+    cut = re.sub(r",\s*,", ",", cut)
+    cut = re.sub(r"\s+,", ",", cut)
+    cut = re.sub(r",\s*\.", ".", cut)
+    cut = re.sub(r"^\s*,\s*", "", cut)
+    return cut.strip()
 
 
 # The field kinds that are prose — words a person wrote for a model to read.
@@ -364,6 +403,16 @@ def compose(game, type_id: str, step: str, *, kind: str = "still", fields: dict 
     words = game.style_for(type_id, include_type=False) if full else style
     body = "" if full and prompt is None else expand_tags(
         prompt if prompt is not None else recipe.get("prompt"), tags_pool, known_rels)
+    # The subject's view stands down the recipe's (issue #2493, see the module
+    # note): only the recipe's own text is staging — a caller's prompt given
+    # for this run is the caller's ask and stands.
+    view_swap = None
+    if prompt is None and body:
+        recipe_view = named_view(body)
+        subject_view = named_view(subject_words(fields, field_keys))
+        if recipe_view and subject_view and recipe_view.replace("-", " ") != subject_view.replace("-", " "):
+            body = _drop_phrase(body, recipe_view)
+            view_swap = {"recipe": recipe_view, "subject": subject_view}
     avoid = expand_tags(negative if negative is not None else recipe.get("negative"), tags_pool, known_rels)
     negative = dedupe_negative(words.get("negative") if locked else "", avoid)
     cross = cross_register_entries(game, avoid, words) if locked else []
@@ -382,13 +431,15 @@ def compose(game, type_id: str, step: str, *, kind: str = "still", fields: dict 
         "role": recipe.get("role"),
         "loras": style.get("loras") or [],
     }
-    if full or drops:
+    if full or drops or view_swap:
         scoped: dict[str, object] = {}
         if full:
             stood_down = (["type style"] if locked else []) + (["recipe prompt"] if prompt is None else [])
             scoped.update({"framing": "full", "stood_down": stood_down})
         if drops:
             scoped.update({"negative_dropped": dropped, "negative_drop_absent": absent})
+        if view_swap:
+            scoped.update({"view": view_swap})
         out["scoped"] = scoped
     if cross:
         out["cross_register"] = cross

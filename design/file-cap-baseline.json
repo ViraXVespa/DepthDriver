@@ -757,7 +757,7 @@
   },
   {
     "path": "depthdriver/core/notproven.py",
-    "bytes": 23448,
+    "bytes": 24984,
     "raises": [
       {
         "from": 21162,
@@ -770,6 +770,12 @@
         "to": 23448,
         "reason": "issue #2403 (the banned-word scrub 3/5): the remaining code's accounting word is renamed in plain words; the longer plain words grow two files past their recorded sizes; the growth stands as recorded debt",
         "issue": "#2403"
+      },
+      {
+        "from": 23448,
+        "to": 24984,
+        "reason": "the #1807 family's gaps written down as not proven (issues #1809, #1811, #1812, #1814): the review, anim-qa and new tune notProven lists in core/notproven.py, and the tune report's attach plus its Not proven section in drivers/tune.py",
+        "issue": "#1809"
       }
     ]
   },
@@ -1547,13 +1553,19 @@
   },
   {
     "path": "depthdriver/drivers/tune.py",
-    "bytes": 12758,
+    "bytes": 13058,
     "raises": [
       {
         "from": 11285,
         "to": 12758,
         "reason": "the agent-route tune exposure (#2065): run_tune's standing lines in tune.py, and the MCP tune family (tune_start/tune_answer/tune_status) in server.py",
         "issue": "#2065"
+      },
+      {
+        "from": 12758,
+        "to": 13058,
+        "reason": "the #1807 family's gaps written down as not proven (issues #1809, #1811, #1812, #1814): the review, anim-qa and new tune notProven lists in core/notproven.py, and the tune report's attach plus its Not proven section in drivers/tune.py",
+        "issue": "#1809"
       }
     ]
   },
@@ -2988,7 +3000,7 @@
   },
   {
     "path": "depthdriver/style/compose.py",
-    "bytes": 22309,
+    "bytes": 24751,
     "raises": [
       {
         "from": null,
@@ -3013,6 +3025,12 @@
         "to": 22309,
         "reason": "the packet duplication check (issue #2777): compose.py gains the entry-grammar duplication read (duplicated_entries and its repeated-block read) and the duplicated record on the composition result; core/check.py gains packet_duplication_problems, dd check's standing of the same check",
         "issue": "#2777"
+      },
+      {
+        "from": 22309,
+        "to": 24751,
+        "reason": "the recipe-view stand-down (issue #2493) re-banked at the merge-up over #2777's landed raise: the two raises stack on compose.py (18345 -> 22309 by #2777, +2442 by #2493) and the merged file measures 24751",
+        "issue": "#2493"
       }
     ]
   },
