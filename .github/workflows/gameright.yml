@@ -147,6 +147,172 @@ jobs:
           git diff --name-status "$BASE_REF...HEAD" > "$RUNNER_TEMP/change.diff"
           gameright doc changelog check --root . --diff "$RUNNER_TEMP/change.diff" --base-ref "$BASE_REF"
 
+  # No baselines job of its own (issue #873): a prove size
+  # baseline's decisions stand as append-only records under
+  # state/baseline-records/ and its JSON file is their generated
+  # fold (issue #1747) — unversioned, materialized wherever a
+  # reader stands — so no PR-time job taxes a change for a branch
+  # copy's freshness and no merge ever meets in the fold: the
+  # change is judged against the base's records plus its own
+  # claims (the checks' --change-base form). The baselines are
+  # re-derived at commit time by the pre-commit hook (`gameright
+  # setup hooks`), and the generated-surfaces job's read (issue
+  # #1307) renders the fold in a scratch tree and judges its
+  # settle.
+
+  # No script-cap job, deliberately (issue #826): the tree carries
+  # the script-cap surface, but its check (`gameright prove script-cap`)
+  # is registered by the gameright-godot toolset, which this tree's
+  # coupling declaration does not consume — the job's own
+  # install would not carry the command, so the job would be
+  # red from its first run without saying anything about this
+  # tree. The job is wired when the declaration consumes
+  # gameright-godot.
+
+  # No deps job, deliberately (issue #361): `gameright prove deps`
+  # proves a machine is set up for the tools — the declared
+  # external programs actually installed, this tree's own
+  # deps.toml included (judged merged with the toolsets'
+  # declarations) — and a stock CI runner is never that
+  # machine, so the job would be red from its first run without
+  # saying anything about this tree. Run it on a set-up
+  # machine instead.
+
+  prove:
+    if: github.event_name == 'pull_request'
+    # Full history on purpose: the umbrella reads the
+    # change set as a three-dot range against
+    # origin/<base ref> — a genuine read of git
+    # history, so this job keeps the full checkout.
+    # No guard gate: the umbrella is itself the
+    # selection.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.15"
+          cache: pip
+          cache-dependency-path: tools/coupling.py
+      - uses: actions/checkout@v4
+        with:
+          repository: ViraXVespa/GameRight
+          ref: main
+          path: .coupling/GameRight
+      - name: Install gameright (coupled tree)
+        run: |
+          python3 tools/coupling.py setup --partner-path .coupling/GameRight --partner gameright --current --no-config
+      - name: Report the installed gameright version
+        run: |
+          version=$(python3 -m pip show gameright-core | sed -n 's/^Version: //p')
+          if [ -z "$version" ]; then
+            echo "The installed gameright version could not be named; a check that cannot name the version it judges with must not pass."
+            exit 1
+          fi
+          echo "gameright $version"
+          echo "gameright $version" >> "$GITHUB_STEP_SUMMARY"
+      - name: Prove the change set under the tree's ruleset
+        env:
+          BASE_REF: origin/${{ github.base_ref }}
+        run: |
+          gameright prove prove --root . --range "$BASE_REF...HEAD"
+
+  # No workflows job of its own (issue #738): the generated
+  # workflows (.github/workflows/gameright.yml and the sweep
+  # workflows beside it) are derived from the checks this tree
+  # carries. They are regenerated at commit time by the
+  # pre-commit hook (`gameright setup hooks`), and their
+  # committed copies' freshness is the generated-surfaces job's
+  # read (issue #1307): the one verify-only read renders every
+  # declared surface and fails a stale copy by name, so no
+  # second job stands here; `gameright setup ci --check` is
+  # the drift read for the checks workflow itself.
+
+  # No pr-sweep job, deliberately (issue #838): the PR-verification
+  # sweep (`gameright status pr-sweep`) is a scheduled actor over
+  # this repo's open pull requests, not a check on a change, so it
+  # stands in its own generated workflow
+  # (.github/workflows/gameright-pr-sweep.yml) on an hourly schedule
+  # and manual dispatch — triggers no commit message can suppress.
+
+  # No issue-sort job, deliberately (issue #841): the issue
+  # sorter (`gameright status issue-sort`, with its event handler
+  # `gameright status issue-event`) is an actor over this repo's
+  # issues — it reconciles the row: label cache to the derivation
+  # records the rows check reads — not a check on a change, so it
+  # stands in its own generated workflow
+  # (.github/workflows/gameright-issue-sort.yml), on issue events
+  # and an hourly schedule.
+
+  generated:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.15"
+          cache: pip
+          cache-dependency-path: tools/coupling.py
+      - uses: actions/checkout@v4
+        with:
+          repository: ViraXVespa/GameRight
+          ref: main
+          path: .coupling/GameRight
+      - name: Install gameright (coupled tree)
+        run: |
+          python3 tools/coupling.py setup --partner-path .coupling/GameRight --partner gameright --current --no-config
+      - name: Report the installed gameright version
+        run: |
+          version=$(python3 -m pip show gameright-core | sed -n 's/^Version: //p')
+          if [ -z "$version" ]; then
+            echo "The installed gameright version could not be named; a check that cannot name the version it judges with must not pass."
+            exit 1
+          fi
+          echo "gameright $version"
+          echo "gameright $version" >> "$GITHUB_STEP_SUMMARY"
+      - name: Fetch the base ref for the diff
+        env:
+          BASE_BRANCH: ${{ github.base_ref || github.event.repository.default_branch }}
+          HEAD_REF: ${{ github.ref }}
+        run: |
+          base="origin/$BASE_BRANCH"
+          spec="+refs/heads/$BASE_BRANCH:refs/remotes/origin/$BASE_BRANCH"
+          git fetch --no-tags --depth=32 origin "$spec"
+          depth=32
+          prev=""
+          while true; do
+            mb="$(git merge-base "$base" HEAD || true)"
+            if [ -n "$mb" ] && [ "$mb" = "$prev" ]; then
+              break
+            fi
+            if [ -z "$mb" ] && [ "$(git rev-parse --is-shallow-repository)" != "true" ]; then
+              echo "No merge base between $base and HEAD even with full history." >&2
+              exit 1
+            fi
+            prev="$mb"
+            if [ "$(git rev-parse --is-shallow-repository)" = "true" ]; then
+              depth=$((depth * 2))
+              git fetch --no-tags --deepen=$depth origin "$spec"
+              git fetch --no-tags --deepen=$depth origin "+$HEAD_REF:refs/remotes/origin/pr-head"
+            fi
+          done
+          echo "merge-base $base...HEAD = $prev"
+      - name: Verify the generated surfaces
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BASE_REF: origin/${{ github.base_ref || github.event.repository.default_branch }}
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            git diff --name-status "$BASE_REF...HEAD" > "$RUNNER_TEMP/change.diff"
+            gameright setup verify --root . --diff "$RUNNER_TEMP/change.diff"
+          else
+            gameright setup verify --root .
+          fi
+
   surfaces:
     name: Surface checks
     runs-on: ubuntu-latest
@@ -449,169 +615,3 @@ jobs:
             exit 1
           fi
           echo "Every surface check that ran passed; the rest stand skipped by their gates, named in the summary."
-
-  # No baselines job of its own (issue #873): a prove size
-  # baseline's decisions stand as append-only records under
-  # state/baseline-records/ and its JSON file is their generated
-  # fold (issue #1747) — unversioned, materialized wherever a
-  # reader stands — so no PR-time job taxes a change for a branch
-  # copy's freshness and no merge ever meets in the fold: the
-  # change is judged against the base's records plus its own
-  # claims (the checks' --change-base form). The baselines are
-  # re-derived at commit time by the pre-commit hook (`gameright
-  # setup hooks`), and the generated-surfaces job's read (issue
-  # #1307) renders the fold in a scratch tree and judges its
-  # settle.
-
-  # No script-cap job, deliberately (issue #826): the tree carries
-  # the script-cap surface, but its check (`gameright prove script-cap`)
-  # is registered by the gameright-godot toolset, which this tree's
-  # coupling declaration does not consume — the job's own
-  # install would not carry the command, so the job would be
-  # red from its first run without saying anything about this
-  # tree. The job is wired when the declaration consumes
-  # gameright-godot.
-
-  # No deps job, deliberately (issue #361): `gameright prove deps`
-  # proves a machine is set up for the tools — the declared
-  # external programs actually installed, this tree's own
-  # deps.toml included (judged merged with the toolsets'
-  # declarations) — and a stock CI runner is never that
-  # machine, so the job would be red from its first run without
-  # saying anything about this tree. Run it on a set-up
-  # machine instead.
-
-  prove:
-    if: github.event_name == 'pull_request'
-    # Full history on purpose: the umbrella reads the
-    # change set as a three-dot range against
-    # origin/<base ref> — a genuine read of git
-    # history, so this job keeps the full checkout.
-    # No guard gate: the umbrella is itself the
-    # selection.
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.15"
-          cache: pip
-          cache-dependency-path: tools/coupling.py
-      - uses: actions/checkout@v4
-        with:
-          repository: ViraXVespa/GameRight
-          ref: main
-          path: .coupling/GameRight
-      - name: Install gameright (coupled tree)
-        run: |
-          python3 tools/coupling.py setup --partner-path .coupling/GameRight --partner gameright --current --no-config
-      - name: Report the installed gameright version
-        run: |
-          version=$(python3 -m pip show gameright-core | sed -n 's/^Version: //p')
-          if [ -z "$version" ]; then
-            echo "The installed gameright version could not be named; a check that cannot name the version it judges with must not pass."
-            exit 1
-          fi
-          echo "gameright $version"
-          echo "gameright $version" >> "$GITHUB_STEP_SUMMARY"
-      - name: Prove the change set under the tree's ruleset
-        env:
-          BASE_REF: origin/${{ github.base_ref }}
-        run: |
-          gameright prove prove --root . --range "$BASE_REF...HEAD"
-
-  # No workflows job of its own (issue #738): the generated
-  # workflows (.github/workflows/gameright.yml and the sweep
-  # workflows beside it) are derived from the checks this tree
-  # carries. They are regenerated at commit time by the
-  # pre-commit hook (`gameright setup hooks`), and their
-  # committed copies' freshness is the generated-surfaces job's
-  # read (issue #1307): the one verify-only read renders every
-  # declared surface and fails a stale copy by name, so no
-  # second job stands here; `gameright setup ci --check` is
-  # the drift read for the checks workflow itself.
-
-  # No pr-sweep job, deliberately (issue #838): the PR-verification
-  # sweep (`gameright status pr-sweep`) is a scheduled actor over
-  # this repo's open pull requests, not a check on a change, so it
-  # stands in its own generated workflow
-  # (.github/workflows/gameright-pr-sweep.yml) on an hourly schedule
-  # and manual dispatch — triggers no commit message can suppress.
-
-  # No issue-sort job, deliberately (issue #841): the issue
-  # sorter (`gameright status issue-sort`, with its event handler
-  # `gameright status issue-event`) is an actor over this repo's
-  # issues — it reconciles the row: label cache to the derivation
-  # records the rows check reads — not a check on a change, so it
-  # stands in its own generated workflow
-  # (.github/workflows/gameright-issue-sort.yml), on issue events
-  # and an hourly schedule.
-
-  generated:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.15"
-          cache: pip
-          cache-dependency-path: tools/coupling.py
-      - uses: actions/checkout@v4
-        with:
-          repository: ViraXVespa/GameRight
-          ref: main
-          path: .coupling/GameRight
-      - name: Install gameright (coupled tree)
-        run: |
-          python3 tools/coupling.py setup --partner-path .coupling/GameRight --partner gameright --current --no-config
-      - name: Report the installed gameright version
-        run: |
-          version=$(python3 -m pip show gameright-core | sed -n 's/^Version: //p')
-          if [ -z "$version" ]; then
-            echo "The installed gameright version could not be named; a check that cannot name the version it judges with must not pass."
-            exit 1
-          fi
-          echo "gameright $version"
-          echo "gameright $version" >> "$GITHUB_STEP_SUMMARY"
-      - name: Fetch the base ref for the diff
-        env:
-          BASE_BRANCH: ${{ github.base_ref || github.event.repository.default_branch }}
-          HEAD_REF: ${{ github.ref }}
-        run: |
-          base="origin/$BASE_BRANCH"
-          spec="+refs/heads/$BASE_BRANCH:refs/remotes/origin/$BASE_BRANCH"
-          git fetch --no-tags --depth=32 origin "$spec"
-          depth=32
-          prev=""
-          while true; do
-            mb="$(git merge-base "$base" HEAD || true)"
-            if [ -n "$mb" ] && [ "$mb" = "$prev" ]; then
-              break
-            fi
-            if [ -z "$mb" ] && [ "$(git rev-parse --is-shallow-repository)" != "true" ]; then
-              echo "No merge base between $base and HEAD even with full history." >&2
-              exit 1
-            fi
-            prev="$mb"
-            if [ "$(git rev-parse --is-shallow-repository)" = "true" ]; then
-              depth=$((depth * 2))
-              git fetch --no-tags --deepen=$depth origin "$spec"
-              git fetch --no-tags --deepen=$depth origin "+$HEAD_REF:refs/remotes/origin/pr-head"
-            fi
-          done
-          echo "merge-base $base...HEAD = $prev"
-      - name: Verify the generated surfaces
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          BASE_REF: origin/${{ github.base_ref || github.event.repository.default_branch }}
-        run: |
-          if [ "${{ github.event_name }}" = "pull_request" ]; then
-            git diff --name-status "$BASE_REF...HEAD" > "$RUNNER_TEMP/change.diff"
-            gameright setup verify --root . --diff "$RUNNER_TEMP/change.diff"
-          else
-            gameright setup verify --root .
-          fi
