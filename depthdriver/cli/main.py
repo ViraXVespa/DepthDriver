@@ -258,8 +258,72 @@ def _filter_streams(text: str, keep: set[str]) -> str:
     return "\n".join(out)
 
 
+def _walk_answers(args) -> dict:
+    """The given answers a walkthrough run stands on: the --answers
+    file (a flat TOML table) under any --set overrides."""
+    given: dict = {}
+    if getattr(args, "answers", None):
+        import tomllib
+        with open(args.answers, "rb") as fh:
+            given.update(tomllib.load(fh))
+    for entry in getattr(args, "set_answers", None) or []:
+        key, sep, raw = entry.partition("=")
+        if not sep:
+            from depthdriver.cli.init_walk import WalkError
+            raise WalkError(f"--set takes <question>=<answer> (got {entry!r})")
+        given[key.strip()] = raw
+    return given
+
+
+def _cmd_init_walk(args, dest: Path) -> int | None:
+    """The walkthrough form of `dd init` (issue #1783): resolve the
+    tree over the given answers, then hand the resolved set to the
+    ordinary scaffold with the patch standing on args. Returns None
+    when no walkthrough flag stands — the flags-only form runs."""
+    from depthdriver.cli import init_walk
+
+    if not (getattr(args, "walk", False) or getattr(args, "answers", None)
+            or getattr(args, "set_answers", None) or getattr(args, "ask", False)):
+        return None
+    try:
+        given = _walk_answers(args)
+        if getattr(args, "walk", False):
+            def ask(q, default):
+                shown = "" if default in (None, "", ()) else f" [{default}]"
+                return input(f"{q.prompt}{shown}: ")
+            resolved = init_walk.walk_interactive(ask)
+        else:
+            resolved = init_walk.resolve(given)
+    except init_walk.WalkError as exc:
+        print(f"dd init: {exc}")
+        return 2
+    except (OSError, EOFError) as exc:
+        print(f"dd init: the walkthrough could not run: {exc}")
+        return 2
+    if getattr(args, "ask", False):
+        open_qs = [q for q in init_walk.QUESTIONS
+                   if resolved.how.get(q.id) == "defaulted"]
+        for q in open_qs:
+            print(f"open: {q.id} — {q.prompt} (default: {q.default!r})")
+        if not open_qs:
+            print("open: nothing — the given answers settle the whole tree")
+        return 0
+    answers = resolved.answers
+    if answers.get("name"):
+        args.name = answers["name"]
+    if answers.get("types"):
+        args.types = list(answers["types"])
+    if answers.get("host") is False:
+        args.no_host = True
+    args.walk_resolved = resolved
+    return None
+
+
 def cmd_init(args) -> int:
     dest = Path(args.path or ".").resolve()
+    walk_rc = _cmd_init_walk(args, dest)
+    if walk_rc is not None:
+        return walk_rc
     name = args.name or dest.name
     if args.types:
         args.types = [t for part in args.types for t in part.split(",") if t]
@@ -328,6 +392,10 @@ def cmd_init(args) -> int:
                 # a section naming an absent type is a load problem.
                 text = re.sub(r"\[style\.types\.([a-z0-9_-]+)\]\n(?:(?:[a-z_]+ = .*|#.*)\n)+\n",
                               lambda m: m.group(0) if m.group(1) in args.types else "", text)
+            walk_resolved = getattr(args, "walk_resolved", None)
+            if walk_resolved is not None:
+                from depthdriver.cli.init_walk import apply_walkthrough
+                text = apply_walkthrough(text, walk_resolved)
         out.write_text(text, encoding="utf-8")
         made.append(rel.as_posix())
     if CONFIG_NAME in made:
@@ -358,6 +426,11 @@ def cmd_init(args) -> int:
     if not game.problems and not lay.build.exists() and buildlist.write_if_changed(
             lay.build, buildlist.game_markdown(game, Status(game, Store(game, lay)).load())):
         print(f"Wrote the Build list: {Layout.real(game).build.relative_to(dest).as_posix()}")
+    walk_resolved = getattr(args, "walk_resolved", None)
+    if walk_resolved is not None:
+        print("The walkthrough's answers (issue #1783):")
+        for qid, value in walk_resolved.answers.items():
+            print(f"  {qid}: {value!r} ({walk_resolved.how[qid]})")
     print("Next: dd studio --simulate   (practice mode, nothing real runs)")
     return 1 if game.problems else 0
 
@@ -1518,6 +1591,10 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--types", nargs="*", help="only these starter types")
     s.add_argument("--force", action="store_true", help="add missing starter files and checklist roles to an existing setup")
     s.add_argument("--no-host", action="store_true", help="do not write this machine's host file")
+    s.add_argument("--walk", action="store_true", help="ask the setup questions in order (issue #1783); an empty answer takes the default")
+    s.add_argument("--answers", metavar="FILE", help="take the setup questions' answers from a flat TOML file instead of asking (issue #1783)")
+    s.add_argument("--set", dest="set_answers", action="append", metavar="QUESTION=ANSWER", help="one setup answer, over --answers; repeatable (issue #1783)")
+    s.add_argument("--ask", action="store_true", help="print what the given answers leave open and write nothing (issue #1783)")
     s.set_defaults(fn=cmd_init)
     s = sub.add_parser("check", help="validate the game's config, types, recipes and lists (offline)")
     s.add_argument("--game")
