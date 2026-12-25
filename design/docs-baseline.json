@@ -139,7 +139,7 @@
   },
   {
     "path": "design/README.md",
-    "bytes": 11010,
+    "bytes": 11306,
     "raises": [
       {
         "from": 8201,
@@ -200,6 +200,12 @@
         "to": 11010,
         "reason": "issue #2546: the design index gains the derivations row",
         "issue": "#2546"
+      },
+      {
+        "from": 11010,
+        "to": 11306,
+        "reason": "the design index gains its row for the de-gaming inventory record",
+        "issue": "#1784"
       }
     ]
   },
