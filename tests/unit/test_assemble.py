@@ -296,5 +296,62 @@ class Spec(unittest.TestCase):
             self.assertNotEqual(code, 0)
 
 
+class OneShotLoad(unittest.TestCase):
+    """Issue #2535: the one-shot form's load is estimated from the
+    spec's own declarations before any picture is decoded, and a
+    spec past the ceiling refuses in plain words — naming the
+    smaller-units route — instead of killing its server silently."""
+
+    def test_the_estimate_counts_each_distinct_picture_once_and_a_canvas_per_frame(self):
+        self.assertEqual(assemble.spec_load([(100, 50)], 10, (200, 100)),
+                         100 * 50 * 4 + 10 * 200 * 100 * 4)
+        self.assertEqual(assemble.spec_load([(10, 10)] * 3, 2, (10, 10)),
+                         3 * 400 + 2 * 400)
+
+    def test_the_filed_specimen_estimates_past_the_ceiling(self):
+        # 216 frames x 3 layers of 1280x720 pictures, each layer a
+        # picture per frame: 648 distinct pictures plus 216 canvases.
+        estimate = assemble.spec_load([(1280, 720)] * 648, 216, (1280, 720))
+        self.assertGreater(estimate, assemble.MAX_ONE_SHOT_BYTES)
+
+    def _spec(self, td, spec):
+        src = Path(td) / "p.png"
+        Image.new("RGBA", (10, 10), GOLD).save(src)
+        path = Path(td) / "spec.json"
+        path.write_text(json.dumps(spec), encoding="utf-8")
+        return path
+
+    def _args(self, spec_path, out_dir):
+        from types import SimpleNamespace
+        return SimpleNamespace(spec=str(spec_path), frames=None, size=None,
+                               fps=None, fit="clip", tolerance=1.0,
+                               frames_only=True, clip_only=False,
+                               out=None, out_dir=str(out_dir))
+
+    def test_an_oversize_spec_refuses_before_loading_and_names_the_route(self):
+        from depthdriver.imaging import cli
+        with tempfile.TemporaryDirectory() as td:
+            spec = self._spec(td, {"size": [4000, 4000], "frames": 100,
+                                   "layers": [{"name": "a", "image": "p.png"}]})
+            out_dir = Path(td) / "out"
+            with self.assertRaises(ValueError) as caught:
+                cli.t_assemble(self._args(spec, out_dir))
+            self.assertIn("refuses before loading", str(caught.exception))
+            self.assertIn("dd clip join", str(caught.exception))
+            self.assertFalse(out_dir.exists())
+
+    def test_an_ordinary_spec_still_assembles_through_the_op(self):
+        from depthdriver.imaging import cli
+        with tempfile.TemporaryDirectory() as td:
+            spec = self._spec(td, {"size": [20, 20], "frames": 2,
+                                   "layers": [{"name": "a", "image": "p.png"}]})
+            out_dir = Path(td) / "out"
+            result = cli.t_assemble(self._args(spec, out_dir))
+            self.assertEqual(result["frames"], 2)
+            self.assertEqual(len(result["outputs"]), 2)
+            for path in result["outputs"]:
+                self.assertTrue(Path(path).exists())
+
+
 if __name__ == "__main__":
     unittest.main()

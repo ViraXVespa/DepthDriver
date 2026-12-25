@@ -282,5 +282,65 @@ class TheSpec(unittest.TestCase):
 
 
 
+class PlacementWarnings(unittest.TestCase):
+    """Issue #2559: a position key that places the layer mostly
+    outside the frame is named in the op's result — the visible
+    fraction and the placed box — never a refusal, never a default
+    change. The layer is 40x30, its default anchor its centre
+    (20, 15); the frame is SIZE (240x120)."""
+
+    def test_the_drive_specimen_warns_with_its_fraction_and_box(self):
+        keys = [{"frame": 0, "x": 0.0, "y": 0.0},
+                {"frame": 10, "x": 120.0, "y": 60.0}]
+        warnings = tween.placement_warnings(layer(), keys, SIZE)
+        self.assertEqual(len(warnings), 1)
+        self.assertIn("frame 0", warnings[0])
+        self.assertIn("25%", warnings[0])
+        self.assertIn("(-20, -15) to (20, 15)", warnings[0])
+        self.assertIn("240x120", warnings[0])
+
+    def test_a_key_fully_inside_warns_nothing(self):
+        self.assertEqual(tween.placement_warnings(layer(), MOVE, SIZE,
+                                                  anchor=ANCHOR), [])
+
+    def test_exactly_half_shown_is_not_mostly_outside(self):
+        keys = [{"frame": 0, "x": 0.0, "y": 15.0},
+                {"frame": 10, "x": 120.0, "y": 60.0}]
+        self.assertEqual(tween.placement_warnings(layer(), keys, SIZE), [])
+
+    def test_a_key_fully_outside_names_zero(self):
+        keys = [{"frame": 0, "x": -100.0, "y": 60.0},
+                {"frame": 10, "x": 120.0, "y": 60.0}]
+        warnings = tween.placement_warnings(layer(), keys, SIZE)
+        self.assertEqual(len(warnings), 1)
+        self.assertIn("0%", warnings[0])
+
+    def test_the_keys_scale_is_priced_into_the_box(self):
+        keys = [{"frame": 0, "x": 0.0, "y": 0.0, "scale": 2.0},
+                {"frame": 10, "x": 120.0, "y": 60.0, "scale": 2.0}]
+        warnings = tween.placement_warnings(layer(), keys, SIZE)
+        self.assertEqual(len(warnings), 1)
+        self.assertIn("25%", warnings[0])
+        self.assertIn("(-40, -30) to (40, 30)", warnings[0])
+
+    def test_the_op_result_carries_the_warnings(self):
+        import tempfile
+        from pathlib import Path
+        from types import SimpleNamespace
+
+        from depthdriver.imaging import cli
+        with tempfile.TemporaryDirectory() as td:
+            src = Path(td) / "layer.png"
+            layer().save(src)
+            a = SimpleNamespace(layer=str(src), base=None, anchor=None,
+                                easing="smooth", move="lerp", bob=10.0,
+                                frame=None, size="240x120",
+                                keys="0: x=0, y=0; 10: x=120, y=60",
+                                out_dir=str(Path(td) / "out"), out=None)
+            result = cli.t_tween(a)
+        self.assertEqual(len(result["warnings"]), 1)
+        self.assertIn("25%", result["warnings"][0])
+
+
 if __name__ == "__main__":
     unittest.main()

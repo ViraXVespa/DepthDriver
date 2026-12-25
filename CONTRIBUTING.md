@@ -19,7 +19,7 @@ and proposals are welcome now.
 
 - **Hardware numbers.** Run models on your card and report the peaks. See [Add a hardware profile](#add-a-hardware-profile).
 - **Workflows.** Save a ComfyUI workflow that follows [the contract](docs/WORKFLOWS.md). See [Add a workflow](#add-a-workflow).
-- **Studio polish.** Plain JavaScript and CSS, no build step, checked at phone size by the e2e run.
+- **Studio polish.** The Studio is a React + TypeScript app whose committed bundle is what the shell serves, checked at phone size by the e2e run.
 - **Issues labeled [good first issue](https://github.com/ViraXVespa/DepthDriver/labels/good%20first%20issue).**
 
 Please follow the [Code of Conduct](CODE_OF_CONDUCT.md). Security problems go through [SECURITY.md](SECURITY.md),
