@@ -412,6 +412,18 @@ Each case ends in one of these verdicts:
   from holding its model and the card against the cases behind it
   (issue #1872).
 
+A case can also be reported without running, which is not a verdict
+on the case at all: **not for this setup** — the case does not fit
+the setup the run stands on (issue #1781). Its kind is one the
+active hardware profile leaves out on purpose (the 8 GB and 12 GB
+profiles leave kinds out by design), or the game's [uses] switch
+that kind — or the case's action — off, or route its generation to
+an agent. The run lists each such case with its reason in plain
+words and counts them in its summary; the case is not run, not
+failed, and not written to the ledger — it did not run, so there is
+no run to record. On a bigger card, or with the use switched back
+on, the same case is picked up and judged as usual.
+
 Picture checks reuse what exists: the output decodes, its dimensions are what
 was asked for, it is not blank, it is not one flat colour (a field a model
 returned empty can shimmer enough to clear the blank line — if almost every
