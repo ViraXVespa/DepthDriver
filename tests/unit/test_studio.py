@@ -551,7 +551,7 @@ class PracticeWalk(GameCase):
         self.assertEqual([by_path[u["path"]]["seed"] for u in job["result"]["used"]], [seed, seed + 1])
 
     def test_template_game_walks(self):
-        tmpl = fresh_game(REPO / "depthdriver" / "templates" / "game")
+        tmpl = fresh_game(REPO / "depthdriver" / "templates" / "project")
         try:
             cfg = tmpl / "depthdriver.toml"
             cfg.write_text(cfg.read_text().replace("{name}", "T"))
@@ -570,7 +570,7 @@ class PracticeWalk(GameCase):
         # ever invented for it. Before the fix the stats finish was
         # refused ("Fill in: Health, Damage") and the animation and
         # export steps stayed blocked behind it.
-        tmpl = fresh_game(REPO / "depthdriver" / "templates" / "game")
+        tmpl = fresh_game(REPO / "depthdriver" / "templates" / "project")
         try:
             cfg = tmpl / "depthdriver.toml"
             cfg.write_text(cfg.read_text().replace("{name}", "T"))
@@ -1219,7 +1219,7 @@ class PerRunWords(RootCase):
     the picture's own record — says the words were adjusted for this run."""
 
     def setUp(self):
-        self.root = fresh_game(REPO / "depthdriver" / "templates" / "game")
+        self.root = fresh_game(REPO / "depthdriver" / "templates" / "project")
         cfg = self.root / "depthdriver.toml"
         cfg.write_text(cfg.read_text().replace("{name}", "PerRun"))
         self.game = load_game(self.root)
@@ -1334,7 +1334,7 @@ class PanelArt(RootCase):
     ]
 
     def setUp(self):
-        self.root = fresh_game(REPO / "depthdriver" / "templates" / "game")
+        self.root = fresh_game(REPO / "depthdriver" / "templates" / "project")
         cfg = self.root / "depthdriver.toml"
         cfg.write_text(cfg.read_text().replace("{name}", "Panels"))
         self.game = load_game(self.root)
@@ -1455,7 +1455,7 @@ class PanelArt(RootCase):
     def _pinned_game(self, wid):
         """A template game whose stills are pinned to one workflow, so a
         test can choose how many reference pictures a panel run may take."""
-        root = fresh_game(REPO / "depthdriver" / "templates" / "game")
+        root = fresh_game(REPO / "depthdriver" / "templates" / "project")
         cfg = root / "depthdriver.toml"
         cfg.write_text(cfg.read_text().replace("{name}", "Panels") + f"\n[models]\nstill = \"{wid}\"\n")
         api = make_api(load_game(root), False)
@@ -1712,7 +1712,7 @@ class PanelSlotArt(RootCase):
     PANELS = [BINS, ARRIVAL]
 
     def setUp(self):
-        self.root = fresh_game(REPO / "depthdriver" / "templates" / "game")
+        self.root = fresh_game(REPO / "depthdriver" / "templates" / "project")
         cfg = self.root / "depthdriver.toml"
         cfg.write_text(cfg.read_text().replace("{name}", "Panels"))
         self.game = load_game(self.root)
@@ -1883,7 +1883,7 @@ class PanelSlotPractice(RootCase):
     PANELS = PanelSlotArt.PANELS
 
     def setUp(self):
-        self.root = fresh_game(REPO / "depthdriver" / "templates" / "game")
+        self.root = fresh_game(REPO / "depthdriver" / "templates" / "project")
         cfg = self.root / "depthdriver.toml"
         cfg.write_text(cfg.read_text().replace("{name}", "Panels"))
         self.game = load_game(self.root)
@@ -1945,7 +1945,7 @@ class TraitsAndPieces(RootCase):
     authored once and offered to every character."""
 
     def setUp(self):
-        self.root = fresh_game(REPO / "depthdriver" / "templates" / "game")
+        self.root = fresh_game(REPO / "depthdriver" / "templates" / "project")
         cfg = self.root / "depthdriver.toml"
         cfg.write_text(cfg.read_text().replace("{name}", "Traits"))
         self.game = load_game(self.root)

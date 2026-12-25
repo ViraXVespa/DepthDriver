@@ -1,7 +1,7 @@
 [
   {
     "path": "CONTRIBUTING.md",
-    "bytes": 36675,
+    "bytes": 36687,
     "raises": [
       {
         "from": 33873,
@@ -1109,7 +1109,15 @@
   },
   {
     "path": "docs/ARCHITECTURE.md",
-    "bytes": 9088
+    "bytes": 9091,
+    "raises": [
+      {
+        "from": 9088,
+        "to": 9091,
+        "reason": "the scaffold template's move to templates/project (DD #1785 piece 2)",
+        "issue": "#1785"
+      }
+    ]
   },
   {
     "path": "docs/BENCHMARKS.md",
@@ -1645,7 +1653,7 @@
   },
   {
     "path": "docs/field-notes/practice/generated-files.md",
-    "bytes": 10286,
+    "bytes": 10292,
     "raises": [
       {
         "from": 8167,
@@ -1688,6 +1696,12 @@
         "to": 11216,
         "reason": "the VRAM sync (issue #2110): vram_check gains the --write mode and the Fits judgement; VRAM.md's intro and the generated-files inventory row name the write",
         "issue": "#2110"
+      },
+      {
+        "from": 10286,
+        "to": 10292,
+        "reason": "the scaffold template's move to templates/project (DD #1785 piece 2)",
+        "issue": "#1785"
       }
     ]
   },

@@ -25,7 +25,7 @@ tools/vram_check.py, and the CLI table its generator, tools/cli_doc.py):
   family is named in the table, and a family with no alias fails too, so a
   new family cannot slip in silently.
 - **Starter types.** The count of starter types, and in how many of them the
-  `pixel` action appears, lives in depthdriver/templates/game/. Prose said
+  `pixel` action appears, lives in depthdriver/templates/project/. Prose said
   13 (and "12 of 13") while the templates ship 14 (pixel in 13). Any numbered
   claim in the docs must match the templates, and the template config's
   [types] order must name exactly the type files on disk.
@@ -50,7 +50,7 @@ tools/vram_check.py, and the CLI table its generator, tools/cli_doc.py):
   added in code with no row in the doc is a report the privacy record never
   mentions, so the two lists must name exactly the same kinds.
 - **Picture checklists.** The checklist a new game ships
-  (`depthdriver/templates/game/depthdriver/style/checks.yaml`) is copied
+  (`depthdriver/templates/project/depthdriver/style/checks.yaml`) is copied
   into the minigame fixture so tests judge against what ships. The two
   files are one fact. A fixture that drifts teaches the tests a checklist
   the template no longer ships, so the bytes must stay identical.
@@ -167,7 +167,7 @@ def check_models() -> list[str]:
 
 def starter_facts() -> tuple[int, int]:
     """(how many starter types, in how many the pixel action appears)."""
-    types_dir = REPO / "depthdriver" / "templates" / "game" / "depthdriver" / "types"
+    types_dir = REPO / "depthdriver" / "templates" / "project" / "depthdriver" / "types"
     files = sorted(types_dir.glob("*.yaml"))
     with_pixel = 0
     for path in files:
@@ -180,15 +180,15 @@ def starter_facts() -> tuple[int, int]:
 
 def check_starters() -> list[str]:
     problems: list[str] = []
-    types_dir = REPO / "depthdriver" / "templates" / "game" / "depthdriver" / "types"
+    types_dir = REPO / "depthdriver" / "templates" / "project" / "depthdriver" / "types"
     total, with_pixel = starter_facts()
     template = tomllib.loads(
-        (REPO / "depthdriver" / "templates" / "game" / "depthdriver.toml").read_text(encoding="utf-8"))
+        (REPO / "depthdriver" / "templates" / "project" / "depthdriver.toml").read_text(encoding="utf-8"))
     order = template["types"]["order"]
     on_disk = sorted(p.stem for p in types_dir.glob("*.yaml"))
     if sorted(order) != on_disk:
         problems.append(
-            "depthdriver/templates/game/depthdriver.toml: the [types] order names "
+            "depthdriver/templates/project/depthdriver.toml: the [types] order names "
             f"{sorted(order)}, but the type files on disk are {on_disk}")
     docs = [REPO / "README.md", REPO / "CONTRIBUTING.md", *sorted((REPO / "docs").rglob("*.md"))]
     for path in docs:
@@ -315,7 +315,7 @@ def check_telemetry() -> list[str]:
 # The checklist a new game ships, and the minigame fixture's copy of it.
 # The fixture is how tests judge the shipped checklist, so the two files
 # are one fact and must stay byte-identical (issue #976).
-CHECKS_TEMPLATE = "depthdriver/templates/game/depthdriver/style/checks.yaml"
+CHECKS_TEMPLATE = "depthdriver/templates/project/depthdriver/style/checks.yaml"
 CHECKS_FIXTURE = "tests/fixtures/minigame/depthdriver/style/checks.yaml"
 
 

@@ -110,7 +110,7 @@ def _scratch_game(base: Path):
     dest = base / "game"
     if dest.exists():
         shutil.rmtree(dest)
-    shutil.copytree(PKG_DIR / "templates" / "game", dest)
+    shutil.copytree(PKG_DIR / "templates" / "project", dest)
     cfg = dest / "depthdriver.toml"
     cfg.write_text(cfg.read_text(encoding="utf-8").replace("{name}", "Golden capture"),
                    encoding="utf-8")

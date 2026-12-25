@@ -96,7 +96,7 @@ class GuardSteps(unittest.TestCase):
                          [cp.VENV, "tools/build_app.py", "--check"])
 
     def test_the_fresh_init_chain_stays_together(self):
-        names = step_names(cp.guard_steps(["depthdriver/templates/game/depthdriver.toml"],
+        names = step_names(cp.guard_steps(["depthdriver/templates/project/depthdriver.toml"],
                                           Path("/tmp/x"), scoped=True))
         chain = [n for n in names if "fresh" in n or n == "dd check on the fresh game"
                  or n == "build-list on the fresh game"]

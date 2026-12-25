@@ -228,7 +228,7 @@ def needs_server(case: Case) -> bool:
     # passes the art step, whose actions begin with generate).
     from depthdriver import yamlio
 
-    type_file = (PKG_DIR / "templates" / "game" / "depthdriver"
+    type_file = (PKG_DIR / "templates" / "project" / "depthdriver"
                  / "types" / f"{case.run.get('type')}.yaml")
     if not type_file.is_file():
         return False

@@ -191,7 +191,7 @@ def _step_needs_panels(type_id: str, step: str) -> bool:
     derivation reads the file the same way (cases.py)."""
     from depthdriver import PKG_DIR, yamlio
 
-    type_file = (PKG_DIR / "templates" / "game" / "depthdriver"
+    type_file = (PKG_DIR / "templates" / "project" / "depthdriver"
                  / "types" / f"{type_id}.yaml")
     if not type_file.is_file():
         return False

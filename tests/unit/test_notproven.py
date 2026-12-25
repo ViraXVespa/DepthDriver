@@ -103,7 +103,7 @@ class GapDispositions(unittest.TestCase):
         # layout-specific measures stand written down, above.
         import yaml
         path = (Path(__file__).resolve().parents[2] / "depthdriver" / "templates"
-                / "game" / "depthdriver" / "style" / "checks.yaml")
+                / "project" / "depthdriver" / "style" / "checks.yaml")
         doc = yaml.safe_load(path.read_text(encoding="utf-8"))
         scene = doc["roles"]["scene"]
         ids = [c["id"] for c in scene["checks"]]
