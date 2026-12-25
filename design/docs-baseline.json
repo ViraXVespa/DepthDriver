@@ -55,7 +55,7 @@
   },
   {
     "path": "README.md",
-    "bytes": 30728,
+    "bytes": 30729,
     "raises": [
       {
         "from": 28376,
@@ -110,12 +110,18 @@
         "to": 30734,
         "reason": "Roadmap regeneration for DD #276: multi-angle-gen flips to done with the confirmation in its want text; ROADMAP.md and the README roadmap block grow by the item's confirmation text and the refreshed counts",
         "issue": "#276"
+      },
+      {
+        "from": 30728,
+        "to": 30729,
+        "reason": "README.md rises one byte: the roadmap board-count line remade at GameRight main f9fc603d (PR #1981, the docs split); the regeneration under DD #2807 carries the raise",
+        "issue": "#2807"
       }
     ]
   },
   {
     "path": "ROADMAP.md",
-    "bytes": 111967,
+    "bytes": 111960,
     "raises": [
       {
         "from": 45915,
