@@ -85,6 +85,9 @@ export interface StudioInfo {
   /** The reader's own name from the host file's [me] name, or null
    * when none is set — the name ask's read (shell/me.ts, issue #577). */
   me: string | null;
+  /** The destinations a switched-off project use owns (issue #1780):
+   * the shell leaves them out of its map. Absent on an older serve. */
+  hidden_destinations?: string[];
 }
 
 export interface ComfyStatus {

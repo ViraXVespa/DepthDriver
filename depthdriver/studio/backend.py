@@ -155,6 +155,47 @@ class Backend(BenchmarksMixin, FeedbackMixin, RecipesMixin, ScenariosMixin, Subj
     def _layout(self) -> Layout:
         return Layout.real(self.game)
 
+    # ---- use gating: what this project does not use (issue #1780) -------------
+    def hidden_actions(self) -> dict[str, str]:
+        """The actions the Studio does not show for this game, each with
+        its plain-words reason: the project's [uses] gate for the action
+        stands closed (the mapping's action half, depthdriver/catalog/
+        uses.yaml), or the action's workflow kind is one the active
+        hardware profile leaves out on purpose. Hidden means absent
+        from the served listings — the step plans, the step states, the
+        command catalog, the recipe sheets; a hidden action's run is
+        not refused (what stays reachable by a direct ask is the
+        card's undecided point, and hiding is the decided scope)."""
+        from depthdriver.config.uses import effective_uses
+
+        uses = effective_uses(self.game, self.profile)
+        out: dict[str, str] = {}
+        for name, spec in catalog.actions().items():
+            why = uses.action_why(name)
+            if why is None:
+                kind = spec.get("workflow_kind")
+                if kind:
+                    why = profiles.left_out(kind, self.game.models, self.profile)
+            if why is not None:
+                out[name] = why
+        return out
+
+    def hidden_destinations(self) -> list[str]:
+        """The feature destinations the Studio does not show for this
+        game (issue #1780): the destinations a [uses] line owns — the
+        Smoke page and Benchmarks belong to testing, Verify to review —
+        when that line stands off. The shell reads the list on /info
+        and leaves those destinations out of its map."""
+        from depthdriver.config.uses import effective_uses
+
+        uses = effective_uses(self.game, self.profile)
+        out: list[str] = []
+        if not uses.testing:
+            out += ["smoke", "bench"]
+        if not uses.review:
+            out.append("verify")
+        return out
+
     # ---- hardware: profiles and models for this PC --------------------------------
     # The hardware family lives in studio/hardware.py (#847, the run_refs /
     # ref_rules pattern); these delegating methods keep the same names, so
