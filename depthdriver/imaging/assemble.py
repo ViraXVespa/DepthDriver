@@ -23,6 +23,21 @@ from PIL import Image
 
 FITS = ("clip", "strict")
 TOLERANCE = 1.0  # px; anchors within this of each other count as met
+# The one-shot form holds every distinct layer picture and every
+# assembled frame in memory at once; past this estimate of that hold
+# the op refuses before the load begins (issue #2535) instead of
+# dying under it, silently, server and all.
+MAX_ONE_SHOT_BYTES = 1 << 30  # 1 GiB of decoded pictures, held at once
+
+
+def spec_load(picture_sizes, frames: int, size) -> int:
+    """The decoded bytes a one-shot assembly holds at once, estimated
+    from the spec's own declarations: every distinct picture the spec
+    names (a layer's single picture counts once, however many frames
+    it spans) plus one canvas per assembled frame. `picture_sizes` is
+    one (w, h) per distinct picture; `size` is the canvas (w, h)."""
+    return (sum(w * h * 4 for w, h in picture_sizes)
+            + frames * size[0] * size[1] * 4)
 
 
 def _point(raw, what: str) -> tuple[float, float]:
