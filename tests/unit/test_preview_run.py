@@ -68,7 +68,7 @@ class PreviewRunDriver(unittest.TestCase):
         # A game that is both a DepthDriver game (the starter template)
         # and a Godot project (a project.godot at its root).
         self.root = self.tmp / "game"
-        shutil.copytree(PKG_DIR / "templates" / "game", self.root)
+        shutil.copytree(PKG_DIR / "templates" / "project", self.root)
         cfg = self.root / "depthdriver.toml"
         cfg.write_text(cfg.read_text(encoding="utf-8").replace("{name}", "Preview test"), encoding="utf-8")
         (self.root / "project.godot").write_text(
@@ -134,7 +134,7 @@ class PreviewRunDriver(unittest.TestCase):
 
     def test_no_godot_project_refuses_before_any_copying(self):
         plain = self.tmp / "plain"
-        shutil.copytree(PKG_DIR / "templates" / "game", plain)
+        shutil.copytree(PKG_DIR / "templates" / "project", plain)
         cfg = plain / "depthdriver.toml"
         cfg.write_text(cfg.read_text(encoding="utf-8").replace("{name}", "Plain"), encoding="utf-8")
         with self.assertRaises(pr.PreviewRunError) as caught:

@@ -110,7 +110,7 @@ class ProgressionFiles(unittest.TestCase):
             load_progression(game)
 
     def test_template_file_is_valid(self):
-        template = (REPO / "depthdriver" / "templates" / "game" / "depthdriver"
+        template = (REPO / "depthdriver" / "templates" / "project" / "depthdriver"
                     / "progression.yaml")
         self.root, game, _store = game_with(relations=None, progression=None)
         (self.root / "depthdriver" / "progression.yaml").write_text(

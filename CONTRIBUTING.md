@@ -404,15 +404,15 @@ Never write a number you did not measure as measured. Estimates go in `vram_est_
 ## Add a subject type
 
 Most types belong in **your game's repo** (`depthdriver/types/<id>.yaml` plus recipes); DepthDriver never needs
-to know about them. The **starter types** that `dd init` copies live in `depthdriver/templates/game/`. Add or
+to know about them. The **starter types** that `dd init` copies live in `depthdriver/templates/project/`. Add or
 change a starter type only when it is useful to any game:
 
-1. Write `depthdriver/templates/game/depthdriver/types/<id>.yaml` (schema `dd.type/1`, see
+1. Write `depthdriver/templates/project/depthdriver/types/<id>.yaml` (schema `dd.type/1`, see
    [docs/CONFIG.md](docs/CONFIG.md#type-file-ddtype1)): steps, fields (shared presets with `use:`), actions from
    `depthdriver/catalog/actions.yaml`, and `needs` (what Approve this step waits for).
-2. Add a default prompt per pictures step in `depthdriver/templates/game/depthdriver/recipes/<id>/<step>.yaml`.
+2. Add a default prompt per pictures step in `depthdriver/templates/project/depthdriver/recipes/<id>/<step>.yaml`.
 3. Add the id to `[types] order` and, if it needs one, a `[style.types.<id>]` block in
-   `depthdriver/templates/game/depthdriver.toml`.
+   `depthdriver/templates/project/depthdriver.toml`.
 4. Check it: `dd init` a temp folder, `dd check --game` it, and run `python tests/e2e/e2e.py --game` on it. The
    e2e run walks every type from Start to Send to the game.
 

@@ -180,7 +180,7 @@ def scratch_game(base: Path):
     dest = base / "game"
     if dest.exists():
         _clear_scratch(dest)
-    shutil.copytree(PKG_DIR / "templates" / "game", dest)
+    shutil.copytree(PKG_DIR / "templates" / "project", dest)
     cfg = dest / "depthdriver.toml"
     cfg.write_text(cfg.read_text(encoding="utf-8").replace("{name}", "Smoke test"), encoding="utf-8")
     project = dest / "project.godot"

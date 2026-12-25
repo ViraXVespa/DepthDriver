@@ -11,7 +11,7 @@ from depthdriver.core import catalog
 from depthdriver.config.schema import validate
 from tests.helpers import MINIGAME, REPO, cleanup, fresh_game, template_game
 
-TEMPLATE = REPO / "depthdriver" / "templates" / "game"
+TEMPLATE = REPO / "depthdriver" / "templates" / "project"
 
 
 class Discovery(unittest.TestCase):

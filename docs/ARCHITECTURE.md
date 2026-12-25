@@ -30,7 +30,7 @@ depthdriver/cli/runner.py        shared tool plumbing: text or --json output, ex
 depthdriver/catalog/             actions.yaml (every studio action, plain words, milestone), fields.yaml (presets)
 depthdriver/studio/              server.py (HTTP, PIN), api.py (routes), backend.py (real mode),
                                  sim.py + fakes.py (practice mode), web/ (the phone page, no build step)
-depthdriver/templates/game/      what dd init copies
+depthdriver/templates/project/      what dd init copies
 workflows/                       catalog.yaml and the saved ComfyUI workflows (still/, edit/, review/, mesh/, refine/, tile/, audio/)
 profiles/                        hardware profiles (8gb, 12gb, 16gb reference, 24gb); see VRAM.md
 schemas/                         JSON Schema for every file DepthDriver reads or writes

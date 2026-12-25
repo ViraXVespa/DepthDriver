@@ -1,4 +1,4 @@
-# DepthDriver game config. See docs/CONFIG.md in DepthDriver for every key.
+# DepthDriver project config. See docs/CONFIG.md in DepthDriver for every key.
 schema = "dd.config/1"
 name = "{name}"
 # id = "my-game-1a2b3c4d"   # the project's fixed identity: `dd init` writes one at setup and
@@ -8,14 +8,14 @@ depthdriver = ">=0.1"
 [paths]
 content = "depthdriver"            # types, recipes, style, subjects (committed)
 wip = "depthdriver/wip"            # scratch (gitignored)
-export = "depthdriver/export"      # what the game reads
+export = "depthdriver/export"      # what the project reads
 
 [types]
 order = ["character", "customization", "npc", "enemy", "sub-boss", "boss", "equipment", "item", "projectile", "decoration", "resource", "area", "biome", "building", "ui", "vfx", "lore", "story-scene"]
 
 # Where subject records live. "sqlite" keeps them in one database file
 # (depthdriver/subjects.sqlite, committed like the records were); "files"
-# keeps one JSON file per subject under depthdriver/subjects/. A game with
+# keeps one JSON file per subject under depthdriver/subjects/. A project with
 # records already on disk as files keeps using them until it migrates with
 # `dd data migrate-store --to sqlite`. On sqlite, `dd data changelog`
 # renders the store's change record as readable markdown history for git.
@@ -26,15 +26,15 @@ backend = "sqlite"
 
 [export]
 # targets = ["godot"]   # the delivery list: the targets one send writes (plain-files is the other target that exists); absent, the send writes the Godot subject export alone
-canvas_px = 128          # size the game draws one frame or icon at
+canvas_px = 128          # size the project draws one frame or icon at
 source_px = 256          # size pictures are made at, before the finish pass (128/256 suit pixel art; raise both for painted or HD art)
 pixels_per_metre = 128
 
 [style]
-# Game-wide style lock: goes in front of every prompt. Describe YOUR game's look; DepthDriver assumes no style.
-# Examples: "Pixel art, readable at 128 pixels, flat colors, dark outline." (a pixel-art game)
-#           "Hand-painted look, soft light, muted earthy colors." (a painted game)
-prompt = "Game art, one clear subject, clean readable silhouette, consistent lighting, no text, no border."
+# Project-wide style lock: goes in front of every prompt. Describe YOUR project's look; DepthDriver assumes no style.
+# Examples: "Pixel art, readable at 128 pixels, flat colors, dark outline." (a pixel-art project)
+#           "Hand-painted look, soft light, muted earthy colors." (a painted project)
+prompt = "Project art, one clear subject, clean readable silhouette, consistent lighting, no text, no border."
 negative = ""
 refs = []
 # loras = [{name = "my-style.safetensors", strength = 0.8}]  # LoRA files the style lock names; the files stay on your PC, only the names live here
@@ -100,13 +100,13 @@ mode = "extend"
 prompt = "One effect burst, centered, plain background."
 
 [style.types.story-scene]
-# Story scenes are a different register on purpose: this lock REPLACES the game
-# lock above instead of extending it, so scene panels do not read as game art.
+# Story scenes are a different register on purpose: this lock REPLACES the project
+# lock above instead of extending it, so scene panels do not read as the project's usual art.
 mode = "replace"
 prompt = "A cinematic story panel: a painted illustration, soft painterly light, rich detail, staged like a film still, no text, no border."
-negative = "pixel art, game sprite, flat magenta background, icon, screenshot, text, letters, watermark, border, frame"
+negative = "pixel art, sprite, flat magenta background, icon, screenshot, text, letters, watermark, border, frame"
 
-# Which execution route makes this game's media (issue #1808). Left commented out on purpose: a run
+# Which execution route makes this project's media (issue #1808). Left commented out on purpose: a run
 # takes the local ComfyUI route unless a route is declared here or named per run. To run generation
 # on an agent's own image/video tools instead, declare the agent route and what its tools can do —
 # the declaration is made at setup, and a step the declared tools cannot satisfy is named at
@@ -121,7 +121,7 @@ negative = "pixel art, game sprite, flat magenta background, icon, screenshot, t
 # Which model each job uses. Left commented out on purpose: your machine's hardware profile picks models that
 # fit it. Uncomment a line (and the [models] heading) to pin that job to one model on every machine.
 # The profile default for still and edit is FLUX.2 klein base 4B (Apache-2.0). NOTE: Qwen-Image is under a
-# NON-COMMERCIAL license, so pin it for still/edit only for a game you will not sell.
+# NON-COMMERCIAL license, so pin it for still/edit only for a project you will not sell.
 # [models]
 # still = "klein-base-4b"
 # edit = "klein-base-4b-edit"
@@ -135,7 +135,7 @@ negative = "pixel art, game sprite, flat magenta background, icon, screenshot, t
 # actions = ["edit", "body", "smooth"]
 # reason = "The approved model. Never regenerated from the studio."
 
-# What the game already uses; each slot is done once a subject with that id is sent to the game.
+# What the project already uses; each slot is done once a subject with that id is sent to the project.
 # [[coverage]]
 # type = "enemy"
 # files = "assets/enemies/*.png"

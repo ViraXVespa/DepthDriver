@@ -187,7 +187,7 @@ def tune_checks() -> dict:
     from depthdriver import PKG_DIR
     from depthdriver import yamlio
 
-    doc = yamlio.load(PKG_DIR / "templates" / "game" / "depthdriver" / "style" / "checks.yaml") or {}
+    doc = yamlio.load(PKG_DIR / "templates" / "project" / "depthdriver" / "style" / "checks.yaml") or {}
     doc = dict(doc)
     roles = dict(doc.get("roles") or {})
     roles[TUNE_ROLE] = {
