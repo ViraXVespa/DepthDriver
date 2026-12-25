@@ -5328,7 +5328,7 @@
   },
   {
     "path": "tools/check_pr.py",
-    "bytes": 44597,
+    "bytes": 44602,
     "raises": [
       {
         "from": 29729,
@@ -5380,7 +5380,7 @@
       },
       {
         "from": 40896,
-        "to": 44597,
+        "to": 44602,
         "reason": "DD #2843: the board slimming \u2014 the check runner's measured shard weights and the committed table they balance by",
         "issue": "#2843"
       }
