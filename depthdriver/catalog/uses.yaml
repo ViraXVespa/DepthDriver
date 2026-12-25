@@ -13,9 +13,18 @@
 # Author ruled on #1779 (characters, backgrounds, effects, sound).
 #
 # `dd check` fails when a workflow kind in the catalog has no row here,
-# so a new kind cannot ship ungated. The action half of the mapping —
-# which toggle gates each Studio action — joins this file with the
-# Studio's use gating (issue #1780), in this same shape.
+# so a new kind cannot ship ungated.
+#
+# The actions: half is the Studio's half of the mapping (issue #1780):
+# which toggle gates each Studio action, in the same shape — a gate
+# names one [uses] line or "always", and an animation gate names the
+# animation value that carries the action (no value: the action serves
+# animation as such, and is gated only by an empty animation list).
+# An action whose workflow kind stands gated above usually carries
+# the same gate here; where the action's own purpose says otherwise
+# (smooth makes the 3D body though its workflow kind is still), the
+# action's gate is its own. `dd check` fails when an action in the
+# catalog has no row here, so a new action cannot ship ungated either.
 schema: dd.uses-map/1
 kinds:
   still:           {gate: always, media_for: [characters, backgrounds, effects]}
@@ -32,3 +41,44 @@ kinds:
   audio:           {gate: sound, media_for: [sound]}
   video:           {gate: video, media_for: [characters, backgrounds, effects]}
   segment:         {gate: animation, value: cutout, media_for: [characters, effects]}
+actions:
+  reference:    {gate: review}
+  generate:     {gate: always}
+  tune:         {gate: review}
+  review:       {gate: review}
+  frame:        {gate: always}
+  proportion:   {gate: always}
+  smooth:       {gate: bodies}
+  turnaround:   {gate: always}
+  body:         {gate: bodies}
+  mesh:         {gate: bodies}
+  edit:         {gate: bodies}
+  variant:      {gate: always}
+  icon:         {gate: always}
+  overlay:      {gate: paperdoll}
+  tile:         {gate: world}
+  wang:         {gate: world}
+  keyframes:    {gate: animation}
+  animate:      {gate: animation, value: rig3d}
+  rig:          {gate: bodies}
+  cutout:       {gate: animation, value: cutout}
+  i2v:          {gate: video}
+  flatanim:     {gate: animation, value: frames}
+  film:         {gate: video}
+  guide-redraw: {gate: animation, value: frames}
+  pixel:        {gate: always}
+  palette-snap: {gate: always}
+  normal-map:   {gate: always}
+  material-maps: {gate: always}
+  unfake:       {gate: always}
+  majority-vote: {gate: always}
+  lone-cleanup: {gate: always}
+  outline:      {gate: always}
+  shade-steps:  {gate: always}
+  sheet:        {gate: animation}
+  ingest:       {gate: source_material}
+  sound:        {gate: sound}
+  preview:      {gate: always}
+  preview-run:  {gate: gameplay}
+  export:       {gate: always}
+  correct:      {gate: review}

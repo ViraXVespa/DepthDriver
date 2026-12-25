@@ -33,14 +33,21 @@ class InfoMixin:
         from depthdriver.studio.backend import SETTING_KEYS, VIEWS, who
 
         types = self.game.type_ids()
+        # Use gating (issue #1780): the actions this project does not
+        # use are absent from the plan and the command catalog the page
+        # reads, and the destinations a switched-off use owns are
+        # named for the shell to leave out of its map.
+        hidden = self.hidden_actions()
         return {
             "simulated": self.simulated,
             "game": self.game.name,
             "types": types,
             "type_meta": {t: {"label": self.game.types[t]["label"], "note": self.game.types[t].get("note", ""),
                               "flag_linked": self.game.flag_linked(t)} for t in types},
-            "commands": self.commands,
-            "steps": {t: flow.plan(self.game, t) for t in types},
+            "commands": {a: row for a, row in self.commands.items() if a not in hidden},
+            "steps": {t: [{**row, "actions": [a for a in row["actions"] if a not in hidden]}
+                          for row in flow.plan(self.game, t)] for t in types},
+            "hidden_destinations": self.hidden_destinations(),
             "action_labels": flow.action_labels(),
             "registry": self.registry(),
             "setting_keys": list(SETTING_KEYS),

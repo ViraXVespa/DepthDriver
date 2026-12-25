@@ -10,9 +10,13 @@ import { ALL, type Destination } from "./destinations";
 // not landed yet open in the current studio, which still serves them.
 export function Menu({
   practice,
+  hidden,
   onClose,
 }: {
   practice: boolean;
+  /** Destinations a switched-off project use owns (issue #1780):
+   * absent from the map, like everywhere else in the shell. */
+  hidden?: ReadonlySet<string>;
   onClose: () => void;
 }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
@@ -71,7 +75,7 @@ export function Menu({
           animation: "dd-view-in var(--dur-2) var(--ease-out)",
         }}
       >
-        {ALL.map(row)}
+        {ALL.filter((d) => !hidden?.has(d.key)).map(row)}
       </nav>
     </>
   );
