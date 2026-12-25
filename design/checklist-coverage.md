@@ -85,7 +85,7 @@ Not on `fill`, `plan`, or `place`, which are not a picture of one
 subject's body.
 
 The build edits the shipped template
-`depthdriver/templates/game/depthdriver/style/checks.yaml` and copies
+`depthdriver/templates/project/depthdriver/style/checks.yaml` and copies
 it onto the minigame fixture. Those two files stay byte-identical,
 which `docs_check` already holds.
 

@@ -288,17 +288,17 @@ class TemplateShape(RootCase):
         with self.assertRaises(RunError):
             recipe_size({"size": "wide"})
 
-    def test_scene_style_lock_replaces_the_game_lock(self):
+    def test_scene_style_lock_replaces_the_project_lock(self):
         # The design's distinct treatment: the scene type's lock is replace-mode,
-        # so a panel prompt starts from the scene look alone — the game lock's
-        # words never reach it — while an ordinary type extends the game lock.
+        # so a panel prompt starts from the scene look alone — the project lock's
+        # words never reach it — while an ordinary type extends the project lock.
         scene = self.game.style_for("story-scene")
         self.assertEqual(scene["mode"], "replace")
         self.assertIn("cinematic story panel", scene["prompt"])
-        self.assertNotIn("Game art", scene["prompt"])
+        self.assertNotIn("Project art", scene["prompt"])
         npc = self.game.style_for("npc")
         self.assertEqual(npc["mode"], "extend")
-        self.assertIn("Game art", npc["prompt"])
+        self.assertIn("Project art", npc["prompt"])
 
 
 class RoundTrip(unittest.TestCase):

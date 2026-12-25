@@ -1098,7 +1098,7 @@ relations:
         from depthdriver.core.check import run_check
         from tests.helpers import REPO
 
-        root = fresh_game(REPO / "depthdriver" / "templates" / "game")
+        root = fresh_game(REPO / "depthdriver" / "templates" / "project")
         try:
             cfg = root / "depthdriver.toml"
             cfg.write_text(cfg.read_text(encoding="utf-8").replace("{name}", "Sweep"),
@@ -1229,7 +1229,7 @@ relations:
         # relation's links across the whole game.
         from tests.helpers import REPO
 
-        root = fresh_game(REPO / "depthdriver" / "templates" / "game")
+        root = fresh_game(REPO / "depthdriver" / "templates" / "project")
         try:
             cfg = root / "depthdriver.toml"
             cfg.write_text(cfg.read_text(encoding="utf-8").replace("{name}", "Query"),
@@ -1308,7 +1308,7 @@ class PairRecords(RootCase):
     def setUp(self):
         from tests.helpers import REPO
 
-        self.root = fresh_game(REPO / "depthdriver" / "templates" / "game")
+        self.root = fresh_game(REPO / "depthdriver" / "templates" / "project")
         cfg = self.root / "depthdriver.toml"
         cfg.write_text(cfg.read_text(encoding="utf-8").replace("{name}", "Pairs"),
                        encoding="utf-8")
@@ -1746,7 +1746,7 @@ class AboutAcceptance(RootCase):
     def setUp(self):
         from tests.helpers import REPO
 
-        self.root = fresh_game(REPO / "depthdriver" / "templates" / "game")
+        self.root = fresh_game(REPO / "depthdriver" / "templates" / "project")
         cfg = self.root / "depthdriver.toml"
         cfg.write_text(cfg.read_text(encoding="utf-8").replace("{name}", "About"),
                        encoding="utf-8")
@@ -2048,7 +2048,7 @@ class PhaseAcceptance(RootCase):
     def setUp(self):
         from tests.helpers import REPO
 
-        self.root = fresh_game(REPO / "depthdriver" / "templates" / "game")
+        self.root = fresh_game(REPO / "depthdriver" / "templates" / "project")
         cfg = self.root / "depthdriver.toml"
         cfg.write_text(cfg.read_text(encoding="utf-8").replace("{name}", "Phases"),
                        encoding="utf-8")
@@ -2345,7 +2345,7 @@ class KindAcceptance(RootCase):
     def setUp(self):
         from tests.helpers import REPO
 
-        self.root = fresh_game(REPO / "depthdriver" / "templates" / "game")
+        self.root = fresh_game(REPO / "depthdriver" / "templates" / "project")
         cfg = self.root / "depthdriver.toml"
         cfg.write_text(cfg.read_text(encoding="utf-8").replace("{name}", "Kinds"),
                        encoding="utf-8")
