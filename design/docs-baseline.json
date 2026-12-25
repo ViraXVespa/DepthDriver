@@ -217,7 +217,7 @@
   },
   {
     "path": "design/code-map.md",
-    "bytes": 14707,
+    "bytes": 14719,
     "raises": [
       {
         "from": 12272,
@@ -464,6 +464,12 @@
         "to": 15053,
         "reason": "the generated cure in the walkthrough's course: the code-map render's lines and the roadmap render's badge line (DD #1783)",
         "issue": "#1783"
+      },
+      {
+        "from": 14707,
+        "to": 14719,
+        "reason": "Grouping 23 slice 2 (DD #2554): the code-map's render gains the lock schedule's module row, growing the map past its recorded size",
+        "issue": "#2554"
       }
     ]
   },
@@ -845,7 +851,7 @@
   },
   {
     "path": "design/story-scenes.md",
-    "bytes": 54042,
+    "bytes": 55637,
     "raises": [
       {
         "from": 20357,
@@ -948,6 +954,12 @@
         "to": 54042,
         "reason": "Grouping 23 slice 1 (DD #2553, DD #2584): the lettering and fills tables, their resolution and scene checks, the design record, and their tests grow the files they stand in",
         "issue": "#2553"
+      },
+      {
+        "from": 54042,
+        "to": 55637,
+        "reason": "Grouping 23 slice 2 (DD #2554) merged over slice 1's landing: the lock schedule's growth re-banked record by record under the current pair",
+        "issue": "#2554"
       }
     ]
   },
