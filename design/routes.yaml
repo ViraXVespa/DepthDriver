@@ -319,11 +319,21 @@ doors:
   output-targets:
     file: design/output-targets.md
     read_when: "the output-target seam: one send writes every delivery target, and the Godot subject export is the first"
-    systems: [Core store & flow]
+    systems: [Core store & flow, Godot delivery, Export]
     jobs:
       seam: design/output-targets.md
       godot: design/output-targets.md
       plain-files: design/output-targets.md
+  project-uses:
+    file: design/project-uses.md
+    read_when: "project uses: the [uses] declaration, the one resolver, the mapping file, presets and the init tree"
+    systems: [Config & host, Setup]
+    jobs:
+      declaration: design/project-uses.md
+      resolver: design/project-uses.md
+      mapping: design/project-uses.md
+      presets: design/project-uses.md
+      init-tree: design/project-uses.md
   scenarios:
     file: design/scenarios.md
     read_when: "scenario routing: from a plain-words ask to the combination of features that reaches it"
@@ -354,6 +364,15 @@ doors:
       art-pipeline: design/story-scenes.md
       delivery: design/story-scenes.md
       setup: design/story-scenes.md
+  subject-operations:
+    file: design/subject-operations.md
+    read_when: "subject operations and the agent surface: the shared layer under the core, one writer per operation, and the layer map"
+    systems: [Core store & flow, MCP server]
+    jobs:
+      shared-layer: design/subject-operations.md
+      one-writer: design/subject-operations.md
+      agent-package: design/subject-operations.md
+      layer-map: design/subject-operations.md
   suite-map:
     file: design/suite-map.md
     read_when: "which code-map row a suite proves: the suite-to-address record standing beside the code-map"
@@ -403,13 +422,9 @@ doors:
 #   generators; governed by protocol/ and the checks' own
 #   contracts, not by a design doc.
 doorless_systems:
-  - Config & host
-  - Setup
   - Golden live runs
   - Sizes
   - Mesh
   - Clip
   - Blender scripts
-  - Godot delivery
-  - Export
   - Repo tooling
