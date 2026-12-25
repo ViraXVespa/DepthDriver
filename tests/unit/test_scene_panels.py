@@ -42,7 +42,7 @@ def filled_store(root, panels=None, beats=None, variants=None,
                  environments=None, placements=None, props=None,
                  parts=None, forms=None, entities=None,
                  animations=None, details=None, lettering=None,
-                 fills=None) -> Store:
+                 fills=None, locks=None) -> Store:
     game = load_game(root)
     store = Store(game, Layout.real(game))
     store.create("story-scene", "Caught at the Bins", "caught-at-the-bins")
@@ -68,6 +68,8 @@ def filled_store(root, panels=None, beats=None, variants=None,
         panel_data["lettering"] = lettering
     if fills is not None:
         panel_data["fills"] = fills
+    if locks is not None:
+        panel_data["locks"] = locks
     doc["sections"]["panels"]["data"] = panel_data
     doc["sections"]["script"]["data"] = {
         "beats": BEATS if beats is None else beats}
@@ -688,6 +690,95 @@ class DetailGraph(RootCase):
         self.assertTrue(any("names panel 'doorway'" in p
                             and "does not declare" in p
                             for p in problems), problems)
+
+
+LOCKS = [
+    {"layer": "frame", "lock": "polished-chibi"},
+    {"layer": "frame", "lock": "watercolor wash", "at": "caught"},
+    {"layer": "subject", "lock": "muted anime", "at": "caught"},
+    {"layer": "detail", "lock": "caption house"},
+]
+
+
+class LockGraph(RootCase):
+    """The scene's lock schedule (issue #2554) is judged like its
+    other declarations: the layer in its vocabulary, the lock's
+    name standing, a switch's panel declared, one home lock per
+    layer, and one switch per layer at any one panel."""
+
+    def setUp(self):
+        self.roots = []
+
+    def tearDown(self):
+        for root in self.roots:
+            cleanup(root)
+        super().tearDown()
+
+    def problems(self, **kw):
+        root = template_game(f"Scene locks {len(self.roots) + 1}")
+        self.roots.append(root)
+        self.root = root
+        return dialog_problems(filled_store(root, **kw))
+
+    def test_a_well_formed_schedule_is_clean(self):
+        self.assertEqual(self.problems(locks=LOCKS), [])
+
+    def test_a_layer_outside_the_vocabulary_is_a_problem(self):
+        problems = self.problems(locks=[
+            {"layer": "backdrop", "lock": "polished-chibi"}])
+        self.assertTrue(any("names layer 'backdrop'" in p
+                            and "is not one of" in p
+                            for p in problems), problems)
+
+    def test_a_row_naming_no_lock_is_a_problem(self):
+        problems = self.problems(locks=[{"layer": "frame"}])
+        self.assertTrue(any("names no lock" in p for p in problems),
+                        problems)
+
+    def test_a_switch_at_an_undeclared_panel_is_a_problem(self):
+        problems = self.problems(locks=[
+            {"layer": "frame", "lock": "watercolor wash",
+             "at": "doorway"}])
+        self.assertTrue(any("switches at panel 'doorway'" in p
+                            and "does not declare" in p
+                            for p in problems), problems)
+
+    def test_a_second_home_lock_for_a_layer_is_a_problem(self):
+        problems = self.problems(locks=LOCKS + [
+            {"layer": "frame", "lock": "rough painterly"}])
+        self.assertTrue(any("second home lock for the frame layer" in p
+                            for p in problems), problems)
+
+    def test_a_home_lock_on_another_layer_is_clean(self):
+        # LOCKS already carries home locks on the frame and detail
+        # layers: a home stands once per layer, not once per scene.
+        self.assertEqual(self.problems(locks=LOCKS), [])
+
+    def test_two_switches_at_one_panel_on_one_layer_is_a_problem(self):
+        problems = self.problems(locks=LOCKS + [
+            {"layer": "frame", "lock": "neon line art", "at": "caught"}])
+        self.assertTrue(any("where another switch already stands" in p
+                            for p in problems), problems)
+
+    def test_switches_at_one_panel_on_two_layers_are_clean(self):
+        # LOCKS switches the frame and subject layers both at
+        # "caught": a switch stands once per layer at a panel.
+        self.assertEqual(self.problems(locks=LOCKS), [])
+
+
+ENVIRONMENTS = [
+    {"id": "village", "description": "A cobbled village green at dawn.",
+     "art": "village-green", "horizon": 0.4, "depth_scale": 0.5},
+]
+LAYER_PANELS = [
+    dict(PANELS[0], environment="village"),
+    PANELS[1],
+]
+PLACEMENTS = [
+    {"panel": "caught", "subject": "guild-receptionist", "x": 0.8,
+     "y": 0.5, "depth": "foreground", "height": 0.6, "scale": 2},
+]
+
 
 
 LETTERING = [

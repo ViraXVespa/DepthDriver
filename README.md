@@ -280,9 +280,9 @@ kept in [docs/FUTURE-WORK.md](docs/FUTURE-WORK.md) until someone with that hardw
 ![roadmap](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/ViraXVespa/DepthDriver/main/roadmap-badge.json)
 
 <!-- roadmap:begin -->
-**176 of 296 pieces done (59%), and 2 in the holding pen (5 done).**
+**184 of 296 pieces done (62%), and 2 in the holding pen (5 done).**
 
-██████░░░░ 59%
+██████░░░░ 62%
 
 - M11 — The second clear: the enlarged smoke set run clean end to end on current code, and the readiness declaration: 34 of 40 done (In Progress)
 - M12 — Generation in production, re-scoped: the focused test set first, then the game's content program on the new serving layer: 2 of 17 done (In Progress)
@@ -290,15 +290,15 @@ kept in [docs/FUTURE-WORK.md](docs/FUTURE-WORK.md) until someone with that hardw
 - M14 — The front door kept current: the README's proved-capabilities account, updated as proof lands: 1 of 1 done (Done)
 - M15 — GameRight adopted: the roadmap, protocol, code map, design documentation and changelog on GameRight's machinery: 15 of 15 done (Done)
 - M16 — The serving layer moved: the studio on FastAPI + uvicorn, migrated slice by slice: 4 of 4 done (Done)
-- M17 — The studio front-end rebuilt: a full SPA, landed surface by surface: 28 of 38 done (In Progress)
+- M17 — The studio front-end rebuilt: a full SPA, landed surface by surface: 32 of 38 done (In Progress)
 - M18 — The contest findings: the agent-surface and data-model gaps the contest stress test surfaced, closed: 8 of 12 done (In Progress)
 - M19 — The refs system: planned ref trees and pools, scenario rules, generated gap fills: 7 of 8 done (In Progress)
 - M20 — Stream exclusion: named datastreams a consumer can switch off at the store: 3 of 4 done (In Progress)
 - M21 — The relation model completed: vocabulary, prop grammar, and queryable links: 2 of 5 done (In Progress)
 - M22 — The MT test set: the game's own characters in the game's art style, generated through DD and standing in the game: 0 of 3 done (Audited)
-- M23 — The VL tuning line: every judging surface tuned against known-verdict material and passing its stated bar before its verdicts count: 3 of 9 done (In Progress)
+- M23 — The VL tuning line: every judging surface tuned against known-verdict material and passing its stated bar before its verdicts count: 5 of 9 done (In Progress)
 - M24 — Mesh judging: the mesh surface’s corpus and bar, and the verdicts held on them re-earned: 4 of 8 done (In Progress)
-- M25 — The door/job organization: the ground-up reassessment’s DepthDriver carries — the address restored, the blocked set disposed: 11 of 18 done (In Progress)
+- M25 — The door/job organization: the ground-up reassessment’s DepthDriver carries — the address restored, the blocked set disposed: 13 of 18 done (In Progress)
 - M26 — House tooling and CI: the tree’s own machinery, checks and records kept true: 10 of 21 done (In Progress)
 - M27 — Queue and watcher machinery: the laptop queue, the self-feeding feeder and the smoke watcher’s standing machinery: 3 of 6 done (In Progress)
 - M28 — Drivers, imaging and generation wiring: the generation routes and image machinery the studio drives: 16 of 27 done (In Progress)
