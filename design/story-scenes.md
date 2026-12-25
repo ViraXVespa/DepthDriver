@@ -565,6 +565,34 @@ scope (the scene-wide row and a panel-named row of the same
 name are the declaration and its override, not a duplication),
 and every panel a row names declared.
 
+**Scene-level notation law (issue #2623).** The action
+notation is judged twice: per panel, by the check that reads
+each row's text on its own, and over the scene, by a pass that
+reads the panels together in order, their notation parsed as
+one body — the harvest's scene-level law, which no per-panel
+check can state. Three rules. An action stated as an action in
+exactly one panel of the scene: the same step, the same actor
+and the same action words, standing in two panels plays the
+beat twice, and the pass names both panels; what no panel
+states it does not judge — written in none, a beat never
+happens, and no read of the scene can name it, the law's
+stated limit. Hand state restated across panels: a step whose
+[with: …] names a hand holding a prop states that panel's
+holding, and a later panel restating the prop in a different
+hand, or a different holder's, with no [ends: …] on the step
+spelling the handoff, is a prop changing hands undeclared —
+the latest statement stands as the state the next panel is
+judged against, because hand state is restated, never assumed
+carried. A placed prop moves only through an action: a prop
+key declared in a later panel with different look text, and no
+action step in that panel naming the prop, is a continuity
+break; an identical restatement is the same declaration and
+stands clean. A panel whose notation does not parse is skipped
+by the pass — its broken lines already stand reported by the
+per-panel check, and law judged over a misread body would name
+the wrong panels. The tree's standing scenes read clean under
+the pass.
+
 **Treatments on a scene (issue #2550).** A scene may also author
 *treatments*: named effects over a span of the scene — a style shift,
 chromatic aberration, a colour grade, grain, glitch, monochrome,
