@@ -147,175 +147,6 @@ jobs:
           git diff --name-status "$BASE_REF...HEAD" > "$RUNNER_TEMP/change.diff"
           gameright doc changelog check --root . --diff "$RUNNER_TEMP/change.diff" --base-ref "$BASE_REF"
 
-  roadmap:
-    runs-on: ubuntu-latest
-    # The check reads the board through `gh` — the
-    # cited issues' live states — so this job carries
-    # issues: read and hands its steps the run's token.
-    # checks: write is for the skip verdict's companion
-    # check run; a job-level block replaces the
-    # workflow's permissions, so contents: read is
-    # restated.
-    permissions:
-      contents: read
-      issues: read
-      checks: write
-    steps:
-      # Depth 2 on purpose: the checks read the tree; the
-      # gate's three-dot diff needs the merge commit and
-      # its first parent, which depth 2 carries.
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 2
-      - id: gate
-        name: Is this surface touched by this change?
-        run: |
-          if [ "${{ github.event_name }}" != "pull_request" ]; then
-            echo "run=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "run=$(python3 tools/affected_tests.py --base ${{ github.event.pull_request.base.sha }} --guard roadmap)" >> "$GITHUB_OUTPUT"
-          fi
-      - name: Surface not touched by this change
-        if: steps.gate.outputs.run == 'false'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          echo "This change touches no roadmap input (tools/affected_tests.py GUARD_INPUTS); the check runs in full on manual runs, on pushes to the default branch, and on changes to the surface's own inputs."
-          {
-            echo "## SKIPPED — the roadmap check did not run"
-            echo
-            echo "This change touches no roadmap input (tools/affected_tests.py GUARD_INPUTS); the check runs in full on manual runs, on pushes to the default branch, and on changes to the surface's own inputs. This job's green check means \"not needed for this change\", not \"passed\"."
-          } >> "$GITHUB_STEP_SUMMARY"
-          echo "::warning title=roadmap SKIPPED::The roadmap check did not run for this change (the guard gate); this job's green check is a skip, not a pass."
-          head_sha="${{ github.event.pull_request.head.sha }}"
-          if [ -z "$head_sha" ]; then head_sha="${{ github.sha }}"; fi
-          payload="$RUNNER_TEMP/skip-check-run-roadmap.json"
-          jq -n \
-            --arg name "roadmap — SKIPPED (not run)" \
-            --arg head_sha "$head_sha" \
-            --arg details_url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}" \
-            --arg external_id "skip-${{ github.run_id }}-${{ github.run_attempt }}-roadmap" \
-            --arg title "SKIPPED — the roadmap check did not run" \
-            --arg summary "The guard gate (tools/affected_tests.py GUARD_INPUTS) found no roadmap input in this change, so the roadmap job succeeded without running the check. Its green check is this skip, not a pass; the job summary carries the full verdict." \
-            '{name: $name, head_sha: $head_sha, status: "completed", conclusion: "skipped", details_url: $details_url, external_id: $external_id, output: {title: $title, summary: $summary}}' \
-            > "$payload"
-          if ! gh api "repos/${{ github.repository }}/check-runs" --method POST --input "$payload" > /dev/null; then
-            echo "The companion SKIPPED check run could not be posted (the token may lack checks: write, e.g. on a fork PR); the job summary above still carries the verdict."
-          fi
-      - uses: actions/setup-python@v5
-        if: steps.gate.outputs.run == 'true'
-        with:
-          python-version: "3.15"
-          cache: pip
-          cache-dependency-path: tools/coupling.py
-      - uses: actions/checkout@v4
-        if: steps.gate.outputs.run == 'true'
-        with:
-          repository: ViraXVespa/GameRight
-          ref: main
-          path: .coupling/GameRight
-      - name: Install gameright (coupled tree)
-        if: steps.gate.outputs.run == 'true'
-        run: |
-          python3 tools/coupling.py setup --partner-path .coupling/GameRight --partner gameright --current --no-config
-      - name: Report the installed gameright version
-        if: steps.gate.outputs.run == 'true'
-        run: |
-          version=$(python3 -m pip show gameright-core | sed -n 's/^Version: //p')
-          if [ -z "$version" ]; then
-            echo "The installed gameright version could not be named; a check that cannot name the version it judges with must not pass."
-            exit 1
-          fi
-          echo "gameright $version"
-          echo "gameright $version" >> "$GITHUB_STEP_SUMMARY"
-      - name: Check the roadmap
-        if: steps.gate.outputs.run == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gameright doc roadmap check --root .
-
-  code-map:
-    runs-on: ubuntu-latest
-    # checks: write is for the skip verdict's companion
-    # check run; a job-level block replaces the workflow's
-    # permissions, so contents: read is restated.
-    permissions:
-      contents: read
-      checks: write
-    steps:
-      # Depth 2 on purpose: the checks read the tree; the
-      # gate's three-dot diff needs the merge commit and
-      # its first parent, which depth 2 carries.
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 2
-      - id: gate
-        name: Is this surface touched by this change?
-        run: |
-          if [ "${{ github.event_name }}" != "pull_request" ]; then
-            echo "run=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "run=$(python3 tools/affected_tests.py --base ${{ github.event.pull_request.base.sha }} --guard code_map)" >> "$GITHUB_OUTPUT"
-          fi
-      - name: Surface not touched by this change
-        if: steps.gate.outputs.run == 'false'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          echo "This change touches no code_map input (tools/affected_tests.py GUARD_INPUTS); the check runs in full on manual runs, on pushes to the default branch, and on changes to the surface's own inputs."
-          {
-            echo "## SKIPPED — the code map check did not run"
-            echo
-            echo "This change touches no code_map input (tools/affected_tests.py GUARD_INPUTS); the check runs in full on manual runs, on pushes to the default branch, and on changes to the surface's own inputs. This job's green check means \"not needed for this change\", not \"passed\"."
-          } >> "$GITHUB_STEP_SUMMARY"
-          echo "::warning title=code-map SKIPPED::The code map check did not run for this change (the guard gate); this job's green check is a skip, not a pass."
-          head_sha="${{ github.event.pull_request.head.sha }}"
-          if [ -z "$head_sha" ]; then head_sha="${{ github.sha }}"; fi
-          payload="$RUNNER_TEMP/skip-check-run-code-map.json"
-          jq -n \
-            --arg name "code-map — SKIPPED (not run)" \
-            --arg head_sha "$head_sha" \
-            --arg details_url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}" \
-            --arg external_id "skip-${{ github.run_id }}-${{ github.run_attempt }}-code-map" \
-            --arg title "SKIPPED — the code map check did not run" \
-            --arg summary "The guard gate (tools/affected_tests.py GUARD_INPUTS) found no code_map input in this change, so the code-map job succeeded without running the check. Its green check is this skip, not a pass; the job summary carries the full verdict." \
-            '{name: $name, head_sha: $head_sha, status: "completed", conclusion: "skipped", details_url: $details_url, external_id: $external_id, output: {title: $title, summary: $summary}}' \
-            > "$payload"
-          if ! gh api "repos/${{ github.repository }}/check-runs" --method POST --input "$payload" > /dev/null; then
-            echo "The companion SKIPPED check run could not be posted (the token may lack checks: write, e.g. on a fork PR); the job summary above still carries the verdict."
-          fi
-      - uses: actions/setup-python@v5
-        if: steps.gate.outputs.run == 'true'
-        with:
-          python-version: "3.15"
-          cache: pip
-          cache-dependency-path: tools/coupling.py
-      - uses: actions/checkout@v4
-        if: steps.gate.outputs.run == 'true'
-        with:
-          repository: ViraXVespa/GameRight
-          ref: main
-          path: .coupling/GameRight
-      - name: Install gameright (coupled tree)
-        if: steps.gate.outputs.run == 'true'
-        run: |
-          python3 tools/coupling.py setup --partner-path .coupling/GameRight --partner gameright --current --no-config
-      - name: Report the installed gameright version
-        if: steps.gate.outputs.run == 'true'
-        run: |
-          version=$(python3 -m pip show gameright-core | sed -n 's/^Version: //p')
-          if [ -z "$version" ]; then
-            echo "The installed gameright version could not be named; a check that cannot name the version it judges with must not pass."
-            exit 1
-          fi
-          echo "gameright $version"
-          echo "gameright $version" >> "$GITHUB_STEP_SUMMARY"
-      - name: Check the code map
-        if: steps.gate.outputs.run == 'true'
-        run: |
-          gameright doc code-map check --root .
-
   # No baselines job of its own (issue #873): a prove size
   # baseline's decisions stand as append-only records under
   # state/baseline-records/ and its JSON file is their generated
@@ -328,279 +159,6 @@ jobs:
   # setup hooks`), and the generated-surfaces job's read (issue
   # #1307) renders the fold in a scratch tree and judges its
   # settle.
-
-  contracts:
-    runs-on: ubuntu-latest
-    # checks: write is for the skip verdict's companion
-    # check run; a job-level block replaces the workflow's
-    # permissions, so contents: read is restated.
-    permissions:
-      contents: read
-      checks: write
-    steps:
-      # Depth 2 on purpose: the checks read the tree; the
-      # gate's three-dot diff needs the merge commit and
-      # its first parent, which depth 2 carries.
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 2
-      - id: gate
-        name: Is this surface touched by this change?
-        run: |
-          if [ "${{ github.event_name }}" != "pull_request" ]; then
-            echo "run=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "run=$(python3 tools/affected_tests.py --base ${{ github.event.pull_request.base.sha }} --guard contracts)" >> "$GITHUB_OUTPUT"
-          fi
-      - name: Surface not touched by this change
-        if: steps.gate.outputs.run == 'false'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          echo "This change touches no contracts input (tools/affected_tests.py GUARD_INPUTS); the check runs in full on manual runs, on pushes to the default branch, and on changes to the surface's own inputs."
-          {
-            echo "## SKIPPED — the CLI contracts check did not run"
-            echo
-            echo "This change touches no contracts input (tools/affected_tests.py GUARD_INPUTS); the check runs in full on manual runs, on pushes to the default branch, and on changes to the surface's own inputs. This job's green check means \"not needed for this change\", not \"passed\"."
-          } >> "$GITHUB_STEP_SUMMARY"
-          echo "::warning title=contracts SKIPPED::The CLI contracts check did not run for this change (the guard gate); this job's green check is a skip, not a pass."
-          head_sha="${{ github.event.pull_request.head.sha }}"
-          if [ -z "$head_sha" ]; then head_sha="${{ github.sha }}"; fi
-          payload="$RUNNER_TEMP/skip-check-run-contracts.json"
-          jq -n \
-            --arg name "contracts — SKIPPED (not run)" \
-            --arg head_sha "$head_sha" \
-            --arg details_url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}" \
-            --arg external_id "skip-${{ github.run_id }}-${{ github.run_attempt }}-contracts" \
-            --arg title "SKIPPED — the CLI contracts check did not run" \
-            --arg summary "The guard gate (tools/affected_tests.py GUARD_INPUTS) found no contracts input in this change, so the contracts job succeeded without running the check. Its green check is this skip, not a pass; the job summary carries the full verdict." \
-            '{name: $name, head_sha: $head_sha, status: "completed", conclusion: "skipped", details_url: $details_url, external_id: $external_id, output: {title: $title, summary: $summary}}' \
-            > "$payload"
-          if ! gh api "repos/${{ github.repository }}/check-runs" --method POST --input "$payload" > /dev/null; then
-            echo "The companion SKIPPED check run could not be posted (the token may lack checks: write, e.g. on a fork PR); the job summary above still carries the verdict."
-          fi
-      - uses: actions/setup-python@v5
-        if: steps.gate.outputs.run == 'true'
-        with:
-          python-version: "3.15"
-          cache: pip
-          cache-dependency-path: tools/coupling.py
-      - uses: actions/checkout@v4
-        if: steps.gate.outputs.run == 'true'
-        with:
-          repository: ViraXVespa/GameRight
-          ref: main
-          path: .coupling/GameRight
-      - name: Install gameright (coupled tree)
-        if: steps.gate.outputs.run == 'true'
-        run: |
-          python3 tools/coupling.py setup --partner-path .coupling/GameRight --partner gameright --current --no-config
-      - name: Report the installed gameright version
-        if: steps.gate.outputs.run == 'true'
-        run: |
-          version=$(python3 -m pip show gameright-core | sed -n 's/^Version: //p')
-          if [ -z "$version" ]; then
-            echo "The installed gameright version could not be named; a check that cannot name the version it judges with must not pass."
-            exit 1
-          fi
-          echo "gameright $version"
-          echo "gameright $version" >> "$GITHUB_STEP_SUMMARY"
-      - name: Check the CLI contracts
-        if: steps.gate.outputs.run == 'true'
-        run: |
-          gameright prove contracts
-
-  load-graph:
-    runs-on: ubuntu-latest
-    # checks: write is for the skip verdict's companion
-    # check run; a job-level block replaces the workflow's
-    # permissions, so contents: read is restated.
-    permissions:
-      contents: read
-      checks: write
-    steps:
-      # Depth 2 on purpose: the checks read the tree; the
-      # gate's three-dot diff needs the merge commit and
-      # its first parent, which depth 2 carries.
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 2
-      - id: gate
-        name: Is this surface touched by this change?
-        run: |
-          if [ "${{ github.event_name }}" != "pull_request" ]; then
-            echo "run=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "run=$(python3 tools/affected_tests.py --base ${{ github.event.pull_request.base.sha }} --guard load_graph)" >> "$GITHUB_OUTPUT"
-          fi
-      - name: Surface not touched by this change
-        if: steps.gate.outputs.run == 'false'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          echo "This change touches no load_graph input (tools/affected_tests.py GUARD_INPUTS); the check runs in full on manual runs, on pushes to the default branch, and on changes to the surface's own inputs."
-          {
-            echo "## SKIPPED — the routing graph check did not run"
-            echo
-            echo "This change touches no load_graph input (tools/affected_tests.py GUARD_INPUTS); the check runs in full on manual runs, on pushes to the default branch, and on changes to the surface's own inputs. This job's green check means \"not needed for this change\", not \"passed\"."
-          } >> "$GITHUB_STEP_SUMMARY"
-          echo "::warning title=load-graph SKIPPED::The routing graph check did not run for this change (the guard gate); this job's green check is a skip, not a pass."
-          head_sha="${{ github.event.pull_request.head.sha }}"
-          if [ -z "$head_sha" ]; then head_sha="${{ github.sha }}"; fi
-          payload="$RUNNER_TEMP/skip-check-run-load-graph.json"
-          jq -n \
-            --arg name "load-graph — SKIPPED (not run)" \
-            --arg head_sha "$head_sha" \
-            --arg details_url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}" \
-            --arg external_id "skip-${{ github.run_id }}-${{ github.run_attempt }}-load-graph" \
-            --arg title "SKIPPED — the routing graph check did not run" \
-            --arg summary "The guard gate (tools/affected_tests.py GUARD_INPUTS) found no load_graph input in this change, so the load-graph job succeeded without running the check. Its green check is this skip, not a pass; the job summary carries the full verdict." \
-            '{name: $name, head_sha: $head_sha, status: "completed", conclusion: "skipped", details_url: $details_url, external_id: $external_id, output: {title: $title, summary: $summary}}' \
-            > "$payload"
-          if ! gh api "repos/${{ github.repository }}/check-runs" --method POST --input "$payload" > /dev/null; then
-            echo "The companion SKIPPED check run could not be posted (the token may lack checks: write, e.g. on a fork PR); the job summary above still carries the verdict."
-          fi
-      - uses: actions/setup-python@v5
-        if: steps.gate.outputs.run == 'true'
-        with:
-          python-version: "3.15"
-          cache: pip
-          cache-dependency-path: tools/coupling.py
-      - uses: actions/checkout@v4
-        if: steps.gate.outputs.run == 'true'
-        with:
-          repository: ViraXVespa/GameRight
-          ref: main
-          path: .coupling/GameRight
-      - name: Install gameright (coupled tree)
-        if: steps.gate.outputs.run == 'true'
-        run: |
-          python3 tools/coupling.py setup --partner-path .coupling/GameRight --partner gameright --current --no-config
-      - name: Report the installed gameright version
-        if: steps.gate.outputs.run == 'true'
-        run: |
-          version=$(python3 -m pip show gameright-core | sed -n 's/^Version: //p')
-          if [ -z "$version" ]; then
-            echo "The installed gameright version could not be named; a check that cannot name the version it judges with must not pass."
-            exit 1
-          fi
-          echo "gameright $version"
-          echo "gameright $version" >> "$GITHUB_STEP_SUMMARY"
-      - name: Check the routing graph
-        if: steps.gate.outputs.run == 'true'
-        run: |
-          gameright prove load-graph --root .
-
-  file-cap:
-    runs-on: ubuntu-latest
-    # checks: write is for the skip verdict's companion
-    # check run; a job-level block replaces the workflow's
-    # permissions, so contents: read is restated.
-    permissions:
-      contents: read
-      checks: write
-    steps:
-      # Depth 2 on purpose: the checks read the tree; the
-      # gate's three-dot diff needs the merge commit and
-      # its first parent, which depth 2 carries.
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 2
-      - id: gate
-        name: Is this surface touched by this change?
-        run: |
-          if [ "${{ github.event_name }}" != "pull_request" ]; then
-            echo "run=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "run=$(python3 tools/affected_tests.py --base ${{ github.event.pull_request.base.sha }} --guard file_cap)" >> "$GITHUB_OUTPUT"
-          fi
-      - name: Surface not touched by this change
-        if: steps.gate.outputs.run == 'false'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          echo "This change touches no file_cap input (tools/affected_tests.py GUARD_INPUTS); the check runs in full on manual runs, on pushes to the default branch, and on changes to the surface's own inputs."
-          {
-            echo "## SKIPPED — the file caps check did not run"
-            echo
-            echo "This change touches no file_cap input (tools/affected_tests.py GUARD_INPUTS); the check runs in full on manual runs, on pushes to the default branch, and on changes to the surface's own inputs. This job's green check means \"not needed for this change\", not \"passed\"."
-          } >> "$GITHUB_STEP_SUMMARY"
-          echo "::warning title=file-cap SKIPPED::The file caps check did not run for this change (the guard gate); this job's green check is a skip, not a pass."
-          head_sha="${{ github.event.pull_request.head.sha }}"
-          if [ -z "$head_sha" ]; then head_sha="${{ github.sha }}"; fi
-          payload="$RUNNER_TEMP/skip-check-run-file-cap.json"
-          jq -n \
-            --arg name "file-cap — SKIPPED (not run)" \
-            --arg head_sha "$head_sha" \
-            --arg details_url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}" \
-            --arg external_id "skip-${{ github.run_id }}-${{ github.run_attempt }}-file-cap" \
-            --arg title "SKIPPED — the file caps check did not run" \
-            --arg summary "The guard gate (tools/affected_tests.py GUARD_INPUTS) found no file_cap input in this change, so the file-cap job succeeded without running the check. Its green check is this skip, not a pass; the job summary carries the full verdict." \
-            '{name: $name, head_sha: $head_sha, status: "completed", conclusion: "skipped", details_url: $details_url, external_id: $external_id, output: {title: $title, summary: $summary}}' \
-            > "$payload"
-          if ! gh api "repos/${{ github.repository }}/check-runs" --method POST --input "$payload" > /dev/null; then
-            echo "The companion SKIPPED check run could not be posted (the token may lack checks: write, e.g. on a fork PR); the job summary above still carries the verdict."
-          fi
-      - uses: actions/setup-python@v5
-        if: steps.gate.outputs.run == 'true'
-        with:
-          python-version: "3.15"
-          cache: pip
-          cache-dependency-path: tools/coupling.py
-      - uses: actions/checkout@v4
-        if: steps.gate.outputs.run == 'true'
-        with:
-          repository: ViraXVespa/GameRight
-          ref: main
-          path: .coupling/GameRight
-      - name: Install gameright (coupled tree)
-        if: steps.gate.outputs.run == 'true'
-        run: |
-          python3 tools/coupling.py setup --partner-path .coupling/GameRight --partner gameright --current --no-config
-      - name: Report the installed gameright version
-        if: steps.gate.outputs.run == 'true'
-        run: |
-          version=$(python3 -m pip show gameright-core | sed -n 's/^Version: //p')
-          if [ -z "$version" ]; then
-            echo "The installed gameright version could not be named; a check that cannot name the version it judges with must not pass."
-            exit 1
-          fi
-          echo "gameright $version"
-          echo "gameright $version" >> "$GITHUB_STEP_SUMMARY"
-      - name: Check the file caps
-        if: steps.gate.outputs.run == 'true'
-        run: |
-          gameright prove file-cap --root .
-
-  floor-check:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.15"
-          cache: pip
-          cache-dependency-path: tools/coupling.py
-      - uses: actions/checkout@v4
-        with:
-          repository: ViraXVespa/GameRight
-          ref: main
-          path: .coupling/GameRight
-      - name: Install gameright (coupled tree)
-        run: |
-          python3 tools/coupling.py setup --partner-path .coupling/GameRight --partner gameright --current --no-config
-      - name: Report the installed gameright version
-        run: |
-          version=$(python3 -m pip show gameright-core | sed -n 's/^Version: //p')
-          if [ -z "$version" ]; then
-            echo "The installed gameright version could not be named; a check that cannot name the version it judges with must not pass."
-            exit 1
-          fi
-          echo "gameright $version"
-          echo "gameright $version" >> "$GITHUB_STEP_SUMMARY"
-      - name: Check the language-version floors
-        run: |
-          gameright prove floor-check --root .
 
   # No script-cap job, deliberately (issue #826): the tree carries
   # the script-cap surface, but its check (`gameright prove script-cap`)
@@ -754,3 +312,306 @@ jobs:
           else
             gameright setup verify --root .
           fi
+
+  surfaces:
+    name: Surface checks
+    runs-on: ubuntu-latest
+    # The six small generated checks, folded into one job
+    # (issue #2843; declared in design/ci-deviations.toml):
+    # each used to pay the coupled setup — two checkouts and
+    # the install — for a check whose own run is seconds.
+    # The fold pays the setup once. Every check keeps its
+    # own gate, its own skip verdict and companion check
+    # run, and its own step; the check steps run on past a
+    # failure and the closing tally fails the job if any
+    # check that ran did not pass, so no check's verdict
+    # hides behind another's (the tally rule, issue #997).
+    # issues: read is the roadmap check's board read;
+    # checks: write is for the skip verdicts' companion
+    # check runs; a job-level block replaces the workflow's
+    # permissions, so contents: read is restated.
+    permissions:
+      contents: read
+      issues: read
+      checks: write
+    steps:
+      # Depth 2 on purpose: the checks read the tree; the
+      # gates' three-dot diff needs the merge commit and
+      # its first parent, which depth 2 carries.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.15"
+          cache: pip
+          cache-dependency-path: tools/coupling.py
+      - uses: actions/checkout@v4
+        with:
+          repository: ViraXVespa/GameRight
+          ref: main
+          path: .coupling/GameRight
+      - name: Install gameright (coupled tree)
+        run: |
+          python3 tools/coupling.py setup --partner-path .coupling/GameRight --partner gameright --current --no-config
+      - name: Report the installed gameright version
+        run: |
+          version=$(python3 -m pip show gameright-core | sed -n 's/^Version: //p')
+          if [ -z "$version" ]; then
+            echo "The installed gameright version could not be named; a check that cannot name the version it judges with must not pass."
+            exit 1
+          fi
+          echo "gameright $version"
+          echo "gameright $version" >> "$GITHUB_STEP_SUMMARY"
+      - id: gate-roadmap
+        name: Is the roadmap surface touched by this change?
+        run: |
+          if [ "${{ github.event_name }}" != "pull_request" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=$(python3 tools/affected_tests.py --base ${{ github.event.pull_request.base.sha }} --guard roadmap)" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Surface not touched by this change (roadmap)
+        if: steps.gate-roadmap.outputs.run == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "This change touches no roadmap input (tools/affected_tests.py GUARD_INPUTS); the check runs in full on manual runs, on pushes to the default branch, and on changes to the surface's own inputs."
+          {
+            echo "## SKIPPED — the roadmap check did not run"
+            echo
+            echo "This change touches no roadmap input (tools/affected_tests.py GUARD_INPUTS); the check runs in full on manual runs, on pushes to the default branch, and on changes to the surface's own inputs. This surface's verdict here means \"not needed for this change\", not \"passed\"."
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "::warning title=roadmap SKIPPED::The roadmap check did not run for this change (the guard gate); this surface's verdict here is a skip, not a pass."
+          head_sha="${{ github.event.pull_request.head.sha }}"
+          if [ -z "$head_sha" ]; then head_sha="${{ github.sha }}"; fi
+          payload="$RUNNER_TEMP/skip-check-run-roadmap.json"
+          jq -n \
+            --arg name "roadmap — SKIPPED (not run)" \
+            --arg head_sha "$head_sha" \
+            --arg details_url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}" \
+            --arg external_id "skip-${{ github.run_id }}-${{ github.run_attempt }}-roadmap" \
+            --arg title "SKIPPED — the roadmap check did not run" \
+            --arg summary "The guard gate (tools/affected_tests.py GUARD_INPUTS) found no roadmap input in this change, so the surfaces job succeeded without running the roadmap check. Its verdict here is this skip, not a pass; the job summary carries the full verdict." \
+            '{name: $name, head_sha: $head_sha, status: "completed", conclusion: "skipped", details_url: $details_url, external_id: $external_id, output: {title: $title, summary: $summary}}' \
+            > "$payload"
+          if ! gh api "repos/${{ github.repository }}/check-runs" --method POST --input "$payload" > /dev/null; then
+            echo "The companion SKIPPED check run could not be posted (the token may lack checks: write, e.g. on a fork PR); the job summary above still carries the verdict."
+          fi
+      - id: check-roadmap
+        name: Check the roadmap
+        if: steps.gate-roadmap.outputs.run == 'true'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gameright doc roadmap check --root .
+      - id: gate-code-map
+        name: Is the code-map surface touched by this change?
+        run: |
+          if [ "${{ github.event_name }}" != "pull_request" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=$(python3 tools/affected_tests.py --base ${{ github.event.pull_request.base.sha }} --guard code_map)" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Surface not touched by this change (code-map)
+        if: steps.gate-code-map.outputs.run == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "This change touches no code_map input (tools/affected_tests.py GUARD_INPUTS); the check runs in full on manual runs, on pushes to the default branch, and on changes to the surface's own inputs."
+          {
+            echo "## SKIPPED — the code map check did not run"
+            echo
+            echo "This change touches no code_map input (tools/affected_tests.py GUARD_INPUTS); the check runs in full on manual runs, on pushes to the default branch, and on changes to the surface's own inputs. This surface's verdict here means \"not needed for this change\", not \"passed\"."
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "::warning title=code-map SKIPPED::The code map check did not run for this change (the guard gate); this surface's verdict here is a skip, not a pass."
+          head_sha="${{ github.event.pull_request.head.sha }}"
+          if [ -z "$head_sha" ]; then head_sha="${{ github.sha }}"; fi
+          payload="$RUNNER_TEMP/skip-check-run-code-map.json"
+          jq -n \
+            --arg name "code-map — SKIPPED (not run)" \
+            --arg head_sha "$head_sha" \
+            --arg details_url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}" \
+            --arg external_id "skip-${{ github.run_id }}-${{ github.run_attempt }}-code-map" \
+            --arg title "SKIPPED — the code map check did not run" \
+            --arg summary "The guard gate (tools/affected_tests.py GUARD_INPUTS) found no code_map input in this change, so the surfaces job succeeded without running the code map check. Its verdict here is this skip, not a pass; the job summary carries the full verdict." \
+            '{name: $name, head_sha: $head_sha, status: "completed", conclusion: "skipped", details_url: $details_url, external_id: $external_id, output: {title: $title, summary: $summary}}' \
+            > "$payload"
+          if ! gh api "repos/${{ github.repository }}/check-runs" --method POST --input "$payload" > /dev/null; then
+            echo "The companion SKIPPED check run could not be posted (the token may lack checks: write, e.g. on a fork PR); the job summary above still carries the verdict."
+          fi
+      - id: check-code-map
+        name: Check the code map
+        if: steps.gate-code-map.outputs.run == 'true'
+        continue-on-error: true
+        run: |
+          gameright doc code-map check --root .
+      - id: gate-contracts
+        name: Is the contracts surface touched by this change?
+        run: |
+          if [ "${{ github.event_name }}" != "pull_request" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=$(python3 tools/affected_tests.py --base ${{ github.event.pull_request.base.sha }} --guard contracts)" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Surface not touched by this change (contracts)
+        if: steps.gate-contracts.outputs.run == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "This change touches no contracts input (tools/affected_tests.py GUARD_INPUTS); the check runs in full on manual runs, on pushes to the default branch, and on changes to the surface's own inputs."
+          {
+            echo "## SKIPPED — the CLI contracts check did not run"
+            echo
+            echo "This change touches no contracts input (tools/affected_tests.py GUARD_INPUTS); the check runs in full on manual runs, on pushes to the default branch, and on changes to the surface's own inputs. This surface's verdict here means \"not needed for this change\", not \"passed\"."
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "::warning title=contracts SKIPPED::The CLI contracts check did not run for this change (the guard gate); this surface's verdict here is a skip, not a pass."
+          head_sha="${{ github.event.pull_request.head.sha }}"
+          if [ -z "$head_sha" ]; then head_sha="${{ github.sha }}"; fi
+          payload="$RUNNER_TEMP/skip-check-run-contracts.json"
+          jq -n \
+            --arg name "contracts — SKIPPED (not run)" \
+            --arg head_sha "$head_sha" \
+            --arg details_url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}" \
+            --arg external_id "skip-${{ github.run_id }}-${{ github.run_attempt }}-contracts" \
+            --arg title "SKIPPED — the CLI contracts check did not run" \
+            --arg summary "The guard gate (tools/affected_tests.py GUARD_INPUTS) found no contracts input in this change, so the surfaces job succeeded without running the CLI contracts check. Its verdict here is this skip, not a pass; the job summary carries the full verdict." \
+            '{name: $name, head_sha: $head_sha, status: "completed", conclusion: "skipped", details_url: $details_url, external_id: $external_id, output: {title: $title, summary: $summary}}' \
+            > "$payload"
+          if ! gh api "repos/${{ github.repository }}/check-runs" --method POST --input "$payload" > /dev/null; then
+            echo "The companion SKIPPED check run could not be posted (the token may lack checks: write, e.g. on a fork PR); the job summary above still carries the verdict."
+          fi
+      - id: check-contracts
+        name: Check the CLI contracts
+        if: steps.gate-contracts.outputs.run == 'true'
+        continue-on-error: true
+        run: |
+          gameright prove contracts
+      - id: gate-load-graph
+        name: Is the load-graph surface touched by this change?
+        run: |
+          if [ "${{ github.event_name }}" != "pull_request" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=$(python3 tools/affected_tests.py --base ${{ github.event.pull_request.base.sha }} --guard load_graph)" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Surface not touched by this change (load-graph)
+        if: steps.gate-load-graph.outputs.run == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "This change touches no load_graph input (tools/affected_tests.py GUARD_INPUTS); the check runs in full on manual runs, on pushes to the default branch, and on changes to the surface's own inputs."
+          {
+            echo "## SKIPPED — the routing graph check did not run"
+            echo
+            echo "This change touches no load_graph input (tools/affected_tests.py GUARD_INPUTS); the check runs in full on manual runs, on pushes to the default branch, and on changes to the surface's own inputs. This surface's verdict here means \"not needed for this change\", not \"passed\"."
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "::warning title=load-graph SKIPPED::The routing graph check did not run for this change (the guard gate); this surface's verdict here is a skip, not a pass."
+          head_sha="${{ github.event.pull_request.head.sha }}"
+          if [ -z "$head_sha" ]; then head_sha="${{ github.sha }}"; fi
+          payload="$RUNNER_TEMP/skip-check-run-load-graph.json"
+          jq -n \
+            --arg name "load-graph — SKIPPED (not run)" \
+            --arg head_sha "$head_sha" \
+            --arg details_url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}" \
+            --arg external_id "skip-${{ github.run_id }}-${{ github.run_attempt }}-load-graph" \
+            --arg title "SKIPPED — the routing graph check did not run" \
+            --arg summary "The guard gate (tools/affected_tests.py GUARD_INPUTS) found no load_graph input in this change, so the surfaces job succeeded without running the routing graph check. Its verdict here is this skip, not a pass; the job summary carries the full verdict." \
+            '{name: $name, head_sha: $head_sha, status: "completed", conclusion: "skipped", details_url: $details_url, external_id: $external_id, output: {title: $title, summary: $summary}}' \
+            > "$payload"
+          if ! gh api "repos/${{ github.repository }}/check-runs" --method POST --input "$payload" > /dev/null; then
+            echo "The companion SKIPPED check run could not be posted (the token may lack checks: write, e.g. on a fork PR); the job summary above still carries the verdict."
+          fi
+      - id: check-load-graph
+        name: Check the routing graph
+        if: steps.gate-load-graph.outputs.run == 'true'
+        continue-on-error: true
+        run: |
+          gameright prove load-graph --root .
+      - id: gate-file-cap
+        name: Is the file-cap surface touched by this change?
+        run: |
+          if [ "${{ github.event_name }}" != "pull_request" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=$(python3 tools/affected_tests.py --base ${{ github.event.pull_request.base.sha }} --guard file_cap)" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Surface not touched by this change (file-cap)
+        if: steps.gate-file-cap.outputs.run == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "This change touches no file_cap input (tools/affected_tests.py GUARD_INPUTS); the check runs in full on manual runs, on pushes to the default branch, and on changes to the surface's own inputs."
+          {
+            echo "## SKIPPED — the file caps check did not run"
+            echo
+            echo "This change touches no file_cap input (tools/affected_tests.py GUARD_INPUTS); the check runs in full on manual runs, on pushes to the default branch, and on changes to the surface's own inputs. This surface's verdict here means \"not needed for this change\", not \"passed\"."
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "::warning title=file-cap SKIPPED::The file caps check did not run for this change (the guard gate); this surface's verdict here is a skip, not a pass."
+          head_sha="${{ github.event.pull_request.head.sha }}"
+          if [ -z "$head_sha" ]; then head_sha="${{ github.sha }}"; fi
+          payload="$RUNNER_TEMP/skip-check-run-file-cap.json"
+          jq -n \
+            --arg name "file-cap — SKIPPED (not run)" \
+            --arg head_sha "$head_sha" \
+            --arg details_url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}" \
+            --arg external_id "skip-${{ github.run_id }}-${{ github.run_attempt }}-file-cap" \
+            --arg title "SKIPPED — the file caps check did not run" \
+            --arg summary "The guard gate (tools/affected_tests.py GUARD_INPUTS) found no file_cap input in this change, so the surfaces job succeeded without running the file caps check. Its verdict here is this skip, not a pass; the job summary carries the full verdict." \
+            '{name: $name, head_sha: $head_sha, status: "completed", conclusion: "skipped", details_url: $details_url, external_id: $external_id, output: {title: $title, summary: $summary}}' \
+            > "$payload"
+          if ! gh api "repos/${{ github.repository }}/check-runs" --method POST --input "$payload" > /dev/null; then
+            echo "The companion SKIPPED check run could not be posted (the token may lack checks: write, e.g. on a fork PR); the job summary above still carries the verdict."
+          fi
+      - id: check-file-cap
+        name: Check the file caps
+        if: steps.gate-file-cap.outputs.run == 'true'
+        continue-on-error: true
+        run: |
+          gameright prove file-cap --root .
+      - id: check-floor-check
+        name: Check the language-version floors
+        continue-on-error: true
+        run: |
+          gameright prove floor-check --root .
+      # The tally: a check step's failure is held by its
+      # continue-on-error so the remaining checks still
+      # run; this step is where the job's verdict is
+      # decided. A gated check counts only when its gate
+      # let it run; the ungated floor check always counts.
+      # If the setup above failed, the floor check stands
+      # skipped, which is not success — the job stays red.
+      - name: The surface checks' tally
+        if: always()
+        run: |
+          failed=0
+          if [ "${{ steps.gate-roadmap.outputs.run }}" = "true" ] && [ "${{ steps.check-roadmap.outcome }}" != "success" ]; then
+            echo "roadmap: the check ran and did not pass (${{ steps.check-roadmap.outcome }})."
+            failed=1
+          fi
+          if [ "${{ steps.gate-code-map.outputs.run }}" = "true" ] && [ "${{ steps.check-code-map.outcome }}" != "success" ]; then
+            echo "code-map: the check ran and did not pass (${{ steps.check-code-map.outcome }})."
+            failed=1
+          fi
+          if [ "${{ steps.gate-contracts.outputs.run }}" = "true" ] && [ "${{ steps.check-contracts.outcome }}" != "success" ]; then
+            echo "contracts: the check ran and did not pass (${{ steps.check-contracts.outcome }})."
+            failed=1
+          fi
+          if [ "${{ steps.gate-load-graph.outputs.run }}" = "true" ] && [ "${{ steps.check-load-graph.outcome }}" != "success" ]; then
+            echo "load-graph: the check ran and did not pass (${{ steps.check-load-graph.outcome }})."
+            failed=1
+          fi
+          if [ "${{ steps.gate-file-cap.outputs.run }}" = "true" ] && [ "${{ steps.check-file-cap.outcome }}" != "success" ]; then
+            echo "file-cap: the check ran and did not pass (${{ steps.check-file-cap.outcome }})."
+            failed=1
+          fi
+          if [ "${{ steps.check-floor-check.outcome }}" != "success" ]; then
+            echo "floor-check: the check did not pass (${{ steps.check-floor-check.outcome }})."
+            failed=1
+          fi
+          if [ "$failed" != "0" ]; then
+            echo "One or more surface checks did not pass; their steps above carry the verdicts."
+            exit 1
+          fi
+          echo "Every surface check that ran passed; the rest stand skipped by their gates, named in the summary."
