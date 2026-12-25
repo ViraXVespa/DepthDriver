@@ -228,6 +228,7 @@ line.
 | test_studio | Studio | `tests/unit/test_studio.py` |
 | test_studio_liveness | Studio | `tests/unit/test_studio_liveness.py` |
 | test_studio_running_lock | Studio | `tests/unit/test_studio_running_lock.py` |
+| test_studio_use_gating | Studio | `tests/unit/test_studio_use_gating.py` |
 | test_stylegate | Imaging | `tests/unit/test_stylegate.py` |
 | test_subject_references | Core store & flow | `tests/unit/test_subject_references.py` |
 | test_subject_travel | Game data | `tests/unit/test_subject_travel.py` |
