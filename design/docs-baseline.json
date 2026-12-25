@@ -112,16 +112,16 @@
         "issue": "#276"
       },
       {
-        "from": 30734,
-        "to": 30735,
-        "reason": "the generated cure in the walkthrough's course: the code-map render's lines and the roadmap render's badge line (DD #1783)",
-        "issue": "#1783"
-      },
-      {
         "from": 30728,
         "to": 30729,
         "reason": "README.md rises one byte: the roadmap board-count line remade at GameRight main f9fc603d (PR #1981, the docs split); the regeneration under DD #2807 carries the raise",
         "issue": "#2807"
+      },
+      {
+        "from": 30734,
+        "to": 30735,
+        "reason": "the generated cure in the walkthrough's course: the code-map render's lines and the roadmap render's badge line (DD #1783)",
+        "issue": "#1783"
       }
     ]
   },
@@ -211,7 +211,7 @@
   },
   {
     "path": "design/code-map.md",
-    "bytes": 15053,
+    "bytes": 14707,
     "raises": [
       {
         "from": 12272,

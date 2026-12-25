@@ -111,7 +111,7 @@
   },
   {
     "path": "depthdriver/cli/main.py",
-    "bytes": 87521,
+    "bytes": 91020,
     "raises": [
       {
         "from": 51536,
@@ -244,6 +244,18 @@
         "to": 87521,
         "reason": "the init walkthrough (DD #1783): a new module at its built size, the CLI wiring in main.py, the CONFIG.md [uses] writer note",
         "issue": "#1783"
+      },
+      {
+        "from": 87521,
+        "to": 90290,
+        "reason": "the doctor's Blender verdict scoped to what the project calls for (DD #2504)",
+        "issue": "#2504"
+      },
+      {
+        "from": 90290,
+        "to": 91020,
+        "reason": "the doctor's Blender verdict scoped to what the project calls for (DD #2504)",
+        "issue": "#2504"
       }
     ]
   },
@@ -3652,13 +3664,25 @@
   },
   {
     "path": "tests/unit/test_cli.py",
-    "bytes": 31235,
+    "bytes": 35058,
     "raises": [
       {
         "from": null,
         "to": 31235,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
+      },
+      {
+        "from": 31235,
+        "to": 35008,
+        "reason": "the doctor's Blender verdict scoped to what the project calls for (DD #2504)",
+        "issue": "#2504"
+      },
+      {
+        "from": 35008,
+        "to": 35058,
+        "reason": "the doctor's Blender verdict scoped to what the project calls for (DD #2504)",
+        "issue": "#2504"
       }
     ]
   },
