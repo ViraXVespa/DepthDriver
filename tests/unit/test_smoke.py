@@ -560,7 +560,7 @@ class DerivationTests(unittest.TestCase):
             # and the item extension in front of the canonical still ask.
             still = planned(self.by_id["workflow:qwen-int8"])
             self.assertTrue(still.composed["prompt"].startswith(
-                "Game art, one clear subject"), still.composed["prompt"])
+                "Project art, one clear subject"), still.composed["prompt"])
             self.assertIn("One object, centered, plain background.",
                           still.composed["prompt"])
             self.assertTrue(still.composed["prompt"].endswith(cases_mod.STILL_PROMPT),
@@ -623,7 +623,7 @@ class DerivationTests(unittest.TestCase):
             still = planned(self.by_id["workflow:qwen-int8"])
             self.assertNotIn("solo", self.by_id["workflow:qwen-int8"].run)
             self.assertTrue(still.composed["prompt"].startswith(
-                "Game art, one clear subject"), still.composed["prompt"])
+                "Project art, one clear subject"), still.composed["prompt"])
             self.assertIn("One object, centered, plain background.",
                           still.composed["prompt"])
             self.assertTrue(still.composed["prompt"].endswith(cases_mod.STILL_PROMPT),
@@ -685,7 +685,7 @@ class DerivationTests(unittest.TestCase):
             redraw = planned(self.by_id["workflow:guide-redraw"])
             self.assertNotIn("solo", self.by_id["workflow:guide-redraw"].run)
             self.assertTrue(redraw.composed["prompt"].startswith(
-                "Game art, one clear subject"), redraw.composed["prompt"])
+                "Project art, one clear subject"), redraw.composed["prompt"])
             self.assertIn("One object, centered, plain background.",
                           redraw.composed["prompt"])
             self.assertTrue(redraw.composed["prompt"].endswith(
@@ -773,7 +773,7 @@ class DerivationTests(unittest.TestCase):
                                                    "bottle with a round body "
                                                    "and a cork stopper."})
             self.assertTrue(item.composed["prompt"].startswith(
-                "Game art, one clear subject"), item.composed["prompt"])
+                "Project art, one clear subject"), item.composed["prompt"])
             self.assertIn("One object, centered, plain background.",
                           item.composed["prompt"])
             self.assertTrue(item.composed["prompt"].endswith(
@@ -884,7 +884,7 @@ class DerivationTests(unittest.TestCase):
             still = planned(self.by_id["workflow:qwen-int8"])
             self.assertNotIn("solo", self.by_id["workflow:qwen-int8"].run)
             self.assertTrue(still.composed["prompt"].startswith(
-                "Game art, one clear subject"), still.composed["prompt"])
+                "Project art, one clear subject"), still.composed["prompt"])
             self.assertIn("One object, centered, plain background.",
                           still.composed["prompt"])
             self.assertTrue(still.composed["prompt"].endswith(cases_mod.STILL_PROMPT),
@@ -958,7 +958,7 @@ class DerivationTests(unittest.TestCase):
             still = planned(self.by_id["workflow:qwen-int8"])
             self.assertNotIn("solo", self.by_id["workflow:qwen-int8"].run)
             self.assertTrue(still.composed["prompt"].startswith(
-                "Game art, one clear subject"), still.composed["prompt"])
+                "Project art, one clear subject"), still.composed["prompt"])
             self.assertIn("One object, centered, plain background.",
                           still.composed["prompt"])
             self.assertTrue(still.composed["prompt"].endswith(cases_mod.STILL_PROMPT),
@@ -5417,10 +5417,10 @@ class FingerprintPrincipleTests(unittest.TestCase):
         decl = self._action_decl("body")
         base = cases_mod._action_case(copy.deepcopy(decl))
         tile = cases_mod._action_case(copy.deepcopy(self._action_decl("tile")))
-        template = cases_mod.PKG_DIR / "templates" / "game" / "depthdriver"
+        template = cases_mod.PKG_DIR / "templates" / "project" / "depthdriver"
         with tempfile.TemporaryDirectory() as tmp:
             pkg = Path(tmp)
-            dest = pkg / "templates" / "game" / "depthdriver"
+            dest = pkg / "templates" / "project" / "depthdriver"
             shutil.copytree(template / "recipes", dest / "recipes")
             shutil.copytree(template / "types", dest / "types")
             with mock.patch.object(cases_mod, "PKG_DIR", pkg):
@@ -7312,7 +7312,7 @@ class RunnerFakeTests(TempDirCase):
         self._run("workflow:qwen-int8")
         entry = ledger_mod.load(self.ledger_file)["cases"]["workflow:qwen-int8"]
         request = entry["request"]
-        self.assertTrue(request["prompt"].startswith("Game art, one clear subject"))
+        self.assertTrue(request["prompt"].startswith("Project art, one clear subject"))
         self.assertIn(cases_mod.STILL_PROMPT, request["prompt"])
         self.assertEqual(request["negative"], cases_mod.STILL_NEGATIVE)
 
@@ -7850,7 +7850,7 @@ class RunnerFakeTests(TempDirCase):
             project = base / "game" / "project.godot"
             self.assertTrue(project.is_file())
             self.assertIn("config_version=5", project.read_text(encoding="utf-8"))
-            template_project = (Path(runner_mod.PKG_DIR) / "templates" / "game"
+            template_project = (Path(runner_mod.PKG_DIR) / "templates" / "project"
                                  / "project.godot")
             self.assertFalse(template_project.is_file())
 

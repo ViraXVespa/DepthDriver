@@ -76,7 +76,7 @@ def _action_case(decl: dict, case_id: str | None = None,
     # hash both, the _file_hash way — a step with no recipe hashes as
     # "missing", so a recipe being written for it stales the case too
     # (coverage audit gap 6, issue #386).
-    template = cases_mod.PKG_DIR / "templates" / "game" / "depthdriver"
+    template = cases_mod.PKG_DIR / "templates" / "project" / "depthdriver"
     recipe_hash = _file_hash(template / "recipes" / str(decl["type"]) / f"{decl['step']}.yaml")
     type_hash = _file_hash(template / "types" / f"{decl['type']}.yaml")
     # The family is a set — the models beside it are already a

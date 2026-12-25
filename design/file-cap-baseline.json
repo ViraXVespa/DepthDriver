@@ -21,7 +21,15 @@
   },
   {
     "path": "depthdriver/bench/runner.py",
-    "bytes": 15131
+    "bytes": 15134,
+    "raises": [
+      {
+        "from": 15131,
+        "to": 15134,
+        "reason": "the scaffold template's move to templates/project (DD #1785 piece 2)",
+        "issue": "#1785"
+      }
+    ]
   },
   {
     "path": "depthdriver/blender/rig_judge.py",
@@ -89,7 +97,7 @@
   },
   {
     "path": "depthdriver/catalog/scenarios.py",
-    "bytes": 40989,
+    "bytes": 40992,
     "raises": [
       {
         "from": 29596,
@@ -108,6 +116,12 @@
         "to": 40989,
         "reason": "depthdriver/catalog/scenarios.py",
         "issue": "#1912"
+      },
+      {
+        "from": 40989,
+        "to": 40992,
+        "reason": "the scaffold template's move to templates/project (DD #1785 piece 2)",
+        "issue": "#1785"
       }
     ]
   },
@@ -125,7 +139,7 @@
   },
   {
     "path": "depthdriver/cli/main.py",
-    "bytes": 91335,
+    "bytes": 91338,
     "raises": [
       {
         "from": 51536,
@@ -275,6 +289,12 @@
         "from": 91020,
         "to": 91335,
         "reason": "the project flag's stated form across the CLI parsers (DD #1785 piece 1)",
+        "issue": "#1785"
+      },
+      {
+        "from": 91335,
+        "to": 91338,
+        "reason": "the merge composition at piece 2's landing: piece 1's landed growth and this piece's stated-form paths compose in cli/main.py and test_config.py (DD #1785 piece 2)",
         "issue": "#1785"
       }
     ]
@@ -465,7 +485,7 @@
   },
   {
     "path": "depthdriver/config/load.py",
-    "bytes": 46219,
+    "bytes": 46222,
     "raises": [
       {
         "from": 35228,
@@ -544,6 +564,12 @@
         "to": 46219,
         "reason": "issue #1779 (the project use settings): the [uses] resolver lands as the new config/uses.py, one coherent module over the cap; dd setup and dd doctor scope to it (the doctor's uses read, the model-file and picks scoping, the Blender note, the setup plan narrowing), growing cli/main.py, setup/cli.py and setup/core.py; the resolver's problems join config load and dd check, growing config/load.py and core/check.py; docs/CONFIG.md grows by the [uses] section and its table rows",
         "issue": "#1779"
+      },
+      {
+        "from": 46219,
+        "to": 46222,
+        "reason": "the scaffold template's move to templates/project (DD #1785 piece 2)",
+        "issue": "#1785"
       }
     ]
   },
@@ -1709,7 +1735,15 @@
   },
   {
     "path": "depthdriver/golden/runner.py",
-    "bytes": 15396
+    "bytes": 15399,
+    "raises": [
+      {
+        "from": 15396,
+        "to": 15399,
+        "reason": "the scaffold template's move to templates/project (DD #1785 piece 2)",
+        "issue": "#1785"
+      }
+    ]
   },
   {
     "path": "depthdriver/imaging/anchors.py",
@@ -2391,13 +2425,19 @@
   },
   {
     "path": "depthdriver/sizes/runner.py",
-    "bytes": 10600,
+    "bytes": 10603,
     "raises": [
       {
         "from": 10230,
         "to": 10600,
         "reason": "depthdriver/sizes/runner.py",
         "issue": "#1775"
+      },
+      {
+        "from": 10600,
+        "to": 10603,
+        "reason": "the scaffold template's move to templates/project (DD #1785 piece 2)",
+        "issue": "#1785"
       }
     ]
   },
@@ -2443,7 +2483,15 @@
   },
   {
     "path": "depthdriver/smoke/cases.py",
-    "bytes": 12783
+    "bytes": 12786,
+    "raises": [
+      {
+        "from": 12783,
+        "to": 12786,
+        "reason": "the scaffold template's move to templates/project (DD #1785 piece 2)",
+        "issue": "#1785"
+      }
+    ]
   },
   {
     "path": "depthdriver/smoke/cli.py",
@@ -2507,13 +2555,19 @@
   },
   {
     "path": "depthdriver/smoke/driverid.py",
-    "bytes": 12824,
+    "bytes": 12827,
     "raises": [
       {
         "from": null,
         "to": 12824,
         "reason": "the fingerprint's driver identity decomposes into named legs (issue #2601): the leg decomposition and its named extractions grow the five files the growth record declares",
         "issue": "#2601"
+      },
+      {
+        "from": 12824,
+        "to": 12827,
+        "reason": "the scaffold template's move to templates/project (DD #1785 piece 2)",
+        "issue": "#1785"
       }
     ]
   },
@@ -2652,7 +2706,7 @@
   },
   {
     "path": "depthdriver/smoke/runner.py",
-    "bytes": 92525,
+    "bytes": 92528,
     "raises": [
       {
         "from": 85088,
@@ -2690,11 +2744,18 @@
         "reason": "the contents read (issue #2340): judge_contents and its recorded verdicts are new measured surface the issue denominates",
         "issue": "#2340"
       },
+      
       {
         "from": 89575,
         "to": 92525,
         "reason": "smoke setup-fit: SMOKE.md paragraph, suite-map row, runner fit split, new gating tests (issue #1781)",
         "issue": "#1781"
+      },
+      {
+        "from": 92525,
+        "to": 92528,
+        "reason": "the merge composition at piece 2's landing: the stated-form template lookup and PR #2836's growth compose in smoke/runner.py (DD #1785 piece 2)",
+        "issue": "#1785"
       }
     ]
   },
@@ -2784,13 +2845,19 @@
   },
   {
     "path": "depthdriver/smoke/why.py",
-    "bytes": 14782,
+    "bytes": 14788,
     "raises": [
       {
         "from": 14460,
         "to": 14782,
         "reason": "the fingerprint's driver identity decomposes into named legs (issue #2601): the leg decomposition and its named extractions grow the five files the growth record declares",
         "issue": "#2601"
+      },
+      {
+        "from": 14782,
+        "to": 14788,
+        "reason": "the scaffold template's move to templates/project (DD #1785 piece 2)",
+        "issue": "#1785"
       }
     ]
   },
@@ -3776,25 +3843,37 @@
   },
   {
     "path": "tests/unit/test_chain.py",
-    "bytes": 21637,
+    "bytes": 21640,
     "raises": [
       {
         "from": null,
         "to": 21637,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
+      },
+      {
+        "from": 21637,
+        "to": 21640,
+        "reason": "the scaffold template's move to templates/project (DD #1785 piece 2)",
+        "issue": "#1785"
       }
     ]
   },
   {
     "path": "tests/unit/test_check_pr.py",
-    "bytes": 21685,
+    "bytes": 21688,
     "raises": [
       {
         "from": null,
         "to": 21685,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
+      },
+      {
+        "from": 21685,
+        "to": 21688,
+        "reason": "the scaffold template's move to templates/project (DD #1785 piece 2)",
+        "issue": "#1785"
       }
     ]
   },
@@ -3878,7 +3957,7 @@
   },
   {
     "path": "tests/unit/test_config.py",
-    "bytes": 60806,
+    "bytes": 60809,
     "raises": [
       {
         "from": null,
@@ -3890,6 +3969,12 @@
         "from": 60412,
         "to": 60806,
         "reason": "the project flag's stated form across the CLI parsers (DD #1785 piece 1)",
+        "issue": "#1785"
+      },
+      {
+        "from": 60806,
+        "to": 60809,
+        "reason": "the merge composition at piece 2's landing: piece 1's landed growth and this piece's stated-form paths compose in cli/main.py and test_config.py (DD #1785 piece 2)",
         "issue": "#1785"
       }
     ]
@@ -3908,13 +3993,19 @@
   },
   {
     "path": "tests/unit/test_data.py",
-    "bytes": 187501,
+    "bytes": 187519,
     "raises": [
       {
         "from": null,
         "to": 187501,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
+      },
+      {
+        "from": 187501,
+        "to": 187519,
+        "reason": "the scaffold template's move to templates/project (DD #1785 piece 2)",
+        "issue": "#1785"
       }
     ]
   },
@@ -3980,13 +4071,19 @@
   },
   {
     "path": "tests/unit/test_docs_check.py",
-    "bytes": 19098,
+    "bytes": 19101,
     "raises": [
       {
         "from": null,
         "to": 19098,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
+      },
+      {
+        "from": 19098,
+        "to": 19101,
+        "reason": "the scaffold template's move to templates/project (DD #1785 piece 2)",
+        "issue": "#1785"
       }
     ]
   },
@@ -4004,13 +4101,19 @@
   },
   {
     "path": "tests/unit/test_drivers_run.py",
-    "bytes": 80343,
+    "bytes": 80346,
     "raises": [
       {
         "from": null,
         "to": 80343,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
+      },
+      {
+        "from": 80343,
+        "to": 80346,
+        "reason": "the scaffold template's move to templates/project (DD #1785 piece 2)",
+        "issue": "#1785"
       }
     ]
   },
@@ -4460,7 +4563,7 @@
   },
   {
     "path": "tests/unit/test_notproven.py",
-    "bytes": 13060,
+    "bytes": 13063,
     "raises": [
       {
         "from": null,
@@ -4473,6 +4576,12 @@
         "to": 13060,
         "reason": "Grouping 23 slice 3 (DD #1815): the clip-continuity gap written into the review's notProven list, and its pin, grow the two files they stand in",
         "issue": "#1815"
+      },
+      {
+        "from": 13060,
+        "to": 13063,
+        "reason": "the merge composition at piece 2's landing: the stated-form template path and PR #2827's growth compose in test_notproven.py (DD #1785 piece 2)",
+        "issue": "#1785"
       }
     ]
   },
@@ -4538,13 +4647,19 @@
   },
   {
     "path": "tests/unit/test_pictures_registry.py",
-    "bytes": 10249,
+    "bytes": 10252,
     "raises": [
       {
         "from": null,
         "to": 10249,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
+      },
+      {
+        "from": 10249,
+        "to": 10252,
+        "reason": "the scaffold template's move to templates/project (DD #1785 piece 2)",
+        "issue": "#1785"
       }
     ]
   },
@@ -4586,13 +4701,19 @@
   },
   {
     "path": "tests/unit/test_progression.py",
-    "bytes": 32725,
+    "bytes": 32728,
     "raises": [
       {
         "from": null,
         "to": 32725,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
+      },
+      {
+        "from": 32725,
+        "to": 32728,
+        "reason": "the scaffold template's move to templates/project (DD #1785 piece 2)",
+        "issue": "#1785"
       }
     ]
   },
@@ -4622,13 +4743,19 @@
   },
   {
     "path": "tests/unit/test_ref_fills.py",
-    "bytes": 29440,
+    "bytes": 29443,
     "raises": [
       {
         "from": null,
         "to": 29440,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
+      },
+      {
+        "from": 29440,
+        "to": 29443,
+        "reason": "the scaffold template's move to templates/project (DD #1785 piece 2)",
+        "issue": "#1785"
       }
     ]
   },
@@ -4850,13 +4977,19 @@
   },
   {
     "path": "tests/unit/test_smoke.py",
-    "bytes": 790502,
+    "bytes": 790532,
     "raises": [
       {
         "from": null,
         "to": 790502,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
+      },
+      {
+        "from": 790502,
+        "to": 790532,
+        "reason": "the scaffold template's move to templates/project (DD #1785 piece 2)",
+        "issue": "#1785"
       }
     ]
   },
@@ -4922,13 +5055,19 @@
   },
   {
     "path": "tests/unit/test_story_scene.py",
-    "bytes": 28042,
+    "bytes": 28057,
     "raises": [
       {
         "from": null,
         "to": 28042,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
+      },
+      {
+        "from": 28042,
+        "to": 28057,
+        "reason": "the scaffold template's move to templates/project (DD #1785 piece 2)",
+        "issue": "#1785"
       }
     ]
   },
@@ -4946,7 +5085,7 @@
   },
   {
     "path": "tests/unit/test_studio.py",
-    "bytes": 459073,
+    "bytes": 459097,
     "raises": [
       {
         "from": null,
@@ -4959,6 +5098,12 @@
         "to": 459073,
         "reason": "DD #1857: the folded table-driven wiring test stands in test_studio.py; the loosened assertions return most of its length, the table carries the rest",
         "issue": "#1857"
+      },
+      {
+        "from": 459073,
+        "to": 459097,
+        "reason": "the scaffold template's move to templates/project (DD #1785 piece 2)",
+        "issue": "#1785"
       }
     ]
   },
@@ -5448,7 +5593,7 @@
   },
   {
     "path": "tools/docs_check.py",
-    "bytes": 29102,
+    "bytes": 29123,
     "raises": [
       {
         "from": 15793,
@@ -5479,6 +5624,12 @@
         "to": 29102,
         "reason": "the verify-only adoption re-states standing text in four baselined files: the claim check's failure form in tools/claims.py (issue #2370), the commit-time generation form in tools/docs_check.py and tools/docs_gen.py, and the carried sorter as the machinery in design/issue-organization.md (issue #2478)",
         "issue": "#2478"
+      },
+      {
+        "from": 29102,
+        "to": 29123,
+        "reason": "the scaffold template's move to templates/project (DD #1785 piece 2)",
+        "issue": "#1785"
       }
     ]
   },

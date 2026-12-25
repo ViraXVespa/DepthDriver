@@ -24,7 +24,7 @@ from depthdriver.core.check import run_check
 from depthdriver.core.status import Status
 from depthdriver.core.store import Layout, Store
 
-TEMPLATE_DIR = PKG_DIR / "templates" / "game"
+TEMPLATE_DIR = PKG_DIR / "templates" / "project"
 
 
 def _game(args) -> "object":

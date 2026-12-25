@@ -31,7 +31,7 @@ def host_folds_name_case() -> bool:
     return sys.platform in ("win32", "darwin")
 
 
-DEFAULT_CHECKS = PKG_DIR / "templates" / "game" / "depthdriver" / "style" / "checks.yaml"
+DEFAULT_CHECKS = PKG_DIR / "templates" / "project" / "depthdriver" / "style" / "checks.yaml"
 SPECIAL_STEPS = ("start", "export")
 # style_for's default: use the game's own pack. (None passed explicitly means no pack.)
 _USE_GAME_PACK = object()

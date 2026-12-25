@@ -54,11 +54,11 @@ change — an unguarded copy is tomorrow's stale fact.
 | VRAM figures in the hardware profiles and `docs/VRAM.md` | `vram_mib` / `vram_est_mib` in `workflows/catalog.yaml` | edit the catalog, then `python tools/vram_check.py --write` rewrites the restated figures and the VRAM.md table's Fits cells | `tools/vram_check.py` in check_pr |
 | hardware profiles' workflow picks | the workflow catalog | by hand | `dd profiles --check` in check_pr |
 | `docs/MODELS.md` license rows | the families in `workflows/catalog.yaml` | by hand, with the family | docs_check (a family with no alias there fails too) |
-| starter-type counts in prose | `depthdriver/templates/game/` type files | by hand | docs_check |
+| starter-type counts in prose | `depthdriver/templates/project/` type files | by hand | docs_check |
 | `docs/WORKFLOWS.md` title table | the inputs the catalog declares per workflow | by hand | docs_check (added by this sweep — the table had already lost `DD:lora` / `DD:lora_strength`) |
 | `docs/TELEMETRY.md` event list | the `telemetry.report(...)` call sites | by hand | docs_check (added by this sweep — the `test` kind was sent but unlisted) |
 | `requirements.txt` | `pyproject.toml` `[project].dependencies` | edit both lists together (optional groups stay in pyproject only) | release_check, same packages in the same order (issue #933) |
-| the minigame fixture's `depthdriver/style/checks.yaml` | the shipped template `depthdriver/templates/game/depthdriver/style/checks.yaml` | copy the template when the checklist changes | docs_check, byte-identical (issue #976) |
+| the minigame fixture's `depthdriver/style/checks.yaml` | the shipped template `depthdriver/templates/project/depthdriver/style/checks.yaml` | copy the template when the checklist changes | docs_check, byte-identical (issue #976) |
 | workflow MarkdownNotes | — (they must never carry run status) | — | docs_check's status-phrase guard |
 | field-notes `routes.yaml` + README index | the note files on disk | by hand | docs_check, three-way agreement |
 | `tests/fixtures/export-golden/` | the data exporter | refresh deliberately when the format changes (the procedure is in test_export_contract.py's docstring) | unit tests compare a full minigame export against the golden tree, timestamps aside |
