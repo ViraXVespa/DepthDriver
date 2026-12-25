@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":null,"issue":"#2767","path":"depthdriver/imaging/tween.py","reason":"the prepared-tween form (issue #2767): prepare_tween and Tween pay the frame-invariant work \u2014 keyframe and easing validation, the layer conversion, the transparency scan \u2014 once instead of per frame","to":10725}]

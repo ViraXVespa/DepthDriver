@@ -122,6 +122,92 @@ def _bob_lift(tracks, frame, bob):
     return 0.0
 
 
+class Tween:
+    """A layer's travel, prepared once (issue #2767): the keyframes
+    validated and split into tracks, the easing curves resolved, the
+    layer converted and scanned for an opaque pixel. That work is a
+    property of the layer and its keys — it cannot change between
+    frames — so a run of frames pays it once, at the preparation,
+    and each frame then only samples its properties and draws."""
+
+    def __init__(self, layer: Image.Image, keys, *, anchor=None,
+                 easing="smooth", move: str = "lerp", bob: float = BOB_DEFAULT):
+        if move not in MOVES:
+            raise ValueError(f"move must be one of {', '.join(MOVES)} (got {move!r})")
+        if bob < 0:
+            raise ValueError("the bob's height must be 0 or more pixels")
+        self.tracks, _first, _last = _tracks(keys)
+        self.curves = _curves(easing)
+        layer = layer.convert("RGBA")
+        arr = np.array(layer)
+        arr[arr[..., 3] == 0] = 0  # clear pixels carry no colour
+        if not (arr[..., 3] > 0).any():
+            raise ValueError("the layer has no opaque pixels — nothing to tween")
+        if anchor is None:
+            anchor = (layer.width / 2, layer.height / 2)
+        if not (0 <= anchor[0] <= layer.width and 0 <= anchor[1] <= layer.height):
+            raise ValueError(f"the anchor {tuple(anchor)} is outside the layer "
+                             f"({layer.width}x{layer.height})")
+        self.layer = layer
+        self.anchor = (float(anchor[0]), float(anchor[1]))
+        self.move, self.bob = move, bob
+
+    def frame(self, frame: int, *, base: Image.Image | None = None, size=None):
+        """One frame of the prepared travel. The frame is drawn over
+        `base` when one is given, else on a clear canvas of `size`;
+        one of the two is required, so the frame has a stage.
+        Returns (picture, report)."""
+        if frame < 0:
+            raise ValueError(f"frame must be 0 or later (got {frame})")
+        tracks, curves, anchor = self.tracks, self.curves, self.anchor
+        if base is not None:
+            canvas = base.convert("RGBA")
+        elif size is not None:
+            canvas = Image.new("RGBA", (int(size[0]), int(size[1])))
+        else:
+            raise ValueError("give a base or a size, so the frame has a stage")
+
+        def prop(name, rest):
+            return _sample(tracks[name], frame, curves[name]) if name in tracks else rest
+
+        x = prop("x", anchor[0])
+        y = prop("y", anchor[1])
+        scale, lean = prop("scale", 1.0), prop("lean", 0.0)
+        if self.move == "bob":
+            y += _bob_lift(tracks, frame, self.bob)
+
+        img, ax, ay = self.layer, anchor[0], anchor[1]
+        if scale != 1.0:
+            img = img.resize((max(1, int(round(img.width * scale))),
+                              max(1, int(round(img.height * scale)))),
+                             Image.Resampling.NEAREST)
+            ax, ay = ax * scale, ay * scale
+        if lean != 0.0:
+            pad = int(math.ceil(math.hypot(img.width, img.height)))
+            padded = Image.new("RGBA", (img.width + 2 * pad, img.height + 2 * pad))
+            padded.paste(img, (pad, pad))
+            img = padded.rotate(lean, resample=Image.Resampling.NEAREST, expand=False,
+                                center=(ax + pad, ay + pad))
+            ax, ay = ax + pad, ay + pad
+        stage = Image.new("RGBA", canvas.size)
+        stage.paste(img, (int(round(x - ax)), int(round(y - ay))))
+        canvas = Image.alpha_composite(canvas, stage)
+        report = {"frame": int(frame), "at": [round(x, 1), round(y, 1)],
+                  "scale": round(scale, 4), "lean": round(lean, 2),
+                  "anchor": [anchor[0], anchor[1]],
+                  "size": list(canvas.size)}
+        return canvas, report
+
+
+def prepare_tween(layer: Image.Image, keys, *, anchor=None, easing="smooth",
+                  move: str = "lerp", bob: float = BOB_DEFAULT) -> Tween:
+    """Prepare a layer's travel once, for a run of frames: the
+    frame-invariant half of `tween_frame`, paid once instead of
+    per frame (issue #2767). Draw the frames with the returned
+    Tween's `frame`."""
+    return Tween(layer, keys, anchor=anchor, easing=easing, move=move, bob=bob)
+
+
 def tween_frame(layer: Image.Image, keys, frame: int, *, anchor=None,
                 easing="smooth", move: str = "lerp", bob: float = BOB_DEFAULT,
                 base: Image.Image | None = None, size=None):
@@ -132,59 +218,8 @@ def tween_frame(layer: Image.Image, keys, frame: int, *, anchor=None,
     between keyed positions, rising `bob` pixels at each span's middle
     and landing on every key. The frame is drawn over `base` when one
     is given, else on a clear canvas of `size`; one of the two is
-    required, so the frame has a stage. Returns (picture, report)."""
-    if move not in MOVES:
-        raise ValueError(f"move must be one of {', '.join(MOVES)} (got {move!r})")
-    if bob < 0:
-        raise ValueError("the bob's height must be 0 or more pixels")
-    if frame < 0:
-        raise ValueError(f"frame must be 0 or later (got {frame})")
-    tracks, _first, _last = _tracks(keys)
-    curves = _curves(easing)
-    layer = layer.convert("RGBA")
-    arr = np.array(layer)
-    arr[arr[..., 3] == 0] = 0  # clear pixels carry no colour
-    if not (arr[..., 3] > 0).any():
-        raise ValueError("the layer has no opaque pixels — nothing to tween")
-    if anchor is None:
-        anchor = (layer.width / 2, layer.height / 2)
-    if not (0 <= anchor[0] <= layer.width and 0 <= anchor[1] <= layer.height):
-        raise ValueError(f"the anchor {tuple(anchor)} is outside the layer "
-                         f"({layer.width}x{layer.height})")
-    if base is not None:
-        canvas = base.convert("RGBA")
-    elif size is not None:
-        canvas = Image.new("RGBA", (int(size[0]), int(size[1])))
-    else:
-        raise ValueError("give a base or a size, so the frame has a stage")
-
-    def prop(name, rest):
-        return _sample(tracks[name], frame, curves[name]) if name in tracks else rest
-
-    x = prop("x", float(anchor[0]))
-    y = prop("y", float(anchor[1]))
-    scale, lean = prop("scale", 1.0), prop("lean", 0.0)
-    if move == "bob":
-        y += _bob_lift(tracks, frame, bob)
-
-    img, ax, ay = layer, float(anchor[0]), float(anchor[1])
-    if scale != 1.0:
-        img = img.resize((max(1, int(round(img.width * scale))),
-                          max(1, int(round(img.height * scale)))),
-                         Image.Resampling.NEAREST)
-        ax, ay = ax * scale, ay * scale
-    if lean != 0.0:
-        pad = int(math.ceil(math.hypot(img.width, img.height)))
-        padded = Image.new("RGBA", (img.width + 2 * pad, img.height + 2 * pad))
-        padded.paste(img, (pad, pad))
-        img = padded.rotate(lean, resample=Image.Resampling.NEAREST, expand=False,
-                            center=(ax + pad, ay + pad))
-        ax, ay = ax + pad, ay + pad
-    stage = Image.new("RGBA", canvas.size)
-    stage.paste(img, (int(round(x - ax)), int(round(y - ay))))
-    canvas = Image.alpha_composite(canvas, stage)
-    report = {"frame": int(frame), "at": [round(x, 1), round(y, 1)],
-              "scale": round(scale, 4), "lean": round(lean, 2),
-              "anchor": [float(anchor[0]), float(anchor[1])],
-              "size": list(canvas.size)}
-    return canvas, report
+    required, so the frame has a stage. Returns (picture, report).
+    A run of frames prepares once instead — see `prepare_tween`."""
+    travel = prepare_tween(layer, keys, anchor=anchor, easing=easing,
+                           move=move, bob=bob)
+    return travel.frame(frame, base=base, size=size)
