@@ -2994,7 +2994,7 @@
   },
   {
     "path": "depthdriver/style/compose.py",
-    "bytes": 22309,
+    "bytes": 24751,
     "raises": [
       {
         "from": null,
@@ -3019,6 +3019,12 @@
         "to": 22309,
         "reason": "the packet duplication check (issue #2777): compose.py gains the entry-grammar duplication read (duplicated_entries and its repeated-block read) and the duplicated record on the composition result; core/check.py gains packet_duplication_problems, dd check's standing of the same check",
         "issue": "#2777"
+      },
+      {
+        "from": 22309,
+        "to": 24751,
+        "reason": "the recipe-view stand-down (issue #2493) re-banked at the merge-up over #2777's landed raise: the two raises stack on compose.py (18345 -> 22309 by #2777, +2442 by #2493) and the merged file measures 24751",
+        "issue": "#2493"
       }
     ]
   },
