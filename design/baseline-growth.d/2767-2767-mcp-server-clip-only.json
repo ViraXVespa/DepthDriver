@@ -1,0 +1,1 @@
+[{"baseline":"design/docs-baseline.json","from":133970,"issue":"#2767","path":"design/mcp-server.md","reason":"the regenerated MCP inventory (issue #2767): the img assemble operation's row carries the clip_only argument the --clip-only form adds","to":133983}]

@@ -1606,8 +1606,20 @@
     ]
   },
   {
+    "path": "depthdriver/imaging/assemble.py",
+    "bytes": 11838,
+    "raises": [
+      {
+        "from": null,
+        "to": 11838,
+        "reason": "DD #2767: the native leg's cure grows the three files it cures \u2014 tween gains the prepared-tween form, assemble the identity fast path and the streamed encode, cli the --clip-only form",
+        "issue": "#2767"
+      }
+    ]
+  },
+  {
     "path": "depthdriver/imaging/cli.py",
-    "bytes": 124157,
+    "bytes": 124886,
     "raises": [
       {
         "from": 118368,
@@ -1626,6 +1638,12 @@
         "to": 124157,
         "reason": "DD #2718: the film-grammar treat kinds (block-glitch, posterise, negative) and the treat op's absolute output path grow treat.py, treatments.py and the imaging CLI",
         "issue": "#2718"
+      },
+      {
+        "from": 124157,
+        "to": 124886,
+        "reason": "DD #2767: the native leg's cure grows the three files it cures \u2014 tween gains the prepared-tween form, assemble the identity fast path and the streamed encode, cli the --clip-only form",
+        "issue": "#2767"
       }
     ]
   },
@@ -1764,6 +1782,18 @@
         "to": 12362,
         "reason": "DD #2718: the film-grammar treat kinds (block-glitch, posterise, negative) and the treat op's absolute output path grow treat.py, treatments.py and the imaging CLI",
         "issue": "#2718"
+      }
+    ]
+  },
+  {
+    "path": "depthdriver/imaging/tween.py",
+    "bytes": 10725,
+    "raises": [
+      {
+        "from": null,
+        "to": 10725,
+        "reason": "DD #2767: the native leg's cure grows the three files it cures \u2014 tween gains the prepared-tween form, assemble the identity fast path and the streamed encode, cli the --clip-only form",
+        "issue": "#2767"
       }
     ]
   },

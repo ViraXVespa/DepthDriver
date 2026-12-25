@@ -619,7 +619,7 @@
   },
   {
     "path": "design/mcp-server.md",
-    "bytes": 133970,
+    "bytes": 133983,
     "raises": [
       {
         "from": 99404,
@@ -806,6 +806,12 @@
         "to": 133970,
         "reason": "DD #2715: the refusal answer form grows the agent backend, the run-answer CLI, the MCP generate_answer surface and the generate job's record",
         "issue": "#2715"
+      },
+      {
+        "from": 133970,
+        "to": 133983,
+        "reason": "DD #2767: the regenerated doc inventories (the MCP server table and the what-it-does index) grow by the --clip-only line they now carry",
+        "issue": "#2767"
       }
     ]
   },
@@ -1177,7 +1183,7 @@
   },
   {
     "path": "docs/INDEX.md",
-    "bytes": 62677,
+    "bytes": 62690,
     "raises": [
       {
         "from": 44717,
@@ -1334,6 +1340,12 @@
         "to": 62677,
         "reason": "DD #2715: the refusal answer form grows the agent backend, the run-answer CLI, the MCP generate_answer surface and the generate job's record",
         "issue": "#2715"
+      },
+      {
+        "from": 62677,
+        "to": 62690,
+        "reason": "DD #2767: the regenerated doc inventories (the MCP server table and the what-it-does index) grow by the --clip-only line they now carry",
+        "issue": "#2767"
       }
     ]
   },

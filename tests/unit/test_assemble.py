@@ -176,6 +176,32 @@ class Refusals(unittest.TestCase):
         self.assertEqual(px(frames[0], 79, 22), GOLD)  # clipped at the edge, not refused
 
 
+class IdentityPlacement(unittest.TestCase):
+    """Issue #2767: a picture covering the canvas at its corner is
+    its own composite — the assembled frames are the pictures
+    themselves, and a stack of them composites directly."""
+
+    def test_a_single_full_frame_layer_is_the_picture_itself(self):
+        arr = np.zeros((40, 80, 4), dtype=np.uint8)
+        arr[:] = (200, 100, 50, 128)  # half-clear: the composite must not move it
+        arr[5:15, 5:15] = GOLD
+        pic = Image.fromarray(arr, "RGBA")
+        frames, report = assemble.assemble_frames([{"name": "only", "image": pic}], 3)
+        self.assertTrue(report["ok"])
+        for got in frames:
+            self.assertEqual(got.tobytes(), pic.tobytes())
+        self.assertIsNot(frames[0], pic)  # the run never hands back the layer itself
+
+    def test_stacked_full_frame_layers_composite_directly(self):
+        bottom = Image.new("RGBA", SIZE, (10, 20, 30, 255))
+        top = Image.new("RGBA", SIZE, (200, 100, 50, 128))
+        want = Image.alpha_composite(bottom, top)
+        frames, _ = assemble.assemble_frames(
+            [{"name": "bottom", "image": bottom}, {"name": "top", "image": top}], 2)
+        for got in frames:
+            self.assertEqual(got.tobytes(), want.tobytes())
+
+
 @needs_ffmpeg
 class Encode(unittest.TestCase):
     def test_the_clip_holds_every_assembled_frame_at_the_canvas_size(self):
@@ -188,6 +214,12 @@ class Encode(unittest.TestCase):
             self.assertEqual(read["size"], [80, 40])
             self.assertEqual(clip_edit.frame_count(out), 3)
             self.assertAlmostEqual(read["seconds"], 0.5, delta=0.1)
+
+    def test_frames_of_two_sizes_refuse(self):
+        frames = [Image.new("RGBA", SIZE), Image.new("RGBA", (40, 40))]
+        with tempfile.TemporaryDirectory() as td:
+            with self.assertRaises(ValueError):
+                assemble.encode_clip(frames, Path(td) / "x.mp4", fps=6)
 
 
 class Spec(unittest.TestCase):
@@ -222,6 +254,46 @@ class Spec(unittest.TestCase):
             if clip.have_ffmpeg():
                 self.assertTrue(clip_out.is_file())
                 self.assertEqual(result["clip"]["frames"], 3)
+
+    def _spec_dir(self, d):
+        plate().save(d / "plate.png")
+        spec = {"size": [80, 40], "frames": 3, "fps": 6,
+                "layers": [{"name": "plate", "image": "plate.png"}]}
+        (d / "one.json").write_text(json.dumps(spec), encoding="utf-8")
+        return d / "one.json"
+
+    @needs_ffmpeg
+    def test_the_cli_clip_only_writes_no_frame_set(self):
+        from depthdriver.cli.main import main
+        with tempfile.TemporaryDirectory() as td:
+            d = Path(td)
+            spec = self._spec_dir(d)
+            out_dir, clip_out = d / "frames", d / "one.mp4"
+            import io
+            from contextlib import redirect_stdout
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                code = main(["img", "assemble", str(spec), "--json", "--clip-only",
+                             "--out-dir", str(out_dir), "--out", str(clip_out)])
+            self.assertEqual(code, 0, buf.getvalue())
+            result = json.loads(buf.getvalue())
+            self.assertTrue(result["ok"])
+            self.assertFalse(out_dir.exists())
+            self.assertTrue(clip_out.is_file())
+            self.assertEqual(result["outputs"], [str(clip_out)])
+            self.assertEqual(result["clip"]["frames"], 3)
+
+    def test_the_cli_refuses_frames_only_and_clip_only_together(self):
+        from depthdriver.cli.main import main
+        with tempfile.TemporaryDirectory() as td:
+            spec = self._spec_dir(Path(td))
+            import io
+            from contextlib import redirect_stdout
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                code = main(["img", "assemble", str(spec), "--json",
+                             "--frames-only", "--clip-only"])
+            self.assertNotEqual(code, 0)
 
 
 if __name__ == "__main__":

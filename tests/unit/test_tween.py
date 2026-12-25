@@ -220,6 +220,44 @@ class Refusals(unittest.TestCase):
             frame(MOVE, 5, anchor=(99.0, 15.0))
 
 
+class Prepared(unittest.TestCase):
+    """Issue #2767: a run of frames prepares once — the prepared
+    travel draws every frame the per-frame call draws, pixel for
+    pixel, and the preparation carries the refusals the call did."""
+
+    TRAVEL = [{"frame": 0, "x": 60.0, "y": 45.0, "scale": 1.0, "lean": 0.0},
+              {"frame": 10, "x": 160.0, "y": 50.0, "scale": 1.5, "lean": 30.0}]
+
+    def test_a_prepared_run_matches_the_per_frame_call(self):
+        travel = tween.prepare_tween(layer(), self.TRAVEL, anchor=ANCHOR,
+                                     easing={"lean": "in"}, move="bob")
+        for f in range(11):
+            got, got_report = travel.frame(f, size=SIZE)
+            want, want_report = tween.tween_frame(
+                layer(), self.TRAVEL, f, anchor=ANCHOR,
+                easing={"lean": "in"}, move="bob", size=SIZE)
+            self.assertEqual(got.tobytes(), want.tobytes(), f"frame {f}")
+            self.assertEqual(got_report, want_report, f"frame {f}")
+
+    def test_the_preparation_refuses_what_the_call_refused(self):
+        clear = Image.new("RGBA", (10, 10), (0, 0, 0, 0))
+        with self.assertRaises(ValueError):
+            tween.prepare_tween(clear, MOVE)
+        with self.assertRaises(ValueError):
+            tween.prepare_tween(layer(), [{"frame": 0, "x": 1.0}])
+        with self.assertRaises(ValueError):
+            tween.prepare_tween(layer(), MOVE, easing="bounce")
+        with self.assertRaises(ValueError):
+            tween.prepare_tween(layer(), MOVE, anchor=(99.0, 15.0))
+
+    def test_a_prepared_frame_still_needs_its_stage_and_its_number(self):
+        travel = tween.prepare_tween(layer(), MOVE, anchor=ANCHOR)
+        with self.assertRaises(ValueError):
+            travel.frame(0)
+        with self.assertRaises(ValueError):
+            travel.frame(-1, size=SIZE)
+
+
 class TheSpec(unittest.TestCase):
     def test_the_cli_spec_becomes_keys(self):
         keys = _tween_keys("0: x=0, y=0, scale=1; 24: x=200, y=0, lean=20, scale=2")
