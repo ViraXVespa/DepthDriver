@@ -851,7 +851,7 @@
   },
   {
     "path": "design/story-scenes.md",
-    "bytes": 49908,
+    "bytes": 51503,
     "raises": [
       {
         "from": 20357,
@@ -942,6 +942,12 @@
         "to": 49908,
         "reason": "Grouping 14 slice 6: the scene details table, its packet data read and scene check, and the design record (DD #2581)",
         "issue": "#2581"
+      },
+      {
+        "from": 49908,
+        "to": 51503,
+        "reason": "Grouping 14 slice 7: the scene-level notation pass beside the per-panel check, and the design record (DD #2623)",
+        "issue": "#2623"
       }
     ]
   },

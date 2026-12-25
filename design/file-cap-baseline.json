@@ -925,7 +925,7 @@
   },
   {
     "path": "depthdriver/data/__init__.py",
-    "bytes": 253940,
+    "bytes": 260399,
     "raises": [
       {
         "from": 161972,
@@ -1106,6 +1106,12 @@
         "to": 253940,
         "reason": "Grouping 14 slice 6: the scene details table, its packet data read and scene check, and the design record (DD #2581)",
         "issue": "#2581"
+      },
+      {
+        "from": 253940,
+        "to": 260399,
+        "reason": "Grouping 14 slice 7: the scene-level notation pass beside the per-panel check, and the design record (DD #2623)",
+        "issue": "#2623"
       }
     ]
   },

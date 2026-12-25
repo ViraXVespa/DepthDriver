@@ -3632,6 +3632,7 @@ def _scene_panel_problems(doc: dict) -> list[tuple[str, str]]:
     out.extend(_scene_detail_problems(doc, declared_set))
     out.extend(_scene_form_problems(doc, declared_set))
     out.extend(_scene_entity_problems(doc, declared_set))
+    out.extend(_scene_notation_problems(doc))
     return out
 
 
@@ -3796,6 +3797,138 @@ def _scene_entity_problems(doc: dict,
                     out.append((sec_name, f"{label} names panel "
                                           f"{ref!r}, which this "
                                           f"scene does not declare"))
+    return out
+
+
+def _scene_notation_problems(doc: dict) -> list[tuple[str, str]]:
+    """The scene-level notation law, judged over a scene's panels
+    together (issue #2623): the kit's three cross-panel rules,
+    which no per-panel check can state. The pass reads each
+    declared panel's action notation in panel order, parsed as
+    one body; a panel whose notation does not parse is skipped —
+    its broken lines already stand reported by the per-panel
+    check, and law judged over a misread body would name the
+    wrong panels.
+
+    (1) An action stated as an action in exactly one panel: the
+    same step — the same actor, the same action words — standing
+    in two panels of the scene plays the beat twice. (What no
+    panel states is not judged: written in none, a beat never
+    happens, and no read of the scene can name it — the law's
+    stated limit.)
+    (2) Hand state restated across panels: a step whose [with: …]
+    names a hand holding a prop states that panel's holding; a
+    later panel restating the same prop in a different hand, or
+    a different holder's, with no [ends: …] on the step spelling
+    the handoff, is a prop changing hands undeclared. The latest
+    statement stands as the state the next panel is judged
+    against — hand state is restated, never assumed carried.
+    (3) A placed prop moves only through an action: a prop key
+    declared in a later panel with different look text, and no
+    action step in that panel naming the prop, is a continuity
+    break — the prop stands somewhere new and nothing moved it.
+    An identical restatement is the same declaration, and stands
+    clean."""
+    import re
+
+    from depthdriver.style.notation import parse_notation
+
+    out: list[tuple[str, str]] = []
+    sections = doc.get("sections")
+    if not isinstance(sections, dict):
+        return out
+    key_re = re.compile(r"@([A-Za-z0-9_-]+)")
+    bodies: list[tuple[str, str, list[dict]]] = []
+    for sec_name, section in sections.items():
+        if not isinstance(section, dict):
+            continue
+        data = section.get("data")
+        if not isinstance(data, dict):
+            continue
+        rows = data.get("panels")
+        if not isinstance(rows, list):
+            continue
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            pid = row.get("id")
+            if not isinstance(pid, str) or not pid.strip():
+                continue
+            action = row.get("action")
+            if not isinstance(action, str) or not action.strip():
+                continue
+            steps, problems = parse_notation(action)
+            if problems:
+                continue
+            bodies.append((sec_name, pid.strip(), steps))
+    stated: dict[tuple[str, str], str] = {}
+    holding: dict[str, tuple[str, str, str]] = {}
+    placed: dict[str, tuple[str, str]] = {}
+    for sec_name, panel, steps in bodies:
+        acted: set[str] = set()
+        for step in steps:
+            if step.get("kind") != "action":
+                continue
+            for field in ("words", "with", "ends"):
+                acted.update(key_re.findall(str(step.get(field)
+                                                or "")))
+        for step in steps:
+            kind = step.get("kind")
+            if kind == "action":
+                beat = (str(step.get("who") or ""),
+                        str(step.get("words") or ""))
+                first = stated.get(beat)
+                if first is not None and first != panel:
+                    out.append((sec_name,
+                                f"the action {beat[0]}: {beat[1]} "
+                                f"stands as an action in panels "
+                                f"{first!r} and {panel!r} — a beat "
+                                f"written as an action in two "
+                                f"panels plays twice; state it in "
+                                f"the one panel where it happens"))
+                elif first is None:
+                    stated[beat] = panel
+                with_text = str(step.get("with") or "")
+                hand = ("left hand" if "left hand" in with_text
+                        else "right hand" if "right hand"
+                        in with_text else None)
+                if hand:
+                    for key in key_re.findall(with_text):
+                        now = (str(step.get("who") or ""), hand,
+                               panel)
+                        stood = holding.get(key)
+                        if stood is not None \
+                                and stood[:2] != now[:2] \
+                                and not step.get("ends"):
+                            out.append((sec_name,
+                                        f"prop {key!r} is held by "
+                                        f"{stood[0]} in the "
+                                        f"{stood[1]} on panel "
+                                        f"{stood[2]!r}, and by "
+                                        f"{now[0]} in the {now[1]} "
+                                        f"on panel {panel!r}, with "
+                                        f"no handoff spelled — hand "
+                                        f"state is restated across "
+                                        f"panels, so a prop changes "
+                                        f"hands only where the step "
+                                        f"spells it, in its [ends: "
+                                        f"…] or a step of its own"))
+                        holding[key] = now
+            elif kind == "prop":
+                key = str(step.get("key") or "")
+                look = str(step.get("look") or "")
+                stood = placed.get(key)
+                if stood is not None and stood[0] != look \
+                        and key not in acted:
+                    out.append((sec_name,
+                                f"prop {key!r} stands as "
+                                f"{stood[0]!r} on panel {stood[1]!r} "
+                                f"and as {look!r} on panel "
+                                f"{panel!r}, and no action step on "
+                                f"panel {panel!r} names it — a "
+                                f"placed prop moves only through "
+                                f"an action"))
+                placed[key] = (look, panel)
     return out
 
 
