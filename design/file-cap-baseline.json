@@ -955,7 +955,7 @@
   },
   {
     "path": "depthdriver/data/__init__.py",
-    "bytes": 268164,
+    "bytes": 268165,
     "raises": [
       {
         "from": 161972,
@@ -1146,6 +1146,12 @@
       {
         "from": 260399,
         "to": 268164,
+        "reason": "Grouping 23 slice 1 (DD #2553, DD #2584): the lettering and fills tables, their resolution and scene checks, the design record, and their tests grow the files they stand in",
+        "issue": "#2553"
+      },
+      {
+        "from": 268164,
+        "to": 268165,
         "reason": "Grouping 23 slice 1 (DD #2553, DD #2584): the lettering and fills tables, their resolution and scene checks, the design record, and their tests grow the files they stand in",
         "issue": "#2553"
       }
@@ -3282,7 +3288,7 @@
   },
   {
     "path": "depthdriver/style/panels.py",
-    "bytes": 58961,
+    "bytes": 58962,
     "raises": [
       {
         "from": null,
@@ -3371,6 +3377,12 @@
       {
         "from": 54158,
         "to": 58961,
+        "reason": "Grouping 23 slice 1 (DD #2553, DD #2584): the lettering and fills tables, their resolution and scene checks, the design record, and their tests grow the files they stand in",
+        "issue": "#2553"
+      },
+      {
+        "from": 58961,
+        "to": 58962,
         "reason": "Grouping 23 slice 1 (DD #2553, DD #2584): the lettering and fills tables, their resolution and scene checks, the design record, and their tests grow the files they stand in",
         "issue": "#2553"
       }

@@ -3404,10 +3404,11 @@ def _scene_panel_problems(doc: dict) -> list[tuple[str, str]]:
     (_scene_placement_problems, issues #2582 and #2564).
     Its sound cues are judged alongside too (_scene_cue_problems,
     issue #2543): a cue name declared twice, and a beat naming a
-    cue the scene does not declare. Its lettering and its
-    generative fill declarations are judged alongside as well
-    (_scene_lettering_problems, issue #2553; _scene_fill_problems,
-    issue #2584).
+    cue the scene does not declare.
+
+    Its lettering and its generative fill declarations are judged
+    alongside as well (_scene_lettering_problems, issue #2553;
+    _scene_fill_problems, issue #2584).
     """
     out: list[tuple[str, str]] = []
     sections = doc.get("sections")

@@ -1124,10 +1124,11 @@ def panel_words(game, store, panel: str, row: dict, layer: str | None = None,
     for the layer being composed (style/treatments.py) — the same
     sentences on every panel of a span, so a treatment reads as one
     treatment. Post treatments never speak; the execution legs apply
-    them. The panel's declared generative fill (issue #2584) speaks
-    too, under its own label: the packet's one sanctioned invention.
-    A caller without the step's data composes the panel alone,
+    them. A caller without the step's data composes the panel alone,
     as before.
+
+    The panel's declared generative fill (issue #2584) speaks too,
+    under its own label: the packet's one sanctioned invention.
 
     With `fields`, a row that stands as another panel (issue #2566)
     composes from its effective row (effective_row): the source
