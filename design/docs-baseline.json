@@ -49,7 +49,7 @@
   },
   {
     "path": "README.md",
-    "bytes": 30734,
+    "bytes": 30735,
     "raises": [
       {
         "from": 28376,
@@ -104,12 +104,18 @@
         "to": 30734,
         "reason": "Roadmap regeneration for DD #276: multi-angle-gen flips to done with the confirmation in its want text; ROADMAP.md and the README roadmap block grow by the item's confirmation text and the refreshed counts",
         "issue": "#276"
+      },
+      {
+        "from": 30734,
+        "to": 30735,
+        "reason": "the generated cure in the walkthrough's course: the code-map render's lines and the roadmap render's badge line (DD #1783)",
+        "issue": "#1783"
       }
     ]
   },
   {
     "path": "ROADMAP.md",
-    "bytes": 112096,
+    "bytes": 112027,
     "raises": [
       {
         "from": 45915,
@@ -223,7 +229,7 @@
   },
   {
     "path": "design/code-map.md",
-    "bytes": 15037,
+    "bytes": 15053,
     "raises": [
       {
         "from": 12272,
@@ -464,6 +470,12 @@
         "to": 15037,
         "reason": "the rig seat (DD #2709): the code-map rows name the three new files",
         "issue": "#2709"
+      },
+      {
+        "from": 15037,
+        "to": 15053,
+        "reason": "the generated cure in the walkthrough's course: the code-map render's lines and the roadmap render's badge line (DD #1783)",
+        "issue": "#1783"
       }
     ]
   },
