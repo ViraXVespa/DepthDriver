@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":457963,"issue":"#1857","path":"tests/unit/test_studio.py","reason":"DD #1857: the folded table-driven wiring test stands in test_studio.py; the loosened assertions return most of its length, the table carries the rest","to":459073}]
