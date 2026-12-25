@@ -139,7 +139,7 @@ class StepsMixin:
         mark = self._ui(doc)["steps"].setdefault(step, {})
         if action == "finish":
             if step == "export":
-                raise ApiError(400, "Send to the game finishes this step.")
+                raise ApiError(400, "Send to the project finishes this step.")
             self.require_open(doc, step)
             if row["finish_blocker"]:
                 raise ApiError(409, finish_message(row), gate="finish", reason=row["finish_blocker"], missing=row["finish_missing"], step=step)

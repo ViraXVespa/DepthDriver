@@ -149,7 +149,7 @@ class FlowTests(GameCase):
     def test_plan_labels_and_kinds(self):
         rows = flow.plan(self.game, "hero")
         self.assertEqual([r["id"] for r in rows], ["start", "details", "body", "animation", "export"])
-        self.assertEqual(rows[-1]["label"], "Send to the game")
+        self.assertEqual(rows[-1]["label"], "Send to the project")
         self.assertEqual([r["kind"] for r in rows], ["start", "fields", "pictures", "pictures", "export"])
 
     def test_sequential_gates(self):

@@ -1021,7 +1021,7 @@ actions:
       kind: still
       label: Changed picture
   export:
-    label: Send to the game
+    label: Send to the project
     about: Writes everything approved into the game's files.
     makes: data
     takes: [picture, mesh, clip, sound]

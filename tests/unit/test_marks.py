@@ -150,7 +150,7 @@ class Marks(GameCase):
         self.status.mark("steps", "slime/look", note="Room list should come from the game.")
         text = buildlist.game_markdown(self.game, self.status.load())
         order = [text.index(h) for h in ("## Broken (2)", "## Not marked yet", "## Missing workflows", "## Missing actions",
-                                         "## Game seams", "## Notes on steps and actions (1)")]
+                                         "## Project seams", "## Notes on steps and actions (1)")]
         self.assertEqual(order, sorted(order))
         broken = text[text.index("## Broken"):text.index("## Not marked yet")]
         self.assertIn("Seams show at the corners.", broken)

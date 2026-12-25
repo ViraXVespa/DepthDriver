@@ -282,7 +282,7 @@ def game_rows(game: Game, status: dict) -> dict:
          "cannot use, node packs not installed, workflow kinds with no saved workflow (design/bricks.md §1.6).", brick_rows),
         ("unwired", "Missing actions", "Actions this game's steps offer that DepthDriver has not set up yet. Real mode says "
          "\"Not set up yet\" on each; practice mode runs them with made-up results.", missing_actions + no_recipe),
-        ("seams", "Game seams", "Work this game still needs on its own side (`[[seams]]` in depthdriver.toml).",
+        ("seams", "Project seams", "Work this project still needs on its own side (`[[seams]]` in depthdriver.toml).",
          [_row(f"- `{x['id']}`: {x['want']}", "seam", x["id"], text=x["want"], needs="none") for x in game.seams]),
         ("decide", "Still to decide", "Open questions written on this game's steps (`open_question` in the type files).", undecided),
         ("notes", "Notes on steps and actions", "Notes left in the studio on rows that are not Broken.", notes),

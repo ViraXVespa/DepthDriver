@@ -508,7 +508,7 @@ class McpCase(GameCase):
         hero = self.call("art_needs", {"type": "hero", "id": "hero"})
         self.assertEqual([s["id"] for s in hero["steps"]],
                          ["details", "body", "animation"],
-                         "the map covers the type's steps, not Start or Send to the game")
+                         "the map covers the type's steps, not Start or Send to the project")
         body = next(s for s in hero["steps"] if s["id"] == "body")
         self.assertEqual((body["state"], body["needs_kind"], body["finish_blocker"]),
                          ("blocked", "mesh", "no_mesh"))

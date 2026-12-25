@@ -79,9 +79,9 @@ Actions this game's steps offer that DepthDriver has not set up yet. Real mode s
 - Make a variant on **Slime > Big** needs a recipe (`depthdriver/recipes/slime/big.yaml`)
 - Make a variant on **Slime > Small** needs a recipe (`depthdriver/recipes/slime/small.yaml`)
 
-## Game seams (0)
+## Project seams (0)
 
-Work this game still needs on its own side (`[[seams]]` in depthdriver.toml).
+Work this project still needs on its own side (`[[seams]]` in depthdriver.toml).
 
 Nothing here.
 

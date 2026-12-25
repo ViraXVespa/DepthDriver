@@ -1,4 +1,4 @@
-"""Walk every subject type from Start to Send to the game through the studio API, in practice mode.
+"""Walk every subject type from Start to Send to the project through the studio API, in practice mode.
 
 Used by the unit tests (in process, no socket) and usable against any game: it reads the steps,
 fields and actions from /info, so it needs no knowledge of the game's types.
@@ -137,7 +137,7 @@ class Walk:
         self.finish(sid, step)
 
     def through(self, sid: str) -> None:
-        """Every step in order (a group's members back to front), then Send to the game."""
+        """Every step in order (a group's members back to front), then Send to the project."""
         rows = self.subject(sid)["steps"]
         seen: set[str] = set()
         for row in rows:
