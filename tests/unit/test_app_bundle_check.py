@@ -84,7 +84,7 @@ class StandingVerify(unittest.TestCase):
         # The cutover's key (its changelog entry plus the legacy
         # tree's retirement) judged exactly as any other change:
         # the build decides, and nothing else is read into it.
-        cutover = "changelog/unreleased/next-2477-studio-cutover.md"
+        cutover = "changelog/unreleased/0.2.249-2477-studio-cutover.md"
         # The retired tree's path, built in parts: the cutover
         # removes that tree in this same change, and the drift
         # check owns the literal names of removed paths.
