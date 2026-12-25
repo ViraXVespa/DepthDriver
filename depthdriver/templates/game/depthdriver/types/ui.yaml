@@ -25,6 +25,7 @@ steps:
     - icon
     - HUD piece
     - frame
+    - wordmark
     - background
     required: true
   - key: size
