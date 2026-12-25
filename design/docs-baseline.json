@@ -1051,7 +1051,7 @@
   },
   {
     "path": "docs/CONFIG.md",
-    "bytes": 26841,
+    "bytes": 27232,
     "raises": [
       {
         "from": 16885,
@@ -1130,6 +1130,12 @@
         "to": 26841,
         "reason": "the job-execution pair (issues #1896, #1878): growth declared per path in design/baseline-growth.d/1896-1878-job-execution-pair.json",
         "issue": "#1896"
+      },
+      {
+        "from": 26841,
+        "to": 27232,
+        "reason": "the init walkthrough (DD #1783): a new module at its built size, the CLI wiring in main.py, the CONFIG.md [uses] writer note",
+        "issue": "#1783"
       }
     ]
   },
