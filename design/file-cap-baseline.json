@@ -2744,12 +2744,7 @@
         "reason": "the contents read (issue #2340): judge_contents and its recorded verdicts are new measured surface the issue denominates",
         "issue": "#2340"
       },
-      {
-        "from": 89575,
-        "to": 89578,
-        "reason": "the scaffold template's move to templates/project (DD #1785 piece 2)",
-        "issue": "#1785"
-      },
+      
       {
         "from": 89575,
         "to": 92525,
