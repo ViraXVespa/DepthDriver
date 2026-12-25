@@ -4388,13 +4388,19 @@
   },
   {
     "path": "tests/unit/test_meshset.py",
-    "bytes": 122237,
+    "bytes": 126956,
     "raises": [
       {
         "from": null,
         "to": 122237,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
+      },
+      {
+        "from": 122237,
+        "to": 126956,
+        "reason": "DD #2326: the meshset summary counts reading independence \u2014 run.py's identity and distinct-count scoring, test_meshset.py's planted-set acceptance tests",
+        "issue": "#2326"
       }
     ]
   },
@@ -5638,7 +5644,7 @@
   },
   {
     "path": "tools/meshset/run.py",
-    "bytes": 63617,
+    "bytes": 66158,
     "raises": [
       {
         "from": 31963,
@@ -5705,6 +5711,12 @@
         "to": 63617,
         "reason": "the fabrication-cache rename cure (issue #2676): _rename_staging_into_place \u2014 the bounded rename retry with backoff and the serve-the-standing-target fallthrough after a failed rename \u2014 with its module prose",
         "issue": "#2676"
+      },
+      {
+        "from": 63617,
+        "to": 66158,
+        "reason": "DD #2326: the meshset summary counts reading independence \u2014 run.py's identity and distinct-count scoring, test_meshset.py's planted-set acceptance tests",
+        "issue": "#2326"
       }
     ]
   },
