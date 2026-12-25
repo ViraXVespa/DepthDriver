@@ -1592,6 +1592,12 @@
         "to": 8323,
         "reason": "protocol/smoke-watcher.md and protocol/worker-discipline.md stand over the default doc limit with no baseline entry recorded; the new entries record their standing sizes as baselined debt, surfaced by the docs-size judge at GameRight bb63655a in the DD #2807 regeneration course",
         "issue": "#2807"
+      },
+      {
+        "from": null,
+        "to": 8323,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
       }
     ]
   },
@@ -1604,6 +1610,12 @@
         "to": 15527,
         "reason": "protocol/smoke-watcher.md and protocol/worker-discipline.md stand over the default doc limit with no baseline entry recorded; the new entries record their standing sizes as baselined debt, surfaced by the docs-size judge at GameRight bb63655a in the DD #2807 regeneration course",
         "issue": "#2807"
+      },
+      {
+        "from": null,
+        "to": 15527,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
       }
     ]
   },
@@ -1616,6 +1628,12 @@
         "to": 48035,
         "reason": "protocol/smoke-watcher.md and protocol/worker-discipline.md stand over the default doc limit with no baseline entry recorded; the new entries record their standing sizes as baselined debt, surfaced by the docs-size judge at GameRight bb63655a in the DD #2807 regeneration course",
         "issue": "#2807"
+      },
+      {
+        "from": null,
+        "to": 48035,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
       }
     ]
   },
@@ -1628,6 +1646,12 @@
         "to": 9260,
         "reason": "protocol/smoke-watcher.md and protocol/worker-discipline.md stand over the default doc limit with no baseline entry recorded; the new entries record their standing sizes as baselined debt, surfaced by the docs-size judge at GameRight bb63655a in the DD #2807 regeneration course",
         "issue": "#2807"
+      },
+      {
+        "from": null,
+        "to": 9260,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
       }
     ]
   },
@@ -1640,6 +1664,12 @@
         "to": 13350,
         "reason": "protocol/smoke-watcher.md and protocol/worker-discipline.md stand over the default doc limit with no baseline entry recorded; the new entries record their standing sizes as baselined debt, surfaced by the docs-size judge at GameRight bb63655a in the DD #2807 regeneration course",
         "issue": "#2807"
+      },
+      {
+        "from": null,
+        "to": 13350,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
       }
     ]
   }
