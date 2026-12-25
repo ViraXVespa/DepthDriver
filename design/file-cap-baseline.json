@@ -1717,7 +1717,7 @@
   },
   {
     "path": "depthdriver/imaging/cli.py",
-    "bytes": 127592,
+    "bytes": 130018,
     "raises": [
       {
         "from": 118368,
@@ -1759,6 +1759,18 @@
         "from": 127563,
         "to": 127592,
         "reason": "the project flag's stated form across the CLI parsers (DD #1785 piece 1)",
+        "issue": "#1785"
+      },
+      {
+        "from": 127563,
+        "to": 129989,
+        "reason": "region patches, piece 3 (issue #2308): the state-set form \u2014 the stack record and its verb surface in regionpatch.py and cli.py, and the build's own test growth",
+        "issue": "#2308"
+      },
+      {
+        "from": 129989,
+        "to": 130018,
+        "reason": "the merge composition at piece 1's landing: the two landings' rises compose in imaging/cli.py and the generated index (DD #1785 piece 1)",
         "issue": "#1785"
       }
     ]
@@ -1853,7 +1865,7 @@
   },
   {
     "path": "depthdriver/imaging/regionpatch.py",
-    "bytes": 19269,
+    "bytes": 23678,
     "raises": [
       {
         "from": null,
@@ -1865,6 +1877,12 @@
         "from": 15098,
         "to": 19269,
         "reason": "grouping 18 slice 3: region patches gain erase/mirror/shift and store-record part resolution (DD #2308 pieces 1+2) \u2014 the applier, its parts reader, and the verb's record route",
+        "issue": "#2308"
+      },
+      {
+        "from": 19269,
+        "to": 23678,
+        "reason": "region patches, piece 3 (issue #2308): the state-set form \u2014 the stack record and its verb surface in regionpatch.py and cli.py, and the build's own test growth",
         "issue": "#2308"
       }
     ]
@@ -2499,7 +2517,19 @@
     "path": "depthdriver/smoke/ledger.py",
     "bytes": 10645
   },
-  {"path": "depthdriver/smoke/media.py", "bytes": 19558, "note": "release-check: allow", "raises": [{"from": 17885, "to": 19558, "reason": "the mesh prompt floors (issues #2008-#2012): the part-inventory charge in review.py, the occupancy-leg decoupling in corroborate.py, the shared clay frame and right view in the smoke media module", "issue": "#2008"}]},
+  {
+    "path": "depthdriver/smoke/media.py",
+    "bytes": 19558,
+    "note": "release-check: allow",
+    "raises": [
+      {
+        "from": 17885,
+        "to": 19558,
+        "reason": "the mesh prompt floors (issues #2008-#2012): the part-inventory charge in review.py, the occupancy-leg decoupling in corroborate.py, the shared clay frame and right view in the smoke media module",
+        "issue": "#2008"
+      }
+    ]
+  },
   {
     "path": "depthdriver/smoke/notes.py",
     "bytes": 17115
@@ -4520,7 +4550,7 @@
   },
   {
     "path": "tests/unit/test_regionpatch.py",
-    "bytes": 20070,
+    "bytes": 24944,
     "raises": [
       {
         "from": null,
@@ -4532,6 +4562,12 @@
         "from": 14444,
         "to": 20070,
         "reason": "region patches, pieces 1+2 (issue #2308): the test_regionpatch growth the ops and store-parts build carries, declared against the re-saved baseline DD #2810 banked",
+        "issue": "#2308"
+      },
+      {
+        "from": 20070,
+        "to": 24944,
+        "reason": "region patches, piece 3 (issue #2308): the state-set form \u2014 the stack record and its verb surface in regionpatch.py and cli.py, and the build's own test growth",
         "issue": "#2308"
       }
     ]
