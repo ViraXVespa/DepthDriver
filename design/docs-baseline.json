@@ -959,7 +959,7 @@
   },
   {
     "path": "design/suite-map.md",
-    "bytes": 18904,
+    "bytes": 18962,
     "raises": [
       {
         "from": null,
@@ -1050,6 +1050,12 @@
         "to": 18904,
         "reason": "DD #2543's sound cues on the third merged pair: sizes re-derived from the merged tree against the two landings' recorded claims",
         "issue": "#2543"
+      },
+      {
+        "from": 18904,
+        "to": 18962,
+        "reason": "the suite record names the walkthrough's test module (DD #1783)",
+        "issue": "#1783"
       }
     ]
   },
