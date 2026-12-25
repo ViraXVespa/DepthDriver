@@ -144,9 +144,9 @@ class WorkerRoundTrip(DetachedGenerate):
             if list(argv[1:3]) != ["-m", "depthdriver.drivers.agentrun"]:
                 return real_popen(argv, **kwargs)
             spec = argv[argv.index("--spec") + 1]
-            game = argv[argv.index("--game") + 1]
+            game = argv[argv.index("--project") + 1]
             thread = threading.Thread(
-                target=agentrun.main, args=(["--game", game, "--spec", spec],),
+                target=agentrun.main, args=(["--project", game, "--spec", spec],),
                 daemon=True)
             thread.start()
             return thread

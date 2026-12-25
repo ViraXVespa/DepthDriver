@@ -569,7 +569,7 @@ def _cmd_add(args) -> int:
 
 def add_parser(sub) -> None:
     p = sub.add_parser("glyphs", help="controller button glyph sets: list, render, add to a game")
-    p.add_argument("--game", default=None, help="the game folder (default: search upward from here)")
+    p.add_argument("--project", "--game", dest="game", default=None, help="the project folder (default: search upward from here)")
     inner = p.add_subparsers(dest="glyph_cmd", required=True)
     s = inner.add_parser("list", help="list the glyph sets and their coverage")
     s.set_defaults(fn=_cmd_list)
