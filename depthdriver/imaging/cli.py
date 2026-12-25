@@ -1260,7 +1260,8 @@ def t_tween(a):
           "base": base, "size": parse_size(a.size) if a.size else None}
     if a.frame is not None:
         out, report = tween.tween_frame(layer, keys, a.frame, **kw)
-        return {**report, "outputs": [_save(out, _out(a, a.layer, "tween"))]}
+        return {**report, "warnings": _tween_warnings(layer, keys, kw, base),
+                "outputs": [_save(out, _out(a, a.layer, "tween"))]}
     first, last = keys[0]["frame"], keys[-1]["frame"]
     travel = tween.prepare_tween(layer, keys, anchor=kw["anchor"],
                                  easing=kw["easing"], move=kw["move"], bob=kw["bob"])
@@ -1270,7 +1271,19 @@ def t_tween(a):
         frames.append((f, out))
     d = Path(a.out_dir) if a.out_dir else Path(OUT_DIR) / f"{Path(a.layer).stem}-tween"
     outs = [_save(im, d / f"{Path(a.layer).stem}-tween-{f:02d}.png") for f, im in frames]
-    return {"frames": len(frames), "from": first, "to": last, **report, "outputs": outs}
+    return {"frames": len(frames), "from": first, "to": last, **report,
+            "warnings": _tween_warnings(layer, keys, kw, base), "outputs": outs}
+
+
+def _tween_warnings(layer, keys, kw, base):
+    """The off-frame placement warnings for the op's result (issue
+    #2559): the keys' placements read against the frame the tween
+    draws on — the base's size, or the size the caller named."""
+    from . import tween
+    size = base.size if base is not None else kw["size"]
+    return tween.placement_warnings(layer, keys, size, anchor=kw["anchor"],
+                                    easing=kw["easing"], move=kw["move"],
+                                    bob=kw["bob"])
 
 
 def _assemble_layers(spec_path, entries):

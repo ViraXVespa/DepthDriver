@@ -26,6 +26,7 @@ from .grow import EASINGS, ease
 
 PROPERTIES = ("x", "y", "scale", "lean")
 MAX_SCALE = 16.0
+VISIBLE_FLOOR = 0.5  # a placement showing less than this is mostly outside
 BOB_DEFAULT = 10.0  # the production's hammer-cycle bob, in pixels
 MOVES = ("lerp", "bob")
 _CURVES = ", ".join(EASINGS)
@@ -206,6 +207,49 @@ def prepare_tween(layer: Image.Image, keys, *, anchor=None, easing="smooth",
     per frame (issue #2767). Draw the frames with the returned
     Tween's `frame`."""
     return Tween(layer, keys, anchor=anchor, easing=easing, move=move, bob=bob)
+
+
+def placement_warnings(layer: Image.Image, keys, size, *, anchor=None,
+                       easing="smooth", move: str = "lerp",
+                       bob: float = BOB_DEFAULT):
+    """The position keys whose placed layer falls mostly outside a
+    frame of `size`: one warning per such key, naming the visible
+    fraction and the placed box (issue #2559). The placement is the
+    key's own: x and y sampled at the key's frame — the bob lands on
+    its keys, so it moves none of them — the layer's box scaled by
+    the key's scale and set down where the anchor lands, exactly as
+    `Tween.frame` draws it; the lean is not unfolded into the box,
+    the box being the layer's own, as the frame's edge cuts it. An
+    authored off-frame placement is a legitimate shot: this names
+    its consequence at the surface where it is authored, in the
+    op's result — it changes no default and refuses nothing."""
+    travel = prepare_tween(layer, keys, anchor=anchor, easing=easing,
+                           move=move, bob=bob)
+    tracks, curves = travel.tracks, travel.curves
+    ax, ay = travel.anchor
+    fw, fh = int(size[0]), int(size[1])
+
+    def prop(name, rest, frame):
+        return _sample(tracks[name], frame, curves[name]) if name in tracks else rest
+
+    keyed = sorted({f for name in ("x", "y") for f, _v in tracks.get(name, [])})
+    warnings = []
+    for frame in keyed:
+        scale = prop("scale", 1.0, frame)
+        w = max(1, int(round(travel.layer.width * scale)))
+        h = max(1, int(round(travel.layer.height * scale)))
+        left = int(round(prop("x", ax, frame) - ax * scale))
+        top = int(round(prop("y", ay, frame) - ay * scale))
+        shown_w = max(0, min(left + w, fw) - max(left, 0))
+        shown_h = max(0, min(top + h, fh) - max(top, 0))
+        visible = (shown_w * shown_h) / (w * h)
+        if visible < VISIBLE_FLOOR:
+            warnings.append(
+                f"frame {frame}: the position key shows {visible:.0%} of the "
+                f"layer — its box stands at ({left}, {top}) to "
+                f"({left + w}, {top + h}) against the {fw}x{fh} frame, so "
+                f"most of it falls outside")
+    return warnings
 
 
 def tween_frame(layer: Image.Image, keys, frame: int, *, anchor=None,
