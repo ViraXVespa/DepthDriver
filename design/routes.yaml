@@ -88,7 +88,10 @@ file_types:
 # code map, governed here so the prove umbrella's
 # verdicts carry that door's address (plan step 37,
 # issue #2367); no packet row is read from it in this
-# tree. A
+# tree. That coupling is declared as data the judge
+# reads, in the `external_systems:` declaration below
+# (GameRight issue #1376) — the declaration is the form;
+# this prose is its narration, not its record. A
 # row may be governed by several doors (the batch packet
 # ingests them all); a door may govern several rows, or
 # none: the index and code-map
@@ -108,6 +111,16 @@ file_types:
 # reason at its entry, rather than inventing parts. An
 # omitted key is not a form: a door without the key is a
 # door the fill has not reached, and reads as one.
+
+# external_systems: a coupled system's row, named with the tree whose
+# code map carries it (the form GameRight issue #1376 landed). A door's
+# `systems:` entry naming a system declared here joins as an external
+# join; a system declared here while standing in this tree's own code
+# map is a contradiction the check refuses. This tree couples to one
+# system: the prove umbrella, whose row stands in GameRight's map.
+external_systems:
+  gameright-prove: GameRight
+
 doors:
   index:
     file: design/README.md
