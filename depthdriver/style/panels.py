@@ -512,6 +512,61 @@ def entity_words(fields: dict | None, panel: str) -> list[str]:
     return bits
 
 
+def detail_rows(fields: dict | None) -> list[dict]:
+    """The scene-detail table's rows, in row order (issue #2581):
+    one row declares one named detail treatment — a caption face,
+    an overlay format, a border — standing over the whole scene,
+    or over the panels its row names."""
+    return [r for r in (fields or {}).get("details") or []
+            if isinstance(r, dict)]
+
+
+def _detail_panels(row: dict) -> list[str]:
+    """The panels a detail row names, in row order — an empty
+    list is the scene-wide scope."""
+    panels = row.get("panels")
+    if isinstance(panels, str):
+        panels = panels.splitlines()
+    return [str(p).strip() for p in panels or [] if str(p).strip()]
+
+
+def detail_state(fields: dict | None, panel: str) -> list[dict]:
+    """The detail objects standing in one panel (issue #2581):
+    every scene-wide object, with a panel-named row of the same
+    name standing over the scene-wide row for this panel — the
+    override replaces the object's words and keeps its place in
+    the order; an object named only for this panel appends in row
+    order. Each object is {name, words}, carried in the panel's
+    packet as data: a detail treatment is typeset text and format,
+    never words a generation prompt speaks, so nothing here is
+    spoken — the sameness the layer exists for is the record's,
+    read exactly by the legs that typeset and composite."""
+    out: list[dict] = []
+    place: dict[str, int] = {}
+    for row in detail_rows(fields):
+        if _detail_panels(row):
+            continue
+        name = str(row.get("name") or "").strip()
+        words = str(row.get("words") or "").strip()
+        if not name or not words or name in place:
+            continue
+        place[name] = len(out)
+        out.append({"name": name, "words": words})
+    for row in detail_rows(fields):
+        if panel not in _detail_panels(row):
+            continue
+        name = str(row.get("name") or "").strip()
+        words = str(row.get("words") or "").strip()
+        if not name or not words:
+            continue
+        if name in place:
+            out[place[name]] = {"name": name, "words": words}
+        else:
+            place[name] = len(out)
+            out.append({"name": name, "words": words})
+    return out
+
+
 def prop_rows(fields: dict | None) -> list[dict]:
     """The prop-state table's rows, in row order (issue #2565): one
     row sets one prop's state on one panel."""

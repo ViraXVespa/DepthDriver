@@ -41,7 +41,7 @@ VARIANTS = [{"name": "with-bread", "when": "has_bread", "panels": ["bins", "caug
 def filled_store(root, panels=None, beats=None, variants=None,
                  environments=None, placements=None, props=None,
                  parts=None, forms=None, entities=None,
-                 animations=None) -> Store:
+                 animations=None, details=None) -> Store:
     game = load_game(root)
     store = Store(game, Layout.real(game))
     store.create("story-scene", "Caught at the Bins", "caught-at-the-bins")
@@ -61,6 +61,8 @@ def filled_store(root, panels=None, beats=None, variants=None,
         panel_data["entities"] = entities
     if animations is not None:
         panel_data["animations"] = animations
+    if details is not None:
+        panel_data["details"] = details
     doc["sections"]["panels"]["data"] = panel_data
     doc["sections"]["script"]["data"] = {
         "beats": BEATS if beats is None else beats}
@@ -611,6 +613,76 @@ class AnimationGraph(RootCase):
         self.assertTrue(any("states one end of its change without "
                             "the other" in p for p in problems),
                         problems)
+
+
+DETAILS = [
+    {"name": "caption face",
+     "words": "Captions in the house face, low in the frame."},
+    {"name": "caption face",
+     "words": "Captions in the house face, burned white for the "
+              "night panels.",
+     "panels": ["caught"]},
+    {"name": "film border",
+     "words": "A film-strip border on the long edges.",
+     "panels": ["bins"]},
+]
+
+
+class DetailGraph(RootCase):
+    """The scene's standing detail objects (issue #2581) are judged
+    like its other declarations: a name and its words standing, a
+    name standing once at each scope — the scene-wide row and a
+    panel-named row of the same name are the declaration and its
+    override, not a duplication — and every panel a row names
+    declared."""
+
+    def setUp(self):
+        self.roots = []
+
+    def tearDown(self):
+        for root in self.roots:
+            cleanup(root)
+        super().tearDown()
+
+    def problems(self, **kw):
+        root = template_game(f"Scene details {len(self.roots) + 1}")
+        self.roots.append(root)
+        self.root = root
+        return dialog_problems(filled_store(root, **kw))
+
+    def test_well_formed_details_are_clean(self):
+        self.assertEqual(self.problems(details=DETAILS), [])
+
+    def test_a_detail_with_no_name_is_a_problem(self):
+        problems = self.problems(details=[{"words": "A border."}])
+        self.assertTrue(any("a scene detail names no name" in p
+                            for p in problems), problems)
+
+    def test_a_detail_with_no_words_is_a_problem(self):
+        problems = self.problems(details=[{"name": "film border"}])
+        self.assertTrue(any("states no words" in p
+                            for p in problems), problems)
+
+    def test_a_name_twice_over_the_whole_scene_is_a_problem(self):
+        problems = self.problems(details=DETAILS + [
+            {"name": "caption face", "words": "A third standing."}])
+        self.assertTrue(any("stands twice over the whole scene" in p
+                            for p in problems), problems)
+
+    def test_a_name_twice_over_one_panel_is_a_problem(self):
+        problems = self.problems(details=DETAILS + [
+            {"name": "film border", "words": "A second border.",
+             "panels": ["bins"]}])
+        self.assertTrue(any("stands twice over panel 'bins'" in p
+                            for p in problems), problems)
+
+    def test_a_detail_naming_an_undeclared_panel_is_a_problem(self):
+        problems = self.problems(details=[
+            {"name": "film border", "words": "A border.",
+             "panels": ["doorway"]}])
+        self.assertTrue(any("names panel 'doorway'" in p
+                            and "does not declare" in p
+                            for p in problems), problems)
 
 
 ENVIRONMENTS = [

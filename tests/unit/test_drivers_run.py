@@ -408,7 +408,7 @@ class TemplateCompose(RootCase):
         self.assertNotIn(" 1", c["prompt"])
         self.assertIn("standing in a neutral pose", c["prompt"])
         self.assertTrue(c["prompt"].endswith(
-            "One subject, flat magenta background, even light, no text, no border."))
+            "One subject, flat magenta background, even light, no border."))
         self.assertIn("scenery", c["negative"])
 
     def test_details_step_speaks_its_summary_not_its_role_choice(self):
@@ -436,7 +436,7 @@ class TemplateCompose(RootCase):
         c = compose(self.game, "npc", "portrait", fields={"expressions": ["neutral"]})
         self.assertTrue(c["prompt"].endswith(
             "Head and shoulders of this person, facing forward. "
-            "One subject, flat magenta background, even light, no text, no border."))
+            "One subject, flat magenta background, even light, no border."))
 
 
 class Plan(Base):
