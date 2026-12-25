@@ -641,19 +641,25 @@
   },
   {
     "path": "depthdriver/core/buildlist.py",
-    "bytes": 18301,
+    "bytes": 18325,
     "raises": [
       {
         "from": 17208,
         "to": 18301,
         "reason": "issue #1914: a brick's requires, inputs and gates are read \u2014 the declarations reader lands in catalog/bricks.py and its shares land in load, check, the Build list and the doctor",
         "issue": "#1914"
+      },
+      {
+        "from": 18301,
+        "to": 18325,
+        "reason": "the Studio copy pass in project terms (DD #1785 piece 3)",
+        "issue": "#1785"
       }
     ]
   },
   {
     "path": "depthdriver/core/chain.py",
-    "bytes": 28489,
+    "bytes": 28498,
     "raises": [
       {
         "from": 26280,
@@ -666,6 +672,12 @@
         "to": 28489,
         "reason": "issue #1905: a pack's second step of a kind stands in the chain \u2014 numbered pack instances, the satisfaction skip removed, the overlap flag where the pack is chosen and in dd check",
         "issue": "#1905"
+      },
+      {
+        "from": 28489,
+        "to": 28498,
+        "reason": "the Studio copy pass in project terms (DD #1785 piece 3)",
+        "issue": "#1785"
       }
     ]
   },
@@ -779,7 +791,7 @@
   },
   {
     "path": "depthdriver/core/flow.py",
-    "bytes": 15301,
+    "bytes": 15307,
     "raises": [
       {
         "from": 13763,
@@ -792,6 +804,12 @@
         "to": 15301,
         "reason": "the panels step executes video (issue #2542): the storyboard compiler (style/film.py) and the film job family (studio/film.py) land new, and the build's growth in the seam's picture room (drivers/run.py), the film counting (core/flow.py, studio/steps.py), the practice film body (studio/sim.py), the art-needs film packets (mcp/server.py) and the design record's filming-a-panel section (design/story-scenes.md) is banked with it",
         "issue": "#2542"
+      },
+      {
+        "from": 15301,
+        "to": 15307,
+        "reason": "the Studio copy pass in project terms (DD #1785 piece 3)",
+        "issue": "#1785"
       }
     ]
   },
@@ -2863,7 +2881,7 @@
   },
   {
     "path": "depthdriver/studio/api.py",
-    "bytes": 25306,
+    "bytes": 25312,
     "raises": [
       {
         "from": 23790,
@@ -2894,18 +2912,30 @@
         "to": 25306,
         "reason": "the job-execution pair (issues #1896, #1878): growth declared per path in design/baseline-growth.d/1896-1878-job-execution-pair.json",
         "issue": "#1896"
+      },
+      {
+        "from": 25306,
+        "to": 25312,
+        "reason": "the Studio copy pass in project terms (DD #1785 piece 3)",
+        "issue": "#1785"
       }
     ]
   },
   {
     "path": "depthdriver/studio/backend.py",
-    "bytes": 11440,
+    "bytes": 11449,
     "raises": [
       {
         "from": null,
         "to": 11440,
         "reason": "suite-map row for the Studio use-gating tests (issue #1780)",
         "issue": "#1780"
+      },
+      {
+        "from": 11440,
+        "to": 11449,
+        "reason": "the Studio copy pass in project terms (DD #1785 piece 3)",
+        "issue": "#1785"
       }
     ]
   },
@@ -2945,19 +2975,25 @@
   },
   {
     "path": "depthdriver/studio/feedback.py",
-    "bytes": 13065,
+    "bytes": 13071,
     "raises": [
       {
         "from": 11783,
         "to": 13065,
         "reason": "the feedback list stores a precise filing stamp on each report and sorts on it, dropping the file write-time tie-break that put same-minute reports in random order",
         "issue": "#1853"
+      },
+      {
+        "from": 13065,
+        "to": 13071,
+        "reason": "the Studio copy pass in project terms (DD #1785 piece 3)",
+        "issue": "#1785"
       }
     ]
   },
   {
     "path": "depthdriver/studio/film.py",
-    "bytes": 16578,
+    "bytes": 16581,
     "raises": [
       {
         "from": null,
@@ -2976,6 +3012,12 @@
         "to": 16578,
         "reason": "issue #2546: the studio film job resolves the run's backend before the compile and passes its model's derivation in; the run's negative and settings carry the derivation's additions and defaults, and each take's register entry names the derivation beside the model",
         "issue": "#2546"
+      },
+      {
+        "from": 16578,
+        "to": 16581,
+        "reason": "the Studio copy pass in project terms (DD #1785 piece 3)",
+        "issue": "#1785"
       }
     ]
   },
@@ -3005,7 +3047,15 @@
   },
   {
     "path": "depthdriver/studio/marks.py",
-    "bytes": 10188
+    "bytes": 10194,
+    "raises": [
+      {
+        "from": 10188,
+        "to": 10194,
+        "reason": "the Studio copy pass in project terms (DD #1785 piece 3)",
+        "issue": "#1785"
+      }
+    ]
   },
   {
     "path": "depthdriver/studio/panels.py",
@@ -3027,7 +3077,7 @@
   },
   {
     "path": "depthdriver/studio/picchecks.py",
-    "bytes": 95107,
+    "bytes": 95116,
     "raises": [
       {
         "from": 88940,
@@ -3070,12 +3120,18 @@
         "to": 95107,
         "reason": "the sound slice: the sound run's class resolution, length read and finishing record grow picchecks.py; the export lift's class enrichment grows store.py; the class guarantee stated in EXPORT.md (DD #2702, DD #2703)",
         "issue": "#2702"
+      },
+      {
+        "from": 95107,
+        "to": 95116,
+        "reason": "the Studio copy pass in project terms (DD #1785 piece 3)",
+        "issue": "#1785"
       }
     ]
   },
   {
     "path": "depthdriver/studio/sim.py",
-    "bytes": 48639,
+    "bytes": 48645,
     "raises": [
       {
         "from": 46348,
@@ -3094,6 +3150,12 @@
         "to": 48639,
         "reason": "the job-execution pair (issues #1896, #1878): growth declared per path in design/baseline-growth.d/1896-1878-job-execution-pair.json",
         "issue": "#1896"
+      },
+      {
+        "from": 48639,
+        "to": 48645,
+        "reason": "the Studio copy pass in project terms (DD #1785 piece 3)",
+        "issue": "#1785"
       }
     ]
   },
@@ -3141,7 +3203,7 @@
   },
   {
     "path": "depthdriver/studio/steps.py",
-    "bytes": 24029,
+    "bytes": 24032,
     "raises": [
       {
         "from": 21244,
@@ -3184,12 +3246,18 @@
         "to": 24029,
         "reason": "suite-map row for the Studio use-gating tests (issue #1780)",
         "issue": "#1780"
+      },
+      {
+        "from": 24029,
+        "to": 24032,
+        "reason": "the Studio copy pass in project terms (DD #1785 piece 3)",
+        "issue": "#1785"
       }
     ]
   },
   {
     "path": "depthdriver/studio/stills.py",
-    "bytes": 24312,
+    "bytes": 24315,
     "raises": [
       {
         "from": 17201,
@@ -3208,6 +3276,12 @@
         "to": 24312,
         "reason": "Approvals record who made them: the actor stamps on step finish/reopen and picture judging, and the step rows that carry them",
         "issue": "#1946"
+      },
+      {
+        "from": 24312,
+        "to": 24315,
+        "reason": "the Studio copy pass in project terms (DD #1785 piece 3)",
+        "issue": "#1785"
       }
     ]
   },
@@ -3597,13 +3671,19 @@
   },
   {
     "path": "tests/e2e/e2e.py",
-    "bytes": 345554,
+    "bytes": 345572,
     "raises": [
       {
         "from": null,
         "to": 345554,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
+      },
+      {
+        "from": 345554,
+        "to": 345572,
+        "reason": "the Studio copy pass in project terms (DD #1785 piece 3)",
+        "issue": "#1785"
       }
     ]
   },
@@ -4425,13 +4505,19 @@
   },
   {
     "path": "tests/unit/test_marks.py",
-    "bytes": 30218,
+    "bytes": 30221,
     "raises": [
       {
         "from": null,
         "to": 30218,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
+      },
+      {
+        "from": 30218,
+        "to": 30221,
+        "reason": "the Studio copy pass in project terms (DD #1785 piece 3)",
+        "issue": "#1785"
       }
     ]
   },
@@ -4449,7 +4535,7 @@
   },
   {
     "path": "tests/unit/test_mcp.py",
-    "bytes": 102126,
+    "bytes": 102129,
     "raises": [
       {
         "from": null,
@@ -4461,6 +4547,12 @@
         "from": 102120,
         "to": 102126,
         "reason": "the project flag's stated form across the CLI parsers (DD #1785 piece 1)",
+        "issue": "#1785"
+      },
+      {
+        "from": 102126,
+        "to": 102129,
+        "reason": "the Studio copy pass in project terms (DD #1785 piece 3)",
         "issue": "#1785"
       }
     ]
@@ -5037,13 +5129,19 @@
   },
   {
     "path": "tests/unit/test_store_flow.py",
-    "bytes": 15644,
+    "bytes": 15647,
     "raises": [
       {
         "from": null,
         "to": 15644,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
+      },
+      {
+        "from": 15644,
+        "to": 15647,
+        "reason": "the Studio copy pass in project terms (DD #1785 piece 3)",
+        "issue": "#1785"
       }
     ]
   },
