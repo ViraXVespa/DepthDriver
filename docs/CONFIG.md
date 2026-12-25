@@ -22,10 +22,11 @@ A game that uses DepthDriver has one settings file and one folder:
 
 `dd init` writes all of this with starter types. `dd check` validates it offline. Schemas are in `schemas/`.
 
-## Finding the game
+## Finding the project
 
-`--game PATH`, then the `DD_GAME` environment variable, then the first `depthdriver.toml` found walking up from
-the current folder, then the parent repo when DepthDriver is a submodule.
+`--project PATH` (its `--game` alias stands), then the `DD_PROJECT` environment variable, then `DD_GAME`, then
+the first `depthdriver.toml` found walking up from the current folder, then the parent repo when DepthDriver is
+a submodule.
 
 ## depthdriver.toml (schema `dd.config/1`)
 

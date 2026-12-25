@@ -615,7 +615,7 @@ def add_parser(sub) -> None:
     vs = p.add_subparsers(dest="video_command", required=True)
 
     s = vs.add_parser("ingest", help="ingest one video file: store it with its provenance and extract its frames")
-    s.add_argument("--game", default=None, help="the game folder (default: search upward from here)")
+    s.add_argument("--project", "--game", dest="game", default=None, help="the project folder (default: search upward from here)")
     s.add_argument("file", help="the video file")
     s.add_argument("--id", default=None, help="the stored id (default: from the name or file)")
     s.add_argument("--name", default=None, help="the video's name (default: the file's name)")
@@ -633,7 +633,7 @@ def add_parser(sub) -> None:
     s.set_defaults(fn=_cmd_ingest)
 
     s = vs.add_parser("ingest-batch", help="ingest a manifest of videos (JSONL, one item per line), resumably: landed items are skipped, one failure never stops the batch (issue #1082)")
-    s.add_argument("--game", default=None, help="the game folder (default: search upward from here)")
+    s.add_argument("--project", "--game", dest="game", default=None, help="the project folder (default: search upward from here)")
     s.add_argument("manifest", help="the manifest file: one JSON item per line, each naming its file")
     s.add_argument("--state", default=None, help="the batch state file (default: <manifest>.batch-state.jsonl beside the manifest)")
     s.add_argument("--interval", type=float, default=DEFAULT_INTERVAL,
@@ -647,35 +647,35 @@ def add_parser(sub) -> None:
     s.set_defaults(fn=_cmd_ingest_batch)
 
     s = vs.add_parser("list", help="the ingested videos of the game")
-    s.add_argument("--game", default=None, help="the game folder (default: search upward from here)")
+    s.add_argument("--project", "--game", dest="game", default=None, help="the project folder (default: search upward from here)")
     s.add_argument("--json", action="store_true", help="print the rows as JSON")
     s.set_defaults(fn=_cmd_list)
 
     s = vs.add_parser("show", help="one ingested video's whole record")
-    s.add_argument("--game", default=None, help="the game folder (default: search upward from here)")
+    s.add_argument("--project", "--game", dest="game", default=None, help="the project folder (default: search upward from here)")
     s.add_argument("id", help="the video's stored id")
     s.add_argument("--json", action="store_true", help="print the record as JSON")
     s.set_defaults(fn=_cmd_show)
 
     s = vs.add_parser("frame", help="the extracted frame standing at a cited time, by citation (video-id@MM:SS)")
-    s.add_argument("--game", default=None, help="the game folder (default: search upward from here)")
+    s.add_argument("--project", "--game", dest="game", default=None, help="the project folder (default: search upward from here)")
     s.add_argument("citation", help="video-id@MM:SS — the frame extracted nearest that time is returned")
     s.add_argument("--json", action="store_true", help="print the frame row as JSON")
     s.set_defaults(fn=_cmd_frame)
 
     s = vs.add_parser("transcribe", help="run the transcript step for one ingested video (needs a transcription provider: the host file's [whisper] command, or --command)")
-    s.add_argument("--game", default=None, help="the game folder (default: search upward from here)")
+    s.add_argument("--project", "--game", dest="game", default=None, help="the project folder (default: search upward from here)")
     s.add_argument("id", help="the video's stored id")
     s.add_argument("--command", default=None, help="the transcription command template for this run ({audio} and {out} are replaced); default: the host file's [whisper] command")
     s.add_argument("--language", default=None, help="the spoken language, when the provider takes one")
     s.set_defaults(fn=_cmd_transcribe)
 
     s = vs.add_parser("screen-text", help="run the on-screen text step for one ingested video: read the words its kept frames show (needs Tesseract)")
-    s.add_argument("--game", default=None, help="the game folder (default: search upward from here)")
+    s.add_argument("--project", "--game", dest="game", default=None, help="the project folder (default: search upward from here)")
     s.add_argument("id", help="the video's stored id")
     s.set_defaults(fn=_cmd_screen_text)
 
     s = vs.add_parser("remove", help="take one ingested video out of the store")
-    s.add_argument("--game", default=None, help="the game folder (default: search upward from here)")
+    s.add_argument("--project", "--game", dest="game", default=None, help="the project folder (default: search upward from here)")
     s.add_argument("id", help="the video's stored id")
     s.set_defaults(fn=_cmd_remove)

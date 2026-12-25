@@ -188,7 +188,7 @@ def main(argv: list[str] | None = None) -> int:
         description="Serve dd mcp as one long-lived process on local unix "
                     "sockets (issue #2033): a read-only endpoint and a write "
                     "endpoint over one Backend, calls serialized.")
-    parser.add_argument("--game", help="the game folder (default: this folder or its parents)")
+    parser.add_argument("--project", "--game", dest="game", help="the project folder (default: this folder or its parents)")
     parser.add_argument("--by", help="who writes through the write endpoint are "
                                      "signed as (the connector client's gate passes muse)")
     parser.add_argument("--socket-dir", type=Path,
