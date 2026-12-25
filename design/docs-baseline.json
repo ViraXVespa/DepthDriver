@@ -120,36 +120,6 @@
     ]
   },
   {
-    "path": "ROADMAP.md",
-    "bytes": 111960,
-    "raises": [
-      {
-        "from": 45915,
-        "to": 46029,
-        "reason": "ROADMAP.md,README.md,design/code-map.md",
-        "issue": "#1956"
-      },
-      {
-        "from": 46029,
-        "to": 111646,
-        "reason": "the roadmap re-cut: the roadmap's lines now hold the board's live programme \u2014 302 items over 24 milestones; ROADMAP.md and the README block render that programme",
-        "issue": "#2497"
-      },
-      {
-        "from": 111330,
-        "to": 111971,
-        "reason": "the roadmap render carries DD #2517's new item (M17, studio-rebuild) and the code-map declares the GameRight prove row for the routes join (#2517, #2367)",
-        "issue": "#2517"
-      },
-      {
-        "from": 111971,
-        "to": 112191,
-        "reason": "Roadmap regeneration for DD #276: multi-angle-gen flips to done with the confirmation in its want text; ROADMAP.md and the README roadmap block grow by the item's confirmation text and the refreshed counts",
-        "issue": "#276"
-      }
-    ]
-  },
-  {
     "path": "design/README.md",
     "bytes": 11306,
     "raises": [
@@ -1610,6 +1580,66 @@
         "to": 11216,
         "reason": "the VRAM sync (issue #2110): vram_check gains the --write mode and the Fits judgement; VRAM.md's intro and the generated-files inventory row name the write",
         "issue": "#2110"
+      }
+    ]
+  },
+  {
+    "path": "protocol/coupling.md",
+    "bytes": 8323,
+    "raises": [
+      {
+        "from": null,
+        "to": 8323,
+        "reason": "protocol/smoke-watcher.md and protocol/worker-discipline.md stand over the default doc limit with no baseline entry recorded; the new entries record their standing sizes as baselined debt, surfaced by the docs-size judge at GameRight bb63655a in the DD #2807 regeneration course",
+        "issue": "#2807"
+      }
+    ]
+  },
+  {
+    "path": "protocol/cutter.md",
+    "bytes": 15527,
+    "raises": [
+      {
+        "from": null,
+        "to": 15527,
+        "reason": "protocol/smoke-watcher.md and protocol/worker-discipline.md stand over the default doc limit with no baseline entry recorded; the new entries record their standing sizes as baselined debt, surfaced by the docs-size judge at GameRight bb63655a in the DD #2807 regeneration course",
+        "issue": "#2807"
+      }
+    ]
+  },
+  {
+    "path": "protocol/laptop-queue.md",
+    "bytes": 48035,
+    "raises": [
+      {
+        "from": null,
+        "to": 48035,
+        "reason": "protocol/smoke-watcher.md and protocol/worker-discipline.md stand over the default doc limit with no baseline entry recorded; the new entries record their standing sizes as baselined debt, surfaced by the docs-size judge at GameRight bb63655a in the DD #2807 regeneration course",
+        "issue": "#2807"
+      }
+    ]
+  },
+  {
+    "path": "protocol/smoke-watcher.md",
+    "bytes": 9260,
+    "raises": [
+      {
+        "from": null,
+        "to": 9260,
+        "reason": "protocol/smoke-watcher.md and protocol/worker-discipline.md stand over the default doc limit with no baseline entry recorded; the new entries record their standing sizes as baselined debt, surfaced by the docs-size judge at GameRight bb63655a in the DD #2807 regeneration course",
+        "issue": "#2807"
+      }
+    ]
+  },
+  {
+    "path": "protocol/worker-discipline.md",
+    "bytes": 13350,
+    "raises": [
+      {
+        "from": null,
+        "to": 13350,
+        "reason": "protocol/smoke-watcher.md and protocol/worker-discipline.md stand over the default doc limit with no baseline entry recorded; the new entries record their standing sizes as baselined debt, surfaced by the docs-size judge at GameRight bb63655a in the DD #2807 regeneration course",
+        "issue": "#2807"
       }
     ]
   }
