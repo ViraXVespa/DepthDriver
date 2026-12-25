@@ -1,0 +1,7 @@
+# The weekly scheme's epoch: week 1 is the week this repo's
+# changelog discipline was adopted — the 0.2.0 release,
+# 2026-12-08. Weeks run in 7-day spans from this date
+# (week 1: Dec 8–14, week 2: Dec 15–21, week 3: Dec 22–28),
+# read in America/Chicago. Declared for the weekly derivation
+# mode (GameRight issue #1994); adopted in issue #2799.
+epoch: 2026-12-08
