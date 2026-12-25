@@ -153,7 +153,13 @@ a subject record's parts section, a `parts` facet, a top-level
 `parts` list, or a cutout record's parts, each entry a
 {name, box} pair, read by `parts_from_record` in the applier —
 beside the caller-supplied map, which keeps its form. The
-state-set form and the generative construction stand as named
+state-set form stands landed too (issue #2308): a stack record
+(schema `dd.patch-stack/1`) carries its patches in order, each
+named by its id and individually enabled or disabled; rendering
+applies the enabled patches in order under the standing
+contract, each judged against the picture the patches before it
+left, and disabling keeps a patch in the stack while reverting
+takes it out. The generative construction stands as named
 follow-on still.
 
 ## What does not transfer
