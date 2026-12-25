@@ -965,7 +965,7 @@
   },
   {
     "path": "design/suite-map.md",
-    "bytes": 19039,
+    "bytes": 19113,
     "raises": [
       {
         "from": null,
@@ -1068,6 +1068,12 @@
         "to": 19039,
         "reason": "suite-map row for the Studio use-gating tests (issue #1780)",
         "issue": "#1780"
+      },
+      {
+        "from": 19039,
+        "to": 19113,
+        "reason": "smoke setup-fit: SMOKE.md paragraph, suite-map row, runner fit split, new gating tests (issue #1781)",
+        "issue": "#1781"
       }
     ]
   },
@@ -1425,7 +1431,7 @@
   },
   {
     "path": "docs/SMOKE.md",
-    "bytes": 55189,
+    "bytes": 55907,
     "raises": [
       {
         "from": 53412,
@@ -1456,6 +1462,12 @@
         "to": 55189,
         "reason": "the merged docs/SMOKE.md carries both this branch's review-bound bullet (issue #2018) and the DD_SMOKE_FILE sentence that landed on main under issue #1929 while this branch stood open; the join measures 55189 bytes",
         "issue": "#2018"
+      },
+      {
+        "from": 55189,
+        "to": 55907,
+        "reason": "smoke setup-fit: SMOKE.md paragraph, suite-map row, runner fit split, new gating tests (issue #1781)",
+        "issue": "#1781"
       }
     ]
   },
