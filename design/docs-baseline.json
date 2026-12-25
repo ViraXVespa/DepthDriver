@@ -1063,7 +1063,7 @@
   },
   {
     "path": "docs/CONFIG.md",
-    "bytes": 27232,
+    "bytes": 27368,
     "raises": [
       {
         "from": 16885,
@@ -1148,6 +1148,12 @@
         "to": 27232,
         "reason": "the init walkthrough (DD #1783): a new module at its built size, the CLI wiring in main.py, the CONFIG.md [uses] writer note",
         "issue": "#1783"
+      },
+      {
+        "from": 27232,
+        "to": 27368,
+        "reason": "the project flag's stated form across the CLI parsers (DD #1785 piece 1)",
+        "issue": "#1785"
       }
     ]
   },
@@ -1213,7 +1219,7 @@
   },
   {
     "path": "docs/INDEX.md",
-    "bytes": 62690,
+    "bytes": 62702,
     "raises": [
       {
         "from": 44717,
@@ -1376,6 +1382,12 @@
         "to": 62690,
         "reason": "DD #2767: the regenerated doc inventories (the MCP server table and the what-it-does index) grow by the --clip-only line they now carry",
         "issue": "#2767"
+      },
+      {
+        "from": 62690,
+        "to": 62702,
+        "reason": "the project flag's stated form across the CLI parsers (DD #1785 piece 1)",
+        "issue": "#1785"
       }
     ]
   },
