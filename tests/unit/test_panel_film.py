@@ -24,6 +24,7 @@ from depthdriver.core.jobs import Job
 from depthdriver.core.store import Layout, Store
 from depthdriver.studio.backend import Backend
 from depthdriver.style import film as film_comp
+from depthdriver.style import locks as lock_mod
 from depthdriver.style import panels as panel_comp
 from tests.helpers import RootCase, template_game
 
@@ -737,6 +738,59 @@ class LetteringAndFill(FilmCase):
         self.assertIn("Detail fill: shadows and background detail.",
                       words)
         self.assertNotIn("DAWN", words)
+
+
+class LockSchedule(FilmCase):
+    """Issue #2554: the scene's lock schedule resolves per panel —
+    a layer's home lock from the scene's start, a switch holding
+    whole-scene for its layer from its panel onward, layers
+    switching independently — and rides the segment as data, never
+    spoken into the prompt."""
+
+    LOCKS = [
+        {"layer": "frame", "lock": "polished-chibi"},
+        {"layer": "frame", "lock": "watercolor wash", "at": "caught"},
+        {"layer": "subject", "lock": "muted anime", "at": "caught"},
+        {"layer": "subject", "lock": "company style"},
+    ]
+
+    def setUp(self):
+        super().setUp()
+        doc = self.store.load("caught-at-the-bins")
+        doc["sections"]["panels"]["data"] = {
+            "panels": PANELS, "locks": self.LOCKS}
+        self.store.save(doc)
+        self.doc = self.store.load("caught-at-the-bins")
+        self.approve_picture("bins")
+        self.approve_picture("caught")
+
+    def segment(self, panel):
+        plan = film_comp.compile_scene(self.game, self.store,
+                                       self.doc, "panels")
+        return next(s for s in plan["segments"]
+                    if s["panel"] == panel)
+
+    def test_the_home_locks_stand_before_any_switch(self):
+        self.assertEqual(self.segment("bins")["locks"],
+                         {"frame": "polished-chibi",
+                          "subject": "company style"})
+
+    def test_a_switch_holds_from_its_panel_onward(self):
+        self.assertEqual(self.segment("caught")["locks"],
+                         {"frame": "watercolor wash",
+                          "subject": "muted anime"})
+
+    def test_the_resolution_reads_the_table_directly(self):
+        fields = {"panels": PANELS, "locks": self.LOCKS}
+        self.assertEqual(lock_mod.panel_locks(fields, "offer"),
+                         {"frame": "watercolor wash",
+                          "subject": "muted anime"})
+        self.assertEqual(lock_mod.panel_locks(fields, "nowhere"), {})
+
+    def test_the_locks_are_never_spoken(self):
+        prompt = self.segment("caught")["prompt"]
+        self.assertNotIn("watercolor wash", prompt)
+        self.assertNotIn("muted anime", prompt)
 
 
 class LayeredSegment(FilmCase):
