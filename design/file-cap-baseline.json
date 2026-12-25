@@ -1685,7 +1685,7 @@
   },
   {
     "path": "depthdriver/imaging/cli.py",
-    "bytes": 127310,
+    "bytes": 127563,
     "raises": [
       {
         "from": 118368,
@@ -1716,6 +1716,12 @@
         "to": 127310,
         "reason": "grouping 18 slice 1: the tween placement warning (DD #2559) and the assemble one-shot load estimate and refusal (DD #2535) grow the three imaging files they cure",
         "issue": "#2559"
+      },
+      {
+        "from": 127310,
+        "to": 127563,
+        "reason": "grouping 18 slice 3: region patches gain erase/mirror/shift and store-record part resolution (DD #2308 pieces 1+2) \u2014 the applier, its parts reader, and the verb's record route",
+        "issue": "#2308"
       }
     ]
   },
@@ -1809,13 +1815,19 @@
   },
   {
     "path": "depthdriver/imaging/regionpatch.py",
-    "bytes": 15098,
+    "bytes": 19269,
     "raises": [
       {
         "from": null,
         "to": 15098,
         "reason": "issue #2091: the region-patch format lands \u2014 the new imaging module at its size, the dd img patch verb in the CLI, and the doc surfaces that name it (TOOLS.md, the code-map row, the design index row, the MCP inventory)",
         "issue": "#2091"
+      },
+      {
+        "from": 15098,
+        "to": 19269,
+        "reason": "grouping 18 slice 3: region patches gain erase/mirror/shift and store-record part resolution (DD #2308 pieces 1+2) \u2014 the applier, its parts reader, and the verb's record route",
+        "issue": "#2308"
       }
     ]
   },
@@ -4432,13 +4444,19 @@
   },
   {
     "path": "tests/unit/test_regionpatch.py",
-    "bytes": 14444,
+    "bytes": 20070,
     "raises": [
       {
         "from": null,
         "to": 14444,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
+      },
+      {
+        "from": 14444,
+        "to": 20070,
+        "reason": "region patches, pieces 1+2 (issue #2308): the test_regionpatch growth the ops and store-parts build carries, declared against the re-saved baseline DD #2810 banked",
+        "issue": "#2308"
       }
     ]
   },

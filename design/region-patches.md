@@ -103,7 +103,12 @@ The first slice covers four deterministic ops inside the declared
 region: `fill` (a flat colour), `swap` (a colour-word recolour, the
 standing recolour machinery confined to the region), `copy` (pixels
 from another region of the same picture), and `stamp` (a source
-picture laid into the region, structured form only).
+picture laid into the region, structured form only). Three more of
+the same class stand admitted since (issue #2308): `erase` (the
+region cleared to transparent), `mirror` (the region's pixels
+flipped left-right), and `shift` (the region's pixels translated
+by whole pixels inside the region — what is vacated clears, and
+what would leave the region is cut at its edge).
 
 Generative edits are not functions of the record, and no patch
 format makes them so. They enter this design only as
@@ -141,7 +146,15 @@ bringing more of the non-generative edit class under the contract
 as patch ops; resolving `part` addressing from the store's own
 records instead of a caller-supplied map; the state-set form
 (stacked patches, disable/revert one named patch); and the
-region-bounded generative construction above.
+region-bounded generative construction above. Of those, the first
+two stand landed (issue #2308): the op list above carries them,
+and `part` addressing resolves from the store's own records —
+a subject record's parts section, a `parts` facet, a top-level
+`parts` list, or a cutout record's parts, each entry a
+{name, box} pair, read by `parts_from_record` in the applier —
+beside the caller-supplied map, which keeps its form. The
+state-set form and the generative construction stand as named
+follow-on still.
 
 ## What does not transfer
 
