@@ -3628,6 +3628,7 @@ def _scene_panel_problems(doc: dict) -> list[tuple[str, str]]:
     out.extend(_scene_cue_problems(doc))
     out.extend(_scene_prop_problems(doc, declared_set))
     out.extend(_scene_part_problems(doc, declared_set))
+    out.extend(_scene_animation_problems(doc, declared_set))
     out.extend(_scene_form_problems(doc, declared_set))
     out.extend(_scene_entity_problems(doc, declared_set))
     return out
@@ -3794,6 +3795,101 @@ def _scene_entity_problems(doc: dict,
                     out.append((sec_name, f"{label} names panel "
                                           f"{ref!r}, which this "
                                           f"scene does not declare"))
+    return out
+
+
+def _scene_animation_problems(doc: dict,
+                              declared: set[str]) -> list[tuple[str, str]]:
+    """A panel's authored animation, judged against the scene's
+    panels (issues #2579, #2567): the rows of any section data
+    carrying an `animations` table (the story-scene type's panels
+    step). A row's panel must be declared and its element named —
+    the film plan cites an animation by its element — and one
+    element is animated once on its panel, its change being one
+    declaration. A layer or shape a row states stands in its
+    vocabulary (style/panels.py's, read the way the parts'
+    vocabulary is read). A change states both of its ends: a shape
+    that moves (a ramp, a step sequence, a loop) with an end
+    missing, or one end standing without the other under any
+    shape, is a change the execution leg cannot stage; a hold
+    states no ends and is judged on neither."""
+    from depthdriver.style.panels import (ANIMATION_LAYERS,
+                                          ANIMATION_SHAPES)
+
+    out: list[tuple[str, str]] = []
+    sections = doc.get("sections")
+    if not isinstance(sections, dict):
+        return out
+    seen: set[tuple[str, str]] = set()
+    for sec_name, section in sections.items():
+        if not isinstance(section, dict):
+            continue
+        data = section.get("data")
+        if not isinstance(data, dict):
+            continue
+        rows = data.get("animations")
+        if not isinstance(rows, list):
+            continue
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            panel = row.get("panel")
+            if not isinstance(panel, str) or not panel.strip():
+                out.append((sec_name, "an animation names no panel"))
+                continue
+            panel = panel.strip()
+            label = f"the animation on panel {panel!r}"
+            if panel not in declared:
+                out.append((sec_name, f"an animation names panel "
+                                      f"{panel!r}, which this scene "
+                                      f"does not declare"))
+                continue
+            element = row.get("element")
+            if not isinstance(element, str) or not element.strip():
+                out.append((sec_name, f"{label} names no element — "
+                                      f"an animation is cited by its "
+                                      f"element in the film plan"))
+                continue
+            element = element.strip()
+            if (panel, element) in seen:
+                out.append((sec_name, f"panel {panel!r} animates "
+                                      f"{element!r} twice — an "
+                                      f"element's change on a panel "
+                                      f"is one declaration"))
+                continue
+            seen.add((panel, element))
+            layer = row.get("layer")
+            if isinstance(layer, str) and layer.strip() \
+                    and layer.strip() not in ANIMATION_LAYERS:
+                out.append((sec_name, f"{label} names layer "
+                                      f"{layer.strip()!r}, which the "
+                                      f"animation vocabulary does not "
+                                      f"hold — its values are: "
+                                      f"{', '.join(ANIMATION_LAYERS)}"))
+            shape = row.get("shape")
+            shape = shape.strip() if isinstance(shape, str) else ""
+            if shape and shape not in ANIMATION_SHAPES:
+                out.append((sec_name, f"{label} names shape "
+                                      f"{shape!r}, which the "
+                                      f"animation vocabulary does not "
+                                      f"hold — its values are: "
+                                      f"{', '.join(ANIMATION_SHAPES)}"))
+            frm = row.get("from")
+            frm = frm.strip() if isinstance(frm, str) else ""
+            to = row.get("to")
+            to = to.strip() if isinstance(to, str) else ""
+            if (frm and not to) or (to and not frm):
+                out.append((sec_name, f"{label} states one end of "
+                                      f"its change without the "
+                                      f"other — a change states both "
+                                      f"ends, or neither"))
+            elif shape in ("ramp", "steps", "loop") \
+                    and not (frm and to):
+                out.append((sec_name, f"{label} takes the shape "
+                                      f"{shape!r} but states no ends "
+                                      f"— a change in that shape "
+                                      f"states the state it starts "
+                                      f"in and the state it ends in"))
     return out
 
 

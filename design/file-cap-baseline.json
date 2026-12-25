@@ -913,7 +913,7 @@
   },
   {
     "path": "depthdriver/data/__init__.py",
-    "bytes": 245654,
+    "bytes": 250588,
     "raises": [
       {
         "from": 161972,
@@ -1082,6 +1082,12 @@
         "to": 245654,
         "reason": "DD #2543's sound cues on the third merged pair: sizes re-derived from the merged tree against the two landings' recorded claims",
         "issue": "#2543"
+      },
+      {
+        "from": 245654,
+        "to": 250588,
+        "reason": "Grouping 14 slice 5 re-banked on the merged tree over DD #2543's landing: the animations table, its composition and scene check, and the design record (DD #2579, DD #2567)",
+        "issue": "#2579"
       }
     ]
   },
@@ -3030,7 +3036,7 @@
   },
   {
     "path": "depthdriver/style/film.py",
-    "bytes": 34911,
+    "bytes": 35636,
     "raises": [
       {
         "from": null,
@@ -3085,6 +3091,12 @@
         "to": 34911,
         "reason": "DD #2543's sound cues on the third merged pair: sizes re-derived from the merged tree against the two landings' recorded claims",
         "issue": "#2543"
+      },
+      {
+        "from": 34911,
+        "to": 35636,
+        "reason": "Grouping 14 slice 5 re-banked on the merged tree over DD #2543's landing: the animations table, its composition and scene check, and the design record (DD #2579, DD #2567)",
+        "issue": "#2579"
       }
     ]
   },
@@ -3150,7 +3162,7 @@
   },
   {
     "path": "depthdriver/style/panels.py",
-    "bytes": 48122,
+    "bytes": 51876,
     "raises": [
       {
         "from": null,
@@ -3223,6 +3235,12 @@
         "to": 48122,
         "reason": "DD #2568 + DD #2569: the cast's edges \u2014 the form and entity reads and composition in style/panels.py, the form and entity judges in data/__init__.py, and the design record's passage in design/story-scenes.md",
         "issue": "#2568"
+      },
+      {
+        "from": 48122,
+        "to": 51876,
+        "reason": "Grouping 14 slice 5 re-banked on the merged tree over DD #2543's landing: the animations table, its composition and scene check, and the design record (DD #2579, DD #2567)",
+        "issue": "#2579"
       }
     ]
   },
