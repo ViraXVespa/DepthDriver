@@ -330,6 +330,11 @@ def segment_prompt(game, store, panel: str, row: dict, adjust: str = "",
         # execute — the still's words never carry them.
         bits.extend(s + "." for s in panel_comp.cut_part_words(fields,
                                                               panel))
+        # The panel's authored animation (issue #2579): what the
+        # shot does over its time, spoken for the film leg to
+        # stage — the still's words never carry it.
+        bits.extend(s + "." for s in panel_comp.animation_words(fields,
+                                                                panel))
     if adjust and adjust.strip():
         bits.append(adjust.strip())
     return " ".join(bits)
@@ -579,6 +584,14 @@ def _segment(game, store, doc: dict, step: str, rows: list[dict], row: dict,
         # The shot's internal cuts as authored structure (issue
         # #2563), carried as data beside their spoken words.
         segment["parts"] = parts
+    animations = panel_comp.animation_data(fields, panel)
+    if animations:
+        # The panel's authored animation as structure (issues
+        # #2579, #2567): the elements that move or hold over the
+        # shot, their layers, shapes and ends — the declaration
+        # the execution leg stages, carried as data beside its
+        # spoken words.
+        segment["animations"] = animations
     props = panel_comp.prop_state(fields, panel)
     if props:
         # The scene's prop state standing in this panel (issue
