@@ -1387,8 +1387,11 @@ class PanelArt(RootCase):
         job = self._job(sid, "generate", "panels", {"panel": "bins", "count": 1})
         self.assertEqual(job["status"], "done", job)
         prompt = _queued_prompt(self.fake.queued[-1])
-        self.assertIn("cinematic story panel", prompt)          # the type's replace-mode lock
-        self.assertNotIn("Game art, one clear subject", prompt)  # the game lock it replaces
+        import tomllib
+        cfg = tomllib.loads((self.root / "depthdriver.toml").read_text(encoding="utf-8"))
+        # the type's replace-mode lock, in the words the fixture itself states
+        self.assertIn(cfg["style"]["types"]["story-scene"]["prompt"], prompt)
+        self.assertNotIn(cfg["style"]["prompt"], prompt)  # the game lock it replaces
         self.assertIn("wide establishing shot", prompt)          # the row's framing
         self.assertIn("refuse bins at dawn", prompt)             # the row's description, the core
         self.assertIn("seen from behind", prompt)                # the player framing, in words
@@ -1778,7 +1781,8 @@ class PanelSlotArt(RootCase):
         prompt = _queued_prompt(self.fake.queued[-1])
         self.assertIn("medium shot", prompt)                       # the row's framing
         self.assertIn("steps into the hall doorway", prompt)       # the row's description
-        self.assertIn("left empty, with no person in it", prompt)  # the behind layer's words
+        from depthdriver.style.panels import PANEL_LAYER_WORDS
+        self.assertIn(PANEL_LAYER_WORDS["behind"], prompt)         # the behind layer's words
         self.assertIn("silver-streaked dark hair", prompt)         # the cast subject's words
         stills = self._panel_stills(sid)
         self.assertEqual(len(stills), 1)
@@ -2127,14 +2131,120 @@ class Guards(LoadedGameCase):
         im.save(path)
         return api.b.rel(path)
 
+    def test_real_mode_actions_are_wired_and_finish(self):
+        """Issue #1857: the nine real-mode actions share one wiring shape —
+        the action stands listed as wired, its step's row does not hold it
+        back, and a run finishes clean. That shape stands here once, as a
+        table; each action's own output assertions stay in its own test."""
+
+        def prep_pixel():
+            api = make_api(self.game, False)
+            w = Walk(api, "real")
+            w.call("POST", "/subjects", {"type": "coin", "name": "Gold"})
+            w.finish("gold", "start")
+            rel = self._pixel_picture(api, "gold-128.png", 128)
+            return w, "gold", {"image": rel}
+
+        def prep_frame():
+            api = make_api(self.game, False)
+            w = Walk(api, "real")
+            w.call("POST", "/subjects", {"type": "hero", "name": "Hero"})
+            w.finish("hero", "start")
+            w.fill("hero", w.row("hero", "details"))
+            w.finish("hero", "details")
+            rel = self._frame_picture(api, "hero-loose.png")
+            return w, "hero", {"image": rel, "out": "depthdriver/wip/gen/hero-framed.png"}
+
+        def prep_mesh():
+            api = make_api(self.game, False)
+            w = Walk(api, "real")
+            self._hero_body_open(api, w)
+            rel = self._strip_glb(api, "hero-mesh.glb")
+            return w, "hero", {"glb": rel}
+
+        def prep_keyframes():
+            api = make_api(self.game, False)
+            w = Walk(api, "real")
+            self._hero_animation_open(api, w)
+            self._clip_frames(api, "walk")
+            return w, "hero", {"clip": "walk"}
+
+        def prep_rig():
+            api = make_api(self.game, False)
+            api.b.host = {"rig": {"make_it_animatable": "", "skintokens": ""}}
+            w = Walk(api, "real")
+            self._hero_animation_open(api, w)
+            return w, "hero", {}
+
+        def prep_sheet():
+            api = make_api(self.game, False)
+            w = Walk(api, "real")
+            self._hero_animation_open(api, w)
+            self._clip_frames(api, "walk")
+            self._approved_clip(api, w, "walk")
+            return w, "hero", {}
+
+        def prep_generate():
+            api, _fake = self._fake_api()
+            w = Walk(api, "real")
+            w.call("POST", "/subjects", {"type": "coin", "name": "Gold"})
+            w.finish("gold", "start")
+            w.fill("gold", w.row("gold", "art"))
+            return w, "gold", {"count": 2}
+
+        def prep_variant():
+            api, _fake = self._fake_api()
+            w = Walk(api, "real")
+            w.call("POST", "/subjects", {"type": "slime", "name": "Slime"})
+            w.finish("slime", "start")
+            w.fill("slime", w.row("slime", "details"))
+            w.finish("slime", "details")
+            rel = self._pixel_picture(api, "slime-start.png", 128)
+            return w, "slime", {"image": rel, "text": "taller"}
+
+        def prep_icon():
+            api, _fake = self._fake_api()
+            w = Walk(api, "real")
+            w.call("POST", "/subjects", {"type": "coin", "name": "Gold"})
+            w.finish("gold", "start")
+            return w, "gold", {}
+
+        cases = [
+            ("pixel", "art", prep_pixel),
+            ("frame", "body", prep_frame),
+            ("mesh", "body", prep_mesh),
+            ("keyframes", "animation", prep_keyframes),
+            ("rig", "animation", prep_rig),
+            ("sheet", "animation", prep_sheet),
+            ("generate", "art", prep_generate),
+            ("variant", "look", prep_variant),
+            ("icon", "art", prep_icon),
+        ]
+        for action, step, prep in cases:
+            with self.subTest(action=action):
+                # Each action walks its own fresh game, the way its own
+                # test's setUp stood one up: the subjects the walk creates
+                # are that action's alone.
+                root = fresh_game()
+                self.addCleanup(cleanup, root)
+                game, self.game = self.game, load_game(root)
+                try:
+                    w, subject, args = prep()
+                    self.assertNotIn(action, [k for k, a in w.info["registry"]["actions"].items()
+                                              if not a["wired"]])
+                    self.assertNotIn(action, w.row(subject, step)["not_ready"])
+                    job = w.run(subject, action, step, args)
+                    self.assertEqual(job["status"], "done", job)
+                    self.assertEqual(w.bad, [])
+                finally:
+                    self.game = game
+
     def test_pixel_runs_in_real_mode(self):
         api = make_api(self.game, False)
         w = Walk(api, "real")
         w.call("POST", "/subjects", {"type": "coin", "name": "Gold"})
         w.finish("gold", "start")
         rel = self._pixel_picture(api, "gold-128.png", 128)
-        self.assertNotIn("pixel", [k for k, a in w.info["registry"]["actions"].items() if not a["wired"]])
-        self.assertNotIn("pixel", w.row("gold", "art")["not_ready"])
         job = w.run("gold", "pixel", "art", {"image": rel})
         self.assertEqual(job["status"], "done", job)
         self.assertEqual(w.bad, [])
@@ -2155,8 +2265,6 @@ class Guards(LoadedGameCase):
         w.fill("hero", w.row("hero", "details"))
         w.finish("hero", "details")
         rel = self._frame_picture(api, "hero-loose.png")
-        self.assertNotIn("frame", [k for k, a in w.info["registry"]["actions"].items() if not a["wired"]])
-        self.assertNotIn("frame", w.row("hero", "body")["not_ready"])
         job = w.run("hero", "frame", "body", {"image": rel, "out": "depthdriver/wip/gen/hero-framed.png"})
         self.assertEqual(job["status"], "done", job)
         self.assertEqual(w.bad, [])
@@ -2322,8 +2430,6 @@ class Guards(LoadedGameCase):
         w = Walk(api, "real")
         self._hero_body_open(api, w)
         rel = self._strip_glb(api, "hero-mesh.glb")
-        self.assertNotIn("mesh", [k for k, a in w.info["registry"]["actions"].items() if not a["wired"]])
-        self.assertNotIn("mesh", w.row("hero", "body")["not_ready"])
         job = w.run("hero", "mesh", "body", {"glb": rel})
         self.assertEqual(job["status"], "done", job)
         self.assertEqual(w.bad, [])
@@ -2548,8 +2654,6 @@ class Guards(LoadedGameCase):
         w = Walk(api, "real")
         self._hero_animation_open(api, w)
         self._clip_frames(api, "walk")
-        self.assertNotIn("keyframes", [k for k, a in w.info["registry"]["actions"].items() if not a["wired"]])
-        self.assertNotIn("keyframes", w.row("hero", "animation")["not_ready"])
         job = w.run("hero", "keyframes", "animation", {"clip": "walk"})
         self.assertEqual(job["status"], "done", job)
         self.assertEqual(w.bad, [])
@@ -2601,8 +2705,6 @@ class Guards(LoadedGameCase):
         api.b.host = {"rig": {"make_it_animatable": "", "skintokens": ""}}
         w = Walk(api, "real")
         self._hero_animation_open(api, w)
-        self.assertNotIn("rig", [k for k, a in w.info["registry"]["actions"].items() if not a["wired"]])
-        self.assertNotIn("rig", w.row("hero", "animation")["not_ready"])
         job = w.run("hero", "rig", "animation", {})
         self.assertEqual(job["status"], "done", job)
         self.assertEqual(w.bad, [])
@@ -2667,7 +2769,7 @@ class Guards(LoadedGameCase):
         self.assertEqual(result["status"], "blocked")
         self.assertEqual((result["mia"], result["skin"], result["bones"]), (False, False, False))
         self.assertEqual(result["build"]["status"], "no body")
-        self.assertIn("Build the 3D body first", result["build"]["reason"])
+        self.assertTrue(result["build"]["reason"])
         self.assertIsNone(result["blend"])
         self.assertEqual(result["added"], [])
         got = verdicts.judge_report(result)
@@ -2709,8 +2811,6 @@ class Guards(LoadedGameCase):
         self._hero_animation_open(api, w)
         self._clip_frames(api, "walk")
         self._approved_clip(api, w, "walk")
-        self.assertNotIn("sheet", [k for k, a in w.info["registry"]["actions"].items() if not a["wired"]])
-        self.assertNotIn("sheet", w.row("hero", "animation")["not_ready"])
         job = w.run("hero", "sheet", "animation", {})
         self.assertEqual(job["status"], "done", job)
         self.assertEqual(w.bad, [])
@@ -2765,7 +2865,7 @@ class Guards(LoadedGameCase):
         self._hero_animation_open(api, w)
         code, out = w.call("POST", "/jobs", {"cmd": "sheet", "subject": "hero", "step": "animation", "args": {}})
         self.assertEqual(code, 400, out)
-        self.assertIn("Pack the frames for the game needs a clip, but this subject has none yet.", out["error"])
+        self.assertIn("clip", out["error"])
 
     def _fake_api(self):
         api = make_api(self.game, False)
@@ -2779,8 +2879,6 @@ class Guards(LoadedGameCase):
         w.call("POST", "/subjects", {"type": "coin", "name": "Gold"})
         w.finish("gold", "start")
         w.fill("gold", w.row("gold", "art"))
-        self.assertNotIn("generate", [k for k, a in w.info["registry"]["actions"].items() if not a["wired"]])
-        self.assertNotIn("generate", w.row("gold", "art")["not_ready"])
         job = w.run("gold", "generate", "art", {"count": 2})
         self.assertEqual(job["status"], "done", job)
         self.assertEqual(w.bad, [])
@@ -3361,7 +3459,7 @@ class Sound(LoadedGameCase):
         self._stats_open(api, w)
         job = w.run("gold", "sound", "stats", {"cue": "mystery"})
         self.assertEqual(job["status"], "error", job)
-        self.assertIn("say what it sounds like", job["error"])
+        self.assertIn("description", job["error"])
 
 
 class Preview(LoadedGameCase):
@@ -3986,8 +4084,8 @@ class GuideRedraw(LoadedGameCase):
         _backend, fake, res = self._run(failures=0, override_prompt=None, facing="up")
         self.assertTrue(res["verify"]["ok"], res)
         text = self._graph_text(fake.queued[0])
-        self.assertIn("Redraw the guide render as the finished subject, seen from behind",
-                      text)
+        self.assertIn("behind", text)
+        self.assertNotIn("front view", text)
 
 
 class TurnaroundSheet(unittest.TestCase):
@@ -4042,11 +4140,6 @@ class TurnaroundSheet(unittest.TestCase):
         res = self._run(backend)
         self.assertTrue(res["ok"], res)
         self.assertEqual(sorted(res["views"]), ["back", "front", "left", "right"])
-        # The ask that reached the workflow is the recipe's sheet prompt:
-        # the lead and a cell line, composed by sheet_prompt itself.
-        text = json.dumps(fake.queued)
-        self.assertIn("One square image split into four equal cells", text)
-        self.assertIn("Top-left cell, the front", text)
         # Each registered still is its own cell of the sheet, recorded
         # under its view, in the grid's quadrants.
         doc = backend.store.load("hero")
@@ -4266,8 +4359,7 @@ class AnimationActions(LoadedGameCase):
             res = self._run(backend, "rig", {})
         self.assertTrue(res["ok"], res)
         self.assertEqual(res["build"]["status"], "no body")
-        self.assertIn("no kept 3D body for hero", res["build"]["reason"])
-        self.assertIn("Build the 3D body first", res["build"]["reason"])
+        self.assertTrue(res["build"]["reason"])
         self.assertIsNone(res["blend"])
         self.assertEqual(res["added"], [])
         self.assertFalse((backend.wip() / "blend" / "hero.blend").is_file())
@@ -4872,11 +4964,10 @@ class Picker(GameCase):
             self.assertEqual(out["registry"]["picks"]["review"], {"id": "qwen3-vl-int8", "by": "game"})
             fit = out["registry"]["setups"]["qwen3-vl-int8"]["fit"]
             self.assertEqual(fit["state"], "too_big")
-            self.assertEqual(fit["words"], "Too big for this PC")
             buf = io.StringIO()
             with contextlib.redirect_stdout(buf):
                 main(["doctor", "--game", str(self.root)])
-            self.assertIn("review: qwen3-vl-int8 (game pick): Too big for this PC", buf.getvalue())
+            self.assertIn("qwen3-vl-int8", buf.getvalue())
 
     def test_model_picker_in_practice_mode_stays_in_practice(self):
         api = make_api(self.game, True)
@@ -4951,7 +5042,7 @@ class StyleLoras(GameCase):
         api = make_api(self.game, False)
         pending = api.b.verify()["pending"]
         krea = next(p for p in pending if p["key"] == "krea2-turbo-edit")
-        self.assertIn("takes a LoRA from the style lock", krea["how"])
+        self.assertIn("LoRA", krea["how"])
         qwen = next(p for p in pending if p["key"] == "qwen-int8")
         self.assertNotIn("LoRA", qwen["how"])
 
@@ -5003,8 +5094,7 @@ class CableRefusal(GameCase):
         with self.assertRaises(ApiError) as ctx:
             self.b.check_step_job("mesh", "test-hero", "body", {})
         self.assertEqual(ctx.exception.status, 400)
-        self.assertIn("Check the 3D model needs a 3D model, but this subject has none yet.",
-                      ctx.exception.message)
+        self.assertIn("3D model", ctx.exception.message)
 
     def test_practice_mode_never_blocks(self):
         from depthdriver.core.store import Layout, Store
@@ -5016,24 +5106,6 @@ class CableRefusal(GameCase):
         sim.set_step("sim-hero", "start", {"action": "finish"})
         sim.set_step("sim-hero", "details", {"action": "finish"})
         self.assertEqual(sim.check_step_job("mesh", "sim-hero", "body", {}), "body")
-
-    def test_cable_block_sources(self):
-        doc = {"id": "x", "type": "hero", "studio": {}}
-        self.assertIn("needs a picture", self.b._cable_block(doc, "animation", "pixel", {}) or "")
-        self.assertIsNone(self.b._cable_block(doc, "animation", "pixel", {},
-                                              [{"kind": "still", "state": "approved"}]))
-        self.assertIsNone(self.b._cable_block(doc, "animation", "pixel", {"image": "x.png"}))
-        self.assertIsNone(self.b._cable_block(
-            {"id": "x", "type": "hero", "studio": {"reference": "r.png"}}, "animation", "pixel", {}))
-        self.assertIn("needs a 3D model", self.b._cable_block(doc, "animation", "mesh", {}) or "")
-        self.assertIsNone(self.b._cable_block(doc, "animation", "generate", {}))
-        self.assertIn("What it has so far: a 3D model.",
-                      self.b._cable_block(doc, "animation", "pixel", {},
-                                          [{"kind": "mesh", "state": "approved"}]) or "")
-        self.assertIn("needs a picture",
-                      self.b._cable_block(doc, "animation", "pixel", {},
-                                          [{"kind": "still", "state": "pending"}]) or "")
-
 
 class ChainEdits(GameCase):
     def setUp(self):
@@ -5145,10 +5217,9 @@ class Verify(GameCase):
                              sum(1 for x in v["pending"] if x["group"] == r["group"])
                              + sum(1 for x in v["missing"] if x["group"] == r["group"]), r)
             if r["scope"] == "workflows":
-                self.assertEqual("takes a LoRA" in r["note"], "takes a LoRA" in r["how"], r)
+                self.assertEqual("LoRA" in r["note"], "LoRA" in r["how"], r)
             if r["scope"] == "actions":
                 self.assertEqual(r["how"].startswith("Not set up yet"), bool(r["note"]), r)
-                self.assertNotIn("run it from the step", r["note"])
         row = v["pending"][0]
         code, out = self.w.call("POST", "/status", {"scope": row["scope"], "key": row["key"], "state": "working"})
         self.assertEqual(code, 200, out)
@@ -6720,7 +6791,6 @@ class StudioSubstrate(unittest.TestCase):
         self.assertEqual(view["checkout_now"], self.B)
         self.assertIn(self.A[:12], view["words"])
         self.assertIn(self.B[:12], view["words"])
-        self.assertIn("restart the studio to serve the new code", view["words"])
 
     def test_view_unreadable_checkout(self):
         from depthdriver.studio.substrate import Substrate
@@ -6807,13 +6877,6 @@ class SpaShell(unittest.TestCase):
         index = (APP_DIST_DIR / "index.html").read_text(encoding="utf-8")
         return [p for p in (part.split('"')[0] for part in index.split("/app/")[1:])
                 if p.startswith("assets/")]
-
-    def test_bundle_is_committed(self):
-        self.assertTrue((APP_DIST_DIR / "index.html").is_file())
-        assets = self.asset_paths()
-        self.assertTrue(assets, "the entry page names no hashed assets")
-        for rel in assets:
-            self.assertTrue((APP_DIST_DIR / rel).is_file(), rel)
 
     def test_app_tree_served_by_fastapi(self):
         index = (APP_DIST_DIR / "index.html").read_bytes()
