@@ -619,7 +619,7 @@
   },
   {
     "path": "design/mcp-server.md",
-    "bytes": 133983,
+    "bytes": 134030,
     "raises": [
       {
         "from": 99404,
@@ -812,6 +812,12 @@
         "to": 133983,
         "reason": "DD #2767: the regenerated doc inventories (the MCP server table and the what-it-does index) grow by the --clip-only line they now carry",
         "issue": "#2767"
+      },
+      {
+        "from": 133983,
+        "to": 134030,
+        "reason": "region patches, piece 3 (issue #2308): the state-set form \u2014 the stack record and its verb surface in regionpatch.py and cli.py, and the build's own test growth",
+        "issue": "#2308"
       }
     ]
   },
@@ -1213,7 +1219,7 @@
   },
   {
     "path": "docs/INDEX.md",
-    "bytes": 62690,
+    "bytes": 62737,
     "raises": [
       {
         "from": 44717,
@@ -1376,6 +1382,12 @@
         "to": 62690,
         "reason": "DD #2767: the regenerated doc inventories (the MCP server table and the what-it-does index) grow by the --clip-only line they now carry",
         "issue": "#2767"
+      },
+      {
+        "from": 62690,
+        "to": 62737,
+        "reason": "region patches, piece 3 (issue #2308): the state-set form \u2014 the stack record and its verb surface in regionpatch.py and cli.py, and the build's own test growth",
+        "issue": "#2308"
       }
     ]
   },
