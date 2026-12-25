@@ -4684,13 +4684,19 @@
   },
   {
     "path": "tests/unit/test_studio.py",
-    "bytes": 457963,
+    "bytes": 459073,
     "raises": [
       {
         "from": null,
         "to": 457963,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
+      },
+      {
+        "from": 457963,
+        "to": 459073,
+        "reason": "DD #1857: the folded table-driven wiring test stands in test_studio.py; the loosened assertions return most of its length, the table carries the rest",
+        "issue": "#1857"
       }
     ]
   },
