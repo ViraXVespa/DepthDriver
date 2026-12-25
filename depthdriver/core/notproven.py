@@ -41,6 +41,7 @@ REVIEW_NOT_PROVEN = [
     "Whether mirroring a facing is safe for the subject's handedness — nothing checks the asymmetric details a mirror would swap (a scar, a held item, a hair parting) before one facing is mirrored from another.",
     "Whether the pixel-level facts are right at small sizes — the eyes drawn as whole pixels, the outline closed around the figure. Those are code checks' business, not a picture review's, and no code check judges them yet (issue #1810).",
     "Whether a scene plate kept the layout it was painted from — its landmark standing where the layout put it, its path readable across it. No measure compares a plate against its layout guide; a scene role's checks judge the plate as presented, and agreement with the layout is not among the things they prove (issue #1813).",
+    "Whether one clip agrees with the next, or says what the scene's direction intended — the review judges one picture at a time; on the local route no check compares a clip against its neighbours for continuity, and none judges the shot against the scene's shot intent. The directing envelope carries the anchors such a check would read — the last frame is the next panel's picture, the treatments and locks carry across — but carrying them is not checking them (issue #1815).",
 ]
 
 # The auto-tune loop (drivers/tune.py run_tune): the report records the
