@@ -87,7 +87,13 @@ class StepsMixin:
     def step_states(self, doc: dict, stills: list[dict] | None = None, busy: dict | None = None) -> list[dict]:
         from depthdriver.studio.backend import UI_KEY
         rows = flow.states(self.game, doc, self.stills(doc) if stills is None else stills, busy)
+        hidden = self.hidden_actions()
         for row in rows:
+            # Use gating (issue #1780): a hidden action is absent from
+            # the step's actions, so it is offered nowhere and its
+            # readiness is never spoken for.
+            if hidden:
+                row["actions"] = [a for a in row["actions"] if a not in hidden]
             row["not_ready"] = [a for a in row["actions"] if not flow.available(self.game, a, doc["type"], row["id"], self.simulated)[0]]
             row["finish_message"] = finish_message(row) if row.get("finish_blocker") else None
         if (doc.get(UI_KEY) or {}).get("preview"):
