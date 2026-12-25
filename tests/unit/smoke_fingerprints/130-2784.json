@@ -4,7 +4,7 @@
   ],
   "note": "The fingerprints the cases carried until the shipped template's recipe wording was cured of its standing duplications (issue #2784): the template's recipes restated entries the style lock and the type layers already speak \u2014 'no text', which the game lock carries in front of every prompt; 'full body', which the character, npc, enemy, sub-boss and boss type layers carry as their staging; 'centered', which the item type layer carries \u2014 and the cured recipes no longer restate them, so the composed prompts the derivation reads changed for the cases whose steps those recipes serve, and their fingerprints moved. Every composed prompt still carries each term once, from the layer that owns it, and no composed negative moved. Entries recorded under the old fingerprints read stale and are owed one re-run under the template as it now stands. The record was re-drafted on the merged tree after moves 128 and 129 landed, so its superseded values are the fold's standing values.",
   "pin": "PRE_2784_ACTION_FINGERPRINTS",
-  "seq": null,
+  "seq": 130,
   "supersedes": {
     "action:body": "3784fba8fd14a38c",
     "action:correct": "e2bf5ec77cfe6516",

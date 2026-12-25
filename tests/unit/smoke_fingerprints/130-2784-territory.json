@@ -4,7 +4,7 @@
   ],
   "note": "The territory cases' half of the template wording cure's fingerprint move (issue #2784): see next-2784.json. The cases' fingerprints moved because the composed prompts they derive from are the cured template recipes' \u2014 each duplicated entry now stands once, spoken by its owning layer.",
   "pin": "PRE_2784_TERRITORY_ACTION_FINGERPRINTS",
-  "seq": null,
+  "seq": 130,
   "supersedes": {
     "action:animate": "6f161bfff4ffe3b6",
     "action:body@boss/model": "ee014930240ab955",

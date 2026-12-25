@@ -4,7 +4,7 @@
   ],
   "note": "The workflow cases' half of the template wording cure's fingerprint move (issue #2784): see next-2784.json. The cases' fingerprints moved because the composed prompts they derive from are the cured template recipes' \u2014 each duplicated entry now stands once, spoken by its owning layer.",
   "pin": "PRE_2784_WORKFLOW_FINGERPRINTS",
-  "seq": null,
+  "seq": 130,
   "supersedes": {
     "workflow:ace-step-1.5-turbo": "de84aae0efec843b",
     "workflow:direct3d-v3-1536": "cbd779d7bce81f69",
