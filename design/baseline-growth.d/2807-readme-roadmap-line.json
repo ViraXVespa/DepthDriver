@@ -1,0 +1,1 @@
+[{"baseline":"design/docs-baseline.json","from":30728,"issue":"#2807","path":"README.md","reason":"the roadmap board-count line in README.md's rendered block remade at GameRight main f9fc603d (PR #1981, the docs split); the workflows regeneration under DD #2807 carries the one-byte rise","to":30729}]
