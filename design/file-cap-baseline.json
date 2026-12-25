@@ -1643,19 +1643,25 @@
   },
   {
     "path": "depthdriver/imaging/assemble.py",
-    "bytes": 11838,
+    "bytes": 12658,
     "raises": [
       {
         "from": null,
         "to": 11838,
         "reason": "DD #2767: the native leg's cure grows the three files it cures \u2014 tween gains the prepared-tween form, assemble the identity fast path and the streamed encode, cli the --clip-only form",
         "issue": "#2767"
+      },
+      {
+        "from": 11838,
+        "to": 12658,
+        "reason": "grouping 18 slice 1: the tween placement warning (DD #2559) and the assemble one-shot load estimate and refusal (DD #2535) grow the three imaging files they cure",
+        "issue": "#2559"
       }
     ]
   },
   {
     "path": "depthdriver/imaging/cli.py",
-    "bytes": 124886,
+    "bytes": 127310,
     "raises": [
       {
         "from": 118368,
@@ -1680,6 +1686,12 @@
         "to": 124886,
         "reason": "DD #2767: the native leg's cure grows the three files it cures \u2014 tween gains the prepared-tween form, assemble the identity fast path and the streamed encode, cli the --clip-only form",
         "issue": "#2767"
+      },
+      {
+        "from": 124886,
+        "to": 127310,
+        "reason": "grouping 18 slice 1: the tween placement warning (DD #2559) and the assemble one-shot load estimate and refusal (DD #2535) grow the three imaging files they cure",
+        "issue": "#2559"
       }
     ]
   },
@@ -1823,13 +1835,19 @@
   },
   {
     "path": "depthdriver/imaging/tween.py",
-    "bytes": 10725,
+    "bytes": 12999,
     "raises": [
       {
         "from": null,
         "to": 10725,
         "reason": "DD #2767: the native leg's cure grows the three files it cures \u2014 tween gains the prepared-tween form, assemble the identity fast path and the streamed encode, cli the --clip-only form",
         "issue": "#2767"
+      },
+      {
+        "from": 10725,
+        "to": 12999,
+        "reason": "grouping 18 slice 1: the tween placement warning (DD #2559) and the assemble one-shot load estimate and refusal (DD #2535) grow the three imaging files they cure",
+        "issue": "#2559"
       }
     ]
   },
