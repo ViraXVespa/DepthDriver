@@ -40,7 +40,8 @@ VARIANTS = [{"name": "with-bread", "when": "has_bread", "panels": ["bins", "caug
 
 def filled_store(root, panels=None, beats=None, variants=None,
                  environments=None, placements=None, props=None,
-                 parts=None, forms=None, entities=None) -> Store:
+                 parts=None, forms=None, entities=None,
+                 animations=None) -> Store:
     game = load_game(root)
     store = Store(game, Layout.real(game))
     store.create("story-scene", "Caught at the Bins", "caught-at-the-bins")
@@ -58,6 +59,8 @@ def filled_store(root, panels=None, beats=None, variants=None,
         panel_data["forms"] = forms
     if entities is not None:
         panel_data["entities"] = entities
+    if animations is not None:
+        panel_data["animations"] = animations
     doc["sections"]["panels"]["data"] = panel_data
     doc["sections"]["script"]["data"] = {
         "beats": BEATS if beats is None else beats}
@@ -524,6 +527,90 @@ class EntityGraph(RootCase):
              "description": "A battered blue van."}])
         self.assertTrue(any("stands in no panel" in p
                             for p in problems), problems)
+
+
+ANIMATIONS = [
+    {"panel": "bins", "element": "the counter", "layer": "detail",
+     "shape": "steps", "from": "0", "to": "9", "at": "second 2"},
+    {"panel": "caught", "element": "her grin", "layer": "subject",
+     "shape": "ramp", "from": "closed", "to": "wide"},
+    {"panel": "caught", "element": "the room", "layer": "frame",
+     "shape": "hold"},
+]
+
+
+class AnimationGraph(RootCase):
+    """A panel's authored animation (issues #2579, #2567) is judged
+    like the scene's other declarations: its panel declared, its
+    element named and animated once on that panel, its layer and
+    shape in their vocabularies — and a change stating both of its
+    ends, the in-place change's whole form, while a hold states
+    neither and is judged on neither."""
+
+    def setUp(self):
+        self.roots = []
+
+    def tearDown(self):
+        for root in self.roots:
+            cleanup(root)
+        super().tearDown()
+
+    def problems(self, **kw):
+        root = template_game(f"Scene animations {len(self.roots) + 1}")
+        self.roots.append(root)
+        self.root = root
+        return dialog_problems(filled_store(root, **kw))
+
+    def test_well_formed_animations_are_clean(self):
+        self.assertEqual(self.problems(animations=ANIMATIONS), [])
+
+    def test_an_animation_on_an_undeclared_panel_is_a_problem(self):
+        problems = self.problems(animations=[
+            {"panel": "doorway", "element": "the counter",
+             "shape": "hold"}])
+        self.assertTrue(any("an animation names panel 'doorway'" in p
+                            and "does not declare" in p
+                            for p in problems), problems)
+
+    def test_an_animation_with_no_element_is_a_problem(self):
+        problems = self.problems(animations=[
+            {"panel": "bins", "shape": "hold"}])
+        self.assertTrue(any("names no element" in p
+                            for p in problems), problems)
+
+    def test_one_element_animated_twice_on_a_panel_is_a_problem(self):
+        problems = self.problems(animations=ANIMATIONS + [
+            {"panel": "bins", "element": "the counter",
+             "shape": "hold"}])
+        self.assertTrue(any("panel 'bins' animates 'the counter' "
+                            "twice" in p for p in problems), problems)
+
+    def test_a_layer_outside_the_vocabulary_is_a_problem(self):
+        problems = self.problems(animations=[
+            {"panel": "bins", "element": "the counter",
+             "layer": "props", "shape": "hold"}])
+        self.assertTrue(any("names layer 'props'" in p
+                            for p in problems), problems)
+
+    def test_a_shape_outside_the_vocabulary_is_a_problem(self):
+        problems = self.problems(animations=[
+            {"panel": "bins", "element": "the counter",
+             "shape": "spin"}])
+        self.assertTrue(any("names shape 'spin'" in p
+                            for p in problems), problems)
+
+    def test_a_moving_shape_without_its_ends_is_a_problem(self):
+        problems = self.problems(animations=[
+            {"panel": "bins", "element": "her face", "shape": "ramp"}])
+        self.assertTrue(any("takes the shape 'ramp' but states no "
+                            "ends" in p for p in problems), problems)
+
+    def test_one_end_without_the_other_is_a_problem(self):
+        problems = self.problems(animations=[
+            {"panel": "bins", "element": "her face", "from": "pale"}])
+        self.assertTrue(any("states one end of its change without "
+                            "the other" in p for p in problems),
+                        problems)
 
 
 ENVIRONMENTS = [
