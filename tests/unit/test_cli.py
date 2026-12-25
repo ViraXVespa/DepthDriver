@@ -418,7 +418,7 @@ class Cli(unittest.TestCase):
                 code = doctor_machine()
         text = out.getvalue()
         self.assertIn("This machine", text)
-        self.assertNotIn("This game", text)
+        self.assertNotIn("This project", text)
         self.assertEqual(code, 1)  # no host file, no ComfyUI
 
     def test_doctor_names_a_host_file_that_cannot_be_read(self):
@@ -505,9 +505,9 @@ class Cli(unittest.TestCase):
         self.assertIn("generation route: the agent route, tool test-tools"
                       " — declares text-to-image, image-edit", out)
         self.assertIn("ComfyUI at http://127.0.0.1:9 is not answering"
-                      " — this game's generation route does not use it", out)
+                      " — this project's generation route does not use it", out)
         self.assertNotIn("FIX ComfyUI", out)
-        self.assertIn("node packs: not checked — this game's generation route"
+        self.assertIn("node packs: not checked — this project's generation route"
                       " does not use ComfyUI's node packs", out)
         self.assertEqual(code, 0, out)
 
@@ -533,7 +533,7 @@ class Cli(unittest.TestCase):
                 code, out = run("doctor", "--game", str(game))
         finally:
             cleanup(game)
-        self.assertIn("its files are not judged: this game's generation route"
+        self.assertIn("its files are not judged: this project's generation route"
                       " does not use the local route's models", out)
         self.assertNotIn(" model file ", out)
 
@@ -574,6 +574,18 @@ class Cli(unittest.TestCase):
                       " need it)", out)
         self.assertNotIn("generation route:", out)
         self.assertEqual(code, 1)
+
+    def test_project_flag_and_its_game_alias_parse_to_the_same_place(self):
+        # Issue #1785, piece 1: --project is the stated form of the
+        # project flag on every command; --game keeps working as its
+        # alias, both landing on the same destination.
+        parser = build_parser()
+        for argv in (["check", "--project", "/somewhere"],
+                     ["check", "--game", "/somewhere"],
+                     ["doctor", "--project", "/somewhere"],
+                     ["data", "find", "--project", "/somewhere"]):
+            args = parser.parse_args(argv)
+            self.assertEqual(args.game, "/somewhere", argv)
 
     def test_doctor_on_a_stills_only_agent_game_reads_blender_as_a_note(self):
         # Issue #2504: the sighting's project — the agent route with a

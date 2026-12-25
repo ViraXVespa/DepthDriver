@@ -142,7 +142,7 @@ def _cmd_ingest(args) -> int:
 
 def add_parser(sub) -> None:
     p = sub.add_parser("ingest", help="bring art made elsewhere into a subject: slice a sprite sheet into frames, in review like made art")
-    p.add_argument("--game", default=None, help="the game folder (default: search upward from here)")
+    p.add_argument("--project", "--game", dest="game", default=None, help="the project folder (default: search upward from here)")
     p.add_argument("subject", help="the subject id to bring the art into")
     p.add_argument("file", help="the sprite sheet (or single picture) file")
     p.add_argument("--cols", type=int, default=1, help="frames across (default 1)")
