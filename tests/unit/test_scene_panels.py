@@ -41,7 +41,8 @@ VARIANTS = [{"name": "with-bread", "when": "has_bread", "panels": ["bins", "caug
 def filled_store(root, panels=None, beats=None, variants=None,
                  environments=None, placements=None, props=None,
                  parts=None, forms=None, entities=None,
-                 animations=None, details=None) -> Store:
+                 animations=None, details=None, lettering=None,
+                 fills=None) -> Store:
     game = load_game(root)
     store = Store(game, Layout.real(game))
     store.create("story-scene", "Caught at the Bins", "caught-at-the-bins")
@@ -63,6 +64,10 @@ def filled_store(root, panels=None, beats=None, variants=None,
         panel_data["animations"] = animations
     if details is not None:
         panel_data["details"] = details
+    if lettering is not None:
+        panel_data["lettering"] = lettering
+    if fills is not None:
+        panel_data["fills"] = fills
     doc["sections"]["panels"]["data"] = panel_data
     doc["sections"]["script"]["data"] = {
         "beats": BEATS if beats is None else beats}
@@ -683,6 +688,135 @@ class DetailGraph(RootCase):
         self.assertTrue(any("names panel 'doorway'" in p
                             and "does not declare" in p
                             for p in problems), problems)
+
+
+LETTERING = [
+    {"panel": "bins", "key": "count", "text": "3",
+     "face": "a condensed grotesque", "weight": "black",
+     "placement": "centred", "scale": 2, "hold": 1.5,
+     "enter": "type-on", "exit": "fade"},
+    {"panel": "bins", "key": "word", "text": "DAWN"},
+    {"panel": "caught", "key": "word", "text": "CAUGHT"},
+]
+
+
+class LetteringGraph(RootCase):
+    """A panel's lettering (issue #2553) is judged like the scene's
+    other declarations: its panel declared, its key standing once
+    on its panel, its text standing, its entry and exit forms in
+    their vocabularies, its scale and hold as numbers more than
+    none."""
+
+    def setUp(self):
+        self.roots = []
+
+    def tearDown(self):
+        for root in self.roots:
+            cleanup(root)
+        super().tearDown()
+
+    def problems(self, **kw):
+        root = template_game(f"Scene lettering {len(self.roots) + 1}")
+        self.roots.append(root)
+        self.root = root
+        return dialog_problems(filled_store(root, **kw))
+
+    def test_well_formed_lettering_is_clean(self):
+        self.assertEqual(self.problems(lettering=LETTERING), [])
+
+    def test_lettering_with_no_panel_is_a_problem(self):
+        problems = self.problems(lettering=[{"key": "word", "text": "X"}])
+        self.assertTrue(any("names no panel" in p for p in problems),
+                        problems)
+
+    def test_lettering_naming_an_undeclared_panel_is_a_problem(self):
+        problems = self.problems(lettering=[
+            {"panel": "doorway", "key": "word", "text": "X"}])
+        self.assertTrue(any("names panel 'doorway'" in p
+                            and "does not declare" in p
+                            for p in problems), problems)
+
+    def test_lettering_with_no_key_is_a_problem(self):
+        problems = self.problems(lettering=[
+            {"panel": "bins", "text": "X"}])
+        self.assertTrue(any("names no key" in p for p in problems),
+                        problems)
+
+    def test_a_key_twice_on_one_panel_is_a_problem(self):
+        problems = self.problems(lettering=LETTERING + [
+            {"panel": "bins", "key": "word", "text": "DUSK"}])
+        self.assertTrue(any("stands twice on panel 'bins'" in p
+                            for p in problems), problems)
+
+    def test_the_same_key_on_another_panel_is_clean(self):
+        # LETTERING already carries key "word" on both bins and
+        # caught: a key stands once per panel, not once per scene.
+        self.assertEqual(self.problems(lettering=LETTERING), [])
+
+    def test_lettering_with_no_text_is_a_problem(self):
+        problems = self.problems(lettering=[
+            {"panel": "bins", "key": "word"}])
+        self.assertTrue(any("states no text" in p for p in problems),
+                        problems)
+
+    def test_an_entry_form_outside_the_vocabulary_is_a_problem(self):
+        problems = self.problems(lettering=[
+            {"panel": "bins", "key": "word", "text": "X",
+             "enter": "explode"}])
+        self.assertTrue(any("names enter 'explode'" in p
+                            and "lettering vocabulary does not hold" in p
+                            for p in problems), problems)
+
+    def test_a_hold_of_none_is_a_problem(self):
+        problems = self.problems(lettering=[
+            {"panel": "bins", "key": "word", "text": "X", "hold": 0}])
+        self.assertTrue(any("names hold 0" in p for p in problems),
+                        problems)
+
+
+FILLS = [{"panel": "bins",
+          "latitude": "shadows and background detail"}]
+
+
+class FillGraph(RootCase):
+    """A panel's generative fill declaration (issue #2584) is
+    judged like the scene's other declarations: its panel
+    declared, its latitude standing, one declaration per panel."""
+
+    def setUp(self):
+        self.roots = []
+
+    def tearDown(self):
+        for root in self.roots:
+            cleanup(root)
+        super().tearDown()
+
+    def problems(self, **kw):
+        root = template_game(f"Scene fills {len(self.roots) + 1}")
+        self.roots.append(root)
+        self.root = root
+        return dialog_problems(filled_store(root, **kw))
+
+    def test_a_well_formed_fill_is_clean(self):
+        self.assertEqual(self.problems(fills=FILLS), [])
+
+    def test_a_fill_naming_an_undeclared_panel_is_a_problem(self):
+        problems = self.problems(fills=[
+            {"panel": "doorway", "latitude": "shadows"}])
+        self.assertTrue(any("names panel 'doorway'" in p
+                            and "does not declare" in p
+                            for p in problems), problems)
+
+    def test_a_fill_with_no_latitude_is_a_problem(self):
+        problems = self.problems(fills=[{"panel": "bins"}])
+        self.assertTrue(any("states no latitude" in p
+                            for p in problems), problems)
+
+    def test_a_panel_declared_twice_is_a_problem(self):
+        problems = self.problems(fills=FILLS + [
+            {"panel": "bins", "latitude": "texture"}])
+        self.assertTrue(any("stands twice" in p for p in problems),
+                        problems)
 
 
 ENVIRONMENTS = [
