@@ -128,6 +128,12 @@ export function AppShell() {
   }
 
   const info = infoQuery.data;
+  // Use gating (issue #1780): a destination a switched-off project use
+  // owns is absent from the map — the rail, the tab bar and the menu
+  // all read the same filtered lists.
+  const hiddenDestinations = new Set(info.hidden_destinations ?? []);
+  const primary = PRIMARY.filter((d) => !hiddenDestinations.has(d.key));
+  const rest = REST.filter((d) => !hiddenDestinations.has(d.key));
   const deepest = [...matches].reverse().find((m) => m.staticData?.title);
   const header: HeaderInfo = {
     title: deepest?.staticData?.title ?? "DepthDriver",
@@ -156,7 +162,7 @@ export function AppShell() {
           />
           DepthDriver
         </div>
-        {PRIMARY.map((d) => (
+        {primary.map((d) => (
           <Link
             key={d.key}
             to={d.appPath}
@@ -171,7 +177,7 @@ export function AppShell() {
           </Link>
         ))}
         <div className="mt-auto flex flex-col gap-1 border-t border-line pt-3">
-          {REST.map((d) => (
+          {rest.map((d) => (
             <Link
               key={d.key}
               to={d.appPath}
@@ -211,7 +217,9 @@ export function AppShell() {
           <Header info={header} simulated={info.simulated} onMenu={() => setMenuOpen(true)} />
         </div>
 
-        {menuOpen && <Menu practice={info.simulated} onClose={closeMenu} />}
+        {menuOpen && (
+          <Menu practice={info.simulated} hidden={hiddenDestinations} onClose={closeMenu} />
+        )}
 
         <NameSheet />
 
@@ -229,9 +237,10 @@ export function AppShell() {
         {/* The phone tab bar: exactly the daily loop (design §5.1). */}
         <nav
           aria-label="Sections"
-          className="fixed right-0 bottom-0 left-0 z-20 grid grid-cols-3 border-t border-line bg-bg pb-[env(safe-area-inset-bottom)] min-[1000px]:hidden"
+          className="fixed right-0 bottom-0 left-0 z-20 grid border-t border-line bg-bg pb-[env(safe-area-inset-bottom)] min-[1000px]:hidden"
+          style={{ gridTemplateColumns: `repeat(${primary.length}, minmax(0, 1fr))` }}
         >
-          {PRIMARY.map((d) => {
+          {primary.map((d) => {
             const on = here(d.appPath);
             const cls = `relative flex h-[var(--tabbar-h)] flex-col items-center justify-center gap-1 font-semibold no-underline ${
               on ? "text-brand shadow-[inset_0_3px_0_var(--brand)]" : "text-ink-2"

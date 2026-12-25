@@ -190,9 +190,80 @@ class SchemaAndRefusal(unittest.TestCase):
             cleanup(game)
 
 
+class ActionGating(unittest.TestCase):
+    """Issue #1780: the mapping's action half — which [uses] line
+    gates each Studio action, read through Uses.action_open."""
+
+    def test_no_uses_table_leaves_every_action_open(self):
+        uses = _uses()
+        for name in catalog.actions():
+            self.assertTrue(uses.action_open(name), name)
+            self.assertIsNone(uses.action_why(name), name)
+
+    def test_video_off_closes_the_video_actions(self):
+        uses = _uses('\n[uses]\nvideo = false\n')
+        for name in ("i2v", "film"):
+            self.assertFalse(uses.action_open(name), name)
+            self.assertIn("[uses]", uses.action_why(name))
+        self.assertTrue(uses.action_open("generate"))
+
+    def test_bodies_2d_closes_the_body_actions(self):
+        uses = _uses('\n[uses]\nbodies = "2d"\n')
+        for name in ("body", "edit", "rig", "mesh", "smooth"):
+            self.assertFalse(uses.action_open(name), name)
+        # A picture check and the still actions are not the body's.
+        for name in ("generate", "proportion", "frame"):
+            self.assertTrue(uses.action_open(name), name)
+
+    def test_animation_values_gate_the_animation_actions(self):
+        uses = _uses('\n[uses]\nanimation = ["cutout"]\n')
+        self.assertTrue(uses.action_open("cutout"))
+        for name in ("animate", "flatanim", "guide-redraw"):
+            self.assertFalse(uses.action_open(name), name)
+        # keyframes and sheet serve animation as such: an animation
+        # list with anything in it leaves them open.
+        for name in ("keyframes", "sheet"):
+            self.assertTrue(uses.action_open(name), name)
+
+    def test_no_animation_closes_the_animation_serving_actions(self):
+        uses = _uses('\n[uses]\nanimation = []\n')
+        for name in ("keyframes", "sheet", "animate", "cutout", "flatanim"):
+            self.assertFalse(uses.action_open(name), name)
+            self.assertIn("animation", uses.action_why(name))
+
+    def test_the_single_purpose_toggles_gate_their_actions(self):
+        uses = _uses("\n[uses]\npaperdoll = false\nsource_material = false\n"
+                     "gameplay = false\nreview = false\nsound = false\nworld = false\n")
+        for name in ("overlay", "ingest", "preview-run",
+                     "reference", "tune", "review", "correct",
+                     "sound", "tile", "wang"):
+            self.assertFalse(uses.action_open(name), name)
+        self.assertTrue(uses.action_open("preview"))
+        self.assertTrue(uses.action_open("generate"))
+
+
 class MappingGuard(unittest.TestCase):
     def test_the_shipped_mapping_covers_every_catalog_kind(self):
         self.assertEqual(uses_mod.mapping_problems(), [])
+
+    def test_the_shipped_mapping_covers_every_catalog_action(self):
+        self.assertEqual(uses_mod.mapping_problems(), [])
+
+    def test_the_guard_names_an_unmapped_action(self):
+        doc = catalog.uses_map()
+        broken = {"kinds": doc["kinds"],
+                  "actions": {k: v for k, v in doc["actions"].items() if k != "i2v"}}
+        with mock.patch.object(catalog, "uses_map", return_value=broken):
+            problems = uses_mod.mapping_problems()
+        self.assertTrue(any("i2v" in p and "ungated" in p for p in problems), problems)
+
+    def test_the_guard_names_a_gate_that_is_not_a_uses_line(self):
+        doc = catalog.uses_map()
+        broken = {"kinds": doc["kinds"],
+                  "actions": {**doc["actions"], "i2v": {"gate": "nonsense"}}}
+        with mock.patch.object(catalog, "uses_map", return_value=broken):
+            problems = uses_mod.mapping_problems()
+        self.assertTrue(any("i2v" in p and "not a [uses] line" in p for p in problems), problems)
 
     def test_the_guard_names_an_unmapped_kind(self):
         doc = catalog.uses_map()
