@@ -3464,7 +3464,7 @@
   },
   {
     "path": "tests/e2e/pages_demo.py",
-    "bytes": 32854,
+    "bytes": 35278,
     "raises": [
       {
         "from": null,
@@ -3477,6 +3477,12 @@
         "to": 32854,
         "reason": "the walk cure's two re-derived expectations grow tests/e2e/pages_demo.py by 589 bytes against its baselined size",
         "issue": "#2819"
+      },
+      {
+        "from": 32854,
+        "to": 35278,
+        "reason": "DD #2831: the walk's two contention cures grow tests/e2e/pages_demo.py (settled-height poll; the answer's server-record poll)",
+        "issue": "#2831"
       }
     ]
   },
