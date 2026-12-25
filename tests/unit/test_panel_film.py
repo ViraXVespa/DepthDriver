@@ -558,6 +558,63 @@ class CastEdges(FilmCase):
         self.assertNotIn("blue van", self.words("offer"))
 
 
+class AuthoredAnimation(FilmCase):
+    """Issues #2579, #2567: a panel's authored animation is spoken
+    in its film segment's prompt and carried in the segment as
+    data — the element, its layer, its shape and its ends — while
+    the panel's still words never carry it: a still cannot show a
+    change over time. An in-place change is one row whose from and
+    to both stand on a held composition."""
+
+    def setUp(self):
+        super().setUp()
+        doc = self.store.load("caught-at-the-bins")
+        doc["sections"]["panels"]["data"] = {
+            "panels": PANELS,
+            "animations": [
+                {"panel": "bins", "element": "the counter",
+                 "layer": "detail", "shape": "steps", "from": "0",
+                 "to": "9", "at": "second 2"},
+                {"panel": "caught", "element": "her grin",
+                 "layer": "subject", "shape": "ramp",
+                 "from": "closed", "to": "wide"}]}
+        self.store.save(doc)
+        self.doc = self.store.load("caught-at-the-bins")
+        self.fields = self.doc["sections"]["panels"]["data"]
+        self.approve_picture("bins")
+        self.approve_picture("caught")
+
+    def segment(self, panel):
+        plan = film_comp.compile_scene(self.game, self.store,
+                                       self.doc, "panels")
+        return next(s for s in plan["segments"]
+                    if s["panel"] == panel)
+
+    def test_the_segment_carries_the_animation_as_data(self):
+        self.assertEqual(self.segment("bins")["animations"], [
+            {"element": "the counter", "layer": "detail",
+             "shape": "steps", "from": "0", "to": "9",
+             "at": "second 2"}])
+        self.assertEqual(self.segment("caught")["animations"], [
+            {"element": "her grin", "layer": "subject",
+             "shape": "ramp", "from": "closed", "to": "wide"}])
+
+    def test_the_segment_prompt_speaks_the_animation(self):
+        self.assertIn("Animation the counter: the detail layer, "
+                      "steps from 0 to 9, at second 2.",
+                      self.segment("bins")["prompt"])
+        self.assertIn("Animation her grin: the subject layer, "
+                      "ramps from closed to wide.",
+                      self.segment("caught")["prompt"])
+
+    def test_the_still_words_never_carry_the_animation(self):
+        row = panel_comp.panel_row(self.fields, "bins")
+        words = panel_comp.panel_words(self.game, self.store, "bins",
+                                       row, fields=self.fields)
+        self.assertNotIn("Animation", words)
+        self.assertNotIn("counter", words)
+
+
 class LayeredSegment(FilmCase):
     """A segment's prompt is the panel's own composition, so the
     scene's layers ride the film leg's packets on the same words
