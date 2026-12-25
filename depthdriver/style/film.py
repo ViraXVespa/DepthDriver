@@ -98,6 +98,13 @@ What the compile names but does not invent:
   its spoken sentence in the prompt: the declaration itself, so an
   executing leg can tell the detail it must hold constant from the
   detail it is being asked to invent.
+- A panel's standing locks (issue #2554) resolve at compile time
+  too: the scene's lock schedule read for the panel — its layers'
+  home locks and the switches that have landed by it — carried on
+  the segment as data, the lock named as data the way a post
+  treatment is, for the generation to honour. Nothing speaks a
+  lock in a prompt: a lock is the standing look's name, not words
+  to draw by.
 - A segment's authored treatments (issue #2550) resolve at compile
   time, the way its prompt does: the generative kinds are already in
   the segment's prompt, spoken by the one panel composition; the post
@@ -117,6 +124,7 @@ from pathlib import Path
 from depthdriver.core import pictures as picreg
 from depthdriver.style import derivations as deriv_mod
 from depthdriver.style import lipsync
+from depthdriver.style import locks as lock_mod
 from depthdriver.style import notation as notation_mod
 from depthdriver.style import panels as panel_comp
 from depthdriver.style import treatments as treat_mod
@@ -622,6 +630,13 @@ def _segment(game, store, doc: dict, step: str, rows: list[dict], row: dict,
         # the execution leg stages, carried as data beside its
         # spoken words.
         segment["animations"] = animations
+    locks = lock_mod.panel_locks(fields, panel)
+    if locks:
+        # The locks standing on this panel (issue #2554), carried
+        # as data: the schedule's resolution for the segment — the
+        # standing look's name per layer, for the generation to
+        # honour; never words the prompt speaks.
+        segment["locks"] = locks
     props = panel_comp.prop_state(fields, panel)
     if props:
         # The scene's prop state standing in this panel (issue
