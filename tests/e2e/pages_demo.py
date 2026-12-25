@@ -378,7 +378,11 @@ def main() -> int:
                 text = pg.locator("main").inner_text()
                 assert "no route" not in text and "Something went wrong" not in text, text[:200]
                 assert "smaller than every profile" in text, text[:300]
-                assert "License check needed" in text, text[:300]
+                # The flag's badge is set in the micro type style, whose
+                # uppercase transform is what a visitor reads — the walk
+                # reads rendered text, so it matches the flag case-folded
+                # (DD #2819: the DOM case never reaches the screen).
+                assert "license check needed" in text.lower(), text[:300]
                 r.check(pg, "hardware")
                 go("/")
                 pg.get_by_text("Sim Hero", exact=False).first.wait_for()
@@ -498,7 +502,11 @@ def main() -> int:
                 text = pg.locator("main").inner_text()
                 assert "0 of 2 slots filled." in text, text[:200]
                 assert "Start Gold" in text, text[:300]
-                assert "of 2 slots filled" in text and text.count("slot") >= 2, text[:300]
+                # Both slots stand as rows, each with its state and its
+                # one action, in the page's own words — the rows name the
+                # slots (Gold, Silver) and never repeat the word "slot",
+                # so the walk proves the rows, not a word count (#2819).
+                assert "Start Silver" in text and text.count("EMPTY") == 2, text[:300]
                 go("/build")
                 pg.get_by_text("setups marked working", exact=False).first.wait_for()
                 text = pg.locator("main").inner_text()
