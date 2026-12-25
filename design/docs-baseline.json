@@ -833,7 +833,7 @@
   },
   {
     "path": "design/story-scenes.md",
-    "bytes": 48570,
+    "bytes": 49908,
     "raises": [
       {
         "from": 20357,
@@ -918,6 +918,12 @@
         "to": 48570,
         "reason": "Grouping 14 slice 5 re-banked on the merged tree over DD #2543's landing: the animations table, its composition and scene check, and the design record (DD #2579, DD #2567)",
         "issue": "#2579"
+      },
+      {
+        "from": 48570,
+        "to": 49908,
+        "reason": "Grouping 14 slice 6: the scene details table, its packet data read and scene check, and the design record (DD #2581)",
+        "issue": "#2581"
       }
     ]
   },
