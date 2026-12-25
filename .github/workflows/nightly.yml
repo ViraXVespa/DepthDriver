@@ -1,37 +1,17 @@
 name: Nightly
 
-# The full suite, once a night: every unit test on the working Python, both e2e
-# runs, and the wheel build. PRs run only the tests they touch
-# (tools/check_pr.py), so this is the backstop that catches cross-cutting
-# breakage. A failure opens a tracking issue (label ci-nightly) so the
-# morning starts with a visible broken main, not a silent one.
-#
-# The test, guards and e2e jobs are .github/workflows/ci.yml's jobs, in
-# ci.yml's shape; keep them in sync (issue #1001 found them drifted:
-# the apt step after the installs, no fail-fast: false, no sharding,
-# no guards/units split, no concurrency group). The differences from
-# ci.yml are the nightly's own, and they are these, only:
-#   - the triggers are the schedule and a hand dispatch — no push, no
-#     pull_request, so nothing here is event-conditional;
-#   - every job runs the full, unscoped suite: ci.yml's push
-#     shape, on the working Python, every night;
-#   - the e2e jobs carry no affected-gate — the nightly always runs
-#     both suites, which is what a backstop is for;
-#   - ci.yml's PR-only floor leg (the tool tests on 3.11, issue
-#     #1687) has no nightly counterpart: the wider net the leg is
-#     a PR-time sample of is the release test pass
-#     (.github/workflows/release.yml, issue #2692), which runs the
-#     whole suite on 3.11 at release time;
-#   - the smoke-cpu job below is nightly-only (issue #1756): the
-#     smoke suite's CPU-only selection, which no PR job can run
-#     because PR CI has no ComfyUI either and the selection only
-#     became runnable without one with that issue's fix;
-#   - ci.yml's test-verdict job (issue #2478) has no nightly
-#     counterpart: it exists to give branch protection one aggregate
-#     context for the shard matrix, and no protection rides on a
-#     scheduled run — the report job below already reads the
-#     matrix's result for the nightly's own act;
-#   - the report job below is nightly-only.
+# The smoke suite's CPU-only selection, once a night, and the report
+# that turns a red night into a tracking issue. The nightly used to
+# re-run the whole board — the unit suite in four shards, the
+# guards, both e2e suites — over the tree the day's merges settled.
+# That backstop stood down with the push twin (issue #2843): every
+# PR head now runs the full suite and every guard on the exact tree
+# that lands, so a nightly re-run could only re-buy verdicts the PR
+# board already holds. What stands here is the one leg no PR board
+# runs — the smoke-cpu selection (issue #1756) — and the report over
+# it. The version spread is not paid for here either: it is checked
+# once, at release, in the release test pass
+# (.github/workflows/release.yml, issue #2692).
 
 on:
   schedule:
@@ -41,9 +21,8 @@ on:
 
 # A scheduled run and a hand-dispatched one never cancel each other:
 # the group is per ref (always main here) and cancel-in-progress is
-# off, so a second run queues behind the first instead of killing the
-# backstop mid-flight. (ci.yml cancels superseded PR runs; the nightly
-# has no PR runs to supersede.)
+# off, so a second run queues behind the first instead of killing
+# the run mid-flight.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
@@ -52,155 +31,6 @@ permissions:
   contents: read
 
 jobs:
-  # The unit phase is split four ways (issue #860), as in ci.yml:
-  # check_pr's --shard partitions the suite deterministically, so the
-  # four jobs together run exactly what one serial job ran — each
-  # module in exactly one shard, the always-run cross-cutting set
-  # whole in shard 0 — and the gate's wall time is the slowest shard,
-  # not the whole suite. fail-fast is off: one shard's failure must
-  # not cancel the others, whose results are still evidence (and the
-  # cancelled ones would have to be re-run anyway). The working
-  # Python runs every night — ci.yml's push-to-main shape, not its
-  # PR shape. The version spread is not paid for here: it is
-  # checked once, at release, in the release test pass
-  # (.github/workflows/release.yml, issue #2692).
-  test:
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [0, 1, 2, 3]
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      # Refresh the package lists before the cached-packages step,
-      # as in ci.yml: the action resolves the packages against the
-      # runner's local lists, which a fresh runner image sometimes
-      # ships empty, and the job then dies at setup (issue #1047).
-      - name: Refresh the package lists (the cache step reads them)
-        run: sudo apt-get update
-      # The apt step is the one setup step independent of the Python
-      # chain, so it goes first among them (issue #867, shortest-first
-      # for free steps), as in ci.yml: if the package-cache action
-      # breaks, the job fails before the installs are paid for. Cached
-      # between runs: the first run downloads the packages (and their
-      # dependencies) once, later runs restore them. ffmpeg and
-      # Tesseract are optional programs; their tests skip without
-      # them, and other tests cover them missing. The action is
-      # pinned to a commit (issue #975), as in ci.yml: the pin names
-      # the v1.6.3 commit the moving `latest` tag points at.
-      - name: ffmpeg and Tesseract (cached system packages)
-        uses: awalsh128/cache-apt-pkgs-action@553a35bb8ebd9fcabcb1c9451aa4c98e1b4ca8a9 # v1.6.3
-        with:
-          packages: ffmpeg tesseract-ocr
-          version: 1.0
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.15"
-          cache: pip
-          cache-dependency-path: |
-            requirements.txt
-            pyproject.toml
-      - run: pip install -r requirements.txt
-      - name: OpenCV extra (the image tools that need it; a test also covers it missing)
-        run: pip install "opencv-python-headless>=4.8"
-      - name: Unit tests, shard ${{ matrix.shard }}/4 (full suite)
-        run: python tools/check_pr.py --full --only units --shard ${{ matrix.shard }}/4
-
-  # The never-skipped guards + wheel smoke, as their own job in
-  # parallel with the unit shards (issue #860), as in ci.yml: they
-  # cost ~45s together, and as a separate job a cheap red (file cap,
-  # docs, roadmap) surfaces in about a minute instead of after the
-  # whole unit phase. The guards are not Python-version-sensitive, so
-  # one job on the working version serves the whole run.
-  guards:
-    runs-on: ubuntu-latest
-    # The roadmap guard derives from the board (issue #898): its
-    # check reads the cited issues' live states
-    # through `gh`, so this job carries issues: read and the check
-    # step hands over the run's token. Without them the deriving
-    # check cannot read the board, and #996's fail-closed flag
-    # turns that into a red job.
-    permissions:
-      contents: read
-      issues: read
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      # Same free-step ordering as the test job (#867): the independent
-      # apt step first among the setup steps. The package lists are
-      # refreshed first for the reason given in the test job (#1047).
-      - name: Refresh the package lists (the cache step reads them)
-        run: sudo apt-get update
-      - name: ffmpeg and Tesseract (cached system packages)
-        uses: awalsh128/cache-apt-pkgs-action@553a35bb8ebd9fcabcb1c9451aa4c98e1b4ca8a9 # v1.6.3
-        with:
-          packages: ffmpeg tesseract-ocr
-          version: 1.0
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.15"
-          cache: pip
-          cache-dependency-path: |
-            requirements.txt
-            pyproject.toml
-            tools/coupling.py
-      - run: pip install -r requirements.txt
-      - name: OpenCV extra (the image tools that need it; a test also covers it missing)
-        run: pip install "opencv-python-headless>=4.8"
-      # The roadmap guard (tools/roadmap_check.py, the guards' first
-      # step) judges with the coupled GameRight tree (issue #2112,
-      # protocol/coupling.md): GameRight main checked out beside the
-      # tree and installed editable into the prescribed venv
-      # (~/.venvs/gameright — docs/GAMERIGHT.md), so the guard judges
-      # with the live tree, never a published copy. Without the
-      # install the guard cannot run and passes without examining
-      # anything (issue #996), so the check step below also carries
-      # ROADMAP_CHECK_REQUIRED=1: in CI, "cannot run here" fails.
-      - uses: actions/checkout@v4
-        with:
-          repository: ViraXVespa/GameRight
-          ref: main
-          path: .coupling/GameRight
-      - name: Install the coupled GameRight tooling (for the roadmap guard)
-        run: python3 tools/coupling.py setup --partner-path .coupling/GameRight --venv ~/.venvs/gameright --no-config
-      # Naming (issue #1222, carried to the tree by #2112): the
-      # install above is the coupled GameRight tree at its main, so
-      # this step names what it resolved —
-      # all six toolsets, in the log and the job summary — and fails
-      # the job if any version cannot be named. A verdict that cannot
-      # name the version it judges with is the stale-edge disease
-      # (issue #586) in a new shape; naming is the guard.
-      - name: Report the installed GameRight version
-        run: |
-          for dist in gameright-core gameright-look gameright-prove gameright-doc gameright-media gameright-img; do
-            version=$(~/.venvs/gameright/bin/pip show "$dist" | sed -n 's/^Version: //p')
-            if [ -z "$version" ]; then
-              echo "The installed $dist version could not be named; the roadmap guard must not judge with unnameable tooling."
-              exit 1
-            fi
-            echo "$dist $version"
-            echo "$dist $version" >> "$GITHUB_STEP_SUMMARY"
-          done
-      # The nightly runs every guard, unscoped — ci.yml's push-to-main
-      # step, every night.
-      - name: Guards + wheel smoke
-        env:
-          ROADMAP_CHECK_REQUIRED: "1"
-          GH_TOKEN: ${{ github.token }}
-        run: python tools/check_pr.py --full --only guards
-
-  # Nightly-only (issue #1756): the smoke suite's CPU-only selection —
-  # the op and command cases and the action cases that need no
-  # ComfyUI — run for real, against a throwaway ledger. Until the
-  # CLI stopped gating every case behind the server, this cheapest,
-  # most deterministic third of the suite ran only when someone ran
-  # the sweep on the GPU machine; a PR that broke one stayed green.
-  # The setup mirrors the test job's: tesseract for the ocr op case,
-  # OpenCV for the sharpness op case. A failure fails the job, and
-  # the report job below turns it into the morning's tracking issue.
   smoke-cpu:
     runs-on: ubuntu-latest
     steps:
@@ -229,95 +59,10 @@ jobs:
           DD_SMOKE_FILE: ${{ runner.temp }}/smoke.json
         run: python dd.py smoke --cpu --all --no-review
 
-  # The two e2e suites run as separate jobs, side by side (as in
-  # ci.yml). Unlike ci.yml they carry no affected-gate: the nightly
-  # always runs both suites.
-  e2e-minigame:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.15"
-      # A hand-rolled pip cache, not setup-python's: that one's save
-      # step fails the job when pip never ran and its cache folder was
-      # never created (ci.yml gates this behind its affected check;
-      # the nightly always runs, and keeps the same hand-rolled shape).
-      - name: Cache pip downloads
-        uses: actions/cache@v4
-        with:
-          path: ~/.cache/pip
-          key: pip-${{ runner.os }}-3.15-${{ hashFiles('requirements.txt', 'pyproject.toml') }}
-          restore-keys: pip-${{ runner.os }}-3.15-
-      - name: Install Python packages
-        run: pip install -r requirements.txt -e ".[e2e]"
-      # Both e2e jobs cache the browser under this key. It hashes
-      # pyproject.toml, which pins the Playwright version (the e2e extra
-      # the install step above uses), so a version bump changes the key
-      # and the new browser is saved under its own key.
-      - name: Cache Playwright Chromium
-        uses: actions/cache@v4
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('pyproject.toml', 'requirements.txt') }}
-          restore-keys: playwright-${{ runner.os }}-
-      - name: Install Chromium (a cache hit makes the download a no-op)
-        run: python -m playwright install --with-deps chromium
-      - name: Phone e2e, practice mode, fake game
-        run: python tests/e2e/e2e.py --shots e2e-shots/minigame
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: e2e-shots-minigame
-          path: e2e-shots/minigame
-          # The visual record's retention, chosen and pinned (issue #978):
-          # measured 2026-12-12 at 90 days on GitHub's default, now explicit.
-          retention-days: 90
-
-  e2e-starter:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.15"
-      - name: Cache pip downloads
-        uses: actions/cache@v4
-        with:
-          path: ~/.cache/pip
-          key: pip-${{ runner.os }}-3.15-${{ hashFiles('requirements.txt', 'pyproject.toml') }}
-          restore-keys: pip-${{ runner.os }}-3.15-
-      - name: Install Python packages
-        run: pip install -r requirements.txt -e ".[e2e]"
-      - name: Cache Playwright Chromium
-        uses: actions/cache@v4
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('pyproject.toml', 'requirements.txt') }}
-          restore-keys: playwright-${{ runner.os }}-
-      - name: Install Chromium (a cache hit makes the download a no-op)
-        run: python -m playwright install --with-deps chromium
-      - name: Phone e2e, practice mode, starter types from dd init
-        run: |
-          DD_HOST_FILE="$RUNNER_TEMP/host.toml" python dd.py init "$RUNNER_TEMP/starter" --name "Starter"
-          python tests/e2e/e2e.py --game "$RUNNER_TEMP/starter" --shots e2e-shots/starter
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: e2e-shots-starter
-          path: e2e-shots/starter
-          # The visual record's retention, chosen and pinned (issue #978):
-          # measured 2026-12-12 at 90 days on GitHub's default, now explicit.
-          retention-days: 90
-
   # Nightly-only: a red night becomes a tracking issue, not a silent one.
   report:
-    needs: [test, guards, smoke-cpu, e2e-minigame, e2e-starter]
-    if: always() && (needs.test.result != 'success' || needs.guards.result != 'success' || needs.smoke-cpu.result != 'success' || needs.e2e-minigame.result != 'success' || needs.e2e-starter.result != 'success')
+    needs: [smoke-cpu]
+    if: always() && needs.smoke-cpu.result != 'success'
     runs-on: ubuntu-latest
     permissions:
       issues: write
@@ -333,4 +78,4 @@ jobs:
           fi
           gh issue create --repo "$GITHUB_REPOSITORY" --label ci-nightly \
             --title "Nightly CI failed on $(date -u +%F)" \
-            --body "The nightly run failed: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}. Job results — test: ${{ needs.test.result }}, guards: ${{ needs.guards.result }}, smoke-cpu: ${{ needs.smoke-cpu.result }}, e2e-minigame: ${{ needs.e2e-minigame.result }}, e2e-starter: ${{ needs.e2e-starter.result }}. Every phase ran: the unit suite runs as four shards and the guards as their own job, and check_pr tallies all its steps within each instead of stopping at the first failure (issue #997), so each job's log ends with a summary naming every failed step — a guard failure can no longer hide whether the unit suite passed. Fix the named steps, or the next PRs start from a broken main."
+            --body "The nightly run failed: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}. Job results — smoke-cpu: ${{ needs.smoke-cpu.result }}. The nightly carries the smoke suite's CPU-only selection, the one leg no PR board runs (issue #1756); the full suite and the guards are judged on every PR head (issue #2843), so this failure names a leg only this run exercises. Fix the steps the run's log names."
