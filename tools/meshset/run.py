@@ -39,7 +39,11 @@ three readings (scaled: ceil(2n/3) of n), and no defect class left
 with an entry unflagged in all readings; unparseable readings at most
 one in three per entry. A machine-failed entry's corroboration state
 is scored as agreement — its flag already stands on the machine
-verdict, and the review path writes no second one.
+verdict, and the review path writes no second one. The bar's counts
+run over distinct readings (issue #2326): readings byte-identical in
+their answers and explanation are one reading recorded more than
+once, the summary names such a set non-independent with its duplicate
+groups standing, and no fraction is taken over the nominal count.
 
 A live run's ending is stated: every (model, representation,
 entry) cell owes the run's reading count, and a run that ends short
@@ -965,6 +969,23 @@ def _required_catch(n: int) -> int:
     return math.ceil(2 * n / 3)
 
 
+def _reading_identity(review: dict) -> str:
+    """One reading's identity for the independence count (issue
+    #2326): the review's answers and explanation, byte for byte.
+    Two rows carrying the same identity are one reading recorded
+    twice, however the run denominated them — the reviewer as
+    configured on the production path is deterministic, so a
+    denominated rep set can stand in the record as several
+    readings while carrying one draw's evidence (the #2176
+    diagnosis's three readings per entry were one review recorded
+    three times, and nothing in the runner noticed)."""
+    canonical = json.dumps(
+        {"answers": review.get("answers"),
+         "explanation": review.get("explanation") or ""},
+        sort_keys=True, default=str)
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
 def _check_score_inputs(rows: list[dict], entries: list[dict]) -> None:
     """Refuse a record shape the aggregate cannot score, naming the
     mismatch. The aggregate used to index rows and entries blindly,
@@ -1012,7 +1033,17 @@ def _check_score_inputs(rows: list[dict], entries: list[dict]) -> None:
 def score_configuration(rows: list[dict], entries: list[dict]) -> dict:
     """Score one configuration's judged readings against the bar.
     `rows` are judged readings: {entry, model, rep, reading, review,
-    judged}. Returns the per-entry record and the bar's verdict lines."""
+    judged}. Returns the per-entry record and the bar's verdict lines.
+
+    The aggregate counts distinct readings (issue #2326): rows
+    byte-identical in their review's answers and explanation are
+    one reading recorded more than once, and the bar's fractions
+    (the catch line, the suspicion majority, the unparseable
+    share) are taken over the distinct count — a verdict's stated
+    evidence weight is the record's, not the denomination's. The
+    entry's record carries the nominal count beside the distinct
+    count, names the set non-independent, and stands its duplicate
+    groups; a set whose readings are all distinct is unaffected."""
     _check_score_inputs(rows, entries)
     by_entry: dict[str, list[dict]] = {}
     for row in rows:
@@ -1025,15 +1056,29 @@ def score_configuration(rows: list[dict], entries: list[dict]) -> dict:
     for entry_id, entry in entry_map.items():
         entry_rows = by_entry.get(entry_id) or []
         n = len(entry_rows)
-        flagged = [r for r in entry_rows if r["judged"]["state"] == "flagged"]
-        with_suspicions = [r for r in entry_rows if r["judged"]["suspicions"]]
-        unparseable = [r for r in entry_rows if r["review"].get("outcome") == "unparseable"]
-        record = {"readings": n, "flagged": len(flagged),
+        seen: dict[str, dict] = {}
+        group_sizes: dict[str, int] = {}
+        for row in entry_rows:
+            identity = _reading_identity(row["review"])
+            group_sizes[identity] = group_sizes.get(identity, 0) + 1
+            seen.setdefault(identity, row)
+        distinct_rows = list(seen.values())
+        d = len(distinct_rows)
+        duplicate_groups = sorted(
+            (size for size in group_sizes.values() if size > 1),
+            reverse=True)
+        flagged = [r for r in distinct_rows if r["judged"]["state"] == "flagged"]
+        with_suspicions = [r for r in distinct_rows if r["judged"]["suspicions"]]
+        unparseable = [r for r in distinct_rows if r["review"].get("outcome") == "unparseable"]
+        record = {"readings": n, "distinct_readings": d,
+                  "independent": not duplicate_groups,
+                  "duplicate_groups": duplicate_groups,
+                  "flagged": len(flagged),
                   "with_suspicions": len(with_suspicions),
                   "unparseable": len(unparseable)}
         if entry["kind"] == "good":
             good_flags += len(flagged)
-            if n and len(with_suspicions) * 2 > n:  # suspicions in a majority of readings
+            if d and len(with_suspicions) * 2 > d:  # suspicions in a majority of readings
                 suspicion_heavy.append(entry_id)
         else:
             expected = set((entry.get("expected") or {}).get("claims") or [])
@@ -1042,7 +1087,7 @@ def score_configuration(rows: list[dict], entries: list[dict]) -> dict:
                              and s.get("class") in expected
                              for s in r["judged"]["suspicions"])]
             record["caught"] = len(caught)
-            record["required"] = _required_catch(n) if n else 0
+            record["required"] = _required_catch(d) if d else 0
             record["expected_claims"] = sorted(expected)
             # Each class is counted from the readings that corroborated
             # that class. A reading that caught a different expected
@@ -1053,7 +1098,7 @@ def score_configuration(rows: list[dict], entries: list[dict]) -> dict:
                                      and s.get("class") == cls
                                      for s in r["judged"]["suspicions"])]
                 class_record.setdefault(cls, []).append(
-                    {"entry": entry_id, "caught": len(caught_cls), "readings": n})
+                    {"entry": entry_id, "caught": len(caught_cls), "readings": d})
         entry_record[entry_id] = record
     lines: list[str] = []
     if good_flags:
@@ -1072,12 +1117,15 @@ def score_configuration(rows: list[dict], entries: list[dict]) -> dict:
                              f"{record['caught']} of {record['readings']} readings "
                              f"(the bar is {_required_catch(record['readings'])})")
     for entry_id, record in entry_record.items():
-        n = record["readings"]
+        n = record["distinct_readings"]
         if n and record["unparseable"] * 3 > n:
             lines.append(f"FAIL unparseable: entry {entry_id} unparseable in "
                          f"{record['unparseable']} of {n} readings (the bar is one in three)")
+    non_independent = [entry_id for entry_id, record in entry_record.items()
+                       if not record["independent"]]
     return {"entries": entry_record, "good_flags": good_flags,
             "suspicion_heavy": suspicion_heavy, "classes": class_record,
+            "non_independent_entries": non_independent,
             "bar_failures": lines, "bar_passed": not lines}
 
 
