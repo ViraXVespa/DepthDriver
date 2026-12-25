@@ -127,7 +127,7 @@
   },
   {
     "path": "design/README.md",
-    "bytes": 11303,
+    "bytes": 11817,
     "raises": [
       {
         "from": 8201,
@@ -194,6 +194,12 @@
         "to": 11306,
         "reason": "the design index gains its row for the de-gaming inventory record",
         "issue": "#1784"
+      },
+      {
+        "from": 11303,
+        "to": 11817,
+        "reason": "design index rows for the two new design records (project-uses, subject-operations)",
+        "issue": "#1949"
       }
     ]
   },
