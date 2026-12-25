@@ -1,6 +1,8 @@
 # DepthDriver Studio — the rebuild design
 
-Status: current plan — the complete design for the from-scratch studio UI rebuild, ordered by
+Status: current plan
+
+The complete design for the from-scratch studio UI rebuild, ordered by
 Vira 2026-12-08 04:05 CST and synthesised from the four UX best-practices audits
 of the same night (clusters A: core loop, B: Smoke/Verify, C: Build/config,
 D: chrome/visual system). The backend and its API contracts stay; everything the
