@@ -286,5 +286,110 @@ class ShellRoutes(unittest.TestCase):
         self.assertEqual(a.read_bytes(), b.read_bytes())
 
 
+class MoreOps(unittest.TestCase):
+    """Issue #2308, piece 1: erase, mirror and shift stand admitted
+    under the same contract — region-confined, validated whole
+    before apply, counted in the audit."""
+
+    def test_erase_clears_the_region_to_transparent_and_nothing_outside(self):
+        out, record = regionpatch.apply_patch(picture(), {"region": LEFT, "ops": [{"op": "erase"}]})
+        self.assertEqual(out.getpixel((0, 0)), (0, 0, 0, 0))
+        self.assertEqual(out.getpixel((31, 63)), (0, 0, 0, 0))
+        self.assertEqual(out.getpixel((63, 63)), BLUE)
+        self.assertEqual(record["changed_inside"], 32 * 64)
+        self.assertEqual(record["changed_outside"], 0)
+        self.assertEqual(record["ops"], [{"op": "erase"}])
+
+    def test_mirror_flips_the_region_left_right(self):
+        im = Image.new("RGBA", (8, 2), (0, 0, 0, 0))
+        im.putpixel((0, 0), RED)
+        im.putpixel((7, 0), BLUE)
+        out, record = regionpatch.apply_patch(im, {"region": {"box": [0, 0, 8, 2]}, "ops": [{"op": "mirror"}]})
+        self.assertEqual(out.getpixel((7, 0)), RED)
+        self.assertEqual(out.getpixel((0, 0)), BLUE)
+        self.assertEqual(record["changed_outside"], 0)
+
+    def test_shift_moves_pixels_inside_the_region_and_clears_what_is_vacated(self):
+        im = Image.new("RGBA", (8, 2), (0, 0, 0, 0))
+        im.putpixel((1, 0), RED)
+        out, record = regionpatch.apply_patch(im, {"region": {"box": [0, 0, 8, 2]},
+                                                   "ops": [{"op": "shift", "dx": 2, "dy": 1}]})
+        self.assertEqual(out.getpixel((3, 1)), RED)
+        self.assertEqual(out.getpixel((1, 0)), (0, 0, 0, 0))
+        self.assertEqual(record["changed_outside"], 0)
+
+    def test_shift_cuts_what_would_leave_the_region(self):
+        im = Image.new("RGBA", (8, 2), (0, 0, 0, 0))
+        im.putpixel((7, 0), RED)
+        out, _record = regionpatch.apply_patch(im, {"region": {"box": [0, 0, 8, 2]},
+                                                    "ops": [{"op": "shift", "dx": 2, "dy": 0}]})
+        self.assertEqual(out.getpixel((7, 0)), (0, 0, 0, 0))
+
+    def test_the_new_ops_validate_whole(self):
+        for patch in (
+            {"region": LEFT, "ops": [{"op": "erase", "color": "000000"}]},
+            {"region": LEFT, "ops": [{"op": "mirror", "dx": 1}]},
+            {"region": LEFT, "ops": [{"op": "shift", "dx": 1}]},
+            {"region": LEFT, "ops": [{"op": "shift", "dx": 1.5, "dy": 0}]},
+        ):
+            with self.assertRaises(PatchRefused) as cm:
+                regionpatch.apply_patch(picture(), patch)
+            self.assertEqual(cm.exception.code, "bad-op", patch)
+
+    def test_the_line_forms_parse(self):
+        self.assertEqual(regionpatch.parse_line("region:box=0x0x32x64;erase:")["ops"], [{"op": "erase"}])
+        self.assertEqual(regionpatch.parse_line("region:box=0x0x32x64;mirror:")["ops"], [{"op": "mirror"}])
+        self.assertEqual(regionpatch.parse_line("region:box=0x0x32x64;shift:dx=2,dy=-1")["ops"],
+                         [{"op": "shift", "dx": 2, "dy": -1}])
+        with self.assertRaises(PatchRefused) as cm:
+            regionpatch.parse_line("region:box=0x0x32x64;shift:dx=half,dy=0")
+        self.assertEqual(cm.exception.code, "bad-op")
+
+
+class StoreParts(unittest.TestCase):
+    """Issue #2308, piece 2: part= resolves from the store's own
+    records — a subject record's parts section, a parts facet, a
+    top-level parts list, a cutout record's parts — beside the
+    caller-supplied map, which keeps its form."""
+
+    def test_a_subject_records_parts_section(self):
+        doc = {"sections": {"parts": {"data": {"parts": [{"name": "cloak", "box": [0, 0, 32, 64]},
+                                                         {"name": "hat", "box": "32,0,32,64"}]}}}}
+        parts = regionpatch.parts_from_record(doc)
+        self.assertEqual(parts, {"cloak": [0, 0, 32, 64], "hat": [32, 0, 32, 64]})
+        self.assertEqual(regionpatch.region_box({"part": "hat"}, (64, 64), parts), (32, 0, 64, 64))
+
+    def test_a_cutout_records_parts(self):
+        doc = {"schema": "dd.cutout/1", "parts": [{"name": "arm", "file": "arm.png", "box": [4, 4, 10, 10]}]}
+        self.assertEqual(regionpatch.parts_from_record(doc), {"arm": [4, 4, 10, 10]})
+
+    def test_no_parts_declared_reads_none_and_a_misshapen_entry_refuses(self):
+        self.assertIsNone(regionpatch.parts_from_record({"sections": {}}))
+        self.assertIsNone(regionpatch.parts_from_record({"cloak": [0, 0, 32, 64]}))
+        with self.assertRaises(PatchRefused) as cm:
+            regionpatch.parts_from_record({"parts": [{"name": "cloak"}]})
+        self.assertEqual(cm.exception.code, "bad-parts")
+
+
+class StorePartsCli(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self.tmp.name)
+        self.addCleanup(self.tmp.cleanup)
+        self.img = self.dir / "pic.png"
+        imgio.save(picture(), self.img)
+
+    def test_the_cli_reads_parts_from_a_subject_record(self):
+        record = self.dir / "subject.json"
+        record.write_text(json.dumps({"sections": {"parts": {"data": {"parts": [{"name": "cloak", "box": [0, 0, 32, 64]}]}}}}),
+                          encoding="utf-8")
+        target = self.dir / "out.png"
+        code, _out, _err = run_cli("patch", str(self.img), "--parts", str(record),
+                                   "--patch", "region:part=cloak;erase:", "--out", str(target))
+        self.assertEqual(code, 0)
+        self.assertEqual(imgio.load(target).getpixel((0, 0)), (0, 0, 0, 0))
+        self.assertEqual(imgio.load(target).getpixel((63, 63)), BLUE)
+
+
 if __name__ == "__main__":
     unittest.main()
