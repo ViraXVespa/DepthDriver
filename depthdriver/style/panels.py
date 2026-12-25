@@ -567,6 +567,106 @@ def detail_state(fields: dict | None, panel: str) -> list[dict]:
     return out
 
 
+# The forms a lettering row's entry and exit can take (issue
+# #2553): how typeset text arrives on a panel and how it leaves.
+# The type declares these as its lettering table's choice options
+# and the scene check (`dd check`, in data/__init__.py) judges a
+# row's values against the same lists — one list read three ways,
+# like the camera's. Nothing here is spoken: the values are data
+# the typesetting legs read, the way a transition's kind is.
+LETTERING_ENTERS = ("cut", "fade", "type-on")
+LETTERING_EXITS = ("cut", "fade")
+
+
+def lettering_rows(fields: dict | None) -> list[dict]:
+    """The lettering table's rows, in row order (issue #2553): one
+    row is one piece of typeset text standing on one panel — a
+    word, a number, a typeset beat — declared as storyboard data,
+    the detail layer's lettering face."""
+    return [r for r in (fields or {}).get("lettering") or []
+            if isinstance(r, dict)]
+
+
+def panel_lettering(fields: dict | None, panel: str) -> list[dict]:
+    """One panel's lettering as data (issue #2553): each row naming
+    the panel, read as {key, text} with the typesetting direction
+    it states beside it — its face, weight, placement and scale,
+    and its timing: the hold in seconds and the entry and exit
+    forms. The lettering is typeset deterministically by the
+    tooling and composited, the way the scene's detail objects are
+    (issue #2581): it rides the panel's plan as data the
+    typesetting legs read exactly, and is never spoken into a
+    generation prompt — text is typeset, never generated into
+    art. A row with no key or no text declares nothing and is
+    carried nowhere; `dd check` names it on the scene."""
+    out: list[dict] = []
+    for row in lettering_rows(fields):
+        if str(row.get("panel") or "").strip() != panel:
+            continue
+        key = str(row.get("key") or "").strip()
+        text = str(row.get("text") or "").strip()
+        if not key or not text:
+            continue
+        entry: dict = {"key": key, "text": text}
+        for field in ("face", "weight", "placement", "enter", "exit"):
+            value = row.get(field)
+            if isinstance(value, str) and value.strip():
+                entry[field] = value.strip()
+        for field in ("scale", "hold"):
+            number = _as_number(row.get(field))
+            if number is not None:
+                entry[field] = number
+        out.append(entry)
+    return out
+
+
+def fill_rows(fields: dict | None) -> list[dict]:
+    """The fills table's rows, in row order (issue #2584): one row
+    declares one panel's detail generative — the storyboard saying
+    that the panel's detail layer is invented by a generation pass,
+    and with what latitude, instead of enumerating it."""
+    return [r for r in (fields or {}).get("fills") or []
+            if isinstance(r, dict)]
+
+
+def panel_fill(fields: dict | None, panel: str) -> dict | None:
+    """One panel's generative fill declaration (issue #2584), or
+    None: {latitude} — the author's words naming what the pass may
+    invent (shadows, background detail, texture). The boundary
+    against a treatment (issue #2550) is the declaration's kind: a
+    treatment modifies the rendering of declared content — a kind
+    from a closed vocabulary, a strength, a look that is a
+    rendering target; a fill invents content the storyboard
+    declines to declare anywhere else, so it carries no kind and
+    no strength — its latitude is open words. A row with no
+    latitude sanctions nothing and is carried nowhere; `dd check`
+    names it on the scene."""
+    for row in fill_rows(fields):
+        if str(row.get("panel") or "").strip() != panel:
+            continue
+        latitude = str(row.get("latitude") or "").strip()
+        if latitude:
+            return {"latitude": latitude}
+    return None
+
+
+def fill_words(fields: dict | None, panel: str) -> list[str]:
+    """A panel's fill spoken as a sentence of the packet (issue
+    #2584): the one place the composition sanctions invention —
+    the detail layer is the model's to fill in, within the
+    declared latitude — set apart under its own label the way a
+    cast member's identity is, so the line between the detail the
+    record holds constant and the detail it asks the pass to
+    invent stands in the packet itself. The environment and
+    subject layers are never the fill's: their declarations stand
+    as they are spoken elsewhere in the packet."""
+    fill = panel_fill(fields, panel)
+    if fill is None:
+        return []
+    latitude = fill["latitude"].rstrip(".")
+    return [f"Detail fill: {latitude}"]
+
+
 def prop_rows(fields: dict | None) -> list[dict]:
     """The prop-state table's rows, in row order (issue #2565): one
     row sets one prop's state on one panel."""
@@ -1024,7 +1124,9 @@ def panel_words(game, store, panel: str, row: dict, layer: str | None = None,
     for the layer being composed (style/treatments.py) — the same
     sentences on every panel of a span, so a treatment reads as one
     treatment. Post treatments never speak; the execution legs apply
-    them. A caller without the step's data composes the panel alone,
+    them. The panel's declared generative fill (issue #2584) speaks
+    too, under its own label: the packet's one sanctioned invention.
+    A caller without the step's data composes the panel alone,
     as before.
 
     With `fields`, a row that stands as another panel (issue #2566)
@@ -1078,6 +1180,7 @@ def panel_words(game, store, panel: str, row: dict, layer: str | None = None,
         bits.extend(placement_words(store, panel, fields, env=env))
         bits.extend(treat_mod.spoken_treatments(fields, panel, layer,
                                                 frames=treatment_frames))
+        bits.extend(fill_words(fields, panel))
         bits.extend(inset_words(fields, panel))
         changes = str(row.get("changes") or "").strip().rstrip(".")
         if changes:
