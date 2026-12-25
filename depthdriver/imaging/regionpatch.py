@@ -24,7 +24,7 @@ from . import compare, imgio, recolour
 HASH_LEN = 12
 LINE_OK = re.compile(r"^[A-Za-z0-9._/=+:;,-]*$")
 SLUG = re.compile(r"^[a-z0-9][a-z0-9-]*$")
-OPS = ("fill", "swap", "copy", "stamp")
+OPS = ("fill", "swap", "copy", "stamp", "erase", "mirror", "shift")
 GLOBAL_KEYS = ("palette", "style", "lock")
 _HEX = re.compile(r"^[0-9a-f]{%d}$" % HASH_LEN)
 
@@ -136,6 +136,18 @@ def _check_op(op, size, parts):
     elif name == "stamp":
         if set(op) != {"op", "source"} or not isinstance(op["source"], str) or not op["source"]:
             raise PatchRefused("bad-op", "the stamp op takes source, a picture file, and nothing else")
+    elif name == "erase":
+        if set(op) != {"op"}:
+            raise PatchRefused("bad-op", "the erase op takes nothing — it clears its region to transparent")
+    elif name == "mirror":
+        if set(op) != {"op"}:
+            raise PatchRefused("bad-op", "the mirror op takes nothing — it flips its region left-right")
+    elif name == "shift":
+        if set(op) != {"op", "dx", "dy"}:
+            raise PatchRefused("bad-op", "the shift op takes dx and dy, whole pixels, and nothing else")
+        for key in ("dx", "dy"):
+            if isinstance(op[key], bool) or not isinstance(op[key], int):
+                raise PatchRefused("bad-op", f"the shift op's {key} is a whole number of pixels — got {op[key]!r}")
 
 
 def _apply_op(work, box, op, parts):
@@ -158,6 +170,19 @@ def _apply_op(work, box, op, parts):
         if src_im.size != (w, h):
             raise PatchRefused("size-mismatch", f"the stamp source is {src_im.size[0]}x{src_im.size[1]} and the region is {w}x{h} — a stamp lands exact-size or not at all")
         work.paste(src_im, box[:2])
+    elif op["op"] == "erase":
+        work.paste(Image.new("RGBA", (w, h), (0, 0, 0, 0)), box[:2])
+    elif op["op"] == "mirror":
+        work.paste(work.crop(box).transpose(Image.Transpose.FLIP_LEFT_RIGHT), box[:2])
+    elif op["op"] == "shift":
+        region = work.crop(box)
+        moved = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        dx, dy = op["dx"], op["dy"]
+        sx0, sy0 = max(0, -dx), max(0, -dy)
+        sx1, sy1 = min(w, w - dx), min(h, h - dy)
+        if sx1 > sx0 and sy1 > sy0:
+            moved.paste(region.crop((sx0, sy0, sx1, sy1)), (sx0 + dx, sy0 + dy))
+        work.paste(moved, box[:2])
 
 
 def apply_patch(im, patch, parts=None):
@@ -252,7 +277,67 @@ def _line_op(name, rest):
         return {"op": "copy", "from": _line_region(rest)}
     if name == "stamp":
         raise PatchRefused("line-form", "stamp names a source picture by path, and paths are exactly what shells mangle — send this patch in the structured form on stdin (--patch-stdin)")
+    if name in ("erase", "mirror"):
+        if rest:
+            raise PatchRefused("bad-op", f"the {name} op takes nothing after its colon — got {rest!r}")
+        return {"op": name}
+    if name == "shift":
+        pairs = _line_pairs(rest, name, ("dx", "dy"))
+        for key in ("dx", "dy"):
+            try:
+                pairs[key] = int(pairs[key])
+            except ValueError:
+                raise PatchRefused("bad-op", f"the shift op's {key} is a whole number of pixels — got {pairs[key]!r}") from None
+        return pairs
     return {"op": name}  # a global name: apply's check refuses it by name
+
+
+def parts_from_record(doc):
+    """The parts a store record declares, as the name -> [x, y, w, h]
+    map `region_box` resolves against — or None when the record
+    declares none. The homes read in the marker gate's reader's
+    order: a subject record's parts section
+    (`sections.parts.data.parts`) first, then a `parts` facet, then
+    a top-level `parts` list — a cutout record's parts (schema
+    dd.cutout/1) stand in that last home. Each entry is a
+    {name, box} pair; the box is [x, y, w, h] or "x,y,w,h". A
+    record whose parts entries are misshapen refuses bad-parts —
+    a part addressed from a record the record itself cannot state
+    is not guessed at."""
+    if not isinstance(doc, dict):
+        return None
+    candidates = []
+    sections = doc.get("sections")
+    if isinstance(sections, dict):
+        section = sections.get("parts")
+        if isinstance(section, dict):
+            data = section.get("data")
+            if isinstance(data, dict):
+                candidates.append(data.get("parts"))
+    facets = doc.get("facets")
+    if isinstance(facets, dict):
+        candidates.append(facets.get("parts"))
+    candidates.append(doc.get("parts"))
+    for cand in candidates:
+        if isinstance(cand, dict):
+            cand = cand.get("parts")
+        if isinstance(cand, (list, tuple)) and cand:
+            out = {}
+            for entry in cand:
+                if not isinstance(entry, dict) or not isinstance(entry.get("name"), str) \
+                        or not entry.get("name") or "box" not in entry:
+                    raise PatchRefused("bad-parts", "a parts record entry names a part and its box — {name, box}")
+                box = entry["box"]
+                try:
+                    vals = [int(v) for v in str(box).replace(" ", "").split(",")] \
+                        if isinstance(box, str) else [int(v) for v in box]
+                    if len(vals) != 4:
+                        raise ValueError
+                except (TypeError, ValueError):
+                    raise PatchRefused("bad-parts", f"the part {entry['name']!r} declares box {box!r} — a box is x,y,w,h, four whole numbers") from None
+                out[entry["name"]] = vals
+            return out
+    return None
 
 
 def parse_line(text):
