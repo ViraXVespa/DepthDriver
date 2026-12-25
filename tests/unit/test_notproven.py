@@ -38,6 +38,52 @@ class Helper(unittest.TestCase):
         self.assertEqual(NP.attach({})["notProven"], [NP.GENERIC])
 
 
+class GapDispositions(unittest.TestCase):
+    """The #1807 children's gaps (issues #1809, #1811, #1812, #1814), each
+    written down as not proven in the owning checker's own list."""
+
+    def test_review_carries_the_anchor_gaps(self):
+        # #1809: no ranking among passing takes; #1811: no handedness check
+        # before mirroring. The same-character gap stands carried by the
+        # neighbours entry above them.
+        self.assertTrue(any("rank the takes" in e for e in NP.REVIEW_NOT_PROVEN))
+        self.assertTrue(any("handedness" in e for e in NP.REVIEW_NOT_PROVEN))
+        self.assertTrue(any("matches its neighbours" in e for e in NP.REVIEW_NOT_PROVEN))
+
+    def test_anim_qa_carries_the_motion_and_layer_gaps(self):
+        # #1812: no check that the action matches the request; #1814: drift
+        # compares to the clip's own reference frame, not the item picture.
+        self.assertTrue(any("action that was asked for" in e for e in NP.ANIM_QA_NOT_PROVEN))
+        self.assertTrue(any("item picture" in e for e in NP.ANIM_QA_NOT_PROVEN))
+
+    def test_tune_carries_its_own_gaps(self):
+        # #1811: no redraw-against-the-guide turn; #1812: no frame-in-sequence
+        # context; #1814: no layer leak/coverage check behind a dressing edit.
+        self.assertTrue(any("redrawn against its guide" in e for e in NP.TUNE_NOT_PROVEN))
+        self.assertTrue(any("sequence that frame sits in" in e for e in NP.TUNE_NOT_PROVEN))
+        self.assertTrue(any("stayed on the body" in e for e in NP.TUNE_NOT_PROVEN))
+
+    def test_a_tune_report_carries_the_list(self):
+        from depthdriver.drivers import tune as T
+
+        doc = {"schema": "dd.checks/1",
+               "fix_library": {"no_nose": {"add": "No nose.", "negative": "nose"}},
+               "roles": {"side": {"flow": "prompt",
+                                  "checks": [{"id": "no_nose", "fail_if": "A nose."}]}}}
+        passed = {"verdict": "pass", "failed": [],
+                  "checks": [{"id": "no_nose", "pass": True, "reason": ""}]}
+        with tempfile.TemporaryDirectory() as tmp:
+            pic = Path(tmp) / "still.png"
+            Image.new("RGB", (8, 8), (255, 0, 255)).save(pic)
+            rep = T.run_tune(doc, pic, "side", Path(tmp) / "t",
+                             lambda _p: passed, lambda *a: a[4])
+            self.assertEqual(rep["status"], "pass")
+            self.assertEqual(rep["notProven"], NP.not_proven(NP.TUNE_NOT_PROVEN))
+            written = json.loads((Path(tmp) / "t" / "report.json").read_text())
+            self.assertEqual(written["notProven"], rep["notProven"])
+            self.assertIn("## Not proven", (Path(tmp) / "t" / "report.md").read_text())
+
+
 class RunCheck(LoadedGameCase):
     def test_run_check_carries_what_it_does_not_prove(self):
         result = run_check(self.game, "test")
