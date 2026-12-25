@@ -549,13 +549,19 @@
   },
   {
     "path": "depthdriver/config/uses.py",
-    "bytes": 14297,
+    "bytes": 18556,
     "raises": [
       {
         "from": null,
         "to": 14297,
         "reason": "issue #1779 (the project use settings): the [uses] resolver lands as the new config/uses.py, one coherent module over the cap; dd setup and dd doctor scope to it (the doctor's uses read, the model-file and picks scoping, the Blender note, the setup plan narrowing), growing cli/main.py, setup/cli.py and setup/core.py; the resolver's problems join config load and dd check, growing config/load.py and core/check.py; docs/CONFIG.md grows by the [uses] section and its table rows",
         "issue": "#1779"
+      },
+      {
+        "from": 14297,
+        "to": 18556,
+        "reason": "suite-map row for the Studio use-gating tests (issue #1780)",
+        "issue": "#1780"
       }
     ]
   },
@@ -2807,6 +2813,18 @@
     ]
   },
   {
+    "path": "depthdriver/studio/backend.py",
+    "bytes": 11440,
+    "raises": [
+      {
+        "from": null,
+        "to": 11440,
+        "reason": "suite-map row for the Studio use-gating tests (issue #1780)",
+        "issue": "#1780"
+      }
+    ]
+  },
+  {
     "path": "depthdriver/studio/fakes.py",
     "bytes": 16775
   },
@@ -3038,7 +3056,7 @@
   },
   {
     "path": "depthdriver/studio/steps.py",
-    "bytes": 23704,
+    "bytes": 24029,
     "raises": [
       {
         "from": 21244,
@@ -3075,6 +3093,12 @@
         "to": 23704,
         "reason": "the job-execution pair (issues #1896, #1878): growth declared per path in design/baseline-growth.d/1896-1878-job-execution-pair.json",
         "issue": "#1896"
+      },
+      {
+        "from": 23704,
+        "to": 24029,
+        "reason": "suite-map row for the Studio use-gating tests (issue #1780)",
+        "issue": "#1780"
       }
     ]
   },
@@ -4370,13 +4394,19 @@
   },
   {
     "path": "tests/unit/test_meshset.py",
-    "bytes": 122237,
+    "bytes": 126956,
     "raises": [
       {
         "from": null,
         "to": 122237,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
+      },
+      {
+        "from": 122237,
+        "to": 126956,
+        "reason": "DD #2326: the meshset summary counts reading independence \u2014 run.py's identity and distinct-count scoring, test_meshset.py's planted-set acceptance tests",
+        "issue": "#2326"
       }
     ]
   },
@@ -5024,13 +5054,19 @@
   },
   {
     "path": "tests/unit/test_uses.py",
-    "bytes": 13660,
+    "bytes": 17202,
     "raises": [
       {
         "from": null,
         "to": 13660,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
+      },
+      {
+        "from": 13660,
+        "to": 17202,
+        "reason": "suite-map row for the Studio use-gating tests (issue #1780)",
+        "issue": "#1780"
       }
     ]
   },
@@ -5614,7 +5650,7 @@
   },
   {
     "path": "tools/meshset/run.py",
-    "bytes": 63617,
+    "bytes": 66158,
     "raises": [
       {
         "from": 31963,
@@ -5681,6 +5717,12 @@
         "to": 63617,
         "reason": "the fabrication-cache rename cure (issue #2676): _rename_staging_into_place \u2014 the bounded rename retry with backoff and the serve-the-standing-target fallthrough after a failed rename \u2014 with its module prose",
         "issue": "#2676"
+      },
+      {
+        "from": 63617,
+        "to": 66158,
+        "reason": "DD #2326: the meshset summary counts reading independence \u2014 run.py's identity and distinct-count scoring, test_meshset.py's planted-set acceptance tests",
+        "issue": "#2326"
       }
     ]
   },
