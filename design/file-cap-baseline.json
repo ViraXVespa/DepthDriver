@@ -925,7 +925,7 @@
   },
   {
     "path": "depthdriver/data/__init__.py",
-    "bytes": 253940,
+    "bytes": 260399,
     "raises": [
       {
         "from": 161972,
@@ -1106,6 +1106,12 @@
         "to": 253940,
         "reason": "Grouping 14 slice 6: the scene details table, its packet data read and scene check, and the design record (DD #2581)",
         "issue": "#2581"
+      },
+      {
+        "from": 253940,
+        "to": 260399,
+        "reason": "Grouping 14 slice 7: the scene-level notation pass beside the per-panel check, and the design record (DD #2623)",
+        "issue": "#2623"
       }
     ]
   },
@@ -3349,6 +3355,1542 @@
   {
     "path": "depthdriver/voicecal.py",
     "bytes": 14091
+  },
+  {
+    "path": "tests/e2e/e2e.py",
+    "bytes": 345554,
+    "raises": [
+      {
+        "from": null,
+        "to": 345554,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/e2e/pages_demo.py",
+    "bytes": 32265,
+    "raises": [
+      {
+        "from": null,
+        "to": 32265,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_affected_tests.py",
+    "bytes": 24773,
+    "raises": [
+      {
+        "from": null,
+        "to": 24773,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_agentrun.py",
+    "bytes": 12688,
+    "raises": [
+      {
+        "from": null,
+        "to": 12688,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_animate.py",
+    "bytes": 18500,
+    "raises": [
+      {
+        "from": null,
+        "to": 18500,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_animqa.py",
+    "bytes": 30751,
+    "raises": [
+      {
+        "from": null,
+        "to": 30751,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_assemble.py",
+    "bytes": 16303,
+    "raises": [
+      {
+        "from": null,
+        "to": 16303,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_audio_batch.py",
+    "bytes": 14473,
+    "raises": [
+      {
+        "from": null,
+        "to": 14473,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_audio_diarize.py",
+    "bytes": 16807,
+    "raises": [
+      {
+        "from": null,
+        "to": 16807,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_audio_ingest.py",
+    "bytes": 14188,
+    "raises": [
+      {
+        "from": null,
+        "to": 14188,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_backends.py",
+    "bytes": 31811,
+    "raises": [
+      {
+        "from": null,
+        "to": 31811,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_baseline_growth.py",
+    "bytes": 13253,
+    "raises": [
+      {
+        "from": null,
+        "to": 13253,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_baseline_pawl.py",
+    "bytes": 21879,
+    "raises": [
+      {
+        "from": null,
+        "to": 21879,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_bench.py",
+    "bytes": 33211,
+    "raises": [
+      {
+        "from": null,
+        "to": 33211,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_body_route.py",
+    "bytes": 15438,
+    "raises": [
+      {
+        "from": null,
+        "to": 15438,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_brand.py",
+    "bytes": 13842,
+    "raises": [
+      {
+        "from": null,
+        "to": 13842,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_bricks.py",
+    "bytes": 30653,
+    "raises": [
+      {
+        "from": null,
+        "to": 30653,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_building_views.py",
+    "bytes": 16086,
+    "raises": [
+      {
+        "from": null,
+        "to": 16086,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_catalog_forms.py",
+    "bytes": 12742,
+    "raises": [
+      {
+        "from": null,
+        "to": 12742,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_chain.py",
+    "bytes": 21637,
+    "raises": [
+      {
+        "from": null,
+        "to": 21637,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_check_pr.py",
+    "bytes": 21685,
+    "raises": [
+      {
+        "from": null,
+        "to": 21685,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_claims.py",
+    "bytes": 41603,
+    "raises": [
+      {
+        "from": null,
+        "to": 41603,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_cli.py",
+    "bytes": 31235,
+    "raises": [
+      {
+        "from": null,
+        "to": 31235,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_clip.py",
+    "bytes": 96584,
+    "raises": [
+      {
+        "from": null,
+        "to": 96584,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_colourgate.py",
+    "bytes": 13721,
+    "raises": [
+      {
+        "from": null,
+        "to": 13721,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_comfy.py",
+    "bytes": 58425,
+    "raises": [
+      {
+        "from": null,
+        "to": 58425,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_config.py",
+    "bytes": 60412,
+    "raises": [
+      {
+        "from": null,
+        "to": 60412,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_cutout.py",
+    "bytes": 15654,
+    "raises": [
+      {
+        "from": null,
+        "to": 15654,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_data.py",
+    "bytes": 187501,
+    "raises": [
+      {
+        "from": null,
+        "to": 187501,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_data_refs.py",
+    "bytes": 114462,
+    "raises": [
+      {
+        "from": null,
+        "to": 114462,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_dataset.py",
+    "bytes": 25648,
+    "raises": [
+      {
+        "from": null,
+        "to": 25648,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_derivations.py",
+    "bytes": 13821,
+    "raises": [
+      {
+        "from": null,
+        "to": 13821,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_dialog.py",
+    "bytes": 12935,
+    "raises": [
+      {
+        "from": null,
+        "to": 12935,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_dialogue_choices.py",
+    "bytes": 17285,
+    "raises": [
+      {
+        "from": null,
+        "to": 17285,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_docs_check.py",
+    "bytes": 19098,
+    "raises": [
+      {
+        "from": null,
+        "to": 19098,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_drift.py",
+    "bytes": 15172,
+    "raises": [
+      {
+        "from": null,
+        "to": 15172,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_drivers_run.py",
+    "bytes": 80343,
+    "raises": [
+      {
+        "from": null,
+        "to": 80343,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_env_check.py",
+    "bytes": 10354,
+    "raises": [
+      {
+        "from": null,
+        "to": 10354,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_export_contract.py",
+    "bytes": 20617,
+    "raises": [
+      {
+        "from": null,
+        "to": 20617,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_export_targets.py",
+    "bytes": 10763,
+    "raises": [
+      {
+        "from": null,
+        "to": 10763,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_facereg.py",
+    "bytes": 12720,
+    "raises": [
+      {
+        "from": null,
+        "to": 12720,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_figurekey.py",
+    "bytes": 26093,
+    "raises": [
+      {
+        "from": null,
+        "to": 26093,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_filters_wang.py",
+    "bytes": 14559,
+    "raises": [
+      {
+        "from": null,
+        "to": 14559,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_fingerprint_records.py",
+    "bytes": 23556,
+    "raises": [
+      {
+        "from": null,
+        "to": 23556,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_flatfinish.py",
+    "bytes": 19964,
+    "raises": [
+      {
+        "from": null,
+        "to": 19964,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_front_door_check.py",
+    "bytes": 12720,
+    "raises": [
+      {
+        "from": null,
+        "to": 12720,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_game_data_examples.py",
+    "bytes": 11628,
+    "raises": [
+      {
+        "from": null,
+        "to": 11628,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_genacct.py",
+    "bytes": 11705,
+    "raises": [
+      {
+        "from": null,
+        "to": 11705,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_glyphs.py",
+    "bytes": 11375,
+    "raises": [
+      {
+        "from": null,
+        "to": 11375,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_godot_testbed.py",
+    "bytes": 14672,
+    "raises": [
+      {
+        "from": null,
+        "to": 14672,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_godot_trial.py",
+    "bytes": 12332,
+    "raises": [
+      {
+        "from": null,
+        "to": 12332,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_golden.py",
+    "bytes": 15725,
+    "raises": [
+      {
+        "from": null,
+        "to": 15725,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_gpu_feeder.py",
+    "bytes": 55750,
+    "raises": [
+      {
+        "from": null,
+        "to": 55750,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_guidecheck.py",
+    "bytes": 10533,
+    "raises": [
+      {
+        "from": null,
+        "to": 10533,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_hardware.py",
+    "bytes": 10743,
+    "raises": [
+      {
+        "from": null,
+        "to": 10743,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_host_schema.py",
+    "bytes": 10065,
+    "raises": [
+      {
+        "from": null,
+        "to": 10065,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_imaging.py",
+    "bytes": 45130,
+    "raises": [
+      {
+        "from": null,
+        "to": 45130,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_ingest.py",
+    "bytes": 11891,
+    "raises": [
+      {
+        "from": null,
+        "to": 11891,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_jobs.py",
+    "bytes": 14812,
+    "raises": [
+      {
+        "from": null,
+        "to": 14812,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_keyreg.py",
+    "bytes": 36800,
+    "raises": [
+      {
+        "from": null,
+        "to": 36800,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_keyset.py",
+    "bytes": 67574,
+    "raises": [
+      {
+        "from": null,
+        "to": 67574,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_link_index.py",
+    "bytes": 11852,
+    "raises": [
+      {
+        "from": null,
+        "to": 11852,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_markergate.py",
+    "bytes": 13241,
+    "raises": [
+      {
+        "from": null,
+        "to": 13241,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_marks.py",
+    "bytes": 30218,
+    "raises": [
+      {
+        "from": null,
+        "to": 30218,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_material_maps.py",
+    "bytes": 10549,
+    "raises": [
+      {
+        "from": null,
+        "to": 10549,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_mcp.py",
+    "bytes": 102120,
+    "raises": [
+      {
+        "from": null,
+        "to": 102120,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_mesh_corroborate.py",
+    "bytes": 66831,
+    "raises": [
+      {
+        "from": null,
+        "to": 66831,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_mesh_driver.py",
+    "bytes": 14358,
+    "raises": [
+      {
+        "from": null,
+        "to": 14358,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_mesh_judging_bound.py",
+    "bytes": 16935,
+    "raises": [
+      {
+        "from": null,
+        "to": 16935,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_mesh_review.py",
+    "bytes": 24646,
+    "raises": [
+      {
+        "from": null,
+        "to": 24646,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_meshset.py",
+    "bytes": 122237,
+    "raises": [
+      {
+        "from": null,
+        "to": 122237,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_migrations.py",
+    "bytes": 17066,
+    "raises": [
+      {
+        "from": null,
+        "to": 17066,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_nodes.py",
+    "bytes": 14625,
+    "raises": [
+      {
+        "from": null,
+        "to": 14625,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_notproven.py",
+    "bytes": 12471,
+    "raises": [
+      {
+        "from": null,
+        "to": 12471,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_ops.py",
+    "bytes": 39342,
+    "raises": [
+      {
+        "from": null,
+        "to": 39342,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_packs.py",
+    "bytes": 28821,
+    "raises": [
+      {
+        "from": null,
+        "to": 28821,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_panel_film.py",
+    "bytes": 32209,
+    "raises": [
+      {
+        "from": null,
+        "to": 32209,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_panel_packets.py",
+    "bytes": 32939,
+    "raises": [
+      {
+        "from": null,
+        "to": 32939,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_pictures_registry.py",
+    "bytes": 10249,
+    "raises": [
+      {
+        "from": null,
+        "to": 10249,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_posevar.py",
+    "bytes": 16475,
+    "raises": [
+      {
+        "from": null,
+        "to": 16475,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_pre_pr_gate.py",
+    "bytes": 17984,
+    "raises": [
+      {
+        "from": null,
+        "to": 17984,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_profiles.py",
+    "bytes": 15734,
+    "raises": [
+      {
+        "from": null,
+        "to": 15734,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_progression.py",
+    "bytes": 32725,
+    "raises": [
+      {
+        "from": null,
+        "to": 32725,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_proportion.py",
+    "bytes": 40776,
+    "raises": [
+      {
+        "from": null,
+        "to": 40776,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_propset.py",
+    "bytes": 10069,
+    "raises": [
+      {
+        "from": null,
+        "to": 10069,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_ref_fills.py",
+    "bytes": 29440,
+    "raises": [
+      {
+        "from": null,
+        "to": 29440,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_referential.py",
+    "bytes": 10765,
+    "raises": [
+      {
+        "from": null,
+        "to": 10765,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_regionpatch.py",
+    "bytes": 14444,
+    "raises": [
+      {
+        "from": null,
+        "to": 14444,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_release_check.py",
+    "bytes": 16272,
+    "raises": [
+      {
+        "from": null,
+        "to": 16272,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_review.py",
+    "bytes": 26275,
+    "raises": [
+      {
+        "from": null,
+        "to": 26275,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_rewrite.py",
+    "bytes": 10935,
+    "raises": [
+      {
+        "from": null,
+        "to": 10935,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_rig_driver.py",
+    "bytes": 11538,
+    "raises": [
+      {
+        "from": null,
+        "to": 11538,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_rig_judge.py",
+    "bytes": 83579,
+    "raises": [
+      {
+        "from": null,
+        "to": 83579,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_rigset.py",
+    "bytes": 10362,
+    "raises": [
+      {
+        "from": null,
+        "to": 10362,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_roadmap_check.py",
+    "bytes": 15633,
+    "raises": [
+      {
+        "from": null,
+        "to": 15633,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_route.py",
+    "bytes": 14908,
+    "raises": [
+      {
+        "from": null,
+        "to": 14908,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_scenarios.py",
+    "bytes": 20568,
+    "raises": [
+      {
+        "from": null,
+        "to": 20568,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_scene_decisions.py",
+    "bytes": 19659,
+    "raises": [
+      {
+        "from": null,
+        "to": 19659,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_scene_panels.py",
+    "bytes": 39108,
+    "raises": [
+      {
+        "from": null,
+        "to": 39108,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_sequence.py",
+    "bytes": 11603,
+    "raises": [
+      {
+        "from": null,
+        "to": 11603,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_setup.py",
+    "bytes": 41694,
+    "raises": [
+      {
+        "from": null,
+        "to": 41694,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_sizes.py",
+    "bytes": 22231,
+    "raises": [
+      {
+        "from": null,
+        "to": 22231,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_smoke.py",
+    "bytes": 790502,
+    "raises": [
+      {
+        "from": null,
+        "to": 790502,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_smoke_categories.py",
+    "bytes": 16182,
+    "raises": [
+      {
+        "from": null,
+        "to": 16182,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_smoke_why.py",
+    "bytes": 11537,
+    "raises": [
+      {
+        "from": null,
+        "to": 11537,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_storage_backends.py",
+    "bytes": 32907,
+    "raises": [
+      {
+        "from": null,
+        "to": 32907,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_store_concurrency.py",
+    "bytes": 17844,
+    "raises": [
+      {
+        "from": null,
+        "to": 17844,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_store_flow.py",
+    "bytes": 15644,
+    "raises": [
+      {
+        "from": null,
+        "to": 15644,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_story_scene.py",
+    "bytes": 28042,
+    "raises": [
+      {
+        "from": null,
+        "to": 28042,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_streams.py",
+    "bytes": 15122,
+    "raises": [
+      {
+        "from": null,
+        "to": 15122,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_studio.py",
+    "bytes": 457963,
+    "raises": [
+      {
+        "from": null,
+        "to": 457963,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_studio_liveness.py",
+    "bytes": 11211,
+    "raises": [
+      {
+        "from": null,
+        "to": 11211,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_studio_running_lock.py",
+    "bytes": 10797,
+    "raises": [
+      {
+        "from": null,
+        "to": 10797,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_stylegate.py",
+    "bytes": 13170,
+    "raises": [
+      {
+        "from": null,
+        "to": 13170,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_subject_travel.py",
+    "bytes": 11905,
+    "raises": [
+      {
+        "from": null,
+        "to": 11905,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_telemetry.py",
+    "bytes": 21825,
+    "raises": [
+      {
+        "from": null,
+        "to": 21825,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_tile_seam.py",
+    "bytes": 11868,
+    "raises": [
+      {
+        "from": null,
+        "to": 11868,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_train.py",
+    "bytes": 19920,
+    "raises": [
+      {
+        "from": null,
+        "to": 19920,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_treatments.py",
+    "bytes": 23262,
+    "raises": [
+      {
+        "from": null,
+        "to": 23262,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_triage_page.py",
+    "bytes": 11904,
+    "raises": [
+      {
+        "from": null,
+        "to": 11904,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_tune.py",
+    "bytes": 14259,
+    "raises": [
+      {
+        "from": null,
+        "to": 14259,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_tween.py",
+    "bytes": 14445,
+    "raises": [
+      {
+        "from": null,
+        "to": 14445,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_uses.py",
+    "bytes": 13660,
+    "raises": [
+      {
+        "from": null,
+        "to": 13660,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_video_ingest.py",
+    "bytes": 25756,
+    "raises": [
+      {
+        "from": null,
+        "to": 25756,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_voice_block.py",
+    "bytes": 14215,
+    "raises": [
+      {
+        "from": null,
+        "to": 14215,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_voice_embed.py",
+    "bytes": 15401,
+    "raises": [
+      {
+        "from": null,
+        "to": 15401,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_vram.py",
+    "bytes": 12142,
+    "raises": [
+      {
+        "from": null,
+        "to": 12142,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_workflow_variants.py",
+    "bytes": 12132,
+    "raises": [
+      {
+        "from": null,
+        "to": 12132,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
   },
   {
     "path": "tools/affected_tests.py",

@@ -318,7 +318,7 @@ jobs:
 
   # No baselines job of its own (issue #873): a prove size
   # baseline's decisions stand as append-only records under
-  # design/baseline-records/ and its JSON file is their generated
+  # state/baseline-records/ and its JSON file is their generated
   # fold (issue #1747) — unversioned, materialized wherever a
   # reader stands — so no PR-time job taxes a change for a branch
   # copy's freshness and no merge ever meets in the fold: the

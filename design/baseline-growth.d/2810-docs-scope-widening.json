@@ -1,0 +1,42 @@
+[
+ {
+  "baseline": "design/docs-baseline.json",
+  "from": null,
+  "issue": "#2810",
+  "path": "protocol/coupling.md",
+  "reason": "first docs-baseline entry for a standing over-limit protocol doc, recorded when the docs-size judge in the GR #1942 restoration first swept protocol/ (GR #1980/#1981/#1982); banked at measured size in the DD #2810 whole-set re-save",
+  "to": 8323
+ },
+ {
+  "baseline": "design/docs-baseline.json",
+  "from": null,
+  "issue": "#2810",
+  "path": "protocol/cutter.md",
+  "reason": "first docs-baseline entry for a standing over-limit protocol doc, recorded when the docs-size judge in the GR #1942 restoration first swept protocol/ (GR #1980/#1981/#1982); banked at measured size in the DD #2810 whole-set re-save",
+  "to": 15527
+ },
+ {
+  "baseline": "design/docs-baseline.json",
+  "from": null,
+  "issue": "#2810",
+  "path": "protocol/laptop-queue.md",
+  "reason": "first docs-baseline entry for a standing over-limit protocol doc, recorded when the docs-size judge in the GR #1942 restoration first swept protocol/ (GR #1980/#1981/#1982); banked at measured size in the DD #2810 whole-set re-save",
+  "to": 48035
+ },
+ {
+  "baseline": "design/docs-baseline.json",
+  "from": null,
+  "issue": "#2810",
+  "path": "protocol/smoke-watcher.md",
+  "reason": "first docs-baseline entry for a standing over-limit protocol doc, recorded when the docs-size judge in the GR #1942 restoration first swept protocol/ (GR #1980/#1981/#1982); banked at measured size in the DD #2810 whole-set re-save",
+  "to": 9260
+ },
+ {
+  "baseline": "design/docs-baseline.json",
+  "from": null,
+  "issue": "#2810",
+  "path": "protocol/worker-discipline.md",
+  "reason": "first docs-baseline entry for a standing over-limit protocol doc, recorded when the docs-size judge in the GR #1942 restoration first swept protocol/ (GR #1980/#1981/#1982); banked at measured size in the DD #2810 whole-set re-save",
+  "to": 13350
+ }
+]
