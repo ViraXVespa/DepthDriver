@@ -2008,7 +2008,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         pg.click("main button:has-text('Bug')")
         pg.fill("main textarea", "the picker shows the wrong fit word")
         pg.click("main button:has-text('Send the report')")
-        pg.wait_for_selector("text=It is in the game")
+        pg.wait_for_selector("text=It is in the project")
         assert r.api("/verify")[1]["new_reports"] == 1, "Verify screen did not count the new report"
         pg.wait_for_selector("text=1 report")
         view = pg.locator("main").inner_text()
