@@ -37,6 +37,14 @@ A subject that declares neither composes exactly as before. When a declaration f
 carries a ``scoped`` record — what stood down, what was dropped, what was named but absent — and
 the run plan carries it beside the prompt, so a scoped composition is never a silent one.
 
+The subject's view stands down the recipe's (issue #2493): a recipe's staging names the type's
+usual view — the enemy description recipe's front view is a design sheet's — while the subject's
+own words may name the view the delivery needs, and joined as written the packet carried both for
+a hand to resolve. When the subject's spoken words name a view the recipe's prompt names a
+different one, the recipe's view phrase stands down and the subject's view rides in its own
+words; the swap stands on the ``scoped`` record. A caller's own prompt is the caller's ask, not
+the recipe's staging, and stands either way.
+
 The composed negative is kept at entry grain (issue #2574). The lock's negative and the recipe's
 are deduped against each other entry by entry — first occurrence wins, in its own words and
 place — where whole-part joining accreted duplicates across the tiers and fused the seam's two
@@ -47,6 +55,16 @@ ids and prompt phrases are the terms that name them, `style/packs.py`), the lock
 in the recipe's negative is a carry-over from another register's declaration. The terms stand —
 the lock's own negative may argue against another register on purpose — the naming is the
 record, so a cross-register composition is never a silent one either.
+
+Duplicated material inside one composed string is named on the result under ``duplicated``
+(issue #2777): an entry standing more than once in the string, and a block of entries
+repeating as a block, read on the same entry grammar (`duplicated_entries`). Composition's
+own negative is deduped at entry grain by construction, so the accretion this names enters
+downstream of composition — a packet assembled from the composed text, a derivation's
+additions joined whole — or inside a single authored part, and until this check only a
+reader's eye caught it (Attempt 5's leg-1 packets all carried the same eight-term block
+twice in one negative). The check counts and names only: the text stands exactly as
+composed, and the naming is the record, so a duplicated packet is never a silent one either.
 """
 from __future__ import annotations
 
@@ -105,6 +123,37 @@ def subject_words(fields: dict | None, keys: list[str] | None = None) -> str:
     return _join(*(fields.get(k) for k in keys if isinstance(fields.get(k), str)))
 
 
+# The views a staging text can name (issue #2493): the phrases a recipe or a
+# subject's own words use to say which way the subject faces the reader.
+VIEW_PHRASES = ("three-quarter view", "three quarter view", "front view", "side view",
+                "back view", "rear view", "top-down view", "top down view", "profile view")
+
+
+def named_view(text: object) -> str | None:
+    """The view a text names, as the phrase stands in VIEW_PHRASES, or None."""
+    low = str(text or "").lower()
+    for phrase in VIEW_PHRASES:
+        if phrase in low:
+            return phrase
+    return None
+
+
+def _drop_phrase(text: str, phrase: str) -> str:
+    """One text with a named phrase removed and the punctuation tidied: the gap
+    it leaves closes up, and a doubled comma or a comma before a full stop goes
+    with it."""
+    i = text.lower().find(phrase)
+    if i < 0:
+        return text
+    cut = text[:i] + text[i + len(phrase):]
+    cut = re.sub(r"\s+", " ", cut)
+    cut = re.sub(r",\s*,", ",", cut)
+    cut = re.sub(r"\s+,", ",", cut)
+    cut = re.sub(r",\s*\.", ".", cut)
+    cut = re.sub(r"^\s*,\s*", "", cut)
+    return cut.strip()
+
+
 # The field kinds that are prose — words a person wrote for a model to read.
 # Every other kind (choice, multi, bool, number, table, group, subject, ...)
 # is data: settings and picks the machinery consumes as values, never as text.
@@ -156,6 +205,64 @@ def dedupe_negative(*parts: object) -> str:
                 seen.add(entry.lower())
                 out.append(entry)
     return ", ".join(out)
+
+
+def _repeated_blocks(keys: list[str]) -> list[tuple[int, tuple[str, ...]]]:
+    """The maximal blocks of entries that stand more than once in `keys`:
+    (first position, block) pairs in first-position order.
+
+    At each position the longest run that stands again later is the
+    candidate; a candidate that stands inside a longer one is dropped —
+    the longest naming carries its parts. A block of one entry is a
+    repeated term, not a block, and is not named here."""
+    found: dict[tuple[str, ...], int] = {}
+    for i in range(len(keys)):
+        best = 0
+        for j in range(i + 1, len(keys)):
+            run = 0
+            while j + run < len(keys) and keys[i + run] == keys[j + run]:
+                run += 1
+            best = max(best, run)
+        if best >= 2:
+            found.setdefault(tuple(keys[i:i + best]), i)
+    blocks = [(at, block) for block, at in found.items()
+              if not any(block != other and block == other[k:k + len(block)]
+                         for other in found for k in range(len(other) - len(block) + 1))]
+    return sorted(blocks, key=lambda pair: (pair[0], -len(pair[1])))
+
+
+def duplicated_entries(text: object) -> dict:
+    """The duplicated material in one composed string (issue #2777).
+
+    Read on the entry grammar (`_entries`): ``terms`` names each entry
+    that stands more than once — the entry as first written, and its
+    count — and ``blocks`` each maximal run of two or more entries that
+    repeats as a block, with the count of its standings. Matching is
+    whole-entry and case-insensitive, the grammar every negative read
+    in this module judges by. An empty dict when nothing repeats. The
+    check counts and names only; the string is never altered by it."""
+    entries = _entries(text)
+    keys = [entry.lower() for entry in entries]
+    counts: dict[str, int] = {}
+    for key in keys:
+        counts[key] = counts.get(key, 0) + 1
+    terms: list[dict] = []
+    named: set[str] = set()
+    for entry, key in zip(entries, keys):
+        if counts[key] > 1 and key not in named:
+            named.add(key)
+            terms.append({"entry": entry, "count": counts[key]})
+    blocks: list[dict] = []
+    for at, block in _repeated_blocks(keys):
+        standings = sum(1 for p in range(len(keys) - len(block) + 1)
+                        if tuple(keys[p:p + len(block)]) == block)
+        blocks.append({"entries": entries[at:at + len(block)], "count": standings})
+    found: dict[str, list] = {}
+    if terms:
+        found["terms"] = terms
+    if blocks:
+        found["blocks"] = blocks
+    return found
 
 
 def cross_register_entries(game, avoid: object, words: dict) -> list[dict]:
@@ -263,6 +370,11 @@ def compose(game, type_id: str, step: str, *, kind: str = "still", fields: dict 
     belongs to (see the module note). With the style layer stood down (`lock: false`) there
     is no lock in the packet for a term to be cross against, and no record stands.
 
+    Duplicated material in the composed text — an entry standing more than once, a block
+    of entries repeating as a block — is carried on the result as a `duplicated` record,
+    per field (issue #2777, see the module note): the repeated terms and blocks, named.
+    The text itself is never altered by the naming.
+
     Tag-pool names (`{tags}`, `{tags: <relation>}`) in the recipe text — or in a `prompt` /
     `negative` written in its place — are filled in from `tags_pool` (the subject's pool, as
     `data.tag_pool` returns it); the style lock's prompt and the subject's own words are not
@@ -291,6 +403,16 @@ def compose(game, type_id: str, step: str, *, kind: str = "still", fields: dict 
     words = game.style_for(type_id, include_type=False) if full else style
     body = "" if full and prompt is None else expand_tags(
         prompt if prompt is not None else recipe.get("prompt"), tags_pool, known_rels)
+    # The subject's view stands down the recipe's (issue #2493, see the module
+    # note): only the recipe's own text is staging — a caller's prompt given
+    # for this run is the caller's ask and stands.
+    view_swap = None
+    if prompt is None and body:
+        recipe_view = named_view(body)
+        subject_view = named_view(subject_words(fields, field_keys))
+        if recipe_view and subject_view and recipe_view.replace("-", " ") != subject_view.replace("-", " "):
+            body = _drop_phrase(body, recipe_view)
+            view_swap = {"recipe": recipe_view, "subject": subject_view}
     avoid = expand_tags(negative if negative is not None else recipe.get("negative"), tags_pool, known_rels)
     negative = dedupe_negative(words.get("negative") if locked else "", avoid)
     cross = cross_register_entries(game, avoid, words) if locked else []
@@ -309,14 +431,23 @@ def compose(game, type_id: str, step: str, *, kind: str = "still", fields: dict 
         "role": recipe.get("role"),
         "loras": style.get("loras") or [],
     }
-    if full or drops:
+    if full or drops or view_swap:
         scoped: dict[str, object] = {}
         if full:
             stood_down = (["type style"] if locked else []) + (["recipe prompt"] if prompt is None else [])
             scoped.update({"framing": "full", "stood_down": stood_down})
         if drops:
             scoped.update({"negative_dropped": dropped, "negative_drop_absent": absent})
+        if view_swap:
+            scoped.update({"view": view_swap})
         out["scoped"] = scoped
     if cross:
         out["cross_register"] = cross
+    duplicated: dict[str, dict] = {}
+    for field in ("prompt", "negative"):
+        found = duplicated_entries(out[field])
+        if found:
+            duplicated[field] = found
+    if duplicated:
+        out["duplicated"] = duplicated
     return out

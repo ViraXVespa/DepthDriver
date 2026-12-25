@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":17660,"issue":"#2505","path":"depthdriver/imaging/key.py","reason":"the warm-subject spill cure (issue #2505): key_staged reads the plate's hue and the picture's hues, a plate-tinted pixel must stand near the plate's hue (TINT_HUE), and the spill cut reaches only pixels the alpha solver judged part plate","to":18506}]

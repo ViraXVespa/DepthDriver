@@ -363,6 +363,97 @@ def cut_parts(fields: dict | None, panel: str) -> list[dict]:
     return out
 
 
+# The layers an animation can stand on and the timing shapes it
+# can take (issues #2579, #2567): the layer model's split of a
+# picture, and the shapes a change over a shot's time can take —
+# a hold states no ends; a ramp, a step sequence and a loop each
+# state both of theirs. The type declares these as its animations
+# table's options and the scene check judges a row's values
+# against the same lists — one list read three ways, like the
+# parts'.
+ANIMATION_LAYERS = ("frame", "environment", "subject", "detail")
+ANIMATION_SHAPES = ("hold", "ramp", "steps", "loop")
+
+
+def animation_rows(fields: dict | None) -> list[dict]:
+    """The animations table's rows, in row order (issues #2579,
+    #2567): one row per element that moves, or holds, inside one
+    panel's shot."""
+    return [r for r in (fields or {}).get("animations") or []
+            if isinstance(r, dict)]
+
+
+def panel_animations(fields: dict | None, panel: str) -> list[dict]:
+    """One panel's animation rows, in row order."""
+    return [r for r in animation_rows(fields)
+            if str(r.get("panel") or "").strip() == panel]
+
+
+def _animation_sentence(row: dict) -> str | None:
+    """One animation spoken as a sentence for the film leg: the
+    element, the layer it stands on, its shape with its ends where
+    the shape states them, its own words, and when in the shot the
+    change falls. An in-place change (issue #2567) speaks as its
+    element with both ends standing — the held composition is the
+    panel's own words, the change is this sentence."""
+    element = str(row.get("element") or "").strip()
+    if not element:
+        return None
+    shape = str(row.get("shape") or "").strip() or "hold"
+    frm = str(row.get("from") or "").strip().rstrip(".")
+    to = str(row.get("to") or "").strip().rstrip(".")
+    if shape == "ramp":
+        change = f"ramps from {frm} to {to}" if frm and to else "ramps"
+    elif shape == "steps":
+        change = f"steps from {frm} to {to}" if frm and to else "steps"
+    elif shape == "loop":
+        change = (f"loops between {frm} and {to}"
+                  if frm and to else "loops")
+    else:
+        change = "holds"
+    clauses = []
+    layer = str(row.get("layer") or "").strip()
+    if layer:
+        clauses.append(f"the {layer} layer")
+    clauses.append(change)
+    words = str(row.get("words") or "").strip().rstrip(".")
+    if words:
+        clauses.append(words)
+    at = str(row.get("at") or "").strip().rstrip(".")
+    if at:
+        clauses.append(f"at {at}")
+    return f"Animation {element}: {', '.join(clauses)}"
+
+
+def animation_words(fields: dict | None, panel: str) -> list[str]:
+    """A panel's animations spoken as sentences (issue #2579):
+    direction the film leg stages. A still cannot show a change
+    over time, so these words stand only in a film segment's
+    prompt, never in a still's packet."""
+    return [s for s in (_animation_sentence(r)
+                        for r in panel_animations(fields, panel))
+            if s]
+
+
+def animation_data(fields: dict | None, panel: str) -> list[dict]:
+    """A panel's animations as data (issues #2579, #2567): each
+    element with the layer, shape and fields it states, carried in
+    the film segment beside its spoken words — the authored
+    structure an execution leg stages exactly."""
+    out = []
+    for row in panel_animations(fields, panel):
+        element = str(row.get("element") or "").strip()
+        if not element:
+            continue
+        anim = {"element": element}
+        for key in ("layer", "shape", "from", "to", "words", "at"):
+            value = row.get(key)
+            if isinstance(value, str) and value.strip():
+                anim[key] = value.strip()
+        out.append(anim)
+    return out
+
+
 def form_rows(fields: dict | None) -> list[dict]:
     """The cast-forms table's rows, in row order (issue #2568): one
     row names one cast subject's form on one panel."""
