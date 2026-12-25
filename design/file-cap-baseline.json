@@ -813,7 +813,7 @@
   },
   {
     "path": "depthdriver/core/notproven.py",
-    "bytes": 25857,
+    "bytes": 26344,
     "raises": [
       {
         "from": 21162,
@@ -838,6 +838,12 @@
         "to": 25857,
         "reason": "grouping 18 slice 2: the review and tune not-proven lists gain the GAP dispositions (DD #1810, DD #1813) \u2014 the pixel-level judgments, the scene-layout comparison, and edit locality written down in the owning checkers' lists",
         "issue": "#1810"
+      },
+      {
+        "from": 25857,
+        "to": 26344,
+        "reason": "Grouping 23 slice 3 (DD #1815): the clip-continuity gap written into the review's notProven list, and its pin, grow the two files they stand in",
+        "issue": "#1815"
       }
     ]
   },
@@ -4442,13 +4448,19 @@
   },
   {
     "path": "tests/unit/test_notproven.py",
-    "bytes": 12471,
+    "bytes": 13060,
     "raises": [
       {
         "from": null,
         "to": 12471,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
+      },
+      {
+        "from": 12471,
+        "to": 13060,
+        "reason": "Grouping 23 slice 3 (DD #1815): the clip-continuity gap written into the review's notProven list, and its pin, grow the two files they stand in",
+        "issue": "#1815"
       }
     ]
   },

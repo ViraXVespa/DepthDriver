@@ -65,6 +65,16 @@ class GapDispositions(unittest.TestCase):
         self.assertTrue(any("sequence that frame sits in" in e for e in NP.TUNE_NOT_PROVEN))
         self.assertTrue(any("stayed on the body" in e for e in NP.TUNE_NOT_PROVEN))
 
+    def test_review_carries_the_clip_continuity_gap(self):
+        # #1815: on the local route no check compares a clip against
+        # its neighbours for continuity, and none judges the shot
+        # against the scene's shot intent; the envelope carries the
+        # anchors such a check would read, which is not checking them.
+        self.assertTrue(any("one clip agrees with the next" in e
+                            for e in NP.REVIEW_NOT_PROVEN))
+        self.assertTrue(any("carrying them is not checking them" in e
+                            for e in NP.REVIEW_NOT_PROVEN))
+
     def test_review_carries_the_pixel_level_gap(self):
         # #1810: eyes as whole pixels and the outline closed are
         # pixel-level judgments — code checks' business, not a VLM
