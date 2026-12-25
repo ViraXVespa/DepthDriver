@@ -1,0 +1,1 @@
+[{"baseline": "design/file-cap-baseline.json", "from": 40896, "issue": "#2843", "path": "tools/check_pr.py", "reason": "DD #2843: the board slimming grows the check runner against its baselined size \u2014 the measured shard-weight table's read, the module weight's measured form, and the --emit-shard-weights re-earning fold", "to": 44597}]

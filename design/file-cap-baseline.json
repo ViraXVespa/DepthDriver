@@ -5328,7 +5328,7 @@
   },
   {
     "path": "tools/check_pr.py",
-    "bytes": 40896,
+    "bytes": 44597,
     "raises": [
       {
         "from": 29729,
@@ -5377,6 +5377,12 @@
         "to": 40896,
         "reason": "the landing-head form restated where the PR path is described (issue #2317): check_pr's CI paragraph and partition pin, and CONTRIBUTING's verify section, state the landing form beside the affected form, as the diff-stale judge required in the same change",
         "issue": "#2317"
+      },
+      {
+        "from": 40896,
+        "to": 44597,
+        "reason": "DD #2843: the board slimming \u2014 the check runner's measured shard weights and the committed table they balance by",
+        "issue": "#2843"
       }
     ]
   },
