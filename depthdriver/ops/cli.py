@@ -280,7 +280,7 @@ def t_check(a):
 # ---------------------------------------------------------------- parser
 
 def _game_flag(p):
-    p.add_argument("--game", help="the game folder (default: found from here, or DD_GAME)")
+    p.add_argument("--project", "--game", dest="game", help="the project folder (default: found from here, or DD_PROJECT)")
 
 
 def _s_list(p):

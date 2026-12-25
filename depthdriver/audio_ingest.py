@@ -708,7 +708,7 @@ def add_parser(sub) -> None:
     vs = p.add_subparsers(dest="audio_command", required=True)
 
     s = vs.add_parser("ingest", help="ingest one audio file (or a video file's audio leg, or an ingested video's soundtrack): store it with its provenance and measure it")
-    s.add_argument("--game", default=None, help="the game folder (default: search upward from here)")
+    s.add_argument("--project", "--game", dest="game", default=None, help="the project folder (default: search upward from here)")
     s.add_argument("file", nargs="?", default=None, help="the audio file (or a video file — its audio leg is stored)")
     s.add_argument("--from-video", default=None, help="the id of an already-ingested video whose soundtrack to promote instead of a file")
     s.add_argument("--id", default=None, help="the stored id (default: from the name or file)")
@@ -723,37 +723,37 @@ def add_parser(sub) -> None:
     s.set_defaults(fn=_cmd_ingest)
 
     s = vs.add_parser("list", help="the ingested audio sources of the game")
-    s.add_argument("--game", default=None, help="the game folder (default: search upward from here)")
+    s.add_argument("--project", "--game", dest="game", default=None, help="the project folder (default: search upward from here)")
     s.add_argument("--json", action="store_true", help="print the rows as JSON")
     s.set_defaults(fn=_cmd_list)
 
     s = vs.add_parser("show", help="one ingested audio source's whole record")
-    s.add_argument("--game", default=None, help="the game folder (default: search upward from here)")
+    s.add_argument("--project", "--game", dest="game", default=None, help="the project folder (default: search upward from here)")
     s.add_argument("id", help="the audio's stored id")
     s.add_argument("--json", action="store_true", help="print the record as JSON")
     s.set_defaults(fn=_cmd_show)
 
     s = vs.add_parser("span", help="the stretch of an ingested audio source standing at a cited time, by citation (audio-id@MM:SS or audio-id@MM:SS-MM:SS)")
-    s.add_argument("--game", default=None, help="the game folder (default: search upward from here)")
+    s.add_argument("--project", "--game", dest="game", default=None, help="the project folder (default: search upward from here)")
     s.add_argument("citation", help="audio-id@MM:SS, or audio-id@MM:SS-MM:SS for a span")
     s.add_argument("--json", action="store_true", help="print the span row as JSON")
     s.set_defaults(fn=_cmd_span)
 
     s = vs.add_parser("transcribe", help="run the transcript step for one ingested audio source (needs a transcription provider: the host file's [whisper] command, or --command)")
-    s.add_argument("--game", default=None, help="the game folder (default: search upward from here)")
+    s.add_argument("--project", "--game", dest="game", default=None, help="the project folder (default: search upward from here)")
     s.add_argument("id", help="the audio's stored id")
     s.add_argument("--command", default=None, help="the transcription command template for this run ({audio} and {out} are replaced); default: the host file's [whisper] command")
     s.add_argument("--language", default=None, help="the spoken language, when the provider takes one")
     s.set_defaults(fn=_cmd_transcribe)
 
     s = vs.add_parser("embed", help="run the voice embedding step for one ingested audio source: its speech's speaker embedding lands on the record, with the embedder named (needs an embedding provider: the host file's [embedder] command, or --command)")
-    s.add_argument("--game", default=None, help="the game folder (default: search upward from here)")
+    s.add_argument("--project", "--game", dest="game", default=None, help="the project folder (default: search upward from here)")
     s.add_argument("id", help="the audio's stored id")
     s.add_argument("--command", default=None, help="the embedding command template for this run ({audio} and {out} are replaced); default: the host file's [embedder] command")
     s.set_defaults(fn=_cmd_embed)
 
     s = vs.add_parser("voicecheck", help="the voice consistency read: score a take's span against a profile built from enrolment spans of one voice, both cosines published (needs an embedding provider: the host file's [embedder] command, or --command)")
-    s.add_argument("--game", default=None, help="the game folder (default: search upward from here)")
+    s.add_argument("--project", "--game", dest="game", default=None, help="the project folder (default: search upward from here)")
     s.add_argument("take", help="the take's span citation (audio-id@MM:SS-MM:SS)")
     s.add_argument("--enrol", action="append", default=None, help="an enrolment span citation of the voice to build the profile from (repeatable; at least two)")
     s.add_argument("--command", default=None, help="the embedding command template for this run ({audio} and {out} are replaced); default: the host file's [embedder] command")
@@ -762,7 +762,7 @@ def add_parser(sub) -> None:
     s.set_defaults(fn=_cmd_voicecheck)
 
     s = vs.add_parser("diarize", help="run the diarization step for one ingested audio source: its speaker turns (spans and labels, never names) land on the record (needs a diarization provider: the host file's [diarizer] command, or --command; or the light diarizer with --light, which needs only the [embedder] command)")
-    s.add_argument("--game", default=None, help="the game folder (default: search upward from here)")
+    s.add_argument("--project", "--game", dest="game", default=None, help="the project folder (default: search upward from here)")
     s.add_argument("id", help="the audio's stored id")
     s.add_argument("--command", default=None, help="the diarization command template for this run ({audio} and {out} are replaced); default: the host file's [diarizer] command")
     s.add_argument("--light", action="store_true", help="run the light diarizer instead: the record's own speech spans, embedded and clustered — no diarization provider needed")
@@ -770,7 +770,7 @@ def add_parser(sub) -> None:
     s.set_defaults(fn=_cmd_diarize)
 
     s = vs.add_parser("attribute", help="attribute one ingested audio source's diarized turns against a closed cast of established subjects (each named as type/subject): every turn lands as a claim with its basis and confidence — only confirmed voice profiles ground claims, and a turn matching no cast member stays unattributed (needs an embedding provider: the host file's [embedder] command, or --command)")
-    s.add_argument("--game", default=None, help="the game folder (default: search upward from here)")
+    s.add_argument("--project", "--game", dest="game", default=None, help="the project folder (default: search upward from here)")
     s.add_argument("id", help="the audio's stored id")
     s.add_argument("--cast", action="append", default=None, help="a cast member, as type/subject (repeatable; at least one)")
     s.add_argument("--command", default=None, help="the embedding command template for this run ({audio} and {out} are replaced); default: the host file's [embedder] command")
@@ -779,7 +779,7 @@ def add_parser(sub) -> None:
     s.set_defaults(fn=_cmd_attribute)
 
     s = vs.add_parser("assemble", help="assemble a dialog track from a line list: each line (a cited span of an ingested audio source, in order, with its speaker and the gap that should follow it) is loudness-normalised to the stated target by a two-pass measure, the gaps are laid in as true silence, the boundaries are de-clicked, and the render lands at 48 kHz beside its dialog manifest — the plan and the assembly's own measurements, citable")
-    s.add_argument("--game", default=None, help="the game folder (default: search upward from here)")
+    s.add_argument("--project", "--game", dest="game", default=None, help="the project folder (default: search upward from here)")
     s.add_argument("manifest", help="the line list as a JSON file: {target_lufs?, lines: [{audio (a record id or a span citation), span?, subject?, text?, gap_after?, note?}]}")
     s.add_argument("out", help="the rendered dialog track to write (a WAV); its dialog manifest lands beside it")
     s.add_argument("--target", type=float, default=None, help="the loudness target in LUFS for this assembly, overriding the line list's own target_lufs (default: the provisional -16 — the house target is an open question, voice design Q2)")
@@ -788,7 +788,7 @@ def add_parser(sub) -> None:
     s.set_defaults(fn=_cmd_assemble)
 
     s = vs.add_parser("dialogcheck", help="the dialog smoothness read: measure a rendered dialog track against its manifest's claims — each line's loudness against the target and the track's own median, the level jump and the click read at every join, and every gap measured off the render (never the plan re-read); the read states on its face what it cannot judge")
-    s.add_argument("--game", default=None, help="the game folder (default: search upward from here)")
+    s.add_argument("--project", "--game", dest="game", default=None, help="the project folder (default: search upward from here)")
     s.add_argument("track", help="the rendered dialog track to read")
     s.add_argument("--manifest", default=None, help="the dialog manifest to measure the render against (default: the manifest beside the track)")
     s.add_argument("--target", type=float, default=None, help="the loudness target in LUFS to measure against, overriding the manifest's stated target")
@@ -796,7 +796,7 @@ def add_parser(sub) -> None:
     s.set_defaults(fn=_cmd_dialogcheck)
 
     s = vs.add_parser("batch", help="run the voice pipeline's legs over a set of ingested audio sources as one batch: each leg's disposition is reported per source (done / standing / unmeasured / skipped / failed), a leg already standing on a record is not run again — resume reads the records, never a side ledger — and a leg with no provider configured reports its statement, never an invented result")
-    s.add_argument("--game", default=None, help="the game folder (default: search upward from here)")
+    s.add_argument("--project", "--game", dest="game", default=None, help="the project folder (default: search upward from here)")
     s.add_argument("--ids", nargs="+", default=None, help="the audio sources to run over (default: every ingested audio source)")
     s.add_argument("--legs", nargs="+", default=None, choices=["transcribe", "embed", "diarize", "attribute", "offer"], help="the legs to run, in pipeline order (default: all five)")
     s.add_argument("--cast", action="append", default=None, help="for the attribute leg, a cast member as type/subject (repeatable); without a cast the leg reports skipped")
@@ -807,7 +807,7 @@ def add_parser(sub) -> None:
     s.set_defaults(fn=_cmd_batch)
 
     s = vs.add_parser("backfill", help="the canon backfill (issue #1063): run the voice pipeline over the game's ingested video records — each video's soundtrack is promoted to an audio source linked by provenance, the video record's own transcript leg runs, and the voice legs run over the promoted source — with a disposition reported per leg per record, so every record ends carrying content or a plain-words statement")
-    s.add_argument("--game", default=None, help="the game folder (default: search upward from here)")
+    s.add_argument("--project", "--game", dest="game", default=None, help="the project folder (default: search upward from here)")
     s.add_argument("--ids", nargs="+", default=None, help="the video records to backfill (default: every ingested video record)")
     s.add_argument("--legs", nargs="+", default=None, choices=["transcribe", "embed", "diarize", "attribute", "offer"], help="the voice legs to run over each promoted source, in pipeline order (default: all five)")
     s.add_argument("--cast", action="append", default=None, help="for the attribute leg, a cast member as type/subject (repeatable); without a cast the leg reports skipped")
@@ -818,6 +818,6 @@ def add_parser(sub) -> None:
     s.set_defaults(fn=_cmd_backfill)
 
     s = vs.add_parser("remove", help="take one ingested audio source out of the store")
-    s.add_argument("--game", default=None, help="the game folder (default: search upward from here)")
+    s.add_argument("--project", "--game", dest="game", default=None, help="the project folder (default: search upward from here)")
     s.add_argument("id", help="the audio's stored id")
     s.set_defaults(fn=_cmd_remove)

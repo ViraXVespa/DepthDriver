@@ -25,7 +25,7 @@ _ARGV: contextvars.ContextVar[list[str] | None] = contextvars.ContextVar(
 
 # Flags of `dd mcp` itself. Placed before the command word, argparse
 # rejects them at the top level and the message never says where they go.
-_MCP_FLAGS = ("--game", "--write", "--simulate", "--by")
+_MCP_FLAGS = ("--project", "--game", "--write", "--simulate", "--by")
 
 
 def client_on_stdio(stream=None) -> bool:
@@ -96,7 +96,7 @@ def _command_of(argv: list[str]) -> str | None:
     """The command word in argv, flags and their values ignored.
 
     The first token that is a registered dd command wins, so
-    `--game DIR mcp` is still the mcp command and `data find mcp`
+    `--project DIR mcp` is still the mcp command and `data find mcp`
     is not.
     """
     names = StartupParser.commands
@@ -129,7 +129,7 @@ def _failure_text(parser: argparse.ArgumentParser, message: str, argv: list[str]
         verb = "is a flag" if len(flags) == 1 else "are flags"
         goes = "goes" if len(flags) == 1 else "go"
         text += (f"\n{listed} {verb} of dd mcp and {goes} after the command, "
-                 "not before it: dd mcp --game DIR --write")
+                 "not before it: dd mcp --project DIR --write")
     return text
 
 
@@ -185,7 +185,7 @@ def cmd_mcp(args) -> int:
 def add_parser(sub) -> None:
     s = sub.add_parser("mcp", help="MCP server for agents: the whole system over one local stdio connection "
                                     "(read-only unless --write)")
-    s.add_argument("--game", help="the game folder (default: this folder or its parents)")
+    s.add_argument("--project", "--game", dest="game", help="the project folder (default: this folder or its parents)")
     s.add_argument("--write", action="store_true", help="allow writes (default: read-only)")
     s.add_argument("--simulate", action="store_true",
                    help="practice mode: separate store, fake jobs, no GPU (also DD_SIMULATE=1)")

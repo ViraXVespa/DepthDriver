@@ -1,7 +1,8 @@
-"""Find the game a command works on.
+"""Find the project a command works on.
 
-Order: --game PATH, then the DD_GAME env var, then walking up from the current folder to the first
-depthdriver.toml, then the git superproject when DepthDriver is mounted as a submodule.
+Order: --project PATH (its --game alias stands), then the DD_PROJECT env var, then DD_GAME,
+then walking up from the current folder to the first depthdriver.toml, then the git
+superproject when DepthDriver is mounted as a submodule.
 """
 from __future__ import annotations
 
@@ -53,7 +54,9 @@ def find_game(explicit: str | os.PathLike | None = None, cwd: Path | None = None
     """(game root, how it was found)."""
     env = os.environ if env is None else env
     if explicit:
-        return _as_game(Path(explicit), "--game"), "--game"
+        return _as_game(Path(explicit), "--project"), "--project"
+    if env.get("DD_PROJECT"):
+        return _as_game(Path(env["DD_PROJECT"]), "DD_PROJECT"), "DD_PROJECT"
     if env.get("DD_GAME"):
         return _as_game(Path(env["DD_GAME"]), "DD_GAME"), "DD_GAME"
     found = _walk_up((cwd or Path.cwd()).resolve())
@@ -63,5 +66,5 @@ def find_game(explicit: str | os.PathLike | None = None, cwd: Path | None = None
     if sup:
         return sup, "submodule parent"
     raise GameNotFound(
-        f"No {CONFIG_NAME} found. Run this from inside a game folder, pass --game PATH, "
+        f"No {CONFIG_NAME} found. Run this from inside a project folder, pass --project PATH, "
         f"or start one with: dd init PATH")
