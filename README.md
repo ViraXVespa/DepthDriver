@@ -280,9 +280,9 @@ kept in [docs/FUTURE-WORK.md](docs/FUTURE-WORK.md) until someone with that hardw
 ![roadmap](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/ViraXVespa/DepthDriver/main/roadmap-badge.json)
 
 <!-- roadmap:begin -->
-**172 of 296 pieces done (58%), and 2 in the holding pen (5 done).**
+**176 of 296 pieces done (59%), and 2 in the holding pen (5 done).**
 
-██████░░░░ 58%
+██████░░░░ 59%
 
 - M11 — The second clear: the enlarged smoke set run clean end to end on current code, and the readiness declaration: 34 of 40 done (In Progress)
 - M12 — Generation in production, re-scoped: the focused test set first, then the game's content program on the new serving layer: 2 of 17 done (In Progress)
@@ -290,7 +290,7 @@ kept in [docs/FUTURE-WORK.md](docs/FUTURE-WORK.md) until someone with that hardw
 - M14 — The front door kept current: the README's proved-capabilities account, updated as proof lands: 1 of 1 done (Done)
 - M15 — GameRight adopted: the roadmap, protocol, code map, design documentation and changelog on GameRight's machinery: 15 of 15 done (Done)
 - M16 — The serving layer moved: the studio on FastAPI + uvicorn, migrated slice by slice: 4 of 4 done (Done)
-- M17 — The studio front-end rebuilt: a full SPA, landed surface by surface: 26 of 38 done (In Progress)
+- M17 — The studio front-end rebuilt: a full SPA, landed surface by surface: 28 of 38 done (In Progress)
 - M18 — The contest findings: the agent-surface and data-model gaps the contest stress test surfaced, closed: 8 of 12 done (In Progress)
 - M19 — The refs system: planned ref trees and pools, scenario rules, generated gap fills: 7 of 8 done (In Progress)
 - M20 — Stream exclusion: named datastreams a consumer can switch off at the store: 3 of 4 done (In Progress)
@@ -303,7 +303,7 @@ kept in [docs/FUTURE-WORK.md](docs/FUTURE-WORK.md) until someone with that hardw
 - M27 — Queue and watcher machinery: the laptop queue, the self-feeding feeder and the smoke watcher’s standing machinery: 3 of 6 done (In Progress)
 - M28 — Drivers, imaging and generation wiring: the generation routes and image machinery the studio drives: 16 of 27 done (In Progress)
 - M29 — The core store, game data and export: the subject store and what a game takes out of it: 3 of 11 done (In Progress)
-- M30 — Project use and de-gaming: DepthDriver worked on real projects, its game-shaped assumptions named and lifted: 2 of 13 done (In Progress)
+- M30 — Project use and de-gaming: DepthDriver worked on real projects, its game-shaped assumptions named and lifted: 4 of 13 done (In Progress)
 - M31 — Clip, film and media workflows: the assembled-media surfaces — clips, film and the contest-era production line: 1 of 11 done (In Progress)
 - M32 — The B17 marketing sets: the front door and the marketing surfaces the rework named: 0 of 7 done (Audited)
 - M33 — The banned-word scrub: the house’s accounting word family out of the tree, in her replacement vocabulary: 2 of 2 done (Done)
