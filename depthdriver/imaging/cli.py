@@ -83,6 +83,10 @@ def _patch_parts(a, size):
         raise ValueError(f"the parts file does not read: {e}") from None
     if not isinstance(raw, dict):
         raise ValueError("the parts file is a JSON object naming each part's box as x,y,w,h")
+    from . import regionpatch
+    from_record = regionpatch.parts_from_record(raw)
+    if from_record is not None:
+        raw = from_record
     parts = {}
     for name, spec in raw.items():
         vals = [int(v) for v in str(spec).replace(" ", "").split(",")] if isinstance(spec, str) else [int(v) for v in spec]
@@ -1588,7 +1592,7 @@ def _setup_patch(p):
     _a(p, "--patch", metavar="LINE", help="the patch in the line form: region:box=1x2x30x40;fill:color=ff2040 (quote-free by design; see design/region-patches.md)")
     _a(p, "--patch-file", metavar="FILE", help="the patch in the structured (JSON) form, read from a file")
     _a(p, "--patch-stdin", action="store_true", help="the patch in the structured (JSON) form, read from stdin — the route for content a shell would mangle")
-    _a(p, "--parts", metavar="FILE", help="a JSON object naming each part's box as x,y,w,h, for part= addressing")
+    _a(p, "--parts", metavar="FILE", help="the parts part= addressing resolves against: a JSON object naming each part's box as x,y,w,h, or a record carrying the parts — a subject record's parts section, or a cutout record")
     _a(p, "--region", metavar="REGION", help="a region (box=.., cell=.., part=..): with no patch, print its hash for an expect: precondition; with --verify, the declared region judged")
     _a(p, "--verify", metavar="BEFORE", help="judge this picture (after) against BEFORE under --region: the changed-inside / changed-outside counts; fails when a pixel outside changed")
     _out_flag(p)
