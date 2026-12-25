@@ -808,6 +808,101 @@ class PlacementGraph(RootCase):
                             for p in problems), problems)
 
 
+def noted_panels(bins_action=None, caught_action=None):
+    rows = [dict(PANELS[0]), dict(PANELS[1])]
+    if bins_action is not None:
+        rows[0]["action"] = bins_action
+    if caught_action is not None:
+        rows[1]["action"] = caught_action
+    return rows
+
+
+class NotationLaw(RootCase):
+    """The scene-level notation law (issue #2623) judges a scene's
+    panels together: a beat stated as an action in two panels, a
+    held prop changing hands undeclared, and a placed prop's look
+    changing with no action moving it — each named with its
+    panels. The standing specimens are the clean forms of the
+    same scenes."""
+
+    def setUp(self):
+        self.roots = []
+
+    def tearDown(self):
+        for root in self.roots:
+            cleanup(root)
+        super().tearDown()
+
+    def problems(self, **kw):
+        root = template_game(f"Scene law {len(self.roots) + 1}")
+        self.roots.append(root)
+        self.root = root
+        return dialog_problems(filled_store(root, **kw))
+
+    def test_a_clean_scene_reads_clean(self):
+        self.assertEqual(self.problems(panels=noted_panels(
+            "prop token: a brass token\n"
+            "receptionist: holds out the token "
+            "[with: @token in her right hand]",
+            "prop token: a brass token\n"
+            "receptionist: holds out her hand "
+            "[with: @token in her right hand]")), [])
+
+    def test_a_beat_stated_as_an_action_in_two_panels_is_named(self):
+        problems = self.problems(panels=noted_panels(
+            "receptionist: holds out the token",
+            "receptionist: holds out the token"))
+        self.assertTrue(any("stands as an action in panels 'bins' "
+                            "and 'caught'" in p and "plays twice" in p
+                            for p in problems), problems)
+
+    def test_a_prop_changing_hands_undeclared_is_named(self):
+        problems = self.problems(panels=noted_panels(
+            "prop token: a brass token\n"
+            "receptionist: holds the token "
+            "[with: @token in her right hand]",
+            "prop token: a brass token\n"
+            "keeper: holds the token "
+            "[with: @token in his left hand]"))
+        self.assertTrue(any("prop 'token'" in p
+                            and "no handoff spelled" in p
+                            and "'bins'" in p and "'caught'" in p
+                            for p in problems), problems)
+
+    def test_a_handoff_spelled_in_ends_stands_clean(self):
+        self.assertEqual(self.problems(panels=noted_panels(
+            "prop token: a brass token\n"
+            "receptionist: holds the token "
+            "[with: @token in her right hand]",
+            "prop token: a brass token\n"
+            "keeper: takes the token "
+            "[with: @token in his left hand] "
+            "[ends: the token passed across the table]")), [])
+
+    def test_a_placed_prop_moved_without_an_action_is_named(self):
+        problems = self.problems(panels=noted_panels(
+            "prop token: a brass token on the table",
+            "prop token: a brass token in the keeper's pocket"))
+        self.assertTrue(any("prop 'token'" in p
+                            and "moves only through an action" in p
+                            for p in problems), problems)
+
+    def test_a_placed_prop_moved_by_an_action_stands_clean(self):
+        self.assertEqual(self.problems(panels=noted_panels(
+            "prop token: a brass token on the table",
+            "prop token: a brass token in the keeper's pocket\n"
+            "keeper: pockets the token [with: @token]")), [])
+
+    def test_broken_notation_is_the_per_panel_checks_alone(self):
+        problems = self.problems(panels=noted_panels(
+            "receptionist: holds out the token",
+            "this is not a notation step at all: [bogus"))
+        self.assertFalse(any("plays twice" in p for p in problems),
+                         problems)
+        self.assertFalse(any("no handoff spelled" in p
+                             for p in problems), problems)
+
+
 class PanelGraphShapes(unittest.TestCase):
     """The helper's own shapes, read straight off a record dict."""
 
