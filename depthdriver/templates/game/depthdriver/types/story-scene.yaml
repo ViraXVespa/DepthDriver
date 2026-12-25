@@ -459,6 +459,34 @@ steps:
       label: Panels it stands over
       kind: list
       help: Panel ids from the Panels table above, one per line. Leave blank to stand over the whole scene.
+  - key: locks
+    label: Lock schedule
+    kind: table
+    help: The scene's lock schedule (issue #2554) — style locks as schedulable objects. A scene names, per layer, a home lock and alternates, each a standing lock named the way the style system names it, never a re-description per panel. One row names one lock on one layer and the panel it takes effect from; a row naming no panel is the layer's home lock, standing from the scene's start. A switch holds whole-scene for its layer until the next switch on that layer, so the same alternate recurs identically for the same cue. A lock switch is a different object from a treatment (issue #2550) — a treatment is what the film does to the standing look over its span, a switch changes the standing look itself. The schedule resolves per panel and rides the film segment as data, the lock named as data for the generation to honour.
+    columns:
+    - key: layer
+      label: Layer
+      kind: choice
+      options:
+      - frame
+      - environment
+      - subject
+      - detail
+      labels:
+        frame: The frame (whole composite)
+        environment: Environment layer
+        subject: Subject layer
+        detail: Detail layer
+      default: frame
+      help: The layer this lock stands on — locks are per-layer, the way treatments are. The frame is the whole composite picture.
+    - key: lock
+      label: Lock
+      kind: text
+      help: The lock's name, the way the style system names it — a standing lock, named, never re-described here.
+    - key: at
+      label: Takes effect at (panel)
+      kind: text
+      help: A panel id from the Panels table above — the authored sync point the switch lands at, taking effect from that panel onward. Leave blank for the layer's home lock, the lock that stands from the scene's start until a switch names another.
   - key: treatments
     label: Treatments
     kind: table

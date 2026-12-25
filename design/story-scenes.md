@@ -643,6 +643,32 @@ panels the scene does not declare, a generative kind with no look —
 each is a problem in plain words. A treatment row is a preset: it is
 never edited into a different treatment; a variant is a new row.
 
+**Locks as schedulable objects (issue #2554).** A scene may also
+*schedule* its style locks: a locks table on the panels step names,
+per layer, a home lock and alternates — each a standing lock in the
+style system, named the way the style system names it, never a
+re-description per panel. One row names one lock on one layer and
+the panel it takes effect from, the authored sync point; a row
+naming no panel is the layer's home lock, standing from the scene's
+start. A switch holds whole-scene for its layer until the next
+switch on that layer — never a per-panel drift — so the same
+alternate recurs identically for the same cue, the schedule naming
+the same standing lock each time. Locks are per-layer, not
+per-panel: locks are spatial before they are temporal, a scene's
+layers standing under different locks in the same frame at once,
+each switching at its own sync points. A lock switch is a
+different object from a treatment: a treatment is what the film
+does to the standing look over its span, after which the standing
+look resumes; a switch changes the standing look itself, and holds
+until the next switch. The schedule resolves per panel
+(`style/locks.py`) and the compiled film plan carries each
+segment's standing locks as data — the lock named as data, the way
+a post treatment is carried, for the generation to honour; nothing
+speaks a lock in a prompt. `dd check` judges the table like the
+scene's other declarations: the layer in its vocabulary, the
+lock's name standing, a switch's panel declared, one home lock per
+layer, and one switch per layer at any one panel.
+
 **Environments on a scene (issue #2580).** A scene may also declare
 its *environments*: the places its panels stand in, named once as
 rows of an environments table on the panels step — the Author's

@@ -3623,6 +3623,7 @@ def _scene_panel_problems(doc: dict) -> list[tuple[str, str]]:
                     out.append((sec_name, f"{label} names panel {ref!r}, "
                                           f"which this scene does not declare"))
     out.extend(_scene_treatment_problems(doc, declared_set))
+    out.extend(_scene_lock_problems(doc, declared_set))
     out.extend(_scene_environment_problems(doc))
     out.extend(_scene_placement_problems(doc, declared_set))
     out.extend(_scene_cue_problems(doc))
@@ -4616,6 +4617,76 @@ def _scene_treatment_problems(doc: dict, declared: set[str]) -> list[tuple[str, 
             if kind in ("color-grade", "monochrome") and look and look not in GRADE_TINTS:
                 out.append((sec_name, f"{label} names the tint {look!r}, which is "
                                       f"not one of: {', '.join(GRADE_TINTS)}"))
+    return out
+
+
+def _scene_lock_problems(doc: dict, declared: set[str]) -> list[tuple[str, str]]:
+    """The scene's lock schedule, judged against its layers and
+    panels (issue #2554): the rows of any section data carrying a
+    `locks` table (the story-scene type's panels step). A row names
+    a layer, a lock, and the panel its lock takes effect from — a
+    row naming no panel is the layer's home lock. The layer must be
+    one of style/locks.py's (the type's options, the resolution and
+    this check are one list read three ways); the lock's name must
+    stand — a schedule names standing locks, it does not describe
+    them; a switch's panel must be declared; and the schedule must
+    resolve unambiguously: one home lock per layer, and one switch
+    per layer at any one panel, since two names standing at the
+    same point would leave the resolution to choose between them."""
+    from depthdriver.style.locks import LOCK_LAYERS
+
+    out: list[tuple[str, str]] = []
+    sections = doc.get("sections")
+    if not isinstance(sections, dict):
+        return out
+    homes: set[str] = set()
+    switches: set[tuple[str, str]] = set()
+    for sec_name, section in sections.items():
+        if not isinstance(section, dict):
+            continue
+        data = section.get("data")
+        if not isinstance(data, dict):
+            continue
+        rows = data.get("locks")
+        if not isinstance(rows, list):
+            continue
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            layer = str(row.get("layer") or "frame").strip()
+            lock = str(row.get("lock") or "").strip()
+            at = str(row.get("at") or "").strip()
+            label = (f"the {layer} lock {lock!r}" if lock
+                     else "a lock row")
+            if layer not in LOCK_LAYERS:
+                out.append((sec_name, f"{label} names layer {layer!r}, "
+                                      f"which is not one of: "
+                                      f"{', '.join(LOCK_LAYERS)}"))
+                continue
+            if not lock:
+                out.append((sec_name, f"a lock row on the {layer} layer "
+                                      f"names no lock — a schedule names "
+                                      f"a standing lock; name one"))
+                continue
+            if not at:
+                if layer in homes:
+                    out.append((sec_name, f"{label} stands as a second "
+                                          f"home lock for the {layer} "
+                                          f"layer — a layer's home lock "
+                                          f"stands once; a later lock is "
+                                          f"a switch, naming its panel"))
+                homes.add(layer)
+                continue
+            if at not in declared:
+                out.append((sec_name, f"{label} switches at panel "
+                                      f"{at!r}, which this scene does "
+                                      f"not declare"))
+            if (layer, at) in switches:
+                out.append((sec_name, f"{label} switches the {layer} "
+                                      f"layer at panel {at!r}, where "
+                                      f"another switch already stands — "
+                                      f"one switch per layer at a panel"))
+            switches.add((layer, at))
     return out
 
 
