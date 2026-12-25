@@ -442,6 +442,23 @@ steps:
       label: Panels it stands in
       kind: list
       help: Panel ids from the Panels table above, one per line.
+  - key: details
+    label: Scene details
+    kind: table
+    help: The scene's standing detail objects (issue #2581) — one row declares one named detail treatment once for the scene: a caption face, an overlay format, a border, a standing emblem. The detail layer's sameness across a scene is a continuity property, and this table is where it stands declared instead of restated per panel. A row naming no panels stands over the whole scene; a row naming panels stands over those panels, and a panel-named row of the same name as a scene-wide row replaces it for those panels — the per-panel override. The objects ride a panel's packet as data, never as spoken words: a detail treatment is typeset text and format, and text is typeset, never generated into art.
+    columns:
+    - key: name
+      label: Name
+      kind: text
+      help: The detail object's name, the way the breakdown names it — caption face, cctv overlay, film border. A name stands once over the whole scene, and once over any one panel.
+    - key: words
+      label: Words
+      kind: long
+      help: The treatment stated once, in your own words — the face, the format, the placement, the rules it keeps. The legs that typeset and composite read it exactly; no model is spoken to with it.
+    - key: panels
+      label: Panels it stands over
+      kind: list
+      help: Panel ids from the Panels table above, one per line. Leave blank to stand over the whole scene.
   - key: treatments
     label: Treatments
     kind: table
