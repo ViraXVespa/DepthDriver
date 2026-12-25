@@ -390,9 +390,9 @@ function ExportPanel({ data, step, simulated }: { data: SubjectPayload; step: St
     const face = data.stills.find((x) => x.state === "approved") ?? data.stills[0];
     return (
       <div className="rounded-card border border-line bg-panel p-3 shadow-card">
-        <p className="t-title">In the game</p>
+        <p className="t-title">In the project</p>
         {face ? <img src={fileUrl(face.path, face.mtime)} alt="" className="mt-3 w-full rounded-ctl" /> : null}
-        <p className="t-body mt-3 text-ok">{`Sent to the game ${when(doc.exported_at ?? step.done_at)}.`}</p>
+        <p className="t-body mt-3 text-ok">{`Sent to the project ${when(doc.exported_at ?? step.done_at)}.`}</p>
       </div>
     );
   }
@@ -406,7 +406,7 @@ function ExportPanel({ data, step, simulated }: { data: SubjectPayload; step: St
     setBusy(true);
     try {
       await startJob("export", sid, { areas: sections.map((x) => x.id), bypass }, { step: "export" });
-      show("Sending to the game.", "done");
+      show("Sending to the project.", "done");
     } catch (e) {
       setError(e instanceof Error ? e.message : "That didn't go through.");
     } finally {
@@ -416,7 +416,7 @@ function ExportPanel({ data, step, simulated }: { data: SubjectPayload; step: St
   return (
     <div className="space-y-3">
       <div className="rounded-card border border-line bg-panel p-3 shadow-card">
-        <p className="t-body font-semibold">What goes to the game</p>
+        <p className="t-body font-semibold">What goes to the project</p>
         <ul className="t-body mt-2 list-disc pl-5">{sections.map((x) => <li key={x.id}>{x.label}</li>)}</ul>
       </div>
       {hard.length ? (
@@ -426,8 +426,8 @@ function ExportPanel({ data, step, simulated }: { data: SubjectPayload; step: St
         </label>
       ) : null}
       {error ? <p className="t-small text-fail" role="alert">{error}</p> : null}
-      <button type="button" disabled={busy} className={primaryCls} onClick={() => void send()}>Send to the game</button>
-      <p className="t-small text-ink-2">{simulated ? "Practice mode: the game files do not change." : "This updates the game's copy of this subject."}</p>
+      <button type="button" disabled={busy} className={primaryCls} onClick={() => void send()}>Send to the project</button>
+      <p className="t-small text-ink-2">{simulated ? "Practice mode: the project files do not change." : "This updates the project's copy of this subject."}</p>
     </div>
   );
 }
@@ -690,7 +690,7 @@ export function StepWorkbench({ subjectId: sid, stepId }: StepWorkbenchProps) {
     return filled ? `${filled} field${filled === 1 ? "" : "s"} filled in` : "nothing filled in yet";
   })();
 
-  // The game's measurements: the step data's own measures table, when it has one.
+  // The project's measurements: the step data's own measures table, when it has one.
   const measures = (() => {
     const m = sectionData(doc, step.id).measures;
     return Array.isArray(m) ? (m as Record<string, unknown>[]) : [];
@@ -830,7 +830,7 @@ export function StepWorkbench({ subjectId: sid, stepId }: StepWorkbenchProps) {
       {/* 4 — the step's fields */}
       {hasEditor ? (
         step.kind === "pictures" ? (
-          <Fold summary={`What the game needs — ${sectionSummary}`}>{fieldsBlock}</Fold>
+          <Fold summary={`What the project needs — ${sectionSummary}`}>{fieldsBlock}</Fold>
         ) : (
           <div>{fieldsBlock}</div>
         )
@@ -897,10 +897,10 @@ export function StepWorkbench({ subjectId: sid, stepId }: StepWorkbenchProps) {
         </div>
       ) : null}
 
-      {/* the game's measurements — a folded reference card; its
+      {/* the project's measurements — a folded reference card; its
           openness is the reader's alone and never flips as a side effect */}
       {measures.length ? (
-        <Fold summary="The game's measurements for bodies">
+        <Fold summary="The project's measurements for bodies">
           <div className="space-y-2">
             {measures.map((m, i) => (
               <p key={i} className="t-small">

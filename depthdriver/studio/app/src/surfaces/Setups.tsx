@@ -135,7 +135,7 @@ function CandidateRow({ kind, id, st, ctx, pickId, pickBy }: {
   if (st.file_state === "missing") differs.push("Not saved yet");
   const suggested = (ctx.registry.pack?.suggests as Record<string, string[]> | undefined)?.[kind] ?? [];
   if (suggested.includes(id)) differs.push(`Suggested by ${ctx.registry.pack?.label}`);
-  if (isPick && pickBy === "game") differs.push("The game's pick");
+  if (isPick && pickBy === "game") differs.push("The project's pick");
   if (st.lora) differs.push("Takes a LoRA");
   const claim = fitClaim(st.fit);
 
@@ -244,7 +244,7 @@ function KindFold({ kind, rows, ctx, open, onToggle }: {
                 try {
                   const res = await setModelPick(kind, "");
                   ctx.onRegistry(res.registry);
-                  show(`Cleared the game's pick for ${kindWord(kind).toLowerCase()}.`, "done");
+                  show(`Cleared the project's pick for ${kindWord(kind).toLowerCase()}.`, "done");
                 } catch (e) {
                   show(e instanceof Error ? e.message : "That didn't go through.", "failed");
                 } finally {
@@ -408,8 +408,8 @@ function LoraFold({ ctx, open, onToggle, simulated }: {
           <p className="t-small text-ink-2">
             LoRA files the style lock names, so runs that take one use them.{" "}
             {simulated
-              ? "Practice changes stay in practice mode; the game's real lock only changes in real mode."
-              : "Saved in the game's settings; the Build page and runs use them."}
+              ? "Practice changes stay in practice mode; the project's real lock only changes in real mode."
+              : "Saved in the project's settings; the Build page and runs use them."}
           </p>
           {loras.length ? (
             <div className="flex flex-col gap-2">
@@ -550,7 +550,7 @@ export function Setups() {
   const kindRows = kinds.map((kind) => {
     const rows = Object.entries(reg.setups).filter(([, st]) => st.kind === kind) as [string, SetupInfo][];
     // The picked setup leads its kind's list; the rest follow in
-    // catalog order. A game or profile pick may name a setup whose
+    // catalog order. A project or profile pick may name a setup whose
     // own kind is another one — the pick belongs in the list
     // regardless, or the fold would name a pick its own candidates
     // do not contain.

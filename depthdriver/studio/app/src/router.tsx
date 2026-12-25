@@ -19,7 +19,7 @@ import { Verify } from "./surfaces/Verify";
 // Routes carry the header's words as static data: a surface names its
 // title (and its parent, for drill-downs) where it is declared, and
 // the shell's header reads them off the deepest match. The eyebrow
-// defaults to the game's name. Since the cutover (issue #2477) the app
+// defaults to the project's name. Since the cutover (issue #2477) the app
 // is the whole studio: every destination in the map is a route here,
 // and the not-built page answers only addresses nobody owns.
 declare module "@tanstack/react-router" {

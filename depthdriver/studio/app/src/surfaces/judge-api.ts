@@ -95,7 +95,7 @@ export interface SubjectDoc {
 
 /** One check on one picture review: the checklist row as the review
  * file carries it, with the backend's plain-words label attached
- * when the game's checklist names one. */
+ * when the project's checklist names one. */
 export interface CheckRow {
   id?: string;
   check?: string;

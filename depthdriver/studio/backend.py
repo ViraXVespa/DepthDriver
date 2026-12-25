@@ -1,7 +1,7 @@
 """Real backend: the studio's adapter over the subject store and (as milestones land) the drivers.
 
 Store work is real: subjects, steps, approvals (approved files are copied into the committed store),
-links, flags, export, and the Working / Broken marks in the game's store with the generated Build list.
+links, flags, export, and the Working / Broken marks in the project's store with the generated Build list.
 Every action DepthDriver has not ported yet raises NotWired; the page says "Not set up yet" and the
 Build list shows it. UI-owned fields live under `studio` on the record.
 """
@@ -111,7 +111,7 @@ class NotWired(ApiError):
 
 
 def commands(game: Game) -> dict[str, dict]:
-    """The action catalog as the page reads it, with option lists resolved from the game's lists."""
+    """The action catalog as the page reads it, with option lists resolved from the project's lists."""
     out = {}
     for a, spec in catalog.actions().items():
         row = copy.deepcopy(spec)
@@ -157,7 +157,7 @@ class Backend(BenchmarksMixin, FeedbackMixin, RecipesMixin, ScenariosMixin, Subj
 
     # ---- use gating: what this project does not use (issue #1780) -------------
     def hidden_actions(self) -> dict[str, str]:
-        """The actions the Studio does not show for this game, each with
+        """The actions the Studio does not show for this project, each with
         its plain-words reason: the project's [uses] gate for the action
         stands closed (the mapping's action half, depthdriver/catalog/
         uses.yaml), or the action's workflow kind is one the active

@@ -80,7 +80,7 @@ class BenchmarksMixin:
             payload_batch["setups"] = setups_payload
         state = self._bench_state()
         # The Run sheet's smart default (§7.10) is computed from the same
-        # sources the Build page reads: the pick for each kind (the game's
+        # sources the Build page reads: the pick for each kind (the project's
         # own pick, else this machine's profile) and the setups' marks.
         picks = {}
         for kind in profiles.KINDS:

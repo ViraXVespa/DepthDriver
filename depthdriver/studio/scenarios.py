@@ -87,7 +87,7 @@ class ScenariosMixin:
             raise ApiError(400, str(exc)) from None
 
     def set_style_loras(self, body: dict) -> dict:
-        """Set the game-wide style lock's LoRAs: the game's [style] loras in real mode, a practice pick otherwise."""
+        """Set the project-wide style lock's LoRAs: the project's [style] loras in real mode, a practice pick otherwise."""
         from depthdriver.config.load import set_style_loras as write_loras
         from depthdriver.config.load import validate_loras
 

@@ -13,7 +13,7 @@ import { recordPost } from "../shell/me";
 
 /** The legacy pages' name for an id (web/js/subject_ui.js `human`):
  * dashes and underscores become spaces, the first letter rises. A
- * type's own label, when the game gave one, wins over this — callers
+ * type's own label, when the project gave one, wins over this — callers
  * check type_meta first. */
 export function human(id: string): string {
   const spaced = id.replace(/[-_]+/g, " ");
@@ -34,9 +34,9 @@ export function dayWords(iso: string | null | undefined): string {
   return `${d.getDate()} ${MONTHS[d.getMonth()] ?? ""} ${d.getFullYear()}`;
 }
 
-/** The /info payload's type table (studio/info.py): the game's own
- * label and note for a subject type — Coverage's "what the game needs
- * it for, in the game's words" comes from here. api.ts's StudioInfo
+/** The /info payload's type table (studio/info.py): the project's own
+ * label and note for a subject type — Coverage's "what the project needs
+ * it for, in the project's words" comes from here. api.ts's StudioInfo
  * types only the two fields the shell reads, so the band reads the
  * wider shape through this fetcher instead of widening api.ts. */
 export interface TypeMeta {
@@ -55,7 +55,7 @@ export const fetchUtilityInfo = () => get<UtilityInfo>("/info");
 // ---- Coverage (GET /coverage) --------------------------------------------
 
 /** One slot, as CoverageMixin.coverage's view() returns it
- * (studio/coverage.py): the game's slot row (config/load.py
+ * (studio/coverage.py): the project's slot row (config/load.py
  * coverage_slots: id, type, source) plus the store's exported/stale
  * flags (core/store.py coverage), the subject flag and the rendered
  * state. `state` is the wire word; the surface maps it to the

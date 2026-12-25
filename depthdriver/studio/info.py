@@ -1,5 +1,5 @@
 """The backend's info surface, split out of studio/backend.py (#680):
-the /info payload — the game's types with their step plans, the
+the /info payload — the project's types with their step plans, the
 command catalog and its action labels, the model registry, the
 setting keys and adjust fields, the roles, the canvas and the views,
 where the store, status, build and wip files live, and the reader's

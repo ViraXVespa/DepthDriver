@@ -86,7 +86,7 @@ export interface StudioInfoFull {
 
 export const fetchStudioInfo = () => get<StudioInfoFull>("/info");
 
-/** A type's display label: the game's own word for the type, falling
+/** A type's display label: the project's own word for the type, falling
  * back to the key spelled out (the old tree's `human` for types). */
 export const typeLabel = (info: StudioInfoFull | undefined, type: string): string =>
   info?.type_meta[type]?.label || humanKey(type);

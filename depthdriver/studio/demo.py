@@ -2,7 +2,7 @@
 
 The demo (issue #2456) is the real studio site, served by the real backend over a
 demo game whose store the population build (tools/build_demo.py) filled with actual
-records. DemoBackend is SimBackend with the game's REAL layout: every read and
+records. DemoBackend is SimBackend with the project's REAL layout: every read and
 ordinary write is the real backend's, over that store — the store is the demo's
 database, not a snapshot of answers. Two of SimBackend's seams carry over whole:
 
@@ -49,6 +49,6 @@ class DemoBackend(SimBackend):
 
     def _setup(self) -> None:
         # No seed, no SIMULATED.txt in a real store root: the population built
-        # this store. write_build keeps the game's Build list current for the
+        # this store. write_build keeps the project's Build list current for the
         # /build read, as the real backend's own startup does.
         self.write_build()

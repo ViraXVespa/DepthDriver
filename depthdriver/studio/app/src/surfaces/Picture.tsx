@@ -41,7 +41,7 @@ const MAP_WORD: Record<string, string> = {
 const VIEW_ORDER: StillView[] = ["front", "side", "back", "other"];
 
 /** A stored id as plain words (the legacy `human`): the type label
- * when the game names one, else the id with its separators spaced. */
+ * when the project names one, else the id with its separators spaced. */
 function human(info: JudgeInfo | undefined, s: string): string {
   return info?.type_meta[s]?.label ?? s.replace(/[-_]+/g, " ").replace(/^\w/, (c) => c.toUpperCase());
 }
@@ -73,7 +73,7 @@ function checkFailed(c: CheckRow): boolean {
 }
 
 /** A check's trait in plain words (the legacy checkTrait): the
- * game's clause text for a prompt-clause check, else its label. */
+ * project's clause text for a prompt-clause check, else its label. */
 function checkTrait(c: CheckRow, clauses: Record<string, { text?: string }>): { value: string; label: string } {
   const id = c.id || c.check || "";
   const clause = clauses[id];
@@ -185,7 +185,7 @@ function CheckerMissSheet({
     return (
       <Sheet title="Miss flagged" onClose={onClose}>
         <p className="text-ink-2">
-          It is in the game under Feedback, counted with the other misses for that trait. It changes no mark.
+          It is in the project under Feedback, counted with the other misses for that trait. It changes no mark.
         </p>
         <div className="mt-3 flex flex-col gap-2">
           <Link to="/feedback" className={`${btnBase} bg-[linear-gradient(180deg,var(--brand),var(--brand-deep))] text-primary-foreground no-underline`} onClick={onClose}>

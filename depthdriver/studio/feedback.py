@@ -67,7 +67,7 @@ class FeedbackMixin:
     this surface's methods live in their own module, unchanged."""
 
     def feedback_dir(self) -> Path:
-        """Where reports live: the game content folder in real mode, the practice store in practice mode,
+        """Where reports live: the project content folder in real mode, the practice store in practice mode,
         in the same folder in both — so practice reports never pollute the real list."""
         return self.layout.status.parent / "feedback"
 
@@ -249,7 +249,7 @@ class FeedbackMixin:
         return out
 
     def prompts(self) -> dict:
-        """The standard description and avoid-list per type: the style lock (game-wide + per-type), over the active pack."""
+        """The standard description and avoid-list per type: the style lock (project-wide + per-type), over the active pack."""
         out: dict = {"types": {}, "negatives": {}, "loras": {}}
         pack = self.active_pack()
         for t in self.game.type_ids():

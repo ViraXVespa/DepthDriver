@@ -276,7 +276,7 @@ class StillsMixin:
         return out
 
     def check_labels(self) -> dict[str, str]:
-        """Plain-words label for every checklist id, from the game's own checklist file:
+        """Plain-words label for every checklist id, from the project's own checklist file:
         the fix library's wording for the trait (what a good picture has) when the game
         gives one, else the checklist row's own description of the failure. Surfaces that
         show check results use these, so a raw id like `no_text` never reaches the screen."""

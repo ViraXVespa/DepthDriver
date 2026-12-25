@@ -163,7 +163,7 @@ function RecipePanel({ typeId, stepId, onSaved }: { typeId: string; stepId: stri
       </p>
       {r.simulated ? (
         <p className="t-small text-ink-2">
-          Practice mode — saves stay in practice; the game's real recipe files are not touched.
+          Practice mode — saves stay in practice; the project's real recipe files are not touched.
         </p>
       ) : null}
       {r.exists ? (
@@ -254,7 +254,7 @@ function MarkedRow({ row, info }: { row: BuildRow; info: InfoPayload | undefined
   const setup = row.scope === "workflows" && row.key ? info?.registry.setups[row.key] : undefined;
   const sub =
     row.kind === "workflow"
-      ? [setup?.models, row.picked ? "this game uses it" : null, row.port ? "comes later" : null]
+      ? [setup?.models, row.picked ? "this project uses it" : null, row.port ? "comes later" : null]
           .filter(Boolean)
           .join(" — ")
       : row.kind === "action"
@@ -380,7 +380,7 @@ function ItemRow({ row }: { row: BuildRow }) {
   );
 }
 
-// Seams and open questions: the game's own work, stated plainly — no
+// Seams and open questions: the project's own work, stated plainly — no
 // studio destination exists for them, so the row wears plain text.
 function PlainRow({ row }: { row: BuildRow }) {
   return (
@@ -474,7 +474,7 @@ function UnmarkedRows({
                   <span className="t-body block font-semibold">{firstClause(r.label)}</span>
                   <span className="t-small block text-ink-2">
                     {kw}
-                    {r.picked ? " · this game uses it" : ""}
+                    {r.picked ? " · this project uses it" : ""}
                   </span>
                 </span>
                 <span className="t-small text-ink-2">Model setups</span>
@@ -560,7 +560,7 @@ export function Build() {
     <SectionRows section={sec("missing")} info={info} subjects={subjects} onChange={onChange} onOpenRecipe={setRecipeFor} />);
   add("bricks", "Bricks not set up", sec("bricks").rows,
     <SectionRows section={sec("bricks")} info={info} subjects={subjects} onChange={onChange} onOpenRecipe={setRecipeFor} />);
-  add("seams", "Game seams", sec("seams").rows,
+  add("seams", "Project seams", sec("seams").rows,
     <SectionRows section={sec("seams")} info={info} subjects={subjects} onChange={onChange} onOpenRecipe={setRecipeFor} />);
   add("decide", "Still to decide", sec("decide").rows,
     <SectionRows section={sec("decide")} info={info} subjects={subjects} onChange={onChange} onOpenRecipe={setRecipeFor} />);

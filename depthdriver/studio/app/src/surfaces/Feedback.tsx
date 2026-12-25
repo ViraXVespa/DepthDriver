@@ -2,7 +2,7 @@
 // substance: location prefilled ("Where you were: …"), a plain
 // statement of where reports go, kind selection as chips (§6 — never
 // the primary button's dress), and one primary action. A report is a
-// file in the game, never a message anywhere: nothing leaves the PC,
+// file in the project, never a message anywhere: nothing leaves the PC,
 // and practice reports stay in practice mode.
 //
 // Below the sheet, the person's own filed reports (GET /feedback),
@@ -203,7 +203,7 @@ export function Feedback() {
             }
           : { route: from?.pathname ?? pathname },
       });
-      show("Thanks — saved in the game", "done");
+      show("Thanks — saved in the project", "done");
       setWords("");
       setSaved(true);
       await queryClient.invalidateQueries({
@@ -250,7 +250,7 @@ export function Feedback() {
         <p className="t-small text-ink-2">
           {infoQuery.data?.simulated
             ? "Practice mode — this stays in practice, it never reaches the real list."
-            : "This stays in the game. Nothing is sent anywhere."}
+            : "This stays in the project. Nothing is sent anywhere."}
         </p>
 
         <div className="mt-2 flex flex-col gap-2">
@@ -301,7 +301,7 @@ export function Feedback() {
         </button>
         {saved && (
           <p className="t-small mb-0 text-ink-2">
-            It is in the game, with where you were, so whoever builds next
+            It is in the project, with where you were, so whoever builds next
             can find it. It stands in your reports below.
           </p>
         )}
@@ -310,7 +310,7 @@ export function Feedback() {
       <section className="rounded-card border border-line bg-panel p-3 shadow-card">
         <p className="t-body my-0 text-ink-2">
           {data.reports.length
-            ? `${data.reports.length} report${data.reports.length === 1 ? "" : "s"} you have filed, newest first. These stay in the game — nothing here is sent anywhere. Reports are read on Verify, where they are counted.`
+            ? `${data.reports.length} report${data.reports.length === 1 ? "" : "s"} you have filed, newest first. These stay in the project — nothing here is sent anywhere. Reports are read on Verify, where they are counted.`
             : "No reports yet. When something is missing or wrong, tell us from any screen and it lands here."}
         </p>
       </section>

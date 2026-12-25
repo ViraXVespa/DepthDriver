@@ -1,5 +1,5 @@
 """Coverage, split out of studio/backend.py (#680): the payload
-behind the Coverage page — every slot in the game's plan, the state
+behind the Coverage page — every slot in the project's plan, the state
 the page renders for it, and which slots still stand open.
 
 The method lives on CoverageMixin and Backend composes it, so the

@@ -935,11 +935,11 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         # in words (§7.3's rule in the panel's shape).
         pg.wait_for_selector("label:has-text('Send anyway')")
         shot("20-export-step", full=True)
-        pg.click("button:has-text('Send to the game')")
+        pg.click("button:has-text('Send to the project')")
         pg.wait_for_selector("text=Something needs a redo")
         pg.check("label:has-text('Send anyway') input")
-        pg.click("button:has-text('Send to the game')")
-        pg.wait_for_selector("text=Sending to the game.", timeout=30000)
+        pg.click("button:has-text('Send to the project')")
+        pg.wait_for_selector("text=Sending to the project.", timeout=30000)
         end = time.time() + 30
         while time.time() < end:
             job = next((j for j in r.api("/jobs")[1]["jobs"]
@@ -952,7 +952,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         pg.wait_for_selector("text=Every step is done.")
         shot("21-all-done", full=True)
         assert (game_root / load_game(game_root).wip.relative_to(game_root) / "_sim" / "export" / deep / f"{sid}.json").is_file()
-    subj_step("Send to the game opens after every step; a redo can be sent anyway", export)
+    subj_step("Send to the project opens after every step; a redo can be sent anyway", export)
 
     def guard():
         protected = info.get("protect") or {}
@@ -1012,7 +1012,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         if any(r.get("kind") == "unwired" for r in unwired):
             expected.append("Missing actions")
         for sid_, title in (("missing", "Missing workflows"), ("bricks", "Bricks not set up"),
-                            ("seams", "Game seams"), ("decide", "Still to decide"),
+                            ("seams", "Project seams"), ("decide", "Still to decide"),
                             ("notes", "Notes")):
             if sec_rows(sid_):
                 expected.append(title)
@@ -1092,7 +1092,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         assert any(v.get("state") == "working" for v in marks.values()), marks
         shot("36-build-list-marked", full=True)
         text = (sim_root / "BUILD.md").read_text(encoding="utf-8")
-        assert text.index("## Broken") < text.index("## Not marked yet") < text.index("## Missing workflows") < text.index("## Game seams")
+        assert text.index("## Broken") < text.index("## Not marked yet") < text.index("## Missing workflows") < text.index("## Project seams")
         assert r.api("/build")[1]["current"], "BUILD.md was not rewritten after a mark"
         go("/setups")
         pg.wait_for_selector("[data-kind='still']")

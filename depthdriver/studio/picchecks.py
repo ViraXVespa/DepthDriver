@@ -1125,7 +1125,7 @@ class PictureChecksMixin:
         The changed picture is picked the shared way (_pick_changed) — the
         same picture the Preview sheet would show as its after side. The
         driver (drivers/preview_run.py) does the packing, running and
-        filming; the game's real files are never written to, the copy is
+        filming; the project's real files are never written to, the copy is
         deleted whatever happens, and a failed run refuses in plain words
         with nothing registered. The film is registered on the subject
         like the sheet is, and plays where it lands."""
@@ -1377,7 +1377,7 @@ class PictureChecksMixin:
                 "used": [used]}
 
     def _i2v(self, job: Job, subject_id: str, args: dict) -> dict:
-        """Prepare a video seed: fit the picture to the game's source size and write the clip's prompt.
+        """Prepare a video seed: fit the picture to the project's source size and write the clip's prompt.
 
         The seed is the subject's picture for the facing (the caller's picture, else the approved
         still of that view) fitted square on its bottom edge — the fit op — and the description
@@ -1501,7 +1501,7 @@ class PictureChecksMixin:
         itself — whole, centred on the canvas's bottom edge — and not the generation's framing
         of it: an opaque plate picture's only box is its whole frame, so unkeyed the subject
         keeps whatever size and seat the generation happened to give it, issue #1694), then
-        fitted to the game's canvas and placed by the offsets table's row for this body and
+        fitted to the project's canvas and placed by the offsets table's row for this body and
         facing (x, y, scale) where the subject lists one."""
         from depthdriver.studio.backend import ApiError
         from PIL import Image

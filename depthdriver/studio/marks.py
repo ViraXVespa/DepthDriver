@@ -1,5 +1,5 @@
 """The marks and the Build list's backend family, split out of
-studio/backend.py (#680): the Working / Broken marks in the game's
+studio/backend.py (#680): the Working / Broken marks in the project's
 store — reading them, setting one, deleting a note — the generated
 Build list kept in step with them (its text, its write, its page
 payload), and the Verify screen's pending checks.
@@ -74,7 +74,7 @@ class MarksMixin:
                 "marks": marks, **buildlist.game_rows(self.game, marks)}
 
     def verify(self) -> dict:
-        """Pending checks for the Verify screen: saved workflows and this game's step actions nobody has
+        """Pending checks for the Verify screen: saved workflows and this project's step actions nobody has
         marked Working or Broken yet, each in plain words (what it is, what to do, what to look for).
         Each row carries a `group` (the setup kind for workflows, the type and step for actions,
         "Step kinds" for kinds) so the screen can fold the long list into sections.
