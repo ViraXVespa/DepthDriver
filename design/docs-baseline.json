@@ -977,7 +977,7 @@
   },
   {
     "path": "design/suite-map.md",
-    "bytes": 18962,
+    "bytes": 19039,
     "raises": [
       {
         "from": null,
@@ -1074,6 +1074,12 @@
         "to": 18962,
         "reason": "the suite record names the walkthrough's test module (DD #1783)",
         "issue": "#1783"
+      },
+      {
+        "from": 18962,
+        "to": 19039,
+        "reason": "suite-map row for the Studio use-gating tests (issue #1780)",
+        "issue": "#1780"
       }
     ]
   },

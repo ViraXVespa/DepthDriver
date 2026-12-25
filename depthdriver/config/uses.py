@@ -52,6 +52,12 @@ route verdict's business, not the clamp's.
 
 The kind gates and the media_for routing live in data, not here:
 depthdriver/catalog/uses.yaml, guarded by `dd check` (mapping_problems).
+
+The mapping's second half gates the Studio's actions (issue #1780):
+each action names the [uses] line that carries it, and the Studio
+hides the actions whose gate stands closed (and the actions whose
+workflow kind the active profile leaves out). `action_open` and
+`action_why` are the verdicts that half is read by.
 """
 from __future__ import annotations
 
@@ -73,6 +79,11 @@ CAPABILITIES = ("text-to-image", "image-edit", "multi-reference",
 AGENT_NEEDS = {"review": "review", "video": "image-to-video", "sound": "audio"}
 # The gate words the mapping file may name (besides "always").
 GATES = ("review", "bodies", "animation", "video", "sound", "world")
+# The gate words the mapping's action half may name (besides "always",
+# "bodies" and "animation", which read as they do for kinds): the
+# boolean [uses] lines an action can belong to.
+ACTION_GATES = ("review", "video", "sound", "voice", "world", "paperdoll",
+                "scenes", "gameplay", "source_material", "testing", "dataset")
 # The plain-words question each clamped or gated line answers, for the
 # notes setup and doctor speak.
 KIND_WHY = {
@@ -81,6 +92,13 @@ KIND_WHY = {
     "world": "the project uses no maps or tiles ([uses] world)",
     "video": "video is off in the project's [uses]",
     "sound": "sound is off in the project's [uses]",
+    "voice": "voices are off in the project's [uses]",
+    "paperdoll": "the project uses no layered-look (paperdoll) subjects ([uses] paperdoll)",
+    "scenes": "the project uses no story scenes ([uses] scenes)",
+    "gameplay": "the project uses no gameplay systems ([uses] gameplay)",
+    "source_material": "the project keeps no source material ([uses] source_material)",
+    "testing": "testing is off in the project's [uses]",
+    "dataset": "the project keeps no dataset ([uses] dataset)",
 }
 
 
@@ -155,6 +173,45 @@ class Uses:
         if not served:
             return True
         return any(self.media_for.get(a, "local") == "local" for a in served)
+
+    # ---- per-action verdicts (the Studio's half, issue #1780) --------------
+    def _action_row(self, action: str) -> dict | None:
+        return (catalog.uses_map().get("actions") or {}).get(action)
+
+    def action_open(self, action: str) -> bool:
+        """Whether the project's own declaration uses this Studio
+        action — the mapping's action gate. An unmapped action reads
+        open: the mapping guard in `dd check` is where an unmapped
+        action is named, not a silent close here. An animation gate
+        with no value serves animation as such: it closes only when
+        the project's animation list stands empty."""
+        row = self._action_row(action)
+        if row is None:
+            return True
+        gate = row.get("gate")
+        if gate == "always":
+            return True
+        if gate == "bodies":
+            return self.bodies in ("3d", "both")
+        if gate == "animation":
+            value = row.get("value")
+            return bool(self.animation) if value is None else value in self.animation
+        return bool(getattr(self, str(gate), True))
+
+    def action_why(self, action: str) -> str | None:
+        """Plain words for a closed action gate, or None when the
+        action stands open."""
+        if self.action_open(action):
+            return None
+        row = self._action_row(action) or {}
+        gate = row.get("gate")
+        if gate == "animation":
+            if row.get("value") is None:
+                return "the project uses no animation ([uses] animation)"
+            return f"the project does not use {row.get('value')} animation ([uses] animation)"
+        if gate == "bodies":
+            return KIND_WHY["bodies"]
+        return KIND_WHY.get(str(gate), f"the project's [uses] turns {action} off")
 
     def kind_used(self, kind: str, profile: dict | None = None,
                   game_models: dict | None = None) -> bool:
@@ -286,7 +343,9 @@ def mapping_problems() -> list[str]:
     every workflow kind the catalog carries stands mapped exactly
     once, every gate names a real toggle or "always", every animation
     gate names a real animation value, and every media_for entry names
-    one of the plain asset kinds. A new kind cannot ship ungated."""
+    one of the plain asset kinds. A new kind cannot ship ungated. The
+    action half (issue #1780) is guarded the same way: every studio
+    action stands mapped, and its gate names a real [uses] line."""
     out: list[str] = []
     doc = catalog.uses_map()
     kinds = doc.get("kinds") or {}
@@ -310,4 +369,21 @@ def mapping_problems() -> list[str]:
             if asset not in ASSET_KINDS:
                 out.append(f"uses mapping: kind {kind!r} serves {asset!r}, which is not one of "
                            "the plain asset kinds (characters, backgrounds, effects, sound)")
+    actions = doc.get("actions") or {}
+    catalog_actions = set(catalog.actions())
+    for action in sorted(catalog_actions - set(actions)):
+        out.append(f"uses mapping: action {action!r} has no row in "
+                   "depthdriver/catalog/uses.yaml — a new action cannot ship ungated (issue #1780)")
+    for action in sorted(set(actions) - catalog_actions):
+        out.append(f"uses mapping: {action!r} is not a studio action (catalog/actions.yaml)")
+    for action, row in sorted(actions.items()):
+        if not isinstance(row, dict):
+            out.append(f"uses mapping: action {action!r} must be a row with a gate")
+            continue
+        gate = row.get("gate")
+        if gate != "always" and gate not in ACTION_GATES and gate not in ("bodies", "animation"):
+            out.append(f"uses mapping: action {action!r} gates on {gate!r}, which is not a [uses] line")
+        if gate == "animation" and row.get("value") is not None and row.get("value") not in ANIMATION_VALUES:
+            out.append(f"uses mapping: action {action!r} gates on animation value {row.get('value')!r}, "
+                       "which is not one of cutout, rig3d, frames, imported")
     return out
