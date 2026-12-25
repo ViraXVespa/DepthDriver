@@ -280,11 +280,16 @@ class Harness(unittest.TestCase):
             {"outcome": cor.CORROBORATED, "class": "missing_part", "source": "structural"}],
             "flag_written": True}
         missed = {"state": "clean", "suspicions": [], "flag_written": False}
-        rows = [self._row(self.defect, _pass_review(), caught),
-                self._row(self.defect, _pass_review(), caught),
-                self._row(self.defect, _pass_review(), missed)]
+        # Three distinct readings (issue #2326: byte-identical
+        # reviews are one reading recorded three times, so a set
+        # denominated as three readings carries three texts).
+        reviews = [{**_pass_review(), "explanation": f"reading {i}"}
+                   for i in range(3)]
+        rows = [self._row(self.defect, reviews[0], caught),
+                self._row(self.defect, reviews[1], caught),
+                self._row(self.defect, reviews[2], missed)]
         self.assertTrue(run.score_configuration(rows, [self.defect])["bar_passed"])
-        rows[1] = self._row(self.defect, _pass_review(), missed)
+        rows[1] = self._row(self.defect, reviews[1], missed)
         score = run.score_configuration(rows, [self.defect])
         self.assertFalse(score["bar_passed"])
         self.assertTrue(any("missing_part" in line for line in score["bar_failures"]))
@@ -302,8 +307,10 @@ class Harness(unittest.TestCase):
             "suspicions": [{"outcome": cor.CORROBORATED, "class": "detachment",
                             "source": "structural"}],
             "flag_written": True}
-        rows = [self._row(entry, _fail_review("The part is detached."), only_detachment)
-                for _ in range(3)]
+        rows = [self._row(entry, _fail_review(text), only_detachment)
+                for text in ("The part is detached.",
+                             "The part hangs detached from the body.",
+                             "Detachment: one part stands separate.")]
         score = run.score_configuration(rows, [entry])
         self.assertFalse(score["bar_passed"])
         self.assertEqual(score["classes"]["detachment"][0]["caught"], 3)
@@ -311,6 +318,71 @@ class Harness(unittest.TestCase):
         self.assertTrue(any("class duplicated_part" in line and "unflagged" in line
                             for line in score["bar_failures"]))
         self.assertFalse(any("class detachment" in line for line in score["bar_failures"]))
+
+    def test_a_planted_identical_rep_set_reads_non_independent(self):
+        # Issue #2326's acceptance, planted: three denominated
+        # readings carrying one byte-identical review are recorded
+        # as non-independent in the summary — the set's evidence
+        # weight is one distinct reading, and the bar reads it so.
+        caught = {"state": "flagged", "suspicions": [
+            {"outcome": cor.CORROBORATED, "class": "missing_part", "source": "vl"}],
+            "flag_written": True}
+        review = _fail_review("The head is missing.")
+        rows = [self._row(self.defect, review, caught) for _ in range(3)]
+        score = run.score_configuration(rows, [self.defect])
+        record = score["entries"][self.defect["id"]]
+        self.assertEqual(record["readings"], 3)
+        self.assertEqual(record["distinct_readings"], 1)
+        self.assertFalse(record["independent"])
+        self.assertEqual(record["duplicate_groups"], [3])
+        self.assertEqual(record["caught"], 1)
+        self.assertEqual(record["required"], 1)
+        self.assertEqual(score["non_independent_entries"], [self.defect["id"]])
+        self.assertTrue(score["bar_passed"], score["bar_failures"])
+
+    def test_a_duplicated_catch_does_not_carry_the_bar(self):
+        # The weighting is the record's: one caught reading recorded
+        # twice plus one distinct miss is one catch of two distinct
+        # readings — under the nominal count (2 of 3) the bar would
+        # pass on a single draw's evidence.
+        caught = {"state": "flagged", "suspicions": [
+            {"outcome": cor.CORROBORATED, "class": "missing_part", "source": "vl"}],
+            "flag_written": True}
+        missed = {"state": "clean", "suspicions": [], "flag_written": False}
+        review = _fail_review("The head is missing.")
+        rows = [self._row(self.defect, review, caught),
+                self._row(self.defect, review, caught),
+                self._row(self.defect,
+                           _fail_review("The figure stands whole."),
+                           missed)]
+        score = run.score_configuration(rows, [self.defect])
+        record = score["entries"][self.defect["id"]]
+        self.assertEqual(record["distinct_readings"], 2)
+        self.assertEqual(record["caught"], 1)
+        self.assertEqual(record["required"], 2)
+        self.assertFalse(score["bar_passed"])
+        self.assertTrue(any("flagged in 1 of 2 readings" in line
+                            for line in score["bar_failures"]))
+
+    def test_an_independent_set_is_unaffected(self):
+        # Issue #2326's acceptance, other half: a genuinely
+        # independent set — three distinct readings — scores
+        # exactly as it did before the count stood.
+        rows = [self._row(self.entry,
+                          {**_pass_review(), "explanation": f"reading {i}"},
+                          run.judge_reading(
+                              self.entry,
+                              {**_pass_review(), "explanation": f"reading {i}"},
+                              self.home))
+                for i in range(3)]
+        score = run.score_configuration(rows, [self.entry])
+        record = score["entries"][self.entry["id"]]
+        self.assertEqual(record["readings"], 3)
+        self.assertEqual(record["distinct_readings"], 3)
+        self.assertTrue(record["independent"])
+        self.assertEqual(record["duplicate_groups"], [])
+        self.assertEqual(score["non_independent_entries"], [])
+        self.assertTrue(score["bar_passed"], score["bar_failures"])
 
     def test_a_recorded_review_uses_the_stored_parse(self):
         row = {"outcome": "fail", "answers": {"performed": True},
@@ -1538,13 +1610,28 @@ class AggregateShape(unittest.TestCase):
         caught = {"state": "flagged", "suspicions": [
             {"outcome": cor.CORROBORATED, "class": "proportion",
              "source": "vl"}], "flag_written": True}
-        rows = [self._judged_row(entry["id"], caught)
-                for entry in (body, smooth) for _ in range(3)]
+        # Three distinct readings per entry (issue #2326: the
+        # helper's one standing review, repeated, would be one
+        # reading recorded three times — the #2176 shape itself —
+        # and this set denominates three).
+        rows = []
+        for entry in (body, smooth):
+            for i in range(3):
+                row = self._judged_row(entry["id"], caught)
+                row["review"] = {
+                    "outcome": "fail",
+                    "answers": {"performed": True, "looks_correct": False,
+                                "clear": True},
+                    "explanation": f"{entry['id']} reading {i}: the head "
+                                   f"is too wide for the figure."}
+                rows.append(row)
         score = run.score_configuration(rows, [body, smooth, *carriers])
         self.assertEqual(
             score["entries"]["defect-proportion-body"]["readings"], 3)
         self.assertEqual(
             score["entries"]["defect-proportion-smooth"]["caught"], 3)
+        self.assertTrue(
+            score["entries"]["defect-proportion-smooth"]["independent"])
         self.assertEqual(
             score["entries"]["good-body-character"]["readings"], 0)
         self.assertTrue(score["bar_passed"], score["bar_failures"])
