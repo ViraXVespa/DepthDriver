@@ -440,8 +440,7 @@ Every workflow and every action on a step is **Working**, **Broken** or **Untest
 `depthdriver/status.json`, with notes; the studio rewrites the game's `depthdriver/BUILD.md` on every change.
 
 - Work from the top of a game's `BUILD.md`: Broken first, then Untested, then what is missing.
-- An item is done when its saved workflow opens in ComfyUI, carries the `DD:*` titles, has run once, and is
-  marked with a note.
+- An item is done by the build-list rule in [docs/BUILD-SESSIONS.md](docs/BUILD-SESSIONS.md).
 - DepthDriver's own roadmap (the rendered `ROADMAP.md` at the repo root; its source is
   `design/roadmap.yaml`) lists the work still to come. Good first issues come from that list.
 - Practice mode keeps its own marks in `depthdriver/wip/_sim/`; they never reach the real list.

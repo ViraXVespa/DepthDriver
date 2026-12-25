@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":32265,"issue":"#2819","path":"tests/e2e/pages_demo.py","reason":"DD #2819: the walk cure's two re-derived expectations (the license flag read case-folded, the coverage rows proved in place of the word count) and their comments grow the walk file against its baselined size","to":32854}]

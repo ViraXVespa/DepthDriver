@@ -110,10 +110,54 @@ def _line_region_arg(text, size, parts):
     return regionpatch.region_box(parsed, size, parts), parsed
 
 
+def _patch_stack(a):
+    import sys
+
+    from . import regionpatch
+    path = Path(a.stack)
+
+    def read_stack():
+        try:
+            return regionpatch.load_stack(path.read_text(encoding="utf-8"))
+        except OSError:
+            raise ValueError(f"no stack record stands at {path} — --add creates one") from None
+
+    def write_stack(stack):
+        path.write_text(json.dumps(stack, indent=2) + "\n", encoding="utf-8")
+        return {"stack": str(path),
+                "patches": [{"id": e["patch"]["id"], "enabled": e["enabled"]} for e in stack["patches"]]}
+
+    if a.add:
+        if a.patch:
+            patch = regionpatch.parse_line(a.patch)
+        elif a.patch_file:
+            patch = regionpatch.parse_record(Path(a.patch_file).read_text(encoding="utf-8"))
+        elif a.patch_stdin:
+            patch = regionpatch.parse_record(sys.stdin.read())
+        else:
+            raise ValueError("--add names the patch it adds: --patch LINE, --patch-file FILE or --patch-stdin")
+        stack = read_stack() if path.exists() else regionpatch.new_stack()
+        return write_stack(regionpatch.stack_add(stack, patch))
+    stack = read_stack()
+    if a.disable:
+        return write_stack(regionpatch.stack_set_enabled(stack, a.disable, False))
+    if a.enable:
+        return write_stack(regionpatch.stack_set_enabled(stack, a.enable, True))
+    if a.revert:
+        return write_stack(regionpatch.stack_remove(stack, a.revert))
+    im = imgio.load(a.image)
+    parts = _patch_parts(a, im.size)
+    out, records = regionpatch.apply_stack(im, stack, parts)
+    return {"stack": str(path), "applied": records,
+            "outputs": [_save(out, _out(a, a.image, "patch"))]}
+
+
 def t_patch(a):
     import sys
 
     from . import regionpatch
+    if getattr(a, "stack", None):
+        return _patch_stack(a)
     im = imgio.load(a.image)
     parts = _patch_parts(a, im.size)
     if a.verify:
@@ -774,7 +818,7 @@ def _setup_pose_variant(p):
     p.add_argument("images", nargs="+",
                    help="the master key, then the variant to check (or only the master, with --ask)")
     _a(p, "--ask", help="generate the variant: the pose ask for the edit route (needs --game)")
-    _a(p, "--game", help="the game store the edit route runs against (with --ask)")
+    _a(p, "--project", "--game", dest="game", help="the project store the edit route runs against (with --ask)")
     _a(p, "--subject", help="the subject the variant belongs to (type/id), recorded in the "
                             "generation accounting so its success rate can be measured")
     _a(p, "--workflow", help="catalog id of the edit workflow (default: the game's pick)")
@@ -1593,6 +1637,11 @@ def _setup_patch(p):
     _a(p, "--patch-file", metavar="FILE", help="the patch in the structured (JSON) form, read from a file")
     _a(p, "--patch-stdin", action="store_true", help="the patch in the structured (JSON) form, read from stdin — the route for content a shell would mangle")
     _a(p, "--parts", metavar="FILE", help="the parts part= addressing resolves against: a JSON object naming each part's box as x,y,w,h, or a record carrying the parts — a subject record's parts section, or a cutout record")
+    _a(p, "--stack", metavar="FILE", help="a patch stack record (the state-set form): with --add, --disable, --enable or --revert it edits the stack; alone, it renders the stack onto the picture")
+    _a(p, "--add", action="store_true", help="with --stack: add the patch named by --patch/--patch-file/--patch-stdin to the stack, enabled")
+    _a(p, "--disable", metavar="ID", help="with --stack: disable the named patch — it stays in the stack and is skipped at render")
+    _a(p, "--enable", metavar="ID", help="with --stack: re-enable the named patch")
+    _a(p, "--revert", metavar="ID", help="with --stack: revert the named patch — take it out of the stack")
     _a(p, "--region", metavar="REGION", help="a region (box=.., cell=.., part=..): with no patch, print its hash for an expect: precondition; with --verify, the declared region judged")
     _a(p, "--verify", metavar="BEFORE", help="judge this picture (after) against BEFORE under --region: the changed-inside / changed-outside counts; fails when a pixel outside changed")
     _out_flag(p)

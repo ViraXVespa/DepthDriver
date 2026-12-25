@@ -224,6 +224,108 @@ def apply_patch(im, patch, parts=None):
     return work, record
 
 
+STACK_SCHEMA = "dd.patch-stack/1"
+
+
+def new_stack():
+    """An empty patch stack: the state-set form's starting record."""
+    return {"schema": STACK_SCHEMA, "patches": []}
+
+
+def _check_stack(stack):
+    if not isinstance(stack, dict) or stack.get("schema") != STACK_SCHEMA \
+            or not isinstance(stack.get("patches"), list):
+        raise PatchRefused("bad-stack", f"a patch stack is a record of schema {STACK_SCHEMA} holding a patches list")
+    seen = set()
+    for entry in stack["patches"]:
+        if not isinstance(entry, dict) or not isinstance(entry.get("patch"), dict) \
+                or not isinstance(entry.get("enabled"), bool):
+            raise PatchRefused("bad-stack", "a stack entry is {patch, enabled} — the patch record and whether it stands enabled")
+        pid = entry["patch"].get("id")
+        if not isinstance(pid, str) or not SLUG.match(pid):
+            raise PatchRefused("bad-stack", "a patch in a stack names itself — every stacked patch carries an id slug, the name disable and revert address it by")
+        if pid in seen:
+            raise PatchRefused("bad-stack", f"the stack carries two patches named {pid!r} — a stack's names are its addresses, and an address names one patch")
+        seen.add(pid)
+    return stack
+
+
+def load_stack(text):
+    """A stack record out of JSON text, validated whole."""
+    try:
+        stack = json.loads(text)
+    except json.JSONDecodeError as e:
+        raise PatchRefused("bad-stack", f"the stack record does not read as JSON: {e}") from None
+    return _check_stack(stack)
+
+
+def _stack_copy(stack):
+    return {"schema": STACK_SCHEMA, "patches": [dict(e) for e in stack["patches"]]}
+
+
+def stack_add(stack, patch):
+    """The stack with the patch appended, enabled. A patch enters a
+    stack only under an id — the id is how the stack names it from
+    then on — and a stack refuses a second patch under a standing
+    id. The input stack is not modified."""
+    _check_stack(stack)
+    if not isinstance(patch, dict) or "region" not in patch or "ops" not in patch:
+        raise PatchRefused("bad-patch", "a patch is an object with a region and a list of ops")
+    pid = patch.get("id")
+    if not isinstance(pid, str) or not SLUG.match(pid):
+        raise PatchRefused("bad-stack", "a patch enters a stack only under an id — the id is how the stack names it for disable and revert")
+    if any(e["patch"]["id"] == pid for e in stack["patches"]):
+        raise PatchRefused("bad-stack", f"the stack already carries a patch named {pid!r}")
+    out = _stack_copy(stack)
+    out["patches"].append({"patch": patch, "enabled": True})
+    return out
+
+
+def stack_set_enabled(stack, patch_id, enabled):
+    """The stack with the named patch enabled or disabled. A
+    disabled patch stays in the stack and is skipped at render —
+    disabling is a state, not a removal."""
+    _check_stack(stack)
+    out = _stack_copy(stack)
+    for entry in out["patches"]:
+        if entry["patch"]["id"] == patch_id:
+            entry["enabled"] = enabled
+            return out
+    raise PatchRefused("unknown-patch", f"the stack carries no patch named {patch_id!r}")
+
+
+def stack_remove(stack, patch_id):
+    """The stack with the named patch reverted — taken out of the
+    stack entirely, so the next render stands as if it had never
+    been stacked."""
+    _check_stack(stack)
+    out = _stack_copy(stack)
+    kept = [e for e in out["patches"] if e["patch"]["id"] != patch_id]
+    if len(kept) == len(out["patches"]):
+        raise PatchRefused("unknown-patch", f"the stack carries no patch named {patch_id!r}")
+    out["patches"] = kept
+    return out
+
+
+def apply_stack(im, stack, parts=None):
+    """Render a stack onto a picture: each enabled patch applied in
+    order under the standing contract, each reading the picture the
+    patches before it left — so a patch's precondition is judged
+    against the running picture, and a stale one refuses the render
+    whole, by name, with nothing written. Returns (the picture, the
+    application records in order); a disabled patch contributes no
+    record. The input picture is never modified."""
+    _check_stack(stack)
+    work = im
+    records = []
+    for entry in stack["patches"]:
+        if not entry["enabled"]:
+            continue
+        work, record = apply_patch(work, entry["patch"], parts)
+        records.append(record)
+    return work, records
+
+
 def _with_expect(line, now):
     parts = line.split(";")
     for i, directive in enumerate(parts):
