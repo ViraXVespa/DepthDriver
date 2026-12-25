@@ -104,6 +104,21 @@ roles:
       fail_if: A frame or border is drawn around the picture.
     - id: scale
       fail_if: The things in the view are far too big or far too small next to each other.
+  scene:
+    flow: prompt
+    about: A painted scene plate over a declared layout. Not a cut-out, not a plan.
+    allow: An interior or exterior view of a place is correct, painted in the game's own style.
+    checks:
+    - id: place
+      fail_if: There is not a view of a location.
+    - id: fills
+      fail_if: The painting does not reach all four edges — a plate covers its frame.
+    - id: scale
+      fail_if: The things in the scene are far too big or far too small next to each other.
+    - id: no_text
+      fail_if: Letters, numbers, or labels are drawn.
+    - id: no_border
+      fail_if: A frame or border is drawn around the picture.
   ref-fill:
     flow: prompt
     about: "A generated reference picture for a subject's ref pool: one slot of its planned tree, made from its sample source. The fill's own ask rides along as prompt checks — the picture must show the thing the slot names."
