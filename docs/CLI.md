@@ -18,7 +18,7 @@ loads the installed package anyway (issue #1867). The same goes for a
 
 | Command | What it does |
 |---|---|
-| `dd init` | set up a game: depthdriver.toml, starter types, and a generated starter scenario per type |
+| `dd init` | set up a game: depthdriver.toml, starter types, and a generated starter scenario per type. `--walk` asks the setup questions in order and writes the project's `[uses]` from the answers; `--answers <file>` takes the answers from a flat TOML file (with `--set` overrides) for scripts, and `--ask` prints what a given answer set leaves open (issue #1783) |
 | `dd check` | validate the game's config, types, recipes and lists (offline) |
 | `dd doctor` | check this machine and the game; runs nothing |
 | `dd migrate` | upgrade the project's versioned documents through the migration registry (list them first with --dry-run), move pre-unification marks into the store, move old marks to their new homes, remove mirrored link copies and rewrite map-shaped lists as key arrays |
