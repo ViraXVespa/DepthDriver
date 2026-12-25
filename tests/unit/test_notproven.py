@@ -39,8 +39,10 @@ class Helper(unittest.TestCase):
 
 
 class GapDispositions(unittest.TestCase):
-    """The #1807 children's gaps (issues #1809, #1811, #1812, #1814), each
-    written down as not proven in the owning checker's own list."""
+    """The #1807 children's gaps (issues #1809, #1811, #1812, #1814, and
+    grouping 18's #1810 and #1813), each written down as not proven in
+    the owning checker's own list — or, where a check could be given,
+    given one and tested as standing."""
 
     def test_review_carries_the_anchor_gaps(self):
         # #1809: no ranking among passing takes; #1811: no handedness check
@@ -62,6 +64,40 @@ class GapDispositions(unittest.TestCase):
         self.assertTrue(any("redrawn against its guide" in e for e in NP.TUNE_NOT_PROVEN))
         self.assertTrue(any("sequence that frame sits in" in e for e in NP.TUNE_NOT_PROVEN))
         self.assertTrue(any("stayed on the body" in e for e in NP.TUNE_NOT_PROVEN))
+
+    def test_review_carries_the_pixel_level_gap(self):
+        # #1810: eyes as whole pixels and the outline closed are
+        # pixel-level judgments — code checks' business, not a VLM
+        # review's at small size; no code check judges them yet.
+        self.assertTrue(any("whole pixels" in e for e in NP.REVIEW_NOT_PROVEN))
+        self.assertTrue(any("outline closed" in e for e in NP.REVIEW_NOT_PROVEN))
+
+    def test_review_carries_the_scene_layout_gap(self):
+        # #1813: no measure compares a scene plate against its layout
+        # guide; the scene role's checks judge the plate as presented.
+        self.assertTrue(any("kept the layout" in e for e in NP.REVIEW_NOT_PROVEN))
+        self.assertTrue(any("layout guide" in e for e in NP.REVIEW_NOT_PROVEN))
+
+    def test_tune_carries_the_edit_locality_gap(self):
+        # #1813: nothing in the loop compares before and after outside
+        # an edit's region; the region-patch verify counts that for
+        # patch edits, but no check runs it over the loop's edits.
+        self.assertTrue(any("stayed inside the region" in e for e in NP.TUNE_NOT_PROVEN))
+
+    def test_the_template_carries_a_scene_role(self):
+        # #1813's given half: the shipped template's checks.yaml had no
+        # scene/layout role; the scene role now stands, and every check
+        # it names resolves in the file's own fix library.
+        import yaml
+        path = (Path(__file__).resolve().parents[2] / "depthdriver" / "templates"
+                / "game" / "depthdriver" / "style" / "checks.yaml")
+        doc = yaml.safe_load(path.read_text(encoding="utf-8"))
+        scene = doc["roles"]["scene"]
+        ids = [c["id"] for c in scene["checks"]]
+        for check_id in ids:
+            self.assertIn(check_id, doc["fix_library"])
+        self.assertIn("landmark", ids)
+        self.assertIn("layout", ids)
 
     def test_a_tune_report_carries_the_list(self):
         from depthdriver.drivers import tune as T

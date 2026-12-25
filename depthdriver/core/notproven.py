@@ -40,6 +40,7 @@ REVIEW_NOT_PROVEN = [
     "Which of several passing takes is the best — the review passes or fails one picture at a time; it does not rank the takes that pass against each other.",
     "Whether mirroring a facing is safe for the subject's handedness — nothing checks the asymmetric details a mirror would swap (a scar, a held item, a hair parting) before one facing is mirrored from another.",
     "Whether the pixel-level facts are right at small sizes — the eyes drawn as whole pixels, the outline closed around the figure. Those are code checks' business, not a picture review's, and no code check judges them yet (issue #1810).",
+    "Whether a scene plate kept the layout it was painted from — its landmark standing where the layout put it, its path readable across it. No measure compares a plate against its layout guide; a scene role's checks judge the plate as presented, and agreement with the layout is not among the things they prove (issue #1813).",
 ]
 
 # The auto-tune loop (drivers/tune.py run_tune): the report records the
@@ -49,6 +50,7 @@ TUNE_NOT_PROVEN = [
     "Whether a failed frame should have been redrawn against its guide instead of edited — the loop's only turn edits the newest still with a fix sentence; it has no redraw-against-the-guide turn.",
     "Whether an edit holds against the frames around the frame it changed — the loop edits one still at a time and never sees the sequence that frame sits in.",
     "Whether a dressed layer stayed on the body it dresses — no check measures layer pixels outside the body area or body pixels leaking into the layer; a dressing edit is judged by the still review alone.",
+    "Whether an edit stayed inside the region it was aimed at — the loop judges the still an edit returns, and nothing compares the before and after outside the edit's region. The region-patch verify counts exactly that for patch edits, but no check runs it over this loop's edits (issue #1813).",
 ]
 
 # The studio Verify list (studio/backend.py Backend.verify): a Working mark is
