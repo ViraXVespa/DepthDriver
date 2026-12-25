@@ -1757,12 +1757,6 @@
       },
       {
         "from": 127563,
-        "to": 127592,
-        "reason": "the project flag's stated form across the CLI parsers (DD #1785 piece 1)",
-        "issue": "#1785"
-      },
-      {
-        "from": 127563,
         "to": 129989,
         "reason": "region patches, piece 3 (issue #2308): the state-set form \u2014 the stack record and its verb surface in regionpatch.py and cli.py, and the build's own test growth",
         "issue": "#2308"
