@@ -775,7 +775,7 @@
   },
   {
     "path": "depthdriver/core/notproven.py",
-    "bytes": 24984,
+    "bytes": 25857,
     "raises": [
       {
         "from": 21162,
@@ -794,6 +794,12 @@
         "to": 24984,
         "reason": "the #1807 family's gaps written down as not proven (issues #1809, #1811, #1812, #1814): the review, anim-qa and new tune notProven lists in core/notproven.py, and the tune report's attach plus its Not proven section in drivers/tune.py",
         "issue": "#1809"
+      },
+      {
+        "from": 24984,
+        "to": 25857,
+        "reason": "grouping 18 slice 2: the review and tune not-proven lists gain the GAP dispositions (DD #1810, DD #1813) \u2014 the pixel-level judgments, the scene-layout comparison, and edit locality written down in the owning checkers' lists",
+        "issue": "#1810"
       }
     ]
   },
