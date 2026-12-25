@@ -39,6 +39,7 @@ REVIEW_NOT_PROVEN = [
     "Whether the style matches beyond the traits the checklist lists.",
     "Which of several passing takes is the best — the review passes or fails one picture at a time; it does not rank the takes that pass against each other.",
     "Whether mirroring a facing is safe for the subject's handedness — nothing checks the asymmetric details a mirror would swap (a scar, a held item, a hair parting) before one facing is mirrored from another.",
+    "Whether the pixel-level facts are right at small sizes — the eyes drawn as whole pixels, the outline closed around the figure. Those are code checks' business, not a picture review's, and no code check judges them yet (issue #1810).",
 ]
 
 # The auto-tune loop (drivers/tune.py run_tune): the report records the
