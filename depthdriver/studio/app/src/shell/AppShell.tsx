@@ -237,7 +237,7 @@ export function AppShell() {
         {/* The phone tab bar: exactly the daily loop (design §5.1). */}
         <nav
           aria-label="Sections"
-          className="fixed right-0 bottom-0 left-0 z-20 grid border-t border-line bg-bg pb-[env(safe-area-inset-bottom)] min-[1000px]:hidden"
+          className="fixed right-0 bottom-0 left-0 z-20 grid grid-cols-3 border-t border-line bg-bg pb-[env(safe-area-inset-bottom)] min-[1000px]:hidden"
           style={{ gridTemplateColumns: `repeat(${primary.length}, minmax(0, 1fr))` }}
         >
           {primary.map((d) => {
