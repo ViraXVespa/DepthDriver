@@ -584,6 +584,14 @@ def _segment(game, store, doc: dict, step: str, rows: list[dict], row: dict,
         # The shot's internal cuts as authored structure (issue
         # #2563), carried as data beside their spoken words.
         segment["parts"] = parts
+    details = panel_comp.detail_state(fields, panel)
+    if details:
+        # The scene's standing detail objects standing in this
+        # panel (issue #2581), carried as data only: a caption
+        # face, an overlay format, a border — typeset text and
+        # format the executing legs read exactly, never words the
+        # prompt speaks.
+        segment["details"] = details
     animations = panel_comp.animation_data(fields, panel)
     if animations:
         # The panel's authored animation as structure (issues

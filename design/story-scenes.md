@@ -542,6 +542,29 @@ both of its ends — a moving shape with an end missing, or one
 end standing without the other, is a change the execution leg
 cannot stage.
 
+**Standing detail across a scene (issue #2581).** The detail
+layer gains its scene-level standing objects: a *details* table
+on the panels step declares a named detail treatment once for
+the scene — a caption face, an overlay format, a border, a
+standing emblem — where the drive's breakdowns found the same
+treatment restated per panel or omitted, its sameness existing
+only in the breakdown documents. A row naming no panels stands
+over the whole scene; a row naming panels stands over those,
+and a panel-named row of the same name as a scene-wide row
+replaces it for those panels, the per-panel override — the same
+standing-object shape the style locks give the art side, at the
+detail layer's span. The objects are composed into a panel's
+packet as data only, riding the film segment beside its other
+carried structure: a detail treatment is typeset text and
+format, and text is typeset, never generated into art, so no
+detail object is ever spoken into a generation prompt — the
+legs that typeset and composite read the record exactly. `dd
+check` judges the table like the scene's other declarations:
+the name and its words standing, a name standing once at each
+scope (the scene-wide row and a panel-named row of the same
+name are the declaration and its override, not a duplication),
+and every panel a row names declared.
+
 **Treatments on a scene (issue #2550).** A scene may also author
 *treatments*: named effects over a span of the scene — a style shift,
 chromatic aberration, a colour grade, grain, glitch, monochrome,
