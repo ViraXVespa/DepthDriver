@@ -68,7 +68,11 @@ the lock's LoRAs. The recorded LoRA shows on a result's Details, under Settings 
 
 The `[uses]` table is the project's own declaration of what it uses (issue #1779). `dd setup` and
 `dd doctor` scope to it — a kind the project does not use is not downloaded and not checked — and
-the Studio and smoke scope to it in their own surfaces. **A missing table, or a missing key, means
+the Studio and smoke scope to it in their own surfaces. `dd init`'s walkthrough (issue #1783)
+writes the table from the project's answers at setup: `dd init --walk` asks the questions in
+order, `dd init --answers <file>` (with `--set <question>=<answer>` overrides) takes them from a
+flat TOML file for scripts, and `dd init --ask` prints what a given answer set leaves open. The
+walk writes only the lines its answers set off the defaults below. **A missing table, or a missing key, means
 today's behaviour**: the project uses everything it has now. Only a key set off (or to the
 narrower value) removes something, and switching a key never deletes anything — subjects, data
 and downloaded files stay.
