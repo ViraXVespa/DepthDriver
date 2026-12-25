@@ -391,5 +391,93 @@ class StorePartsCli(unittest.TestCase):
         self.assertEqual(imgio.load(target).getpixel((63, 63)), BLUE)
 
 
+class StackSet(unittest.TestCase):
+    """Issue #2308, piece 3: the state-set form — stacked patches as
+    named state, each patch disableable or revertible by its id,
+    rendered in order under the standing contract."""
+
+    def stack(self):
+        s = regionpatch.new_stack()
+        s = regionpatch.stack_add(s, {"id": "darken", "region": LEFT, "ops": [{"op": "fill", "color": "000000"}]})
+        s = regionpatch.stack_add(s, {"id": "clear", "region": {"box": [32, 0, 32, 64]}, "ops": [{"op": "erase"}]})
+        return s
+
+    def test_render_applies_the_enabled_patches_in_order(self):
+        out, records = regionpatch.apply_stack(picture(), self.stack())
+        self.assertEqual([r["id"] for r in records], ["darken", "clear"])
+        self.assertEqual(out.getpixel((0, 0)), (0, 0, 0, 255))
+        self.assertEqual(out.getpixel((63, 63)), (0, 0, 0, 0))
+        self.assertTrue(all(r["changed_outside"] == 0 for r in records))
+
+    def test_a_patch_reads_the_picture_the_patches_before_it_left(self):
+        base = picture()
+        first, _r = regionpatch.apply_patch(base, {"region": LEFT, "ops": [{"op": "fill", "color": "000000"}]})
+        expect = regionpatch.region_hash(first, (0, 0, 32, 64))
+        s = regionpatch.new_stack()
+        s = regionpatch.stack_add(s, {"id": "one", "region": LEFT, "ops": [{"op": "fill", "color": "000000"}]})
+        s = regionpatch.stack_add(s, {"id": "two", "region": LEFT, "expect": expect,
+                                      "ops": [{"op": "fill", "color": "ffffff"}]})
+        out, _records = regionpatch.apply_stack(base, s)
+        self.assertEqual(out.getpixel((0, 0)), (255, 255, 255, 255))
+        stale = regionpatch.stack_add(regionpatch.new_stack(),
+                                      {"id": "two", "region": LEFT, "expect": expect,
+                                       "ops": [{"op": "fill", "color": "ffffff"}]})
+        with self.assertRaises(PatchRefused) as cm:
+            regionpatch.apply_stack(base, stale)
+        self.assertEqual(cm.exception.code, "stale-base")
+
+    def test_disable_keeps_the_patch_and_skips_it_revert_removes_it(self):
+        s = regionpatch.stack_set_enabled(self.stack(), "clear", False)
+        out, records = regionpatch.apply_stack(picture(), s)
+        self.assertEqual([r["id"] for r in records], ["darken"])
+        self.assertEqual(out.getpixel((63, 63)), BLUE)
+        self.assertEqual(len(s["patches"]), 2)
+        s = regionpatch.stack_remove(s, "clear")
+        self.assertEqual([e["patch"]["id"] for e in s["patches"]], ["darken"])
+        with self.assertRaises(PatchRefused) as cm:
+            regionpatch.stack_set_enabled(s, "clear", True)
+        self.assertEqual(cm.exception.code, "unknown-patch")
+
+    def test_a_patch_enters_only_under_an_id_and_names_stand_once(self):
+        with self.assertRaises(PatchRefused) as cm:
+            regionpatch.stack_add(regionpatch.new_stack(), {"region": LEFT, "ops": [{"op": "erase"}]})
+        self.assertEqual(cm.exception.code, "bad-stack")
+        with self.assertRaises(PatchRefused) as cm:
+            regionpatch.stack_add(self.stack(), {"id": "darken", "region": LEFT, "ops": [{"op": "erase"}]})
+        self.assertEqual(cm.exception.code, "bad-stack")
+
+    def test_the_record_round_trips_and_a_foreign_record_refuses(self):
+        s = regionpatch.load_stack(json.dumps(self.stack()))
+        self.assertEqual([e["patch"]["id"] for e in s["patches"]], ["darken", "clear"])
+        with self.assertRaises(PatchRefused) as cm:
+            regionpatch.load_stack(json.dumps({"schema": "other/9", "patches": []}))
+        self.assertEqual(cm.exception.code, "bad-stack")
+
+
+class StackCli(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self.tmp.name)
+        self.addCleanup(self.tmp.cleanup)
+        self.img = self.dir / "pic.png"
+        imgio.save(picture(), self.img)
+        self.stack = self.dir / "stack.json"
+
+    def test_add_render_disable_render(self):
+        code, _o, _e = run_cli("patch", str(self.img), "--stack", str(self.stack), "--add",
+                               "--patch", "region:box=0x0x32x64;id:darken;fill:color=000000")
+        self.assertEqual(code, 0)
+        self.assertTrue(self.stack.exists())
+        target = self.dir / "out.png"
+        code, _o, _e = run_cli("patch", str(self.img), "--stack", str(self.stack), "--out", str(target))
+        self.assertEqual(code, 0)
+        self.assertEqual(imgio.load(target).getpixel((0, 0)), (0, 0, 0, 255))
+        code, _o, _e = run_cli("patch", str(self.img), "--stack", str(self.stack), "--disable", "darken")
+        self.assertEqual(code, 0)
+        code, _o, _e = run_cli("patch", str(self.img), "--stack", str(self.stack), "--out", str(target))
+        self.assertEqual(code, 0)
+        self.assertEqual(imgio.load(target).getpixel((0, 0)), RED)
+
+
 if __name__ == "__main__":
     unittest.main()
