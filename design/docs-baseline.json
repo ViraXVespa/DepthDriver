@@ -112,6 +112,12 @@
         "issue": "#276"
       },
       {
+        "from": 30734,
+        "to": 30735,
+        "reason": "the generated cure in the walkthrough's course: the code-map render's lines and the roadmap render's badge line (DD #1783)",
+        "issue": "#1783"
+      },
+      {
         "from": 30728,
         "to": 30729,
         "reason": "README.md rises one byte: the roadmap board-count line remade at GameRight main f9fc603d (PR #1981, the docs split); the regeneration under DD #2807 carries the raise",
@@ -205,7 +211,7 @@
   },
   {
     "path": "design/code-map.md",
-    "bytes": 15037,
+    "bytes": 15053,
     "raises": [
       {
         "from": 12272,
@@ -446,6 +452,12 @@
         "to": 15037,
         "reason": "the rig seat (DD #2709): the code-map rows name the three new files",
         "issue": "#2709"
+      },
+      {
+        "from": 15037,
+        "to": 15053,
+        "reason": "the generated cure in the walkthrough's course: the code-map render's lines and the roadmap render's badge line (DD #1783)",
+        "issue": "#1783"
       }
     ]
   },
@@ -941,7 +953,7 @@
   },
   {
     "path": "design/suite-map.md",
-    "bytes": 18904,
+    "bytes": 18962,
     "raises": [
       {
         "from": null,
@@ -1032,6 +1044,12 @@
         "to": 18904,
         "reason": "DD #2543's sound cues on the third merged pair: sizes re-derived from the merged tree against the two landings' recorded claims",
         "issue": "#2543"
+      },
+      {
+        "from": 18904,
+        "to": 18962,
+        "reason": "the suite record names the walkthrough's test module (DD #1783)",
+        "issue": "#1783"
       }
     ]
   },
@@ -1045,7 +1063,7 @@
   },
   {
     "path": "docs/CONFIG.md",
-    "bytes": 26841,
+    "bytes": 27232,
     "raises": [
       {
         "from": 16885,
@@ -1124,6 +1142,12 @@
         "to": 26841,
         "reason": "the job-execution pair (issues #1896, #1878): growth declared per path in design/baseline-growth.d/1896-1878-job-execution-pair.json",
         "issue": "#1896"
+      },
+      {
+        "from": 26841,
+        "to": 27232,
+        "reason": "the init walkthrough (DD #1783): a new module at its built size, the CLI wiring in main.py, the CONFIG.md [uses] writer note",
+        "issue": "#1783"
       }
     ]
   },

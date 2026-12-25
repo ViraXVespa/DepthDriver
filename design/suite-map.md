@@ -127,6 +127,7 @@ line.
 | test_imaging | Imaging | `tests/unit/test_imaging.py` |
 | test_imaging_mask | Imaging | `tests/unit/test_imaging_mask.py` |
 | test_img_colour_args | Imaging | `tests/unit/test_img_colour_args.py` |
+| test_init_walk | CLI | `tests/unit/test_init_walk.py` |
 | test_index_doc | Repo tooling | `tests/unit/test_index_doc.py` |
 | test_ingest | Package shell | `tests/unit/test_ingest.py` |
 | test_item_view | Smoke | `tests/unit/test_item_view.py` |

@@ -98,8 +98,20 @@
     ]
   },
   {
+    "path": "depthdriver/cli/init_walk.py",
+    "bytes": 12716,
+    "raises": [
+      {
+        "from": null,
+        "to": 12716,
+        "reason": "the init walkthrough (DD #1783): a new module at its built size, the CLI wiring in main.py, the CONFIG.md [uses] writer note",
+        "issue": "#1783"
+      }
+    ]
+  },
+  {
     "path": "depthdriver/cli/main.py",
-    "bytes": 83922,
+    "bytes": 87521,
     "raises": [
       {
         "from": 51536,
@@ -226,6 +238,12 @@
         "to": 83922,
         "reason": "DD #2715: the refusal answer form grows the agent backend, the run-answer CLI, the MCP generate_answer surface and the generate job's record",
         "issue": "#2715"
+      },
+      {
+        "from": 83922,
+        "to": 87521,
+        "reason": "the init walkthrough (DD #1783): a new module at its built size, the CLI wiring in main.py, the CONFIG.md [uses] writer note",
+        "issue": "#1783"
       }
     ]
   },
