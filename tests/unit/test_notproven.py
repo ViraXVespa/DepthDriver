@@ -86,8 +86,11 @@ class GapDispositions(unittest.TestCase):
 
     def test_the_template_carries_a_scene_role(self):
         # #1813's given half: the shipped template's checks.yaml had no
-        # scene/layout role; the scene role now stands, and every check
-        # it names resolves in the file's own fix library.
+        # scene/layout role; the scene role now stands, composed of the
+        # starter library's standing checks (the library's set is the
+        # review machinery's own — new ids are its build, not a
+        # template edit), and every check it names resolves there. The
+        # layout-specific measures stand written down, above.
         import yaml
         path = (Path(__file__).resolve().parents[2] / "depthdriver" / "templates"
                 / "game" / "depthdriver" / "style" / "checks.yaml")
@@ -96,8 +99,8 @@ class GapDispositions(unittest.TestCase):
         ids = [c["id"] for c in scene["checks"]]
         for check_id in ids:
             self.assertIn(check_id, doc["fix_library"])
-        self.assertIn("landmark", ids)
-        self.assertIn("layout", ids)
+        self.assertIn("place", ids)
+        self.assertIn("fills", ids)
 
     def test_a_tune_report_carries_the_list(self):
         from depthdriver.drivers import tune as T

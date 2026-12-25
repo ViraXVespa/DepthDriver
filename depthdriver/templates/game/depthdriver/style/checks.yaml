@@ -43,15 +43,6 @@ fix_library:
   attachment:
     add: Held items sit in the hand, parts join where they should, and feet rest on the floor.
     negative: floating item, item not in hand, detached part, feet off the floor, feet floating
-  landmark:
-    add: The scene's landmark stands where the layout put it, visible and recognisable.
-    negative: missing landmark, hidden landmark, landmark moved
-  path_clear:
-    add: A route through the scene can be followed from entry to exit.
-    negative: blocked path, broken path, path lost in detail
-  layout:
-    add: The painted scene keeps the layout it was painted from — its places, paths, and open areas sit where the layout put them.
-    negative: moved landmark, rerouted path, filled open area, scenery over the layout
 roles:
   isolated:
     flow: prompt
@@ -120,14 +111,14 @@ roles:
     checks:
     - id: place
       fail_if: There is not a view of a location.
-    - id: landmark
-      fail_if: The scene's landmark is missing, hidden, or not recognisable.
-    - id: path_clear
-      fail_if: The route through the scene cannot be followed — blocked, broken, or lost in the detail.
-    - id: layout
-      fail_if: The painted scene moves the layout's places — a landmark, a path, or an open area sits where the layout did not put it.
+    - id: fills
+      fail_if: The painting does not reach all four edges — a plate covers its frame.
+    - id: scale
+      fail_if: The things in the scene are far too big or far too small next to each other.
     - id: no_text
       fail_if: Letters, numbers, or labels are drawn.
+    - id: no_border
+      fail_if: A frame or border is drawn around the picture.
   ref-fill:
     flow: prompt
     about: "A generated reference picture for a subject's ref pool: one slot of its planned tree, made from its sample source. The fill's own ask rides along as prompt checks — the picture must show the thing the slot names."

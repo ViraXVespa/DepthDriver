@@ -11,12 +11,13 @@ the outline closed around the figure — are code checks' business,
 not a picture review's at small size, and no code check judges
 them yet; the review's notProven list now says so where its
 verdicts are read. For scenes and maps as data (issue #1813): the
-shipped template's picture checklists gain a scene role — its
-landmark standing, its path followable, its painted places
-keeping the layout — where they had no scene or layout role at
-all; and the two measures that still do not exist stand written
-down — no check compares a scene plate against its layout guide
-(the review's list), and no check runs an edit-locality
-comparison over the tune loop's edits, though the region-patch
-verify counts exactly that for patch edits (the tune loop's
-list).
+shipped template's picture checklists gain a scene role — a
+painted plate over a declared layout, judged by the starter
+library's standing checks (a view of the location, the painting
+reaching all four edges, things at a plausible scale) — where
+they had no scene or layout role at all; and the measures that
+still do not exist stand written down — no check compares a
+scene plate against its layout guide (the review's list), and
+no check runs an edit-locality comparison over the tune loop's
+edits, though the region-patch verify counts exactly that for
+patch edits (the tune loop's list).
