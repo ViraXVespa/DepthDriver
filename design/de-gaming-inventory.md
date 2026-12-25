@@ -154,7 +154,7 @@ acceptance does not double-claim it.
   `design/story-scenes.md` (55): **rewrite**, riding #1790's
   reorientation.
 - Records of the shipped game's own work — `design/roadmap.yaml`
-  (75; its subject is WhatDwellsBelow's release), `design/game-data.md`
+  (75; its subject is the shipped game's release), `design/game-data.md`
   (75), `design/dialogue-choices.md` (60), the baseline records:
   **stays/history** — these describe a game that exists; their 'game'
   is a fact, not a default.
