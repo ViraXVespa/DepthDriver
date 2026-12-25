@@ -839,7 +839,7 @@
   },
   {
     "path": "design/story-scenes.md",
-    "bytes": 51503,
+    "bytes": 53098,
     "raises": [
       {
         "from": 20357,
@@ -936,6 +936,12 @@
         "to": 51503,
         "reason": "Grouping 14 slice 7: the scene-level notation pass beside the per-panel check, and the design record (DD #2623)",
         "issue": "#2623"
+      },
+      {
+        "from": 51503,
+        "to": 53098,
+        "reason": "Grouping 23 slice 2 (DD #2554): the lock schedule, its resolution and scene check, the design record, and their tests grow the files they stand in",
+        "issue": "#2554"
       }
     ]
   },

@@ -955,7 +955,7 @@
   },
   {
     "path": "depthdriver/data/__init__.py",
-    "bytes": 260399,
+    "bytes": 263891,
     "raises": [
       {
         "from": 161972,
@@ -1142,6 +1142,12 @@
         "to": 260399,
         "reason": "Grouping 14 slice 7: the scene-level notation pass beside the per-panel check, and the design record (DD #2623)",
         "issue": "#2623"
+      },
+      {
+        "from": 260399,
+        "to": 263891,
+        "reason": "Grouping 23 slice 2 (DD #2554): the lock schedule, its resolution and scene check, the design record, and their tests grow the files they stand in",
+        "issue": "#2554"
       }
     ]
   },
@@ -3138,7 +3144,7 @@
   },
   {
     "path": "depthdriver/style/film.py",
-    "bytes": 36024,
+    "bytes": 36820,
     "raises": [
       {
         "from": null,
@@ -3205,6 +3211,12 @@
         "to": 36024,
         "reason": "Grouping 14 slice 6: the scene details table, its packet data read and scene check, and the design record (DD #2581)",
         "issue": "#2581"
+      },
+      {
+        "from": 36024,
+        "to": 36820,
+        "reason": "Grouping 23 slice 2 (DD #2554): the lock schedule, its resolution and scene check, the design record, and their tests grow the files they stand in",
+        "issue": "#2554"
       }
     ]
   },
@@ -4324,13 +4336,19 @@
   },
   {
     "path": "tests/unit/test_panel_film.py",
-    "bytes": 32209,
+    "bytes": 34458,
     "raises": [
       {
         "from": null,
         "to": 32209,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
+      },
+      {
+        "from": 32209,
+        "to": 34458,
+        "reason": "Grouping 23 slice 2 (DD #2554): the lock schedule, its resolution and scene check, the design record, and their tests grow the files they stand in",
+        "issue": "#2554"
       }
     ]
   },
@@ -4600,13 +4618,19 @@
   },
   {
     "path": "tests/unit/test_scene_panels.py",
-    "bytes": 39108,
+    "bytes": 42245,
     "raises": [
       {
         "from": null,
         "to": 39108,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
+      },
+      {
+        "from": 39108,
+        "to": 42245,
+        "reason": "Grouping 23 slice 2 (DD #2554): the lock schedule, its resolution and scene check, the design record, and their tests grow the files they stand in",
+        "issue": "#2554"
       }
     ]
   },
