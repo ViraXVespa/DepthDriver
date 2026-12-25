@@ -1,5 +1,6 @@
 bump: patch
 ship: no
+kind: changed
 
 The docs-size dupes read stands resolved (issue #2685): every
 sentence of 60+ characters that stood in two or more docs is now
