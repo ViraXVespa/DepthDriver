@@ -9,7 +9,15 @@
   },
   {
     "path": "depthdriver/audio_ingest.py",
-    "bytes": 42511
+    "bytes": 42917,
+    "raises": [
+      {
+        "from": 42511,
+        "to": 42917,
+        "reason": "the project flag's stated form across the CLI parsers (DD #1785 piece 1)",
+        "issue": "#1785"
+      }
+    ]
   },
   {
     "path": "depthdriver/bench/runner.py",
@@ -45,7 +53,7 @@
   },
   {
     "path": "depthdriver/brand.py",
-    "bytes": 29938,
+    "bytes": 29964,
     "raises": [
       {
         "from": null,
@@ -58,6 +66,12 @@
         "to": 29938,
         "reason": "brand check glyph coverage: brand.py gains the sfnt cmap reader and the glyph-coverage leg of the prove check, judging a surface's rendered text against the faces that render it",
         "issue": "#2148"
+      },
+      {
+        "from": 29938,
+        "to": 29964,
+        "reason": "the project flag's stated form across the CLI parsers (DD #1785 piece 1)",
+        "issue": "#1785"
       }
     ]
   },
@@ -111,7 +125,7 @@
   },
   {
     "path": "depthdriver/cli/main.py",
-    "bytes": 91020,
+    "bytes": 91335,
     "raises": [
       {
         "from": 51536,
@@ -256,6 +270,12 @@
         "to": 91020,
         "reason": "the doctor's Blender verdict scoped to what the project calls for (DD #2504)",
         "issue": "#2504"
+      },
+      {
+        "from": 91020,
+        "to": 91335,
+        "reason": "the project flag's stated form across the CLI parsers (DD #1785 piece 1)",
+        "issue": "#1785"
       }
     ]
   },
@@ -955,7 +975,7 @@
   },
   {
     "path": "depthdriver/data/__init__.py",
-    "bytes": 263891,
+    "bytes": 271657,
     "raises": [
       {
         "from": 161972,
@@ -1145,15 +1165,27 @@
       },
       {
         "from": 260399,
-        "to": 263891,
-        "reason": "Grouping 23 slice 2 (DD #2554): the lock schedule, its resolution and scene check, the design record, and their tests grow the files they stand in",
+        "to": 268164,
+        "reason": "Grouping 23 slice 1 (DD #2553, DD #2584): the lettering and fills tables, their resolution and scene checks, the design record, and their tests grow the files they stand in",
+        "issue": "#2553"
+      },
+      {
+        "from": 268164,
+        "to": 268165,
+        "reason": "Grouping 23 slice 1 (DD #2553, DD #2584): the lettering and fills tables, their resolution and scene checks, the design record, and their tests grow the files they stand in",
+        "issue": "#2553"
+      },
+      {
+        "from": 268165,
+        "to": 271657,
+        "reason": "Grouping 23 slice 2 (DD #2554) merged over slice 1's landing: the lock schedule's growth re-banked record by record under the current pair",
         "issue": "#2554"
       }
     ]
   },
   {
     "path": "depthdriver/data/cli.py",
-    "bytes": 119512,
+    "bytes": 121205,
     "raises": [
       {
         "from": 103812,
@@ -1232,6 +1264,12 @@
         "to": 119512,
         "reason": "DD #2547: subject creation provenance \u2014 the stamp in Store.create, its by plumbing through the data layer, the MCP create tool and the CLI, and the design record's statement of the pair",
         "issue": "#2547"
+      },
+      {
+        "from": 119512,
+        "to": 121205,
+        "reason": "the project flag's stated form across the CLI parsers (DD #1785 piece 1)",
+        "issue": "#1785"
       }
     ]
   },
@@ -1625,13 +1663,19 @@
   },
   {
     "path": "depthdriver/glyphs.py",
-    "bytes": 25816,
+    "bytes": 25845,
     "raises": [
       {
         "from": 25639,
         "to": 25816,
         "reason": "the glyphs CLI handlers gain their ValueError catches (issue #1836): _cmd_render and _cmd_add print the one-line refusal and return 1 instead of letting the traceback escape",
         "issue": "#1836"
+      },
+      {
+        "from": 25816,
+        "to": 25845,
+        "reason": "the project flag's stated form across the CLI parsers (DD #1785 piece 1)",
+        "issue": "#1785"
       }
     ]
   },
@@ -1691,7 +1735,7 @@
   },
   {
     "path": "depthdriver/imaging/cli.py",
-    "bytes": 129989,
+    "bytes": 130018,
     "raises": [
       {
         "from": 118368,
@@ -1734,6 +1778,12 @@
         "to": 129989,
         "reason": "region patches, piece 3 (issue #2308): the state-set form \u2014 the stack record and its verb surface in regionpatch.py and cli.py, and the build's own test growth",
         "issue": "#2308"
+      },
+      {
+        "from": 129989,
+        "to": 130018,
+        "reason": "the merge composition at piece 1's landing: the two landings' rises compose in imaging/cli.py and the generated index (DD #1785 piece 1)",
+        "issue": "#1785"
       }
     ]
   },
@@ -2253,7 +2303,7 @@
   },
   {
     "path": "depthdriver/ops/cli.py",
-    "bytes": 16790,
+    "bytes": 16822,
     "raises": [
       {
         "from": 15690,
@@ -2266,6 +2316,12 @@
         "to": 16790,
         "reason": "dd ops presets names an unreadable style/filters.yaml and still lists the shipped presets (issue #1856)",
         "issue": "#1856"
+      },
+      {
+        "from": 16790,
+        "to": 16822,
+        "reason": "the project flag's stated form across the CLI parsers (DD #1785 piece 1)",
+        "issue": "#1785"
       }
     ]
   },
@@ -3144,7 +3200,7 @@
   },
   {
     "path": "depthdriver/style/film.py",
-    "bytes": 36820,
+    "bytes": 38036,
     "raises": [
       {
         "from": null,
@@ -3214,8 +3270,14 @@
       },
       {
         "from": 36024,
-        "to": 36820,
-        "reason": "Grouping 23 slice 2 (DD #2554): the lock schedule, its resolution and scene check, the design record, and their tests grow the files they stand in",
+        "to": 37240,
+        "reason": "Grouping 23 slice 1 (DD #2553, DD #2584): the lettering and fills tables, their resolution and scene checks, the design record, and their tests grow the files they stand in",
+        "issue": "#2553"
+      },
+      {
+        "from": 37240,
+        "to": 38036,
+        "reason": "Grouping 23 slice 2 (DD #2554) merged over slice 1's landing: the lock schedule's growth re-banked record by record under the current pair",
         "issue": "#2554"
       }
     ]
@@ -3282,7 +3344,7 @@
   },
   {
     "path": "depthdriver/style/panels.py",
-    "bytes": 54158,
+    "bytes": 58962,
     "raises": [
       {
         "from": null,
@@ -3367,6 +3429,18 @@
         "to": 54158,
         "reason": "Grouping 14 slice 6: the scene details table, its packet data read and scene check, and the design record (DD #2581)",
         "issue": "#2581"
+      },
+      {
+        "from": 54158,
+        "to": 58961,
+        "reason": "Grouping 23 slice 1 (DD #2553, DD #2584): the lettering and fills tables, their resolution and scene checks, the design record, and their tests grow the files they stand in",
+        "issue": "#2553"
+      },
+      {
+        "from": 58961,
+        "to": 58962,
+        "reason": "Grouping 23 slice 1 (DD #2553, DD #2584): the lettering and fills tables, their resolution and scene checks, the design record, and their tests grow the files they stand in",
+        "issue": "#2553"
       }
     ]
   },
@@ -3400,7 +3474,15 @@
   },
   {
     "path": "depthdriver/video_ingest.py",
-    "bytes": 31131
+    "bytes": 31363,
+    "raises": [
+      {
+        "from": 31131,
+        "to": 31363,
+        "reason": "the project flag's stated form across the CLI parsers (DD #1785 piece 1)",
+        "issue": "#1785"
+      }
+    ]
   },
   {
     "path": "depthdriver/voice_embed.py",
@@ -3424,13 +3506,19 @@
   },
   {
     "path": "tests/e2e/pages_demo.py",
-    "bytes": 32265,
+    "bytes": 32854,
     "raises": [
       {
         "from": null,
         "to": 32265,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
+      },
+      {
+        "from": 32265,
+        "to": 32854,
+        "reason": "the walk cure's two re-derived expectations grow tests/e2e/pages_demo.py by 589 bytes against its baselined size",
+        "issue": "#2819"
       }
     ]
   },
@@ -3448,13 +3536,19 @@
   },
   {
     "path": "tests/unit/test_agentrun.py",
-    "bytes": 12688,
+    "bytes": 12694,
     "raises": [
       {
         "from": null,
         "to": 12688,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
+      },
+      {
+        "from": 12688,
+        "to": 12694,
+        "reason": "the project flag's stated form across the CLI parsers (DD #1785 piece 1)",
+        "issue": "#1785"
       }
     ]
   },
@@ -3676,7 +3770,7 @@
   },
   {
     "path": "tests/unit/test_cli.py",
-    "bytes": 35058,
+    "bytes": 35716,
     "raises": [
       {
         "from": null,
@@ -3695,6 +3789,12 @@
         "to": 35058,
         "reason": "the doctor's Blender verdict scoped to what the project calls for (DD #2504)",
         "issue": "#2504"
+      },
+      {
+        "from": 35058,
+        "to": 35716,
+        "reason": "the project flag's stated form across the CLI parsers (DD #1785 piece 1)",
+        "issue": "#1785"
       }
     ]
   },
@@ -3736,13 +3836,19 @@
   },
   {
     "path": "tests/unit/test_config.py",
-    "bytes": 60412,
+    "bytes": 60806,
     "raises": [
       {
         "from": null,
         "to": 60412,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
+      },
+      {
+        "from": 60412,
+        "to": 60806,
+        "reason": "the project flag's stated form across the CLI parsers (DD #1785 piece 1)",
+        "issue": "#1785"
       }
     ]
   },
@@ -4204,13 +4310,19 @@
   },
   {
     "path": "tests/unit/test_mcp.py",
-    "bytes": 102120,
+    "bytes": 102126,
     "raises": [
       {
         "from": null,
         "to": 102120,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
+      },
+      {
+        "from": 102120,
+        "to": 102126,
+        "reason": "the project flag's stated form across the CLI parsers (DD #1785 piece 1)",
+        "issue": "#1785"
       }
     ]
   },
@@ -4336,7 +4448,7 @@
   },
   {
     "path": "tests/unit/test_panel_film.py",
-    "bytes": 34458,
+    "bytes": 37490,
     "raises": [
       {
         "from": null,
@@ -4346,8 +4458,14 @@
       },
       {
         "from": 32209,
-        "to": 34458,
-        "reason": "Grouping 23 slice 2 (DD #2554): the lock schedule, its resolution and scene check, the design record, and their tests grow the files they stand in",
+        "to": 35241,
+        "reason": "Grouping 23 slice 1 (DD #2553, DD #2584): the lettering and fills tables, their resolution and scene checks, the design record, and their tests grow the files they stand in",
+        "issue": "#2553"
+      },
+      {
+        "from": 35241,
+        "to": 37490,
+        "reason": "Grouping 23 slice 2 (DD #2554) merged over slice 1's landing: the lock schedule's growth re-banked record by record under the current pair",
         "issue": "#2554"
       }
     ]
@@ -4618,7 +4736,7 @@
   },
   {
     "path": "tests/unit/test_scene_panels.py",
-    "bytes": 42245,
+    "bytes": 47864,
     "raises": [
       {
         "from": null,
@@ -4628,8 +4746,14 @@
       },
       {
         "from": 39108,
-        "to": 42245,
-        "reason": "Grouping 23 slice 2 (DD #2554): the lock schedule, its resolution and scene check, the design record, and their tests grow the files they stand in",
+        "to": 44338,
+        "reason": "Grouping 23 slice 1 (DD #2553, DD #2584): the lettering and fills tables, their resolution and scene checks, the design record, and their tests grow the files they stand in",
+        "issue": "#2553"
+      },
+      {
+        "from": 44338,
+        "to": 47864,
+        "reason": "Grouping 23 slice 2 (DD #2554) merged over slice 1's landing: the lock schedule's growth re-banked record by record under the current pair",
         "issue": "#2554"
       }
     ]

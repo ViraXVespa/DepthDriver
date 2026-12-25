@@ -672,6 +672,74 @@ class SceneDetails(FilmCase):
                          self.segment("caught")["prompt"])
 
 
+class LetteringAndFill(FilmCase):
+    """Issues #2553, #2584: a panel's lettering rides its segment
+    as data — its key, text, typesetting direction and timing —
+    and is never spoken into the prompt, because text is typeset,
+    never generated into art. A panel's generative fill rides as
+    data too, and speaks in the prompt under its own label: the
+    packet's one sanctioned invention, inside the detail layer."""
+
+    def setUp(self):
+        super().setUp()
+        doc = self.store.load("caught-at-the-bins")
+        doc["sections"]["panels"]["data"] = {
+            "panels": PANELS,
+            "lettering": [
+                {"panel": "bins", "key": "count", "text": "3",
+                 "face": "a condensed grotesque", "weight": "black",
+                 "placement": "centred", "scale": 2, "hold": 1.5,
+                 "enter": "type-on", "exit": "fade"},
+                {"panel": "bins", "key": "word", "text": "DAWN"}],
+            "fills": [
+                {"panel": "bins",
+                 "latitude": "shadows and background detail"}]}
+        self.store.save(doc)
+        self.doc = self.store.load("caught-at-the-bins")
+        self.approve_picture("bins")
+        self.approve_picture("caught")
+
+    def segment(self, panel):
+        plan = film_comp.compile_scene(self.game, self.store,
+                                       self.doc, "panels")
+        return next(s for s in plan["segments"]
+                    if s["panel"] == panel)
+
+    def test_the_lettering_rides_the_segment_as_data(self):
+        self.assertEqual(self.segment("bins")["lettering"], [
+            {"key": "count", "text": "3",
+             "face": "a condensed grotesque", "weight": "black",
+             "placement": "centred", "enter": "type-on",
+             "exit": "fade", "scale": 2, "hold": 1.5},
+            {"key": "word", "text": "DAWN"}])
+
+    def test_the_lettering_is_never_spoken(self):
+        prompt = self.segment("bins")["prompt"]
+        self.assertNotIn("DAWN", prompt)
+        self.assertNotIn("condensed grotesque", prompt)
+
+    def test_a_panel_with_no_lettering_carries_none(self):
+        segment = self.segment("caught")
+        self.assertNotIn("lettering", segment)
+        self.assertNotIn("fill", segment)
+
+    def test_the_fill_rides_as_data_and_speaks_its_latitude(self):
+        segment = self.segment("bins")
+        self.assertEqual(segment["fill"],
+                         {"latitude": "shadows and background detail"})
+        self.assertIn("Detail fill: shadows and background detail.",
+                      segment["prompt"])
+
+    def test_the_still_words_carry_the_fill_but_not_the_lettering(self):
+        fields = self.doc["sections"]["panels"]["data"]
+        row = panel_comp.panel_row(fields, "bins")
+        words = panel_comp.panel_words(self.game, self.store, "bins",
+                                       row, fields=fields)
+        self.assertIn("Detail fill: shadows and background detail.",
+                      words)
+        self.assertNotIn("DAWN", words)
+
+
 class LockSchedule(FilmCase):
     """Issue #2554: the scene's lock schedule resolves per panel —
     a layer's home lock from the scene's start, a switch holding

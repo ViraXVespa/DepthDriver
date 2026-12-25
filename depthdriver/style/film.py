@@ -89,6 +89,15 @@ What the compile names but does not invent:
   is fed both frames; a route that takes one is fed the first frame
   alone, and the segment's standing last frame is named as unfed —
   never silently dropped.
+- A panel's lettering (issue #2553) rides its segment as data,
+  beside its details: each piece's key and text with the typesetting
+  direction and timing it states — the legs that typeset and
+  composite read it exactly, and nothing speaks it in a prompt,
+  because text is typeset, never generated into art. A panel's
+  declared generative fill (issue #2584) rides as data too, beside
+  its spoken sentence in the prompt: the declaration itself, so an
+  executing leg can tell the detail it must hold constant from the
+  detail it is being asked to invent.
 - A panel's standing locks (issue #2554) resolve at compile time
   too: the scene's lock schedule read for the panel — its layers'
   home locks and the switches that have landed by it — carried on
@@ -600,6 +609,19 @@ def _segment(game, store, doc: dict, step: str, rows: list[dict], row: dict,
         # format the executing legs read exactly, never words the
         # prompt speaks.
         segment["details"] = details
+    lettering = panel_comp.panel_lettering(fields, panel)
+    if lettering:
+        # The panel's lettering (issue #2553), carried as data
+        # only, on the same rule as the details: the text and its
+        # typesetting direction are typeset by the tooling, never
+        # generated into art and never spoken in the prompt.
+        segment["lettering"] = lettering
+    fill = panel_comp.panel_fill(fields, panel)
+    if fill:
+        # The panel's generative fill declaration (issue #2584),
+        # carried as data beside its spoken sentence: the latitude
+        # the detail pass is sanctioned to invent within.
+        segment["fill"] = fill
     animations = panel_comp.animation_data(fields, panel)
     if animations:
         # The panel's authored animation as structure (issues
