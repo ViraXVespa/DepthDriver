@@ -35,6 +35,7 @@ from pathlib import Path
 from typing import Callable
 
 from depthdriver.comfy.client import ComfyCancelled
+from depthdriver.core.notproven import TUNE_NOT_PROVEN, attach
 from depthdriver.drivers import proportion
 from depthdriver.drivers import review as vision
 
@@ -156,6 +157,7 @@ def run_tune(checks_doc: dict, image: Path, role: str, dest: Path, review: Calla
         if got.resolve() != target.resolve():
             shutil.copy2(got, target)
         current = target
+    attach(report, TUNE_NOT_PROVEN)
     _write_report(dest, report)
     from depthdriver import telemetry
 
@@ -242,5 +244,11 @@ def _write_report(dest: Path, report: dict) -> None:
         note = step.get("note") or ""
         if action or note:
             lines.append(f"Action: {action}. {note}".rstrip())
+        lines.append("")
+    if report.get("notProven"):
+        lines.append("## Not proven")
+        lines.append("")
+        for entry in report["notProven"]:
+            lines.append(f"- {entry}")
         lines.append("")
     (dest / "report.md").write_text("\n".join(lines), encoding="utf-8")

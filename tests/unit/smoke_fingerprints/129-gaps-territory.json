@@ -1,0 +1,18 @@
+{
+  "issues": [
+    "#1809",
+    "#1811",
+    "#1812",
+    "#1814"
+  ],
+  "note": "The fingerprints the cases carried until the GAP write-down (issues #1809, #1811, #1812, #1814): the drivers' not-proven lists now stand written down in the owning checkers \u2014 REVIEW_NOT_PROVEN and the new TUNE_NOT_PROVEN in depthdriver/core/notproven.py, ANIM_QA_NOT_PROVEN beside them, and the tune report carrying its list \u2014 and those files stand in the exercised code the derivation reads, so the cases' fingerprints moved. No judge's read changes: the gaps stand declared not proven, which is what the lists say. Entries recorded under the old fingerprints read stale and are owed one re-run under the code as it now stands.",
+  "pin": "PRE_GAPS_TERRITORY_ACTION_FINGERPRINTS",
+  "seq": 129,
+  "supersedes": {
+    "action:review": "2584241af97646ae",
+    "action:sheet": "8e87f5f2e6048bb0",
+    "action:tune": "20b76f06464593d2"
+  },
+  "values": {},
+  "values_unrecorded": true
+}

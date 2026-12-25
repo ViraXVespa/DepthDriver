@@ -199,6 +199,11 @@ doors:
     systems: [Drivers]
     # jobs: none — one recipe, taken whole — its steps are one mechanism, not parts.
     jobs: {}
+  de-gaming-inventory:
+    file: design/de-gaming-inventory.md
+    read_when: "the de-gaming audit's classified inventory: every place 'game' is the default framing, and the #1785 rework's split into reviewable pieces"
+    # jobs: none — one audit record, taken whole — its surfaces are the inventory's, and they stand or fall together.
+    jobs: {}
   derivations:
     file: design/derivations.md
     read_when: "per-model derivations of the direction vocabulary: the data form, its application at the film compile, and tuning findings landing as derivations"

@@ -37,6 +37,17 @@ REVIEW_NOT_PROVEN = [
     "Whether the picture faces the way the game needs, beyond what the checklist itself asks.",
     "Whether the picture matches its neighbours — the other views, frames and subjects around it.",
     "Whether the style matches beyond the traits the checklist lists.",
+    "Which of several passing takes is the best — the review passes or fails one picture at a time; it does not rank the takes that pass against each other.",
+    "Whether mirroring a facing is safe for the subject's handedness — nothing checks the asymmetric details a mirror would swap (a scar, a held item, a hair parting) before one facing is mirrored from another.",
+]
+
+# The auto-tune loop (drivers/tune.py run_tune): the report records the
+# turns and the verdict the checklist gave; the loop's own shape — one
+# still at a time, edit turns only — bounds what a finished tune proves.
+TUNE_NOT_PROVEN = [
+    "Whether a failed frame should have been redrawn against its guide instead of edited — the loop's only turn edits the newest still with a fix sentence; it has no redraw-against-the-guide turn.",
+    "Whether an edit holds against the frames around the frame it changed — the loop edits one still at a time and never sees the sequence that frame sits in.",
+    "Whether a dressed layer stayed on the body it dresses — no check measures layer pixels outside the body area or body pixels leaking into the layer; a dressing edit is judged by the still review alone.",
 ]
 
 # The studio Verify list (studio/backend.py Backend.verify): a Working mark is
@@ -70,6 +81,8 @@ ANIM_QA_NOT_PROVEN = [
     "Whether a detached blob the island check counts is a mistake — a thrown item, a projectile or a companion is legitimately separate from the body; the check counts and sizes islands, a person judges them.",
     "Whether the subject is the right subject, drawn well — the drift checks measure agreement with the clip's own reference frame, so a clip that is wrong the same way in every frame passes them.",
     "Whether the art reads at game size beyond contrast and silhouette survival — the readability check measures those two at the downscaled size, not whether a player can tell what the sprite is.",
+    "Whether the clip performs the action that was asked for — the checks measure frame-to-frame agreement, never what action the motion performs.",
+    "Whether a dressed layer still matches the item picture it was dressed from — the drift checks compare frames with the clip's own reference frame, not with a picture outside the clip.",
 ]
 
 # The staged-frame measures (imaging/stageqa.py check_stage): staging
