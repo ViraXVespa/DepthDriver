@@ -1,4 +1,4 @@
-"""The `dd` command: init, check, doctor, migrate, profiles, studio, build-list, status, run, run-answer, keyset, img, clip, mesh, ops, data, mcp, scenarios, smoke, bench, sizes, golden, ingest, video, audio, glyphs, brand, godot, setup, nodes, telemetry, version."""
+"""The `dd` command: init, check, doctor, migrate, profiles, studio, build-list, skills, status, run, run-answer, keyset, img, clip, mesh, ops, data, mcp, scenarios, smoke, bench, sizes, golden, ingest, video, audio, glyphs, brand, godot, setup, nodes, telemetry, version."""
 from __future__ import annotations
 
 import argparse
@@ -19,7 +19,7 @@ from depthdriver.config.host import host_path, load_host, who, write_template
 from depthdriver.config.load import load_game
 from depthdriver.config.uses import effective_uses
 from depthdriver.config.schema import validate
-from depthdriver.core import buildlist, catalog, profiles
+from depthdriver.core import buildlist, catalog, profiles, skills as skills_mod
 from depthdriver.core.check import run_check
 from depthdriver.core.status import Status
 from depthdriver.core.store import Layout, Store
@@ -1262,6 +1262,27 @@ def cmd_build_list(args) -> int:
     return _write_or_check(lay.build, text, args.check)
 
 
+# ---- agent skills (issue #1802) ------------------------------------------------------------
+
+def cmd_skills(args) -> int:
+    game, _ = _game(args)
+    lay = Layout.real(game)
+    text = skills_mod.skills_markdown(game)
+    if args.print:
+        sys.stdout.write(text)
+        return 0
+    path = lay.skills
+    if args.check:
+        if not path.is_file() or path.read_text(encoding="utf-8") != text:
+            print(f"{path} is stale. Run `dd skills` and commit it.")
+            return 1
+        print(f"{path} is current")
+        return 0
+    changed = buildlist.write_if_changed(path, text)
+    print(f"{'wrote' if changed else 'unchanged'} {path}")
+    return 0
+
+
 def cmd_status(args) -> int:
     game, _ = _game(args)
     lay = Layout.real(game)
@@ -1705,6 +1726,11 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--check", action="store_true", help="fail when the file is stale instead of writing it")
     s.add_argument("--print", action="store_true", help="print the list instead of writing it")
     s.set_defaults(fn=cmd_build_list)
+    s = sub.add_parser("skills", help="write the game's depthdriver/SKILLS.md — the project-aware agent skills, generated from its setup")
+    s.add_argument("--game")
+    s.add_argument("--check", action="store_true", help="fail when the file is stale instead of writing it")
+    s.add_argument("--print", action="store_true", help="print the skills instead of writing them")
+    s.set_defaults(fn=cmd_skills)
     s = sub.add_parser("status", help="list the game's Working / Broken marks and notes (read only)")
     s.add_argument("--project", "--game", dest="game")
     s.set_defaults(fn=cmd_status)

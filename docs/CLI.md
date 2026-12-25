@@ -25,6 +25,7 @@ loads the installed package anyway (issue #1867). The same goes for a
 | `dd profiles` | list the hardware profiles and what each one runs |
 | `dd studio` | start the phone studio |
 | `dd build-list` | write the project's depthdriver/BUILD.md |
+| `dd skills` | write the game's depthdriver/SKILLS.md — the project-aware agent skills, generated from its setup |
 | `dd status` | list the game's Working / Broken marks and notes (read only) |
 | `dd run` | run one workflow for a subject step on its route (the local ComfyUI route needs ComfyUI; --dry-run does not; --backend runs it as a job of record) |
 | `dd run-answer` | answer an agent-route run's request with the artifacts you made (issue #1808), or with your route's refusal when your tools declined it (issue #2715) |
