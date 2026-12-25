@@ -937,7 +937,7 @@
   },
   {
     "path": "depthdriver/data/__init__.py",
-    "bytes": 250588,
+    "bytes": 253940,
     "raises": [
       {
         "from": 161972,
@@ -1112,6 +1112,12 @@
         "to": 250588,
         "reason": "Grouping 14 slice 5 re-banked on the merged tree over DD #2543's landing: the animations table, its composition and scene check, and the design record (DD #2579, DD #2567)",
         "issue": "#2579"
+      },
+      {
+        "from": 250588,
+        "to": 253940,
+        "reason": "Grouping 14 slice 6: the scene details table, its packet data read and scene check, and the design record (DD #2581)",
+        "issue": "#2581"
       }
     ]
   },
@@ -3066,7 +3072,7 @@
   },
   {
     "path": "depthdriver/style/film.py",
-    "bytes": 35636,
+    "bytes": 36024,
     "raises": [
       {
         "from": null,
@@ -3127,6 +3133,12 @@
         "to": 35636,
         "reason": "Grouping 14 slice 5 re-banked on the merged tree over DD #2543's landing: the animations table, its composition and scene check, and the design record (DD #2579, DD #2567)",
         "issue": "#2579"
+      },
+      {
+        "from": 35636,
+        "to": 36024,
+        "reason": "Grouping 14 slice 6: the scene details table, its packet data read and scene check, and the design record (DD #2581)",
+        "issue": "#2581"
       }
     ]
   },
@@ -3192,7 +3204,7 @@
   },
   {
     "path": "depthdriver/style/panels.py",
-    "bytes": 51876,
+    "bytes": 54158,
     "raises": [
       {
         "from": null,
@@ -3271,6 +3283,12 @@
         "to": 51876,
         "reason": "Grouping 14 slice 5 re-banked on the merged tree over DD #2543's landing: the animations table, its composition and scene check, and the design record (DD #2579, DD #2567)",
         "issue": "#2579"
+      },
+      {
+        "from": 51876,
+        "to": 54158,
+        "reason": "Grouping 14 slice 6: the scene details table, its packet data read and scene check, and the design record (DD #2581)",
+        "issue": "#2581"
       }
     ]
   },

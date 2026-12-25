@@ -3629,6 +3629,7 @@ def _scene_panel_problems(doc: dict) -> list[tuple[str, str]]:
     out.extend(_scene_prop_problems(doc, declared_set))
     out.extend(_scene_part_problems(doc, declared_set))
     out.extend(_scene_animation_problems(doc, declared_set))
+    out.extend(_scene_detail_problems(doc, declared_set))
     out.extend(_scene_form_problems(doc, declared_set))
     out.extend(_scene_entity_problems(doc, declared_set))
     return out
@@ -3795,6 +3796,77 @@ def _scene_entity_problems(doc: dict,
                     out.append((sec_name, f"{label} names panel "
                                           f"{ref!r}, which this "
                                           f"scene does not declare"))
+    return out
+
+
+def _scene_detail_problems(doc: dict,
+                           declared: set[str]) -> list[tuple[str, str]]:
+    """The scene's standing detail objects, judged against its
+    panels (issue #2581): the rows of any section data carrying a
+    `details` table (the story-scene type's panels step). An
+    object's name must stand and its words must stand — an object
+    is its stated treatment, carried in the packets as data. A
+    name stands once over the whole scene and once over any one
+    panel: a scene-wide row and a panel-named row of the same name
+    are the declaration and its override, and two rows standing
+    over the same scope would leave the packet to choose between
+    them. Every panel a row names must be declared."""
+    out: list[tuple[str, str]] = []
+    sections = doc.get("sections")
+    if not isinstance(sections, dict):
+        return out
+    scene_wide: set[str] = set()
+    per_panel: dict[str, set[str]] = {}
+    for sec_name, section in sections.items():
+        if not isinstance(section, dict):
+            continue
+        data = section.get("data")
+        if not isinstance(data, dict):
+            continue
+        rows = data.get("details")
+        if not isinstance(rows, list):
+            continue
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            name = row.get("name")
+            if not isinstance(name, str) or not name.strip():
+                out.append((sec_name, "a scene detail names no name"))
+                continue
+            name = name.strip()
+            label = f"scene detail {name!r}"
+            words = row.get("words")
+            if not isinstance(words, str) or not words.strip():
+                out.append((sec_name, f"{label} states no words — "
+                                      f"a detail object is its "
+                                      f"stated treatment, carried "
+                                      f"in the packets as data"))
+            panels = row.get("panels")
+            if isinstance(panels, str):
+                panels = panels.splitlines()
+            named = [str(p).strip() for p in panels or []
+                     if str(p).strip()]
+            if not named:
+                if name in scene_wide:
+                    out.append((sec_name, f"{label} stands twice "
+                                          f"over the whole scene — "
+                                          f"a name stands once at "
+                                          f"each scope"))
+                scene_wide.add(name)
+                continue
+            for ref in named:
+                if ref not in declared:
+                    out.append((sec_name, f"{label} names panel "
+                                          f"{ref!r}, which this "
+                                          f"scene does not declare"))
+                    continue
+                held = per_panel.setdefault(ref, set())
+                if name in held:
+                    out.append((sec_name, f"{label} stands twice "
+                                          f"over panel {ref!r} — a "
+                                          f"name stands once at "
+                                          f"each scope"))
+                held.add(name)
     return out
 
 

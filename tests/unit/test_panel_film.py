@@ -615,6 +615,62 @@ class AuthoredAnimation(FilmCase):
         self.assertNotIn("counter", words)
 
 
+class SceneDetails(FilmCase):
+    """Issue #2581: the scene's standing detail objects ride a
+    segment as data — the scene-wide objects in every panel, a
+    panel-named row of the same name standing over the scene-wide
+    row for its panel — and are never spoken into the prompt: a
+    detail treatment is typeset text and format, read exactly by
+    the legs that typeset and composite."""
+
+    def setUp(self):
+        super().setUp()
+        doc = self.store.load("caught-at-the-bins")
+        doc["sections"]["panels"]["data"] = {
+            "panels": PANELS,
+            "details": [
+                {"name": "caption face",
+                 "words": "Captions in the house face, low in "
+                          "the frame."},
+                {"name": "caption face",
+                 "words": "Captions in the house face, burned "
+                          "white for the night panels.",
+                 "panels": ["caught"]},
+                {"name": "film border",
+                 "words": "A film-strip border on the long edges.",
+                 "panels": ["bins"]}]}
+        self.store.save(doc)
+        self.doc = self.store.load("caught-at-the-bins")
+        self.approve_picture("bins")
+        self.approve_picture("caught")
+
+    def segment(self, panel):
+        plan = film_comp.compile_scene(self.game, self.store,
+                                       self.doc, "panels")
+        return next(s for s in plan["segments"]
+                    if s["panel"] == panel)
+
+    def test_the_scene_wide_object_stands_in_every_panel(self):
+        self.assertEqual(self.segment("bins")["details"], [
+            {"name": "caption face",
+             "words": "Captions in the house face, low in "
+                      "the frame."},
+            {"name": "film border",
+             "words": "A film-strip border on the long edges."}])
+
+    def test_a_panel_named_row_overrides_for_its_panel(self):
+        self.assertEqual(self.segment("caught")["details"], [
+            {"name": "caption face",
+             "words": "Captions in the house face, burned white "
+                      "for the night panels."}])
+
+    def test_the_details_are_never_spoken(self):
+        self.assertNotIn("house face",
+                         self.segment("bins")["prompt"])
+        self.assertNotIn("house face",
+                         self.segment("caught")["prompt"])
+
+
 class LayeredSegment(FilmCase):
     """A segment's prompt is the panel's own composition, so the
     scene's layers ride the film leg's packets on the same words

@@ -14,13 +14,15 @@
 # An issue filed through a community template is sorted on arrival
 # under its template's row here (the Author's ruling, 2026-12-13,
 # on issue #1901). Keyed by the template's static label; the value
-# is the code-map system the sorter suggests for it. A suggestion,
-# never the record: a person confirms it, and a template whose work
-# plainly belongs to another row is confirmed to that row instead.
+# is the row slug of the code-map system the sorter suggests for
+# it (the carried sorter's form states rows by their slugs, #2478).
+# A suggestion, never the record: a person confirms it, and a
+# template whose work plainly belongs to another row is confirmed
+# to that row instead.
 default_desk: pool
 template_rows:
-  benchmark: Bench
-  brick: Catalog
-  hardware-profile: Setup
-  style-pack: Style
-  workflow: ComfyUI client
+  benchmark: bench
+  brick: catalog
+  hardware-profile: setup
+  style-pack: style
+  workflow: comfyui-client
