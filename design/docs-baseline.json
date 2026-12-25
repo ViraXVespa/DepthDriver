@@ -50,12 +50,6 @@
         "to": 36711,
         "reason": "CONTRIBUTING's Studio bullet restated in the standing form (DD #2741): the React + TypeScript sentence is longer than the demo-era line it replaces",
         "issue": "#2741"
-      },
-      {
-        "from": 36711,
-        "to": 36723,
-        "reason": "the scaffold template's move to templates/project (DD #1785 piece 2)",
-        "issue": "#1785"
       }
     ]
   },

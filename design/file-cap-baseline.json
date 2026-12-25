@@ -285,12 +285,7 @@
         "reason": "the doctor's Blender verdict scoped to what the project calls for (DD #2504)",
         "issue": "#2504"
       },
-      {
-        "from": 91020,
-        "to": 91023,
-        "reason": "the scaffold template's move to templates/project (DD #1785 piece 2)",
-        "issue": "#1785"
-      },
+      
       {
         "from": 91020,
         "to": 91335,
@@ -2571,19 +2566,7 @@
     "path": "depthdriver/smoke/ledger.py",
     "bytes": 10645
   },
-  {
-    "path": "depthdriver/smoke/media.py",
-    "bytes": 19558,
-    "note": "release-check: allow",
-    "raises": [
-      {
-        "from": 17885,
-        "to": 19558,
-        "reason": "the mesh prompt floors (issues #2008-#2012): the part-inventory charge in review.py, the occupancy-leg decoupling in corroborate.py, the shared clay frame and right view in the smoke media module",
-        "issue": "#2008"
-      }
-    ]
-  },
+  {"path": "depthdriver/smoke/media.py", "bytes": 19558, "note": "release-check: allow", "raises": [{"from": 17885, "to": 19558, "reason": "the mesh prompt floors (issues #2008-#2012): the part-inventory charge in review.py, the occupancy-leg decoupling in corroborate.py, the shared clay frame and right view in the smoke media module", "issue": "#2008"}]},
   {
     "path": "depthdriver/smoke/notes.py",
     "bytes": 17115
@@ -3898,12 +3881,7 @@
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
       },
-      {
-        "from": 60412,
-        "to": 60415,
-        "reason": "the scaffold template's move to templates/project (DD #1785 piece 2)",
-        "issue": "#1785"
-      },
+      
       {
         "from": 60412,
         "to": 60806,
