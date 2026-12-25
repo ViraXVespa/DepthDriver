@@ -1303,6 +1303,40 @@ def _assemble_layers(spec_path, entries):
     return layers
 
 
+def _refuse_oversize_spec(spec_path, entries, frames_n, size):
+    """Refuse a spec whose one-shot load estimate passes the ceiling,
+    before any picture is decoded (issue #2535): the pictures' sizes
+    are read from their headers only, and the estimate is the spec's
+    own declarations — its frame count, its canvas (the bottom
+    layer's picture, when the spec names no size) and every distinct
+    picture it names."""
+    from PIL import Image
+
+    from . import assemble
+    base = Path(spec_path).parent
+    sizes, bottom = [], None
+    for entry in entries:
+        if not isinstance(entry, dict):
+            continue
+        paths = entry.get("images") or ([entry["image"]] if "image" in entry else [])
+        for p in paths:
+            with Image.open(base / p) as im:
+                sizes.append(im.size)
+                if bottom is None:
+                    bottom = im.size
+    canvas = size if size is not None else bottom
+    if canvas is None:
+        return  # no picture to measure: the load check in the assembly refuses it
+    estimate = assemble.spec_load(sizes, frames_n, canvas)
+    if estimate > assemble.MAX_ONE_SHOT_BYTES:
+        raise ValueError(
+            f"this spec asks img assemble to hold about {estimate / (1 << 30):.1f} GiB at once "
+            f"— {frames_n} frames over {len(entries)} layers on a {canvas[0]}x{canvas[1]} canvas — "
+            f"past the one-shot ceiling of {assemble.MAX_ONE_SHOT_BYTES // (1 << 30)} GiB, so the op "
+            "refuses before loading rather than dying under the load. Assemble each panel's segment "
+            "on its own (one layer, its frames), then join the segment clips with dd clip join")
+
+
 def t_assemble(a):
     from . import assemble
     try:
@@ -1315,11 +1349,12 @@ def t_assemble(a):
         raise ValueError("the assembly spec must be a JSON object with a layers list")
     if a.frames_only and a.clip_only:
         raise ValueError("--frames-only and --clip-only name opposite halves of the assembly — give one, or neither for both")
-    layers = _assemble_layers(a.spec, spec["layers"])
     frames_n = a.frames if a.frames is not None else spec.get("frames")
     if frames_n is None:
         raise ValueError("give --frames, or a frames count in the spec")
     size = parse_size(a.size) if a.size else (tuple(spec["size"]) if spec.get("size") else None)
+    _refuse_oversize_spec(a.spec, spec["layers"], int(frames_n), size)
+    layers = _assemble_layers(a.spec, spec["layers"])
     fps = a.fps if a.fps is not None else int(spec.get("fps", 12))
     frames, report = assemble.assemble_frames(layers, int(frames_n), size=size,
                                               fit=a.fit, tolerance=a.tolerance)
