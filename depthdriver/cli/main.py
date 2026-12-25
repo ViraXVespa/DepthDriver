@@ -642,6 +642,52 @@ def _doctor_uses_read(args, host):
         return None
 
 
+def _uses_declare_blender(game) -> bool:
+    """Whether the project's own [uses] — as written, not as the
+    resolver defaults them — ask Blender for anything (issue #2504):
+    a bodies value that carries 3D, or an animation list carrying
+    rig3d, written in the config itself."""
+    raw = game.config.get("uses") or {}
+    bodies = raw.get("bodies")
+    if bodies is not None and str(bodies) in ("3d", "both"):
+        return True
+    animation = raw.get("animation")
+    return animation is not None and "rig3d" in animation
+
+
+def _subjects_hold_a_body(game) -> bool:
+    """Whether any subject in the store holds a 3D body (issue #2504):
+    a mesh-family file standing on its record in a state that stands.
+    A held body is work the project has already called for, whatever
+    its [uses] say. A store that will not read answers True — the fix
+    stands rather than hide behind a failed read; the doctor's game
+    half names store problems on its own lines."""
+    from depthdriver.core import pictures as picreg
+
+    try:
+        store = Store(game, Layout.real(game))
+        for row in store.list_subjects():
+            doc = store.load(row["id"])
+            for entry in picreg.registry(doc).values():
+                if not isinstance(entry, dict):
+                    continue
+                if entry.get("state") not in ("pending", "approved"):
+                    continue
+                standing = picreg.picture_file(entry)
+                if standing and Path(str(standing)).suffix.lower() in (".glb", ".gltf", ".obj"):
+                    return True
+    except Exception:
+        return True
+    return False
+
+
+def _blender_called_for(game) -> bool:
+    """Whether the project calls for Blender's work under its own
+    declarations (issue #2504): its [uses] as written ask for it, or
+    a subject in its store already holds a 3D body to rig."""
+    return _uses_declare_blender(game) or _subjects_hold_a_body(game)
+
+
 def _doctor_machine(host, route_read=None, uses_read=None) -> dict | None:
     """The doctor's machine half: every check that needs no game folder.
     Returns the active hardware profile (the game half reads it).
@@ -716,6 +762,17 @@ def _doctor_machine(host, route_read=None, uses_read=None) -> dict | None:
         # Blender for anything, so its absence is a note, not a fix.
         _line(None, "Blender: not found — this project uses no 3D bodies or 3D rig "
                     "animation ([uses] bodies / animation), so it is not a fix here")
+    elif blender is None and uses_read is not None and not _blender_called_for(uses_read[0]):
+        # The resolved [uses] ask Blender for something only through
+        # the resolver's defaults (issue #2504): the project itself
+        # declares no 3D bodies or 3D rig animation, and no subject in
+        # its store holds a 3D body — a stills-only project on the
+        # agent route is the standing specimen. A machine capability
+        # the project never exercises is a note, not a fix, in the
+        # form issue #2392's cure established for ComfyUI.
+        _line(None, "Blender: not found — this project declares no 3D bodies or 3D rig "
+                    "animation ([uses] bodies / animation stand undeclared) and no "
+                    "subject holds a 3D body, so it is not a fix here")
     else:
         _line(bool(blender), f"Blender: {blender or 'not found (needed from M5: rigging and animation)'}")
     _doctor_rig(host, bool(blender))

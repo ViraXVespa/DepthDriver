@@ -575,6 +575,75 @@ class Cli(unittest.TestCase):
         self.assertNotIn("generation route:", out)
         self.assertEqual(code, 1)
 
+    def test_doctor_on_a_stills_only_agent_game_reads_blender_as_a_note(self):
+        # Issue #2504: the sighting's project — the agent route with a
+        # stills capability list, [uses] undeclared, no subject holding
+        # a 3D body. The resolver's defaults ask Blender for rigging;
+        # the project itself never does, so its absence is a note in
+        # the form issue #2392's cure established for ComfyUI, and the
+        # doctor closes with nothing to fix.
+        from tests.helpers import cleanup, fresh_game
+        game = fresh_game()
+        try:
+            with open(game / "depthdriver.toml", "a", encoding="utf-8") as fh:
+                fh.write('\n[generation]\nbackend = "agent"\n'
+                         '[generation.agent]\ntool = "test-tools"\n'
+                         'capabilities = ["text-to-image", "image-edit",'
+                         ' "multi-reference"]\n')
+            with tempfile.TemporaryDirectory() as tmp, mock.patch.dict("os.environ", {
+                "DD_HOST_FILE": str(Path(tmp) / "host.toml"), "DD_COMFY_URL": "http://127.0.0.1:9",
+            }):
+                (Path(tmp) / "host.toml").write_text('[me]\nname = "Vira"\n')
+                with mock.patch("depthdriver.cli.main._blender", return_value=None):
+                    code, out = run("doctor", "--game", str(game))
+        finally:
+            cleanup(game)
+        self.assertIn("Blender: not found — this project declares no 3D bodies", out)
+        self.assertNotIn("FIX Blender", out)
+        self.assertEqual(code, 0, out)
+
+    def test_doctor_keeps_the_blender_fix_for_declared_3d_bodies(self):
+        # Issue #2504: what does not change. A project whose own
+        # [uses] declare 3D bodies calls for Blender in its own words;
+        # the FIX stands in its standing words.
+        from tests.helpers import cleanup, fresh_game
+        game = fresh_game()
+        try:
+            with open(game / "depthdriver.toml", "a", encoding="utf-8") as fh:
+                fh.write('\n[uses]\nbodies = "3d"\n')
+            env = {"DD_HOST_FILE": "/nonexistent/none.toml", "DD_COMFY_URL": "http://127.0.0.1:9"}
+            with mock.patch.dict("os.environ", env), \
+                    mock.patch("depthdriver.cli.main._blender", return_value=None):
+                code, out = run("doctor", "--game", str(game))
+        finally:
+            cleanup(game)
+        self.assertIn("FIX Blender: not found (needed from M5: rigging and animation)", out)
+        self.assertEqual(code, 1)
+
+    def test_doctor_keeps_the_blender_fix_when_a_subject_holds_a_body(self):
+        # Issue #2504: [uses] stand undeclared, but a subject in the
+        # store already holds a 3D body — work the project has called
+        # for — so the FIX stands whatever the defaults say.
+        from depthdriver.core import pictures
+        from depthdriver.core.store import Layout, Store
+        from tests.helpers import cleanup, fresh_game
+        game = fresh_game()
+        try:
+            loaded = load_game(game)
+            store = Store(loaded, Layout.real(loaded))
+            store.create("hero", "Hero", "hero")
+            doc = store.load("hero")
+            pictures.add_picture(doc, {"file": "wip/hero.glb", "state": "approved"})
+            store.save(doc, propagate=False)
+            env = {"DD_HOST_FILE": "/nonexistent/none.toml", "DD_COMFY_URL": "http://127.0.0.1:9"}
+            with mock.patch.dict("os.environ", env), \
+                    mock.patch("depthdriver.cli.main._blender", return_value=None):
+                code, out = run("doctor", "--game", str(game))
+        finally:
+            cleanup(game)
+        self.assertIn("FIX Blender: not found (needed from M5: rigging and animation)", out)
+        self.assertEqual(code, 1)
+
 
 if __name__ == "__main__":
     unittest.main()
