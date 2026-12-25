@@ -929,13 +929,19 @@
   },
   {
     "path": "design/studio-rebuild.md",
-    "bytes": 73404,
+    "bytes": 73538,
     "raises": [
       {
         "from": 73309,
         "to": 73404,
         "reason": "the design table gains the --fail-deep row so the table and the token file agree",
         "issue": "#1904"
+      },
+      {
+        "from": 73404,
+        "to": 73538,
+        "reason": "the \u00a77.4 amendment: the pre-flight setup line reads model and size only, its condition stated in place (issue #2318)",
+        "issue": "#2318"
       }
     ]
   },
