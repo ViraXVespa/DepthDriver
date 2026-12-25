@@ -55,7 +55,7 @@
   },
   {
     "path": "README.md",
-    "bytes": 30735,
+    "bytes": 30728,
     "raises": [
       {
         "from": 28376,
@@ -121,7 +121,7 @@
   },
   {
     "path": "ROADMAP.md",
-    "bytes": 112027,
+    "bytes": 111967,
     "raises": [
       {
         "from": 45915,
