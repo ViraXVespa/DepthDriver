@@ -4402,13 +4402,19 @@
   },
   {
     "path": "tests/unit/test_regionpatch.py",
-    "bytes": 14444,
+    "bytes": 20070,
     "raises": [
       {
         "from": null,
         "to": 14444,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
+      },
+      {
+        "from": 14444,
+        "to": 20070,
+        "reason": "region patches, pieces 1+2 (issue #2308): the test_regionpatch growth the ops and store-parts build carries, declared against the re-saved baseline DD #2810 banked",
+        "issue": "#2308"
       }
     ]
   },
