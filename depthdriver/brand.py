@@ -626,7 +626,7 @@ def _cmd_check(args) -> int:
 
 def add_parser(sub) -> None:
     p = sub.add_parser("brand", help="brand assets coverage: the declaration, derived lockups, the prove check")
-    p.add_argument("--game", default=None, help="the project folder carrying brand.yaml (default: search upward from here)")
+    p.add_argument("--project", "--game", dest="game", default=None, help="the project folder carrying brand.yaml (default: search upward from here)")
     inner = p.add_subparsers(dest="brand_cmd", required=True)
     s = inner.add_parser("show", help="show the project's brand declaration, checked")
     s.set_defaults(fn=_cmd_show)

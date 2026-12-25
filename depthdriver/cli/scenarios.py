@@ -144,14 +144,14 @@ def cmd_apply(args) -> int:
 
 def add_parser(sub) -> None:
     p = sub.add_parser("scenarios", help="list, show, find and apply scenario routes")
-    p.add_argument("--game")
+    p.add_argument("--project", "--game", dest="game")
     inner = p.add_subparsers(dest="scenarios_cmd")
     for name, fn, text in (("list", cmd_list, "list the catalog (the game's tier first, broken files included)"),
                            ("show", cmd_show, "one scenario with its resolve report for this game"),
                            ("find", cmd_find, "up to three matches for the words, with resolve reports"),
                            ("apply", cmd_apply, "apply a scenario: add what is missing, create the subjects")):
         s = inner.add_parser(name, help=text)
-        s.add_argument("--game", default=argparse.SUPPRESS)
+        s.add_argument("--project", "--game", dest="game", default=argparse.SUPPRESS)
         s.add_argument("--json", action="store_true", help="print JSON")
         s.set_defaults(fn=fn)
         if name in ("show", "apply"):
