@@ -981,7 +981,7 @@
   },
   {
     "path": "depthdriver/data/__init__.py",
-    "bytes": 268165,
+    "bytes": 271657,
     "raises": [
       {
         "from": 161972,
@@ -1180,6 +1180,12 @@
         "to": 268165,
         "reason": "Grouping 23 slice 1 (DD #2553, DD #2584): the lettering and fills tables, their resolution and scene checks, the design record, and their tests grow the files they stand in",
         "issue": "#2553"
+      },
+      {
+        "from": 268165,
+        "to": 271657,
+        "reason": "Grouping 23 slice 2 (DD #2554) merged over slice 1's landing: the lock schedule's growth re-banked record by record under the current pair",
+        "issue": "#2554"
       }
     ]
   },
@@ -3218,7 +3224,7 @@
   },
   {
     "path": "depthdriver/style/film.py",
-    "bytes": 37240,
+    "bytes": 38036,
     "raises": [
       {
         "from": null,
@@ -3291,6 +3297,12 @@
         "to": 37240,
         "reason": "Grouping 23 slice 1 (DD #2553, DD #2584): the lettering and fills tables, their resolution and scene checks, the design record, and their tests grow the files they stand in",
         "issue": "#2553"
+      },
+      {
+        "from": 37240,
+        "to": 38036,
+        "reason": "Grouping 23 slice 2 (DD #2554) merged over slice 1's landing: the lock schedule's growth re-banked record by record under the current pair",
+        "issue": "#2554"
       }
     ]
   },
@@ -4472,7 +4484,7 @@
   },
   {
     "path": "tests/unit/test_panel_film.py",
-    "bytes": 35241,
+    "bytes": 37490,
     "raises": [
       {
         "from": null,
@@ -4485,6 +4497,12 @@
         "to": 35241,
         "reason": "Grouping 23 slice 1 (DD #2553, DD #2584): the lettering and fills tables, their resolution and scene checks, the design record, and their tests grow the files they stand in",
         "issue": "#2553"
+      },
+      {
+        "from": 35241,
+        "to": 37490,
+        "reason": "Grouping 23 slice 2 (DD #2554) merged over slice 1's landing: the lock schedule's growth re-banked record by record under the current pair",
+        "issue": "#2554"
       }
     ]
   },
@@ -4754,7 +4772,7 @@
   },
   {
     "path": "tests/unit/test_scene_panels.py",
-    "bytes": 44338,
+    "bytes": 47864,
     "raises": [
       {
         "from": null,
@@ -4767,6 +4785,12 @@
         "to": 44338,
         "reason": "Grouping 23 slice 1 (DD #2553, DD #2584): the lettering and fills tables, their resolution and scene checks, the design record, and their tests grow the files they stand in",
         "issue": "#2553"
+      },
+      {
+        "from": 44338,
+        "to": 47864,
+        "reason": "Grouping 23 slice 2 (DD #2554) merged over slice 1's landing: the lock schedule's growth re-banked record by record under the current pair",
+        "issue": "#2554"
       }
     ]
   },
