@@ -818,7 +818,7 @@ def _setup_pose_variant(p):
     p.add_argument("images", nargs="+",
                    help="the master key, then the variant to check (or only the master, with --ask)")
     _a(p, "--ask", help="generate the variant: the pose ask for the edit route (needs --game)")
-    _a(p, "--game", help="the game store the edit route runs against (with --ask)")
+    _a(p, "--project", "--game", dest="game", help="the project store the edit route runs against (with --ask)")
     _a(p, "--subject", help="the subject the variant belongs to (type/id), recorded in the "
                             "generation accounting so its success rate can be measured")
     _a(p, "--workflow", help="catalog id of the edit workflow (default: the game's pick)")

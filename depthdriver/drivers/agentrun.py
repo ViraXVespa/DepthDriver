@@ -118,7 +118,7 @@ def spawn_worker(game_root: Path, spec_path: Path, log_path: Path,
     process on Windows — the worker's lifetime is its own, never
     the spawning session's."""
     argv = [sys.executable, "-m", "depthdriver.drivers.agentrun",
-            "--game", str(game_root), "--spec", str(spec_path)]
+            "--project", str(game_root), "--spec", str(spec_path)]
     kwargs: dict = {"stdin": subprocess.DEVNULL, "close_fds": True}
     if sys.platform == "win32":
         kwargs["creationflags"] = (
@@ -165,7 +165,7 @@ def main(argv: list[str] | None = None) -> int:
         description="Own one detached agent-route generate job "
                     "(issue #2720): start it in the shared registry "
                     "from a run spec and wait for it to finish.")
-    parser.add_argument("--game", required=True,
+    parser.add_argument("--project", "--game", dest="game", required=True,
                         help="the game folder the run belongs to")
     parser.add_argument("--spec", required=True, type=Path,
                         help="the run spec generate_start wrote")
