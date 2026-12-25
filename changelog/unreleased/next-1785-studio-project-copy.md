@@ -1,3 +1,4 @@
+kind: changed
 bump: patch
 ship: yes
 
