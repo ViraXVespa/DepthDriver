@@ -1159,8 +1159,8 @@ class McpCase(GameCase):
         words = rows[0]["error"]["message"]
         self.assertIn("--write", words)
         self.assertIn("--game", words)
-        self.assertIn("dd mcp --game DIR --write", words)
-        self.assertIn("dd mcp --game DIR --write", err)
+        self.assertIn("dd mcp --project DIR --write", words)
+        self.assertIn("dd mcp --project DIR --write", err)
 
     def test_a_session_that_exits_while_starting_answers_in_band(self):
         text = json.dumps(self.req(1, "initialize", {})) + "\n"

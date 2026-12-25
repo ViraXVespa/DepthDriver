@@ -1069,7 +1069,7 @@
   },
   {
     "path": "docs/CONFIG.md",
-    "bytes": 27232,
+    "bytes": 27368,
     "raises": [
       {
         "from": 16885,
@@ -1154,6 +1154,12 @@
         "to": 27232,
         "reason": "the init walkthrough (DD #1783): a new module at its built size, the CLI wiring in main.py, the CONFIG.md [uses] writer note",
         "issue": "#1783"
+      },
+      {
+        "from": 27232,
+        "to": 27368,
+        "reason": "the project flag's stated form across the CLI parsers (DD #1785 piece 1)",
+        "issue": "#1785"
       }
     ]
   },
@@ -1219,7 +1225,7 @@
   },
   {
     "path": "docs/INDEX.md",
-    "bytes": 62737,
+    "bytes": 62749,
     "raises": [
       {
         "from": 44717,
@@ -1388,6 +1394,12 @@
         "to": 62737,
         "reason": "region patches, piece 3 (issue #2308): the state-set form \u2014 the stack record and its verb surface in regionpatch.py and cli.py, and the build's own test growth",
         "issue": "#2308"
+      },
+      {
+        "from": 62737,
+        "to": 62749,
+        "reason": "the merge composition at piece 1's landing: the two landings' rises compose in imaging/cli.py and the generated index (DD #1785 piece 1)",
+        "issue": "#1785"
       }
     ]
   },
