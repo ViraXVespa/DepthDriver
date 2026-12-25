@@ -598,7 +598,8 @@ class Cli(unittest.TestCase):
                     code, out = run("doctor", "--game", str(game))
         finally:
             cleanup(game)
-        self.assertIn("Blender: not found — this project declares no 3D bodies", out)
+        self.assertIn("Blender: not found — this project runs on the agent route,"
+                      " declares no 3D bodies", out)
         self.assertNotIn("FIX Blender", out)
         self.assertEqual(code, 0, out)
 

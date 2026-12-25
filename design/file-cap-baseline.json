@@ -111,7 +111,7 @@
   },
   {
     "path": "depthdriver/cli/main.py",
-    "bytes": 90290,
+    "bytes": 91020,
     "raises": [
       {
         "from": 51536,
@@ -248,6 +248,12 @@
       {
         "from": 87521,
         "to": 90290,
+        "reason": "the doctor's Blender verdict scoped to what the project calls for (DD #2504)",
+        "issue": "#2504"
+      },
+      {
+        "from": 90290,
+        "to": 91020,
         "reason": "the doctor's Blender verdict scoped to what the project calls for (DD #2504)",
         "issue": "#2504"
       }
@@ -3634,7 +3640,7 @@
   },
   {
     "path": "tests/unit/test_cli.py",
-    "bytes": 35008,
+    "bytes": 35058,
     "raises": [
       {
         "from": null,
@@ -3645,6 +3651,12 @@
       {
         "from": 31235,
         "to": 35008,
+        "reason": "the doctor's Blender verdict scoped to what the project calls for (DD #2504)",
+        "issue": "#2504"
+      },
+      {
+        "from": 35008,
+        "to": 35058,
         "reason": "the doctor's Blender verdict scoped to what the project calls for (DD #2504)",
         "issue": "#2504"
       }

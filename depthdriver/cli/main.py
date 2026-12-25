@@ -581,6 +581,20 @@ def _route_is_local(route_read) -> bool:
     return isinstance(backend, backends.ComfyBackend)
 
 
+def _route_is_agent(route_read) -> bool:
+    """Whether a route read resolved to the agent route (issue #2504):
+    the project declared that its media work runs through an agent's
+    tools, under the capabilities it names."""
+    if route_read is None:
+        return False
+    backend, _error = route_read
+    if backend is None:
+        return False
+    from depthdriver.drivers import backends
+
+    return isinstance(backend, backends.AgentBackend)
+
+
 def _doctor_route_verdict(route_read) -> None:
     """The declared generation route's own verdict (issue #2392),
     printed with the game's facts. The local route prints nothing:
@@ -762,17 +776,21 @@ def _doctor_machine(host, route_read=None, uses_read=None) -> dict | None:
         # Blender for anything, so its absence is a note, not a fix.
         _line(None, "Blender: not found — this project uses no 3D bodies or 3D rig "
                     "animation ([uses] bodies / animation), so it is not a fix here")
-    elif blender is None and uses_read is not None and not _blender_called_for(uses_read[0]):
+    elif (blender is None and uses_read is not None
+          and not _blender_called_for(uses_read[0]) and _route_is_agent(route_read)):
         # The resolved [uses] ask Blender for something only through
-        # the resolver's defaults (issue #2504): the project itself
-        # declares no 3D bodies or 3D rig animation, and no subject in
-        # its store holds a 3D body — a stills-only project on the
-        # agent route is the standing specimen. A machine capability
-        # the project never exercises is a note, not a fix, in the
-        # form issue #2392's cure established for ComfyUI.
-        _line(None, "Blender: not found — this project declares no 3D bodies or 3D rig "
-                    "animation ([uses] bodies / animation stand undeclared) and no "
-                    "subject holds a 3D body, so it is not a fix here")
+        # the resolver's defaults (issue #2504): the project runs on
+        # the agent route under the capabilities it declares, itself
+        # declares no 3D bodies or 3D rig animation, and no subject
+        # in its store holds a 3D body — a stills-only agent-route
+        # project is the standing specimen. A machine capability the
+        # project never exercises is a note, not a fix, in the form
+        # issue #2392's cure established for ComfyUI. An unscoped
+        # project on the local route keeps the fix: nothing it
+        # declares bounds its work (issue #1779's standing read).
+        _line(None, "Blender: not found — this project runs on the agent route, declares "
+                    "no 3D bodies or 3D rig animation ([uses] bodies / animation stand "
+                    "undeclared), and no subject holds a 3D body, so it is not a fix here")
     else:
         _line(bool(blender), f"Blender: {blender or 'not found (needed from M5: rigging and animation)'}")
     _doctor_rig(host, bool(blender))
