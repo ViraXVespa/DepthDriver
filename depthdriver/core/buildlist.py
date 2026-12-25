@@ -1,7 +1,7 @@
 """The Build list: what to build or fix next, generated, never hand-edited.
 
-<game>/depthdriver/BUILD.md from the workflow catalog, the game's marks and depthdriver.toml:
-Broken (with notes), Not marked yet, Missing, the game's seams, then step and action notes.
+<project>/depthdriver/BUILD.md from the workflow catalog, the project's marks and depthdriver.toml:
+Broken (with notes), Not marked yet, Missing, the project's seams, then step and action notes.
 Each section's rows are split by hardware need (no hardware needed vs needs a GPU / ComfyUI);
 every row carries its `needs`, and each section carries `groups` so the studio's Build page
 renders the same subgroups.
@@ -79,7 +79,7 @@ def _plan(game: Game, type_id: str, plans: dict[str, list[dict]] | None) -> list
 
 
 def _known(game: Game, scope: str, key: str, plans: dict[str, list[dict]] | None = None) -> bool:
-    """Whether a mark key still names something this game can build.
+    """Whether a mark key still names something this project can build.
 
     A marks file can outlive a rename. A short key, a type or step this
     game does not have, or an action id the catalog dropped is unknown —
@@ -104,7 +104,7 @@ def _workflow_line(w: dict, picks: dict[str, list[str]], port: bool = False) -> 
     if port and w.get("port"):
         bits.append(f"arrives {w['port']}")
     if used:
-        bits.append("this game's " + " and ".join(used))
+        bits.append("this project's " + " and ".join(used))
     return f"- **{w['label']}** ({', '.join(bits)})" + (f": {models}" if models else "")
 
 
