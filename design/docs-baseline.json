@@ -953,7 +953,7 @@
   },
   {
     "path": "design/suite-map.md",
-    "bytes": 18962,
+    "bytes": 19142,
     "raises": [
       {
         "from": null,
@@ -1050,6 +1050,12 @@
         "to": 18962,
         "reason": "the suite record names the walkthrough's test module (DD #1783)",
         "issue": "#1783"
+      },
+      {
+        "from": 18962,
+        "to": 19142,
+        "reason": "plan_e2e gains the served-demo click-through as a third e2e chain (DD #2523)",
+        "issue": "#2523"
       }
     ]
   },
