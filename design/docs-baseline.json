@@ -127,7 +127,7 @@
   },
   {
     "path": "design/README.md",
-    "bytes": 11306,
+    "bytes": 11303,
     "raises": [
       {
         "from": 8201,
@@ -959,7 +959,7 @@
   },
   {
     "path": "design/studio-rebuild.md",
-    "bytes": 73538,
+    "bytes": 73535,
     "raises": [
       {
         "from": 73309,
