@@ -15,7 +15,7 @@ from depthdriver.comfy import workflows as W
 from depthdriver.config.load import load_game
 from depthdriver.drivers import finish
 from depthdriver.drivers import run as R
-from depthdriver.style.compose import compose
+from depthdriver.style.compose import compose, duplicated_entries
 
 
 class Base(LoadedGameCase):
@@ -329,6 +329,58 @@ class Compose(Base):
         # fallback: every string field speaks.
         c = compose(self.game, "coin", "no-such-step", fields={"look": "Gold, worn edge."})
         self.assertIn("Gold, worn edge.", c["prompt"])
+
+
+class Duplicated(Base):
+    """Issue #2777: a composed packet's text can carry the same material
+    twice inside one string, and until this check only a reader's eye
+    caught it — Attempt 5's leg-1 packets all carried the same eight-term
+    block twice in one negative, composed after #2574's entry-grain
+    dedupe landed, so the accretion enters downstream of composition.
+    The check reads a string on the same entry grammar and names what
+    repeats: a term standing more than once, and a block of terms
+    repeating as a block. It counts and names only — the packet's text
+    is never judged, repaired or rewritten by it."""
+
+    SPECIMEN = ("game sprite, icon, screenshot, text, letters, watermark, border, "
+                "frame pixel art, game sprite, flat magenta background, icon, "
+                "screenshot, text, letters, watermark, border, frame")
+
+    def test_the_attempt_5_specimen_is_named(self):
+        found = duplicated_entries(self.SPECIMEN)
+        self.assertEqual(found["terms"],
+                         [{"entry": entry, "count": 2} for entry in
+                          ("game sprite", "icon", "screenshot", "text", "letters",
+                           "watermark", "border")])
+        self.assertEqual(found["blocks"],
+                         [{"entries": ["icon", "screenshot", "text", "letters",
+                                       "watermark", "border"], "count": 2}])
+
+    def test_a_repeated_block_is_named_as_a_block(self):
+        found = duplicated_entries("a, b, c, a, b, d")
+        self.assertEqual(found["blocks"], [{"entries": ["a", "b"], "count": 2}])
+        self.assertEqual([t["entry"] for t in found["terms"]], ["a", "b"])
+
+    def test_matching_is_whole_entry_and_case_insensitive(self):
+        self.assertEqual(duplicated_entries("Text, blurry, text, texture"),
+                         {"terms": [{"entry": "Text", "count": 2}]})
+
+    def test_a_clean_string_names_nothing(self):
+        self.assertEqual(duplicated_entries("text, blurry, extra coins"), {})
+        self.assertEqual(duplicated_entries(""), {})
+
+    def test_a_composed_packet_carries_the_record(self):
+        # The record stands on the packet the way cross_register stands:
+        # the repeated material is named, the text itself untouched.
+        c = compose(self.game, "coin", "art",
+                    fields={"look": "Gold, shiny and bright, shiny and bright"})
+        self.assertEqual(c["duplicated"],
+                         {"prompt": {"terms": [{"entry": "shiny and bright", "count": 2}]}})
+        self.assertIn("shiny and bright, shiny and bright", c["prompt"])
+
+    def test_a_clean_composition_carries_no_duplicated_record(self):
+        c = compose(self.game, "coin", "art", fields={"look": "Gold, worn edge."})
+        self.assertNotIn("duplicated", c)
 
 
 TEMPLATE = REPO / "depthdriver" / "templates" / "game"

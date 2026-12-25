@@ -136,6 +136,40 @@ def recipe_tag_problems(game) -> list[str]:
     return out
 
 
+def packet_duplication_problems(game) -> list[str]:
+    """Duplicated material in the packets the game's recipes compose (issue #2777).
+
+    Each recipe is composed bare — the packet a run carrying no subject
+    words would send — and its text read on the entry grammar composition
+    judges by (`duplicated_entries`): an entry standing more than once in
+    one string, or a block of entries repeating as a block, is named in
+    plain words. A recipe that will not compose bare is another check's
+    problem, not this one's."""
+    from depthdriver.style.compose import compose, duplicated_entries
+
+    def times(count: int) -> str:
+        return "twice" if count == 2 else f"{count} times"
+
+    out: list[str] = []
+    for key in sorted(game.recipes):
+        type_id, _, step = key.partition("/")
+        if not step:
+            continue
+        try:
+            packet = compose(game, type_id, step)
+        except (ValueError, KeyError, TypeError, AttributeError):
+            continue
+        for field in ("prompt", "negative"):
+            found = duplicated_entries(packet.get(field))
+            for term in found.get("terms", []):
+                out.append(f"recipe {key}: the composed {field} carries "
+                           f"'{term['entry']}' {times(term['count'])}")
+            for block in found.get("blocks", []):
+                out.append(f"recipe {key}: the composed {field} carries the block "
+                           f"'{', '.join(block['entries'])}' {times(block['count'])}")
+    return out
+
+
 def run_check(game, how: str = "") -> dict:
     """Validate the game and its catalogs; the same result `dd check` prints."""
     entries: list[dict] = []
@@ -218,6 +252,15 @@ def run_check(game, how: str = "") -> dict:
         problem(exc)
     for p in recipe_tag_problems(game):
         problem(p)
+    # Duplicated material in a composed packet is a naming, not a
+    # breakage (issue #2777): the packet stands and sends as composed,
+    # the way a cross-register term stands — so the duplication check's
+    # namings ride as notes beside the warnings, where a problem would
+    # refuse games whose recipes restate the lock's words, the shipped
+    # template's own among them (its count stands as the check's first
+    # finding, on the landing record).
+    for p in packet_duplication_problems(game):
+        note(p)
     try:
         store = Store(game, Layout.real(game))
 

@@ -589,7 +589,7 @@
   },
   {
     "path": "depthdriver/core/check.py",
-    "bytes": 17616,
+    "bytes": 19679,
     "raises": [
       {
         "from": 11150,
@@ -686,6 +686,12 @@
         "to": 17616,
         "reason": "the dd check sweep guards (issue #1897): per-sweep guards in run_check, the export-as-authored fallback in export_problems, and validate_conditions on export_data/export_progression \u2014 growth declared in design/baseline-growth.d/1897-check-sweep-guards.json",
         "issue": "#1897"
+      },
+      {
+        "from": 17616,
+        "to": 19679,
+        "reason": "the packet duplication check (issue #2777): compose.py gains the entry-grammar duplication read (duplicated_entries and its repeated-block read) and the duplicated record on the composition result; core/check.py gains packet_duplication_problems, dd check's standing of the same check",
+        "issue": "#2777"
       }
     ]
   },
@@ -2946,7 +2952,7 @@
   },
   {
     "path": "depthdriver/style/compose.py",
-    "bytes": 20787,
+    "bytes": 24751,
     "raises": [
       {
         "from": null,
@@ -2968,8 +2974,14 @@
       },
       {
         "from": 18345,
-        "to": 20787,
-        "reason": "the recipe-view stand-down (issue #2493): compose reads the view a recipe's prompt and the subject's own words name (VIEW_PHRASES, named_view) and drops the recipe's view phrase when the subject's differs, recording the swap on the scoped record \u2014 re-banked at the merge-up over #2574's landed raise under the current pair",
+        "to": 22309,
+        "reason": "the packet duplication check (issue #2777): compose.py gains the entry-grammar duplication read (duplicated_entries and its repeated-block read) and the duplicated record on the composition result; core/check.py gains packet_duplication_problems, dd check's standing of the same check",
+        "issue": "#2777"
+      },
+      {
+        "from": 22309,
+        "to": 24751,
+        "reason": "the recipe-view stand-down (issue #2493) re-banked at the merge-up over #2777's landed raise: the two raises stack on compose.py (18345 -> 22309 by #2777, +2442 by #2493) and the merged file measures 24751",
         "issue": "#2493"
       }
     ]
