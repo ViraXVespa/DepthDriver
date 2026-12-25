@@ -362,7 +362,7 @@ def _measured_weights() -> dict[str, float]:
     tools/shard_weights.json, committed data — module name to median
     seconds across sampled full-suite boards (issue #2843: harvested
     from the shard jobs' own per-module lines, the measurement log
-    run_units prints; re-earned by --emit-shard-weights). An unreadable
+    the unit phase prints; re-earned by --emit-shard-weights). An unreadable
     or missing table reads as empty and _module_weight falls back to
     file size: a degraded balance, never a wrong partition — the
     partition's union law does not depend on the weights."""
