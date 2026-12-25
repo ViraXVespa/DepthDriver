@@ -1,4 +1,6 @@
-"""The two end-to-end suites share one screen scan (issue #977)."""
+"""The end-to-end programs share one screen scan (issue #977): e2e.py's
+two walks and pages_demo.py's click-through judge their screens through
+tests/screen_scan.py, and this test proves both programs read it."""
 import unittest
 
 from depthdriver.core import catalog, chain

@@ -1,6 +1,6 @@
 name: Nightly
 
-# The full suite, once a night: every unit test on the working Python, both e2e
+# The full suite, once a night: every unit test on the working Python, the e2e
 # runs, and the wheel build. PRs run only the tests they touch
 # (tools/check_pr.py), so this is the backstop that catches cross-cutting
 # breakage. A failure opens a tracking issue (label ci-nightly) so the
@@ -16,7 +16,7 @@ name: Nightly
 #   - every job runs the full, unscoped suite: ci.yml's push
 #     shape, on the working Python, every night;
 #   - the e2e jobs carry no affected-gate — the nightly always runs
-#     both suites, which is what a backstop is for;
+#     the suites, which is what a backstop is for;
 #   - ci.yml's PR-only floor leg (the tool tests on 3.11, issue
 #     #1687) has no nightly counterpart: the wider net the leg is
 #     a PR-time sample of is the release test pass
@@ -229,9 +229,9 @@ jobs:
           DD_SMOKE_FILE: ${{ runner.temp }}/smoke.json
         run: python dd.py smoke --cpu --all --no-review
 
-  # The two e2e suites run as separate jobs, side by side (as in
+  # The three e2e suites run as separate jobs, side by side (as in
   # ci.yml). Unlike ci.yml they carry no affected-gate: the nightly
-  # always runs both suites.
+  # always runs the suites.
   e2e-minigame:
     runs-on: ubuntu-latest
     steps:
@@ -253,7 +253,7 @@ jobs:
           restore-keys: pip-${{ runner.os }}-3.15-
       - name: Install Python packages
         run: pip install -r requirements.txt -e ".[e2e]"
-      # Both e2e jobs cache the browser under this key. It hashes
+      # The e2e jobs cache the browser under this key. It hashes
       # pyproject.toml, which pins the Playwright version (the e2e extra
       # the install step above uses), so a version bump changes the key
       # and the new browser is saved under its own key.
@@ -314,10 +314,46 @@ jobs:
           # measured 2026-12-12 at 90 days on GitHub's default, now explicit.
           retention-days: 90
 
+  e2e-demo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.15"
+      - name: Cache pip downloads
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pip
+          key: pip-${{ runner.os }}-3.15-${{ hashFiles('requirements.txt', 'pyproject.toml') }}
+          restore-keys: pip-${{ runner.os }}-3.15-
+      - name: Install Python packages
+        run: pip install -r requirements.txt -e ".[e2e]"
+      - name: Cache Playwright Chromium
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pyproject.toml', 'requirements.txt') }}
+          restore-keys: playwright-${{ runner.os }}-
+      - name: Install Chromium (a cache hit makes the download a no-op)
+        run: python -m playwright install --with-deps chromium
+      - name: Phone e2e, served demo click-through
+        run: python tests/e2e/pages_demo.py --shots e2e-shots/demo
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2e-shots-demo
+          path: e2e-shots/demo
+          # The visual record's retention, chosen and pinned (issue #978):
+          # measured 2026-12-12 at 90 days on GitHub's default, now explicit.
+          retention-days: 90
+
   # Nightly-only: a red night becomes a tracking issue, not a silent one.
   report:
-    needs: [test, guards, smoke-cpu, e2e-minigame, e2e-starter]
-    if: always() && (needs.test.result != 'success' || needs.guards.result != 'success' || needs.smoke-cpu.result != 'success' || needs.e2e-minigame.result != 'success' || needs.e2e-starter.result != 'success')
+    needs: [test, guards, smoke-cpu, e2e-minigame, e2e-starter, e2e-demo]
+    if: always() && (needs.test.result != 'success' || needs.guards.result != 'success' || needs.smoke-cpu.result != 'success' || needs.e2e-minigame.result != 'success' || needs.e2e-starter.result != 'success' || needs.e2e-demo.result != 'success')
     runs-on: ubuntu-latest
     permissions:
       issues: write
