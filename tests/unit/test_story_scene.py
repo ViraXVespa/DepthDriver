@@ -162,6 +162,16 @@ class TemplateShape(RootCase):
                          sorted(anim_cols["shape"]["options"]))
         self.assertNotIn("default", anim_cols["shape"])
         self.assertEqual(anim_cols["words"]["kind"], "long")
+        # Standing detail objects (issue #2581): a details table
+        # of its own — a name, the treatment's words, and the
+        # panels it stands over (blank is the whole scene).
+        details = field("panels", "details")
+        self.assertEqual(details["kind"], "table")
+        self.assertEqual([c["key"] for c in details["columns"]],
+                         ["name", "words", "panels"])
+        detail_cols = {c["key"]: c for c in details["columns"]}
+        self.assertEqual(detail_cols["words"]["kind"], "long")
+        self.assertEqual(detail_cols["panels"]["kind"], "list")
         # The cast's edges (issues #2568, #2569): a forms table
         # naming the form of a cast subject on a panel, and an
         # entities table declaring the scene's panel-local
