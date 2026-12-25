@@ -244,7 +244,7 @@ def copying_edit(prompt, negatives, turn, current, target):
     return png(Path(target), size=9)
 
 
-TEMPLATE = Path(__file__).resolve().parents[2] / "depthdriver" / "templates" / "game"
+TEMPLATE = Path(__file__).resolve().parents[2] / "depthdriver" / "templates" / "project"
 
 
 class TemplateBase(RootCase):

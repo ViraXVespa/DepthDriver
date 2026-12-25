@@ -34,7 +34,7 @@ def _writing(figure, calls):
     return generate
 
 
-TEMPLATE = Path(__file__).resolve().parents[2] / "depthdriver" / "templates" / "game"
+TEMPLATE = Path(__file__).resolve().parents[2] / "depthdriver" / "templates" / "project"
 
 
 class PoseVariants(RootCase):

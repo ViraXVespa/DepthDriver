@@ -167,7 +167,7 @@ class TypeAndExportShape(unittest.TestCase):
     section's name, with their class's fields stated."""
 
     def type_doc(self):
-        path = (REPO / "depthdriver" / "templates" / "game" / "depthdriver"
+        path = (REPO / "depthdriver" / "templates" / "project" / "depthdriver"
                 / "types" / "story-scene.yaml")
         return yaml.safe_load(path.read_text(encoding="utf-8"))
 

@@ -93,13 +93,13 @@ def _part_info(case, key: str) -> tuple[str, list[str]]:
                 "fields, ops and recipe wiring)", list(_ACTIONS_PATHS))
     if key == "recipe_file":
         run = case.run or {}
-        path = (f"depthdriver/templates/game/depthdriver/recipes/"
+        path = (f"depthdriver/templates/project/depthdriver/recipes/"
                 f"{run.get('type')}/{run.get('step')}.yaml")
         return ("the recipe file the case's step runs through, in the starter "
                 "template the scratch game is copied from", [path])
     if key == "type_file":
         run = case.run or {}
-        path = f"depthdriver/templates/game/depthdriver/types/{run.get('type')}.yaml"
+        path = f"depthdriver/templates/project/depthdriver/types/{run.get('type')}.yaml"
         return ("the type file for the case's subject type, in the starter "
                 "template the scratch game is copied from", [path])
     if key == "expect":

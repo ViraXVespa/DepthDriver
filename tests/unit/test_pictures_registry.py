@@ -26,7 +26,7 @@ from depthdriver.core import pictures
 from depthdriver.core.store import Layout, Store
 from tests.helpers import REPO, cleanup, fresh_game
 
-TEMPLATE = REPO / "depthdriver" / "templates" / "game"
+TEMPLATE = REPO / "depthdriver" / "templates" / "project"
 
 
 def template_game():
