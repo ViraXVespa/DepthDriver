@@ -4194,7 +4194,7 @@
   },
   {
     "path": "tests/unit/test_clip.py",
-    "bytes": 97594,
+    "bytes": 99041,
     "raises": [
       {
         "from": null,
@@ -4206,6 +4206,12 @@
         "from": 96584,
         "to": 97594,
         "reason": "test_clip.py grows by the make_scene configure-time guards and their docstring (DD #1866)",
+        "issue": "#1866"
+      },
+      {
+        "from": 97594,
+        "to": 99041,
+        "reason": "DD #2871's settlement: the footing case stands in two named forms \u2014 the frame-count form with its expectation as tuned and the seconds form re-tuned to its scene's measured footing \u2014 and the fixture's docstring carries the two forms",
         "issue": "#1866"
       }
     ]
