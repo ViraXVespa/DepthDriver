@@ -1,11 +1,27 @@
 [
  {
   "baseline": "design/docs-baseline.json",
+  "from": 14852,
+  "issue": "#2895",
+  "path": "design/code-map.md",
+  "reason": "issue #2895: the code-map sync joins the typesetting leg's two modules to the Style row",
+  "to": 14887
+ },
+ {
+  "baseline": "design/docs-baseline.json",
   "from": 134138,
   "issue": "#2895",
   "path": "design/mcp-server.md",
   "reason": "issue #2895: the MCP doc inventory regenerated for the typeset operation, its per-operation row added in the subjects section, and the verb named in the read-only section's write list",
   "to": 135503
+ },
+ {
+  "baseline": "design/docs-baseline.json",
+  "from": 19662,
+  "issue": "#2895",
+  "path": "design/suite-map.md",
+  "reason": "issue #2895: the suite record gains the test_typeset row, the pin the affected-tests agreement holds",
+  "to": 19731
  },
  {
   "baseline": "design/docs-baseline.json",

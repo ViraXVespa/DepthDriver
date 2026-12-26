@@ -235,7 +235,7 @@
   },
   {
     "path": "design/code-map.md",
-    "bytes": 14852,
+    "bytes": 14887,
     "raises": [
       {
         "from": 12272,
@@ -554,6 +554,12 @@
         "to": 14852,
         "reason": "the code-map render names the sibling this cut creates, depthdriver/studio/verify.py, in the Studio row (DD #2023)",
         "issue": "#2023"
+      },
+      {
+        "from": 14852,
+        "to": 14887,
+        "reason": "DD #2895 typesetting leg: the code-map sync and the suite record's new row grow the two design records",
+        "issue": "#2895"
       }
     ]
   },
@@ -1115,7 +1121,7 @@
   },
   {
     "path": "design/suite-map.md",
-    "bytes": 19662,
+    "bytes": 19731,
     "raises": [
       {
         "from": null,
@@ -1266,6 +1272,12 @@
         "to": 19662,
         "reason": "the suite record names the sibling test module this cut creates, tests/unit/test_pictures_registry_legacy.py, beside test_pictures_registry (DD #2023)",
         "issue": "#2023"
+      },
+      {
+        "from": 19662,
+        "to": 19731,
+        "reason": "DD #2895 typesetting leg: the code-map sync and the suite record's new row grow the two design records",
+        "issue": "#2895"
       }
     ]
   },
