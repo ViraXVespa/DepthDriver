@@ -139,7 +139,7 @@
   },
   {
     "path": "depthdriver/cli/main.py",
-    "bytes": 95570,
+    "bytes": 96458,
     "raises": [
       {
         "from": 51536,
@@ -305,9 +305,21 @@
       },
       {
         "from": 92458,
+        "to": 93140,
+        "reason": "DD #2738: the host layer names the physical host file and asserts train weights' form at read; growth declared per file in design/baseline-growth.d/2738-host-layer-identity.json",
+        "issue": "#2738"
+      },
+      {
+        "from": 92458,
         "to": 95570,
         "reason": "the doctor's pack read (_doctor_pack: the setup's workflows standing, their model files' state, the pack's LoRAs present) and _doctor_picks speaking the ladder, naming a [models] pick that stands over a pack setup (issue #1820)",
         "issue": "#1820"
+      },
+      {
+        "from": 93140,
+        "to": 93346,
+        "reason": "DD #2738: the host layer names the physical host file and asserts train weights' form at read; growth declared per file in design/baseline-growth.d/2738-host-layer-identity.json",
+        "issue": "#2738"
       }
     ]
   },
@@ -467,7 +479,7 @@
   },
   {
     "path": "depthdriver/config/host.py",
-    "bytes": 15262,
+    "bytes": 18876,
     "raises": [
       {
         "from": 12180,
@@ -498,6 +510,12 @@
         "to": 15262,
         "reason": "the host file's [setup] section (downloads, license_links \u2014 both 'ask' by default) and its template comments (issue #1820)",
         "issue": "#1820"
+      },
+      {
+        "from": 14595,
+        "to": 18209,
+        "reason": "DD #2738: the host layer names the physical host file and asserts train weights' form at read; growth declared per file in design/baseline-growth.d/2738-host-layer-identity.json",
+        "issue": "#2738"
       }
     ]
   },
@@ -1431,7 +1449,7 @@
   },
   {
     "path": "depthdriver/data/train.py",
-    "bytes": 28302,
+    "bytes": 30585,
     "raises": [
       {
         "from": null,
@@ -1456,6 +1474,12 @@
         "to": 28302,
         "reason": "DD #2673: train.py grows by the per-step capture form, its step-scoped preference, and its docstring",
         "issue": "#2673"
+      },
+      {
+        "from": 28302,
+        "to": 30585,
+        "reason": "DD #2738: the host layer names the physical host file and asserts train weights' form at read; growth declared per file in design/baseline-growth.d/2738-host-layer-identity.json",
+        "issue": "#2738"
       }
     ]
   },
@@ -2705,7 +2729,19 @@
     "path": "depthdriver/smoke/ledger.py",
     "bytes": 10645
   },
-  {"path": "depthdriver/smoke/media.py", "bytes": 19558, "note": "release-check: allow", "raises": [{"from": 17885, "to": 19558, "reason": "the mesh prompt floors (issues #2008-#2012): the part-inventory charge in review.py, the occupancy-leg decoupling in corroborate.py, the shared clay frame and right view in the smoke media module", "issue": "#2008"}]},
+  {
+    "path": "depthdriver/smoke/media.py",
+    "bytes": 19558,
+    "note": "release-check: allow",
+    "raises": [
+      {
+        "from": 17885,
+        "to": 19558,
+        "reason": "the mesh prompt floors (issues #2008-#2012): the part-inventory charge in review.py, the occupancy-leg decoupling in corroborate.py, the shared clay frame and right view in the smoke media module",
+        "issue": "#2008"
+      }
+    ]
+  },
   {
     "path": "depthdriver/smoke/notes.py",
     "bytes": 17115
@@ -2854,7 +2890,6 @@
         "reason": "the contents read (issue #2340): judge_contents and its recorded verdicts are new measured surface the issue denominates",
         "issue": "#2340"
       },
-      
       {
         "from": 89575,
         "to": 92525,
@@ -3468,7 +3503,7 @@
       {
         "from": 24840,
         "to": 24861,
-        "reason": "compose's docstring states the stack rule as it now stands — the run path fills a workflow's LoRA slots from the composed list in order, and any LoRA beyond the slots is named in the plan's warnings (issue #1820)",
+        "reason": "compose's docstring states the stack rule as it now stands \u2014 the run path fills a workflow's LoRA slots from the composed list in order, and any LoRA beyond the slots is named in the plan's warnings (issue #1820)",
         "issue": "#1820"
       }
     ]
@@ -4123,7 +4158,7 @@
   },
   {
     "path": "tests/unit/test_cli.py",
-    "bytes": 37525,
+    "bytes": 38436,
     "raises": [
       {
         "from": null,
@@ -4148,6 +4183,12 @@
         "to": 35716,
         "reason": "the project flag's stated form across the CLI parsers (DD #1785 piece 1)",
         "issue": "#1785"
+      },
+      {
+        "from": 35716,
+        "to": 36627,
+        "reason": "DD #2738: the host layer names the physical host file and asserts train weights' form at read; growth declared per file in design/baseline-growth.d/2738-host-layer-identity.json",
+        "issue": "#2738"
       },
       {
         "from": 35716,
@@ -4603,13 +4644,19 @@
   },
   {
     "path": "tests/unit/test_host_schema.py",
-    "bytes": 10065,
+    "bytes": 12484,
     "raises": [
       {
         "from": null,
         "to": 10065,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
+      },
+      {
+        "from": 10065,
+        "to": 12484,
+        "reason": "DD #2738: the host layer names the physical host file and asserts train weights' form at read; growth declared per file in design/baseline-growth.d/2738-host-layer-identity.json",
+        "issue": "#2738"
       }
     ]
   },
@@ -5509,13 +5556,19 @@
   },
   {
     "path": "tests/unit/test_train.py",
-    "bytes": 19920,
+    "bytes": 24476,
     "raises": [
       {
         "from": null,
         "to": 19920,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
+      },
+      {
+        "from": 19920,
+        "to": 24476,
+        "reason": "DD #2738: the host layer names the physical host file and asserts train weights' form at read; growth declared per file in design/baseline-growth.d/2738-host-layer-identity.json",
+        "issue": "#2738"
       }
     ]
   },

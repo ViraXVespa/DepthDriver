@@ -431,6 +431,24 @@ class Cli(unittest.TestCase):
         self.assertIn("could not be read", out)
         self.assertEqual(code, 1)
 
+    def test_doctor_names_the_physical_host_file(self):
+        # The physical file, not the path string (issue #2738): two
+        # strata can stand behind one string on a packaged-Python
+        # host, so the line carries the file's own facts — its
+        # resolved path, size and changed time — and the interpreter
+        # that read it.
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict("os.environ", {
+            "DD_HOST_FILE": str(Path(tmp) / "host.toml"), "DD_COMFY_URL": "http://127.0.0.1:9",
+        }):
+            path = Path(tmp) / "host.toml"
+            path.write_text('[me]\nname = "Vira"\n')
+            size = path.stat().st_size
+            resolved = str(path.resolve())
+            code, out = run("doctor", "--game", str(MINIGAME))
+        self.assertIn(resolved, out)
+        self.assertIn(f"{size} bytes, changed", out)
+        self.assertIn("read by", out)
+
     def test_doctor_mentions_a_set_name(self):
         with tempfile.TemporaryDirectory() as tmp, mock.patch.dict("os.environ", {
             "DD_HOST_FILE": str(Path(tmp) / "host.toml"), "DD_COMFY_URL": "http://127.0.0.1:9",

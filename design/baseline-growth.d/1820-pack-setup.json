@@ -25,11 +25,11 @@
   },
   {
     "baseline": "design/file-cap-baseline.json",
-    "from": 92458,
+    "from": 93346,
     "issue": "#1820",
     "path": "depthdriver/cli/main.py",
     "reason": "the doctor's pack read (_doctor_pack: the setup's workflows standing, their model files' state, the pack's LoRAs present) and _doctor_picks speaking the ladder, naming a [models] pick that stands over a pack setup (issue #1820)",
-    "to": 95570
+    "to": 96458
   },
   {
     "baseline": "design/file-cap-baseline.json",
@@ -41,11 +41,11 @@
   },
   {
     "baseline": "design/file-cap-baseline.json",
-    "from": 14595,
+    "from": 18209,
     "issue": "#1820",
     "path": "depthdriver/config/host.py",
     "reason": "the host file's [setup] section (downloads, license_links \u2014 both 'ask' by default) and its template comments (issue #1820)",
-    "to": 15262
+    "to": 18876
   },
   {
     "baseline": "design/file-cap-baseline.json",
@@ -113,11 +113,11 @@
   },
   {
     "baseline": "design/file-cap-baseline.json",
-    "from": 35716,
+    "from": 36627,
     "issue": "#1820",
     "path": "tests/unit/test_cli.py",
     "reason": "the doctor's pack read judged on a live game (issue #1820): a missing pack LoRA is a fix line, and the line clears when the file stands in the models folder's loras",
-    "to": 37525
+    "to": 38436
   },
   {
     "baseline": "design/docs-baseline.json",
