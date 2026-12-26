@@ -5137,24 +5137,6 @@
     ]
   },
   {
-    "path": "tests/unit/test_pictures_registry.py",
-    "bytes": 10252,
-    "raises": [
-      {
-        "from": null,
-        "to": 10249,
-        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
-        "issue": "#2810"
-      },
-      {
-        "from": 10249,
-        "to": 10252,
-        "reason": "the scaffold template's move to templates/project (DD #1785 piece 2)",
-        "issue": "#1785"
-      }
-    ]
-  },
-  {
     "path": "tests/unit/test_posevar.py",
     "bytes": 16475,
     "raises": [
