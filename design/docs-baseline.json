@@ -1109,7 +1109,7 @@
   },
   {
     "path": "design/suite-map.md",
-    "bytes": 19560,
+    "bytes": 19662,
     "raises": [
       {
         "from": null,
@@ -1254,6 +1254,12 @@
         "to": 19560,
         "reason": "the host-stack course's cures in flight (issue #2828): the recreation backfill carries the host stack, the fingerprint move's pin attributes, the suite-map row and the code-map tick for the new module",
         "issue": "#2828"
+      },
+      {
+        "from": 19560,
+        "to": 19662,
+        "reason": "the suite record names the sibling test module this cut creates, tests/unit/test_pictures_registry_legacy.py, beside test_pictures_registry (DD #2023)",
+        "issue": "#2023"
       }
     ]
   },
