@@ -4747,7 +4747,7 @@
   },
   {
     "path": "tests/unit/test_meshset.py",
-    "bytes": 134326,
+    "bytes": 134168,
     "raises": [
       {
         "from": null,
@@ -5221,7 +5221,7 @@
   },
   {
     "path": "tests/unit/test_smoke.py",
-    "bytes": 781384,
+    "bytes": 781516,
     "raises": [
       {
         "from": null,
@@ -5234,6 +5234,12 @@
         "to": 790532,
         "reason": "the scaffold template's move to templates/project (DD #1785 piece 2)",
         "issue": "#1785"
+      },
+      {
+        "from": 781384,
+        "to": 781516,
+        "reason": "DD #2853: the shared-derivation switch lengthens the helpers import and the coverage() calls that now hand in their cases, against a larger body of one-line derivation swaps",
+        "issue": "#2853"
       }
     ]
   },
@@ -5353,7 +5359,7 @@
   },
   {
     "path": "tests/unit/test_studio.py",
-    "bytes": 459097,
+    "bytes": 459085,
     "raises": [
       {
         "from": null,
@@ -5654,18 +5660,6 @@
         "to": 31686,
         "reason": "the landing-head rule (issue #2317): the selector gains the --landing-head test, and its docstring carries the mechanism's statement of what the rule catches and what it does not \u2014 the statement the acceptance requires written where the next closure can check it",
         "issue": "#2317"
-      }
-    ]
-  },
-  {
-    "path": "tools/baseline_gr_check.py",
-    "bytes": 10168,
-    "raises": [
-      {
-        "from": null,
-        "to": 10169,
-        "reason": "GameRight's baseline adjudication runs in the gate beside the pawl (issue #2241): the new baseline_gr_check guard, its check_pr step and guard inputs, and its code-map row",
-        "issue": "#2241"
       }
     ]
   },
