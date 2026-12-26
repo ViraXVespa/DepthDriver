@@ -3246,7 +3246,15 @@ class LedgerCoverageTests(TempDirCase):
         # shared ask stays one ask.
         self.assertEqual(instruction["pictures"], ["card1024"])
         self.assertEqual(rows["klein-base-4b-edit"]["ask"], instruction)
-        self.assertEqual(rows["zimage-turbo-edit"]["ask"], instruction)
+        # The Z-Image row's ask stands apart from the shared instruction
+        # since issue #2763: its adopted Omni fine-tune selects its task
+        # from the prompt's prefix, so the row's prompt form carries
+        # [TASK: EDIT] in front of the same instruction — the same card,
+        # the same expectation, a mechanism's own wrapper.
+        zimage = rows["zimage-turbo-edit"]["ask"]
+        self.assertEqual(zimage["prompt"], "[TASK: EDIT] " + cases_mod.EDIT_PROMPT)
+        self.assertEqual(zimage["pictures"], ["card1024"])
+        self.assertNotEqual(zimage, instruction)
         repaint = rows["sdxl-edit"]["ask"]
         self.assertEqual(repaint["prompt"], cases_mod.REPAINT_PROMPT)
         # The steered repaints (issue #1077): the card rides in the
