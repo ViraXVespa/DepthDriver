@@ -31,6 +31,7 @@ from pathlib import Path
 from depthdriver.config.load import load_game
 from depthdriver.core.backends import INDEX_SCHEMA, SqliteBackend, db_path_for
 from depthdriver.core.store import Layout, Store
+from depthdriver.data import add_link
 from tests.helpers import cleanup, fresh_game
 
 STORAGE_BLOCK = re.compile(r"# The fake game is a file-store game.*?backend = \"files\"\n", re.S)
@@ -75,8 +76,8 @@ class LinkedIdsIdentity(unittest.TestCase):
         store.create("hero", "Hero", "hero")
         store.create("slime", "Green Slime", "green-slime")
         store.create("coin", "Gold", "gold")
-        store.link("hero", "uses", "gold")
-        store.link("green-slime", "drops", "gold")
+        add_link(store, "hero", "hero", "uses", "coin/gold")
+        add_link(store, "slime", "green-slime", "drops", "coin/gold")
         # A self-link, a dangling link (to a subject that does not
         # exist), and a link that is later removed — written straight
         # onto the records, the way the data layer's own tests write.
@@ -117,7 +118,7 @@ class FilesLinksFileIsChecked(unittest.TestCase):
             store = Store(game, lay)
             store.create("hero", "Hero", "hero")
             store.create("coin", "Gold", "gold")
-            store.link("hero", "uses", "gold")
+            add_link(store, "hero", "hero", "uses", "coin/gold")
             links_file = lay.subjects / "links.json"
             self.assertTrue(links_file.is_file())
             want = oracle_linked_ids(store, "gold")

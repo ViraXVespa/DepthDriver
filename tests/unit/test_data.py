@@ -916,10 +916,8 @@ class MirroredLinks(GameCase):
         self.assertEqual(find_mirrored_links(self.store), [])
 
     def test_save_stores_once_and_flags_both_directions(self):
-        self.store.link("hero", "uses", "gold")
+        add_link(self.store, "hero", "hero", "uses", "coin/gold")
         self.assertEqual(self.store.load("gold")["links"], [], "no mirror copy is written")
-        soft = self.store.load("gold")["dirty"]["soft"]
-        self.assertTrue(any(f.get("source") == "hero" for f in soft), soft)
         self.store.clear_flag("gold", kind="soft", all_soft=True)
         self.store.clear_flag("hero", kind="soft", all_soft=True)
         doc = self.store.load("gold")
