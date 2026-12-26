@@ -1435,5 +1435,101 @@ steps:
                           ("look.png", "style")])
 
 
+class PackSetupPlan(LoadedGameCase):
+    """Issue #1820 at the plan: the active pack's declared setup drives
+    the pick down the ladder, heads the LoRA stack, fills its presets —
+    and names, in the plan's warnings, whatever it cannot apply."""
+
+    PACK = """schema: dd.style/1
+id: setup-pack
+label: Setup pack
+prompt: Setup pack look.
+setup:
+  still:
+    workflow: qwen-int8
+    loras:
+      - {name: pack-c.safetensors, strength: 0.5}
+    settings: {steps: 12, cfg: 5}
+  edit:
+    workflow: krea2-turbo-edit
+    loras:
+      - {name: pack-a.safetensors, strength: 0.6}
+      - {name: pack-b.safetensors, strength: 0.5}
+"""
+
+    def setUp(self):
+        super().setUp()
+        folder = self.root / "depthdriver" / "styles" / "setup-pack"
+        folder.mkdir(parents=True)
+        (folder / "style.yaml").write_text(self.PACK, encoding="utf-8")
+        from depthdriver.config.load import set_style_pack
+
+        set_style_pack(self.root, "setup-pack")
+        self.game = load_game(self.root)
+
+    def _recipe(self, text: str) -> None:
+        path = self.root / "depthdriver" / "recipes" / "coin" / "packstep.yaml"
+        path.write_text(text, encoding="utf-8")
+        self.game = load_game(self.root)
+
+    def test_the_pack_setup_workflow_is_the_still_pick(self):
+        # The profile's still pick is klein-base-4b (see Plan's LoRA
+        # tests); the pack's declared word stands over it.
+        p = R.plan(self.game, "still", type_id="coin", step="art", seed=1)
+        self.assertEqual(p.workflow["id"], "qwen-int8")
+
+    def test_the_game_models_pick_stands_over_the_pack(self):
+        cfg = self.root / "depthdriver.toml"
+        cfg.write_text(cfg.read_text(encoding="utf-8") + '\n[models]\nstill = "klein-base-4b"\n',
+                       encoding="utf-8")
+        self.game = load_game(self.root)
+        p = R.plan(self.game, "still", type_id="coin", step="art", seed=1)
+        self.assertEqual(p.workflow["id"], "klein-base-4b")
+
+    def test_an_unmarked_recipe_model_loses_to_the_pack(self):
+        self._recipe("schema: dd.recipe/1\nprompt: One coin, centered.\nmodel: qwen-bf16\n")
+        p = R.plan(self.game, "still", type_id="coin", step="packstep", seed=1)
+        self.assertEqual(p.workflow["id"], "qwen-int8")
+
+    def test_a_marked_recipe_model_is_a_deliberate_override(self):
+        self._recipe("schema: dd.recipe/1\nprompt: One coin, centered.\n"
+                     "model: qwen-bf16\nmodel_override: true\n")
+        p = R.plan(self.game, "still", type_id="coin", step="packstep", seed=1)
+        self.assertEqual(p.workflow["id"], "qwen-bf16")
+
+    def test_the_pack_stack_heads_the_lock_and_the_overflow_is_named(self):
+        p = R.plan(self.game, "edit", type_id="coin", step="art",
+                   images=[Path("a.png")], seed=1)
+        self.assertEqual(p.workflow["id"], "krea2-turbo-edit")
+        node = W.by_class(p.api, "LoraLoaderModelOnly")[0][1]
+        self.assertEqual(node["inputs"]["lora_name"], "pack-a.safetensors")
+        self.assertEqual(p.used["lora"], "pack-a.safetensors")
+        self.assertEqual(p.used["lora_strength"], 0.6)
+        named = " ".join(p.warnings)
+        self.assertIn("pack-b.safetensors", named)
+        self.assertIn("not applied", named)
+        # The lock's own LoRA beyond the slot keeps the standing
+        # silence — the naming is the pack's declared stack alone.
+        self.assertNotIn("tiny-test-style.safetensors", named)
+
+    def test_pack_presets_fill_and_the_callers_word_wins(self):
+        p = R.plan(self.game, "still", type_id="coin", step="art", seed=1)
+        self.assertEqual(p.used["steps"], 12)
+        own = R.plan(self.game, "still", type_id="coin", step="art", seed=1,
+                     settings={"steps": 3})
+        self.assertEqual(own.used["steps"], 3)
+
+    def test_a_preset_the_workflow_does_not_take_is_named(self):
+        p = R.plan(self.game, "still", type_id="coin", step="art", seed=1)
+        self.assertTrue(any("cfg" in w and "does not take" in w for w in p.warnings))
+
+    def test_a_pack_lora_with_no_slot_is_named_not_dropped(self):
+        # qwen-int8 takes no LoRA, and the pack's setup for still
+        # declares one: the plan names it, in plain words.
+        p = R.plan(self.game, "still", type_id="coin", step="art", seed=1)
+        self.assertTrue(any("pack-c.safetensors" in w and "takes no LoRA" in w
+                            for w in p.warnings))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -29,6 +29,10 @@
         "null"
       ]
     },
+    "model_override": {
+      "description": "The step's deliberate override: a recipe model marked true stands over the style pack's declared setup for the kind (issue #1820). Unmarked, the pack wins.",
+      "type": "boolean"
+    },
     "ops": {
       "type": "array",
       "description": "Ops run on the pictures this step's action makes (cleanup, key, fit, snap...). Each item is {op: id, <settings>} or {preset: name, set: {...}}.",

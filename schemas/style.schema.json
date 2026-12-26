@@ -75,6 +75,49 @@
     "schema": {
       "const": "dd.style/1"
     },
+    "setup": {
+      "additionalProperties": {
+        "additionalProperties": false,
+        "properties": {
+          "loras": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "pattern": "^[^/\\\\]+$",
+                  "type": "string"
+                },
+                "strength": {
+                  "maximum": 1,
+                  "minimum": 0,
+                  "type": "number"
+                }
+              },
+              "required": [
+                "name"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "settings": {
+            "additionalProperties": {
+              "type": [
+                "string",
+                "number",
+                "boolean"
+              ]
+            },
+            "type": "object"
+          },
+          "workflow": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "type": "object"
+    },
     "sizes": {
       "additionalProperties": false,
       "properties": {

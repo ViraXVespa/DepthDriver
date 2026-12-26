@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":781384,"issue":"#2853","path":"tests/unit/test_smoke.py","reason":"DD #2853: the shared-derivation switch lengthens the helpers import and the coverage() calls that now hand in their cases, against a larger body of one-line derivation swaps","to":781516}]

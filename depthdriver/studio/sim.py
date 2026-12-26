@@ -277,14 +277,40 @@ class SimBackend(Backend):
         return {"words": "run"} if self.run_words(sid, job.step or "", args)[2] else {}
 
     def _gen_loras(self, job: Job, sid: str, kind: str) -> dict:
-        """The style lock's first LoRA, as the run records it — empty when the setup takes no LoRA."""
+        """The run's LoRA stack, as the run records it: the pack setup's
+        stack for the kind ahead of the lock's list, filling the
+        workflow's LoRA slots in order (DD:lora, DD:lora2, ...) — empty
+        when the setup takes no LoRA (issue #1820)."""
         wid = self.setup_for(kind)
-        if not wid or "DD:lora" not in (catalog.workflow(wid).get("inputs") or []):
+        if not wid:
             return {}
-        loras = self.effective_loras(self._load(sid)["type"])
+        loras = self._sim_loras(sid, kind)
         if not loras:
             return {}
-        return {"lora": loras[0]["name"], "lora_strength": loras[0]["strength"]}
+        inputs = catalog.workflow(wid).get("inputs") or []
+        out: dict = {}
+        for i, entry in enumerate(loras, 1):
+            slot = "lora" if i == 1 else f"lora{i}"
+            if f"DD:{slot}" not in inputs:
+                break
+            out[slot] = entry["name"]
+            out[f"{slot}_strength"] = entry["strength"]
+        return out
+
+    def _sim_loras(self, sid: str, kind: str) -> list[dict]:
+        """The LoRA list a simulated run of this kind carries: the pack
+        setup's stack for the kind ahead of the lock's list for the
+        subject's type, first-wins on a repeated name — the run path's
+        pack tier, without its subject tier (a simulation holds no
+        subject record's own LoRA)."""
+        from depthdriver.config.load import normalize_loras
+        from depthdriver.style import packs as packs_mod
+
+        loras = self.effective_loras(self._load(sid)["type"])
+        setup = packs_mod.setup_for(self.active_pack(), kind)
+        if setup is None:
+            return loras
+        return normalize_loras(list(setup["loras"]) + list(loras))
 
     def _step(self, job: Job, msg: str, pct: float, factor: float = 1.0) -> None:
         job.emit("stage", msg, pct)

@@ -11,6 +11,7 @@ from PIL import Image
 from depthdriver.drivers import proportion
 from depthdriver.mesh import corroborate as cor
 from depthdriver.mesh import glb
+from tests.helpers import derived_cases
 from tests.unit.test_mesh_corroborate import PARTS, _Builder, figure
 from tools.meshset import construct, harvest, protocol, recreate, run, setlib
 
@@ -2177,8 +2178,7 @@ class PresentationAgreement(unittest.TestCase):
         self.assertEqual(run._entry_references({}), [])
 
     def test_a_referenceless_entry_scopes_the_smooth_scenario(self):
-        from depthdriver.smoke import cases as cases_mod
-        case = {c.id: c for c in cases_mod.derive_cases()}["action:smooth@npc/body"]
+        case = {c.id: c for c in derived_cases()}["action:smooth@npc/body"]
         scoped = run._scope_scenario_text(case.scenario, 0)
         self.assertNotIn("the attached reference", scoped)
         self.assertNotIn("the reference's pose", scoped)
@@ -2189,8 +2189,7 @@ class PresentationAgreement(unittest.TestCase):
         self.assertEqual(run._scope_scenario_text(case.scenario, 1), case.scenario)
 
     def test_a_single_reference_entry_scopes_the_body_scenario(self):
-        from depthdriver.smoke import cases as cases_mod
-        case = {c.id: c for c in cases_mod.derive_cases()}["action:body@character/model"]
+        case = {c.id: c for c in derived_cases()}["action:body@character/model"]
         scoped = run._scope_scenario_text(case.scenario, 1)
         self.assertNotIn("the attached references", scoped)
         self.assertNotIn("the four views show", scoped)
@@ -2364,11 +2363,10 @@ class Recreation(unittest.TestCase):
                             for p in problems), problems)
 
     def test_plan_names_the_committed_sets_unrecorded_entries(self):
-        from depthdriver.smoke import cases as cases_mod
         doc = setlib.load_manifest(
             Path(setlib.__file__).resolve().parent / "manifest.yaml")
         rows = recreate.plan_rows(
-            doc, {c.id for c in cases_mod.derive_cases()})
+            doc, {c.id for c in derived_cases()})
         rerun = [r for r in rows if r["mode"] == "rerun"]
         built = [r for r in rows if r["mode"] == "construct"]
         self.assertEqual(len(rerun), 8)

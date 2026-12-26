@@ -27,6 +27,11 @@ spec = importlib.util.spec_from_file_location(
 gate = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(gate)
 
+locate_spec = importlib.util.spec_from_file_location(
+    "gameright_locate", REPO / "tools" / "gameright_locate.py")
+locate = importlib.util.module_from_spec(locate_spec)
+locate_spec.loader.exec_module(locate)
+
 
 def stub_gameright(tmp: str, exit_code: int, version: str = "9.9.9") -> Path:
     """A stand-in `gameright` executable: answers --version with the
@@ -60,8 +65,8 @@ class BaselineGrCheck(unittest.TestCase):
     def test_no_install_locates_nothing(self):
         with tempfile.TemporaryDirectory() as tmp, \
                 mock.patch.dict(os.environ, {}, clear=True), \
-                mock.patch.object(gate.shutil, "which", return_value=None), \
-                mock.patch.object(gate.Path, "home", return_value=Path(tmp)):
+                mock.patch.object(locate.shutil, "which", return_value=None), \
+                mock.patch.object(locate.Path, "home", return_value=Path(tmp)):
             self.assertIsNone(gate.find_gameright())
 
     def test_absent_tooling_passes_with_the_skip_named(self):
