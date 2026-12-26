@@ -1736,6 +1736,18 @@
     ]
   },
   {
+    "path": "depthdriver/export/targets.py",
+    "bytes": 10928,
+    "raises": [
+      {
+        "from": null,
+        "to": 10928,
+        "reason": "DD #2853: the shared-derivation switch lengthens the helpers import and the coverage() calls that now hand in their cases, against a larger body of one-line derivation swaps",
+        "issue": "#2853"
+      }
+    ]
+  },
+  {
     "path": "depthdriver/glyphs.py",
     "bytes": 25845,
     "raises": [
@@ -2637,7 +2649,19 @@
     "path": "depthdriver/smoke/ledger.py",
     "bytes": 10645
   },
-  {"path": "depthdriver/smoke/media.py", "bytes": 19558, "note": "release-check: allow", "raises": [{"from": 17885, "to": 19558, "reason": "the mesh prompt floors (issues #2008-#2012): the part-inventory charge in review.py, the occupancy-leg decoupling in corroborate.py, the shared clay frame and right view in the smoke media module", "issue": "#2008"}]},
+  {
+    "path": "depthdriver/smoke/media.py",
+    "bytes": 19558,
+    "note": "release-check: allow",
+    "raises": [
+      {
+        "from": 17885,
+        "to": 19558,
+        "reason": "the mesh prompt floors (issues #2008-#2012): the part-inventory charge in review.py, the occupancy-leg decoupling in corroborate.py, the shared clay frame and right view in the smoke media module",
+        "issue": "#2008"
+      }
+    ]
+  },
   {
     "path": "depthdriver/smoke/notes.py",
     "bytes": 17115
@@ -2786,7 +2810,6 @@
         "reason": "the contents read (issue #2340): judge_contents and its recorded verdicts are new measured surface the issue denominates",
         "issue": "#2340"
       },
-      
       {
         "from": 89575,
         "to": 92525,
@@ -4277,13 +4300,19 @@
   },
   {
     "path": "tests/unit/test_export_targets.py",
-    "bytes": 10763,
+    "bytes": 13864,
     "raises": [
       {
         "from": null,
         "to": 10763,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
+      },
+      {
+        "from": 10763,
+        "to": 13864,
+        "reason": "DD #2853: the shared-derivation switch lengthens the helpers import and the coverage() calls that now hand in their cases, against a larger body of one-line derivation swaps",
+        "issue": "#2853"
       }
     ]
   },
@@ -4667,7 +4696,7 @@
   },
   {
     "path": "tests/unit/test_meshset.py",
-    "bytes": 126798,
+    "bytes": 134168,
     "raises": [
       {
         "from": null,
@@ -4680,6 +4709,12 @@
         "to": 126956,
         "reason": "DD #2326: the meshset summary counts reading independence \u2014 run.py's identity and distinct-count scoring, test_meshset.py's planted-set acceptance tests",
         "issue": "#2326"
+      },
+      {
+        "from": 126798,
+        "to": 134168,
+        "reason": "DD #2853: the shared-derivation switch lengthens the helpers import and the coverage() calls that now hand in their cases, against a larger body of one-line derivation swaps",
+        "issue": "#2853"
       }
     ]
   },
@@ -6007,13 +6042,19 @@
   },
   {
     "path": "tools/meshset/recreate.py",
-    "bytes": 10621,
+    "bytes": 14397,
     "raises": [
       {
         "from": null,
         "to": 10621,
         "reason": "DD #945: the meshset variant recreation form \u2014 recreate.py crosses the file cap newly, setlib.py and construct.py grow on their baselined debt",
         "issue": "#945"
+      },
+      {
+        "from": 10621,
+        "to": 14397,
+        "reason": "DD #2853: the shared-derivation switch lengthens the helpers import and the coverage() calls that now hand in their cases, against a larger body of one-line derivation swaps",
+        "issue": "#2853"
       }
     ]
   },
@@ -6097,7 +6138,7 @@
   },
   {
     "path": "tools/meshset/setlib.py",
-    "bytes": 15689,
+    "bytes": 22935,
     "raises": [
       {
         "from": null,
@@ -6122,6 +6163,12 @@
         "to": 15689,
         "reason": "DD #945: the meshset variant recreation form \u2014 recreate.py crosses the file cap newly, setlib.py and construct.py grow on their baselined debt",
         "issue": "#945"
+      },
+      {
+        "from": 15689,
+        "to": 22935,
+        "reason": "DD #2853: the shared-derivation switch lengthens the helpers import and the coverage() calls that now hand in their cases, against a larger body of one-line derivation swaps",
+        "issue": "#2853"
       }
     ]
   },
