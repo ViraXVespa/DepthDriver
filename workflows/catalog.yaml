@@ -360,7 +360,7 @@ workflows:
   vram_mib: 11267
   inputs: [DD:image, DD:mesh, DD:save, DD:seed, DD:steps]
   nodes:
-    - {pack: ComfyUI-Hi3D, repo: "https://github.com/Aero-Ex/ComfyUI-Hi3D", rev: d1ad696c461893e55e1069bcf956e488c80d2463, license: "Hi3D Open License Agreement 1.0", classes: [Hi3DCheckpointLoader, Hi3DConditioning, Hi3DRefineStage, Hi3DSampler, VAEDecodeHi3D]}
+    - {pack: ComfyUI-Hi3D, repo: "https://github.com/Aero-Ex/ComfyUI-Hi3D", rev: 25937375c81beeee8ad16d8926f7604943651c06, license: "Hi3D Open License Agreement 1.0", classes: [Hi3DCheckpointLoader, Hi3DConditioning, Hi3DRefineStage, Hi3DSampler, VAEDecodeHi3D]}
 - id: direct3d-v3-1536
   kind: refine
   needs: gpu

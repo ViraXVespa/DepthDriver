@@ -25,6 +25,8 @@ CHECK_NOT_PROVEN = [
     "Whether any workflow or action actually runs — this check reads files, it runs nothing.",
     "Whether a picture looks right, reads well at game size, or matches the pictures around it.",
     "Whether the models a workflow needs are on this machine or fit its graphics card.",
+    "Whether the project's required assets stand created, or filled — this check reads the records that exist. It does not hold the project's asset plan (issue #1817): an asset nobody created leaves no record to read, and an empty subject is not told apart from a placeholder still waiting for its asset.",
+    "Whether an asset's licence stands recorded — no subject or picture record carries a licence (issue #1817); the credits page names the licences of the repos DepthDriver learned from, not of a project's own assets.",
 ]
 
 # A picture review against a checklist role (drivers/review.py review_image):

@@ -118,12 +118,14 @@ line.
 | test_godot_testbed | Godot delivery | `tests/unit/test_godot_testbed.py` |
 | test_godot_trial | Godot delivery | `tests/unit/test_godot_trial.py` |
 | test_golden | Golden live runs | `tests/unit/test_golden.py` |
+| test_gpu_board_list | Repo tooling | `tests/unit/test_gpu_board_list.py` |
 | test_gpu_feeder | Repo tooling | `tests/unit/test_gpu_feeder.py` |
 | test_grid_recovery | Imaging | `tests/unit/test_grid_recovery.py` |
 | test_grow | Imaging | `tests/unit/test_grow.py` |
 | test_guidecheck | Imaging | `tests/unit/test_guidecheck.py` |
 | test_hardware | Studio | `tests/unit/test_hardware.py` |
 | test_host_schema | Config & host | `tests/unit/test_host_schema.py` |
+| test_hoststack | Smoke | `tests/unit/test_hoststack.py` |
 | test_imaging | Imaging | `tests/unit/test_imaging.py` |
 | test_imaging_mask | Imaging | `tests/unit/test_imaging_mask.py` |
 | test_img_colour_args | Imaging | `tests/unit/test_img_colour_args.py` |
@@ -214,6 +216,7 @@ line.
 | test_smoke_categories | Smoke | `tests/unit/test_smoke_categories.py` |
 | test_smoke_freshderive | Smoke | `tests/unit/test_smoke_freshderive.py` |
 | test_smoke_keptrun | Smoke | `tests/unit/test_smoke_keptrun.py` |
+| test_smoke_signals | Smoke | `tests/unit/test_smoke_signals.py` |
 | test_smoke_use_gating | Smoke | `tests/unit/test_smoke_use_gating.py` |
 | test_smoke_why | Smoke | `tests/unit/test_smoke_why.py` |
 | test_sound_classes | Package shell | `tests/unit/test_sound_classes.py` |

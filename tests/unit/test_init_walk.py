@@ -124,6 +124,25 @@ def _run_init(dest: Path, answers: dict) -> int:
         return args.fn(args)
 
 
+class StylePackScaffoldTests(unittest.TestCase):
+    """Issue #1816: the walk's style-pack answer — a bare id picks the
+    pack in the scaffold's [style]; `new:<id>` creates the pack in the
+    project's own styles in the same act."""
+
+    def test_a_bare_id_picks_the_pack_and_new_creates_one(self):
+        with tempfile.TemporaryDirectory() as td:
+            dest = Path(td) / "picked"
+            self.assertEqual(_run_init(dest, {"style_pack": "pixel-art"}), 0)
+            self.assertIn('pack = "pixel-art"',
+                          (dest / "depthdriver.toml").read_text(encoding="utf-8"))
+            made = Path(td) / "made"
+            self.assertEqual(_run_init(made, {"style_pack": "new:my-look"}), 0)
+            self.assertTrue((made / "depthdriver" / "styles" / "my-look" / "style.yaml").is_file())
+            self.assertIn('pack = "my-look"',
+                          (made / "depthdriver.toml").read_text(encoding="utf-8"))
+            self.assertEqual(load_game(made).problems, [])
+
+
 class ScaffoldAgreementTests(unittest.TestCase):
     """#2491's check: for every distinct path, the scaffold the tree
     produces loads with no problems and its [uses] fits the schema."""

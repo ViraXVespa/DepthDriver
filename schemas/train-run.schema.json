@@ -167,6 +167,34 @@
         "seed"
       ],
       "type": "object"
+    },
+    "weights": {
+      "additionalProperties": {
+        "properties": {
+          "dtypes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "size": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "tensors": {
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "size"
+        ],
+        "type": [
+          "object",
+          "null"
+        ]
+      },
+      "type": "object"
     }
   },
   "required": [

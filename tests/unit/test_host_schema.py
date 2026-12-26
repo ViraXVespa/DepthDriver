@@ -1,8 +1,11 @@
+import json
+import struct
 import tempfile
 import unittest
 from pathlib import Path
 
-from depthdriver.config.host import DEFAULTS, host_path, load_host, update_host, who, write_template
+from depthdriver.config.host import (DEFAULTS, host_path, load_host, physical_file,
+                                     update_host, weight_identity, who, write_template)
 from depthdriver.config.schema import validate
 
 
@@ -180,6 +183,48 @@ class SingleSource(unittest.TestCase):
         self.assertTrue(any("repo" in p and "string" in p for p in problems), problems)
         problems = validate({"rigging": {}}, "host", "host file")
         self.assertTrue(any("unknown key rigging" in p for p in problems), problems)
+
+    def test_physical_file_names_the_file_behind_the_path(self):
+        # The physical file, not the path string (issue #2738): on a
+        # packaged-Python host two strata stand behind the one string,
+        # differing in size and changed time — the read carries both,
+        # so a surface naming it shows which file was read.
+        with tempfile.TemporaryDirectory() as tmp:
+            path = write_template(Path(tmp) / "host.toml")
+            phys = physical_file({"DD_HOST_FILE": str(path)})
+            self.assertTrue(phys["exists"])
+            self.assertEqual(phys["via"], "DD_HOST_FILE")
+            self.assertEqual(phys["resolved"], str(path.resolve()))
+            self.assertEqual(phys["size"], path.stat().st_size)
+            self.assertIsNotNone(phys["changed"])
+            missing = physical_file({"DD_HOST_FILE": str(Path(tmp) / "nope.toml")})
+            self.assertFalse(missing["exists"])
+            self.assertIsNone(missing["size"])
+            self.assertIsNone(missing["changed"])
+
+    def test_weight_identity_reads_the_header(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "w.safetensors"
+            header = {"a": {"dtype": "BF16", "shape": [1], "data_offsets": [0, 2]},
+                      "b": {"dtype": "F32", "shape": [1], "data_offsets": [2, 6]},
+                      "__metadata__": {"format": "pt"}}
+            raw = json.dumps(header).encode("utf-8")
+            path.write_bytes(struct.pack("<Q", len(raw)) + raw + b"\0" * 6)
+            ident = weight_identity(path)
+            self.assertEqual(ident["size"], path.stat().st_size)
+            self.assertEqual(ident["tensors"], 2)
+            self.assertEqual(ident["dtypes"], ["BF16", "F32"])
+            plain = Path(tmp) / "w.ckpt"
+            plain.write_bytes(b"12345")
+            self.assertEqual(weight_identity(plain), {"size": 5})
+            self.assertIsNone(weight_identity(Path(tmp) / "gone.safetensors"))
+
+    def test_weight_identity_refuses_a_header_that_does_not_read(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "w.safetensors"
+            path.write_bytes(b"not a safetensors file at all")
+            with self.assertRaisesRegex(ValueError, "does not read as one"):
+                weight_identity(path)
 
     def test_no_other_module_restates_the_service_addresses(self):
         from depthdriver import PKG_DIR

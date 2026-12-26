@@ -8,6 +8,7 @@ the run reproducible, and the refusals that name what is missing before
 anything is written or submitted.
 """
 import json
+import struct
 import tempfile
 import tomllib
 import unittest
@@ -301,6 +302,99 @@ class MusubiDatasetConfig(unittest.TestCase):
                                       'caption_dropout_rate = 0.1')
         with self.assertRaisesRegex(ValueError, "does not know"):
             musubi_dataset_config_text(drifted)
+
+
+def weight_file(root: Path, name: str, tensors: dict[str, str]) -> Path:
+    """A weight file in miniature: a real safetensors header naming
+    one tensor per given dtype, over a body of zeroes — the header is
+    all the runner's identity read opens."""
+    header = {t: {"dtype": dt, "shape": [1], "data_offsets": [0, 2]}
+              for t, dt in tensors.items()}
+    raw = json.dumps(header).encode("utf-8")
+    path = root / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(struct.pack("<Q", len(raw)) + raw + b"\0" * 16)
+    return path
+
+
+class WeightIdentities(unittest.TestCase):
+    """The [train] pointers' read-time assertions (issue #2738): each
+    resolved weight standing on the preparing machine is read from its
+    own header before a run folder is written, its identity stands in
+    the run record, and the flux2-klein route refuses a weight already
+    standing in the fp8 form its own flags quantize the plain weight
+    into. Run 11 of the #1013 leg is the specimen — a stale host-file
+    stratum's fp8 DiT and fp8-mixed encoder, priced at one failed
+    acceptance run."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        self.folder = dataset_folder(self.root)
+        models = self.root / "models"
+        self.dit = weight_file(models, "dit.safetensors", {"w": "BF16"})
+        self.vae = weight_file(models, "flux2-vae.safetensors", {"w": "BF16"})
+        self.enc = weight_file(models, "qwen3.safetensors", {"w": "BF16"})
+        self.host = {"train": {"musubi": "trainers/musubi",
+                               "flux2_dit": str(self.dit),
+                               "flux2_vae": str(self.vae),
+                               "flux2_text_encoder": str(self.enc),
+                               "sd_scripts": "trainers/sd-scripts",
+                               "sdxl_base": str(self.dit)}}
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def _flux2(self, **kw):
+        kw.setdefault("arch", "flux2-klein")
+        kw.setdefault("submit", False)
+        kw.setdefault("host", self.host)
+        kw.setdefault("stamp", "w1")
+        return prepare_run(dataset=self.folder, **kw)
+
+    def test_identities_stand_in_the_record(self):
+        _run, record = self._flux2()
+        self.assertEqual(record["weights"]["dit"]["dtypes"], ["BF16"])
+        self.assertEqual(record["weights"]["dit"]["tensors"], 1)
+        self.assertEqual(record["weights"]["dit"]["size"],
+                         self.dit.stat().st_size)
+        self.assertEqual(record["weights"]["vae"]["dtypes"], ["BF16"])
+        self.assertEqual(record["weights"]["text_encoder"]["dtypes"], ["BF16"])
+
+    def test_an_fp8_dit_refuses_at_prepare(self):
+        weight_file(self.root / "models", "dit.safetensors", {"w": "F8_E4M3"})
+        with self.assertRaisesRegex(ValueError, "in fp8 form"):
+            self._flux2(stamp="w2")
+
+    def test_an_fp8_mixed_encoder_refuses_at_prepare(self):
+        weight_file(self.root / "models", "qwen3.safetensors",
+                    {"a": "BF16", "b": "F8_E4M3"})
+        with self.assertRaisesRegex(ValueError, "text_encoder.*in fp8 form"):
+            self._flux2(stamp="w3")
+
+    def test_a_header_that_does_not_read_refuses_with_its_name(self):
+        self.dit.write_bytes(b"junk junk junk")
+        with self.assertRaisesRegex(ValueError, "does not read as one"):
+            self._flux2(stamp="w4")
+
+    def test_a_weight_that_does_not_stand_records_unread(self):
+        host = {"train": {"sd_scripts": "trainers/sd-scripts",
+                          "sdxl_base": "models/elsewhere.safetensors"}}
+        _run, record = prepare_run(dataset=self.folder, arch="sdxl",
+                                    submit=False, host=host, stamp="w5")
+        self.assertIsNone(record["weights"]["base"])
+
+    def test_an_fp8_weight_off_the_flux2_route_stands(self):
+        # The sd-scripts routes state no form of their own for the
+        # base — an fp8 checkpoint there is a run's own choice, read
+        # and recorded, not refused.
+        base = weight_file(self.root / "models", "sdxl-fp8.safetensors",
+                           {"w": "F8_E4M3"})
+        host = {"train": {"sd_scripts": "trainers/sd-scripts",
+                          "sdxl_base": str(base)}}
+        _run, record = prepare_run(dataset=self.folder, arch="sdxl",
+                                    submit=False, host=host, stamp="w6")
+        self.assertEqual(record["weights"]["base"]["dtypes"], ["F8_E4M3"])
 
 
 class JobScriptCapture(unittest.TestCase):

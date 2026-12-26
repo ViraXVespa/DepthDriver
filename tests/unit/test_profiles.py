@@ -292,5 +292,31 @@ class MadeProfiles(unittest.TestCase):
         self.assertEqual(doc["why"]["review"], self.DOC["why"]["review"])
 
 
+class PickTiered(unittest.TestCase):
+    """The pick ladder (issue #1820): named tiers in standing order,
+    then the profile/catalog tail `pick` stands on."""
+
+    def test_tiers_stand_in_order(self):
+        p8 = profiles.all_profiles()["8gb"]
+        tiers = [("game", "qwen-int8-edit"), ("pack", "klein-base-4b-edit"), ("step", "qwen-bf16-edit")]
+        self.assertEqual(profiles.pick_tiered("edit", tiers, p8, {}), ("qwen-int8-edit", "game"))
+        tiers = [("game", None), ("pack", "klein-base-4b-edit"), ("step", "qwen-bf16-edit")]
+        self.assertEqual(profiles.pick_tiered("edit", tiers, p8, {}), ("klein-base-4b-edit", "pack"))
+        tiers = [("game", None), ("pack", None), ("step", "qwen-bf16-edit")]
+        self.assertEqual(profiles.pick_tiered("edit", tiers, p8, {}), ("qwen-bf16-edit", "step"))
+
+    def test_a_tier_naming_nothing_standing_is_passed_over(self):
+        p8 = profiles.all_profiles()["8gb"]
+        tiers = [("game", "not-a-workflow"), ("pack", "klein-base-4b-edit")]
+        self.assertEqual(profiles.pick_tiered("edit", tiers, p8, {}), ("klein-base-4b-edit", "pack"))
+
+    def test_the_tail_is_the_profile_then_the_catalog(self):
+        p8 = profiles.all_profiles()["8gb"]
+        self.assertEqual(profiles.pick_tiered("edit", [("pack", None)], p8, {}),
+                         ("klein-base-4b-edit", "profile"))
+        self.assertEqual(profiles.pick_tiered("edit", [("pack", None)], {}, {}),
+                         (profiles.pick("edit", {}, {})[0], "catalog"))
+
+
 if __name__ == "__main__":
     unittest.main()

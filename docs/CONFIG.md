@@ -36,7 +36,7 @@ a submodule.
 | `[paths]` | `content`, `wip`, `export`, `lock` | relative to the game root; `lock` is optional |
 | `[types]` | `order` | type ids in the order the studio lists them; each needs `types/<id>.yaml` |
 | `[export]` | `targets`, `canvas_px`, `source_px`, `pixels_per_metre`, `tileset`, `godot_version`, `res_root`, `preview_command` | `targets` is the delivery list one send writes (`godot`, `plain-files`); absent, the send writes the Godot subject export alone. The rest: game contract size and engine |
-| `[style]` | `prompt`, `negative`, `refs`, `palette`, `apply_refs_to`, `loras` | the game-wide style lock, put in front of every prompt. DepthDriver assumes no art style; `palette` is optional (a pixel-art game sets one) |
+| `[style]` | `prompt`, `negative`, `refs`, `palette`, `track`, `camera`, `apply_refs_to`, `loras` | the game-wide style lock, put in front of every prompt. DepthDriver assumes no art style; `palette` is optional (a pixel-art game sets one). `track` and `camera` declare the project's look (its genre line and camera profile) and resolve with the pack's, type first; the lock's `refs` seed every picture kind unless `apply_refs_to` names the kinds |
 | `[style.types.<id>]` | `mode` (`extend` or `replace`), `prompt`, `negative`, `refs`, `palette`, `loras` | per-type style |
 | `[models]` | `still`, `edit`, `review`, `mesh`, `refine`, ... | workflow id per kind from `workflows/catalog.yaml` |
 | `[storage]` | `backend` (`sqlite` or `files`), `file`, `changelog_keep_months` | where subject records live; `sqlite` is the default for new stores, an existing file store keeps its files until it migrates — see [STORAGE.md](STORAGE.md) |
@@ -300,6 +300,10 @@ repo = ""        # owner/name of the GitHub repo whose issues Smoke review items
 [ops]
 folder = false   # true loads the current game's <content>/ops/*.py (Python that runs with your permissions)
 allow = []       # "pkg:op" entries an installed package may add, keyed by its distribution name (entry point group depthdriver.ops); a package no entry names is not imported; off by default
+
+[setup]
+downloads = "ask"      # ask before `dd setup` downloads missing model files, or "always" to download without asking; answering "stop asking" at the prompt writes "always" here
+license_links = "ask"  # ask before `dd setup` opens a license link in your browser, or "always" to open it without asking
 ```
 
 The `[rig]` entries are only for the optional external auto-riggers the rig

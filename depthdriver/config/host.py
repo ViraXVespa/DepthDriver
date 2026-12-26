@@ -9,8 +9,10 @@ from __future__ import annotations
 import copy
 import json
 import os
+import struct
 import sys
 import tomllib
+from datetime import datetime
 from pathlib import Path
 
 DEFAULTS: dict = {
@@ -35,6 +37,13 @@ DEFAULTS: dict = {
     "telemetry": {"enabled": False, "endpoint": "https://depthdriver-telemetry.viraxvespa.workers.dev"},
     "github": {"repo": ""},
     "ops": {"allow": [], "folder": False},
+    # How `dd setup` treats downloads (issue #1820): "ask" shows what is
+    # missing and asks before downloading, and asks before opening a
+    # license link in the browser; "always" is what answering yes-and-
+    # stop-asking writes here. License acceptance itself is never
+    # governed by this section — it is always the user's own act,
+    # confirmed in the act.
+    "setup": {"downloads": "ask", "license_links": "ask"},
 }
 
 ENV = {
@@ -86,6 +95,8 @@ _COMMENTS = {
     ("github", "repo"): "owner/name of the GitHub repo whose issues Smoke review items attach to; the studio reads an attached issue's state from it, so a case parked as a known issue comes back for a fresh look when its issue closes",
     ("ops", "allow"): "\"pkg:op\" entries: the ops an installed package (entry point group depthdriver.ops) may add, keyed by the package's distribution name; a package no entry names is not imported",
     ("ops", "folder"): "load this game's <content>/ops/*.py",
+    ("setup", "downloads"): "ask before downloading missing model files, or always download them (ask / always)",
+    ("setup", "license_links"): "ask before opening a license link in your browser, or always open it (ask / always)",
 }
 
 _SECTION_NOTES = {
@@ -132,6 +143,78 @@ def host_path(env: dict | None = None) -> Path:
         return Path(env["APPDATA"]) / "DepthDriver" / "host.toml"
     base = Path(env.get("XDG_CONFIG_HOME") or Path.home() / ".config")
     return base / "depthdriver" / "host.toml"
+
+
+def physical_file(env: dict | None = None) -> dict:
+    """The physical file behind host_path()'s one path string (issue #2738).
+
+    On a Windows host that also carries a packaged (Microsoft Store)
+    Python, the packaged-app filesystem redirect makes the one string
+    land on different physical files depending on the calling process's
+    base-interpreter package identity — the path string alone does not
+    name the file a process read. This read names it: the resolved
+    path, the route that chose it, and, when the file stands, its size
+    and changed time — two strata behind one string differ in those,
+    so a doctor line carrying them shows which file a given
+    interpreter actually read."""
+    env = os.environ if env is None else env
+    path = host_path(env)
+    if env.get("DD_HOST_FILE"):
+        via = "DD_HOST_FILE"
+    elif sys.platform == "win32" and env.get("APPDATA"):
+        via = "APPDATA"
+    else:
+        via = "XDG_CONFIG_HOME"
+    out: dict = {"path": str(path), "resolved": str(path.resolve()), "via": via,
+                 "exists": path.is_file(), "size": None, "changed": None}
+    if out["exists"]:
+        stat = path.stat()
+        out["size"] = stat.st_size
+        out["changed"] = datetime.fromtimestamp(stat.st_mtime).isoformat(timespec="seconds")
+    return out
+
+
+def weight_identity(path: str | Path) -> dict | None:
+    """One weight file's identity, read from the file itself (issue #2738).
+
+    None when the file does not stand on this machine — a run prepared
+    here for a trainer elsewhere records the weight as unread, and the
+    read happens where the file stands. A non-safetensors file's
+    identity is its size alone. A safetensors file's identity is its
+    size, its tensor count and its dtype census, read from the header
+    the format carries at its head — the file's own self-description,
+    costing one small read however large the weight stands. A file
+    named .safetensors whose header does not read as one refuses,
+    naming the file: it is not the weight its name claims."""
+    p = Path(path).expanduser()
+    if not p.is_file():
+        return None
+    size = p.stat().st_size
+    if p.suffix.lower() != ".safetensors":
+        return {"size": size}
+    try:
+        with p.open("rb") as fh:
+            raw = fh.read(8)
+            if len(raw) < 8:
+                raise ValueError("the file ends before its header length stands")
+            (length,) = struct.unpack("<Q", raw)
+            if length > size - 8:
+                raise ValueError("its header names a length longer than the "
+                                 "file that carries it")
+            header = json.loads(fh.read(length))
+    except (OSError, UnicodeDecodeError, ValueError) as exc:
+        raise ValueError(f"{p} names itself a safetensors file, but its header "
+                         f"does not read as one ({exc}) — the file is not the "
+                         "weight its name claims") from None
+    if not isinstance(header, dict):
+        raise ValueError(f"{p} names itself a safetensors file, but its header "
+                         "is not the tensor table the format carries — the file "
+                         "is not the weight its name claims")
+    dtypes = sorted({str(entry["dtype"]) for name, entry in header.items()
+                     if name != "__metadata__" and isinstance(entry, dict)
+                     and entry.get("dtype")})
+    tensors = sum(1 for name in header if name != "__metadata__")
+    return {"size": size, "tensors": tensors, "dtypes": dtypes}
 
 
 def load_host(env: dict | None = None) -> dict:

@@ -127,19 +127,25 @@
   },
   {
     "path": "depthdriver/cli/init_walk.py",
-    "bytes": 12716,
+    "bytes": 13475,
     "raises": [
       {
         "from": null,
         "to": 12716,
         "reason": "the init walkthrough (DD #1783): a new module at its built size, the CLI wiring in main.py, the CONFIG.md [uses] writer note",
         "issue": "#1783"
+      },
+      {
+        "from": 12716,
+        "to": 13475,
+        "reason": "the look lock (issue #1816): the style-pack question and its [style] pack line",
+        "issue": "#1816"
       }
     ]
   },
   {
     "path": "depthdriver/cli/main.py",
-    "bytes": 92458,
+    "bytes": 97274,
     "raises": [
       {
         "from": 51536,
@@ -302,6 +308,30 @@
         "to": 92458,
         "reason": "dd skills: the generator, the verb, suite-map row, CLI and index rows (issue #1802)",
         "issue": "#1802"
+      },
+      {
+        "from": 92458,
+        "to": 93140,
+        "reason": "DD #2738: the host layer names the physical host file and asserts train weights' form at read; growth declared per file in design/baseline-growth.d/2738-host-layer-identity.json",
+        "issue": "#2738"
+      },
+      {
+        "from": 93140,
+        "to": 93346,
+        "reason": "DD #2738: the host layer names the physical host file and asserts train weights' form at read; growth declared per file in design/baseline-growth.d/2738-host-layer-identity.json",
+        "issue": "#2738"
+      },
+      {
+        "from": 93346,
+        "to": 96458,
+        "reason": "the doctor's pack read (_doctor_pack: the setup's workflows standing, their model files' state, the pack's LoRAs present) and _doctor_picks speaking the ladder, naming a [models] pick that stands over a pack setup (issue #1820)",
+        "issue": "#1820"
+      },
+      {
+        "from": 96458,
+        "to": 97274,
+        "reason": "the look lock (issue #1816): cmd_init creates the walk's new pack",
+        "issue": "#1816"
       }
     ]
   },
@@ -415,7 +445,15 @@
   },
   {
     "path": "depthdriver/comfy/client.py",
-    "bytes": 28750
+    "bytes": 29460,
+    "raises": [
+      {
+        "from": 28750,
+        "to": 29460,
+        "reason": "the host-stack record build (issue #2828): the client's torch read, the runner's run-time stack assembly, enrolment's host carry, and their tests",
+        "issue": "#2828"
+      }
+    ]
   },
   {
     "path": "depthdriver/comfy/pairs.py",
@@ -461,7 +499,7 @@
   },
   {
     "path": "depthdriver/config/host.py",
-    "bytes": 14595,
+    "bytes": 18876,
     "raises": [
       {
         "from": 12180,
@@ -486,12 +524,24 @@
         "to": 14595,
         "reason": "the job-execution pair (issues #1896, #1878): growth declared per path in design/baseline-growth.d/1896-1878-job-execution-pair.json",
         "issue": "#1878"
+      },
+      {
+        "from": 14595,
+        "to": 18209,
+        "reason": "DD #2738: the host layer names the physical host file and asserts train weights' form at read; growth declared per file in design/baseline-growth.d/2738-host-layer-identity.json",
+        "issue": "#2738"
+      },
+      {
+        "from": 18209,
+        "to": 18876,
+        "reason": "the host file's [setup] section (downloads, license_links \u2014 both 'ask' by default) and its template comments (issue #1820)",
+        "issue": "#1820"
       }
     ]
   },
   {
     "path": "depthdriver/config/load.py",
-    "bytes": 46222,
+    "bytes": 47716,
     "raises": [
       {
         "from": 35228,
@@ -576,6 +626,12 @@
         "to": 46222,
         "reason": "the scaffold template's move to templates/project (DD #1785 piece 2)",
         "issue": "#1785"
+      },
+      {
+        "from": 46222,
+        "to": 47716,
+        "reason": "the look lock (issue #1816): look_for and the track/camera resolution in style_for",
+        "issue": "#1816"
       }
     ]
   },
@@ -869,7 +925,7 @@
   },
   {
     "path": "depthdriver/core/notproven.py",
-    "bytes": 26344,
+    "bytes": 26875,
     "raises": [
       {
         "from": 21162,
@@ -900,12 +956,18 @@
         "to": 26344,
         "reason": "Grouping 23 slice 3 (DD #1815): the clip-continuity gap written into the review's notProven list, and its pin, grow the two files they stand in",
         "issue": "#1815"
+      },
+      {
+        "from": 26344,
+        "to": 26875,
+        "reason": "DD #1817: CHECK_NOT_PROVEN gains the asset-plan and licence entries; its pin test grows with them",
+        "issue": "#1817"
       }
     ]
   },
   {
     "path": "depthdriver/core/profiles.py",
-    "bytes": 13796,
+    "bytes": 15516,
     "raises": [
       {
         "from": 11702,
@@ -924,6 +986,12 @@
         "to": 13796,
         "reason": "depthdriver/core/profiles.py",
         "issue": "#1855"
+      },
+      {
+        "from": 13796,
+        "to": 15516,
+        "reason": "pick_tiered and its profile/catalog tail (issue #1820): the ordered ladder of named picks the run path, the doctor and the studio registry all walk",
+        "issue": "#1820"
       }
     ]
   },
@@ -1413,7 +1481,7 @@
   },
   {
     "path": "depthdriver/data/train.py",
-    "bytes": 28302,
+    "bytes": 30585,
     "raises": [
       {
         "from": null,
@@ -1438,6 +1506,12 @@
         "to": 28302,
         "reason": "DD #2673: train.py grows by the per-step capture form, its step-scoped preference, and its docstring",
         "issue": "#2673"
+      },
+      {
+        "from": 28302,
+        "to": 30585,
+        "reason": "DD #2738: the host layer names the physical host file and asserts train weights' form at read; growth declared per file in design/baseline-growth.d/2738-host-layer-identity.json",
+        "issue": "#2738"
       }
     ]
   },
@@ -1487,7 +1561,7 @@
   },
   {
     "path": "depthdriver/drivers/backends.py",
-    "bytes": 31673,
+    "bytes": 32014,
     "raises": [
       {
         "from": null,
@@ -1530,6 +1604,12 @@
         "to": 31673,
         "reason": "DD #2715: the refusal answer form grows the agent backend, the run-answer CLI, the MCP generate_answer surface and the generate job's record",
         "issue": "#2715"
+      },
+      {
+        "from": 31673,
+        "to": 32014,
+        "reason": "the look lock (issue #1816): the step request carries the look record",
+        "issue": "#1816"
       }
     ]
   },
@@ -1647,7 +1727,7 @@
   },
   {
     "path": "depthdriver/drivers/run.py",
-    "bytes": 51508,
+    "bytes": 56989,
     "raises": [
       {
         "from": 34375,
@@ -1714,6 +1794,24 @@
         "to": 51508,
         "reason": "the storyboard layers land (issues #2580, #2582, #2564): style/panels.py gains the environment and placement composition, drivers/run.py the environment lend, data/__init__.py the two scene judgments, design/story-scenes.md their design sections",
         "issue": "#2580"
+      },
+      {
+        "from": 51508,
+        "to": 56165,
+        "reason": "the ladder in choose (a recipe model marked deliberate stands over it), the pack tier in plan (the setup's stack ahead of the lock's list), the numbered-slot LoRA fill, the pack presets as fill values the caller's settings stand over, and the plain-words warnings naming unapplied LoRAs and untaken presets (issue #1820)",
+        "issue": "#1820"
+      },
+      {
+        "from": 56165,
+        "to": 56652,
+        "reason": "the ladder in choose (a recipe model marked deliberate stands over it), the pack tier in plan (the setup's stack ahead of the lock's list), the numbered-slot LoRA fill, the pack presets as fill values the caller's settings stand over, and the plain-words warnings naming unapplied LoRAs and untaken presets (issue #1820)",
+        "issue": "#1820"
+      },
+      {
+        "from": 56652,
+        "to": 56989,
+        "reason": "the look lock (issue #1816): the plan carries the look record",
+        "issue": "#1816"
       }
     ]
   },
@@ -2441,7 +2539,7 @@
   },
   {
     "path": "depthdriver/setup/cli.py",
-    "bytes": 17961,
+    "bytes": 24492,
     "raises": [
       {
         "from": 16106,
@@ -2460,6 +2558,18 @@
         "to": 17961,
         "reason": "issue #1779 (the project use settings): the [uses] resolver lands as the new config/uses.py, one coherent module over the cap; dd setup and dd doctor scope to it (the doctor's uses read, the model-file and picks scoping, the Blender note, the setup plan narrowing), growing cli/main.py, setup/cli.py and setup/core.py; the resolver's problems join config load and dd check, growing config/load.py and core/check.py; docs/CONFIG.md grows by the [uses] section and its table rows",
         "issue": "#1779"
+      },
+      {
+        "from": 17961,
+        "to": 23448,
+        "reason": "dd setup plans the pack's declared workflows beside the profile's picks and reports its LoRAs as manual downloads; the missing-files ask and the license-link ask under the host [setup] setting, with the stop-asking answer writing the setting (issue #1820)",
+        "issue": "#1820"
+      },
+      {
+        "from": 23448,
+        "to": 24492,
+        "reason": "dd setup plans the pack's declared workflows beside the profile's picks and reports its LoRAs as manual downloads; the missing-files ask and the license-link ask under the host [setup] setting, with the stop-asking answer writing the setting (issue #1820)",
+        "issue": "#1820"
       }
     ]
   },
@@ -2490,24 +2600,6 @@
   {
     "path": "depthdriver/sizes/report.py",
     "bytes": 10173
-  },
-  {
-    "path": "depthdriver/sizes/runner.py",
-    "bytes": 10603,
-    "raises": [
-      {
-        "from": 10230,
-        "to": 10600,
-        "reason": "depthdriver/sizes/runner.py",
-        "issue": "#1775"
-      },
-      {
-        "from": 10600,
-        "to": 10603,
-        "reason": "the scaffold template's move to templates/project (DD #1785 piece 2)",
-        "issue": "#1785"
-      }
-    ]
   },
   {
     "path": "depthdriver/smoke/arbitrate.py",
@@ -2774,7 +2866,7 @@
   },
   {
     "path": "depthdriver/smoke/runner.py",
-    "bytes": 92528,
+    "bytes": 92730,
     "raises": [
       {
         "from": 85088,
@@ -2812,7 +2904,6 @@
         "reason": "the contents read (issue #2340): judge_contents and its recorded verdicts are new measured surface the issue denominates",
         "issue": "#2340"
       },
-      
       {
         "from": 89575,
         "to": 92525,
@@ -2824,6 +2915,12 @@
         "to": 92528,
         "reason": "the merge composition at piece 2's landing: the stated-form template lookup and PR #2836's growth compose in smoke/runner.py (DD #1785 piece 2)",
         "issue": "#1785"
+      },
+      {
+        "from": 92528,
+        "to": 92730,
+        "reason": "the host-stack record build (issue #2828): the client's torch read, the runner's run-time stack assembly, enrolment's host carry, and their tests",
+        "issue": "#2828"
       }
     ]
   },
@@ -3181,7 +3278,7 @@
   },
   {
     "path": "depthdriver/studio/sim.py",
-    "bytes": 48645,
+    "bytes": 49741,
     "raises": [
       {
         "from": 46348,
@@ -3206,6 +3303,12 @@
         "to": 48645,
         "reason": "the Studio copy pass in project terms (DD #1785 piece 3)",
         "issue": "#1785"
+      },
+      {
+        "from": 48645,
+        "to": 49741,
+        "reason": "the simulation's LoRA record mirrors the run's stack: the pack setup's stack for the kind ahead of the lock's list, filling the workflow's slots in order (issue #1820)",
+        "issue": "#1820"
       }
     ]
   },
@@ -3379,7 +3482,7 @@
   },
   {
     "path": "depthdriver/style/compose.py",
-    "bytes": 24751,
+    "bytes": 25353,
     "raises": [
       {
         "from": null,
@@ -3410,6 +3513,24 @@
         "to": 24751,
         "reason": "the recipe-view stand-down (issue #2493) re-banked at the merge-up over #2777's landed raise: the two raises stack on compose.py (18345 -> 22309 by #2777, +2442 by #2493) and the merged file measures 24751",
         "issue": "#2493"
+      },
+      {
+        "from": 24751,
+        "to": 24840,
+        "reason": "compose's docstring states the stack rule as it now stands \u2014 the run path fills a workflow's LoRA slots from the composed list in order, and any LoRA beyond the slots is named in the plan's warnings (issue #1820)",
+        "issue": "#1820"
+      },
+      {
+        "from": 24840,
+        "to": 24861,
+        "reason": "compose's docstring states the stack rule as it now stands \u2014 the run path fills a workflow's LoRA slots from the composed list in order, and any LoRA beyond the slots is named in the plan's warnings (issue #1820)",
+        "issue": "#1820"
+      },
+      {
+        "from": 24861,
+        "to": 25353,
+        "reason": "the look lock (issue #1816): the reference-seeding default",
+        "issue": "#1816"
       }
     ]
   },
@@ -3547,7 +3668,7 @@
   },
   {
     "path": "depthdriver/style/packs.py",
-    "bytes": 16675,
+    "bytes": 21806,
     "raises": [
       {
         "from": 11208,
@@ -3566,6 +3687,18 @@
         "to": 16675,
         "reason": "the negative-composition cure (issue #2574): entry-level dedupe and the cross-register read in style/compose.py; pack_records and register_terms in style/packs.py",
         "issue": "#2574"
+      },
+      {
+        "from": 16675,
+        "to": 20005,
+        "reason": "the declared local setup (issue #1820): the setup entry's normalization, the setup_for read every consumer shares (the two still kinds one family), the summary's setup field, and validate_pack's setup judgments \u2014 the workflow stands in the catalog and is of the declared kind, the setting names are fill-value names",
+        "issue": "#1820"
+      },
+      {
+        "from": 20005,
+        "to": 21806,
+        "reason": "the look lock (issue #1816): create_pack and the look fields in normalize and summary",
+        "issue": "#1816"
       }
     ]
   },
@@ -3889,13 +4022,25 @@
   },
   {
     "path": "tests/unit/test_backends.py",
-    "bytes": 31811,
+    "bytes": 34996,
     "raises": [
       {
         "from": null,
         "to": 31811,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
+      },
+      {
+        "from": 31811,
+        "to": 34273,
+        "reason": "PackSetupAgentRoute (issue #1820): an agent-route request for a pack-setup project carries the same ask and requires the same capabilities as the same project with no setup declared",
+        "issue": "#1820"
+      },
+      {
+        "from": 34273,
+        "to": 34996,
+        "reason": "the look lock (issue #1816): the step request's look record test",
+        "issue": "#1816"
       }
     ]
   },
@@ -4051,7 +4196,7 @@
   },
   {
     "path": "tests/unit/test_cli.py",
-    "bytes": 35716,
+    "bytes": 38436,
     "raises": [
       {
         "from": null,
@@ -4076,18 +4221,42 @@
         "to": 35716,
         "reason": "the project flag's stated form across the CLI parsers (DD #1785 piece 1)",
         "issue": "#1785"
+      },
+      {
+        "from": 35716,
+        "to": 36627,
+        "reason": "DD #2738: the host layer names the physical host file and asserts train weights' form at read; growth declared per file in design/baseline-growth.d/2738-host-layer-identity.json",
+        "issue": "#2738"
+      },
+      {
+        "from": 36627,
+        "to": 38436,
+        "reason": "the doctor's pack read judged on a live game (issue #1820): a missing pack LoRA is a fix line, and the line clears when the file stands in the models folder's loras",
+        "issue": "#1820"
       }
     ]
   },
   {
     "path": "tests/unit/test_clip.py",
-    "bytes": 96584,
+    "bytes": 99041,
     "raises": [
       {
         "from": null,
         "to": 96584,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
+      },
+      {
+        "from": 96584,
+        "to": 97594,
+        "reason": "test_clip.py grows by the make_scene configure-time guards and their docstring (DD #1866)",
+        "issue": "#1866"
+      },
+      {
+        "from": 97594,
+        "to": 99041,
+        "reason": "DD #2871's settlement: the footing case stands in two named forms \u2014 the frame-count form with its expectation as tuned and the seconds form re-tuned to its scene's measured footing \u2014 and the fixture's docstring carries the two forms",
+        "issue": "#1866"
       }
     ]
   },
@@ -4105,19 +4274,31 @@
   },
   {
     "path": "tests/unit/test_comfy.py",
-    "bytes": 58425,
+    "bytes": 62117,
     "raises": [
       {
         "from": null,
         "to": 58425,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
+      },
+      {
+        "from": 58425,
+        "to": 61310,
+        "reason": "the two-slot LoRA doc (issue #1820): a stack fills both chained slots in order with the chain standing, and an unfilled second slot is spliced out with the chain rewired",
+        "issue": "#1820"
+      },
+      {
+        "from": 61310,
+        "to": 62117,
+        "reason": "the host-stack record build (issue #2828): the client's torch read, the runner's run-time stack assembly, enrolment's host carry, and their tests",
+        "issue": "#2828"
       }
     ]
   },
   {
     "path": "tests/unit/test_config.py",
-    "bytes": 60809,
+    "bytes": 63145,
     "raises": [
       {
         "from": null,
@@ -4136,6 +4317,12 @@
         "to": 60809,
         "reason": "the merge composition at piece 2's landing: piece 1's landed growth and this piece's stated-form paths compose in cli/main.py and test_config.py (DD #1785 piece 2)",
         "issue": "#1785"
+      },
+      {
+        "from": 60809,
+        "to": 63145,
+        "reason": "the look lock (issue #1816): the look record resolution tests",
+        "issue": "#1816"
       }
     ]
   },
@@ -4261,7 +4448,7 @@
   },
   {
     "path": "tests/unit/test_drivers_run.py",
-    "bytes": 80346,
+    "bytes": 85522,
     "raises": [
       {
         "from": null,
@@ -4274,6 +4461,24 @@
         "to": 80346,
         "reason": "the scaffold template's move to templates/project (DD #1785 piece 2)",
         "issue": "#1785"
+      },
+      {
+        "from": 80346,
+        "to": 84580,
+        "reason": "PackSetupPlan (issue #1820): the pack pick over the profile, the [models] pick standing over the pack, the unmarked recipe model losing and the marked override winning, the stack heading the lock with the overflow named, the presets filling under the caller's word, and a LoRA with no slot named not dropped",
+        "issue": "#1820"
+      },
+      {
+        "from": 84580,
+        "to": 84763,
+        "reason": "PackSetupPlan (issue #1820): the pack pick over the profile, the [models] pick standing over the pack, the unmarked recipe model losing and the marked override winning, the stack heading the lock with the overflow named, the presets filling under the caller's word, and a LoRA with no slot named not dropped",
+        "issue": "#1820"
+      },
+      {
+        "from": 84763,
+        "to": 85522,
+        "reason": "the look lock (issue #1816): the reference-seeding default test",
+        "issue": "#1816"
       }
     ]
   },
@@ -4471,13 +4676,19 @@
   },
   {
     "path": "tests/unit/test_gpu_feeder.py",
-    "bytes": 55750,
+    "bytes": 61662,
     "raises": [
       {
         "from": null,
         "to": 55750,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
+      },
+      {
+        "from": 55750,
+        "to": 61662,
+        "reason": "DD #2864: the board list's tests \u2014 the blocked hold, the stale and unreadable lists, the waiting-external hold, the normalisation reads; the raise is denominated in design/baseline-growth.d/2864-test-gpu-feeder-board-list.json",
+        "issue": "#2864"
       }
     ]
   },
@@ -4507,13 +4718,19 @@
   },
   {
     "path": "tests/unit/test_host_schema.py",
-    "bytes": 10065,
+    "bytes": 12484,
     "raises": [
       {
         "from": null,
         "to": 10065,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
+      },
+      {
+        "from": 10065,
+        "to": 12484,
+        "reason": "DD #2738: the host layer names the physical host file and asserts train weights' form at read; growth declared per file in design/baseline-growth.d/2738-host-layer-identity.json",
+        "issue": "#2738"
       }
     ]
   },
@@ -4705,7 +4922,7 @@
   },
   {
     "path": "tests/unit/test_meshset.py",
-    "bytes": 134326,
+    "bytes": 135688,
     "raises": [
       {
         "from": null,
@@ -4724,6 +4941,12 @@
         "to": 134326,
         "reason": "DD #2829: the recreation-forms record, its judge, and the recreate judge verb grow setlib, recreate, and their tests",
         "issue": "#2829"
+      },
+      {
+        "from": 134168,
+        "to": 135688,
+        "reason": "the host-stack record build (issue #2828): the client's torch read, the runner's run-time stack assembly, enrolment's host carry, and their tests",
+        "issue": "#2828"
       }
     ]
   },
@@ -4753,7 +4976,7 @@
   },
   {
     "path": "tests/unit/test_notproven.py",
-    "bytes": 13063,
+    "bytes": 13560,
     "raises": [
       {
         "from": null,
@@ -4772,6 +4995,12 @@
         "to": 13063,
         "reason": "the merge composition at piece 2's landing: the stated-form template path and PR #2827's growth compose in test_notproven.py (DD #1785 piece 2)",
         "issue": "#1785"
+      },
+      {
+        "from": 13063,
+        "to": 13560,
+        "reason": "DD #1817: CHECK_NOT_PROVEN gains the asset-plan and licence entries; its pin test grows with them",
+        "issue": "#1817"
       }
     ]
   },
@@ -4789,13 +5018,25 @@
   },
   {
     "path": "tests/unit/test_packs.py",
-    "bytes": 28821,
+    "bytes": 33252,
     "raises": [
       {
         "from": null,
         "to": 28821,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
+      },
+      {
+        "from": 28821,
+        "to": 31570,
+        "reason": "TestPackSetup (issue #1820): the setup's normalization defaults, the setup_for read, validate_pack's setup judgments, and the summary carrying the setup",
+        "issue": "#1820"
+      },
+      {
+        "from": 31570,
+        "to": 33252,
+        "reason": "the look lock (issue #1816): the pack look and create_pack tests",
+        "issue": "#1816"
       }
     ]
   },
@@ -4879,13 +5120,19 @@
   },
   {
     "path": "tests/unit/test_profiles.py",
-    "bytes": 15734,
+    "bytes": 17246,
     "raises": [
       {
         "from": null,
         "to": 15734,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
+      },
+      {
+        "from": 15734,
+        "to": 17246,
+        "reason": "PickTiered (issue #1820): the tiers stand in order, a tier naming nothing standing is passed over, and the tail is the profile then the catalog",
+        "issue": "#1820"
       }
     ]
   },
@@ -5149,13 +5396,25 @@
   },
   {
     "path": "tests/unit/test_setup.py",
-    "bytes": 41694,
+    "bytes": 45750,
     "raises": [
       {
         "from": null,
         "to": 41694,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
+      },
+      {
+        "from": 41694,
+        "to": 45004,
+        "reason": "DownloadsAsk (issue #1820): the downloads setting's three choices, the stop-asking answer flipping the host setting, declined rows waiting unfetched, and the license-link ask opening only on a yes",
+        "issue": "#1820"
+      },
+      {
+        "from": 45004,
+        "to": 45750,
+        "reason": "DownloadsAsk (issue #1820): the downloads setting's three choices, the stop-asking answer flipping the host setting, declined rows waiting unfetched, and the license-link ask opening only on a yes",
+        "issue": "#1820"
       }
     ]
   },
@@ -5173,7 +5432,7 @@
   },
   {
     "path": "tests/unit/test_smoke.py",
-    "bytes": 781384,
+    "bytes": 782788,
     "raises": [
       {
         "from": null,
@@ -5186,6 +5445,30 @@
         "to": 790532,
         "reason": "the scaffold template's move to templates/project (DD #1785 piece 2)",
         "issue": "#1785"
+      },
+      {
+        "from": 781384,
+        "to": 781516,
+        "reason": "DD #2853: the shared-derivation switch lengthens the helpers import and the coverage() calls that now hand in their cases, against a larger body of one-line derivation swaps",
+        "issue": "#2853"
+      },
+      {
+        "from": 781516,
+        "to": 781771,
+        "reason": "Three class attributes carry the #1820 fingerprint move's pins (PRE_1820 action, territory and workflow views) beside the standing ones.",
+        "issue": "#1820"
+      },
+      {
+        "from": 781771,
+        "to": 782026,
+        "reason": "the look lock (issue #1816): the fingerprint move's PRE_1816 pin attributes beside the standing ones",
+        "issue": "#1816"
+      },
+      {
+        "from": 782026,
+        "to": 782788,
+        "reason": "the merge composition at this landing (issue #2828): the extended server-build test and the PRE_2828 fingerprint attributes, composed in the one file with the look lock's PRE_1816 attributes as landed",
+        "issue": "#2828"
       }
     ]
   },
@@ -5198,6 +5481,24 @@
         "to": 16182,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_smoke_signals.py",
+    "bytes": 10676,
+    "raises": [
+      {
+        "from": null,
+        "to": 10470,
+        "reason": "DD #2397/#2399: the two scripted smoke watches land as one new tool and its suite; growth declared in design/baseline-growth.d/2397-2399-smoke-signals.json",
+        "issue": "#2397"
+      },
+      {
+        "from": 10470,
+        "to": 10676,
+        "reason": "DD #2397/#2399: the board's two cures grow the suite and the suite record; declared in design/baseline-growth.d/2397-2399-smoke-signals.json",
+        "issue": "#2399"
       }
     ]
   },
@@ -5287,7 +5588,7 @@
   },
   {
     "path": "tests/unit/test_studio.py",
-    "bytes": 459097,
+    "bytes": 459085,
     "raises": [
       {
         "from": null,
@@ -5383,13 +5684,19 @@
   },
   {
     "path": "tests/unit/test_train.py",
-    "bytes": 19920,
+    "bytes": 24476,
     "raises": [
       {
         "from": null,
         "to": 19920,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
+      },
+      {
+        "from": 19920,
+        "to": 24476,
+        "reason": "DD #2738: the host layer names the physical host file and asserts train weights' form at read; growth declared per file in design/baseline-growth.d/2738-host-layer-identity.json",
+        "issue": "#2738"
       }
     ]
   },
@@ -5582,18 +5889,6 @@
         "to": 31686,
         "reason": "the landing-head rule (issue #2317): the selector gains the --landing-head test, and its docstring carries the mechanism's statement of what the rule catches and what it does not \u2014 the statement the acceptance requires written where the next closure can check it",
         "issue": "#2317"
-      }
-    ]
-  },
-  {
-    "path": "tools/baseline_gr_check.py",
-    "bytes": 10168,
-    "raises": [
-      {
-        "from": null,
-        "to": 10169,
-        "reason": "GameRight's baseline adjudication runs in the gate beside the pawl (issue #2241): the new baseline_gr_check guard, its check_pr step and guard inputs, and its code-map row",
-        "issue": "#2241"
       }
     ]
   },
@@ -5930,8 +6225,26 @@
     "bytes": 21841
   },
   {
+    "path": "tools/gpu_board_list.py",
+    "bytes": 15607,
+    "raises": [
+      {
+        "from": null,
+        "to": 14893,
+        "reason": "DD #2864: the new derivation tool \u2014 the board and registry reads, the ready list's composition, and the empty state's posting act; the raise is denominated in design/baseline-growth.d/2864-gpu-board-list-tool.json",
+        "issue": "#2864"
+      },
+      {
+        "from": 14893,
+        "to": 15607,
+        "reason": "DD #2888: the board-list derivation learns the deferred state",
+        "issue": "#2888"
+      }
+    ]
+  },
+  {
     "path": "tools/gpu_feeder.py",
-    "bytes": 62229,
+    "bytes": 71468,
     "raises": [
       {
         "from": null,
@@ -5986,6 +6299,12 @@
         "to": 62229,
         "reason": "tools/gpu_feeder.py grows: the staging pickup generalizes to every done job whose staging stands (direct-submit jobs settle in their harvest record), DD #2656",
         "issue": "#2656"
+      },
+      {
+        "from": 62229,
+        "to": 71468,
+        "reason": "DD #2864: the board list's read in the feeder cycle \u2014 the record's normalisation, the freshness bound, the plan's board hold, and the state's board sections; the raise is denominated in design/baseline-growth.d/2864-gpu-feeder-board-hold.json",
+        "issue": "#2864"
       }
     ]
   },
@@ -6003,7 +6322,7 @@
   },
   {
     "path": "tools/meshset/harvest.py",
-    "bytes": 26467,
+    "bytes": 27121,
     "raises": [
       {
         "from": 15523,
@@ -6022,6 +6341,18 @@
         "to": 26467,
         "reason": "the detachment determination re-homed to the measurement layer and its wiring (issue #2599): five baselined files grow by the build's own steps, each raise recorded per entry in design/baseline-growth.d/2599-detachment-determination.json",
         "issue": "#2599"
+      },
+      {
+        "from": 26467,
+        "to": 26857,
+        "reason": "the host-stack record build (issue #2828): the client's torch read, the runner's run-time stack assembly, enrolment's host carry, and their tests",
+        "issue": "#2828"
+      },
+      {
+        "from": 26857,
+        "to": 27121,
+        "reason": "the host-stack course's cures in flight (issue #2828): the recreation backfill carries the host stack, the fingerprint move's pin attributes, the suite-map row and the code-map tick for the new module",
+        "issue": "#2828"
       }
     ]
   },
@@ -6350,6 +6681,18 @@
         "to": 13049,
         "reason": "tools/run_batching.py enters the baseline as a new file: the run batching planner, its planner core and dry-run read (issue #2030)",
         "issue": "#2030"
+      }
+    ]
+  },
+  {
+    "path": "tools/smoke_signals.py",
+    "bytes": 23063,
+    "raises": [
+      {
+        "from": null,
+        "to": 23063,
+        "reason": "DD #2397/#2399: the two scripted smoke watches land as one new tool and its suite; growth declared in design/baseline-growth.d/2397-2399-smoke-signals.json",
+        "issue": "#2397"
       }
     ]
   },

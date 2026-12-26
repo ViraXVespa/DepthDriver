@@ -2,7 +2,10 @@
 
 A pack is a data tuple, not a workflow: prompt, avoid-list, reference pictures, LoRAs,
 a default chain (stages with steps), export sizes, how previews are drawn, and suggested
-workflows and models. The registry lists pack files — in the game under
+workflows and models. A pack may also declare its local model setup per workflow kind
+(`setup`, issue #1820): the workflow the local route runs for that kind, the LoRA stack
+it applies, and conditioning presets as fill values — where `suggests` only ever
+suggested, a declared setup is what choosing the pack sets up. The registry lists pack files — in the game under
 `depthdriver/styles/<id>/style.yaml` (found first) and in-repo under `styles/<id>/style.yaml`
 (the shipped packs) — and one file loads through `load_pack`. A game names its pack in
 `[style] pack = "pixel-art@1"`: the id, and the major version it accepts.
@@ -69,14 +72,53 @@ def normalize_pack(doc: object) -> dict:
     out.setdefault("refs", [])
     out.setdefault("loras", [])
     out.setdefault("palette", "")
+    out.setdefault("track", "")
+    out.setdefault("camera", "")
     out.setdefault("sizes", {})
     out.setdefault("preview", "smooth")
     out.setdefault("chain", {})
     out.setdefault("suggests", {})
+    out.setdefault("setup", {})
     out["loras"] = normalize_loras(out["loras"])
+    out["setup"] = {str(kind): _normalize_setup_entry(entry, normalize_loras)
+                    for kind, entry in (out["setup"] or {}).items() if isinstance(entry, dict)}
     out["chain"] = {str(stage): [dict(s) for s in steps if isinstance(s, dict)]
                     for stage, steps in (out["chain"] or {}).items() if isinstance(steps, list)}
     return out
+
+
+def _normalize_setup_entry(entry: dict, normalize_loras) -> dict:
+    """One kind's declared local setup with defaults filled in: the workflow it
+    names (or None), its LoRA stack normalized the way the lock's is, and its
+    conditioning presets as written (fill values a run of that kind takes)."""
+    out = dict(entry)
+    out["workflow"] = str(out["workflow"]) if out.get("workflow") else None
+    out["loras"] = normalize_loras(out.get("loras") or [])
+    out["settings"] = {str(k): v for k, v in (out.get("settings") or {}).items()}
+    return out
+
+
+def setup_for(pack: dict | None, kind: str) -> dict | None:
+    """The local model setup a pack declares for one workflow kind, or None
+    when the pack declares none for it: {workflow, loras, settings}. This is
+    the read the run path's pick ladder, the doctor and `dd setup` share —
+    the pack's declared word for the kind, never a suggestion.
+
+    The two still kinds are one family here, as they are in the run
+    path's kind check: a multi-ref-still workflow may stand as a still
+    run's pick, so a setup declared under either still kind governs
+    both, the exact kind's word first."""
+    if not pack:
+        return None
+    setup = pack.get("setup") or {}
+    entry = setup.get(kind)
+    if not isinstance(entry, dict) and kind in ("still", "multi-ref-still"):
+        entry = setup.get("multi-ref-still" if kind == "still" else "still")
+    if not isinstance(entry, dict):
+        return None
+    return {"workflow": entry.get("workflow"),
+            "loras": [dict(lora) for lora in entry.get("loras") or []],
+            "settings": dict(entry.get("settings") or {})}
 
 
 def load_pack(path: str | Path) -> dict:
@@ -84,6 +126,39 @@ def load_pack(path: str | Path) -> dict:
     path = Path(path)
     pack = normalize_pack(yamlio.load(path))
     pack["_dir"] = path.parent
+    return pack
+
+
+def create_pack(game_root: str | Path, pack_id: str, *, label: str = "",
+                track: str = "", camera: str = "") -> dict:
+    """Write a new style pack into the project's own styles and return it loaded.
+
+    The pack starts empty — a label, the look's track and camera when they
+    are given, and nothing else — for the project to fill in. An id that
+    already stands in either tier (the project's own or the built-in
+    styles) is refused in plain words: a new pack never shadows a standing
+    one. The written file is read back through the standing load and the
+    standing judgments before it is returned, so what stands on disk is
+    what every other read will see."""
+    game_root = Path(game_root)
+    for root in (game_root / "depthdriver" / "styles", shared("styles")):
+        if (root / pack_id / FILE).is_file():
+            raise ValueError(f"a style pack called {pack_id!r} already stands; "
+                             "pick another id, or edit that pack where it stands")
+    doc: dict = {"schema": SCHEMA, "id": pack_id, "label": label or pack_id,
+                 "prompt": "", "negative": "", "refs": [], "loras": [], "palette": "",
+                 "chain": {}, "suggests": {}}
+    if track:
+        doc["track"] = track
+    if camera:
+        doc["camera"] = camera
+    dest = game_root / "depthdriver" / "styles" / pack_id / FILE
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    dest.write_text(yamlio.dumps(doc), encoding="utf-8")
+    pack = load_pack(dest)
+    problems = validate_pack(pack, where=f"pack {pack_id!r}")
+    if problems:
+        raise ValueError("; ".join(problems))
     return pack
 
 
@@ -100,8 +175,12 @@ def pack_summary(pack: dict, source: str, rel: str) -> dict:
             "chain": {s: [{"step": st.get("step"), **{k: v for k, v in st.items() if k != "step"}}
                          for st in steps] for s, steps in (pack.get("chain") or {}).items()},
             "suggests": {k: list(v) for k, v in (pack.get("suggests") or {}).items()},
+            "setup": {k: {"workflow": e.get("workflow"), "loras": [dict(l) for l in e.get("loras") or []],
+                          "settings": dict(e.get("settings") or {})}
+                      for k, e in (pack.get("setup") or {}).items()},
             "loras": list(pack.get("loras") or []),
-            "refs": list(pack.get("refs") or []), "palette": pack.get("palette") or ""}
+            "refs": list(pack.get("refs") or []), "palette": pack.get("palette") or "",
+            "track": pack.get("track") or "", "camera": pack.get("camera") or ""}
 
 
 def _scan(root: Path, source: str, prefix: str, seen: set, packs: list, broken: list) -> None:
@@ -244,6 +323,22 @@ def validate_pack(pack: dict, where: str = "pack") -> list[str]:
         for wid in wids:
             if catalog.workflow(wid) is None:
                 out.append(f"{where}: suggests no workflow {wid!r} in the catalog")
+    for kind, entry in (pack.get("setup") or {}).items():
+        if kind not in profiles.KINDS:
+            out.append(f"{where}: setup kind {kind!r} is not a workflow kind")
+            continue
+        wid = entry.get("workflow")
+        if wid:
+            target = catalog.workflow(str(wid))
+            if target is None:
+                out.append(f"{where}: setup for {kind} names no workflow {wid!r} in the catalog")
+            elif target.get("kind") != kind:
+                out.append(f"{where}: setup for {kind} names {wid!r}, which is a "
+                           f"{target.get('kind')} workflow, not a {kind} one")
+        for key in (entry.get("settings") or {}):
+            if not re.match(r"^[a-z][a-z0-9_]*$", str(key)):
+                out.append(f"{where}: setup for {kind} names a setting {key!r} that is not a "
+                           f"fill value name (a DD input name, like 'steps' or 'cfg')")
     folder = pack.get("_dir")
     for ref in pack.get("refs") or []:
         if folder is not None and not (Path(folder) / ref).is_file():

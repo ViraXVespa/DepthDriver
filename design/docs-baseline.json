@@ -133,7 +133,7 @@
   },
   {
     "path": "design/README.md",
-    "bytes": 11817,
+    "bytes": 12644,
     "raises": [
       {
         "from": 8201,
@@ -206,6 +206,18 @@
         "to": 11817,
         "reason": "design index rows for the two new design records (project-uses, subject-operations)",
         "issue": "#1949"
+      },
+      {
+        "from": 11817,
+        "to": 12169,
+        "reason": "design index row for the credited-approaches record (DD #1807); the new design doc enters the baseline at its landed size",
+        "issue": "#1807"
+      },
+      {
+        "from": 12169,
+        "to": 12644,
+        "reason": "the capability layer's design record and its index row (issue #2875)",
+        "issue": "#2875"
       }
     ]
   },
@@ -223,7 +235,7 @@
   },
   {
     "path": "design/code-map.md",
-    "bytes": 14732,
+    "bytes": 14823,
     "raises": [
       {
         "from": 12272,
@@ -482,6 +494,54 @@
         "to": 14732,
         "reason": "the code-map render carries the skills module (issue #1802)",
         "issue": "#1802"
+      },
+      {
+        "from": 14732,
+        "to": 14752,
+        "reason": "DD #2397/#2399: the composed render adds tools/smoke_signals.py to the code-map's Repo tooling row; growth declared in design/baseline-growth.d/2397-2399-smoke-signals.json",
+        "issue": "#2397"
+      },
+      {
+        "from": 14752,
+        "to": 14775,
+        "reason": "the code-map render composed over two landings: the Repo tooling row names tools/gameright_locate.py (this cut, DD #2023) beside PR #2857's smoke_signals row \u2014 the composed size is the two rows' sum, recorded here at the merge-up",
+        "issue": "#2023"
+      },
+      {
+        "from": 14732,
+        "to": 14753,
+        "reason": "DD #2864: design/code-map.md rises by the derivation tool's place in the Repo tooling row (design/baseline-growth.d/2864-code-map-board-list-row.json); design/suite-map.md rises by the board list test module's row (design/baseline-growth.d/2864-suite-map-board-list-row.json)",
+        "issue": "#2864"
+      },
+      {
+        "from": 14753,
+        "to": 16025,
+        "reason": "DD #2864 merge-up over PR #2857: the union rises of the regenerated code map (PR #2857's tools/smoke_signals.py in the Repo tooling row; design/baseline-growth.d/2864-code-map-merge-union.json) and the merged suite record (PR #2857's test_smoke_signals row; design/baseline-growth.d/2864-suite-map-merge-union.json), over both landings' banked claims",
+        "issue": "#2864"
+      },
+      {
+        "from": 14775,
+        "to": 14796,
+        "reason": "DD #2864 merge-up: design/code-map.md rises by the derivation tool's place in the Repo tooling row over the current base (design/baseline-growth.d/2864-code-map-board-list-row.json); design/suite-map.md's rise by the board list test module's row stands recorded in design/baseline-growth.d/2864-suite-map-board-list-row.json",
+        "issue": "#2864"
+      },
+      {
+        "from": 14775,
+        "to": 14786,
+        "reason": "the code-map render composed over the intervening landings: the sizes row names depthdriver/sizes/keep.py (this cut, DD #2023) beside the rows PR #2862 and PR #2857 landed \u2014 the composed size is the rows' sum, recorded here at the merge-up",
+        "issue": "#2023"
+      },
+      {
+        "from": 14796,
+        "to": 14807,
+        "reason": "DD #2864 merge-up: design/code-map.md rises by the derivation tool's place in the Repo tooling row over the current base (design/baseline-growth.d/2864-code-map-board-list-row.json); design/suite-map.md's rise stands recorded in design/baseline-growth.d/2864-suite-map-board-list-row.json",
+        "issue": "#2864"
+      },
+      {
+        "from": 14807,
+        "to": 14823,
+        "reason": "the host-stack course's cures in flight (issue #2828): the recreation backfill carries the host stack, the fingerprint move's pin attributes, the suite-map row and the code-map tick for the new module",
+        "issue": "#2828"
       }
     ]
   },
@@ -982,6 +1042,18 @@
     ]
   },
   {
+    "path": "design/studio-capability-layer.md",
+    "bytes": 16557,
+    "raises": [
+      {
+        "from": null,
+        "to": 16557,
+        "reason": "the capability layer's design record and its index row (issue #2875)",
+        "issue": "#2875"
+      }
+    ]
+  },
+  {
     "path": "design/studio-rebuild.md",
     "bytes": 73535,
     "raises": [
@@ -1000,8 +1072,32 @@
     ]
   },
   {
+    "path": "design/style-packs.md",
+    "bytes": 14773,
+    "raises": [
+      {
+        "from": null,
+        "to": 12430,
+        "reason": "the design record's declared-setup section (issue #1820): the ladder, the stack, the doctor and setup reads, the missing-download setting, the agent-route clause \u2014 and the pack example gains its setup lines",
+        "issue": "#1820"
+      },
+      {
+        "from": 12430,
+        "to": 12703,
+        "reason": "the design record's declared-setup section (issue #1820): the ladder, the stack, the doctor and setup reads, the missing-download setting, the agent-route clause \u2014 and the pack example gains its setup lines",
+        "issue": "#1820"
+      },
+      {
+        "from": 12703,
+        "to": 14773,
+        "reason": "the design record's look-record section (issue #1816): the resolved record, the reference-seeding default, the OKLab weighing, the not-proven set-level gap, pack creation",
+        "issue": "#1816"
+      }
+    ]
+  },
+  {
     "path": "design/suite-map.md",
-    "bytes": 19355,
+    "bytes": 19560,
     "raises": [
       {
         "from": null,
@@ -1122,6 +1218,30 @@
         "to": 19355,
         "reason": "design/file-cap-baseline.json",
         "issue": "#2523"
+      },
+      {
+        "from": 19355,
+        "to": 19423,
+        "reason": "DD #2397/#2399: the board's two cures grow the suite and the suite record; declared in design/baseline-growth.d/2397-2399-smoke-signals.json",
+        "issue": "#2399"
+      },
+      {
+        "from": 19355,
+        "to": 19432,
+        "reason": "DD #2864: design/code-map.md rises by the derivation tool's place in the Repo tooling row (design/baseline-growth.d/2864-code-map-board-list-row.json); design/suite-map.md rises by the board list test module's row (design/baseline-growth.d/2864-suite-map-board-list-row.json)",
+        "issue": "#2864"
+      },
+      {
+        "from": 19432,
+        "to": 19500,
+        "reason": "DD #2864 merge-up over PR #2857: the union rises of the regenerated code map (PR #2857's tools/smoke_signals.py in the Repo tooling row; design/baseline-growth.d/2864-code-map-merge-union.json) and the merged suite record (PR #2857's test_smoke_signals row; design/baseline-growth.d/2864-suite-map-merge-union.json), over both landings' banked claims",
+        "issue": "#2864"
+      },
+      {
+        "from": 19500,
+        "to": 19560,
+        "reason": "the host-stack course's cures in flight (issue #2828): the recreation backfill carries the host stack, the fingerprint move's pin attributes, the suite-map row and the code-map tick for the new module",
+        "issue": "#2828"
       }
     ]
   },
@@ -1149,7 +1269,7 @@
   },
   {
     "path": "docs/CONFIG.md",
-    "bytes": 27368,
+    "bytes": 27903,
     "raises": [
       {
         "from": 16885,
@@ -1240,6 +1360,18 @@
         "to": 27368,
         "reason": "the project flag's stated form across the CLI parsers (DD #1785 piece 1)",
         "issue": "#1785"
+      },
+      {
+        "from": 27368,
+        "to": 27677,
+        "reason": "the host file's [setup] lines in the config doc's host-file listing (issue #1820)",
+        "issue": "#1820"
+      },
+      {
+        "from": 27677,
+        "to": 27903,
+        "reason": "the [style] row names the look's track and camera keys and the reference-seeding default (issue #1816)",
+        "issue": "#1816"
       }
     ]
   },
@@ -1504,6 +1636,24 @@
   {
     "path": "docs/ROADMAP-0.2.0.md",
     "bytes": 13048
+  },
+  {
+    "path": "docs/SETUP.md",
+    "bytes": 8919,
+    "raises": [
+      {
+        "from": null,
+        "to": 8833,
+        "reason": "the setup doc's account of the pack's place in the download plan and of the download/license-link asks under the host [setup] setting (issue #1820)",
+        "issue": "#1820"
+      },
+      {
+        "from": 8833,
+        "to": 8919,
+        "reason": "the setup doc's account of the pack's place in the download plan and of the download/license-link asks under the host [setup] setting (issue #1820)",
+        "issue": "#1820"
+      }
+    ]
   },
   {
     "path": "docs/SIZES.md",
@@ -1785,7 +1935,7 @@
   },
   {
     "path": "protocol/laptop-queue.md",
-    "bytes": 48035,
+    "bytes": 51388,
     "raises": [
       {
         "from": null,
@@ -1798,6 +1948,12 @@
         "to": 48035,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
+      },
+      {
+        "from": 48035,
+        "to": 51388,
+        "reason": "DD #2864: protocol/laptop-queue.md carries the standing ready list's statement (the board list's derivation, standings, feeder hold, freshness bound, and the empty state's posting act); the raise is denominated in design/baseline-growth.d/2864-laptop-queue-board-list.json",
+        "issue": "#2864"
       }
     ]
   },

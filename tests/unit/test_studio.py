@@ -14,7 +14,8 @@ from depthdriver.studio import fakes, fastapi_server
 from depthdriver.studio.backend import Backend
 from depthdriver.studio.fastapi_server import _LoginThrottle, _wait_words, make_fastapi_server
 from depthdriver.studio.server import APP_DIST_DIR, make_api, simulate_on
-from tests.helpers import GameCase, LoadedGameCase, REPO, RootCase, cleanup, fresh_game
+from tests.helpers import (GameCase, LoadedGameCase, REPO, RootCase,
+                         cleanup, derived_cases, fresh_game)
 from tests.walk import Walk
 
 
@@ -7074,7 +7075,7 @@ class SmokePage(unittest.TestCase):
         from depthdriver.smoke import artifacts as artifacts_mod
         from depthdriver.smoke import cases as cases_mod
 
-        self.case = next(c for c in cases_mod.derive_cases() if c.id == self.CASE)
+        self.case = next(c for c in derived_cases() if c.id == self.CASE)
         src = Path(self.td) / "made.png"
         from PIL import Image
 
@@ -7448,7 +7449,7 @@ class SmokePage(unittest.TestCase):
         # A second case: the same model raised one claim the checks
         # backed, and the structural source caught a missing head the
         # reviewer never mentioned — its flag stands as a note.
-        case2 = next(c for c in cases_mod.derive_cases()
+        case2 = next(c for c in derived_cases()
                      if c.kind == "workflow" and c.id != self.CASE)
         entry2 = {"at": "2026-12-09T05:00:00-06:00", "by": None, "machine": "testbox",
                   "profile": "rtx3080-16gb", "verdict": "pass", "seconds": 12.0,
@@ -7993,7 +7994,7 @@ class SmokeFreshnessClock(unittest.TestCase):
         from depthdriver.smoke import cases as cases_mod
         from depthdriver.smoke import ledger as ledger_mod
 
-        self.cases = cases_mod.derive_cases()
+        self.cases = derived_cases()
         self.case = next(c for c in self.cases if c.id == self.CASE)
         entry = {"at": "2026-12-12T05:00:00-06:00", "by": None, "machine": "testbox",
                  "profile": "rtx3080-16gb", "verdict": "pass", "seconds": 33.9,
@@ -8135,7 +8136,7 @@ class SmokeWatcherCodeClock(unittest.TestCase):
         from depthdriver.smoke import cases as cases_mod
         from depthdriver.smoke import ledger as ledger_mod
 
-        self.cases = cases_mod.derive_cases()
+        self.cases = derived_cases()
         self.case = next(c for c in self.cases if c.id == self.CASE)
         self.watch_root = Path(self.td) / "watchtree"
         entry = {"at": "2026-12-16T05:00:00-06:00", "by": None, "machine": "testbox",
@@ -8466,7 +8467,7 @@ class SmokeInputsPage(unittest.TestCase):
         self.api = make_api(load_game(self.root), False)
         from depthdriver.smoke import cases as cases_mod
 
-        self.case = next(c for c in cases_mod.derive_cases() if c.id == self.CASE)
+        self.case = next(c for c in derived_cases() if c.id == self.CASE)
 
     def tearDown(self):
         self.env.stop()
@@ -8564,7 +8565,7 @@ class SmokeNotes(unittest.TestCase):
         from depthdriver.smoke import cases as cases_mod
         from depthdriver.smoke import ledger as ledger_mod
 
-        self.case = next(c for c in cases_mod.derive_cases() if c.id == self.CASE)
+        self.case = next(c for c in derived_cases() if c.id == self.CASE)
         entry = {"at": "2026-12-07T05:00:00-06:00", "by": None, "machine": "testbox",
                  "profile": "rtx3080-16gb", "verdict": "pass", "seconds": 33.9,
                  "vram_mib": 9059, "fingerprint": self.case.fingerprint,
