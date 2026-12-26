@@ -5472,7 +5472,7 @@
   },
   {
     "path": "tests/unit/test_smoke.py",
-    "bytes": 782026,
+    "bytes": 782281,
     "raises": [
       {
         "from": null,
@@ -5503,6 +5503,12 @@
         "to": 782026,
         "reason": "the look lock (issue #1816): the fingerprint move's PRE_1816 pin attributes beside the standing ones",
         "issue": "#1816"
+      },
+      {
+        "from": 782026,
+        "to": 782281,
+        "reason": "the fingerprint move's pins in test_smoke.py (DD #2840)",
+        "issue": "#2840"
       }
     ]
   },
