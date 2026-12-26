@@ -3852,7 +3852,7 @@
   },
   {
     "path": "tests/e2e/e2e.py",
-    "bytes": 345575,
+    "bytes": 345784,
     "raises": [
       {
         "from": null,
@@ -3871,6 +3871,12 @@
         "to": 345575,
         "reason": "the Studio copy pass in project terms (DD #1785 piece 3)",
         "issue": "#1785"
+      },
+      {
+        "from": 345575,
+        "to": 345784,
+        "reason": "DD #2872 board cures: the retired writer's last test callers, the link contract's words, the e2e's link",
+        "issue": "#2872"
       }
     ]
   },
@@ -4788,13 +4794,19 @@
   },
   {
     "path": "tests/unit/test_link_index.py",
-    "bytes": 11852,
+    "bytes": 11945,
     "raises": [
       {
         "from": null,
         "to": 11852,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
+      },
+      {
+        "from": 11852,
+        "to": 11945,
+        "reason": "DD #2872 board cures: the retired writer's last test callers, the link contract's words, the e2e's link",
+        "issue": "#2872"
       }
     ]
   },
@@ -5424,7 +5436,7 @@
   },
   {
     "path": "tests/unit/test_smoke.py",
-    "bytes": 782026,
+    "bytes": 782281,
     "raises": [
       {
         "from": null,
@@ -5455,6 +5467,12 @@
         "to": 782026,
         "reason": "the look lock (issue #1816): the fingerprint move's PRE_1816 pin attributes beside the standing ones",
         "issue": "#1816"
+      },
+      {
+        "from": 782026,
+        "to": 782281,
+        "reason": "DD #2872 board cures: the retired writer's last test callers, the link contract's words, the e2e's link",
+        "issue": "#2872"
       }
     ]
   },
@@ -5580,7 +5598,7 @@
   },
   {
     "path": "tests/unit/test_studio.py",
-    "bytes": 463762,
+    "bytes": 463822,
     "raises": [
       {
         "from": null,
@@ -5604,6 +5622,12 @@
         "from": 459085,
         "to": 463762,
         "reason": "DD #2872: the Studio's operations carry the full rule set \u2014 section field validation in steps.py, the typed link operation, the seed routes in sim.py, and the acceptance tests",
+        "issue": "#2872"
+      },
+      {
+        "from": 463762,
+        "to": 463822,
+        "reason": "DD #2872 board cures: the retired writer's last test callers, the link contract's words, the e2e's link",
         "issue": "#2872"
       }
     ]
