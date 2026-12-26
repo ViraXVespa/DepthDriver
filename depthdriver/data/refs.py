@@ -652,12 +652,7 @@ def _seat(doc: dict, entry: dict, by: str | None) -> list[dict]:
     are the run's; filing one must never retire the other, so a video
     takes its seat alongside whatever the slot holds and displaces
     nothing at all — not a picture, and not an earlier video either
-    (retiring a motion reference is a removal, done by hand).
-
-    A plate seating supersedes nothing either (#2896), for the same
-    reason in the other direction: a plate is compositing material,
-    not the slot's picture, so filing one into a slot retires neither
-    the picture the slot holds nor an earlier plate."""
+    (retiring a motion reference is a removal, done by hand)."""
     family, slot = entry.get("family"), entry.get("slot")
     if not family or not slot:
         return []
