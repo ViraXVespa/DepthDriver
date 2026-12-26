@@ -146,6 +146,7 @@ line.
 | test_markergate | Imaging | `tests/unit/test_markergate.py` |
 | test_marks | Core store & flow | `tests/unit/test_marks.py` |
 | test_material_maps | Imaging | `tests/unit/test_material_maps.py` |
+| test_material_maps_functions | Imaging | `tests/unit/test_material_maps_functions.py` |
 | test_mcp | MCP server | `tests/unit/test_mcp.py` |
 | test_mcp_service | MCP server | `tests/unit/test_mcp_service.py` |
 | test_mesh | Mesh | `tests/unit/test_mesh.py` |
