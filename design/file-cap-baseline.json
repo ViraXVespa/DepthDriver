@@ -2755,7 +2755,19 @@
     "path": "depthdriver/smoke/ledger.py",
     "bytes": 10645
   },
-  {"path": "depthdriver/smoke/media.py", "bytes": 19558, "note": "release-check: allow", "raises": [{"from": 17885, "to": 19558, "reason": "the mesh prompt floors (issues #2008-#2012): the part-inventory charge in review.py, the occupancy-leg decoupling in corroborate.py, the shared clay frame and right view in the smoke media module", "issue": "#2008"}]},
+  {
+    "path": "depthdriver/smoke/media.py",
+    "bytes": 19558,
+    "note": "release-check: allow",
+    "raises": [
+      {
+        "from": 17885,
+        "to": 19558,
+        "reason": "the mesh prompt floors (issues #2008-#2012): the part-inventory charge in review.py, the occupancy-leg decoupling in corroborate.py, the shared clay frame and right view in the smoke media module",
+        "issue": "#2008"
+      }
+    ]
+  },
   {
     "path": "depthdriver/smoke/notes.py",
     "bytes": 17115
@@ -5460,26 +5472,14 @@
       },
       {
         "from": 781771,
-        "to": 782278,
-        "reason": "the host-stack record build (issue #2828): the client's torch read, the runner's run-time stack assembly, enrolment's host carry, and their tests",
-        "issue": "#2828"
-      },
-      {
-        "from": 782278,
-        "to": 782533,
-        "reason": "the host-stack course's cures in flight (issue #2828): the recreation backfill carries the host stack, the fingerprint move's pin attributes, the suite-map row and the code-map tick for the new module",
-        "issue": "#2828"
-      },
-      {
-        "from": 781771,
         "to": 782026,
         "reason": "the look lock (issue #1816): the fingerprint move's PRE_1816 pin attributes beside the standing ones",
         "issue": "#1816"
       },
       {
-        "from": 782533,
+        "from": 782026,
         "to": 782788,
-        "reason": "the merge composition at this landing (issue #2828): main's #1816 fingerprint attributes and this change's #2828 attributes compose in tests/unit/test_smoke.py beyond either side's recorded claim",
+        "reason": "the merge composition at this landing (issue #2828): the extended server-build test and the PRE_2828 fingerprint attributes, composed in the one file with the look lock's PRE_1816 attributes as landed",
         "issue": "#2828"
       }
     ]
