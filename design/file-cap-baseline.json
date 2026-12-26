@@ -5267,7 +5267,7 @@
   },
   {
     "path": "tests/unit/test_smoke.py",
-    "bytes": 790787,
+    "bytes": 781639,
     "raises": [
       {
         "from": null,
