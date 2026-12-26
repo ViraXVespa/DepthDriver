@@ -1115,7 +1115,7 @@
   },
   {
     "path": "design/suite-map.md",
-    "bytes": 19662,
+    "bytes": 19752,
     "raises": [
       {
         "from": null,
@@ -1265,6 +1265,12 @@
         "from": 19560,
         "to": 19662,
         "reason": "the suite record names the sibling test module this cut creates, tests/unit/test_pictures_registry_legacy.py, beside test_pictures_registry (DD #2023)",
+        "issue": "#2023"
+      },
+      {
+        "from": 19662,
+        "to": 19752,
+        "reason": "the suite record names the sibling test module this cut creates, tests/unit/test_material_maps_functions.py, beside test_material_maps (DD #2023)",
         "issue": "#2023"
       }
     ]
