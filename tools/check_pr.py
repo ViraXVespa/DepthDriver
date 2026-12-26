@@ -728,7 +728,9 @@ def guard_steps(files: list[str], tmp_path: Path, scoped: bool = False
     The floor scan (tools/floor_check.py, issue #1687) measured ~9s on
     the shared worker VM — parsing every .py file with the floor's
     grammar dominates — so it sits with the slow end, before the
-    release check. The front-door claims guard (tools/front_door_check.py,
+    release check. The layer guard (tools/layer_check.py, issue
+    #1795) sits beside it: the same whole-package parse, judged
+    against the code map's layer table and its shrink-only baseline. The front-door claims guard (tools/front_door_check.py,
     issue #1207) sits beside it: its text scan is instant, but the
     smoke-case derivation its figures check against renders the cases'
     fixture material once and costs about the same (~10s locally).
@@ -778,6 +780,9 @@ def guard_steps(files: list[str], tmp_path: Path, scoped: bool = False
     tagged.append(("floor",
                    "Python floor: no syntax or stdlib call newer than the floor",
                    [VENV, "tools/floor_check.py"], None))
+    tagged.append(("layers",
+                   "import layers face the right way (shrink-only baseline)",
+                   [VENV, "tools/layer_check.py"], None))
     tagged.append(("front_door",
                    "front-door claims match their registered proof status",
                    [VENV, "tools/front_door_check.py"], None))

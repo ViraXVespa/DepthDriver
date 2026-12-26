@@ -279,6 +279,7 @@ line.
 | front_door | Repo tooling | `tools/front_door_check.py` |
 | game_list | Core store & flow | `depthdriver/core/buildlist.py` |
 | index_doc | Repo tooling | `tools/index_doc.py` |
+| layers | Repo tooling | `tools/layer_check.py` |
 | mcp_doc | Repo tooling | `tools/mcp_doc.py` |
 | meshset | Repo tooling | `tools/meshset_check.py` |
 | profiles | Core store & flow | `depthdriver/core/profiles.py` |
