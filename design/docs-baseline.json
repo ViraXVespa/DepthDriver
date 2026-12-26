@@ -1701,7 +1701,7 @@
   },
   {
     "path": "docs/field-notes/practice/generated-files.md",
-    "bytes": 10292,
+    "bytes": 10413,
     "raises": [
       {
         "from": 8167,
@@ -1750,6 +1750,12 @@
         "to": 10292,
         "reason": "the scaffold template's move to templates/project (DD #1785 piece 2)",
         "issue": "#1785"
+      },
+      {
+        "from": 10292,
+        "to": 10413,
+        "reason": "Issue #2320's loosening restates the generated-files row for the retired hand-written PRE dicts",
+        "issue": "#2320"
       }
     ]
   },
