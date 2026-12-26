@@ -1357,7 +1357,7 @@
   },
   {
     "path": "depthdriver/data/cli.py",
-    "bytes": 122399,
+    "bytes": 124066,
     "raises": [
       {
         "from": 103812,
@@ -1454,6 +1454,12 @@
         "to": 122399,
         "reason": "DD #2873: the CLI's Api carries its jobs registry path",
         "issue": "#2873"
+      },
+      {
+        "from": 122399,
+        "to": 124066,
+        "reason": "DD #2895 typesetting leg: the typeset verb's CLI and MCP registrations grow the two standing registry files",
+        "issue": "#2895"
       }
     ]
   },
@@ -2217,7 +2223,7 @@
   },
   {
     "path": "depthdriver/mcp/server.py",
-    "bytes": 229120,
+    "bytes": 230848,
     "raises": [
       {
         "from": 177543,
@@ -2422,6 +2428,12 @@
         "to": 229120,
         "reason": "DD #2873: the Studio's Api carries the data operations; the route's rule-set tests stand in test_studio",
         "issue": "#2873"
+      },
+      {
+        "from": 229120,
+        "to": 230848,
+        "reason": "DD #2895 typesetting leg: the typeset verb's CLI and MCP registrations grow the two standing registry files",
+        "issue": "#2895"
       }
     ]
   },
