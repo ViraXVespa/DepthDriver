@@ -1461,7 +1461,7 @@
   },
   {
     "path": "docs/INDEX.md",
-    "bytes": 62975,
+    "bytes": 63176,
     "raises": [
       {
         "from": 44717,
@@ -1648,6 +1648,12 @@
         "to": 62975,
         "reason": "the docs index regenerated over the MCP inventory's project-terms pass (DD #1785 piece 4)",
         "issue": "#1785"
+      },
+      {
+        "from": 62975,
+        "to": 63176,
+        "reason": "DD #2893: the types-drift command, its parser row and docstring line (cli/main.py), and its check note (core/check.py)",
+        "issue": "#2893"
       }
     ]
   },
