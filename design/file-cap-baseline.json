@@ -1736,6 +1736,18 @@
     ]
   },
   {
+    "path": "depthdriver/export/targets.py",
+    "bytes": 10928,
+    "raises": [
+      {
+        "from": null,
+        "to": 10928,
+        "reason": "DD #2323: the plain-files delivery carries each picture's anchors in its manifest (growth record design/baseline-growth.d/2323-export-anchors.json)",
+        "issue": "#2323"
+      }
+    ]
+  },
+  {
     "path": "depthdriver/glyphs.py",
     "bytes": 25845,
     "raises": [
@@ -4277,13 +4289,19 @@
   },
   {
     "path": "tests/unit/test_export_targets.py",
-    "bytes": 10763,
+    "bytes": 13864,
     "raises": [
       {
         "from": null,
         "to": 10763,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
+      },
+      {
+        "from": 10763,
+        "to": 13864,
+        "reason": "DD #2323: the plain-files delivery carries each picture's anchors in its manifest (growth record design/baseline-growth.d/2323-export-anchors.json)",
+        "issue": "#2323"
       }
     ]
   },
