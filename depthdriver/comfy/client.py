@@ -586,12 +586,14 @@ class Client:
         carries its own prompt's rows alone, so an output another
         record still cites is never this act's to take.
 
-        The folder is the host file's, carried from `from_host`.
-        When no folder is named, or the named folder is not a
-        directory this process can reach (a run driven from another
-        machine than the server's), nothing is deleted and the
-        account names the residue instead — the run says so on its
-        record; it does not clear at a guess.
+        The folder is the host file's, carried from `from_host`
+        ([comfy] output, else the models folder's sibling `output` —
+        the derivation in `config.host`). When no folder is named,
+        or the named folder is not a directory this process can
+        reach (a run driven from another machine than the server's),
+        nothing is deleted and the account names the residue instead
+        — the run says so on its record; it does not clear at a
+        guess.
 
         The account: {"folder": the folder aimed at, or None,
         "named": how many output files the run left server-side,

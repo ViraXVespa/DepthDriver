@@ -211,6 +211,15 @@ class SingleSource(unittest.TestCase):
         self.assertEqual(output_dir({"comfy": {"root": "/srv/comfy"}}),
                          Path("/srv/comfy") / "output")
 
+    def test_output_dir_stands_beside_an_explicit_models_folder(self):
+        # Comfy Desktop's shape: the server is launched at the shared
+        # folder's models/ and output/ together, while root names the
+        # install folder — its own output/ is a fossil nothing writes
+        # to, so the models sibling is the folder the run clears.
+        host = {"comfy": {"root": "/srv/ComfyUI-Installs/ComfyUI",
+                          "models": "/srv/ComfyUI-Shared/models"}}
+        self.assertEqual(output_dir(host), Path("/srv/ComfyUI-Shared") / "output")
+
     def test_output_dir_names_nothing_when_the_host_file_does_not(self):
         self.assertIsNone(output_dir({"comfy": {}}))
         self.assertIsNone(output_dir({}))

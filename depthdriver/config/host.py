@@ -64,7 +64,7 @@ ENV = {
 # value comes from DEFAULTS above.
 _COMMENTS = {
     ("comfy", "root"): "ComfyUI folder that holds models/ and custom_nodes/ (Comfy Desktop: its ComfyUI folder)",
-    ("comfy", "output"): "ComfyUI output folder, if it is not <root>/output",
+    ("comfy", "output"): "ComfyUI output folder, if it is not the models folder's sibling output/ (Comfy Desktop: the shared folder's output/)",
     ("comfy", "models"): "Only if models live outside <root>/models",
     ("blender", "path"): "blender executable; empty means look on PATH and in the usual install folders",
     ("blender", "timeout_seconds"): "a Blender run's ceiling in seconds; a run that overruns it is killed and refused in plain words",
@@ -258,17 +258,28 @@ def load_host(env: dict | None = None) -> dict:
 
 def output_dir(host: dict) -> Path | None:
     """The ComfyUI server's output folder, as the host file names it:
-    [comfy] output when it stands, else <root>/output, else None.
+    [comfy] output when it stands, else the models folder's sibling
+    `output`, else None.
 
-    The one derivation of the output folder (the models folder's
-    stands copied in the CLI and in setup; this one stands here
-    alone). A run clearing its own server-side outputs at its close
-    (issue #2916) aims by this — and where it returns None, no folder
-    is named, so the run names its residue on its record instead of
-    clearing at a guessed path."""
+    The output folder stands beside the models folder in both
+    layouts the house runs — a stock install's <root> (models/ and
+    output/ under it) and Comfy Desktop's shared folder (the server
+    launched at the shared models/ and output/ together, its install
+    root's own output/ a fossil nothing writes to). So the
+    derivation reads the models folder the standing way — [comfy]
+    models when it stands, else <root>/models — and names its
+    sibling; <root>/output alone would aim a Desktop host's
+    clearing at the fossil. The one derivation of the output folder
+    (the models folder's stands copied in the CLI and in setup; this
+    one stands here alone). A run clearing its own server-side
+    outputs at its close (issue #2916) aims by this — and where it
+    returns None, no folder is named, so the run names its residue
+    on its record instead of clearing at a guessed path."""
     comfy = host.get("comfy") or {}
     if comfy.get("output"):
         return Path(str(comfy["output"])).expanduser()
+    if comfy.get("models"):
+        return Path(str(comfy["models"])).expanduser().parent / "output"
     if comfy.get("root"):
         return Path(str(comfy["root"])).expanduser() / "output"
     return None

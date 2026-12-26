@@ -469,7 +469,7 @@
   },
   {
     "path": "depthdriver/comfy/client.py",
-    "bytes": 34768,
+    "bytes": 34880,
     "raises": [
       {
         "from": 28750,
@@ -481,6 +481,12 @@
         "from": 29460,
         "to": 34768,
         "reason": "issue #2916: the run-output clearing discipline \u2014 host.py gains the output-folder derivation; client.py the output account and clearing act; backends.py the funnel's clearing hook; review.py the ask's clearing; the four test files their clearing tests",
+        "issue": "#2916"
+      },
+      {
+        "from": 34768,
+        "to": 34880,
+        "reason": "issue #2916: the output-folder derivation reads the models folder's sibling \u2014 Comfy Desktop's server writes to the shared folder's output/, not the install root's \u2014 proved on the host against the first derivation, which aimed at the fossil",
         "issue": "#2916"
       }
     ]
@@ -517,7 +523,7 @@
   },
   {
     "path": "depthdriver/config/host.py",
-    "bytes": 19655,
+    "bytes": 20393,
     "raises": [
       {
         "from": 12180,
@@ -559,6 +565,12 @@
         "from": 18876,
         "to": 19655,
         "reason": "issue #2916: the run-output clearing discipline \u2014 host.py gains the output-folder derivation; client.py the output account and clearing act; backends.py the funnel's clearing hook; review.py the ask's clearing; the four test files their clearing tests",
+        "issue": "#2916"
+      },
+      {
+        "from": 19655,
+        "to": 20393,
+        "reason": "issue #2916: the output-folder derivation reads the models folder's sibling \u2014 Comfy Desktop's server writes to the shared folder's output/, not the install root's \u2014 proved on the host against the first derivation, which aimed at the fossil",
         "issue": "#2916"
       }
     ]
@@ -4832,7 +4844,7 @@
   },
   {
     "path": "tests/unit/test_host_schema.py",
-    "bytes": 13101,
+    "bytes": 13668,
     "raises": [
       {
         "from": null,
@@ -4850,6 +4862,12 @@
         "from": 12484,
         "to": 13101,
         "reason": "issue #2916: the run-output clearing discipline \u2014 host.py gains the output-folder derivation; client.py the output account and clearing act; backends.py the funnel's clearing hook; review.py the ask's clearing; the four test files their clearing tests",
+        "issue": "#2916"
+      },
+      {
+        "from": 13101,
+        "to": 13668,
+        "reason": "issue #2916: the output-folder derivation reads the models folder's sibling \u2014 Comfy Desktop's server writes to the shared folder's output/, not the install root's \u2014 proved on the host against the first derivation, which aimed at the fossil",
         "issue": "#2916"
       }
     ]
