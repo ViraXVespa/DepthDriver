@@ -756,8 +756,14 @@ def set_section_field(store: Store, type_id: str, subject_id: str, step: str,
 
 def _apply_section_field(store: Store, doc: dict, type_id: str, step: str,
                          field_key: str, value: object,
-                         by: str | None = None) -> None:
-    """`set_section_field` without the save: validate and edit `doc` in memory."""
+                         by: str | None = None, gate=None) -> None:
+    """`set_section_field` without the save: validate and edit `doc` in memory.
+
+    `gate` is the Studio's step gate, supplied by the Studio's set
+    operations (DD #2873): a callable that refuses in plain words when
+    the step may not change. The record writer itself carries no gate —
+    the hook is how an operation applies the Studio's law to a write
+    that passes through this body."""
     if step not in store.game.steps(type_id):
         if step == "pictures":
             raise ValueError("the pictures are the record's own registry now, "
@@ -768,6 +774,8 @@ def _apply_section_field(store: Store, doc: dict, type_id: str, step: str,
     field = fields.get(field_key)
     if field is None:
         raise ValueError(f"{type_id} step {step} has no field {field_key!r}")
+    if gate is not None:
+        gate(doc, step)
     check_value(field, value, f"{step}.{field_key}")
     section = doc.setdefault("sections", {}).setdefault(step, {"data": {}})
     data = section.setdefault("data", {})
@@ -783,7 +791,7 @@ def _apply_section_field(store: Store, doc: dict, type_id: str, step: str,
 
 
 def set_field(store: Store, type_id: str, subject_id: str, path: str,
-              value: object, by: str | None = None) -> dict:
+              value: object, by: str | None = None, gate=None) -> dict:
     """Set one facet field (`lore.description`) or a whole list facet (`tags`).
 
     The value must fit the field the type declares; anything else is refused
@@ -807,7 +815,7 @@ def set_field(store: Store, type_id: str, subject_id: str, path: str,
     is refused in plain words and nothing is written.
     """
     doc = get(store, type_id, subject_id)
-    words_changed = _apply_field(store, doc, type_id, subject_id, path, value, by=by)
+    words_changed = _apply_field(store, doc, type_id, subject_id, path, value, by=by, gate=gate)
     saved = store.save(doc, propagate=False)
     if words_changed and store.game.flag_linked(type_id):
         # The type opted in (game-data.md §3.6): the subjects linked to this
@@ -821,7 +829,7 @@ def set_field(store: Store, type_id: str, subject_id: str, path: str,
 
 
 def _apply_field(store: Store, doc: dict, type_id: str, subject_id: str,
-                 path: str, value: object, by: str | None = None) -> bool:
+                 path: str, value: object, by: str | None = None, gate=None) -> bool:
     """`set_field` without the load or the save: validate one item and edit
     `doc` in memory (issue #1964).
 
@@ -854,7 +862,7 @@ def _apply_field(store: Store, doc: dict, type_id: str, subject_id: str,
         if len(parts) != 3:
             raise ValueError(f"{path!r} does not name a section field: say sections.<step>.<field>, "
                              "for example sections.dialog.lines")
-        _apply_section_field(store, doc, type_id, parts[1], parts[2], value, by=by)
+        _apply_section_field(store, doc, type_id, parts[1], parts[2], value, by=by, gate=gate)
         return False
     if parts[0] == "facets":
         # The record stores facets under that key, so a path copied from
@@ -965,7 +973,7 @@ def linked_flags(store: Store, subject_id: str, by: str | None = None) -> list[d
 
 def set_many(store: Store, type_id: str | None = None, tag: str | None = None,
              name: str | None = None, path: str = "", value: object = None,
-             by: str | None = None) -> dict:
+             by: str | None = None, gate=None) -> dict:
     """Apply one facet-field change to everything `find` matches, in order.
 
     The bulk form the design doc left undesigned (game-data.md §3.5): each subject goes
@@ -979,7 +987,7 @@ def set_many(store: Store, type_id: str | None = None, tag: str | None = None,
     rows = find(store, type_id, tag, name)
     for i, row in enumerate(rows):
         try:
-            set_field(store, row["type"], row["id"], path, value, by=by)
+            set_field(store, row["type"], row["id"], path, value, by=by, gate=gate)
         except ValueError as exc:
             return {"applied": applied,
                     "refused": {"type": row["type"], "id": row["id"], "reason": str(exc)},
@@ -989,7 +997,7 @@ def set_many(store: Store, type_id: str | None = None, tag: str | None = None,
 
 
 def set_fields(store: Store, type_id: str, subject_id: str, items: object,
-               by: str | None = None) -> dict:
+               by: str | None = None, gate=None) -> dict:
     """Set several fields on ONE subject, all-or-nothing (issue #1211).
 
     Writing a subject used to be a create plus one set per field — a
@@ -1021,7 +1029,7 @@ def set_fields(store: Store, type_id: str, subject_id: str, items: object,
     for item in items:
         try:
             words_changed = _apply_field(store, doc, type_id, subject_id,
-                                         item["path"], item["value"], by=by) \
+                                         item["path"], item["value"], by=by, gate=gate) \
                 or words_changed
         except ValueError as exc:
             return {"subject": {"type": type_id, "id": subject_id},
