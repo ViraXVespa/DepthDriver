@@ -1,0 +1,18 @@
+[
+ {
+  "baseline": "design/file-cap-baseline.json",
+  "from": 226413,
+  "issue": "#1785",
+  "path": "depthdriver/mcp/server.py",
+  "reason": "the MCP descriptions pass in project terms: 'project' names the container where 'game' stood, and the longer word grows the registry file (DD #1785 piece 4)",
+  "to": 226620
+ },
+ {
+  "baseline": "design/docs-baseline.json",
+  "from": 134030,
+  "issue": "#1785",
+  "path": "design/mcp-server.md",
+  "reason": "the generated tool inventory regenerated from the registry in project terms; the longer word grows the doc (DD #1785 piece 4)",
+  "to": 134138
+ }
+]
