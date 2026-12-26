@@ -1,7 +1,8 @@
 bump: patch
+kind: fixed
 ship: no
 
-The docs-size dupes read stands resolved again (issue #2830).
+- The docs-size dupes read stands resolved again (issue #2830).
 A confession keys on its sentence's exact wording, so grouping
 17 piece 4's rewording of the MCP registry descriptions
 (PR #2851 — every "game" become "project" in
