@@ -300,6 +300,10 @@ repo = ""        # owner/name of the GitHub repo whose issues Smoke review items
 [ops]
 folder = false   # true loads the current game's <content>/ops/*.py (Python that runs with your permissions)
 allow = []       # "pkg:op" entries an installed package may add, keyed by its distribution name (entry point group depthdriver.ops); a package no entry names is not imported; off by default
+
+[setup]
+downloads = "ask"      # ask before `dd setup` downloads missing model files, or "always" to download without asking; answering "stop asking" at the prompt writes "always" here
+license_links = "ask"  # ask before `dd setup` opens a license link in your browser, or "always" to open it without asking
 ```
 
 The `[rig]` entries are only for the optional external auto-riggers the rig

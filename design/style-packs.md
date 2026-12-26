@@ -12,9 +12,10 @@ style lock; a **style pack** is a contributable preset the style lock builds on.
 first draft had a `finish:` list and a "finish action"; signal-chain.md replaces both.)
 
 A style lock can also name LoRA connections (`[style].loras`, `{name, strength}`): the name is the LoRA file
-name as installed in ComfyUI's `models/loras`, never a path and never the file itself. A workflow that takes
-`DD:lora` (and `DD:lora_strength`) uses the lock's first LoRA; the rest are dropped, and a setup that takes no
-LoRA keeps its own saved default. The studio shows selectors near the model picker, and the picture screen's
+name as installed in ComfyUI's `models/loras`, never a path and never the file itself. A run's LoRA list fills
+a workflow's LoRA slots in order (`DD:lora`, then `DD:lora2`, `DD:lora3`, ... — the numbered-slot form the
+picture slots use; the stack landed with the declared setup, §6.4), and any LoRA beyond the slots is named in
+the plan's warnings, never silently dropped; a setup that takes no LoRA keeps its own saved default. The studio shows selectors near the model picker, and the picture screen's
 adjust panel shows the lock's LoRAs. Config and wiring are verifiable in practice mode; real confirmation needs
 ComfyUI plus the LoRA files on the person's own PC (the Verify screen lists the LoRA-taking workflows for that).
 
@@ -34,6 +35,8 @@ chain:                                      # default signal chain (signal-chain
 sizes: {canvas_px: 128, source_px: 256}     # defaults a game may override
 preview: crisp                              # crisp (pixelated upscale) or smooth
 suggests: {still: [qwen-int8], edit: [qwen-int8-edit]}   # by kind; profiles still decide fit
+setup:                                          # the declared local setup (§6.4), per kind
+  still: {workflow: qwen-int8, loras: [{name: ink.safetensors, strength: 0.6}], settings: {steps: 12}}
 ```
 
 A game sets `[style] pack = "pixel-art@1"`; its own `prompt`, `negative`, `refs` and `palette` extend or replace
@@ -118,3 +121,41 @@ Follow-ups (not this PR): pack steps in `flow.plan` and the subject step list �
 would treat a never-"done" pack step as blocking everything after it, so the pack's chain is visible on the
 Build pack card and in `dd check` only — plus subject edits naming pack steps (needs the insert-a-step work);
 marking the pack's suggested setups in the model picker.
+
+## 6.4 The declared local setup (issue #1820, landed 2026-12-26)
+
+`suggests` only ever suggested: choosing a pack set nothing up locally. A pack may now declare its local
+model setup per workflow kind under `setup` — the workflow the local route runs for that kind, the LoRA
+stack it applies (each `{name, strength}`), and conditioning presets as fill values (a DD input name to a
+value). A pack with no `setup` behaves exactly as before.
+
+- **The pick ladder.** Which workflow a run uses, in standing order: an explicit workflow named for the
+  run; a recipe `model` the recipe marks deliberate (`model_override: true` in the recipe); the game's
+  `[models]` pick; the pack's setup workflow for the kind; the recipe's unmarked `model`; the hardware
+  profile's pick; the catalog's first of the kind. The ladder stands on the Author's ruling (2026-12-13):
+  the pack wins over a per-step model pick unless the step is marked as a deliberate override. The doctor
+  and the studio's registry speak the same ladder (a "pack pick"); where a `[models]` pick stands over a
+  pack setup, the doctor names it.
+- **The LoRA stack.** The run's LoRA list — the subject tier first, then the pack setup's stack for the
+  kind, then the lock's list, first-wins on a repeated name — fills the workflow's LoRA slots in order
+  (`DD:lora`, `DD:lora2`, ...). The two still kinds are one family for a setup, as they are in the run
+  path's kind check: a multi-ref-still workflow may stand as a still run's pick, so a setup declared
+  under either still kind governs both, the exact kind's word first. A saved workflow declares as many slots as it carries chained
+  `LoraLoaderModelOnly` nodes titled for them; the shipped files declare one each today. LoRAs beyond the
+  slots, and presets the workflow does not take, are named in the plan's warnings in plain words.
+- **Doctor and setup.** The doctor reads the active pack's setup: per kind, the workflow standing, its
+  model files' state (judged as `dd setup` judges them), and the pack's declared LoRAs present in the
+  models folder's loras — a missing one is a fix line. `dd setup` in a project plans the pack's workflows'
+  files beside the profile's picks; a pack LoRA has no recorded download source, so a missing one is
+  reported as a manual download, in the open.
+- **The missing-download setting.** The host file gains `[setup] downloads` and `[setup] license_links`,
+  both `"ask"` by default. Interactive `dd setup` shows the missing files and asks — download / download
+  and stop asking / not now; "stop asking" writes `"always"` into the host file. License files show their
+  link, then the same three choices ask whether to open it in the default browser; the license-acceptance
+  confirmation itself is unchanged and never governed by the setting. A run that cannot ask (its stdin is
+  closed) reads the silence as "no" and downloads nothing; the setting is how an unattended run opts into
+  downloading unasked.
+- **The agent route.** The setup feeds only the local run path: it shapes the local fill and the plan's
+  record. An agent-route request for a project whose pack declares a setup carries the same prompt,
+  negative, references, size and makes as the same project without one, and the plan requires no new
+  capability of the route — a test pins it.

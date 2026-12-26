@@ -62,6 +62,22 @@ project uses no 3D bodies" — and never fetched. Run outside a project, or in
 a project with no `[uses]` table, setup downloads the profile's picks whole,
 as it always has.
 
+A project's style pack can declare its own local setup (a `setup` per kind
+in the pack: the workflow, its LoRA stack, its presets — see
+[the design record](../design/style-packs.md)). Run inside such a project,
+setup plans those workflows' files beside the profile's picks, and reads
+the pack's declared LoRAs for presence in the models folder's `loras`: no
+download source is recorded for a pack's LoRAs, so a missing one is named
+as a manual download, in the open.
+
+Missing files are shown and asked about before they download, under the
+host file's `[setup]` setting (see [CONFIG.md](CONFIG.md#host-file-this-machine-only)):
+download, download and stop asking, or not now — "stop asking" writes
+`downloads = "always"` into the host file. The same three choices govern
+opening a license link in your browser (`license_links`). A run that
+cannot ask (its stdin is closed) downloads nothing; `always` is how an
+unattended run opts back in.
+
 `dd doctor` scopes the same way, so the two agree: the model files it
 judges are the used kinds' files, a kind the profile leaves out on purpose
 reads as a note with the profile's reason, and a missing Blender is a fix
