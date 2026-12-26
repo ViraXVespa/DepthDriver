@@ -324,6 +324,52 @@ class ShardPartition(unittest.TestCase):
             self.assertNotEqual(r.returncode, 0, spec)
 
 
+class SplitModulePartition(unittest.TestCase):
+    """Issue #2847: a SPLIT_MODULES module is dealt by class, so its
+    cost spreads over the shards instead of setting one shard's floor.
+    The split is placement only — the class units' loads are the
+    module's own load, test for test."""
+
+    MODULE = "tests.unit.test_smoke"
+
+    def test_split_module_is_dealt_by_class_across_shards(self):
+        shards = cp.shard_partition({self.MODULE}, set(), 4)
+        entries = [entry for shard in shards for entry in shard]
+        classes = cp._split_classes(self.MODULE)
+        self.assertEqual(sorted(entries),
+                         sorted(f"{self.MODULE}.{name}" for name in classes))
+        self.assertGreater(sum(1 for shard in shards if shard), 1)
+
+    def test_class_units_partition_the_module_load(self):
+        import importlib
+        loader = unittest.TestLoader()
+
+        def ids(suite):
+            for item in suite:
+                if isinstance(item, unittest.TestSuite):
+                    yield from ids(item)
+                else:
+                    yield item.id()
+
+        module = importlib.import_module(self.MODULE)
+        whole = set(ids(loader.loadTestsFromModule(module)))
+        dealt = set()
+        for shard in cp.shard_partition({self.MODULE}, set(), 4):
+            for entry in shard:
+                dealt.update(ids(loader.loadTestsFromName(entry)))
+        self.assertEqual(dealt, whole)
+
+    def test_unit_weight_reads_the_class_key_then_the_module_share(self):
+        classes = cp._split_classes(self.MODULE)
+        share = round(310.0 * 100) // len(classes)
+        with mock.patch.object(cp, "_measured_weights",
+                               return_value={self.MODULE: 310.0}):
+            self.assertEqual(cp._unit_weight(f"{self.MODULE}.AnyClass"), share)
+        table = {self.MODULE: 310.0, f"{self.MODULE}.AnyClass": 12.5}
+        with mock.patch.object(cp, "_measured_weights", return_value=table):
+            self.assertEqual(cp._unit_weight(f"{self.MODULE}.AnyClass"), 1250)
+
+
 class TimingLog(unittest.TestCase):
     """Issue #2036: every check_pr run appends exactly one timing row
     (start, end, mode, verdict) to the durable log — pass, fail and
