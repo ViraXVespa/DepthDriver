@@ -249,8 +249,13 @@ def stale_packages() -> list[str]:
     have = {p.parent.relative_to(REPO).as_posix().replace("/", ".")
             for p in (REPO / "depthdriver").rglob("*.py")
             if "__pycache__" not in p.parts}
-    # packages mapped from elsewhere (schemas/, workflows/, profiles/)
-    have |= {"depthdriver.schemas", "depthdriver.workflows", "depthdriver.profiles"}
+    # packages mapped from elsewhere through package-dir (schemas/,
+    # workflows/, profiles/ at the first mapping): the mapped names are
+    # derived from the mapping itself, so a later mapping (styles/,
+    # glyphs/, bricks/, derivations/ — issue #1835) stands here by the
+    # same act that maps it, not by a restated list.
+    package_dir = doc["tool"]["setuptools"].get("package-dir", {})
+    have |= {name for name in package_dir if name}
     out = []
     if missing := sorted(have - listed):
         out.append("pyproject.toml [tool.setuptools] packages is missing: " + ", ".join(missing)
