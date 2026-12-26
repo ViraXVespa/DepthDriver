@@ -272,7 +272,7 @@ prompts:
 - {prompt: "What does this subject still need across its steps and its reference pool, with the prompt packets attached for the gaps a picture can close?", type: near-miss, expect: [art_needs]}
 - {prompt: "List every scenario there is, with any broken files", type: near-miss, expect: [scenarios]}
 - {prompt: "Which scenarios match the words forest village? Show me how each would resolve", type: near-miss, expect: [find_scenarios]}
-- {prompt: "Show me the single scenario with this exact id and whether it fits this game", type: near-miss, expect: [scenario]}
+- {prompt: "Show me the single scenario with this exact id and whether it fits this project", type: near-miss, expect: [scenario]}
 - {prompt: "Go ahead and create the subjects this scenario describes, stamping where they came from", type: near-miss, expect: [apply_scenario]}
 - {prompt: "List all the style packs there are", type: near-miss, expect: [packs]}
 - {prompt: "Show me the contents of the one style pack this reference names", type: near-miss, expect: [pack]}

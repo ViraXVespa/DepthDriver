@@ -637,7 +637,7 @@
   },
   {
     "path": "design/mcp-server.md",
-    "bytes": 134030,
+    "bytes": 134138,
     "raises": [
       {
         "from": 99404,
@@ -836,6 +836,12 @@
         "to": 134030,
         "reason": "region patches, piece 3 (issue #2308): the state-set form \u2014 the stack record and its verb surface in regionpatch.py and cli.py, and the build's own test growth",
         "issue": "#2308"
+      },
+      {
+        "from": 134030,
+        "to": 134138,
+        "reason": "the MCP descriptions pass in project terms grows the registry file and its regenerated inventory doc by the longer word (DD #1785 piece 4)",
+        "issue": "#1785"
       }
     ]
   },
@@ -1287,7 +1293,7 @@
   },
   {
     "path": "docs/INDEX.md",
-    "bytes": 62867,
+    "bytes": 62975,
     "raises": [
       {
         "from": 44717,
@@ -1468,6 +1474,12 @@
         "to": 62867,
         "reason": "dd skills: the generator, the verb, suite-map row, CLI and index rows (issue #1802)",
         "issue": "#1802"
+      },
+      {
+        "from": 62867,
+        "to": 62975,
+        "reason": "the docs index regenerated over the MCP inventory's project-terms pass (DD #1785 piece 4)",
+        "issue": "#1785"
       }
     ]
   },

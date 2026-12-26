@@ -425,7 +425,7 @@ def _data_tools() -> list[_Tool]:
     return [
         _Tool("get", "One subject record, whole, with every facet; exclude leaves named streams out of the read. Not for searching or listing subjects, use find; not for several records at once, use get_many.",
               _args("type", "id", type=_str("the subject type"), id=_str("the subject id"),
-                    exclude=_opt(_strs("stream names to leave out of this read (the game names them in streams.yaml)"))),
+                    exclude=_opt(_strs("stream names to leave out of this read (the project names them in streams.yaml)"))),
               _h_get),
         _Tool("get_many", "Several subject records in one call, in order; one exclude list applies to every record. Not for one record only, use get.",
               _args("subjects", subjects={"type": "array", "description": "the subjects to read",
@@ -500,11 +500,11 @@ def _data_tools() -> list[_Tool]:
                      about_rel=_opt(_str("only the record about this relation")),
                      by=_opt(_str("who wrote it"))),
               _h_pair_remove),
-        _Tool("remove_subject", "Remove a subject from the game: the links pointing at it and the checked pairs naming it come off the subjects that hold them, links about it lose their about, and every subject it was connected to is flagged 'Might need a look'. The removal is never refused because other subjects link to it. The report names what was taken and what was flagged, and the subject's folder (left standing, with its file count). Needs --write. Not for removing one link; not for removing a checked pair, use pair_remove.",
+        _Tool("remove_subject", "Remove a subject from the project: the links pointing at it and the checked pairs naming it come off the subjects that hold them, links about it lose their about, and every subject it was connected to is flagged 'Might need a look'. The removal is never refused because other subjects link to it. The report names what was taken and what was flagged, and the subject's folder (left standing, with its file count). Needs --write. Not for removing one link; not for removing a checked pair, use pair_remove.",
               _args("type", "id", type=_str("the subject type"), id=_str("the subject id"),
                     by=_opt(_str("who removed it"))),
               _h_remove_subject),
-        _Tool("pairs", "Pair records across the whole game matching every filter given: the claim word, the relation a record is about, the holder or the other subject (as type/id), or pair — the two subjects as type/id,type/id — for everything checked about one pair, either direction. Each result names the holder, the other subject, the claim and the record's fields. Pair records are checked pairs, never links. Read-only. Not for links, use links; not for one subject's neighbours, use graph.",
+        _Tool("pairs", "Pair records across the whole project matching every filter given: the claim word, the relation a record is about, the holder or the other subject (as type/id), or pair — the two subjects as type/id,type/id — for everything checked about one pair, either direction. Each result names the holder, the other subject, the claim and the record's fields. Pair records are checked pairs, never links. Read-only. Not for links, use links; not for one subject's neighbours, use graph.",
               _args(claim=_opt(_str("only this claim: absent, unattested, distinct or co-present")),
                     about_rel=_opt(_str("only records about this relation")),
                     pair=_opt(_str("the pair to answer for, as type/id,type/id")),
@@ -515,7 +515,7 @@ def _data_tools() -> list[_Tool]:
         _Tool("graph", "One subject together with all its neighbours: the subjects it links to and the subjects that link to it or point at it; its checked pair records ride under their own pair_records key, never as neighbours; and links that are about it — where it is the subject matter, not an end — ride under their own subject_of key, never as neighbours either. Not for creating a link, use link.",
               _args("type", "id", type=_str("the subject type"), id=_str("the subject id")),
               lambda s, a: graph(s.backend.store, a["type"], a["id"])),
-        _Tool("links", "Links across the whole game matching every filter given: the relation, the from/to subject (as type/id) or type, one prop condition — prop alone asks that links carry it; prop with a value asks equality, or membership when the prop holds a list, as stance does — about: the subject a link is about (as type/id), a mention query that returns the links whose subject matter it is: every report concerning that subject, whoever sent it, and every further relation concerning it — never the links pointing at it — phase: 'phased' for only phased links, a seq for only that phase's, or 'current' for each pair's latest phase with standing links always included — what holds now, without the superseded phases answering too — endpoint_kind: 'from', 'to' or 'any', for links with a kind-level end on that side — an end naming a kind rather than the individual subject — and participation: 'partial', for links whose claim is only part of its whole, the rest done elsewhere and unstated. Each result names the from-subject, the relation, the target, what the link is about when it is about someone, its phase when it is phased, whether either end names a kind, its participation when it carries one, and the link's whole props. Read-only. Not for one subject's neighbours, use graph; not for creating a link, use link.",
+        _Tool("links", "Links across the whole project matching every filter given: the relation, the from/to subject (as type/id) or type, one prop condition — prop alone asks that links carry it; prop with a value asks equality, or membership when the prop holds a list, as stance does — about: the subject a link is about (as type/id), a mention query that returns the links whose subject matter it is: every report concerning that subject, whoever sent it, and every further relation concerning it — never the links pointing at it — phase: 'phased' for only phased links, a seq for only that phase's, or 'current' for each pair's latest phase with standing links always included — what holds now, without the superseded phases answering too — endpoint_kind: 'from', 'to' or 'any', for links with a kind-level end on that side — an end naming a kind rather than the individual subject — and participation: 'partial', for links whose claim is only part of its whole, the rest done elsewhere and unstated. Each result names the from-subject, the relation, the target, what the link is about when it is about someone, its phase when it is phased, whether either end names a kind, its participation when it carries one, and the link's whole props. Read-only. Not for one subject's neighbours, use graph; not for creating a link, use link.",
               _args(rel=_opt(_str("only this relation")),
                     from_type=_opt(_str("only links starting from this type")),
                     to_type=_opt(_str("only links pointing at this type")),
@@ -568,7 +568,7 @@ def _data_tools() -> list[_Tool]:
                     step=_str("the step whose recipe gives the prompt"),
                     kind=_str("the kind of run: still, edit, mesh, ... (a workflow kind)"),
                     seed=_opt(_int("the run's seed (default: a fresh one each call)")),
-                    workflow=_opt(_str("catalog workflow id; default: the recipe's model, the game's models, then the profile's pick")),
+                    workflow=_opt(_str("catalog workflow id; default: the recipe's model, the project's models, then the profile's pick")),
                     adjust=_opt(_str("extra words after the recipe")),
                     prompt=_opt(_str("replace the recipe prompt (the style lock still applies)")),
                     negative=_opt(_str("replace the recipe avoid-list")),
@@ -578,10 +578,10 @@ def _data_tools() -> list[_Tool]:
                     exclude=_opt(_strs("stream names to leave out of the subject this run reads")),
                     panel=_opt(_str("the panel row this run is for, on a step that makes one picture per panel row (a story scene's panels step): the packet is that row's own composition"))),
               _h_prompt),
-        _Tool("flags", "The game's progression flags from progression.yaml: plain marks and stage flags (stages in order). Definitions only — which flags a playthrough has set is the game's save state, not held here. Not for the conditions built on them, use conditions.",
+        _Tool("flags", "The project's progression flags from progression.yaml: plain marks and stage flags (stages in order). Definitions only — which flags a playthrough has set is the game's save state, not held here. Not for the conditions built on them, use conditions.",
               _args(**_paging({})),
               _h_flags),
-        _Tool("conditions", "The game's named compound conditions from progression.yaml: check trees (all/any/not over flag, history, picked and game-key checks) that content names by key and the game evaluates at runtime. Not for the flags themselves, use flags.",
+        _Tool("conditions", "The project's named compound conditions from progression.yaml: check trees (all/any/not over flag, history, picked and game-key checks) that content names by key and the game evaluates at runtime. Not for the flags themselves, use flags.",
               _args(**_paging({})),
               _h_conditions),
         _Tool("refs", "One subject's reference pool against its planned tree: the families that plan for its type, each slot's state (filled, gap, proposed) and entries, the loose pool, and the sample source. The plan is computed from the reference families, never stored. Not for the subject's generated pictures, use get; not for changing the pool, use refs_add, refs_place, refs_remove, refs_seed or refs_tag.",
@@ -592,22 +592,22 @@ def _data_tools() -> list[_Tool]:
                     candidates=_opt(_strs("candidate pictures not in the pool, as paths on this machine, to measure against the locked references")),
                     out=_opt(_str("a folder to write each drifting picture's heatmap into (needs --write)"))),
               _h_refs_drift),
-        _Tool("sheet_patterns", "Pattern consistency across subjects' pool sheets: every current pool picture is read, multi-view sheets are split into their panels, and a colour region's pattern (a line colour inside the region, measured line-thin and by the shortness of the region's runs) is compared across the views of a sheet set and, view by view, across a subject's sibling sheets. Returns the candidates — a pattern standing in exactly one view — each with its subject, sheet, file, view, region and the measures in every compared view, plus the pictures that could not be read and why. Candidates only: whether a flagged variation breaks the subject's canon or is a legitimate variant is a person's call, and the tool edits nothing. Optionally one subject's, as type/id. Read-only. Not for the game's own validation, use check; not for measuring a pool against its locked references, use refs_drift.",
+        _Tool("sheet_patterns", "Pattern consistency across subjects' pool sheets: every current pool picture is read, multi-view sheets are split into their panels, and a colour region's pattern (a line colour inside the region, measured line-thin and by the shortness of the region's runs) is compared across the views of a sheet set and, view by view, across a subject's sibling sheets. Returns the candidates — a pattern standing in exactly one view — each with its subject, sheet, file, view, region and the measures in every compared view, plus the pictures that could not be read and why. Candidates only: whether a flagged variation breaks the subject's canon or is a legitimate variant is a person's call, and the tool edits nothing. Optionally one subject's, as type/id. Read-only. Not for the project's own validation, use check; not for measuring a pool against its locked references, use refs_drift.",
               _args(subject=_opt(_str("only this subject, as type/id"))), _h_sheet_patterns),
-        _Tool("art_needs", "Everything one subject still needs, art-wise: each step's state and the artifact kind it is missing (picture, clip, mesh or sound), the prompt packet attached for every gap a generated picture can close — for a step that makes one picture per panel row, one packet per missing panel under packets, each the row's own composition; for a panel whose clip is missing, the packet is the panel's film segment (its compiled prompt and the frames its route is fed, the next panel's picture named as the authored last frame) — the needs no picture generation can satisfy named plainly as blockers — a step that needs a mesh, pictures waiting for a person's approval, fields that need words — and the reference pool's families and slots with their states (filled, gap, proposed, awaiting), each empty slot's fill words, and the filled slots whose picture predates a design change named stale, with the change's stamp. Read-only. Not for the reference pool alone, use refs; not for one step's packet on its own, use prompt; not for the game's whole build list, use build.",
+        _Tool("art_needs", "Everything one subject still needs, art-wise: each step's state and the artifact kind it is missing (picture, clip, mesh or sound), the prompt packet attached for every gap a generated picture can close — for a step that makes one picture per panel row, one packet per missing panel under packets, each the row's own composition; for a panel whose clip is missing, the packet is the panel's film segment (its compiled prompt and the frames its route is fed, the next panel's picture named as the authored last frame) — the needs no picture generation can satisfy named plainly as blockers — a step that needs a mesh, pictures waiting for a person's approval, fields that need words — and the reference pool's families and slots with their states (filled, gap, proposed, awaiting), each empty slot's fill words, and the filled slots whose picture predates a design change named stale, with the change's stamp. Read-only. Not for the reference pool alone, use refs; not for one step's packet on its own, use prompt; not for the project's whole build list, use build.",
               _args("type", "id", type=_str("the subject type"), id=_str("the subject id")),
               _h_art_needs),
-        _Tool("video_sources", "The video source material ingested into this game: each video's id, name, length, extracted frame count, where it was published (url, post id, date) and whether its transcript and on-screen text have been read. Read-only. Not for one video's whole record, use video_source; not for bringing a video in, use video_ingest.",
+        _Tool("video_sources", "The video source material ingested into this project: each video's id, name, length, extracted frame count, where it was published (url, post id, date) and whether its transcript and on-screen text have been read. Read-only. Not for one video's whole record, use video_source; not for bringing a video in, use video_ingest.",
               _args(**_paging({})),
               _h_video_sources),
-        _Tool("video_source", "One ingested video's whole record: its provenance, the video's facts, the extraction settings, every extracted frame with its timestamp, the transcript's segments with their timestamps when transcription has run, and the on-screen text read from the frames when that has run. Read-only. Not for listing the game's videos, use video_sources; not for one frame's file, use video_frame.",
+        _Tool("video_source", "One ingested video's whole record: its provenance, the video's facts, the extraction settings, every extracted frame with its timestamp, the transcript's segments with their timestamps when transcription has run, and the on-screen text read from the frames when that has run. Read-only. Not for listing the project's videos, use video_sources; not for one frame's file, use video_frame.",
               _args("id", id=_str("the ingested video's id")),
               _h_video_source),
         _Tool("video_frame", "The extracted frame of an ingested video standing nearest a cited time: its timestamp, which extraction control took it, and its file path — cite it as video-id@MM:SS. Read-only. Not for the video's whole record, use video_source.",
               _args("id", "at", id=_str("the ingested video's id"),
                     at=_str("the cited time: seconds, or MM:SS, or H:MM:SS")),
               _h_video_frame),
-        _Tool("video_ingest", "Bring one video file into the game as citable source material: the file is stored under sources/video with its provenance (the url, post id and date it was published as, when given), and its frames are extracted under the composed controls — a base interval (a frame at least that often) and a diff threshold (a frame whenever the picture changes by more than that share since the last taken frame). Needs --write. Not for listing or reading ingested videos, use video_sources or video_source; not for a markdown lore file, use upload_lore.",
+        _Tool("video_ingest", "Bring one video file into the project as citable source material: the file is stored under sources/video with its provenance (the url, post id and date it was published as, when given), and its frames are extracted under the composed controls — a base interval (a frame at least that often) and a diff threshold (a frame whenever the picture changes by more than that share since the last taken frame). Needs --write. Not for listing or reading ingested videos, use video_sources or video_source; not for a markdown lore file, use upload_lore.",
               _args("file", file=_str("the video file's path on this machine"),
                     id=_opt(_str("the stored id (default: from the name or the file)")),
                     name=_opt(_str("the video's name (default: the file's name)")),
@@ -619,10 +619,10 @@ def _data_tools() -> list[_Tool]:
                     sample_step=_opt(_num("seconds between candidate frames the controls judge")),
                     by=_opt(_str("who is ingesting, written on the record"))),
               _h_video_ingest),
-        _Tool("audio_sources", "The audio source material ingested into this game: each source's id, name, length, kind, the subject it is a take of when it is one, its integrated loudness, and whether its transcript has been read. A damaged record lists with its problem named. Read-only. Not for one source's whole record, use audio_source; not for bringing audio in, use audio_ingest.",
+        _Tool("audio_sources", "The audio source material ingested into this project: each source's id, name, length, kind, the subject it is a take of when it is one, its integrated loudness, and whether its transcript has been read. A damaged record lists with its problem named. Read-only. Not for one source's whole record, use audio_source; not for bringing audio in, use audio_ingest.",
               _args(**_paging({})),
               _h_audio_sources),
-        _Tool("audio_source", "One ingested audio source's whole record: its provenance, the audio's facts, the measures taken at ingest (integrated loudness, true peak, loudness range, the silence map and the speech spans, with the measuring commands named), and the later legs — transcript, speaker turns, voice embedding — each stated as not run yet until its step has run. Read-only. Not for listing the game's audio, use audio_sources; not for one cited stretch, use audio_span.",
+        _Tool("audio_source", "One ingested audio source's whole record: its provenance, the audio's facts, the measures taken at ingest (integrated loudness, true peak, loudness range, the silence map and the speech spans, with the measuring commands named), and the later legs — transcript, speaker turns, voice embedding — each stated as not run yet until its step has run. Read-only. Not for listing the project's audio, use audio_sources; not for one cited stretch, use audio_span.",
               _args("id", id=_str("the ingested audio's id")),
               _h_audio_source),
         _Tool("audio_span", "The cited stretch of an ingested audio source: its times, its citation written back, the stored file's path, and the speech and silence spans the record's measures hold inside it — cite it as audio-id@MM:SS or audio-id@MM:SS-MM:SS. Read-only. Not for the source's whole record, use audio_source.",
@@ -630,7 +630,7 @@ def _data_tools() -> list[_Tool]:
                     at=_str("the cited time or span start: seconds, or MM:SS, or H:MM:SS"),
                     end=_opt(_str("the span's end, in the same shapes; omit for a moment"))),
               _h_audio_span),
-        _Tool("audio_ingest", "Bring one audio file into the game as citable source material: the file is stored under sources/audio with its provenance (the url, post id and date it was published as, when given) and measured as it lands — ffmpeg's integrated loudness, true peak, loudness range and silence map are published on the record. A video file's audio leg is stored instead of the file; an already-ingested video's soundtrack is promoted by naming its id as from_video. Needs --write. Not for listing or reading ingested audio, use audio_sources or audio_source.",
+        _Tool("audio_ingest", "Bring one audio file into the project as citable source material: the file is stored under sources/audio with its provenance (the url, post id and date it was published as, when given) and measured as it lands — ffmpeg's integrated loudness, true peak, loudness range and silence map are published on the record. A video file's audio leg is stored instead of the file; an already-ingested video's soundtrack is promoted by naming its id as from_video. Needs --write. Not for listing or reading ingested audio, use audio_sources or audio_source.",
               _args(file=_opt(_str("the audio file's path on this machine (or a video file's — its audio leg is stored)")),
                     from_video=_opt(_str("the id of an already-ingested video whose soundtrack to promote, instead of a file")),
                     id=_opt(_str("the stored id (default: from the name or the file)")),
@@ -681,7 +681,7 @@ def _data_tools() -> list[_Tool]:
                     light=_opt(_bool("diarize with the light diarizer (speech spans + embedding + clustering) instead of the configured diarization provider")),
                     language=_opt(_str("the spoken language, passed to the transcription provider when it takes one"))),
               _h_audio_batch),
-        _Tool("audio_backfill", "The canon backfill (issue #1063): run the voice pipeline over the game's ingested video records — each video's soundtrack is promoted to an audio source of its own, linked to the video by the promotion's provenance; the video record's own transcript leg runs; and the voice legs (transcribe, embed, diarize, attribute where a cast is named, offer) run over the promoted source. The report is the disposition table: one disposition per leg per record — done, standing, unmeasured (the leg's own statement, never invented), skipped (with its reason), or failed (named) — so every record ends carrying content or a plain-words statement per leg, with no silent skips, and a re-run resumes from what the records say has landed. Needs --write. Not for audio sources directly, use audio_batch; not for one video's transcript alone, use video_transcribe.",
+        _Tool("audio_backfill", "The canon backfill (issue #1063): run the voice pipeline over the project's ingested video records — each video's soundtrack is promoted to an audio source of its own, linked to the video by the promotion's provenance; the video record's own transcript leg runs; and the voice legs (transcribe, embed, diarize, attribute where a cast is named, offer) run over the promoted source. The report is the disposition table: one disposition per leg per record — done, standing, unmeasured (the leg's own statement, never invented), skipped (with its reason), or failed (named) — so every record ends carrying content or a plain-words statement per leg, with no silent skips, and a re-run resumes from what the records say has landed. Needs --write. Not for audio sources directly, use audio_batch; not for one video's transcript alone, use video_transcribe.",
               _args(ids=_opt(_strs("the video records to backfill (default: every ingested video record)")),
                     legs=_opt(_strs("the voice legs to run over each promoted source, in pipeline order: transcribe, embed, diarize, attribute, offer (default: all five)")),
                     cast=_opt(_strs("for the attribute leg, the closed cast: each member as type/subject; without a cast the leg reports skipped")),
@@ -707,7 +707,7 @@ def _data_tools() -> list[_Tool]:
                     tags=_opt(_strs("the entry's tags: free-form words a classification of the pool is recorded in (by form, by treatment, by any dimension a run's pick can select by); change a standing entry's with refs_tag")),
                     by=_opt(_str("who wrote it"))),
               _h_refs_add),
-        _Tool("refs_tag", "Record a sort on one standing pool entry: its tags — the per-entry dimension a classification of the pool is written in, by form, by treatment, by any dimension a run's pick can then select by (a pick naming a tag is fed every current entry carrying it). Give exactly one of add (words the entry does not carry yet; naming one it carries changes nothing), remove (words it carries; naming one it does not changes nothing) or set (the whole list at once). The picture is named by its record path or its file name. The words are the game's own vocabulary — their shape is checked, their meaning never is. Needs --write. Not for filing a picture, use refs_add; not for the subject's prompt tags, use tag_pool.",
+        _Tool("refs_tag", "Record a sort on one standing pool entry: its tags — the per-entry dimension a classification of the pool is written in, by form, by treatment, by any dimension a run's pick can then select by (a pick naming a tag is fed every current entry carrying it). Give exactly one of add (words the entry does not carry yet; naming one it carries changes nothing), remove (words it carries; naming one it does not changes nothing) or set (the whole list at once). The picture is named by its record path or its file name. The words are the project's own vocabulary — their shape is checked, their meaning never is. Needs --write. Not for filing a picture, use refs_add; not for the subject's prompt tags, use tag_pool.",
               _args("type", "id", "name", type=_str("the subject type"), id=_str("the subject id"),
                     name=_str("the ref's path in the record, or its file name"),
                     add=_opt(_strs("tags to add to the entry")),
@@ -745,13 +745,13 @@ def _data_tools() -> list[_Tool]:
                     name=_str("the signature's name"),
                     by=_opt(_str("who wrote it"))),
               _h_refs_signature_remove),
-        _Tool("refs_families", "The reference families in force for the game: the shipped set and the families the game itself declares, each with its origin (shipped, game, or game-replaces), the types it plans for, and its slots. Read-only. Not for one subject's pool against the plan, use refs; not for changing a family, use refs_family_set or refs_family_remove.",
+        _Tool("refs_families", "The reference families in force for the project: the shipped set and the families the project itself declares, each with its origin (shipped, game, or game-replaces), the types it plans for, and its slots. Read-only. Not for one subject's pool against the plan, use refs; not for changing a family, use refs_family_set or refs_family_remove.",
               _args(**_paging({})),
               _h_refs_families),
-        _Tool("refs_family_set", "Declare one reference family in the game's own ref-families.yaml: the family object carries an id, a label, the types it plans for (a list of the game's types, or \"all\"), and its slots (each an id, a label, optional core mark and fill words). A new id adds a family; an id the game already declares is replaced whole; a shipped family's id replaces the shipped one whole for this game. The shipped catalog is never written. Needs --write. Not for a subject's pool, use refs_add or refs_place.",
+        _Tool("refs_family_set", "Declare one reference family in the project's own ref-families.yaml: the family object carries an id, a label, the types it plans for (a list of the project's types, or \"all\"), and its slots (each an id, a label, optional core mark and fill words). A new id adds a family; an id the project already declares is replaced whole; a shipped family's id replaces the shipped one whole for this project. The shipped catalog is never written. Needs --write. Not for a subject's pool, use refs_add or refs_place.",
               _args("family", family=_obj("the family declaration: {\"id\": ..., \"label\": ..., \"types\": [...] or \"all\", \"slots\": [{\"id\": ..., \"label\": ..., \"core\": true, \"words\": ...}]}")),
               _h_refs_family_set),
-        _Tool("refs_family_remove", "Take one family out of the game's own ref-families.yaml: when the game was replacing a shipped family, the shipped one stands again; when the family was the game's own, it is gone. A shipped family the game does not replace cannot be removed — it can only be replaced with refs_family_set. Needs --write.",
+        _Tool("refs_family_remove", "Take one family out of the project's own ref-families.yaml: when the project was replacing a shipped family, the shipped one stands again; when the family was the project's own, it is gone. A shipped family the project does not replace cannot be removed — it can only be replaced with refs_family_set. Needs --write.",
               _args("family", family=_str("the family's id")),
               _h_refs_family_remove),
         _Tool("refs_lift_facet", "Lift one subject's hand-written references note — the primary and pool wording in its refs facet, from before the pool existed — into real pool entries: the primary picture becomes the identity front and the sample source, and every picture the pool wording names (a file, or every picture in a named folder) joins the loose pool. Pictures already in the pool are reported, never duplicated; paths naming nothing on disk are reported as skipped. The facet itself is left as written. Needs --write. Not for adding one known picture, use refs_add.",
@@ -778,7 +778,7 @@ def _data_tools() -> list[_Tool]:
                     number=_int("the rule's number, as refs_rules shows it (the first is 1)"),
                     by=_opt(_str("who wrote it"))),
               _h_refs_rule_remove),
-        _Tool("refs_associations", "The ref associations: the refs: declarations workflows and bricks carry — the pictures they declare they work from, which runs through them are fed automatically. With no selector, every workflow and brick declaration in the game, each read in words; with workflow or brick (and step), that one; with type and id, also what each would feed from that subject's pool right now. Read-only: a declaration is edited in the workflow's catalog entry or the brick file itself. Not for the pool, use refs; not for Situations, use refs_rules.",
+        _Tool("refs_associations", "The ref associations: the refs: declarations workflows and bricks carry — the pictures they declare they work from, which runs through them are fed automatically. With no selector, every workflow and brick declaration in the project, each read in words; with workflow or brick (and step), that one; with type and id, also what each would feed from that subject's pool right now. Read-only: a declaration is edited in the workflow's catalog entry or the brick file itself. Not for the pool, use refs; not for Situations, use refs_rules.",
               _args(type=_opt(_str("the subject type (with id, to also answer what would be fed)")),
                     id=_opt(_str("the subject id")),
                     workflow=_opt(_str("one workflow's declaration, by id")),
@@ -790,7 +790,7 @@ def _data_tools() -> list[_Tool]:
               _args("type", "id", type=_str("the subject type"), id=_str("the subject id"),
                     **_paging({})),
               _h_refs_fills),
-        _Tool("refs_fill", "Grow a subject's planned ref tree from its sample source: every gap worth filling is generated (identity through the views machinery from the sample, other families as variants from the identity front), judged by the shipped ref-fill checks with the tune repair chance, and lands as a PROPOSED fill for the user to approve. Identity gaps are always worth filling; other families only when a Situation names them, unless only names the families or slots to fill. Only families the game's config sets to auto-accept land straight in the pool, and identity never auto-accepts. Runs real generation against ComfyUI and can take a while. Needs --write. Not for approving a waiting fill, use refs_fill_approve; not for adding your own picture, use refs_add.",
+        _Tool("refs_fill", "Grow a subject's planned ref tree from its sample source: every gap worth filling is generated (identity through the views machinery from the sample, other families as variants from the identity front), judged by the shipped ref-fill checks with the tune repair chance, and lands as a PROPOSED fill for the user to approve. Identity gaps are always worth filling; other families only when a Situation names them, unless only names the families or slots to fill. Only families the project's config sets to auto-accept land straight in the pool, and identity never auto-accepts. Runs real generation against ComfyUI and can take a while. Needs --write. Not for approving a waiting fill, use refs_fill_approve; not for adding your own picture, use refs_add.",
               _args("type", "id", type=_str("the subject type"), id=_str("the subject id"),
                     only=_opt(_strs("the families or family/slot names to fill (default: every gap worth filling; naming a slot is also the way back into one whose fill was rejected)")),
                     turns=_opt(_int("tune repair turns per fill (default: the tune loop's own)")),
@@ -857,18 +857,18 @@ def _data_tools() -> list[_Tool]:
                     step=_opt(_str("the step to take the read on (default body)")),
                     by=_opt(_str("who wrote it"))),
               _h_body_read),
-        _Tool("export_data", "Regenerate the game's data export (subjects, facets, links, pair records and the decision-name index) in the export folder. Needs --write.",
+        _Tool("export_data", "Regenerate the project's data export (subjects, facets, links, pair records and the decision-name index) in the export folder. Needs --write.",
               _args(), _h_export_data),
-        _Tool("export_dataset", "Build a LoRA training dataset from the game's approved pictures only: matte squares at native buckets, a caption per picture from its subject's record, and a manifest of what went in and what was left out and why. Needs --write.",
+        _Tool("export_dataset", "Build a LoRA training dataset from the project's approved pictures only: matte squares at native buckets, a caption per picture from its subject's record, and a manifest of what went in and what was left out and why. Needs --write.",
               _args(name=_opt(_str("the dataset's name (default: its trigger word)")),
-                    out=_opt(_str("the dataset folder (default: depthdriver/datasets/<name> in the game)")),
+                    out=_opt(_str("the dataset folder (default: depthdriver/datasets/<name> in the project)")),
                     resolution=_opt(_int("the largest square size: 512, 768 or 1024 (default 1024)")),
-                    trigger=_opt(_str("the trigger word that begins every caption (default: <game>_style)")),
+                    trigger=_opt(_str("the trigger word that begins every caption (default: <project>_style)")),
                     no_trigger=_opt(_bool("no trigger word in the captions")),
                     kohya=_opt(_bool("also write the kohya sd-scripts dataset config (dataset_config.toml) into the dataset folder")),
                     repeats=_opt(_int("the kohya subset's repeats (default: enough for about 300 training instances); only with kohya"))),
               _h_export_dataset),
-        _Tool("export_send", "Send subjects to the game's delivery targets (the [export] targets list): the Godot subject export and the export index, the plain-files delivery folders — the send the studio's step performs, driven from outside. The report names, per subject, the document path when the Godot target wrote, the targets that wrote, and any target that failed, in plain words. Needs --write. Not for the whole game's data export, use export_data.",
+        _Tool("export_send", "Send subjects to the project's delivery targets (the [export] targets list): the Godot subject export and the export index, the plain-files delivery folders — the send the studio's step performs, driven from outside. The report names, per subject, the document path when the Godot target wrote, the targets that wrote, and any target that failed, in plain words. Needs --write. Not for the whole project's data export, use export_data.",
               _args("subjects", subjects=_strs("the subject ids to send"),
                     areas=_opt(_strs("send only these areas (default: every area each subject has)")),
                     bypass=_opt(_bool("send even when a subject carries a hard redo flag"))),
@@ -896,11 +896,11 @@ def _data_tools() -> list[_Tool]:
                     run=_str("the training run folder whose output is registered"),
                     strength=_opt(_num("the strength composition applies the LoRA at (default 1.0)"))),
               _h_register_lora),
-        _Tool("export_subject", "Export ONE subject as a portable bundle folder, for import into another project with import_subject: its record and every file it holds travel together, and the provenance (source project, game, subject, export stamp) rides in the bundle's envelope. The report names any pool file named but not on disk. Needs --write. Not for the whole game's data export, use export_data.",
+        _Tool("export_subject", "Export ONE subject as a portable bundle folder, for import into another project with import_subject: its record and every file it holds travel together, and the provenance (source project, game, subject, export stamp) rides in the bundle's envelope. The report names any pool file named but not on disk. Needs --write. Not for the whole project's data export, use export_data.",
               _args("type", "id", type=_str("the subject type"), id=_str("the subject id"),
                     out=_opt(_str("the bundle folder (default: <subject>.subject in the export folder)"))),
               _h_export_subject),
-        _Tool("import_subject", "Import a subject bundle (from export_subject) into this game: it lands with its files; a link or pair record whose other end this game holds connects, one whose other end is absent is named in the report and flagged on the record, never invented; an id that already stands, or a file standing with different bytes, refuses the import and nothing is written. Needs --write. Not for creating a subject from scratch, use create.",
+        _Tool("import_subject", "Import a subject bundle (from export_subject) into this project: it lands with its files; a link or pair record whose other end this project holds connects, one whose other end is absent is named in the report and flagged on the record, never invented; an id that already stands, or a file standing with different bytes, refuses the import and nothing is written. Needs --write. Not for creating a subject from scratch, use create.",
               _args("bundle", bundle=_str("the bundle folder export_subject wrote")),
               _h_import_subject),
     ]
@@ -1479,7 +1479,7 @@ def _panel_clip_packet(server: "Server", type_id: str, subject_id: str, step: st
     film compile's segment for the panel (style/film.py — the one
     compile), planned dry through the run driver. The packet carries the
     segment's own prompt — the panel's composition with its camera move
-    spoken as motion — the frames the game's declared route is fed (the
+    spoken as motion — the frames the project's declared route is fed (the
     panel's approved picture first; the next panel's approved picture
     behind it where the route takes two pictures), the segment record,
     and, when a standing last frame goes unfed on the declared route,
@@ -2024,7 +2024,7 @@ def _catalog_tools() -> list[_Tool]:
                                 "description": "only workflows with no saved file yet, or only ones whose file is saved"}),
                      **_paging({})),
               _h_catalog_workflows),
-        _Tool("catalog_types", "The game's subject types: id, label, steps and facets.",
+        _Tool("catalog_types", "The project's subject types: id, label, steps and facets.",
               _args(**_paging({})), _h_catalog_types),
         _Tool("catalog_type", "One subject type whole: its facets and every step's field schema — each field's name, kind, required, default and help, a table field's columns, and a choice field's vocabulary with its labels — resolved as the engine reads them, so the type can be authored against from the surface alone. Not for listing all types, use catalog_types.",
               _args("type", type=_str("the type id, for example story-scene")),
@@ -2032,28 +2032,28 @@ def _catalog_tools() -> list[_Tool]:
         _Tool("brick", "Load one brick file and return it in the new spelling. Not for listing all bricks, use bricks.",
               _args("path", path=_str("the brick file, for example bricks/paperdoll/brick.yaml")),
               lambda s, a: {"brick": bricks_mod.load_brick(a["path"])}),
-        _Tool("bricks", "The bricks DepthDriver can list: the game's own first, then the in-repo ones. Not for loading one brick file, use brick.",
+        _Tool("bricks", "The bricks DepthDriver can list: the project's own first, then the in-repo ones. Not for loading one brick file, use brick.",
               _args(**_paging({})), _h_bricks),
         _Tool("pack", "One art style pack, by its reference (an id, or an id and version like pixel-art@1). Not for listing all packs, use packs.",
               _args("ref", ref=_str("the pack reference, for example pixel-art@1")),
               _h_pack),
-        _Tool("packs", "The art style packs DepthDriver can list: the game's own first, then the shipped ones. Not for one pack's contents, use pack.",
+        _Tool("packs", "The art style packs DepthDriver can list: the project's own first, then the shipped ones. Not for one pack's contents, use pack.",
               _args(**_paging({})), _h_packs),
-        _Tool("derivations", "The per-model derivations of the direction vocabulary DepthDriver can list: the game's own first, then the shipped ones, with broken files. Each names the model it renders for and its version.",
+        _Tool("derivations", "The per-model derivations of the direction vocabulary DepthDriver can list: the project's own first, then the shipped ones, with broken files. Each names the model it renders for and its version.",
               _args(**_paging({})), _h_derivations),
-        _Tool("set_pack", "Set the game's style pack (or clear it with no reference). Needs --write.",
+        _Tool("set_pack", "Set the project's style pack (or clear it with no reference). Needs --write.",
               _args(ref=_opt(_str("the pack reference, for example pixel-art@1; empty clears the pack"))),
               _h_set_pack),
-        _Tool("scenarios", "The scenarios DepthDriver can list: the game's own first, then the shipped ones, with broken files. Not for matching words to scenarios, use find_scenarios.",
+        _Tool("scenarios", "The scenarios DepthDriver can list: the project's own first, then the shipped ones, with broken files. Not for matching words to scenarios, use find_scenarios.",
               _args(**_paging({})), _h_scenarios),
-        _Tool("scenario", "One scenario by id, with its resolve report for this game. Not for searching by words, use find_scenarios; not for listing all scenarios, use scenarios.",
+        _Tool("scenario", "One scenario by id, with its resolve report for this project. Not for searching by words, use find_scenarios; not for listing all scenarios, use scenarios.",
               _args("id", id=_str("the scenario id")), _h_scenario),
         _Tool("find_scenarios", "Up to three scenario matches for the words, each with its resolve report. Not for listing every scenario, use scenarios; not for applying a scenario, use apply_scenario.",
               _args("query", query=_str("the words to match")), _h_find_scenarios),
         _Tool("apply_scenario", "Apply one scenario: add what is missing and create its subjects, each stamped with its provenance. Applying needs --write; a dry run only lists the files it would write. Not for finding scenarios by words, use find_scenarios.",
               _args("id", "name", id=_str("the scenario id"), name=_str("name for the first new subject"),
                      dry_run=_opt(_bool("only print the files it would write")),
-                     keep_mine=_opt(_bool("keep this game's differing versions"))),
+                     keep_mine=_opt(_bool("keep this project's differing versions"))),
               _h_apply_scenario),
     ]
 
@@ -2191,7 +2191,7 @@ def _h_catalog_type(server: "Server", args: dict) -> dict:
 
 def _build_tools() -> list[_Tool]:
     return [
-        _Tool("build", "The game's Build list as counts and per-section sizes. Not for the rows of one section, use build_section.",
+        _Tool("build", "The project's Build list as counts and per-section sizes. Not for the rows of one section, use build_section.",
               _args(), _h_build),
         _Tool("build_section", "One section of the Build list, rows included. Not for counts only, use build; not for one subject's record, use get.",
               _args("section", section={"type": "string",
@@ -2264,17 +2264,17 @@ def _h_roadmap_item(server: "Server", args: dict) -> dict:
 
 def _check_tools() -> list[_Tool]:
     return [
-        _Tool("check", "Validate the game and its catalogs: counts, problems, notes, ok. Not for the pending Verify checks, use verify.",
+        _Tool("check", "Validate the project and its catalogs: counts, problems, notes, ok. Not for the pending Verify checks, use verify.",
               _args(), _h_check),
-        _Tool("smoke_coverage", "Live smoke coverage: which workflows, actions and models carry a fresh passing smoke run on this machine, and which are stale, failed or never run. Rows also carry a person's comments on the results, and a flagged count — a flag means someone looked at a result and objected to it, so flagged rows are triage input even when the run passed. The counts split outstanding flags by author: vl_flagged counts the flags the VL review follow-up raised when its model answered No on a result (each entry also carries its review record — the three answers and the explanation). A note that carries a resolution has been addressed and no longer counts as flagged. Not for running the smoke cases, use the dd smoke command; not for the game's own checks, use check.",
+        _Tool("smoke_coverage", "Live smoke coverage: which workflows, actions and models carry a fresh passing smoke run on this machine, and which are stale, failed or never run. Rows also carry a person's comments on the results, and a flagged count — a flag means someone looked at a result and objected to it, so flagged rows are triage input even when the run passed. The counts split outstanding flags by author: vl_flagged counts the flags the VL review follow-up raised when its model answered No on a result (each entry also carries its review record — the three answers and the explanation). A note that carries a resolution has been addressed and no longer counts as flagged. Not for running the smoke cases, use the dd smoke command; not for the project's own checks, use check.",
               _args(**_paging({})), _h_smoke_coverage),
-        _Tool("generation_report", "Generation accounting (issue #1111): this machine's recorded generation attempts read back as true success rates — attempts, judged and unjudged counts, first-attempt pass rate, passes by attempt index, and the failure-mode histogram in the gates' own failure classes. Optionally one route's or one subject's, or a time window (since/until as ISO dates or datetimes). Attempts no gate judged are counted as unjudged, never folded into a rate; an empty window is an absence of record, not a zero rate. Machine state, not game state, like smoke_coverage — the attempts live in this machine's smoke ledger. Not for running generation, use the dd commands; not for smoke rigging coverage, use smoke_coverage.",
+        _Tool("generation_report", "Generation accounting (issue #1111): this machine's recorded generation attempts read back as true success rates — attempts, judged and unjudged counts, first-attempt pass rate, passes by attempt index, and the failure-mode histogram in the gates' own failure classes. Optionally one route's or one subject's, or a time window (since/until as ISO dates or datetimes). Attempts no gate judged are counted as unjudged, never folded into a rate; an empty window is an absence of record, not a zero rate. Machine state, not project state, like smoke_coverage — the attempts live in this machine's smoke ledger. Not for running generation, use the dd commands; not for smoke rigging coverage, use smoke_coverage.",
               _args(route=_opt(_str("only this route's attempts (a workflow or driver id)")),
                     subject=_opt(_str("only this subject's attempts")),
                     since=_opt(_str("only attempts at or after this ISO date or datetime")),
                     until=_opt(_str("only attempts at or before this ISO date or datetime"))),
               _h_generation_report),
-        _Tool("smoke_note_resolve", "Mark one smoke note done: you addressed what it pointed at. Say what was done — the fix, or the verdict that it is answered and why; without that account the resolve is refused. The note stays on its case as history with the resolution on it, and stops counting as flagged. Needs --write. Not for reading the notes, use smoke_coverage; not for the game's marks, use mark.",
+        _Tool("smoke_note_resolve", "Mark one smoke note done: you addressed what it pointed at. Say what was done — the fix, or the verdict that it is answered and why; without that account the resolve is refused. The note stays on its case as history with the resolution on it, and stops counting as flagged. Needs --write. Not for reading the notes, use smoke_coverage; not for the project's marks, use mark.",
               _args("case", "note", "resolution",
                     case=_str("the smoke case the note is on, as smoke_coverage rows name it (for example workflow:klein-base-4b)"),
                     note=_str("the note's id, as smoke_coverage carries it"),
@@ -2307,7 +2307,7 @@ def _h_sheet_patterns(server: "Server", args: dict) -> dict:
 
 def _h_smoke_coverage(server: "Server", args: dict) -> dict:
     """The smoke ledger read as coverage (depthdriver.smoke.coverage). Machine
-    state, not game state: the game argument only locates the server."""
+    state, not project state: the game argument only locates the server."""
     from depthdriver.smoke import coverage as smoke_coverage
     from depthdriver.smoke import notes as smoke_notes
 
@@ -2342,7 +2342,7 @@ def _h_smoke_coverage(server: "Server", args: dict) -> dict:
 
 def _h_generation_report(server: "Server", args: dict) -> dict:
     """The generation accounting read (depthdriver.smoke.genacct) over
-    this machine's smoke ledger. Machine state, not game state, like
+    this machine's smoke ledger. Machine state, not project state, like
     smoke_coverage — the game argument only locates the server."""
     from depthdriver.smoke import genacct
     from depthdriver.smoke import ledger as smoke_ledger
@@ -2363,7 +2363,7 @@ def _h_generation_report(server: "Server", args: dict) -> dict:
 
 def _h_bench_report(server: "Server", args: dict) -> dict:
     """The latest benchmark batch read as report rows (depthdriver.bench).
-    Machine state, not game state, like smoke_coverage — the store lives
+    Machine state, not project state, like smoke_coverage — the store lives
     beside this machine's smoke ledger."""
     from depthdriver.bench import report as bench_report
     from depthdriver.bench import store as bench_store
@@ -2385,7 +2385,7 @@ def _h_bench_report(server: "Server", args: dict) -> dict:
 
 def _h_smoke_note_resolve(server: "Server", args: dict) -> dict:
     """Resolve one smoke note (depthdriver.smoke.notes): the deliberate
-    close-out for a flag a person left. Machine state, not game state,
+    close-out for a flag a person left. Machine state, not project state,
     like smoke_coverage — the notes live beside this machine's ledger."""
     server._need_write()
     from depthdriver.smoke import notes as smoke_notes
@@ -2463,7 +2463,7 @@ def _tune_tools() -> list[_Tool]:
                     type=_str("the subject type"), id=_str("the subject id"),
                     step=_str("the subject's step the picture belongs to"),
                     image=_str("the starting picture, a path on this machine — the still the loop tunes"),
-                    role=_str("the checklist role to judge against, from the game's style/checks.yaml"),
+                    role=_str("the checklist role to judge against, from the project's style/checks.yaml"),
                     turns=_opt(_int("the turn limit: how many edits the loop may make")),
                     locked=_opt(_strs("lines carried into every edit prompt exactly as written")),
                     restate=_opt(_strs("lines re-stated in every edit prompt, exactly as written")),
@@ -2537,7 +2537,7 @@ def _generate_tools() -> list[_Tool]:
     return [
         _Tool("generate_start", "Start one subject step's generation run on a registered "
               "execution backend (issue #1808): the run is planned by the one composer and "
-              "executed by the backend the game declares in its [generation] section, or "
+              "executed by the backend the project declares in its [generation] section, or "
               "the one backend names — comfyui (the local ComfyUI route) or agent (your "
               "own image/video tools: the run waits as a job while you generate from its "
               "step request and answer with generate_answer). On the agent route the "
@@ -2557,7 +2557,7 @@ def _generate_tools() -> list[_Tool]:
                     step=_str("the subject's step to generate for"),
                     kind=_str("the workflow kind: still, edit, video, audio, ..."),
                     backend=_opt(_str("the backend to run on: comfyui or agent; "
-                                      "default the game's [generation] declaration")),
+                                      "default the project's [generation] declaration")),
                     workflow=_opt(_str("a catalog workflow id to run instead of the pick")),
                     prompt=_opt(_str("replace the recipe prompt (the style lock still applies)")),
                     negative=_opt(_str("replace the recipe avoid-list")),
@@ -2588,7 +2588,7 @@ def _generate_tools() -> list[_Tool]:
               _args("job",
                     job=_str("the job id generate_start returned"),
                     files=_opt(_strs("the artifact files you made, one per output")),
-                    tool=_opt(_str("the tool that made them; the game's declaration is the fallback")),
+                    tool=_opt(_str("the tool that made them; the project's declaration is the fallback")),
                     cost=_opt(_str("what the run cost, in your route's own terms")),
                     panel=_opt(_str("the panel row this answer is for, when the run's step request names one (a panels step's run): the artifact files against that row")),
                     refusal_kind=_opt(_str("answer a refusal instead of artifacts: the refusal's error kind, in your route's own vocabulary (issue #2715)")),
@@ -2700,7 +2700,7 @@ def _h_generate_status(server: "Server", args: dict) -> dict:
 
 def _status_tools() -> list[_Tool]:
     return [
-        _Tool("status", "The game's existing Working / Broken marks and notes, with counts by state. Not for leaving a mark, use mark; not for pending checks, use verify.",
+        _Tool("status", "The project's existing Working / Broken marks and notes, with counts by state. Not for leaving a mark, use mark; not for pending checks, use verify.",
               _args(scope=_opt({"type": "string", "enum": list(status_mod.SCOPES),
                                 "description": "only marks in this scope"}),
                     **_paging({})),
@@ -2722,7 +2722,7 @@ def _status_tools() -> list[_Tool]:
                      key=_str("the workflow id, the action key, the step key, the kind id or the instance key"),
                      index=_int("which note to delete, counting from 0")),
               _h_mark_note_delete),
-        _Tool("verify", "The pending Verify checks: what nobody has marked Working or Broken yet. Not for validating the whole game, use check; not for the marks that already exist, use status.",
+        _Tool("verify", "The pending Verify checks: what nobody has marked Working or Broken yet. Not for validating the whole project, use check; not for the marks that already exist, use status.",
               _args(**_paging({})), _h_verify),
     ]
 
@@ -2866,10 +2866,10 @@ def _checkout_state(at: str | None = None) -> dict | None:
 
 def _server_tools() -> list[_Tool]:
     return [
-        _Tool("server_info", "What this server itself is: the DepthDriver version, the checkout its code loaded from, the branch that checkout stands on, whether it has uncommitted changes, how far the code it serves stands behind or ahead of origin/main, the interpreter it runs under, and whether that checkout has moved since the server started. Not for the game's status, use status; not for the game's data, use find or get.",
+        _Tool("server_info", "What this server itself is: the DepthDriver version, the checkout its code loaded from, the branch that checkout stands on, whether it has uncommitted changes, how far the code it serves stands behind or ahead of origin/main, the interpreter it runs under, and whether that checkout has moved since the server started. Not for the project's status, use status; not for the project's data, use find or get.",
               _args(),
               _h_server_info),
-        _Tool("orient", "The map of this server's tools: the families they fall into, how many operations each family holds, what each family is for, and every operation's name — composed from the live registry, so it cannot drift from the tools actually served. Call it first when the surface is new to you. With family, that family's operations with their full descriptions; with family and operation, that operation's full description and input schema. Not for the game's data, use find; not for what this server is, use server_info.",
+        _Tool("orient", "The map of this server's tools: the families they fall into, how many operations each family holds, what each family is for, and every operation's name — composed from the live registry, so it cannot drift from the tools actually served. Call it first when the surface is new to you. With family, that family's operations with their full descriptions; with family and operation, that operation's full description and input schema. Not for the project's data, use find; not for what this server is, use server_info.",
               _args(family=_opt(_str("only this family (its root tool's name), for example subjects or img")),
                     operation=_opt(_str("only this operation of the family, for example get"))),
               _h_orient),
@@ -2897,14 +2897,14 @@ def _h_server_info(server: "Server", args: dict) -> dict:
 _FAMILIES = (
     ("subjects", _data_tools,
      "Subject records and their references: find, read, create and edit "
-     "the game's subjects, their facets, links and reference pictures."),
+     "the project's subjects, their facets, links and reference pictures."),
     ("catalog", _catalog_tools,
      "The catalogs: step actions, saved workflows, subject types, "
      "bricks and art style packs."),
     ("build", _build_tools,
      "Building: run a subject's build steps, and read the roadmap."),
     ("checks", _check_tools,
-     "Validation and proof: check a subject or the game, smoke "
+     "Validation and proof: check a subject or the project, smoke "
      "coverage, generation and bench reports."),
     ("jobs", _job_tools,
      "Long-running jobs: start, watch and cancel the studio's jobs."),
@@ -2916,7 +2916,7 @@ _FAMILIES = (
      "backend — the local ComfyUI route, or the agent's own tools "
      "standing in for it (issue #1808)."),
     ("status", _status_tools,
-     "Marks and verification state: the game's status, its marks and "
+     "Marks and verification state: the project's status, its marks and "
      "the verify reads."),
     ("feedback", _feedback_tools,
      "The feedback ledger: record and read what play and review found."),
@@ -2948,7 +2948,7 @@ def _tool_answer(result: object) -> dict:
 
 
 class Server:
-    """One MCP session on one game: the tools, the read-only gate, the protocol."""
+    """One MCP session on one project: the tools, the read-only gate, the protocol."""
 
     def __init__(self, backend: Backend, write: bool = False, by: str | None = None,
                  stamp=None, state=None, run_starter=None) -> None:

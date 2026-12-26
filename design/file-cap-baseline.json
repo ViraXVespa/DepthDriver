@@ -2051,7 +2051,7 @@
   },
   {
     "path": "depthdriver/mcp/server.py",
-    "bytes": 226413,
+    "bytes": 226620,
     "raises": [
       {
         "from": 177543,
@@ -2238,6 +2238,12 @@
         "to": 226413,
         "reason": "DD #2715: the refusal answer form grows the agent backend, the run-answer CLI, the MCP generate_answer surface and the generate job's record",
         "issue": "#2715"
+      },
+      {
+        "from": 226413,
+        "to": 226620,
+        "reason": "the MCP descriptions pass in project terms grows the registry file and its regenerated inventory doc by the longer word (DD #1785 piece 4)",
+        "issue": "#1785"
       }
     ]
   },
