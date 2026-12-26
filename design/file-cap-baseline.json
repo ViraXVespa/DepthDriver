@@ -4836,7 +4836,7 @@
   },
   {
     "path": "tests/unit/test_meshset.py",
-    "bytes": 134326,
+    "bytes": 134168,
     "raises": [
       {
         "from": null,
@@ -5328,7 +5328,7 @@
   },
   {
     "path": "tests/unit/test_smoke.py",
-    "bytes": 781639,
+    "bytes": 781771,
     "raises": [
       {
         "from": null,
@@ -5344,7 +5344,13 @@
       },
       {
         "from": 781384,
-        "to": 781639,
+        "to": 781516,
+        "reason": "DD #2853: the shared-derivation switch lengthens the helpers import and the coverage() calls that now hand in their cases, against a larger body of one-line derivation swaps",
+        "issue": "#2853"
+      },
+      {
+        "from": 781516,
+        "to": 781771,
         "reason": "Three class attributes carry the #1820 fingerprint move's pins (PRE_1820 action, territory and workflow views) beside the standing ones.",
         "issue": "#1820"
       }
@@ -5466,7 +5472,7 @@
   },
   {
     "path": "tests/unit/test_studio.py",
-    "bytes": 459097,
+    "bytes": 459085,
     "raises": [
       {
         "from": null,

@@ -146,8 +146,8 @@
   {
     "baseline": "design/file-cap-baseline.json",
     "path": "tests/unit/test_smoke.py",
-    "from": 781384,
-    "to": 781639,
+    "from": 781516,
+    "to": 781771,
     "reason": "Three class attributes carry the #1820 fingerprint move's pins (PRE_1820 action, territory and workflow views) beside the standing ones.",
     "issue": "#1820"
   }

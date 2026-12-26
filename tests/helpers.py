@@ -42,6 +42,31 @@ def mcp_route(name: str, args: dict | None = None) -> tuple[str, dict]:
     return name, args
 
 
+_DERIVED_CASES: list | None = None
+
+
+def derived_cases() -> list:
+    """The smoke case definitions, derived once per process (issue #2853).
+
+    Derivation re-reads the declarations, re-renders the fixture
+    material and re-hashes every workflow file, and the suite's setUp
+    methods paid it once per test — hundreds of times per run — for
+    definitions that cannot change inside a process. The first caller
+    derives through cases_mod.derive_cases() itself; every caller gets
+    a fresh list of the same case objects, so a caller may sort or
+    filter its own list without touching another's. The cases are
+    inputs: no test assigns to a derived case's attributes. A test
+    whose subject is derivation itself — a changed declaration, a
+    patched catalog — keeps calling cases_mod.derive_cases() directly.
+    """
+    global _DERIVED_CASES
+    if _DERIVED_CASES is None:
+        from depthdriver.smoke import cases as cases_mod
+
+        _DERIVED_CASES = cases_mod.derive_cases()
+    return list(_DERIVED_CASES)
+
+
 def repo_files(root: Path = REPO) -> list[Path]:
     """Every file under the repo root except generated dirs, sorted."""
     out = []
