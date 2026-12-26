@@ -1164,17 +1164,6 @@ class Store:
         self.backend.delete(subject_id, by=by)
         return doc
 
-    def link(self, subject_id: str, rel: str, other_id: str) -> dict:
-        if not rel.strip():
-            raise ValueError("rel is required")
-        doc = self.load(subject_id)
-        if self.backend.read(other_id) is None:
-            raise ValueError(f"no subject {other_id}")
-        link = {"rel": rel.strip(), "id": other_id}
-        if link not in doc["links"]:
-            doc["links"].append(link)
-        return self.save(doc)
-
     def mark_hard(self, subject_id: str, reason: str) -> dict:
         doc = self.load(subject_id)
         if reason not in doc["dirty"]["hard"]:

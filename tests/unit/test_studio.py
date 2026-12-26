@@ -741,7 +741,8 @@ class MarkContract(GameCase):
         code, out = w.call("POST", "/subjects/nope/clear", {"kind": "hard"})
         self.assertEqual((code, out["error"]), (400, "no subject nope"), out)
         code, out = w.call("POST", "/subjects/gold/links", {"rel": "", "to": "gold"})
-        self.assertEqual((code, out["error"]), (400, "rel is required"), out)
+        self.assertEqual((code, out["error"]),
+                         (400, "say which relation to link with, for example drops"), out)
         code, out = w.call("POST", "/subjects/gold/links", {"rel": "near", "to": "nope"})
         self.assertEqual((code, out["error"]), (400, "no subject nope"), out)
         code, out = w.call("POST", "/subjects/gold/steps/bogus", {"action": "finish"})
@@ -4908,6 +4909,98 @@ class ChainEditor(GameCase):
         code, out = self.api.handle("POST", "/api/studio/subjects/tale/compile", {})
         self.assertEqual(code, 400, out)
         self.assertIn("Nothing to put together yet", out["error"])
+
+
+class OneWriterRuleSet(GameCase):
+    """DD #2872: one writer, in the Studio. The section save carries the
+    field law beside the step gates, the chain writers are one body, and
+    the Studio's link operation is the typed writer — the store's
+    untyped link writer is gone."""
+
+    def setUp(self):
+        super().setUp()
+        self.b = Backend(load_game(self.root))
+        self.b.create({"type": "hero", "name": "Hero", "id": "hero"})
+        self.b.create({"type": "coin", "name": "Gold", "id": "gold"})
+
+    def _open_fielded_step(self, sid="hero"):
+        """The first step that declares fields, walked open: every earlier
+        step filled with sample data and finished, in the Studio's order."""
+        from tests.walk import sample
+        doc = self.b.store.load(sid)
+        for row in self.b.step_states(doc):
+            if row["fields"]:
+                return row
+            if row["status"] == "done":
+                continue
+            self.b.set_step(sid, row["id"], {"action": "finish"})
+        raise AssertionError("the template hero has no fielded step")
+
+    def _fill(self, sid, row):
+        from tests.walk import sample
+        return {"data": {fd["key"]: sample(fd) for fd in row["fields"]}}
+
+    def test_a_section_write_refuses_a_value_the_field_spec_refuses(self):
+        from depthdriver.studio.backend import ApiError
+        row = self._open_fielded_step()
+        field = row["fields"][0]
+        before = self.b.store.load("hero")["sections"][row["id"]]["data"]
+        with self.assertRaises(ApiError) as caught:
+            self.b.save_section("hero", row["id"], {"data": {field["key"]: [5]}})
+        self.assertEqual(caught.exception.status, 400)
+        self.assertEqual(self.b.store.load("hero")["sections"][row["id"]]["data"], before,
+                         "a refused write lands nothing")
+
+    def test_a_section_write_refuses_an_undeclared_field(self):
+        from depthdriver.studio.backend import ApiError
+        row = self._open_fielded_step()
+        data = dict(self._fill("hero", row)["data"])
+        data["no_such_field"] = "x"
+        with self.assertRaises(ApiError) as caught:
+            self.b.save_section("hero", row["id"], {"data": data})
+        self.assertEqual(caught.exception.status, 400)
+        self.assertIn("has no field 'no_such_field'", caught.exception.message)
+
+    def test_a_locked_step_refuses_a_section_write(self):
+        from depthdriver.studio.backend import ApiError
+        row = self._open_fielded_step()
+        self.b.save_section("hero", row["id"], self._fill("hero", row))
+        self.b.set_step("hero", row["id"], {"action": "finish"})
+        with self.assertRaises(ApiError) as caught:
+            self.b.save_section("hero", row["id"], self._fill("hero", row))
+        self.assertEqual(caught.exception.status, 409)
+
+    def test_the_studio_link_route_applies_the_declared_props_law(self):
+        from depthdriver.studio.backend import ApiError
+        self.b.create({"type": "slime", "name": "Green Slime", "id": "green-slime"})
+        with self.assertRaises(ApiError):
+            self.b.link("green-slime", {"rel": "drops", "to": "gold",
+                                        "props": {"chance": "often"}})
+        self.assertEqual(self.b.store.load("green-slime")["links"], [],
+                         "a refused link writes nothing")
+        self.b.link("green-slime", {"rel": "drops", "to": "gold", "props": {"chance": 0.5}})
+        link = next(l for l in self.b.store.load("green-slime")["links"] if l["rel"] == "drops")
+        self.assertEqual(link["chance"], 0.5)
+        self.assertEqual(link["id"], "gold")
+
+    def test_the_studio_link_route_stores_an_undeclared_link_once(self):
+        self.b.link("hero", {"rel": "carries", "to": "gold"})
+        self.assertIn({"rel": "carries", "id": "gold"}, self.b.store.load("hero")["links"])
+        self.assertEqual(self.b.store.load("gold")["links"], [])
+
+    def test_the_chain_writers_are_one_body(self):
+        from depthdriver.data import set_chain_edits
+        self.b.create({"type": "hero", "name": "Twin", "id": "twin"})
+        edits = [{"op": "bypass", "step": "details"}]
+        self.b.set_chain("hero", {"edits": edits, "by": "one-writer-test"})
+        set_chain_edits(self.b.store, "hero", "twin", edits, by="one-writer-test")
+        a, twin = self.b.store.load("hero"), self.b.store.load("twin")
+        self.assertEqual(a["chain"], twin["chain"])
+        self.assertEqual(a.get("updated_by"), twin.get("updated_by"))
+
+    def test_the_store_carries_no_untyped_link_writer(self):
+        from depthdriver.core.store import Store
+        self.assertFalse(hasattr(Store, "link"))
 
 
 class Picker(GameCase):

@@ -4,6 +4,7 @@ from unittest import mock
 from depthdriver.config.load import load_game
 from depthdriver.core import flow
 from depthdriver.core.store import Layout, Store, slug
+from depthdriver.data import add_link
 from tests.helpers import GameCase
 
 
@@ -46,17 +47,18 @@ class StoreTests(GameCase):
         with self.assertRaisesRegex(ValueError, "already exists"):
             self.store.create("coin", "Gold")
 
-    def test_link_flags_the_other_side(self):
+    def test_link_stores_once_and_flags_nothing(self):
         self.store.create("hero", "Hero")
         self.store.create("coin", "Gold")
-        self.store.link("hero", "carries", "gold")
+        add_link(self.store, "hero", "hero", "carries", "coin/gold")
         gold = self.store.load("gold")
-        # The link is stored once, on hero; gold holds no copy, but is flagged.
+        # The link is stored once, on hero; gold holds no copy. The link
+        # write itself flags nothing (DD #2872: the typed writer is the
+        # one link writer; flagging is a later save's rule, proved in
+        # test_data's save test).
         self.assertEqual(gold["links"], [])
         self.assertIn({"rel": "carries", "id": "gold"}, self.store.load("hero")["links"])
-        self.assertTrue(gold["dirty"]["soft"])
-        self.store.clear_flag("gold", kind="soft", all_soft=True)
-        self.assertFalse(self.store.load("gold")["dirty"]["soft"])
+        self.assertFalse(gold["dirty"]["soft"])
 
     def test_export_gate_and_contract(self):
         doc = self.store.create("coin", "Gold")
