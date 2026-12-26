@@ -655,5 +655,54 @@ class McpGenerate(GameCase):
         self.assertTrue(view.get("isError") or view.get("error"), view)
 
 
+class PackSetupAgentRoute(LoadedGameCase):
+    """Issue #1820's agent-route clause: a pack's declared setup is the
+    local route's machinery. The agent route's ask — prompt, negative,
+    references, size, what it makes — and the capabilities the plan
+    requires of it are exactly what they are for the same project with
+    no setup declared. (The request's workflow and settings fields are
+    the plan's record, which both routes carry — the lock's own LoRA
+    rides the settings record today, on a project with no pack at all;
+    the agent is never required to honour them, and no capability
+    names them. That is the sense in which the route ignores the
+    setup: nothing it must do changes.)"""
+
+    # The setup names the profile's own still pick, so the workflow —
+    # and everything the workflow shapes in the ask, like the size the
+    # native-pool rule records — stands identical on both sides; what
+    # differs between the two projects is the setup alone.
+    PACK = """schema: dd.style/1
+id: setup-pack
+label: Setup pack
+setup:
+  still:
+    workflow: klein-base-4b
+    loras:
+      - {name: pack-a.safetensors, strength: 0.6}
+    settings: {steps: 12}
+"""
+
+    def test_the_agent_ask_is_unchanged_by_a_pack_setup(self):
+        plain = R.plan(self.game, "still", type_id="coin", step="art", seed=1)
+        folder = self.root / "depthdriver" / "styles" / "setup-pack"
+        folder.mkdir(parents=True)
+        (folder / "style.yaml").write_text(self.PACK, encoding="utf-8")
+        from depthdriver.config.load import load_game, set_style_pack
+
+        set_style_pack(self.root, "setup-pack")
+        packed_game = load_game(self.root)
+        packed = R.plan(packed_game, "still", type_id="coin", step="art", seed=1)
+        self.assertEqual(packed.workflow["id"], plain.workflow["id"])
+        # The setup did reach the local side: the pack's LoRA heads the
+        # run's stack in the plan's record, and its preset filled.
+        self.assertEqual(packed.used["lora"], "pack-a.safetensors")
+        self.assertEqual(packed.used["steps"], 12)
+        a = B.request_from_plan(plain, type_id="coin", step="art", subject=None)
+        b = B.request_from_plan(packed, type_id="coin", step="art", subject=None)
+        for key in ("prompt", "negative", "references", "size", "makes"):
+            self.assertEqual(b[key], a[key], key)
+        self.assertEqual(B.required_capabilities(packed), B.required_capabilities(plain))
+
+
 if __name__ == "__main__":
     unittest.main()
