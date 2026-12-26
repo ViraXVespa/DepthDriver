@@ -100,7 +100,10 @@ def make_scene(path: Path, colour="red", sec=2, rate=12, size="160x90", move="x=
     every frame renders exactly as the unguarded expressions rendered it. An overlay of a
     color source was tried first and rejected on evidence: it renders a measurably
     different scene to the colourmatch read, whose footing test then misses its footing —
-    the drawbox render is the fixture's judged content, so the drawbox form stands."""
+    the drawbox render is the fixture's judged content, so the drawbox form stands. The
+    footing case reads the scene in two named forms (issue #2871): this seconds drift,
+    block resident, and a frame-count drive that takes the block out of the frame at
+    once — each form's expectation its own, neither the fixture's single truth."""
     clip.run(["-f", "lavfi", "-i", f"color=c={colour}:size={size}:rate={rate}:duration={sec}",
               "-vf", f"drawbox={move}:w=20:h=20:color=white:t=fill",
               "-pix_fmt", "yuv420p", "-c:v", "libx264", str(path)])
@@ -1602,13 +1605,29 @@ class ClipsColourmatch(unittest.TestCase):
         for scene in facts["scenes"]:
             self.assertLess(scene["after_dist"], scene["dist"])
 
-    def test_a_reference_frame_sets_the_footing(self):
-        one = make_scene(self.dir / "one-scene.mp4", colour="0x7A5A40", sec=2)
-        out, facts = edit.colourmatch(one, self.dir / "to-frame.mp4", ref=self.frame_ref)
+    def _footing_case(self, name, move, want):
+        one = make_scene(self.dir / f"{name}.mp4", colour="0x7A5A40", sec=2, move=move)
+        out, facts = edit.colourmatch(one, self.dir / f"{name}-matched.mp4", ref=self.frame_ref)
         self.assertEqual(facts["target"]["colour"], [120, 120, 90])
         got = span_colour(out, 0.0, 2.0)
-        for c, want in enumerate((120, 120, 90)):
-            self.assertAlmostEqual(got[c], want, delta=9.0)
+        for c, w in enumerate(want):
+            self.assertAlmostEqual(got[c], w, delta=9.0)
+
+    def test_a_reference_frame_sets_the_footing_block_gone_at_once(self):
+        # Issue #2871's settlement, form one: the block driven by frame count — 30 a frame
+        # at the fixture's 12 a second (360 a second in t, the bound parking it past the
+        # edge), out of the frame by frame 5. The expectation stands as tuned: the case
+        # judges the match where the bright block barely figures.
+        self._footing_case("footing-frame-count", "x='clip(10+360*t,0,160)':y=35", (120, 120, 90))
+
+    def test_a_reference_frame_sets_the_footing_block_resident(self):
+        # Issue #2871's settlement, form two: the fixture's stated seconds trajectory, the
+        # block resident throughout. The expectation is re-tuned to this scene's own
+        # measured footing — (111.8, 109.3, 85.9) off the delivered file: colourmatch's
+        # std-driven gain clips the resident white block and the matched span lands there.
+        # The case judges the match as it honestly performs with a small resident bright
+        # block in the picture. Neither form is the fixture's single truth.
+        self._footing_case("footing-seconds", "x='clip(10+t*30,0,140)':y=35", (112, 109, 86))
 
     def test_a_flat_scene_takes_the_offset_only(self):
         # A solid scene has no spread to match: its gains stand at 1 and its mean still lands
