@@ -119,6 +119,19 @@ class Compose(Base):
         self.assertEqual([lora["name"] for lora in c["loras"]],
                          ["tiny-test-style.safetensors"])
 
+    def test_lock_refs_seed_picture_kinds_by_default(self):
+        # Issue #1816: with no [style].apply_refs_to declared, the lock's
+        # reference pictures seed a picture run — the project's look
+        # carries from one run to the next without hand-seeding. A
+        # declared list still governs, naming the kinds instead.
+        self.game.config["style"]["refs"] = ["look.png"]
+        self.game.config["style"].pop("apply_refs_to", None)
+        c = compose(self.game, "coin", "art", fields={"look": "Gold, worn edge."})
+        self.assertTrue(c["refs"])
+        self.game.config["style"]["apply_refs_to"] = ["edit"]
+        c = compose(self.game, "coin", "art", fields={"look": "Gold, worn edge."})
+        self.assertEqual(c["refs"], [])
+
     def test_a_looks_named_view_stands_down_the_recipes_view(self):
         # Issue #2493: the enemy description recipe stages "front view" (a
         # design sheet) while a pest's look names the side view its sprite

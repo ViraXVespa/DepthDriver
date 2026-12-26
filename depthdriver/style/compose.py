@@ -342,8 +342,9 @@ def compose(game, type_id: str, step: str, *, kind: str = "still", fields: dict 
     """{prompt, negative, refs, palette, model, role, loras} for one run.
 
     `prompt` / `negative` replace the recipe text (the adjust panel's "write my own"), never the style lock.
-    Reference pictures from the style lock attach only to kinds listed in ``[style].apply_refs_to`` unless
-    `use_refs` says otherwise (More settings). `loras` is the style lock's LoRA list, in order: the run
+    Reference pictures from the style lock attach to the picture kinds by default, so a project's
+    established look carries from one run to the next; a ``[style].apply_refs_to`` list, when the
+    project declares one, names the kinds instead; `use_refs` says otherwise (More settings). `loras` is the style lock's LoRA list, in order: the run
     path fills a workflow's LoRA slots (DD:lora, DD:lora2, ...) from the run's whole list in order
     (the pack setup's stack stands in it, ahead of the lock's — drivers/run.py's pack tier). The subject tier
     (issue #1013, piece C) is not composed here: the run path heads the composed list with the
@@ -421,7 +422,17 @@ def compose(game, type_id: str, step: str, *, kind: str = "still", fields: dict 
     absent: list[str] = []
     if drops:
         negative, dropped, absent = drop_negative_entries(negative, drops)
-    refs_on = ((kind in (style.get("apply_refs_to") or [])) if use_refs is None else use_refs) if locked else False
+    declared_refs = style.get("apply_refs_to")
+    if use_refs is not None:
+        refs_on = use_refs
+    elif declared_refs is not None:
+        refs_on = kind in declared_refs
+    else:
+        # Undeclared: the lock's references seed every picture kind, the
+        # route's own cure for look drift between runs (issue #1816) — a
+        # project narrows it by declaring the list.
+        refs_on = kind in PICTURE_KINDS
+    refs_on = refs_on if locked else False
     refs = [str((game.content / r).resolve()) if not Path(r).is_absolute() else r for r in style.get("refs") or []] if refs_on else []
     out = {
         "prompt": _join(words.get("prompt") if locked else "", body, subject_words(fields, field_keys), adjust),

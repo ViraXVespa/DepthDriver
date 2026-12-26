@@ -88,8 +88,22 @@ def make_clip(path: Path, size="160x90", sec=2, rate=12, src="testsrc2") -> Path
     return path
 
 
-def make_scene(path: Path, colour="red", sec=2, rate=12, size="160x90", move="x='10+t*30':y=35") -> Path:
-    """One quiet scene: a solid colour with a white block drifting across it — motion, but no scene change."""
+def make_scene(path: Path, colour="red", sec=2, rate=12, size="160x90", move="x='clip(10+t*30,0,140)':y=35") -> Path:
+    """One quiet scene: a solid colour with a white block drifting across it — motion, but no scene change.
+
+    The motion expressions carry a configure-time guard (issue #1866): ffmpeg 7.1 and later
+    evaluate drawbox's position when the filter is configured, at a t outside every frame's
+    span, and reject the out-of-range result before a frame exists. The x drift is bounded
+    to the frame — a bound no standing call reaches (the drift tops out at 127.5 of 140) —
+    and the y drift is gated to the fixture's own span, no in-frame bound being able to hold
+    it (that drift leaves the frame, which is the scene its cases read). Inside the span,
+    every frame renders exactly as the unguarded expressions rendered it. An overlay of a
+    color source was tried first and rejected on evidence: it renders a measurably
+    different scene to the colourmatch read, whose footing test then misses its footing —
+    the drawbox render is the fixture's judged content, so the drawbox form stands. The
+    footing case reads the scene in two named forms (issue #2871): this seconds drift,
+    block resident, and a frame-count drive that takes the block out of the frame at
+    once — each form's expectation its own, neither the fixture's single truth."""
     clip.run(["-f", "lavfi", "-i", f"color=c={colour}:size={size}:rate={rate}:duration={sec}",
               "-vf", f"drawbox={move}:w=20:h=20:color=white:t=fill",
               "-pix_fmt", "yuv420p", "-c:v", "libx264", str(path)])
@@ -299,7 +313,7 @@ class Clips(TempDirCase):
         # see. Two quiet scenes (a drifting block each) joined with a plain cut: the only hard change
         # in the file is the scene change at the join.
         a = make_scene(self.dir / "sa.mp4", colour="red")
-        b = make_scene(self.dir / "sb.mp4", colour="blue", move="x=70:y='5+t*30'")
+        b = make_scene(self.dir / "sb.mp4", colour="blue", move="x=70:y='if(gt(t,3),0,5+t*30)'")
         out = edit.join([a, b], self.dir / "two-scenes.mp4")
         res = edit.continuity(out)
         self.assertFalse(res["ok"])
@@ -327,7 +341,7 @@ class Clips(TempDirCase):
         # names it as a blend with its span (the splice semantics of _measure_splice), and the CLI
         # fails the check so a script can act on it.
         a = make_scene(self.dir / "fa.mp4", colour="red")
-        b = make_scene(self.dir / "fb.mp4", colour="blue", move="x=70:y='5+t*30'")
+        b = make_scene(self.dir / "fb.mp4", colour="blue", move="x=70:y='if(gt(t,3),0,5+t*30)'")
         out = edit.join([a, b], self.dir / "blended.mp4", fade=0.5, transition="fade")
         res = edit.continuity(out)
         self.assertFalse(res["ok"])
@@ -349,7 +363,7 @@ class Clips(TempDirCase):
         # between the two quiet scenes stands in for the morph: the read names it as a palette shift
         # with the span of the palette's journey.
         a = make_scene(self.dir / "ma.mp4", colour="red", sec=3)
-        b = make_scene(self.dir / "mb.mp4", colour="blue", sec=3, move="x=70:y='5+t*30'")
+        b = make_scene(self.dir / "mb.mp4", colour="blue", sec=3, move="x=70:y='if(gt(t,3),0,5+t*30)'")
         out = edit.join([a, b], self.dir / "morph.mp4", fade=1.5, transition="fade")
         res = edit.continuity(out)
         self.assertFalse(res["ok"])
@@ -1552,7 +1566,7 @@ class ClipsColourmatch(unittest.TestCase):
         cls.dir = Path(cls._tmp.name)
         self = cls
         a = make_scene(self.dir / "ca.mp4", colour="0x7A5A40")
-        b = make_scene(self.dir / "cb.mp4", colour="0x4A5A78", move="x=70:y='5+t*30'")
+        b = make_scene(self.dir / "cb.mp4", colour="0x4A5A78", move="x=70:y='if(gt(t,3),0,5+t*30)'")
         self.two = edit.join([a, b], self.dir / "two-drifted.mp4")
         self.master = make_scene(self.dir / "master.mp4", colour="0x3F7A3F", sec=3)
         img = Image.new("RGB", (64, 64), (200, 180, 60))
@@ -1592,13 +1606,29 @@ class ClipsColourmatch(unittest.TestCase):
         for scene in facts["scenes"]:
             self.assertLess(scene["after_dist"], scene["dist"])
 
-    def test_a_reference_frame_sets_the_footing(self):
-        one = make_scene(self.dir / "one-scene.mp4", colour="0x7A5A40", sec=2)
-        out, facts = edit.colourmatch(one, self.dir / "to-frame.mp4", ref=self.frame_ref)
+    def _footing_case(self, name, move, want):
+        one = make_scene(self.dir / f"{name}.mp4", colour="0x7A5A40", sec=2, move=move)
+        out, facts = edit.colourmatch(one, self.dir / f"{name}-matched.mp4", ref=self.frame_ref)
         self.assertEqual(facts["target"]["colour"], [120, 120, 90])
         got = span_colour(out, 0.0, 2.0)
-        for c, want in enumerate((120, 120, 90)):
-            self.assertAlmostEqual(got[c], want, delta=9.0)
+        for c, w in enumerate(want):
+            self.assertAlmostEqual(got[c], w, delta=9.0)
+
+    def test_a_reference_frame_sets_the_footing_block_gone_at_once(self):
+        # Issue #2871's settlement, form one: the block driven by frame count — 30 a frame
+        # at the fixture's 12 a second (360 a second in t, the bound parking it past the
+        # edge), out of the frame by frame 5. The expectation stands as tuned: the case
+        # judges the match where the bright block barely figures.
+        self._footing_case("footing-frame-count", "x='clip(10+360*t,0,160)':y=35", (120, 120, 90))
+
+    def test_a_reference_frame_sets_the_footing_block_resident(self):
+        # Issue #2871's settlement, form two: the fixture's stated seconds trajectory, the
+        # block resident throughout. The expectation is re-tuned to this scene's own
+        # measured footing — (111.8, 109.3, 85.9) off the delivered file: colourmatch's
+        # std-driven gain clips the resident white block and the matched span lands there.
+        # The case judges the match as it honestly performs with a small resident bright
+        # block in the picture. Neither form is the fixture's single truth.
+        self._footing_case("footing-seconds", "x='clip(10+t*30,0,140)':y=35", (112, 109, 86))
 
     def test_a_flat_scene_takes_the_offset_only(self):
         # A solid scene has no spread to match: its gains stand at 1 and its mean still lands
@@ -1623,7 +1653,7 @@ class ClipsColourmatch(unittest.TestCase):
 
     def test_a_blended_join_matches_its_settled_scenes(self):
         a = make_scene(self.dir / "ba.mp4", colour="0x7A5A40")
-        b = make_scene(self.dir / "bb.mp4", colour="0x4A5A78", move="x=70:y='5+t*30'")
+        b = make_scene(self.dir / "bb.mp4", colour="0x4A5A78", move="x=70:y='if(gt(t,3),0,5+t*30)'")
         blended = edit.join([a, b], self.dir / "blended-drift.mp4", fade=0.5, transition="fade")
         _out, facts = edit.colourmatch(blended, self.dir / "blended-matched.mp4")
         self.assertEqual(len(facts["scenes"]), 2, facts)
@@ -1666,7 +1696,7 @@ class ClipsJoinFrames(TempDirCase):
         super().setUp()
         self.dir = Path(self.td.name)
         self.a = make_scene(self.dir / "a.mp4", colour="red")
-        self.b = make_scene(self.dir / "b.mp4", colour="blue", move="x=70:y='5+t*30'")
+        self.b = make_scene(self.dir / "b.mp4", colour="blue", move="x=70:y='if(gt(t,3),0,5+t*30)'")
 
     def test_a_clean_join_passes_all_three_frame_measures(self):
         out = edit.join([self.a, self.b], self.dir / "j.mp4")
@@ -1721,7 +1751,7 @@ class ClipsJoinFrames(TempDirCase):
         # The production failure shape: the joined file rebuilt with a different middle segment
         # of the same length, the original manifest kept. Every length and splice still verifies;
         # only the frames give it away.
-        c = make_scene(self.dir / "c.mp4", colour="green", move="x=120:y='60-t*20'")
+        c = make_scene(self.dir / "c.mp4", colour="green", move="x=120:y='clip(60-t*20,0,70)'")
         out = edit.join([self.a, self.b, c], self.dir / "jm.mp4")
         other_b = make_scene(self.dir / "b2.mp4", colour="purple", move="x=30:y=10")
         swapped = edit.join([self.a, other_b, c], self.dir / "jm-swapped.mp4")

@@ -411,6 +411,21 @@ def cmd_init(args) -> int:
             print(f"{dest / CONFIG_NAME} does not parse: {exc}")
             return 1
     print(f"Set up {name} in {dest}: {len(made)} files.")
+    walk_resolved = getattr(args, "walk_resolved", None)
+    pack_answer = str((walk_resolved.answers.get("style_pack") if walk_resolved else "") or "").strip()
+    if pack_answer.startswith("new:"):
+        # The walk's create-a-pack answer (issue #1816): the pack file
+        # stands in the project's own styles before the game loads, so
+        # the load below resolves the [style] pack line against it.
+        from depthdriver.style import packs as style_packs
+
+        try:
+            made_pack = style_packs.create_pack(dest, pack_answer[4:].strip())
+        except ValueError as exc:
+            print(f"dd init: {exc}")
+            return 2
+        print(f"Wrote the new style pack: depthdriver/styles/{made_pack['id']}/style.yaml "
+              "(empty — fill in its prompt, references and look).")
     for line in _add_missing_starter_checks(dest):
         print(line)
     hp = host_path()

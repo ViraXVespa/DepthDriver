@@ -963,6 +963,55 @@ class StyleLoras(unittest.TestCase):
             cleanup(root)
 
 
+class LookRecord(unittest.TestCase):
+    """Issue #1816: the project's look record — track and camera resolve
+    type, then game, then pack, first non-empty wins, and `look_for`
+    reads the record through the same resolution the composition uses."""
+
+    def test_track_and_camera_resolve_type_then_game(self):
+        root = fresh_game()
+        try:
+            toml = root / "depthdriver.toml"
+            text = toml.read_text(encoding="utf-8")
+            text = text.replace("[style]\n", '[style]\ntrack = "dungeon crawler"\n'
+                                             'camera = "three-quarter"\n', 1)
+            text = text.replace('[style.types.coin]\nmode = "replace"',
+                                '[style.types.coin]\nmode = "replace"\ncamera = "top-down"')
+            toml.write_text(text, encoding="utf-8")
+            g = load_game(root)
+            self.assertEqual(g.problems, [], g.problems)
+            hero = g.look_for("hero")
+            self.assertEqual(hero["track"], "dungeon crawler")
+            self.assertEqual(hero["camera"], "three-quarter")
+            coin = g.look_for("coin")
+            self.assertEqual(coin["camera"], "top-down")
+            self.assertEqual(coin["track"], "dungeon crawler")
+            self.assertIn("refs", hero)
+            self.assertIn("palette", hero)
+        finally:
+            cleanup(root)
+
+    def test_the_pack_carries_the_look_when_the_game_declares_none(self):
+        root = fresh_game()
+        try:
+            folder = root / "depthdriver" / "styles" / "lookpack"
+            folder.mkdir(parents=True)
+            (folder / "style.yaml").write_text(
+                "schema: dd.style/1\nid: lookpack\nlabel: Look pack\n"
+                "track: pack track\ncamera: pack camera\n", encoding="utf-8")
+            toml = root / "depthdriver.toml"
+            toml.write_text(toml.read_text(encoding="utf-8").replace(
+                "[style]\n", '[style]\npack = "lookpack"\n', 1), encoding="utf-8")
+            g = load_game(root)
+            self.assertEqual(g.problems, [], g.problems)
+            look = g.look_for("hero")
+            self.assertEqual(look["track"], "pack track")
+            self.assertEqual(look["camera"], "pack camera")
+            self.assertEqual(look["pack"]["id"], "lookpack")
+        finally:
+            cleanup(root)
+
+
 class ModelPicks(unittest.TestCase):
     def test_set_model_pick_quotes_a_workflow_id_and_clears(self):
         from depthdriver.config.load import read_config, set_model_pick

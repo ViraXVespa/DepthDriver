@@ -1,0 +1,114 @@
+[
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "docs/CONFIG.md",
+    "from": 27677,
+    "to": 27903,
+    "reason": "the [style] row names the look's track and camera keys and the reference-seeding default (issue #1816)",
+    "issue": "#1816"
+  },
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "design/style-packs.md",
+    "from": 12703,
+    "to": 14773,
+    "reason": "the design record's look-record section (issue #1816): the resolved record, the reference-seeding default, the OKLab weighing, the not-proven set-level gap, pack creation",
+    "issue": "#1816"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/cli/main.py",
+    "from": 96458,
+    "to": 97274,
+    "reason": "the look lock (issue #1816): cmd_init creates the walk's new pack",
+    "issue": "#1816"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "tests/unit/test_drivers_run.py",
+    "from": 84763,
+    "to": 85522,
+    "reason": "the look lock (issue #1816): the reference-seeding default test",
+    "issue": "#1816"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "tests/unit/test_config.py",
+    "from": 60809,
+    "to": 63145,
+    "reason": "the look lock (issue #1816): the look record resolution tests",
+    "issue": "#1816"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/drivers/run.py",
+    "from": 56652,
+    "to": 56989,
+    "reason": "the look lock (issue #1816): the plan carries the look record",
+    "issue": "#1816"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/config/load.py",
+    "from": 46222,
+    "to": 47716,
+    "reason": "the look lock (issue #1816): look_for and the track/camera resolution in style_for",
+    "issue": "#1816"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "tests/unit/test_backends.py",
+    "from": 34273,
+    "to": 34996,
+    "reason": "the look lock (issue #1816): the step request's look record test",
+    "issue": "#1816"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "tests/unit/test_packs.py",
+    "from": 31570,
+    "to": 33252,
+    "reason": "the look lock (issue #1816): the pack look and create_pack tests",
+    "issue": "#1816"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/drivers/backends.py",
+    "from": 31673,
+    "to": 32014,
+    "reason": "the look lock (issue #1816): the step request carries the look record",
+    "issue": "#1816"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/style/compose.py",
+    "from": 24861,
+    "to": 25353,
+    "reason": "the look lock (issue #1816): the reference-seeding default",
+    "issue": "#1816"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/style/packs.py",
+    "from": 20005,
+    "to": 21806,
+    "reason": "the look lock (issue #1816): create_pack and the look fields in normalize and summary",
+    "issue": "#1816"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/cli/init_walk.py",
+    "from": 12716,
+    "to": 13475,
+    "reason": "the look lock (issue #1816): the style-pack question and its [style] pack line",
+    "issue": "#1816"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "tests/unit/test_smoke.py",
+    "from": 781771,
+    "to": 782026,
+    "reason": "the look lock (issue #1816): the fingerprint move's PRE_1816 pin attributes beside the standing ones",
+    "issue": "#1816"
+  }
+]

@@ -569,5 +569,36 @@ class TestPackSetup(unittest.TestCase):
         self.assertEqual(summary["setup"]["still"]["settings"], {"steps": 12})
 
 
+class TestPackLook(unittest.TestCase):
+    """Issue #1816: a pack declares the project's look — a track and a
+    camera profile — and a project can create a pack of its own."""
+
+    def test_normalize_and_summary_carry_the_look(self):
+        pack = packs.normalize_pack({**PIXEL_ART, "track": "metroidvania", "camera": "side"})
+        self.assertEqual(pack["track"], "metroidvania")
+        self.assertEqual(pack["camera"], "side")
+        bare = packs.normalize_pack(PIXEL_ART)
+        self.assertEqual((bare["track"], bare["camera"]), ("", ""))
+        summary = packs.pack_summary(pack, "builtin", "styles/pixel-art/style.yaml")
+        self.assertEqual(summary["track"], "metroidvania")
+        self.assertEqual(summary["camera"], "side")
+
+    def test_create_pack_writes_an_empty_pack_in_the_projects_styles(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            pack = packs.create_pack(root, "my-look", label="My look",
+                                     track="roguelike", camera="top-down")
+            self.assertTrue((root / "depthdriver" / "styles" / "my-look" / "style.yaml").is_file())
+            self.assertEqual(pack["id"], "my-look")
+            self.assertEqual(pack["track"], "roguelike")
+            self.assertEqual(pack["camera"], "top-down")
+            listed = packs.list_packs(root)
+            self.assertIn("my-look", [p["id"] for p in listed["packs"]])
+            with self.assertRaisesRegex(ValueError, "already stands"):
+                packs.create_pack(root, "my-look")
+            with self.assertRaisesRegex(ValueError, "already stands"):
+                packs.create_pack(root, "pixel-art")
+
+
 if __name__ == "__main__":
     unittest.main()

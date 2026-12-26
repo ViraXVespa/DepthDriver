@@ -129,6 +129,8 @@ QUESTIONS = (
        "sqlite"),
     _q("style", "The project's style lock (empty = the template's)", "text",
        default=""),
+    _q("style_pack", "The project's style pack (a pack id, new:<id> to "
+       "create one, empty = none)", "text", default=""),
 )
 
 BY_ID = {q.id: q for q in QUESTIONS}
@@ -291,6 +293,17 @@ def apply_walkthrough(text: str, resolved: Resolved) -> str:
         if sep:
             tail, placed = re.subn(r"(?m)^prompt = .*$",
                                    "prompt = " + _toml_value(answers["style"]),
+                                   tail, count=1)
+            text = head + sep + tail
+    pack_answer = str(answers.get("style_pack") or "").strip()
+    if pack_answer:
+        # `new:<id>` and a bare id both name the pack the [style] section
+        # picks; cmd_init creates the pack file for the `new:` form.
+        pack_id = pack_answer[4:].strip() if pack_answer.startswith("new:") else pack_answer
+        head, sep, tail = text.partition("[style]\n")
+        if sep:
+            tail, placed = re.subn(r"(?m)^(prompt = .*)$",
+                                   lambda m: m.group(1) + "\npack = " + _toml_value(pack_id),
                                    tail, count=1)
             text = head + sep + tail
     return text
