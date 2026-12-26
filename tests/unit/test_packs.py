@@ -522,5 +522,52 @@ class TestPackStudio(TempDirCase):
             self.backend.body_for("palette-snap", doc["id"], {})(job)
 
 
+class TestPackSetup(unittest.TestCase):
+    """The declared local setup (issue #1820): a pack's `setup` names,
+    per workflow kind, the workflow, the LoRA stack and the presets the
+    local route runs with — where `suggests` only ever suggested."""
+
+    SETUP = {"still": {"workflow": "qwen-int8",
+                       "loras": [{"name": "ink.safetensors", "strength": 0.6}, {"name": "line.safetensors"}],
+                       "settings": {"steps": 12}}}
+
+    def test_normalize_fills_the_setup_defaults(self):
+        pack = packs.normalize_pack({**PIXEL_ART, "setup": self.SETUP})
+        entry = pack["setup"]["still"]
+        self.assertEqual(entry["workflow"], "qwen-int8")
+        self.assertEqual(entry["loras"], [{"name": "ink.safetensors", "strength": 0.6},
+                                          {"name": "line.safetensors", "strength": 1.0}])
+        self.assertEqual(entry["settings"], {"steps": 12})
+        bare = packs.normalize_pack({**PIXEL_ART, "setup": {"edit": {}}})
+        self.assertEqual(bare["setup"]["edit"], {"workflow": None, "loras": [], "settings": {}})
+        self.assertEqual(packs.normalize_pack(PIXEL_ART)["setup"], {})
+
+    def test_setup_for_reads_the_declared_word(self):
+        pack = packs.normalize_pack({**PIXEL_ART, "setup": self.SETUP})
+        self.assertEqual(packs.setup_for(pack, "still")["workflow"], "qwen-int8")
+        self.assertIsNone(packs.setup_for(pack, "edit"))
+        self.assertIsNone(packs.setup_for(None, "still"))
+        self.assertIsNone(packs.setup_for(packs.normalize_pack(PIXEL_ART), "still"))
+
+    def test_validate_pack_judges_the_setup(self):
+        def problems(setup):
+            return packs.validate_pack(packs.normalize_pack({**PIXEL_ART, "setup": setup}))
+
+        self.assertFalse([p for p in problems(self.SETUP) if "setup" in p])
+        self.assertTrue(any("not a workflow kind" in p for p in problems({"bogus": {}})))
+        self.assertTrue(any("no workflow" in p for p in problems({"still": {"workflow": "nope"}})))
+        # qwen-int8-edit is an edit workflow standing under the still kind.
+        self.assertTrue(any("not a still one" in p
+                            for p in problems({"still": {"workflow": "qwen-int8-edit"}})))
+        self.assertTrue(any("not a fill value name" in p
+                            for p in problems({"still": {"settings": {"Not A Name": 1}}})))
+
+    def test_the_summary_carries_the_setup(self):
+        pack = packs.normalize_pack({**PIXEL_ART, "setup": self.SETUP})
+        summary = packs.pack_summary(pack, "builtin", "styles/pixel-art/style.yaml")
+        self.assertEqual(summary["setup"]["still"]["workflow"], "qwen-int8")
+        self.assertEqual(summary["setup"]["still"]["settings"], {"steps": 12})
+
+
 if __name__ == "__main__":
     unittest.main()

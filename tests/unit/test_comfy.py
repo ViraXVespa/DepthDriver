@@ -714,6 +714,56 @@ class LoraSlot(unittest.TestCase):
         self.assertEqual(loader["inputs"]["lora_name"], "")
         self.assertEqual(loader["inputs"]["strength_model"], 0.0)
 
+    @staticmethod
+    def _two_slot_doc() -> dict:
+        """The one-slot doc with a second loader chained behind the
+        first, titled DD:lora2 / DD:lora2_strength (issue #1820): the
+        numbered-slot form a saved workflow declares a stack with."""
+        doc = LoraSlot._doc()
+        first = next(n for n in doc["nodes"] if n["type"] == "LoraLoaderModelOnly")
+        second = json.loads(json.dumps(first))
+        second["id"] = 21
+        second["inputs"] = [{"name": "model", "type": "MODEL", "link": 28},
+                            {"name": "lora_name", "type": "STRING", "link": None,
+                             "widget": {"name": "lora_name"}},
+                            {"name": "strength_model", "type": "FLOAT", "link": None,
+                             "widget": {"name": "strength_model"}}]
+        second["outputs"] = [{"name": "MODEL", "type": "MODEL", "slot_index": 0, "links": [27]}]
+        second["properties"] = {"dd_widgets": ["lora_name", "strength_model"],
+                                "dd_inputs": {"DD:lora2": "lora_name",
+                                              "DD:lora2_strength": "strength_model"}}
+        first["outputs"] = [{"name": "MODEL", "type": "MODEL", "slot_index": 0, "links": [28]}]
+        doc["nodes"].append(second)
+        doc["links"] = [[3, 1, 0, 20, 0, "MODEL"], [28, 20, 0, 21, 0, "MODEL"],
+                        [27, 21, 0, 6, 0, "MODEL"]]
+        doc["last_node_id"] = 21
+        doc["last_link_id"] = 28
+        return doc
+
+    def test_a_stack_fills_both_slots_in_order(self):
+        ui = self._two_slot_doc()
+        values = {"lora": "first.safetensors", "lora_strength": 0.5,
+                  "lora2": "second.safetensors", "lora2_strength": 0.25}
+        api = W.to_api(ui, values)
+        loaders = W.by_class(api, "LoraLoaderModelOnly")
+        self.assertEqual(len(loaders), 2)
+        by_name = {n["inputs"]["lora_name"]: n for _id, n in loaders}
+        self.assertEqual(by_name["first.safetensors"]["inputs"]["strength_model"], 0.5)
+        self.assertEqual(by_name["second.safetensors"]["inputs"]["strength_model"], 0.25)
+        # The chain stands: unet -> first -> second -> guider.
+        self.assertEqual(by_name["second.safetensors"]["inputs"]["model"], ["20", 0])
+        self.assertEqual(W.sent_values(ui, api), values)
+        self.assertEqual(W.fill_problems(ui, api, values), [])
+
+    def test_an_unfilled_second_slot_is_spliced_and_the_chain_rewired(self):
+        ui = self._two_slot_doc()
+        api = W.to_api(ui, {"lora": "first.safetensors", "lora_strength": 0.5})
+        loaders = W.by_class(api, "LoraLoaderModelOnly")
+        self.assertEqual(len(loaders), 1)
+        self.assertEqual(loaders[0][1]["inputs"]["lora_name"], "first.safetensors")
+        guider = W.by_class(api, "CFGGuider")[0][1]
+        self.assertEqual(guider["inputs"]["model"], [loaders[0][0], 0])
+
 
 class SavedWorkflows(unittest.TestCase):
     def test_every_catalog_file_loads_and_fills(self):

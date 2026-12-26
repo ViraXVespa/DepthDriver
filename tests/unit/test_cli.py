@@ -460,6 +460,39 @@ class Cli(unittest.TestCase):
         self.assertIn("FIX model file sd3.5_medium.safetensors", out)
         self.assertIn("ok  model file clip_l.safetensors", out)
 
+    def test_doctor_reads_the_active_packs_declared_setup(self):
+        # Issue #1820: the doctor checks the active pack's declared
+        # setup — the workflow standing, its model files' state, and
+        # the pack's LoRAs present in the models folder's loras. A
+        # missing pack LoRA is a fix line, not a note.
+        from depthdriver.config.load import set_style_pack
+        from tests.helpers import fresh_game
+
+        root = fresh_game()
+        folder = root / "depthdriver" / "styles" / "setup-pack"
+        folder.mkdir(parents=True)
+        (folder / "style.yaml").write_text(
+            "schema: dd.style/1\nid: setup-pack\nlabel: Setup pack\n"
+            "setup:\n  still:\n    workflow: qwen-int8\n"
+            "    loras:\n      - {name: pack-a.safetensors, strength: 0.6}\n",
+            encoding="utf-8")
+        set_style_pack(root, "setup-pack")
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict("os.environ", {
+            "DD_HOST_FILE": str(Path(tmp) / "host.toml"), "DD_COMFY_URL": "http://127.0.0.1:9",
+        }):
+            models = Path(tmp) / "comfy" / "models"
+            (models / "loras").mkdir(parents=True)
+            (Path(tmp) / "host.toml").write_text(
+                f'[comfy]\nroot = "{Path(tmp) / "comfy"}"\n')
+            _code, out = run("doctor", "--game", str(root))
+            self.assertIn("its declared local setup", out)
+            lora_line = next(line for line in out.splitlines() if "LoRA pack-a" in line)
+            self.assertIn("FIX", lora_line)
+            (models / "loras" / "pack-a.safetensors").write_bytes(b"x")
+            _code, out = run("doctor", "--game", str(root))
+            lora_line = next(line for line in out.splitlines() if "LoRA pack-a" in line)
+            self.assertNotIn("FIX", lora_line)
+
     def test_doctor_reads_rig_readiness_as_one_answer(self):
         """The rig step's readiness is one line: Blender found means the
         built-in step can run (it needs no [rig] entries); the external
