@@ -72,6 +72,8 @@ def normalize_pack(doc: object) -> dict:
     out.setdefault("refs", [])
     out.setdefault("loras", [])
     out.setdefault("palette", "")
+    out.setdefault("track", "")
+    out.setdefault("camera", "")
     out.setdefault("sizes", {})
     out.setdefault("preview", "smooth")
     out.setdefault("chain", {})
@@ -127,6 +129,39 @@ def load_pack(path: str | Path) -> dict:
     return pack
 
 
+def create_pack(game_root: str | Path, pack_id: str, *, label: str = "",
+                track: str = "", camera: str = "") -> dict:
+    """Write a new style pack into the project's own styles and return it loaded.
+
+    The pack starts empty — a label, the look's track and camera when they
+    are given, and nothing else — for the project to fill in. An id that
+    already stands in either tier (the project's own or the built-in
+    styles) is refused in plain words: a new pack never shadows a standing
+    one. The written file is read back through the standing load and the
+    standing judgments before it is returned, so what stands on disk is
+    what every other read will see."""
+    game_root = Path(game_root)
+    for root in (game_root / "depthdriver" / "styles", shared("styles")):
+        if (root / pack_id / FILE).is_file():
+            raise ValueError(f"a style pack called {pack_id!r} already stands; "
+                             "pick another id, or edit that pack where it stands")
+    doc: dict = {"schema": SCHEMA, "id": pack_id, "label": label or pack_id,
+                 "prompt": "", "negative": "", "refs": [], "loras": [], "palette": "",
+                 "chain": {}, "suggests": {}}
+    if track:
+        doc["track"] = track
+    if camera:
+        doc["camera"] = camera
+    dest = game_root / "depthdriver" / "styles" / pack_id / FILE
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    dest.write_text(yamlio.dumps(doc), encoding="utf-8")
+    pack = load_pack(dest)
+    problems = validate_pack(pack, where=f"pack {pack_id!r}")
+    if problems:
+        raise ValueError("; ".join(problems))
+    return pack
+
+
 def public_pack(pack: dict) -> dict:
     """A pack as the studio and the MCP server show it: the file's own keys, no internals."""
     return {k: v for k, v in pack.items() if not str(k).startswith("_")}
@@ -144,7 +179,8 @@ def pack_summary(pack: dict, source: str, rel: str) -> dict:
                           "settings": dict(e.get("settings") or {})}
                       for k, e in (pack.get("setup") or {}).items()},
             "loras": list(pack.get("loras") or []),
-            "refs": list(pack.get("refs") or []), "palette": pack.get("palette") or ""}
+            "refs": list(pack.get("refs") or []), "palette": pack.get("palette") or "",
+            "track": pack.get("track") or "", "camera": pack.get("camera") or ""}
 
 
 def _scan(root: Path, source: str, prefix: str, seen: set, packs: list, broken: list) -> None:

@@ -277,10 +277,31 @@ class Game:
             # A pack palette that is a file in the pack's folder resolves against that folder;
             # a hex list stays as written.
             palette = str(Path(folder) / raw) if folder and raw and (Path(folder) / raw).is_file() else raw
+        # The look's track and camera resolve the palette's way — type, then
+        # game, then pack, first non-empty wins (issue #1816).
+        track = over.get("track") or style.get("track") or (pack or {}).get("track") or ""
+        camera = over.get("camera") or style.get("camera") or (pack or {}).get("camera") or ""
+        # `apply_refs_to` reads None when the project declares none: the
+        # undeclared case is a different fact from an empty list (the
+        # composition's reference default turns on it, issue #1816).
+        declared_refs = list(style["apply_refs_to"]) if style.get("apply_refs_to") is not None else None
         return {"prompt": join("prompt"), "negative": join("negative"), "refs": refs,
-                "palette": palette,
-                "apply_refs_to": list(style.get("apply_refs_to") or []), "mode": "replace" if replace else "extend",
+                "palette": palette, "track": track, "camera": camera,
+                "apply_refs_to": declared_refs, "mode": "replace" if replace else "extend",
                 "loras": loras, "pack": pack_info}
+
+    def look_for(self, type_id: str, pack: dict | None = _USE_GAME_PACK) -> dict:
+        """The project's look record for one type (issue #1816): the track
+        and the camera profile the look declares, the pack it resolved
+        through, the palette, and the reference pictures — read through
+        `style_for`, so the record can never disagree with the composition
+        a run of this type is made from. The run plan and the agent ask
+        carry this record, so the media source can be swapped per asset
+        kind or step against the same look."""
+        style = self.style_for(type_id, pack)
+        return {"track": style.get("track") or "", "camera": style.get("camera") or "",
+                "pack": style.get("pack"), "palette": style.get("palette") or "",
+                "refs": list(style.get("refs") or [])}
 
     @staticmethod
     def _template(text: str, sizes: dict) -> str:
