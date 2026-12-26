@@ -1,1 +1,0 @@
-[{"baseline":"design/docs-baseline.json","from":14753,"issue":"#2864","path":"design/code-map.md","reason":"the merge-up's union rise: the regenerated code map also carries PR #2857's tools/smoke_signals.py in the Repo tooling row, over both landings' banked claims","to":16025}]

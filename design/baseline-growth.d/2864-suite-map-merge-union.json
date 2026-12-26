@@ -1,1 +1,0 @@
-[{"baseline":"design/docs-baseline.json","from":19432,"issue":"#2864","path":"design/suite-map.md","reason":"the merge-up's union rise: the merged suite record also carries PR #2857's test_smoke_signals row in its Unit section","to":19500}]

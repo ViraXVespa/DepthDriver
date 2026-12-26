@@ -1,1 +1,1 @@
-[{"baseline":"design/docs-baseline.json","from":14732,"issue":"#2864","path":"design/code-map.md","reason":"the rendered code map gains the derivation tool in the Repo tooling row","to":14753}]
+[{"baseline": "design/docs-baseline.json", "from": 14752, "issue": "#2864", "path": "design/code-map.md", "reason": "the rendered code map gains the derivation tool in the Repo tooling row, over the current base (PR #2857's landing carried the row's other standing entries)", "to": 14773}]
