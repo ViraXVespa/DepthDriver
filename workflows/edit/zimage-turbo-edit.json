@@ -432,11 +432,11 @@
           "link": 9
         },
         {
-          "name": "latent_method",
+          "name": "reference_latents_method",
           "type": "STRING",
           "link": null,
           "widget": {
-            "name": "latent_method"
+            "name": "reference_latents_method"
           }
         }
       ],
@@ -451,7 +451,7 @@
       "properties": {
         "Node name for S&R": "FluxKontextMultiReferenceLatentMethod",
         "dd_widgets": [
-          "latent_method"
+          "reference_latents_method"
         ]
       },
       "widgets_values": [
@@ -480,11 +480,11 @@
           "link": 10
         },
         {
-          "name": "latent_method",
+          "name": "reference_latents_method",
           "type": "STRING",
           "link": null,
           "widget": {
-            "name": "latent_method"
+            "name": "reference_latents_method"
           }
         }
       ],
@@ -499,7 +499,7 @@
       "properties": {
         "Node name for S&R": "FluxKontextMultiReferenceLatentMethod",
         "dd_widgets": [
-          "latent_method"
+          "reference_latents_method"
         ]
       },
       "widgets_values": [
