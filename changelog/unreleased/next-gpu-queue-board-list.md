@@ -1,0 +1,5 @@
+bump: minor
+kind: added
+ship: no
+
+- The GPU queue advances on its own (DD #2864): the queue now holds the drain path's GPU end as a standing ready list (`feeder\board-list.json`), derived from the board's own state — the open `needs:gpu` cards, their native blockers, the registry's standing entries — by the new `tools/gpu_board_list.py` on a standing cadence, never by a seat's errand. Each card carries its standing with its ground (ready, blocked with the blockers named, or not-ready with its preparation ground stated); the feeder holds a staged entry whose card stands blocked and works the ready entries behind it, honors nothing from a list it cannot read or one gone stale, and names both in its state; and when no card stands ready, the derivation posts the lane's empty standing, grounds card by card, to DD #2758 itself. The queue client's new `board-list` verb carries the list queue-side. The gap between runs is no longer seat-latency: on a run's completion, the next unblocked ready entry dispatches with no agent act in the path.

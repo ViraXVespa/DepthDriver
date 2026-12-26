@@ -326,6 +326,64 @@ not a check.
   Starvation is therefore bounded by one cycle plus the runner's
   pickup — the >1h shape is impossible by construction, not
   detected after the fact.
+- **The standing ready list — the board list (#2864).** The
+  registry above is written by a staging act, so an empty
+  registry stood silent about what should stand in it: the
+  lane's next tenant existed only when a seat derived it from
+  the board, prepared it and staged it, and the gap between
+  runs was seat-latency. The queue now holds the drain path's
+  GPU end as a standing ready list beside the registry:
+  `feeder\board-list.json`, derived from the board's own state
+  by `tools/gpu_board_list.py` — the derivation runs on this
+  VM, where the board is readable (`gh` authenticated; the
+  feeder is stdlib-only and host-bound, #2589), on a standing
+  cadence, and writes the list queue-side through the queue
+  client's store (`laptop-queue.py board-list --store`; `--show`
+  reads it back; `staged --json` is the registry read the
+  derivation composes from). Each derivation reads the open
+  `needs:gpu` cards, each card's native blockers (the
+  dependencies API's `blocked_by`), and the registry's standing
+  entries, and states every card's standing mechanically —
+  the derivation states, never weighs:
+  - **ready** — a staged, undispatched entry stands for the
+    card and no open native blocker stands. The feeder
+    dispatches it in its own plan order, as it always has.
+  - **blocked** — an open native blocker stands, named by
+    number on the card's line. A staged entry for the card is
+    held by the feeder (below) while the queue works the
+    ready entries behind it.
+  - **not-ready** — no staged entry stands. The ground is
+    stated: preparation in course (the card stands claimed),
+    no preparation seated, or `waiting-external` on the card's
+    face. The derivation never authors a payload: a card's
+    preparation is work on the card, seated in the ordinary
+    course, and its staging is that work's act.
+  The feeder reads the list every cycle under the chain-routes
+  discipline: a record that does not stand is no list (the
+  behaviour above stands whole); a record that stands but
+  cannot be read honors nothing and names itself in the state;
+  a list older than 20 minutes — four missed derivations at
+  the five-minute cadence — is stale, honors nothing, and
+  names itself stale in the state (`board_list` in
+  `gpu-feeder-state.json`, its fresh cards carried whole). A
+  fresh list imposes exactly one hold: an entry whose card
+  stands blocked, or not-ready against the very entry standing
+  for it (the waiting-external case), is held — named in the
+  state's `board_holds` with the card's ground, never blocking
+  the entries behind it. Readiness itself remains the
+  registry's own fact: the list never dispatches anything, and
+  an entry for a card the list does not carry dispatches
+  exactly as before.
+  When the list carries no ready card, the lane's empty state
+  stands on DD #2758's face without a seat's census: the
+  derivation's posting act (`--post-empty`) writes the lane
+  standing there in its standing form — every blocked and
+  not-ready ground, card by card — when the standing changes,
+  and clears its mark when a card stands ready, so the next
+  empty episode posts afresh. The lane-empty watch stands as
+  the backstop wake; its charge is now to read the derived
+  state. No run is manufactured to fill the lane, and no
+  standing proof is re-earned.
 - **Failures name themselves.** A malformed entry (bad kind,
   missing payload, blank command text, a dd entry naming no real
   dd subcommand — or whose subcommand set could not be read — a

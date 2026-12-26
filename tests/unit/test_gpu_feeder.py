@@ -1242,3 +1242,130 @@ class HarvestKeyedPickupTests(FeederCase):
         for d in planted:
             self.assertTrue(d.exists(), d)
         self.assertNotIn("pickup", self.harvest_record(job["id"]))
+
+
+class BoardListTests(FeederCase):
+    """The board list (issue #2864): the feeder holds an entry
+    whose card the board's own state blocks, works the ready
+    entries behind it, and honors nothing from a list that
+    cannot be read or has gone stale."""
+
+    def board_list(self, cards, derived_at=None):
+        if derived_at is None:
+            derived_at = gf.now_iso()
+        (self.feeder / "board-list.json").write_text(
+            json.dumps({"derived_at": derived_at, "cards": cards}),
+            encoding="utf-8")
+
+    def card(self, number, standing, ground="ground", blockers=(),
+             entry=None):
+        return {"issue": f"DepthDriver#{number}", "number": number,
+                "standing": standing, "ground": ground,
+                "blockers": list(blockers), "entry": entry}
+
+    def test_blocked_card_entry_held_next_ready_dispatches(self):
+        blocked = entry("blocked", issue="DepthDriver#431",
+                        priority=9, route="route-a")
+        ready = entry("ready", issue="DepthDriver#797",
+                      priority=1, route="route-b")
+        self.stage([blocked, ready])
+        self.board_list([
+            self.card(431, "blocked", blockers=[1008], entry="blocked"),
+            self.card(797, "ready", entry="ready"),
+        ])
+        state = self.cycle()
+        jobs = self.pending_jobs()
+        self.assertEqual(len(jobs), 1)
+        self.assertEqual(jobs[0]["feeder_entry"], "ready")
+        by_id = {e["id"]: e for e in self.registry()}
+        self.assertEqual(by_id["blocked"]["status"], "staged")
+        holds = state["board_holds"]
+        self.assertEqual(len(holds), 1)
+        self.assertEqual(holds[0]["entry"], "blocked")
+        self.assertEqual(holds[0]["issue"], "DepthDriver#431")
+        self.assertIn("DepthDriver#1008", holds[0]["state"])
+        self.assertIn("board-held: blocked", state["last_action"])
+
+    def test_entry_for_unlisted_card_dispatches_as_before(self):
+        self.stage([entry("solo", issue="DepthDriver#797")])
+        self.board_list([self.card(431, "blocked", blockers=[1008])])
+        self.cycle()
+        self.assertEqual(len(self.pending_jobs()), 1)
+
+    def test_no_board_list_record_is_todays_behaviour(self):
+        self.stage([entry("solo", issue="DepthDriver#431")])
+        state = self.cycle()
+        self.assertEqual(len(self.pending_jobs()), 1)
+        self.assertEqual(state["board_list"]["standing"],
+                         "no board list record stands")
+        self.assertEqual(state["board_holds"], [])
+
+    def test_stale_list_honors_nothing_and_names_itself(self):
+        self.stage([entry("solo", issue="DepthDriver#431")])
+        self.board_list(
+            [self.card(431, "blocked", blockers=[1008], entry="solo")],
+            derived_at="2020-01-01T00:00:00+00:00")
+        state = self.cycle()
+        self.assertEqual(len(self.pending_jobs()), 1)
+        self.assertIn("stale", state["board_list"]["standing"])
+        self.assertEqual(state["board_holds"], [])
+
+    def test_unreadable_list_honors_nothing_and_names_itself(self):
+        self.stage([entry("solo", issue="DepthDriver#431")])
+        (self.feeder / "board-list.json").write_text(
+            "{not json", encoding="utf-8")
+        state = self.cycle()
+        self.assertEqual(len(self.pending_jobs()), 1)
+        self.assertIn("unreadable", state["board_list"]["standing"])
+
+    def test_waiting_external_entry_held_by_its_cards_ground(self):
+        held = entry("held", issue="DepthDriver#903", route="route-a")
+        ready = entry("ready", issue="DepthDriver#797",
+                      priority=1, route="route-b")
+        self.stage([held, ready])
+        self.board_list([
+            self.card(903, "not-ready",
+                      ground="waiting-external stands on the "
+                             "card's face; staged entry held "
+                             "stands held against it",
+                      entry="held"),
+            self.card(797, "ready", entry="ready"),
+        ])
+        state = self.cycle()
+        self.assertEqual([j["feeder_entry"] for j in self.pending_jobs()],
+                         ["ready"])
+        self.assertEqual(state["board_holds"][0]["entry"], "held")
+        self.assertIn("waiting-external",
+                      state["board_holds"][0]["state"])
+
+    def test_fresh_list_cards_stand_in_the_state(self):
+        self.stage([entry("solo", issue="DepthDriver#797")])
+        self.board_list([self.card(797, "ready", entry="solo")])
+        state = self.cycle()
+        self.assertEqual(state["board_list"]["standing"], "fresh")
+        self.assertEqual(state["board_list"]["cards"][0]["number"], 797)
+
+    def test_malformed_card_is_named_and_never_honored(self):
+        self.stage([entry("solo", issue="DepthDriver#431")])
+        self.board_list([{"number": "431", "standing": "blocked"}])
+        state = self.cycle()
+        self.assertEqual(len(self.pending_jobs()), 1)
+        self.assertTrue(state["board_list"]["problems"])
+
+    def test_board_list_cards_normalises(self):
+        cards, problems = gf.board_list_cards(
+            {"cards": [self.card(431, "blocked", blockers=[1008])]})
+        self.assertEqual(problems, [])
+        self.assertEqual(cards[431]["blockers"], [1008])
+        cards, problems = gf.board_list_cards({"nope": 1})
+        self.assertEqual(cards, {})
+        self.assertEqual(len(problems), 1)
+
+    def test_entry_issue_number_reads_the_registrys_forms(self):
+        self.assertEqual(gf.entry_issue_number(
+            {"issue": "DepthDriver#2864"}), 2864)
+        self.assertEqual(gf.entry_issue_number({"issue": "#2864"}), 2864)
+        self.assertEqual(gf.entry_issue_number({"issue": "2864"}), 2864)
+        self.assertEqual(gf.entry_issue_number({"issue": 2864}), 2864)
+        self.assertIsNone(gf.entry_issue_number({"issue": "a run"}))
+        self.assertIsNone(gf.entry_issue_number({}))
