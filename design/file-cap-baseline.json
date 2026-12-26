@@ -6824,7 +6824,7 @@
   },
   {
     "path": "tools/verb_registration.py",
-    "bytes": 32308,
+    "bytes": 32864,
     "raises": [
       {
         "from": 30432,
@@ -6861,6 +6861,12 @@
         "to": 32308,
         "reason": "issue #2561: refs pool tags land \u2014 the data layer (refs.py's verbs and assembly, the store's write-path check), the MCP and CLI surfaces, and the docs that state them (the MCP doc's refs_tag rows, the game-data design's record and selection sections, the regenerated index) grow by the change's own text; re-banked on the merged tree over the sound slice's landing",
         "issue": "#2561"
+      },
+      {
+        "from": 32308,
+        "to": 32864,
+        "reason": "DD #2895 typesetting leg: the regenerated MCP doc and index grow the docs baseline; the verb exemption grows the registration guard",
+        "issue": "#2895"
       }
     ]
   },

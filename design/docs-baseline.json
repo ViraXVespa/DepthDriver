@@ -715,7 +715,7 @@
   },
   {
     "path": "design/mcp-server.md",
-    "bytes": 134138,
+    "bytes": 135503,
     "raises": [
       {
         "from": 99404,
@@ -920,6 +920,12 @@
         "to": 134138,
         "reason": "the MCP descriptions pass in project terms grows the registry file and its regenerated inventory doc by the longer word (DD #1785 piece 4)",
         "issue": "#1785"
+      },
+      {
+        "from": 134138,
+        "to": 135503,
+        "reason": "DD #2895 typesetting leg: the regenerated MCP doc and index grow the docs baseline; the verb exemption grows the registration guard",
+        "issue": "#2895"
       }
     ]
   },
@@ -1461,7 +1467,7 @@
   },
   {
     "path": "docs/INDEX.md",
-    "bytes": 62975,
+    "bytes": 63467,
     "raises": [
       {
         "from": 44717,
@@ -1648,6 +1654,12 @@
         "to": 62975,
         "reason": "the docs index regenerated over the MCP inventory's project-terms pass (DD #1785 piece 4)",
         "issue": "#1785"
+      },
+      {
+        "from": 62975,
+        "to": 63467,
+        "reason": "DD #2895 typesetting leg: the regenerated MCP doc and index grow the docs baseline; the verb exemption grows the registration guard",
+        "issue": "#2895"
       }
     ]
   },
