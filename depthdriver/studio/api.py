@@ -11,6 +11,43 @@ from depthdriver.core import flow
 from depthdriver.core.jobs import ACTIVE, GpuBusy, Job, Registry
 from depthdriver.core.status import now_minute
 from depthdriver.data import add_link as data_link
+from depthdriver.data import add_pair_record as data_pair_add
+from depthdriver.data import add_ref as data_ref_add
+from depthdriver.data import add_ref_rule as data_ref_rule_add
+from depthdriver.data import add_signature as data_signature_add
+from depthdriver.data import approve_fill as data_fill_approve
+from depthdriver.data import create_subject as data_create
+from depthdriver.data import ingest_cell_catalog as data_refs_ingest
+from depthdriver.data import lift_facet_refs as data_refs_lift_facet
+from depthdriver.data import place_ref as data_ref_place
+from depthdriver.data import reject_fill as data_fill_reject
+from depthdriver.data import remove_family as data_family_remove
+from depthdriver.data import remove_pair_record as data_pair_remove
+from depthdriver.data import remove_ref as data_ref_remove
+from depthdriver.data import remove_ref_rule as data_ref_rule_remove
+from depthdriver.data import remove_signature as data_signature_remove
+from depthdriver.data import seed_ref as data_ref_seed
+from depthdriver.data import set_family as data_family_set
+from depthdriver.data import set_fields as data_set_fields
+from depthdriver.data import set_many as data_set_many
+from depthdriver.data import tag_ref as data_ref_tag
+from depthdriver.data import update_link as data_link_update
+from depthdriver.data import write_data_export as data_write_export
+from depthdriver.data.bodyroute import build_sprite_read as data_build_sprite_read
+from depthdriver.data.dataset import write_dataset as data_write_dataset
+from depthdriver.data.lora import register_lora as data_register_lora
+from depthdriver.data.sheet import compose_sheet as data_sheet_compose
+from depthdriver.data.sheet import lock_sheet as data_sheet_lock
+from depthdriver.data.sheet import unlock_sheet as data_sheet_unlock
+from depthdriver.data.sheet import verify_sheet as data_sheet_verify
+from depthdriver.data.travel import export_subject as data_export_subject
+from depthdriver.data.travel import import_subject as data_import_subject
+from depthdriver.data.voice import add_voice_ref_rule as data_voice_rule_add
+from depthdriver.data.voice import build_subject_profile as data_voice_profile
+from depthdriver.data.voice import confirm_subject_profile as data_voice_confirm
+from depthdriver.data.voice import recast_subject_voice as data_voice_recast
+from depthdriver.data.voice import remove_voice_ref_rule as data_voice_rule_remove
+from depthdriver.data.voice import seat_voice_ref as data_voice_add
 from depthdriver.studio import ref_families as studio_ref_families
 from depthdriver.studio import ref_fills as studio_ref_fills
 from depthdriver.studio import ref_rules as studio_ref_rules
@@ -98,8 +135,8 @@ class Api:
             ("GET", rf"/data/(?P<type>[a-z0-9_-]+)/(?P<sid>[a-z0-9_-]+)/tag-suggestions", lambda q, body, type, sid: self.b.suggest_tags(type, sid)),
             ("GET", rf"/data/(?P<type>[a-z0-9_-]+)/(?P<sid>[a-z0-9_-]+)", lambda q, body, type, sid: {"subject": data_get(self.b.store, type, sid)}),
             ("POST", r"/data/lore/upload", lambda q, body: {"subject": self.b.upload_lore(body)}),
-            ("POST", rf"/data/(?P<type>[a-z0-9_-]+)/(?P<sid>[a-z0-9_-]+)/links", lambda q, body, type, sid: {"subject": data_link(self.b.store, type, sid, str(body.get("rel") or ""), str(body.get("target") or ""), props=body.get("props") or {}, by=body.get("by") or who(), about=body.get("about") or None, phase=body.get("phase") or None, from_kind=body.get("from_kind") or False, to_kind=body.get("to_kind") or False, participation=body.get("participation") or None)}),
-            ("POST", rf"/data/(?P<type>[a-z0-9_-]+)/(?P<sid>[a-z0-9_-]+)/remove", lambda q, body, type, sid: {"removed": data_remove_subject(self.b.store, type, sid, by=body.get("by") or who())}),
+            ("POST", rf"/data/(?P<type>[a-z0-9_-]+)/(?P<sid>[a-z0-9_-]+)/links", lambda q, body, type, sid: {"subject": self.data_add_link(type, sid, str(body.get("rel") or ""), str(body.get("target") or ""), props=body.get("props") or {}, by=body.get("by") or who(), about=body.get("about") or None, phase=body.get("phase") or None, from_kind=body.get("from_kind") or False, to_kind=body.get("to_kind") or False, participation=body.get("participation") or None)}),
+            ("POST", rf"/data/(?P<type>[a-z0-9_-]+)/(?P<sid>[a-z0-9_-]+)/remove", lambda q, body, type, sid: {"removed": self.data_remove_subject(type, sid, by=body.get("by") or who())}),
             ("POST", rf"/data/(?P<type>[a-z0-9_-]+)/(?P<sid>[a-z0-9_-]+)", lambda q, body, type, sid: self.data_set(type, sid, body)),
             ("GET", rf"/subjects/{sid}", lambda q, body, sid: self.show(sid)),
             ("GET", rf"/subjects/{sid}/run-plan", lambda q, body, sid: self.b.run_plan(
@@ -201,9 +238,219 @@ class Api:
         flagged "Might need a look" — the same `flagged` list a section save
         answers, so the studio can say who was told either way."""
         signer = body.get("by") or who()
-        doc = data_set(self.b.store, type_id, sid, str(body.get("path") or ""), body.get("value"),
-                       by=signer)
+        doc = self._data_op(lambda: data_set(self.b.store, type_id, sid,
+                                             str(body.get("path") or ""), body.get("value"),
+                                             by=signer, gate=self._section_gate))
         return {"subject": doc, "flagged": linked_flags(self.b.store, sid, by=signer)}
+
+    # ---- the data operations (DD #2873) --------------------------------------
+    # The Studio's operations for the data-shaped writes: the agent
+    # surface and the `dd data` CLI call these, never the data writers
+    # themselves. Each operation's body is the data writer, called on
+    # the Studio's store; a refusal reaches the caller as the Studio's
+    # error, in the writer's own words. The set family carries the
+    # Studio's step gate (below), so a write through any of these
+    # operations is judged by the one rule set.
+
+    def _data_op(self, call):
+        try:
+            return call()
+        except ValueError as exc:
+            raise ApiError(400, str(exc)) from None
+
+    def _section_gate(self, doc: dict, step: str) -> None:
+        """The Studio's step gate in the form the set writers' gate hook
+        takes (DD #2873): the gate's refusal in plain words — the steps
+        route carries the same refusal with its gate metadata."""
+        try:
+            self.b.require_open(doc, step)
+        except ApiError as exc:
+            raise ValueError(exc.message) from None
+
+    def data_create(self, type_id: str, name: str, subject_id: str | None = None,
+                    template: str | None = None, by: str | None = None) -> dict:
+        return self._data_op(lambda: data_create(self.b.store, type_id, name,
+                                                 subject_id=subject_id, template=template, by=by))
+
+    def data_set_fields(self, type_id: str, sid: str, items: object, by: str | None = None) -> dict:
+        return self._data_op(lambda: data_set_fields(self.b.store, type_id, sid, items,
+                                                     by=by, gate=self._section_gate))
+
+    def data_set_many(self, type_id: str | None, tag: str | None, name: str | None,
+                      path: str, value: object, by: str | None = None) -> dict:
+        return self._data_op(lambda: data_set_many(self.b.store, type_id, tag, name, path, value,
+                                                   by=by, gate=self._section_gate))
+
+    def data_add_link(self, type_id: str, sid: str, rel: str, target: str,
+                      props: dict | None = None, by: str | None = None,
+                      about: str | None = None, phase: dict | None = None,
+                      from_kind: bool = False, to_kind: bool = False,
+                      participation: str | None = None) -> dict:
+        return self._data_op(lambda: data_link(self.b.store, type_id, sid, rel, target,
+                                               props=props, by=by, about=about, phase=phase,
+                                               from_kind=from_kind, to_kind=to_kind,
+                                               participation=participation))
+
+    def data_update_link(self, type_id: str, sid: str, rel: str, target: str,
+                         props: dict | None = None, by: str | None = None,
+                         about: str | None = None, phase: dict | None = None) -> dict:
+        return self._data_op(lambda: data_link_update(self.b.store, type_id, sid, rel, target,
+                                                      props=props, by=by, about=about, phase=phase))
+
+    def data_remove_subject(self, type_id: str, sid: str, by: str | None = None) -> dict:
+        return self._data_op(lambda: data_remove_subject(self.b.store, type_id, sid, by=by))
+
+    def data_upload_lore(self, filename: str, text: str, name: str | None = None,
+                         by: str | None = None) -> dict:
+        return self._data_op(lambda: data_upload_lore(self.b.store, filename, text,
+                                                      name=name, by=by))
+
+    def data_pair_add(self, type_id: str, sid: str, record: dict, by: str | None = None) -> dict:
+        return self._data_op(lambda: data_pair_add(self.b.store, type_id, sid, record, by=by))
+
+    def data_pair_remove(self, type_id: str, sid: str, target: str, claim: str | None = None,
+                         about_rel: str | None = None, by: str | None = None) -> dict:
+        return self._data_op(lambda: data_pair_remove(self.b.store, type_id, sid, target,
+                                                      claim=claim, about_rel=about_rel, by=by))
+
+    def data_sheet_compose(self, type_id: str, sid: str, spec: dict, by: str | None = None) -> dict:
+        return self._data_op(lambda: data_sheet_compose(self.b.store, type_id, sid, spec, by=by))
+
+    def data_sheet_lock(self, type_id: str, sid: str, by: str | None = None,
+                        version: object = None) -> dict:
+        return self._data_op(lambda: data_sheet_lock(self.b.store, type_id, sid, by=by, version=version))
+
+    def data_sheet_unlock(self, type_id: str, sid: str, version: object = None) -> dict:
+        return self._data_op(lambda: data_sheet_unlock(self.b.store, type_id, sid, version=version))
+
+    def data_sheet_verify(self, type_id: str, sid: str) -> list:
+        return self._data_op(lambda: data_sheet_verify(self.b.store, type_id, sid))
+
+    def data_refs_add(self, type_id: str, sid: str, file: object, family: str | None = None,
+                      slot: str | None = None, source_kind: str = "provided",
+                      by: str | None = None, replace: bool = False,
+                      tags: object = None) -> dict:
+        return self._data_op(lambda: data_ref_add(self.b.store, type_id, sid, file,
+                                                  family=family, slot=slot,
+                                                  source_kind=source_kind, by=by,
+                                                  replace=replace, tags=tags))
+
+    def data_refs_tag(self, type_id: str, sid: str, name: str, add: object = None,
+                      remove: object = None, set: object = None, by: str | None = None) -> dict:
+        return self._data_op(lambda: data_ref_tag(self.b.store, type_id, sid, name,
+                                                  add=add, remove=remove, set=set, by=by))
+
+    def data_refs_place(self, type_id: str, sid: str, name: str, family: str | None = None,
+                        slot: str | None = None, by: str | None = None) -> dict:
+        return self._data_op(lambda: data_ref_place(self.b.store, type_id, sid, name,
+                                                    family=family, slot=slot, by=by))
+
+    def data_refs_remove(self, type_id: str, sid: str, name: str, by: str | None = None) -> dict:
+        return self._data_op(lambda: data_ref_remove(self.b.store, type_id, sid, name, by=by))
+
+    def data_refs_seed(self, type_id: str, sid: str, name: str, slot: str = "front",
+                       by: str | None = None) -> dict:
+        return self._data_op(lambda: data_ref_seed(self.b.store, type_id, sid, name,
+                                                   slot=slot, by=by))
+
+    def data_refs_signature_add(self, type_id: str, sid: str, name: str, label: str | None = None,
+                                words: object = None, by: str | None = None) -> dict:
+        return self._data_op(lambda: data_signature_add(self.b.store, type_id, sid, name,
+                                                        label=label, words=words, by=by))
+
+    def data_refs_signature_remove(self, type_id: str, sid: str, name: str,
+                                   by: str | None = None) -> dict:
+        return self._data_op(lambda: data_signature_remove(self.b.store, type_id, sid, name, by=by))
+
+    def data_refs_family_set(self, family: dict) -> dict:
+        return self._data_op(lambda: data_family_set(self.b.game, family))
+
+    def data_refs_family_remove(self, family: dict) -> dict:
+        return self._data_op(lambda: data_family_remove(self.b.game, family))
+
+    def data_refs_lift_facet(self, type_id: str, sid: str, by: str | None = None) -> dict:
+        return self._data_op(lambda: data_refs_lift_facet(self.b.store, type_id, sid, by=by))
+
+    def data_refs_ingest(self, type_id: str, rows: object, folder: object,
+                         by: str | None = None) -> dict:
+        return self._data_op(lambda: data_refs_ingest(self.b.store, type_id, rows, folder, by=by))
+
+    def data_refs_rule_add(self, type_id: str, sid: str, rule: dict, by: str | None = None) -> dict:
+        return self._data_op(lambda: data_ref_rule_add(self.b.store, type_id, sid, rule, by=by))
+
+    def data_refs_rule_remove(self, type_id: str, sid: str, number: object,
+                              by: str | None = None) -> dict:
+        return self._data_op(lambda: data_ref_rule_remove(self.b.store, type_id, sid, number, by=by))
+
+    def data_refs_fill_approve(self, type_id: str, sid: str, name: str,
+                               by: str | None = None) -> dict:
+        return self._data_op(lambda: data_fill_approve(self.b.store, type_id, sid, name, by=by))
+
+    def data_refs_fill_reject(self, type_id: str, sid: str, name: str, reason: str,
+                              by: str | None = None) -> dict:
+        return self._data_op(lambda: data_fill_reject(self.b.store, type_id, sid, name, reason, by=by))
+
+    def data_voice_add(self, type_id: str, sid: str, citation: object, family: str | None = None,
+                       slot: str | None = None, source_kind: str = "provided",
+                       provenance: object = None, by: str | None = None) -> dict:
+        return self._data_op(lambda: data_voice_add(self.b.store, type_id, sid, citation,
+                                                    family=family, slot=slot,
+                                                    source_kind=source_kind,
+                                                    provenance=provenance, by=by))
+
+    def data_voice_profile(self, type_id: str, sid: str, by: str | None = None) -> dict:
+        return self._data_op(lambda: data_voice_profile(self.b.store, type_id, sid, by=by))
+
+    def data_voice_confirm(self, type_id: str, sid: str, by: str | None = None) -> dict:
+        return self._data_op(lambda: data_voice_confirm(self.b.store, type_id, sid, by=by))
+
+    def data_voice_recast(self, type_id: str, sid: str, detail: object,
+                          by: str | None = None) -> dict:
+        return self._data_op(lambda: data_voice_recast(self.b.store, type_id, sid, detail, by=by))
+
+    def data_voice_rule_add(self, type_id: str, sid: str, rule: dict, by: str | None = None) -> dict:
+        return self._data_op(lambda: data_voice_rule_add(self.b.store, type_id, sid, rule, by=by))
+
+    def data_voice_rule_remove(self, type_id: str, sid: str, number: object,
+                               by: str | None = None) -> dict:
+        return self._data_op(lambda: data_voice_rule_remove(self.b.store, type_id, sid, number, by=by))
+
+    def data_body_read(self, type_id: str, sid: str, step: str, by: str | None = None) -> dict:
+        return self._data_op(lambda: data_build_sprite_read(self.b.store, type_id, sid, step, by=by))
+
+    def data_send(self, subject_ids: list, areas: list | None = None,
+                  bypass_hard: bool = False) -> list:
+        return self._data_op(lambda: self.b.store.send(subject_ids, areas,
+                                                       bypass_hard=bypass_hard))
+
+    def data_write_export(self) -> tuple:
+        return self._data_op(lambda: data_write_export(self.b.store))
+
+    def data_write_dataset(self, out: object = None, name: str | None = None,
+                           resolution: int = 1024, trigger: str | None = None,
+                           no_trigger: bool = False, source: str = "pictures",
+                           subject: tuple | None = None, kohya: bool = False,
+                           repeats: object = None) -> tuple:
+        from pathlib import Path
+        return self._data_op(lambda: data_write_dataset(
+            self.b.store, Path(out) if out else None, name=name, resolution=resolution,
+            trigger=trigger, no_trigger=no_trigger, source=source, subject=subject,
+            kohya=kohya, repeats=repeats))
+
+    def data_register_lora(self, type_id: str, sid: str, run: object,
+                           strength: object = None, by: str | None = None) -> dict:
+        from pathlib import Path
+        return self._data_op(lambda: data_register_lora(self.b.store, type_id, sid,
+                                                         Path(run), strength=strength, by=by))
+
+    def data_export_subject(self, type_id: str, sid: str, out: object = None) -> tuple:
+        from pathlib import Path
+        return self._data_op(lambda: data_export_subject(
+            self.b.store, type_id, sid, Path(out) if out else None))
+
+    def data_import_subject(self, bundle: object) -> dict:
+        from pathlib import Path
+        return self._data_op(lambda: data_import_subject(self.b.store, Path(bundle)))
 
     def info(self, q: dict, body: dict) -> dict:
         busy = self.jobs.busy_gpu()

@@ -18,32 +18,25 @@ from depthdriver.config.load import load_game
 from depthdriver.core.backends import FilesBackend, SqliteBackend, _marks_rows, copy_store, db_path_for
 from depthdriver.core.store import Layout, Store
 from depthdriver.config.host import load_host, who
-from depthdriver.data.sheet import compose_sheet, lock_sheet, unlock_sheet, verify_sheet
 from depthdriver.catalog.bricks import resolve_brick
 from depthdriver.core import catalog
-from depthdriver.data import (LORE_EXTS, SOURCES, add_link, add_pair_record, add_ref,
-                              add_ref_rule, add_signature, all_associations, approve_fill,
+from depthdriver.data import (LORE_EXTS, SOURCES, all_associations,
                               association_feed,
-                              association_words, brick_ref_declaration, create_subject,
+                              association_words, brick_ref_declaration,
                               families_with_origin, find,
-                              find_links, find_pair_records, get, graph, ingest_cell_catalog,
-                              lift_facet_refs,
-                              linked_flags, place_ref, read_cell_catalog,
+                              find_links, find_pair_records, get, graph,
+                              linked_flags, read_cell_catalog,
                               ref_drift, ref_tree,
-                              reject_fill, remove_family, sheet_pattern_candidates,
+                              sheet_pattern_candidates,
                               candidate_words,
-                              remove_pair_record, remove_ref, remove_ref_rule,
-                              remove_signature, remove_subject, rule_feed,
-                              rule_words, seed_ref, set_family, set_field,
+                              rule_feed,
+                              rule_words,
                               subject_fills, subject_ref_rules, subject_signatures,
-                              tag_pool, tag_ref, type_ref_rules,
-                              update_link, upload_lore, use_words,
-                              workflow_ref_declaration, write_data_export)
-from depthdriver.data.bodyroute import build_sprite_read, sprite_read_view
-from depthdriver.data.voice import (add_voice_ref_rule, build_subject_profile,
-                                    citation_of, confirm_subject_profile,
-                                    recast_subject_voice, remove_voice_ref_rule,
-                                    seat_voice_ref, subject_voice_rules,
+                              tag_pool, type_ref_rules,
+                              use_words,
+                              workflow_ref_declaration)
+from depthdriver.data.bodyroute import sprite_read_view
+from depthdriver.data.voice import (citation_of, subject_voice_rules,
                                     voice_rule_feed, voice_rule_words, voice_view)
 from depthdriver.data.progression import load_progression
 from depthdriver.data.suggest import ollama_ask, suggest_tags
@@ -55,6 +48,29 @@ def _split(subject: str) -> tuple[str, str]:
     if not type_id or not subject_id:
         raise ValueError("say which subject, as type/id (for example hero/hero)")
     return type_id, subject_id
+
+
+def _api(args):
+    """The Studio's operations for this command's game (DD #2873): the
+    CLI's writes go through the Studio, like every surface."""
+    from depthdriver.core.jobs import Registry
+    from depthdriver.studio.api import Api
+    from depthdriver.studio.backend import Backend
+    try:
+        root, _how = find_game(getattr(args, "game", None))
+    except GameNotFound as exc:
+        raise SystemExit(f"{NAME}: {exc}") from None
+    return Api(Backend(load_game(root)), Registry())
+
+
+def _op(call):
+    """A Studio data operation: its refusal in the CLI's error form —
+    the operation's own words as the value error the commands catch."""
+    from depthdriver.studio.backend import ApiError
+    try:
+        return call()
+    except ApiError as exc:
+        raise ValueError(exc.message) from None
 
 
 def _store(args) -> Store:
@@ -204,8 +220,9 @@ def cmd_get(args) -> int:
 
 def cmd_create(args) -> int:
     try:
-        doc = create_subject(_store(args), args.type, args.name,
-                             subject_id=args.id, template=args.template, by=args.by)
+        doc = _op(lambda: _api(args).data_create(args.type, args.name,
+                                                 subject_id=args.id,
+                                                 template=args.template, by=args.by))
     except ValueError as exc:
         print(f"{NAME}: {exc}")
         return 1
@@ -237,7 +254,9 @@ def cmd_set(args) -> int:
     try:
         type_id, subject_id = _split(args.subject)
         store = _store(args)
-        doc = set_field(store, type_id, subject_id, args.path, _value(args.value), by=args.by)
+        doc = _op(lambda: _api(args).data_set(
+            type_id, subject_id,
+            {"path": args.path, "value": _value(args.value), "by": args.by}))["subject"]
         # The answer marks the editor's own flags with the name the save
         # signed with: the explicit --by, else the host [me] name the
         # `_sign` rule falls back to (issue #1919).
@@ -312,10 +331,11 @@ def cmd_link(args) -> int:
     try:
         type_id, subject_id = _split(args.subject)
         phase = _phase_arg(args)
-        doc = add_link(_store(args), type_id, subject_id, args.rel, args.target,
-                       props=_props(args.prop), by=args.by, about=args.about,
-                       phase=phase, from_kind=args.from_kind, to_kind=args.to_kind,
-                       participation=args.participation)
+        doc = _op(lambda: _api(args).data_add_link(
+            type_id, subject_id, args.rel, args.target,
+            props=_props(args.prop), by=args.by, about=args.about,
+            phase=phase, from_kind=args.from_kind, to_kind=args.to_kind,
+            participation=args.participation))
     except ValueError as exc:
         print(f"{NAME}: {exc}")
         return 1
@@ -333,9 +353,10 @@ def cmd_link(args) -> int:
 def cmd_link_update(args) -> int:
     try:
         type_id, subject_id = _split(args.subject)
-        doc = update_link(_store(args), type_id, subject_id, args.rel, args.target,
-                          props=_props(args.prop), by=args.by, about=args.about,
-                          phase=args.phase)
+        doc = _op(lambda: _api(args).data_update_link(
+            type_id, subject_id, args.rel, args.target,
+            props=_props(args.prop), by=args.by, about=args.about,
+            phase=args.phase))
     except ValueError as exc:
         print(f"{NAME}: {exc}")
         return 1
@@ -435,7 +456,7 @@ def cmd_pair(args) -> int:
             value = getattr(args, field)
             if value is not None:
                 record[field] = value
-        doc = add_pair_record(_store(args), type_id, subject_id, record, by=args.by)
+        doc = _op(lambda: _api(args).data_pair_add(type_id, subject_id, record, by=args.by))
     except ValueError as exc:
         print(f"{NAME}: {exc}")
         return 1
@@ -449,8 +470,9 @@ def cmd_pair(args) -> int:
 def cmd_pair_remove(args) -> int:
     try:
         type_id, subject_id = _split(args.subject)
-        doc = remove_pair_record(_store(args), type_id, subject_id, args.target,
-                                 claim=args.claim, about_rel=args.about_rel, by=args.by)
+        doc = _op(lambda: _api(args).data_pair_remove(type_id, subject_id, args.target,
+                                                      claim=args.claim,
+                                                      about_rel=args.about_rel, by=args.by))
     except ValueError as exc:
         print(f"{NAME}: {exc}")
         return 1
@@ -464,7 +486,7 @@ def cmd_pair_remove(args) -> int:
 def cmd_remove_subject(args) -> int:
     try:
         type_id, subject_id = _split(args.subject)
-        result = remove_subject(_store(args), type_id, subject_id, by=args.by)
+        result = _op(lambda: _api(args).data_remove_subject(type_id, subject_id, by=args.by))
     except ValueError as exc:
         print(f"{NAME}: {exc}")
         return 1
@@ -516,7 +538,8 @@ def cmd_upload_lore(args) -> int:
         # utf-8-sig drops a leading UTF-8 mark. Bytes that are not UTF-8
         # (a UTF-16 file) are refused in plain words, not as a codec error.
         text = path.read_text(encoding="utf-8-sig")
-        doc = upload_lore(_store(args), path.name, text, name=args.name, by=args.by)
+        doc = _op(lambda: _api(args).data_upload_lore(path.name, text,
+                                                      name=args.name, by=args.by))
     except UnicodeDecodeError:
         print(f"{NAME}: save it as UTF-8 markdown")
         return 1
@@ -670,9 +693,10 @@ def cmd_sheet_patterns(args) -> int:
 def cmd_refs_add(args) -> int:
     try:
         type_id, subject_id = _split(args.subject)
-        doc = add_ref(_store(args), type_id, subject_id, Path(args.file).resolve(),
-                      family=args.family, slot=args.slot, source_kind=args.source, by=args.by,
-                      replace=args.replace, tags=args.tag)
+        doc = _op(lambda: _api(args).data_refs_add(
+            type_id, subject_id, Path(args.file).resolve(),
+            family=args.family, slot=args.slot, source_kind=args.source, by=args.by,
+            replace=args.replace, tags=args.tag))
     except ValueError as exc:
         print(f"{NAME}: {exc}")
         return 1
@@ -692,8 +716,9 @@ def cmd_refs_add(args) -> int:
 def cmd_refs_tag(args) -> int:
     try:
         type_id, subject_id = _split(args.subject)
-        doc = tag_ref(_store(args), type_id, subject_id, args.name,
-                      add=args.add, remove=args.remove, set=args.set, by=args.by)
+        doc = _op(lambda: _api(args).data_refs_tag(type_id, subject_id, args.name,
+                                                   add=args.add, remove=args.remove,
+                                                   set=args.set, by=args.by))
     except ValueError as exc:
         print(f"{NAME}: {exc}")
         return 1
@@ -710,8 +735,9 @@ def cmd_refs_tag(args) -> int:
 def cmd_refs_place(args) -> int:
     try:
         type_id, subject_id = _split(args.subject)
-        doc = place_ref(_store(args), type_id, subject_id, args.name,
-                        family=args.family, slot=args.slot, by=args.by)
+        doc = _op(lambda: _api(args).data_refs_place(type_id, subject_id, args.name,
+                                                     family=args.family, slot=args.slot,
+                                                     by=args.by))
     except ValueError as exc:
         print(f"{NAME}: {exc}")
         return 1
@@ -728,7 +754,8 @@ def cmd_refs_place(args) -> int:
 def cmd_refs_remove(args) -> int:
     try:
         type_id, subject_id = _split(args.subject)
-        doc = remove_ref(_store(args), type_id, subject_id, args.name, by=args.by)
+        doc = _op(lambda: _api(args).data_refs_remove(type_id, subject_id, args.name,
+                                                      by=args.by))
     except ValueError as exc:
         print(f"{NAME}: {exc}")
         return 1
@@ -743,7 +770,8 @@ def cmd_refs_remove(args) -> int:
 def cmd_refs_seed(args) -> int:
     try:
         type_id, subject_id = _split(args.subject)
-        doc = seed_ref(_store(args), type_id, subject_id, args.name, slot=args.slot, by=args.by)
+        doc = _op(lambda: _api(args).data_refs_seed(type_id, subject_id, args.name,
+                                                   slot=args.slot, by=args.by))
     except ValueError as exc:
         print(f"{NAME}: {exc}")
         return 1
@@ -757,8 +785,9 @@ def cmd_refs_seed(args) -> int:
 def cmd_refs_signature_add(args) -> int:
     try:
         type_id, subject_id = _split(args.subject)
-        doc = add_signature(_store(args), type_id, subject_id, args.name,
-                            label=args.label, words=args.words, by=args.by)
+        doc = _op(lambda: _api(args).data_refs_signature_add(type_id, subject_id, args.name,
+                                                             label=args.label, words=args.words,
+                                                             by=args.by))
     except ValueError as exc:
         print(f"{NAME}: {exc}")
         return 1
@@ -775,7 +804,8 @@ def cmd_refs_signature_add(args) -> int:
 def cmd_refs_signature_remove(args) -> int:
     try:
         type_id, subject_id = _split(args.subject)
-        doc = remove_signature(_store(args), type_id, subject_id, args.name, by=args.by)
+        doc = _op(lambda: _api(args).data_refs_signature_remove(type_id, subject_id, args.name,
+                                                                by=args.by))
     except ValueError as exc:
         print(f"{NAME}: {exc}")
         return 1
@@ -838,7 +868,7 @@ def cmd_refs_family_set(args) -> int:
             if len(doc["families"]) != 1:
                 raise ValueError("the file must declare one family")
             family = doc["families"][0]
-        result = set_family(_store(args).game, family)
+        result = _op(lambda: _api(args).data_refs_family_set(family))
     except ValueError as exc:
         print(f"{NAME}: {exc}")
         return 1
@@ -851,7 +881,7 @@ def cmd_refs_family_set(args) -> int:
 
 def cmd_refs_family_remove(args) -> int:
     try:
-        result = remove_family(_store(args).game, args.family)
+        result = _op(lambda: _api(args).data_refs_family_remove(args.family))
     except ValueError as exc:
         print(f"{NAME}: {exc}")
         return 1
@@ -868,7 +898,7 @@ def cmd_refs_family_remove(args) -> int:
 def cmd_refs_lift_facet(args) -> int:
     try:
         type_id, subject_id = _split(args.subject)
-        report = lift_facet_refs(_store(args), type_id, subject_id, by=args.by)
+        report = _op(lambda: _api(args).data_refs_lift_facet(type_id, subject_id, by=args.by))
     except ValueError as exc:
         print(f"{NAME}: {exc}")
         return 1
@@ -896,8 +926,8 @@ def cmd_refs_ingest(args) -> int:
     try:
         catalog = Path(args.catalog)
         rows = read_cell_catalog(catalog)
-        report = ingest_cell_catalog(_store(args), args.type, rows, catalog.parent,
-                                     by=args.by)
+        report = _op(lambda: _api(args).data_refs_ingest(args.type, rows, catalog.parent,
+                                                         by=args.by))
     except ValueError as exc:
         print(f"{NAME}: {exc}")
         return 1
@@ -971,7 +1001,7 @@ def cmd_refs_rule_add(args) -> int:
     try:
         type_id, subject_id = _split(args.subject)
         store = _store(args)
-        doc = add_ref_rule(store, type_id, subject_id, rule, by=args.by)
+        doc = _op(lambda: _api(args).data_refs_rule_add(type_id, subject_id, rule, by=args.by))
     except ValueError as exc:
         print(f"{NAME}: {exc}")
         return 1
@@ -988,7 +1018,8 @@ def cmd_refs_rule_remove(args) -> int:
         type_id, subject_id = _split(args.subject)
         store = _store(args)
         before = subject_ref_rules(store, type_id, subject_id)
-        doc = remove_ref_rule(store, type_id, subject_id, args.number, by=args.by)
+        doc = _op(lambda: _api(args).data_refs_rule_remove(type_id, subject_id, args.number,
+                                                           by=args.by))
     except ValueError as exc:
         print(f"{NAME}: {exc}")
         return 1
@@ -1165,7 +1196,8 @@ def cmd_refs_fills(args) -> int:
 def cmd_refs_fill_approve(args) -> int:
     try:
         type_id, subject_id = _split(args.subject)
-        doc = approve_fill(_store(args), type_id, subject_id, args.name, by=args.by)
+        doc = _op(lambda: _api(args).data_refs_fill_approve(type_id, subject_id, args.name,
+                                                            by=args.by))
     except ValueError as exc:
         print(f"{NAME}: {exc}")
         return 1
@@ -1181,8 +1213,8 @@ def cmd_refs_fill_approve(args) -> int:
 def cmd_refs_fill_reject(args) -> int:
     try:
         type_id, subject_id = _split(args.subject)
-        doc = reject_fill(_store(args), type_id, subject_id, args.name, args.reason,
-                          by=args.by)
+        doc = _op(lambda: _api(args).data_refs_fill_reject(type_id, subject_id, args.name,
+                                                          args.reason, by=args.by))
     except ValueError as exc:
         print(f"{NAME}: {exc}")
         return 1
@@ -1255,10 +1287,11 @@ def cmd_voice_add(args) -> int:
     try:
         type_id, subject_id = _split(args.subject)
         store = _store(args)
-        doc = seat_voice_ref(store, type_id, subject_id, args.citation,
-                             family=args.family, slot=args.slot,
-                             source_kind=args.source, provenance=args.from_,
-                             by=args.by)
+        doc = _op(lambda: _api(args).data_voice_add(
+            type_id, subject_id, args.citation,
+            family=args.family, slot=args.slot,
+            source_kind=args.source, provenance=args.from_,
+            by=args.by))
     except ValueError as exc:
         print(f"{NAME}: {exc}")
         return 1
@@ -1280,7 +1313,7 @@ def cmd_voice_add(args) -> int:
 def cmd_voice_profile(args) -> int:
     try:
         type_id, subject_id = _split(args.subject)
-        doc = build_subject_profile(_store(args), type_id, subject_id, by=args.by)
+        doc = _op(lambda: _api(args).data_voice_profile(type_id, subject_id, by=args.by))
     except ValueError as exc:
         print(f"{NAME}: {exc}")
         return 1
@@ -1297,7 +1330,7 @@ def cmd_voice_profile(args) -> int:
 def cmd_voice_confirm(args) -> int:
     try:
         type_id, subject_id = _split(args.subject)
-        doc = confirm_subject_profile(_store(args), type_id, subject_id, by=args.by)
+        doc = _op(lambda: _api(args).data_voice_confirm(type_id, subject_id, by=args.by))
     except ValueError as exc:
         print(f"{NAME}: {exc}")
         return 1
@@ -1349,7 +1382,8 @@ def cmd_body_route(args) -> int:
 def cmd_body_read(args) -> int:
     try:
         type_id, subject_id = _split(args.subject)
-        doc = build_sprite_read(_store(args), type_id, subject_id, args.step, by=args.by)
+        doc = _op(lambda: _api(args).data_body_read(type_id, subject_id, args.step,
+                                                    by=args.by))
     except ValueError as exc:
         print(f"{NAME}: {exc}")
         return 1
@@ -1368,8 +1402,8 @@ def cmd_body_read(args) -> int:
 def cmd_voice_recast(args) -> int:
     try:
         type_id, subject_id = _split(args.subject)
-        doc = recast_subject_voice(_store(args), type_id, subject_id, args.detail,
-                                   by=args.by)
+        doc = _op(lambda: _api(args).data_voice_recast(type_id, subject_id, args.detail,
+                                                       by=args.by))
     except ValueError as exc:
         print(f"{NAME}: {exc}")
         return 1
@@ -1429,7 +1463,7 @@ def cmd_voice_rule_add(args) -> int:
     try:
         type_id, subject_id = _split(args.subject)
         store = _store(args)
-        doc = add_voice_ref_rule(store, type_id, subject_id, rule, by=args.by)
+        doc = _op(lambda: _api(args).data_voice_rule_add(type_id, subject_id, rule, by=args.by))
     except ValueError as exc:
         print(f"{NAME}: {exc}")
         return 1
@@ -1446,7 +1480,8 @@ def cmd_voice_rule_remove(args) -> int:
         type_id, subject_id = _split(args.subject)
         store = _store(args)
         before = subject_voice_rules(store, type_id, subject_id)
-        doc = remove_voice_ref_rule(store, type_id, subject_id, args.number, by=args.by)
+        doc = _op(lambda: _api(args).data_voice_rule_remove(type_id, subject_id, args.number,
+                                                            by=args.by))
     except ValueError as exc:
         print(f"{NAME}: {exc}")
         return 1
@@ -1483,8 +1518,8 @@ def cmd_sheet_compose(args) -> int:
                  if getattr(args, view)}
         spec = {"views": views, "details": args.detail or [],
                 "lines": args.line or [], "height": args.height}
-        row = compose_sheet(_store(args), type_id, subject_id, spec,
-                            by=args.by or who(load_host()))
+        row = _op(lambda: _api(args).data_sheet_compose(type_id, subject_id, spec,
+                                                        by=args.by or who(load_host())))
     except ValueError as exc:
         print(f"{NAME}: {exc}")
         return 1
@@ -1499,8 +1534,9 @@ def cmd_sheet_compose(args) -> int:
 def cmd_sheet_lock(args) -> int:
     try:
         type_id, subject_id = _split(args.subject)
-        row = lock_sheet(_store(args), type_id, subject_id,
-                         by=args.by or who(load_host()), version=args.version)
+        row = _op(lambda: _api(args).data_sheet_lock(type_id, subject_id,
+                                                     by=args.by or who(load_host()),
+                                                     version=args.version))
     except ValueError as exc:
         print(f"{NAME}: {exc}")
         return 1
@@ -1514,7 +1550,8 @@ def cmd_sheet_lock(args) -> int:
 def cmd_sheet_unlock(args) -> int:
     try:
         type_id, subject_id = _split(args.subject)
-        row = unlock_sheet(_store(args), type_id, subject_id, version=args.version)
+        row = _op(lambda: _api(args).data_sheet_unlock(type_id, subject_id,
+                                                       version=args.version))
     except ValueError as exc:
         print(f"{NAME}: {exc}")
         return 1
@@ -1528,7 +1565,7 @@ def cmd_sheet_unlock(args) -> int:
 def cmd_sheet_verify(args) -> int:
     try:
         type_id, subject_id = _split(args.subject)
-        problems = verify_sheet(_store(args), type_id, subject_id)
+        problems = _op(lambda: _api(args).data_sheet_verify(type_id, subject_id))
     except ValueError as exc:
         print(f"{NAME}: {exc}")
         return 1
@@ -1678,7 +1715,7 @@ def cmd_install_changelog_hook(args) -> int:
 
 def cmd_export(args) -> int:
     try:
-        path, doc = write_data_export(_store(args))
+        path, doc = _op(lambda: _api(args).data_write_export())
     except ValueError as exc:
         print(f"{NAME}: {exc}")
         return 1
@@ -1690,16 +1727,13 @@ def cmd_export(args) -> int:
 
 
 def cmd_export_dataset(args) -> int:
-    from pathlib import Path as _Path
-
-    from depthdriver.data.dataset import write_dataset
     try:
         subject = _split(args.subject) if args.subject else None
-        folder, doc = write_dataset(_store(args), _Path(args.out) if args.out else None,
-                                    name=args.name, resolution=args.resolution,
-                                    trigger=args.trigger, no_trigger=args.no_trigger,
-                                    source=args.source, subject=subject,
-                                    kohya=args.kohya, repeats=args.repeats)
+        folder, doc = _op(lambda: _api(args).data_write_dataset(
+            out=args.out, name=args.name, resolution=args.resolution,
+            trigger=args.trigger, no_trigger=args.no_trigger,
+            source=args.source, subject=subject,
+            kohya=args.kohya, repeats=args.repeats))
     except ValueError as exc:
         print(f"{NAME}: {exc}")
         return 1
@@ -1730,7 +1764,7 @@ def cmd_export_send(args) -> int:
             ids.append(subject_id)
         areas = ([a.strip() for a in args.areas.split(",") if a.strip()]
                  if args.areas else None)
-        reports = store.send(ids, areas, bypass_hard=args.bypass)
+        reports = _op(lambda: _api(args).data_send(ids, areas, bypass_hard=args.bypass))
     except ValueError as exc:
         print(f"{NAME}: {exc}")
         return 1
@@ -1787,13 +1821,10 @@ def cmd_train_lora(args) -> int:
 
 
 def cmd_register_lora(args) -> int:
-    from pathlib import Path as _Path
-
-    from depthdriver.data.lora import register_lora
     try:
         type_id, subject_id = _split(args.subject)
-        report = register_lora(_store(args), type_id, subject_id, _Path(args.run),
-                               strength=args.strength, by=args.by)
+        report = _op(lambda: _api(args).data_register_lora(
+            type_id, subject_id, args.run, strength=args.strength, by=args.by))
     except ValueError as exc:
         print(f"{NAME}: {exc}")
         return 1
@@ -1809,13 +1840,10 @@ def cmd_register_lora(args) -> int:
 
 
 def cmd_export_subject(args) -> int:
-    from pathlib import Path as _Path
-
-    from depthdriver.data.travel import export_subject
     try:
         type_id, subject_id = _split(args.subject)
-        out, report = export_subject(_store(args), type_id, subject_id,
-                                     _Path(args.out) if args.out else None)
+        out, report = _op(lambda: _api(args).data_export_subject(
+            type_id, subject_id, out=args.out))
     except ValueError as exc:
         print(f"{NAME}: {exc}")
         return 1
@@ -1832,11 +1860,8 @@ def cmd_export_subject(args) -> int:
 
 
 def cmd_import_subject(args) -> int:
-    from pathlib import Path as _Path
-
-    from depthdriver.data.travel import import_subject
     try:
-        report = import_subject(_store(args), _Path(args.bundle))
+        report = _op(lambda: _api(args).data_import_subject(args.bundle))
     except ValueError as exc:
         print(f"{NAME}: {exc}")
         return 1

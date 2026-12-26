@@ -5003,6 +5003,110 @@ class OneWriterRuleSet(GameCase):
         self.assertFalse(hasattr(Store, "link"))
 
 
+class AgentRouteRuleSet(GameCase):
+    """DD #2873: the agent surface and the `dd data` CLI write through
+    the Studio's operations. The operations carry the Studio's step
+    gate, so an agent write is judged by the one rule set; and neither
+    surface imports a data writer — the route is the only way in."""
+
+    def setUp(self):
+        super().setUp()
+        self.b = Backend(load_game(self.root))
+        self.b.create({"type": "hero", "name": "Hero", "id": "hero"})
+
+    def _api(self):
+        from depthdriver.core.jobs import Registry
+        from depthdriver.studio.api import Api
+        return Api(self.b, Registry(self.b.layout.wip / "_studio" / "jobs.json"))
+
+    def _open_fielded_step(self, sid="hero"):
+        """The first step that declares fields, walked open (the
+        OneWriterRuleSet walk)."""
+        doc = self.b.store.load(sid)
+        for row in self.b.step_states(doc):
+            if row["fields"]:
+                return row
+            if row["status"] == "done":
+                continue
+            self.b.set_step(sid, row["id"], {"action": "finish"})
+        raise AssertionError("the template hero has no fielded step")
+
+    def _fill(self, row):
+        from tests.walk import sample
+        return {"data": {fd["key"]: sample(fd) for fd in row["fields"]}}
+
+    def test_an_agent_route_set_refuses_a_locked_steps_field(self):
+        from depthdriver.studio.backend import ApiError
+        api = self._api()
+        row = self._open_fielded_step()
+        field = row["fields"][0]
+        self.b.save_section("hero", row["id"], self._fill(row))
+        self.b.set_step("hero", row["id"], {"action": "finish"})
+        before = self.b.store.load("hero")["sections"][row["id"]]["data"]
+        with self.assertRaises(ApiError) as caught:
+            api.data_set("hero", "hero", {"path": f"sections.{row['id']}.{field['key']}",
+                                          "value": "changed", "by": "agent"})
+        self.assertIn("is approved. Reopen it to change it.", caught.exception.message)
+        self.assertEqual(self.b.store.load("hero")["sections"][row["id"]]["data"], before,
+                         "a gate-refused agent write lands nothing")
+
+    def test_a_batch_set_reports_the_gates_refusal_as_its_reason(self):
+        api = self._api()
+        row = self._open_fielded_step()
+        field = row["fields"][0]
+        self.b.save_section("hero", row["id"], self._fill(row))
+        self.b.set_step("hero", row["id"], {"action": "finish"})
+        before = self.b.store.load("hero")["sections"][row["id"]]["data"]
+        report = api.data_set_fields("hero", "hero",
+                                     [{"path": f"sections.{row['id']}.{field['key']}",
+                                       "value": "changed"}], by="agent")
+        self.assertEqual(report["applied"], [])
+        self.assertIn("is approved. Reopen it to change it.", report["refused"]["reason"])
+        self.assertEqual(self.b.store.load("hero")["sections"][row["id"]]["data"], before,
+                         "a gate-refused batch lands nothing")
+
+    def test_an_agent_route_set_refuses_a_value_the_field_spec_refuses(self):
+        from depthdriver.studio.backend import ApiError
+        api = self._api()
+        row = self._open_fielded_step()
+        field = row["fields"][0]
+        before = self.b.store.load("hero")["sections"][row["id"]]["data"]
+        with self.assertRaises(ApiError) as caught:
+            api.data_set("hero", "hero", {"path": f"sections.{row['id']}.{field['key']}",
+                                          "value": [5], "by": "agent"})
+        self.assertEqual(caught.exception.status, 400)
+        self.assertEqual(self.b.store.load("hero")["sections"][row["id"]]["data"], before)
+
+    def test_no_data_writer_is_imported_by_the_agent_surface_or_the_cli(self):
+        import ast
+        from pathlib import Path
+        writers = {
+            "add_link", "add_pair_record", "add_ref", "add_ref_rule", "add_signature",
+            "approve_fill", "create_subject", "ingest_cell_catalog", "lift_facet_refs",
+            "place_ref", "reject_fill", "remove_family", "remove_link",
+            "remove_pair_record", "remove_ref", "remove_ref_rule", "remove_signature",
+            "remove_subject", "seed_ref", "set_family", "set_field", "set_fields",
+            "set_many", "tag_ref", "update_link", "upload_lore", "write_data_export",
+            "compose_sheet", "lock_sheet", "unlock_sheet",
+            "build_sprite_read", "seat_voice_ref", "build_subject_profile",
+            "confirm_subject_profile", "recast_subject_voice", "add_voice_ref_rule",
+            "remove_voice_ref_rule", "write_dataset", "register_lora",
+            "export_subject", "import_subject",
+        }
+        root = Path(__file__).resolve().parents[2]
+        for rel in ("depthdriver/mcp/server.py", "depthdriver/data/cli.py"):
+            tree = ast.parse((root / rel).read_text(encoding="utf-8"))
+            imported = set()
+            for node in ast.walk(tree):
+                if isinstance(node, ast.ImportFrom) and (node.module or "").startswith("depthdriver.data"):
+                    imported.update(alias.name for alias in node.names)
+                elif isinstance(node, ast.Import):
+                    imported.update(alias.name for alias in node.names
+                                    if alias.name.startswith("depthdriver.data"))
+            self.assertEqual(imported & writers, set(),
+                             f"{rel} imports data writers directly: {sorted(imported & writers)}")
+
+
 class Picker(GameCase):
     def setUp(self):
         super().setUp()
