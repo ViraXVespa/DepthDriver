@@ -235,8 +235,24 @@ def main() -> int:
                 marked = [a.inner_text().split("\n")[0] for a in menu.locator("a").all()
                           if a.get_attribute("aria-current") == "page"]
                 assert marked == ["Home"], marked
-                for a in menu.locator("a").all():
-                    assert a.bounding_box()["height"] >= 48, "menu row under 48px"
+                # Judge the rows settled, not mid-open: the tap floor is
+                # a property of the menu at rest, and a live bounding_box
+                # read in the opening ticks can catch a row before its
+                # layout settles — under load that read, not the row, is
+                # what failed (issue #2831). Poll until two successive
+                # sweeps agree, then judge those heights; a row whose
+                # settled height is under the floor still fails here.
+                heights = None
+                for _ in range(50):
+                    swept = [(a.bounding_box() or {}).get("height")
+                             for a in menu.locator("a").all()]
+                    if swept == heights:
+                        break
+                    heights = swept
+                    pg.wait_for_timeout(100)
+                assert heights is not None and all(
+                    h is not None and h >= 48 for h in heights), \
+                    f"menu row under 48px settled: {heights}"
                 menu.locator("a[href='/app/smoke']").click()
                 pg.wait_for_url("**/app/smoke")
                 pg.locator(".smoke-status-btn").first.wait_for()
@@ -487,6 +503,32 @@ def main() -> int:
 
             def answer() -> None:
                 pg.get_by_role("button", name="It worked").first.click()
+                # Wait on the answer's condition, not the page clock:
+                # the "You said" card renders only after the serve
+                # records the answer and the page refetches the job —
+                # two round-trips whose length is the loaded serve's,
+                # not the walk's, and the generic 15s locator budget
+                # died on exactly that chain under push-form load
+                # (issue #2831). Poll the serve's own record until the
+                # answer stands in it, then prove the page shows it.
+                # Both real failures still fail: no record inside the
+                # bound, or a record the page never shows.
+                job_id = re.search(r"/jobs/([^/?#]+)", pg.url).group(1)
+                deadline = time.time() + 60
+                recorded = None
+                while time.time() < deadline:
+                    try:
+                        with urllib.request.urlopen(
+                                base + f"/api/studio/jobs/{job_id}",
+                                timeout=10) as resp:
+                            recorded = json.loads(resp.read()).get("answer")
+                    except OSError:
+                        recorded = None
+                    if recorded and recorded.get("state") == "working":
+                        break
+                    pg.wait_for_timeout(250)
+                assert recorded and recorded.get("state") == "working", \
+                    f"the serve never recorded the answer: {recorded}"
                 pg.get_by_text("You said", exact=False).first.wait_for()
                 r.check(pg, "job answered")
 

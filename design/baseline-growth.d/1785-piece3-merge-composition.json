@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":35278,"issue":"#1785","path":"tests/e2e/pages_demo.py","reason":"the merge composition at piece 3's landing: this piece's e2e feedback pin in the stated copy and the interval landing's growth compose in the same file, past either side's recorded claim (DD #1785 piece 3)","to":35281}]

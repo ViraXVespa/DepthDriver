@@ -2631,7 +2631,19 @@
     "path": "depthdriver/smoke/ledger.py",
     "bytes": 10645
   },
-  {"path": "depthdriver/smoke/media.py", "bytes": 19558, "note": "release-check: allow", "raises": [{"from": 17885, "to": 19558, "reason": "the mesh prompt floors (issues #2008-#2012): the part-inventory charge in review.py, the occupancy-leg decoupling in corroborate.py, the shared clay frame and right view in the smoke media module", "issue": "#2008"}]},
+  {
+    "path": "depthdriver/smoke/media.py",
+    "bytes": 19558,
+    "note": "release-check: allow",
+    "raises": [
+      {
+        "from": 17885,
+        "to": 19558,
+        "reason": "the mesh prompt floors (issues #2008-#2012): the part-inventory charge in review.py, the occupancy-leg decoupling in corroborate.py, the shared clay frame and right view in the smoke media module",
+        "issue": "#2008"
+      }
+    ]
+  },
   {
     "path": "depthdriver/smoke/notes.py",
     "bytes": 17115
@@ -2780,7 +2792,6 @@
         "reason": "the contents read (issue #2340): judge_contents and its recorded verdicts are new measured surface the issue denominates",
         "issue": "#2340"
       },
-      
       {
         "from": 89575,
         "to": 92525,
@@ -3713,7 +3724,7 @@
   },
   {
     "path": "tests/e2e/pages_demo.py",
-    "bytes": 32857,
+    "bytes": 35281,
     "raises": [
       {
         "from": null,
@@ -3731,6 +3742,18 @@
         "from": 32854,
         "to": 32857,
         "reason": "the Studio copy pass in project terms (DD #1785 piece 3)",
+        "issue": "#1785"
+      },
+      {
+        "from": 32854,
+        "to": 35278,
+        "reason": "DD #2831: the walk's two contention cures grow tests/e2e/pages_demo.py (settled-height poll; the answer's server-record poll)",
+        "issue": "#2831"
+      },
+      {
+        "from": 35278,
+        "to": 35281,
+        "reason": "the merge composition at piece 3's landing: the stated-copy e2e pin and the interval growth compose in pages_demo.py (DD #1785 piece 3)",
         "issue": "#1785"
       }
     ]
